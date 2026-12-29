@@ -86,6 +86,7 @@ $ choicegraph mcp models/bay-area --name bay-area
 | How does that differ by income? | reads another table of the same run |
 | How far is it? Stop it. | follows a long run, or stops one that the chat started |
 | Open it in the app | starts the [browser app](ui.md) on your computer and opens your browser on the results of that run |
+| Show me I-80 on the map | opens it on the [map of the roads](ui-roads.md), at that road ([more](#straight-to-a-map)) |
 
 **Say which numbers you mean** when you know them. The chat has to tell you each number before and after, so read that line first: it shows
 whether it understood you.
@@ -99,6 +100,21 @@ The chat is quick for a question. The [browser app](ui.md) shows what the chat n
 - **It opens on the run that you talk about**, beside the one it is read against. A run that has no results opens on its progress.
 - **One app per project.** If `choicegraph ui` already runs on the project, the chat opens that one. An app that the chat started ends when you quit your AI program.
 - **The AI can't see the app or press anything in it.** It is yours, and it can change the project itself.
+
+### Straight to a map
+
+Ask for a road, a transit line or a place, and the app opens on the map of just that:
+
+| You ask | The app opens on |
+| --- | --- |
+| Which roads are full in the morning? | the [map of the roads](ui-roads.md), in the morning peak |
+| Show me I-80 east | the same map, close to that road, with what it carries |
+| Which lines gain riders? | the map of the transit lines, coloured by how the run differs from its base |
+| Where do more people take transit? | the [map of the areas](ui-map.md) where they live |
+
+- **Say a road or a line as you know it**, or by its number. When the words fit several, the map goes to the one that carries most, and the chat names the others.
+- **The chat says so when there is no map**, such as for a run that put no trips on roads. [Roads and transit](ui-roads.md) says what a project needs for one.
+- The numbers of the map stay in the app. The AI only learns which map it opened.
 
 ## Where the chart shows
 

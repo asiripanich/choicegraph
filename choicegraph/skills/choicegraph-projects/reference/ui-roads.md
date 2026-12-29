@@ -17,6 +17,8 @@ This is the [whole Bay Area](https://cg.amarin.dev/stable/bay-area.html) in the 
 | **Who uses it** | how many of the group that you picked | their share there: grey for much less than on the whole network, then darker violet for more |
 | **Change from** the base | how many more or fewer | blue for more, orange for less, grey within 2% |
 
+From an [AI chat](https://cg.amarin.dev/stable/ai-chat.html#straight-to-a-map), ask for a road or a line by its name, and this map opens there.
+
 The two ways of a street lie side by side, each on the right of its middle line. **Streets** lays the map of OpenStreetMap under them
 ([Streets under the map](inputs.md#streets-under-the-map)).
 

@@ -2,6 +2,7 @@
 the Model Context Protocol has them."""
 
 import asyncio
+import re
 import shutil
 import subprocess
 import sys
@@ -9,9 +10,13 @@ import threading
 from collections.abc import Callable
 from pathlib import Path, PureWindowsPath
 from types import SimpleNamespace
+from urllib.parse import parse_qsl
 
+import polars as pl
 import pytest
 
+import dashboard_project
+import network_runs
 from choicegraph.chat import app, connect, results
 from choicegraph.chat.chat import Chat, _without
 from choicegraph.errors import ChoicegraphError
@@ -260,6 +265,81 @@ def test_the_app_opens_on_the_results_of_a_run(ran, pages):
     assert not any(hidden in text for text in said for hidden in ("token", "http", "127.0.0.1", SECRET))
     with pytest.raises(ChoicegraphError, match="no run 'half': .*dearer"):
         chat.open_app("half")
+
+
+@pytest.fixture(scope="module")
+def mapped(tmp_path_factory) -> Chat:
+    """Two runs that put their trips on roads and transit lines, of which cheap has twice as many."""
+    root = dashboard_project.make(tmp_path_factory.mktemp("mapped") / SECRET)
+    dashboard_project.run(root)
+    network_runs.assigned(root / "runs" / "base")
+    shutil.copytree(root / "runs" / "base", root / "runs" / "cheap")
+    network_runs.assigned(root / "runs" / "cheap", scale=2)
+    network_runs.places(root)
+    chat = Chat(root)
+    names = pl.DataFrame({"link_id": list(network_runs.NAMES), "name": list(network_runs.NAMES.values())})
+    chat.roads._file = lambda table, key: (
+        names if table == "links" else None
+    )  # as if the project's file of links had names
+    return chat
+
+
+@pytest.mark.parametrize(
+    ("asked", "address", "says"),
+    [
+        ({"show": "roads"}, {"show": "roads"}, "the map of what the roads carry"),
+        (
+            {"show": "roads", "named": "main street west", "time": "pm"},
+            {"show": "roads", "time": "PM", "pick": "link:2"},
+            "at Main Street west",
+        ),
+        ({"show": "roads", "named": "street main"}, {"show": "roads", "pick": "link:1"}, "also fit Main Street west"),
+        ({"show": "roads", "named": "2"}, {"show": "roads", "pick": "link:2"}, "at Main Street west"),
+        ({"show": "roads", "named": "Main Street east"}, {"show": "roads", "pick": "link:1"}, "at Main Street east"),
+        (
+            {"show": "transit", "named": "R", "time": "all"},
+            {"show": "roads", "what": "transit", "time": "all", "pick": "line:r"},
+            "over the whole day",
+        ),
+    ],
+)
+def test_the_app_opens_on_the_map_of_what_was_asked_about(mapped, pages, asked, address, says):
+    assert says in mapped.open_app("base", **asked)
+    mapped.app.close()
+    assert dict(parse_qsl(pages[0].partition("#results?")[2])) == {"base": "base", **address}
+
+
+@pytest.mark.parametrize(
+    ("asked", "why"),
+    [
+        ({"show": "roads", "named": "Broadway"}, "no road 'Broadway'. "),
+        ({"show": "transit", "named": "b9"}, "no transit line 'b9'. Did they mean b2, b1?"),
+        ({"show": "how", "named": "a"}, "'a' could be "),
+        ({"show": "roads", "time": "night"}, "no time 'night': AM, PM, or all"),
+        ({"show": "roads", "change": True}, "beside no other run"),
+        ({"show": "parks"}, "nothing to show called 'parks': roads, transit, or a table: "),
+        ({"named": "b1"}, "say in show which one"),
+    ],
+)
+def test_a_map_that_is_not_there_says_why_and_opens_nothing(mapped, pages, asked, why):
+    with pytest.raises(ChoicegraphError, match=re.escape(why)):
+        mapped.open_app("base", **asked)
+    assert not pages
+
+
+def test_the_app_opens_on_a_change_of_the_roads_and_on_a_table_by_area(mapped, pages, monkeypatch):
+    monkeypatch.setattr(
+        results, "base_of", lambda dashboard, run: "base"
+    )  # as of a scenario: these two are no scenarios
+    assert "how the riders of the transit lines change in PM, at the line b1" in mapped.open_app(
+        "cheap", "transit", "b1", "PM", change=True
+    )
+    mapped.open_app("cheap", "how", "drive")
+    mapped.app.close()
+    roads, table = (dict(parse_qsl(p.partition("#results?")[2])) for p in pages)
+    beside = {"base": "base", "runs": "cheap", "of": "cheap"}
+    assert roads == {**beside, "show": "roads", "what": "transit", "see": "change", "time": "PM", "pick": "line:b1"}
+    assert table == {**beside, "show": "map", "open": "how", "pick": 'nest:["DRIVE"]'}
 
 
 def test_a_run_without_results_opens_on_the_run_screen(chat, pages):

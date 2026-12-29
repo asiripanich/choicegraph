@@ -181,11 +181,35 @@ def build(chat: Chat, name: str = "") -> MCPServer:
         run: Annotated[
             str, Field(description="The run whose results it opens on, as about_project says it; empty: its first page")
         ] = "",
+        show: Annotated[
+            str,
+            Field(
+                description="A map of the run: roads (what each road carries and how full it is), transit (the riders of each line), or a "
+                "table that results lists, by where people live. Empty: no map"
+            ),
+        ] = "",
+        named: Annotated[
+            str,
+            Field(
+                description="What the map goes to, in the person's words: a road or a line by its name or number, or one row of the table. "
+                "Empty: all of it"
+            ),
+        ] = "",
+        time: Annotated[
+            str,
+            Field(
+                description="Of roads and transit: a time of day as the model has it, such as AM; all: the whole day"
+            ),
+        ] = "",
+        change: Annotated[
+            bool, Field(description="Of roads and transit: how the run differs from the one that it is read against")
+        ] = False,
     ) -> str:
         """Open the choicegraph app in the browser of the person's computer, on the results of a run beside the one it is read against.
         It has what no tool here has: maps, single households, every table. Call it when the person asks to open or see something in
-        the app. You can't see the app, or do anything in it."""
-        return chat.open_app(run)
+        the app, and with show when what they ask for belongs on a map: which roads are full, which lines gain riders, where people
+        change. You can't see the app, or do anything in it."""
+        return chat.open_app(run, show, named, time, change)
 
     @said
     def results(

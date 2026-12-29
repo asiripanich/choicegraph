@@ -12,8 +12,10 @@ from ..core.settings import scenarios
 from ..errors import SpecError
 from ..ui.commands import BASE
 from ..ui.dashboard import Dashboard
+from ..ui.households import Households
+from ..ui.network import Roads
 from ..ui.workspace import Workspace, shorter
-from . import about, app, change, results
+from . import about, app, change, maps, results
 
 WAIT = 25.0  # seconds that run_scenario and run_status wait for a run to end: a chat gives a tool about a minute
 LOOK = 0.25  # seconds between two looks at a run
@@ -33,6 +35,7 @@ class Chat:
     def __init__(self, project: str | Path, flow: str | None = None, wait: float = WAIT) -> None:
         self.workspace = Workspace(Path(project).resolve(), flow=flow)
         self.dashboard = Dashboard(self.workspace)
+        self.roads = Roads(self.dashboard, Households(self.dashboard))
         self.wait = wait
         self.app = app.Opened(self.workspace)
 
@@ -112,9 +115,14 @@ class Chat:
         return f"Asked {run} to stop. It keeps nothing that results can read."
 
     # ---------------------------------------------------------------- the app
-    def open_app(self, run: str = "") -> str:
-        """Open the browser app on this computer, on a run's results, or on its progress while it has none."""
+    def open_app(self, run: str = "", show: str = "", named: str = "", time: str = "", change: bool = False) -> str:
+        """Open the browser app on this computer, on a run's results, or on its progress while it has none. show and the rest: on one of
+        the maps of its results (maps.Asked)."""
         place = where = ""
+        if (named or time or change) and not show:
+            raise SpecError("named, time and change are for a map: say in show which one")
+        if show and not run:
+            raise SpecError("a map is of a run: say which one")
         if run:
             meta = about.run_of(self.workspace, run)
             if meta is None:
@@ -124,6 +132,13 @@ class Chat:
                 base = results.base_of(self.dashboard, run)
                 where = f", on the results of {run}" + (f" beside {base}" if base != run else "")
                 place = app.results_page(run, base)
+                if show:
+                    place, what = maps.page(
+                        self.dashboard, self.roads, run, base, maps.Asked(show, named, time, change)
+                    )
+                    where += f": {what}"
+            elif show:
+                raise SpecError(f"{run} has no results yet, so it has no map: ask run_status")
             else:
                 where, place = f", on the Run screen of {run}, which has no results", app.run_page(run)
         address, own = self.app.address()
