@@ -7,14 +7,24 @@ import pytest
 from choicegraph.core.estimation import estimation, writing
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.ui.commands import plan
-from test_estimate_specifications import FILES, HOME, city, coefficients, fitted  # noqa: F401  # fixtures
-from test_ui_estimation import App
+from estimation_app import App
+from specifications_city import FILES, HOME, coefficients, copy, make
 
 STEP = "travel.tour_mode"
 
 
+@pytest.fixture(scope="module")
+def fitted(tmp_path_factory):
+    return make(tmp_path_factory.mktemp("specifications"))
+
+
 @pytest.fixture
-def app(city):  # noqa: F811
+def city(fitted, tmp_path):
+    return copy(fitted, tmp_path / "all")
+
+
+@pytest.fixture
+def app(city):
     return App(city)
 
 
@@ -58,7 +68,7 @@ def test_two_of_them_differ_by_their_terms_and_their_numbers(app):
         assert sum(r[side] for r in shares["rows"]) == pytest.approx(1)
 
 
-def test_a_new_one_is_made_changed_and_taken_away(app, city):  # noqa: F811
+def test_a_new_one_is_made_changed_and_taken_away(app, city):
     out = app.do("specify", specification="mine", like="rich", description="as rich, and more")
     assert out["name"] == "modes" and names(app)["mine"]["description"] == "as rich, and more"
     assert "has a specification mine already" in app.do("specify", specification="mine")
@@ -68,7 +78,7 @@ def test_a_new_one_is_made_changed_and_taken_away(app, city):  # noqa: F811
     assert "mine" not in names(app) and not (city / HOME / "mine").exists()
 
 
-def test_the_terms_of_one_are_changed_as_on_the_page_of_the_step(app, city):  # noqa: F811
+def test_the_terms_of_one_are_changed_as_on_the_page_of_the_step(app, city):
     project = (city / f"packages/{FILES}.yaml").read_text()
     step = terms(app)
     assert step["error"] is None and step["model"]["owned"] and not step["undo"]
@@ -94,7 +104,7 @@ def test_the_terms_of_one_are_changed_as_on_the_page_of_the_step(app, city):  # 
     assert "steps and their settings" in write(app, "set_setting", path=["writes"], value="x")
 
 
-def test_a_nest_is_made_in_one(app, city):  # noqa: F811
+def test_a_nest_is_made_in_one(app, city):
     options = [o["code"] for o in terms(app, "no_nest")["model"]["options"]]
     out = write(app, "add_nest", "no_nest", name="by_car", members=options[:2])
     assert "by_car" in str(out["step"]["model"]["tree"])
@@ -102,7 +112,7 @@ def test_a_nest_is_made_in_one(app, city):  # noqa: F811
     assert "mu,by_car" in (city / HOME / f"no_nest/{FILES}.csv").read_text()
 
 
-def test_one_takes_the_place_of_the_projects_model_and_one_undo_takes_it_back(app, city):  # noqa: F811
+def test_one_takes_the_place_of_the_projects_model_and_one_undo_takes_it_back(app, city):
     before = {p: p.read_bytes() for p in city.rglob("*") if p.is_file() and "runs" not in p.parts}
     ahead = app.ask("ahead", name="modes", specification="other")
     assert ahead["replace"]["error"] is None and ahead["replace"]["kept"] == "before_other"
@@ -118,7 +128,7 @@ def test_one_takes_the_place_of_the_projects_model_and_one_undo_takes_it_back(ap
     assert "taken back" in app.do("undo")
 
 
-def test_one_is_kept_as_a_scenario(app, city):  # noqa: F811
+def test_one_is_kept_as_a_scenario(app, city):
     done = app.do("keep", specification="other", scenario="walkers")
     assert (city / "scenarios/walkers.yaml").is_file() and "same model" in done["after"][0]
     assert ProjectDecl.load(city, scenario="walkers").scenario.specs is not None
@@ -127,7 +137,7 @@ def test_one_is_kept_as_a_scenario(app, city):  # noqa: F811
     assert not (city / "scenarios/walkers.yaml").exists() and not (city / "scenarios/walkers").exists()
 
 
-def test_a_try_runs_the_project_first_when_it_has_no_run(app, city):  # noqa: F811
+def test_a_try_runs_the_project_first_when_it_has_no_run(app, city):
     got = plan(city, {"tries": {"estimation": "modes", "specification": "other"}, "sample": "50"})
     assert got["saves"] == {"base": "base", "scenario/modes_other": "modes_other"}
     assert got["commands"] == [
@@ -136,7 +146,7 @@ def test_a_try_runs_the_project_first_when_it_has_no_run(app, city):  # noqa: F8
     ]
 
 
-def test_one_is_fitted_from_the_app(app, city):  # noqa: F811
+def test_one_is_fitted_from_the_app(app, city):
     app.do("specify", specification="mine")
     assert app.send("estimate", name="modes", specification="mine")["specification"] == "mine"
     for _ in range(300):

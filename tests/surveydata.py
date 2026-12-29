@@ -11,6 +11,21 @@ from choicegraph.core.project import Project
 from choicegraph.core.settings.project_decl import ProjectDecl
 from citydata import copy_city
 
+# an estimation of the mode choice of the city, whose survey has the modes that people said
+SPEC = "packages/travel/models/tour_mode.yaml"
+CSV = "packages/travel/models/tour_mode.csv"
+HEAD = "survey: ../../../survey\nmodels:\n  tour_mode: {observed: tours.said}\n"
+BODY = (
+    HEAD
+    + """parameters:
+  - {rows: {tour_mode: asc}, group: each, name: asc}
+  - {rows: {tour_mode: b_cost}, keep_sign: true}
+  - {rows: {tour_mode: ["wtp_ivt", "wtp_wait"]}, name: wtp_time}
+  - {rows: {tour_mode: [wtp_xfer, b_pass, lambda_walk, mu]}, group: each}
+fixed: {tour_mode: "asc[*/ferry]"}
+"""
+)
+
 LINKS = {
     "persons": {"household": "household"},
     "trips": {"origin": "origin", "destination": "destination"},
