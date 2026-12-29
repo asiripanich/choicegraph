@@ -262,6 +262,8 @@ class App:
         self.runner = workspace.runner = TabRunner(workspace.root, post)
         workspace.beside.remove(workspace.estimating)
         workspace.estimating = TabEstimating(workspace.root, self.runner, workspace.beside)
+        for child in workspace.beside:
+            child.runner = self.runner  # which says that nothing starts a process here
         self.answers = Answers(workspace)
 
     def answer(self, route: str, query: Mapping[str, str], body: str | None) -> tuple[int, str]:

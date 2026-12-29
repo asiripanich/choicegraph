@@ -156,6 +156,14 @@ def test_a_run_from_the_tab_ends_as_one_of_the_app_does(two_sides):
     assert values and all(v["again"] == v[""] for v in values)
 
 
+def test_a_command_that_needs_a_process_says_that_a_tab_has_none(two_sides):
+    app, _, _ = two_sides
+    against = app.answers.workspace.against
+    with pytest.raises(SpecError, match="a browser tab has one process: .* choicegraph on your own computer"):
+        against.begin("", ["compare", "activitysim"], "")
+    assert against.status()["status"] == "none"
+
+
 def test_a_run_that_is_stopped_is_over_whatever_it_still_says(two_sides):
     app, asked, go = two_sides
     ask(app, "run", {"name": "again"})

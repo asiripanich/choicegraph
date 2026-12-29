@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 import choicegraph
+import leg_departures_project
 from choicegraph.expressions import function_names
 from choicegraph.ui.vocabulary import FUNCTIONS, names_of
 from choicegraph.ui.words import plain_name
@@ -193,3 +194,9 @@ def test_a_model_opens_whose_tables_are_not_all_declared(tmp_path):
         assert {n["whose"] for n in shown["brief"].values() if "whose" in n} <= {*shown["whose"]}
         listed = names_of(ws, "p.m", None)
         assert {o["whose"] for o in listed["own"]} | {p["table"] for p in listed["places"]} <= {*listed["whose"]}
+
+
+def test_a_model_whose_alternatives_are_a_grid_of_numbers_opens_and_has_its_names(tmp_path):
+    ws = Workspace(leg_departures_project.make(tmp_path))
+    assert ws.step("travel.tdc")["model"]
+    assert by(names_of(ws, "travel.tdc", None)["places"])["chooser"]["table"] == "trips"

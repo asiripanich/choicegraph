@@ -1,7 +1,7 @@
 """A command that the app starts in a child process, as from a shell, and that is no run: its page shows what it prints until
 it has ended. One at a time of each, and none beside a run that the app started. `choicegraph estimate` (estimating.py),
 `choicegraph compare activitysim` (against.py) and the project's own commands that bring files (getting.py) go this way; runs
-go through runner.py.
+go through runner.py. A browser tab starts none: there it says so (scripts/ui_tab/tab.py has a way of its own for `estimate`).
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from pathlib import Path
 
 from ..errors import SpecError
 from ..machine import interrupt
+from .commands import ONE_PROCESS
 from .runner import STOP_WAIT, Runner
 
 
@@ -47,6 +48,8 @@ class Child:
     def begin(self, name: str, args: Sequence[str] | str, command: str) -> dict:
         """Start `choicegraph *args`, or a text as a shell takes it, once nothing else goes."""
         shell = isinstance(args, str)
+        if not self.runner.several:
+            raise SpecError(ONE_PROCESS.format(f"it can't start {self.what} {name}".strip()))
         with self._lock:
             refuse_beside(self.beside)
             if self.runner.running():

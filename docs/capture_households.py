@@ -3,10 +3,10 @@ docs/models/inputs.md show, and docs/ui-other-region.png.
 
     uv run --group browser --with pillow python docs/capture_households.py DATA OUT_DIR WORK [CHROMIUM]
 
-DATA is the folder with the inputs of examples/mtc_small (its README fetches them), and CHROMIUM a browser to use instead of Playwright's own. Four
-projects are made in WORK and run once, in about 5 minutes on 4 cores: `story/myregion`, which extends the MTC starter with method: eet, which keeps
-the random draws; `quickstart/myregion`, the starter's own files, as docs/quickstart.md makes it; `mtc_small`; and ARC's example, which
-examples/activitysim/build.py downloads (55 MB). A project that is there already is only photographed.
+DATA is the folder with the inputs of examples/mtc_small (its README fetches them), and CHROMIUM a browser to use instead of Playwright's own. Five
+projects are made in WORK and run once, in about 6 minutes on 4 cores: `story/myregion`, which extends the MTC starter with method: eet, which keeps
+the random draws; `quickstart/myregion`, the starter's own files, as docs/quickstart.md makes it; `mtc_small`; the small
+Brisbane that scripts/ui_tab/build.py makes (9 MB); and ARC's example, which examples/activitysim/build.py downloads (55 MB). A project that is there already is only photographed.
 
 The page tells the story of one household: another one, or a change that moves its choices, needs other words in docs/ui-results.md.
 """
@@ -22,7 +22,7 @@ from pathlib import Path
 
 from capture_map import lay_under
 from PIL import Image
-from playwright.sync_api import Browser, Locator, Page, sync_playwright
+from playwright.sync_api import Browser, FloatRect, Locator, Page, sync_playwright
 
 from choicegraph.ui.server import App
 from choicegraph.ui.workspace import Workspace
@@ -32,6 +32,7 @@ STORY = "1747146"  # the woman in San Francisco of docs/ui-results.md, whose lea
 BUSY = "1259325/1"  # of the quickstart's project: 14 trips on foot, by transit, by car and by taxi
 PUPIL = "499611/3"  # of the same one: an eleven-year-old who goes to school on foot
 STARTER, LOOP = "1081629", "257785"
+TAKEN = "6255/4/trip_mode_choice:16495050101"  # the way to school of a boy in Brisbane, whom a parent drives in the end
 STUDENT = "60034/4"  # a day in Atlanta by transit and by car
 WIDE = 1100  # narrower than the app's other pictures, which are 1360: a map and a panel have many small words
 
@@ -55,10 +56,10 @@ class Camera:
         self.page.mouse.move(400, 1)  # away from the rows and the map, which say what is under it
         self.page.wait_for_timeout(1200)  # the map comes to rest
 
-    def shoot(self, name: str) -> None:
+    def shoot(self, name: str, clip: FloatRect | None = None) -> None:
         self.settled()
         path = self.out / f"{name}.png"
-        self.page.screenshot(path=path)
+        self.page.screenshot(path=path, clip=clip)
         fewer_colours(path)
 
 
@@ -126,6 +127,16 @@ def school(camera: Camera) -> None:
     camera.shoot("ui-household-streets")
 
 
+def changed(camera: Camera) -> None:
+    """A choice that a later step changed: the head of the panel and the box with the answer."""
+    camera.size(WIDE, 780)
+    camera.settled()
+    head, box = (camera.page.locator(at).bounding_box() for at in (".hh-panel header h2", ".hh-answer"))
+    assert head and box
+    around = {"x": box["x"] - 16, "y": head["y"] - 5, "width": box["width"] + 32}
+    camera.shoot("ui-household-changed", {**around, "height": box["y"] + box["height"] + 16 - around["y"]})
+
+
 # ---------------------------------------------------------------- the projects
 def choicegraph(folder: Path, *words: str) -> None:
     subprocess.run([sys.executable, "-m", "choicegraph", *words], cwd=folder, check=True, stdout=subprocess.DEVNULL)
@@ -159,6 +170,14 @@ def mtc_small(data: Path, project: Path) -> None:
     choicegraph(project, "run")
 
 
+def small_brisbane(data: Path, project: Path) -> None:
+    """Its data are its own, not those of the Bay Area."""
+    make = "import sys; from pathlib import Path; import build; to, file = map(Path, sys.argv[1:]); build.small_brisbane(file); build.make_brisbane(to, file)"
+    file = project.with_suffix(".tar.gz")
+    subprocess.run([sys.executable, "-c", make, str(project), str(file)], cwd=HERE / "scripts/ui_tab", check=True)
+    choicegraph(project, "run")
+
+
 def arc(data: Path, project: Path) -> None:
     build = HERE / "examples/activitysim/build.py"
     subprocess.run([sys.executable, str(build), "arc", str(project.parent)], check=True)
@@ -182,8 +201,8 @@ def opened(browser: Browser, project: Path, out: Path) -> Iterator[Camera]:
 
 def main(data: Path, out: Path, work: Path, chromium: str | None = None) -> None:
     work.mkdir(parents=True, exist_ok=True)
-    made = {name: work / name for name in ("story/myregion", "quickstart/myregion", "mtc_small", "arc")}
-    for project, make in zip(made.values(), (story, quickstart, mtc_small, arc), strict=True):
+    made = {name: work / name for name in ("story/myregion", "quickstart/myregion", "mtc_small", "brisbane", "arc")}
+    for project, make in zip(made.values(), (story, quickstart, mtc_small, small_brisbane, arc), strict=True):
         if not project.exists():
             project.parent.mkdir(exist_ok=True)
             make(data, project)
@@ -198,6 +217,9 @@ def main(data: Path, out: Path, work: Path, chromium: str | None = None) -> None
             day_by_mode(camera)
             camera.go(PUPIL)
             school(camera)
+        with opened(browser, made["brisbane"], out) as camera:
+            camera.go(TAKEN)
+            changed(camera)
         for project, key, name, (wide, high) in (
             ("quickstart/myregion", STARTER, "ui-household-starter", (WIDE, 760)),
             ("mtc_small", LOOP, "ui-household-mtc", (WIDE, 780)),

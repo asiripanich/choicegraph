@@ -6,6 +6,7 @@ from __future__ import annotations
 import warnings
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from functools import cached_property
 from typing import TYPE_CHECKING, TypeVar
 
 import numpy as np
@@ -22,6 +23,7 @@ from ..world.log import EACH, Explanation, Names
 if TYPE_CHECKING:
     from ..project import Project
     from ..steps.call import ModelCall
+    from .ended import Ended
 
 T = TypeVar("T")
 MOST = 200_000  # choices whose utilities are computed, in a few seconds: more are sampled evenly
@@ -43,6 +45,19 @@ class Asked:
     inside: np.ndarray | None  # the options asked about (None: each chooser's own)
     detail: bool = False  # a table of every term, rather than sentences
     sample: str = "run"  # of zones: those that the run drew, or "all"
+
+    @cached_property
+    def ended(self) -> Ended:
+        """Of the choices that the answer is about, those that a later step of the run changed."""
+        from .ended import Ended  # it reads the declarations of a project, which has explain
+
+        inside = self.choices if self.inside is None else self.choices.filter(pl.col("option").is_in(self.inside))
+        return Ended.read(self.project, self.model, inside)
+
+    def became(self, key: int) -> tuple[str, str] | None:
+        """What the run ended with where a later step changed a choice, in words, and the steps that may have done it."""
+        found = self.ended.of_one(key)
+        return None if found is None else (self.names.option(found[0]), found[1])
 
     def weigh(self, choices: pl.DataFrame, rivals: int | None = 1, draws: bool = False) -> tuple[Weighed, list[str]]:
         """The choices weighed, and what is not as the run had it."""
