@@ -67,6 +67,8 @@ A number that you type for one purpose counts there, and the value for all count
 
 In a column of a [study](ui-studies.md), type a range in the same places: one for all numbers, which then vary together, or one for each.
 
+A hatched cell belongs to a scenario [with terms of its own](other-terms.md) for that model. The project's numbers are not in it, so change them in the scenario's own copy: point at the cell to see its file.
+
 ## Change something else
 
 **Change something else** (**Change something**, while there is no row) lists what has no row yet: a constant, a coefficient of any model, a skim, the file of a table, the

@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/158b9952a2bf3d03f1eb5b03c8b515dbe9c9f9de">158b995</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/add476043235ac75baa4926ac0a9c396217e9548">add4760</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -277,6 +277,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../estimation-models.html">Fit destinations, schedules and vehicles</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="../compare-specifications.html">Compare specifications</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul>
@@ -436,6 +437,10 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>Several ways to write a model can be fitted to one survey and compared, and one of them made the project's.</strong> A <em>specification</em> is a copy of a model with other terms, nests or attributes, in
+<code class="docutils literal notranslate"><span class="pre">estimations/NAME/specifications/</span></code>. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span> <span class="pre">NAME</span> <span class="pre">--new</span> <span class="pre">SPEC</span></code> makes one, <code class="docutils literal notranslate"><span class="pre">--specification</span> <span class="pre">SPEC</span></code> fits it, and <code class="docutils literal notranslate"><span class="pre">--compare</span></code> says which explains better what people chose, with BIC and a test (a likelihood ratio when one is a
+special case of the other, else Vuong's test). <code class="docutils literal notranslate"><span class="pre">--specification</span> <span class="pre">SPEC</span> <span class="pre">--accept</span></code> puts it in place of the project's model, keeps the old one, and lists what to fit, calibrate and run again. <code class="docutils literal notranslate"><span class="pre">--keep-as</span> <span class="pre">SCENARIO</span></code> makes it a scenario.
+The estimation page of the app does all of it under <strong>Specifications</strong>, and tries one in a run first (<a class="reference internal" href="../compare-specifications.html"><span class="std std-doc">Compare specifications</span></a>).</p></li>
 <li><p><strong>A scenario can bring its own copy of a model.</strong> <code class="docutils literal notranslate"><span class="pre">specs:</span> <span class="pre">car_nest</span></code> names a folder beside the scenario's file, laid out as the project's <code class="docutils literal notranslate"><span class="pre">packages/</span></code>, with the specs and coefficients that the run reads in place of the
 project's: another term, another nest or another attribute. Every step and logsum that reads the model gets it, the saved run keeps it, and a scenario that starts from it has it too, so a policy is compared on the
 same model. The steps stay the project's (<a class="reference internal" href="../other-terms.html"><span class="std std-doc">With terms of its own</span></a>).</p></li>

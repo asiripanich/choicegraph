@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/158b9952a2bf3d03f1eb5b03c8b515dbe9c9f9de">158b995</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/add476043235ac75baa4926ac0a9c396217e9548">add4760</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -277,6 +277,7 @@
 <li class="toctree-l2"><a class="reference internal" href="estimation-models.html">Fit destinations, schedules and vehicles</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="compare-specifications.html">Compare specifications</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul>
@@ -1106,6 +1107,9 @@ exit code covers, how to find the cause of a difference, and what it does not co
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> my_project <span class="na">--estimation</span> modes      <span class="c"># check it, with no data loaded</span>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">estimate</span> modes my_project
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">estimate</span> modes my_project <span class="na">--accept</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">estimate</span> modes my_project <span class="na">--new</span> car_nest               <span class="c"># another way to write the model</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">estimate</span> modes my_project <span class="na">--specification</span> car_nest     <span class="c"># fit that one</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">estimate</span> modes my_project <span class="na">--compare</span> car_nest           <span class="c"># beside the project's own</span>
 </pre></div>
 </div>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -1121,6 +1125,18 @@ exit code covers, how to find the cause of a difference, and what it does not co
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--bundle-only</span></code></p></td>
 <td><p>write what each model computes on the survey, and fit nothing</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--new</span> <span class="pre">NAME</span></code></p></td>
+<td><p>make a <a class="reference internal" href="compare-specifications.html"><span class="std std-doc">specification</span></a>, a copy of the project's model to change, or of the <code class="docutils literal notranslate"><span class="pre">--specification</span></code> that is named. <code class="docutils literal notranslate"><span class="pre">--model</span> <span class="pre">MODEL</span></code> says which model of the estimation, and can be given again</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--specification</span> <span class="pre">NAME</span></code></p></td>
+<td><p>fit that one. With <code class="docutils literal notranslate"><span class="pre">--accept</span></code> it takes the place of the project's model</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--compare</span> <span class="pre">[NAME</span> <span class="pre">[NAME]]</span></code></p></td>
+<td><p>list the specifications with how well each fits, and set one beside the project's model, or two beside each other</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--keep-as</span> <span class="pre">SCENARIO</span></code></p></td>
+<td><p>make the fitted <code class="docutils literal notranslate"><span class="pre">--specification</span></code> a <a class="reference internal" href="other-terms.html"><span class="std std-doc">scenario</span></a>, and leave the project as it is</p></td>
 </tr>
 </tbody>
 </table>
