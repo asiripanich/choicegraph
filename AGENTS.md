@@ -188,6 +188,8 @@ examples/mtc_segments/                               # a fractional run: prototy
 examples/mtc_small/                                  # prototype_mtc's 5,000 households with an AequilibraE road assignment loop: the small version, and the project mtc_region extends (needs data and a download)
 examples/own_code/                                   # the MTC starter with a project Python step (cars_per_worker), summaries and the pip extension cg_av (kind av.target_share, AV ownership); its README has the commands (needs data)
 scripts/                                             # repository tooling, such as update_agents_md.py
+scripts/ui_tab/brisbane/                             # the second project of that page: a small Brisbane, 327 suburbs and 5,000 homes; build.py adds its data (fetched, not in the repo) and the models of examples/brisbane/calibrated
+scripts/ui_tab/brisbane/survey/                      # the small Brisbane fitted to its travel survey: the project that Estimate uses there
 scripts/ui_tab/project/                              # the project of the docs' page that runs `choicegraph ui` in a browser tab: the MTC starter with two scenarios, three segments and the shapes of the zones
 tests/                                               # pytest suite; tiers and markers in tests/conftest.py; data/ and toy_data.py hold what tests read
 tests/data/asim_configs/                             # ActivitySim 1.6.0's example configs (prototype_mtc, _extended, _arc, _mwcog, production_semcog), for the importer's tests
