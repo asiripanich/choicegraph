@@ -39,7 +39,6 @@ import functools
 import hashlib
 import json
 import math
-import re
 import warnings
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
@@ -52,6 +51,7 @@ from ..._near import closest
 from ...data import Skims
 from ...errors import DataError, SpecError
 from ...machine.files import delete
+from ...own_numbers import pattern as skim_pattern
 
 if TYPE_CHECKING:
     from ...skimstore import SkimStore
@@ -182,8 +182,8 @@ def by_name(numbers: Mapping[str, float]) -> dict[str, float]:
 
 def _fits(pattern: str, names: Iterable[str]) -> list[str]:
     """The names that a pattern fits, sorted: * is any text, a|b either."""
-    either = "|".join(".*".join(map(re.escape, part.split("*"))) for part in pattern.split("|"))
-    return sorted(n for n in names if re.fullmatch(either, n))
+    fits = skim_pattern(pattern).fullmatch
+    return sorted(n for n in names if fits(n))
 
 
 def stands_for(patterns: Iterable[str], one: str) -> bool:

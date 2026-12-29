@@ -18,7 +18,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from ..core.settings import extends
+from ..core.settings import extends, groups
 from ..core.settings.coefficient_rows import FILE, Given, Named, each_row, edited, parse
 from ..core.settings.project_decl import ProjectDecl
 from ..core.world.catalog import Scaling, held_skims, store_folders
@@ -48,6 +48,7 @@ def with_the_changes_of(ws: "Workspace", gone: Column, child: Column, changes: "
     text = _values(text, gone)
     text = _tables(ws, text, gone, decl)
     text = _skims(text, gone, child, decl)
+    text = _groups(text, gone, decl)
     csvs = {f"{FOLDER}/{f}": sheet._text_there(changes, ws.root / FOLDER / f) for f in child.csvs().values()}
     text = _coefficients(ws, text, gone, child, decl, csvs)
     for rel, said in {**csvs, child.rel: sheet._something(text)}.items():
@@ -105,6 +106,15 @@ def _skims(text: str, gone: Column, child: Column, decl: ProjectDecl) -> str:
     times = Scaling(_times(mine), child.rel, Scaling(_times(theirs), gone.rel)).in_one(_names(decl))
     whole = [*stores, *([{TIMES: times}] if times else [])]
     return with_key(text, (SKIMS,), whole[0] if len(whole) == 1 else whole)
+
+
+def _groups(text: str, gone: Column, decl: ProjectDecl) -> str:
+    """What changes for a group of people, with what the scenario itself says of the group over it."""
+    assert decl.scenario is not None
+    both = groups.written(decl.scenario.groups, _names(decl))
+    for name in sheet._mapping(gone.raw, groups.KEY):
+        text = with_key(text, (groups.KEY, name), both[name])
+    return text
 
 
 def _times(skims: object) -> dict[str, float]:

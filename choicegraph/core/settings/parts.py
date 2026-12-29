@@ -119,6 +119,11 @@ class Parts:
                 f"{self.scenario.label}: starts from {self.scenario.extends}, and only what a scenario changes in the project itself "
                 "can be told apart"
             )
+        if self.scenario.groups:
+            return (
+                f"{self.scenario.label}: changes things for a group of people, and only what a scenario changes for everybody can "
+                "be told apart"
+            )
         names = [p.name for p in self.parts]
         if len(names) < 2:
             what = f"one thing, {names[0]}" if names else "nothing that the project does not say already"

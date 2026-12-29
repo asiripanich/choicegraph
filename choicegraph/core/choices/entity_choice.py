@@ -25,10 +25,12 @@ from typing import TYPE_CHECKING
 import numpy as np
 import polars as pl
 
+from ... import own_numbers
 from ...data import DataContext, key_text, key_texts
 from ...engine import BoundModel, CompiledModel, probabilities_and_logsums
 from ...errors import DataError, SpecError
 from ...no_alternative import closed_by_prices
+from ...own_numbers import Reader
 from ...rng import RandomStreams, alt_keys, pick_with_errors
 from ...shadow import for_takers
 from ...spec import ChoiceModel, model_name, template_alternative, utility_terms
@@ -156,7 +158,7 @@ class _Rewrite(ast.NodeTransformer):
 
 
 def _entity_spec(
-    name: str, chooser: str, alts: str, utility, available, coefficients: str | None, where: str
+    name: str, chooser: str, alts: str, utility, available, coefficients: str | None, where: str, own: Reader | None
 ) -> tuple[ChoiceModel, list[MeasureRef]]:
     """One template alternative over the alternatives' rows: bare names read the
     alternative, chooser.x the chooser, package.measure(attr) a published measure."""
@@ -176,6 +178,7 @@ def _entity_spec(
         None if available is None else rewritten(str(available), a_where),
         where,
         a_where,
+        own,
     )
     spec = ChoiceModel(
         name=name,
@@ -189,7 +192,7 @@ def _entity_spec(
 
 
 def parse_entity_choice(raw: dict, source: str = "") -> EntityChoice:
-    name = model_name(raw)
+    name, numbers = model_name(raw), own_numbers.now()
     unknown = set(raw) - {
         "model",
         "chooser",
@@ -204,12 +207,14 @@ def parse_entity_choice(raw: dict, source: str = "") -> EntityChoice:
     if unknown:
         raise SpecError(f"{name}: unknown keys {sorted(unknown)}")
     chooser, cfilter = _split_target(raw["chooser"], f"{name}.chooser")
+    own = None if numbers is None else numbers.of(chooser)
+    cfilter = own.formula(cfilter) if own is not None and cfilter is not None else cfilter
     alts, afilter = _split_target(raw["alternatives"], f"{name}.alternatives")
     coefficients = raw.get("coefficients")
     if coefficients is not None and not isinstance(coefficients, str):
         raise SpecError(f"{name}.coefficients: name a coefficient CSV file, e.g. coefficients: {name}.csv")
     spec, measures = _entity_spec(
-        name, chooser, alts, raw["utility"], raw.get("available"), coefficients, f"{name}.utility"
+        name, chooser, alts, raw["utility"], raw.get("available"), coefficients, f"{name}.utility", own
     )
     cap = EntityShadowPrice.parse(raw["shadow_pricing"], name) if raw.get("shadow_pricing") else None
     if "reasons" in raw:

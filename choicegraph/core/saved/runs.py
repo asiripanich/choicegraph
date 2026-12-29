@@ -58,7 +58,7 @@ from ..packages import entity_files
 from ..packages.decl import PackageDecl
 from ..packages.runplan import DEFAULT_FLOW
 from ..reporting.colour import mark
-from ..settings import extends, scenarios
+from ..settings import extends, scenarios, segments
 from ..tables import constants as constants_file, summaries
 from ..world.inputs import SAMPLE_OPTION
 
@@ -579,6 +579,10 @@ def write_config(decl, folder: str | Path) -> Path:
         for file, rel in layer.files():
             (dest / scenarios.FOLDER / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(file, dest / scenarios.FOLDER / rel)
+    if scenario is not None and scenario.groups:  # who is in its groups
+        have = segments.read(decl.chain)
+        text = "".join(f"{line}\n" for name in scenario.groups for line in have[name].lines())
+        (dest / segments.FILE).write_text(text, encoding="utf-8")
     return dest
 
 
