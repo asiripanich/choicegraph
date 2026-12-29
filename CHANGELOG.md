@@ -44,6 +44,7 @@ can change between releases, and no compatibility shims are kept.
 - **The browser app says "Taken out of the run" only of a step that you took out.** A project that looked like the MTC starter, such as Brisbane, had steps of that starter there which it never had. They are under
   **Add a step**, now also those that need no file, such as `school_escort_tour_modes`. The app keeps a note of what it took out of a package of your own (`.choicegraph/taken_out.json`), so **Put back** is there after a
   restart, with the place that the step had ([Settings and run order](docs/ui.md#settings-and-run-order)).
+- **The browser app edits a run order that is one list on one line.** In a package with `steps: [a, b, c]`, taking a step out or moving one stopped with `IndexError`. The step goes, moves and comes back in that line now.
 - **The browser app says which version it is, and the app in your browser opens the others.** Beside its name stands the number of a release, or `dev` and the commit, linked to it on GitHub. In the app in your browser a click on it
   lists the releases that have that page. Each opens in a new tab, so what you changed stays ([Which version you are on](docs/in-your-browser.md#which-version-you-are-on)).
 - **The Scenarios tab of the browser app changes each number of a coefficient.** A coefficient with several numbers, such as one for each purpose, is one row: type one value for all of them, or open the row and
