@@ -311,6 +311,7 @@
 <ul class="current">
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Scenarios: what if?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="future-years.html">Future years: what if, in 2050?</a></li>
+<li class="toctree-l1"><a class="reference internal" href="one-group.html">For one group of people</a></li>
 <li class="toctree-l1"><a class="reference internal" href="new-base.html">A new base: make a scenario the project</a></li>
 <li class="toctree-l1"><a class="reference internal" href="segments.html">Segments: who is affected?</a></li>
 <li class="toctree-l1"><a class="reference internal" href="what-did-what.html">What did what?</a></li>
@@ -374,6 +375,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-16" name="toctree-checkbox-16" role="switch" type="checkbox"/><label for="toctree-checkbox-16"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.6.html">0.6</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.5.html">0.5</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.4.html">0.4</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
@@ -427,7 +429,7 @@
           <section class="tex2jax_ignore mathjax_ignore" id="scenarios">
 <h1>Scenarios<a class="headerlink" href="#scenarios" title="Link to this heading">¶</a></h1>
 <p><strong>A scenario is the project run with a few things changed.</strong> You write only the changes, in one small file under <code class="docutils literal notranslate"><span class="pre">scenarios/</span></code>,
-run it beside the base run, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code> shows what moved. This page shows how to do each.</p>
+run it beside the base run, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code> shows what moved.</p>
 <div class="cg-figure">
 <svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 215" role="img" aria-label="The base run reads the project. A scenario run reads the same project with one small file of changes laid over it, and the same seed and households. choicegraph compare puts the two runs side by side.">
   <defs><marker id="cg-schead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
@@ -467,7 +469,7 @@ run it beside the base run, and <code class="docutils literal notranslate"><span
 </div>
 <p>Both runs have the same seed and the same households, so they differ <a class="reference internal" href="#why-a-change-is-the-scenario-s"><span class="xref myst">only by what the scenario changes</span></a>.
 A <a class="reference internal" href="future-years.html"><span class="std std-doc">future year</span></a> is a scenario too, with its own people, land use and roads, and the policies of that year start from it.</p>
-<p><a class="reference internal" href="segments.html"><span class="std std-doc">Segments</span></a>, <a class="reference internal" href="studies.html"><span class="std std-doc">studies</span></a> and <a class="reference internal" href="find-a-value.html"><span class="std std-doc">a search for a value</span></a> answer other questions about the future:</p>
+<p><a class="reference internal" href="segments.html"><span class="std std-doc">Segments</span></a>, <a class="reference internal" href="studies.html"><span class="std std-doc">studies</span></a> and <a class="reference internal" href="find-a-value.html"><span class="std std-doc">a search</span></a> answer other questions:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -502,7 +504,7 @@ A <a class="reference internal" href="future-years.html"><span class="std std-do
 </table>
 </div>
 <p><strong>Coming from ActivitySim:</strong> there, a scenario is usually a copy of the configs folder with a few files changed.
-Here it is one file with only the changes.</p>
+Here it is one small file.</p>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/scenarios.jpg"
  src="https://raw.githubusercontent.com/asiripanich/choicegraph/eddbd8c5d8fec2533a942c59e2fb5a592dc55fcc/videos/scenarios.mp4" aria-label="Video: Scenarios, 2:12"></video>
@@ -553,7 +555,11 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <td><p>an option the project has (any other name is an error; what a run keeps, as <code class="docutils literal notranslate"><span class="pre">save.state</span></code>, goes on <a class="reference internal" href="cli.html#the-project-s-own-options"><span class="std std-ref">the command</span></a>)</p></td>
 <td><p>the new value</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">description:</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">groups:</span></code></p></td>
+<td><p>skims and constants for <a class="reference internal" href="one-group.html"><span class="std std-doc">one group of people</span></a></p></td>
+<td><p>as <code class="docutils literal notranslate"><span class="pre">over_65:</span> <span class="pre">{constants:</span> <span class="pre">{costPerMile:</span> <span class="pre">9}}</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">description:</span></code></p></td>
 <td><p>nothing</p></td>
 <td><p>one line saying what the scenario is</p></td>
 </tr>
@@ -881,7 +887,7 @@ doing.</p>
 budget stays spare. Runs at once share the skims in memory. <code class="docutils literal notranslate"><span class="pre">--at-once</span> <span class="pre">N</span></code> sets the number yourself, and <code class="docutils literal notranslate"><span class="pre">--at-once</span> <span class="pre">1</span></code> runs them in
 turn. Each run divides its households <a class="reference internal" href="workers-memory-chunks.html#what-a-run-picks"><span class="std std-ref">for its share of the cores</span></a>. A run given <code class="docutils literal notranslate"><span class="pre">--blocks</span></code> or <code class="docutils literal notranslate"><span class="pre">--workers</span></code> has the machine to itself. Four seeds of a 200-household city took 19 seconds at once on
 4 cores, and 53 seconds in turn.</p>
-<p>Runs that go one after another each draw their <a class="reference internal" href="cli.html#run"><span class="std std-ref">screen</span></a>; of runs at the same time you see a line when each starts and
+<p>Runs one after another each draw their <a class="reference internal" href="cli.html#run"><span class="std std-ref">screen</span></a>; of runs at the same time you see a line when each starts and
 ends, and the rest is in each run's <code class="docutils literal notranslate"><span class="pre">run.log</span></code>. A run that fails is reported and the others still run. A misspelt name stops
 all of them.</p>
 <section id="starting-from-the-base-run">
