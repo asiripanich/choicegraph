@@ -5,6 +5,8 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **The mandatory tour steps have a group of their own.** In the Brisbane example and the MTC and SANDAG starters, how many work and school tours a person makes, and when, moved from the stage `daily_pattern` to
+  `mandatory_tours`; `daily_pattern` holds the day pattern (`cdap`) alone, so a `run:` that names `activitysim.daily_pattern` by itself runs only that. No result changes.
 - **An AI chat shows roads and transit lines on a map.** Ask which roads are full or which lines gain riders, and a map comes into the chat of a program that can show one: zoom it, click a road or a line, and pick
   another time of day. It has the look of the browser app's own, and no numbers by zone or of fewer than 20 vehicles or riders ([Roads and lines on a map](docs/ai-chat.md#roads-and-lines-on-a-map)).
 - **An AI chat opens the browser app straight on a map.** Ask it for a road, a transit line or where people change, and the app opens on that map, close to the road or line, in the time of day that you named
