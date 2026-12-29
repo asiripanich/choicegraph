@@ -1,5 +1,6 @@
 """Every name that a formula can read, what may be typed for it and how it shows (ui/vocabulary.py): the answer to GET names."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -14,6 +15,7 @@ from citydata import child_of, copy_city
 MODE = "travel.tour_mode"
 SPEC = "packages/travel/models/tour_mode.yaml"
 MTC = Path(choicegraph.__file__).parent / "extensions/activitysim/projects/mtc"
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def by(rows: list[dict]) -> dict[str, dict]:
@@ -55,6 +57,16 @@ def test_a_place_says_what_may_be_typed_for_it_and_where_it_leads(names):
         names["prepared"]["places"]
     )  # there the choosers' own columns have no place, and another's is the way to it
     assert prepared[""]["table"] == "tours" and "hh" in prepared["person.household"]["typed"]
+
+
+def test_each_picture_that_a_name_can_have_is_drawn_and_the_docs_list_them(names):
+    """The page draws a table for a picture that it does not know, so a slip would not show."""
+    page = (Path(choicegraph.__file__).parent / "ui/static/pills.js").read_text(encoding="utf-8")
+    drawn = set(re.findall(r'^  (\w+): "M', page, re.MULTILINE))
+    assert names["whose"]["skims"]["icon"] == "pins"
+    assert {look["icon"] for look in names["whose"].values()} <= drawn
+    listed = re.search(r"its picture \((.+?)\)", (ROOT / "docs/ui.md").read_text(encoding="utf-8")).group(1)
+    assert set(re.findall(r"`(\w+)`", listed)) == drawn - {"lock", "spark"}  # those are for what is no table's
 
 
 def test_a_column_says_what_it_holds_and_how_it_is_worked_out(names):
