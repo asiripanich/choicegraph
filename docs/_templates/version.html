@@ -1,2 +1,3 @@
-<p class="cg-version">Version {{ release }}</p>
-<div id="cg-versions" class="cg-versions"></div>
+{% if commit %}<p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/{{ commit }}">{{ commit[:7] }}</a></p>
+{% else %}<p class="cg-version">Version {{ release }}</p>
+{% endif %}<div id="cg-versions" class="cg-versions"></div>
