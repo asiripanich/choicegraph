@@ -1,1 +1,1 @@
-{"pyodide": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/", "code": "code.zip", "stored": "project.tar.gz", "project": "/home/you/myregion"}
+{"pyodide": "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/", "code": "code.zip", "examples": [{"id": "myregion", "name": "San Francisco Bay Area", "says": "", "stored": "myregion.tar.gz", "project": "/home/you/myregion"}, {"id": "brisbane", "name": "Brisbane", "says": "A small Brisbane: 327 suburbs, 5,000 homes, no road traffic and too few walks.", "stored": "brisbane.tar.gz", "project": "/home/you/brisbane"}]}
