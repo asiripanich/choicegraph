@@ -256,7 +256,16 @@ works in zone 19, the 22nd likeliest of 25. Click the choice to see why.
 - **What would have changed it** says how much more or less one part must count for another choice.
 - **What the chance is made of** has a small map for each part. Click one to see it on the large map.
 
-A choice of **when** has a table of hours, and one of **how** a bar for each option. When a later step changed what was chosen, the panel says what it became.
+A choice of **when** has a table of hours, and one of **how** a bar for each option.
+
+<details>
+<summary>A choice that a later step changed</summary>
+
+![This boy went to school in a shared car, says the box, as a parent drove the child. Below a line: alone, the child would have chosen the school bus, with a 78% chance](https://cg.amarin.dev/stable/_images/ui-household-changed.png)
+
+The box begins with what it became and why. What was chosen first is below the line, and the rest of the panel explains that.
+
+</details>
 
 ### What a run must have
 
@@ -298,6 +307,7 @@ The page needs none of these, and says more with them:
 | a column of text among the `attrs:` of the zones table | the name of each place; the first such column counts | *zone 614* |
 | `looks:` in a [`words.yaml`](ui.md#plain-names) | how a mode is drawn: `walk`, `bike`, `car`, `taxi` or `transit` | the page goes by its plain name, such as *Walk to bus*, and for a mode without one by the nest that it is in |
 | `asks:` in a [`words.yaml`](ui.md#plain-names) | what a step decides, such as *Where to go to school* | the [plain name](ui.md#plain-names) of the step |
+| `changes:` in a [`words.yaml`](ui.md#plain-names) | why a step changes a choice, such as *A parent drove the child.* | the name of the step |
 | `labels:` in a model | the [parts of its utility](https://cg.amarin.dev/stable/models/spec.html#labels), for the bars and the small maps | a part for each coefficient, with its plain name |
 | `minutes`, a derived column of the trips | how long each trip takes | every trip is drawn ten minutes long |
 | `uses_car`, a derived column of the trips | whether a trip takes a car of the household for certain; `tour.car > 0` where a household [shares its cars](https://cg.amarin.dev/stable/extensions/activitysim/household-cars.html) | no row for the cars |
@@ -313,6 +323,10 @@ names:
   WALK_BRT: Rapid line
 looks:
   WALK_BRT: transit
+changes:
+  share_a_bike:
+    why: A friend had a bike to share.
+    first: Alone, they would have chosen
 ```
 
 The three columns stand in `packages/activitysim/entities.yaml`, and no model reads them:

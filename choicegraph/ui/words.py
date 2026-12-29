@@ -28,6 +28,7 @@ _JARGON = re.compile(
 @dataclass(frozen=True)
 class Words:
     steps: dict[str, str] = field(default_factory=dict)  # a step -> one sentence
+    changes: dict[str, dict] = field(default_factory=dict)  # a step -> what to say of a choice it changed: {why, first}
     asks: dict[str, str] = field(default_factory=dict)  # a step -> the question that each of its choices answers
     names: dict[str, str] = field(default_factory=dict)  # an alternative, nest, key's value, column or stage of a run
     codes: dict[str, dict] = field(default_factory=dict)  # a key or a model -> its values

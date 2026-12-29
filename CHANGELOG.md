@@ -5,6 +5,11 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **The Explain tab of the browser app begins with what a choice became, where a later step changed it.** A child whom a parent drives to school stood under the heading **School bus**, the mode that the child's own trip had chosen,
+  while the timeline showed a car. The heading is now **Shared car, 2**, with why it changed, and below it stands what the child would have chosen alone, with its chance. It is the same for a place, an hour or a number of stops,
+  and a trip leads to the choice of its place also where that was changed. A project says why its own step changes a choice under `changes:` of its `words.yaml` ([One choice](docs/ui-results.md#one-choice)).
+- **`choicegraph explain` says what a choice became, where a later step changed it.** It said that this child took the school bus, and nothing of the car. The answer now begins with what the run ended with and the step that did it. An answer
+  about many choices, `--shares` too, has a note with how many of them a later step changed ([When a later step changed the choice](docs/explain.md#when-a-later-step-changed-the-choice)).
 - **The mandatory tour steps have a group of their own.** In the Brisbane example and the MTC and SANDAG starters, how many work and school tours a person makes, and when, moved from the stage `daily_pattern` to
   `mandatory_tours`; `daily_pattern` holds the day pattern (`cdap`) alone, so a `run:` that names `activitysim.daily_pattern` by itself runs only that. No result changes.
 - **An AI chat shows roads and transit lines on a map.** Ask which roads are full or which lines gain riders, and a map comes into the chat of a program that can show one: zoom it, click a road or a line, and pick

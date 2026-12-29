@@ -102,6 +102,22 @@ def test_every_model_is_worked_out_again_from_the_rows_of_one_household(run):
     assert len(said) < 15, said
 
 
+def test_a_child_who_is_taken_to_school_says_that_an_adult_took_them(run, folder):
+    """Of each choice that a later step changed, one step of the starter can have done it, and the panel says why."""
+    screen, by = Households(Dashboard(Workspace(folder.parents[1]))), defaultdict[str, set[str]](set)
+    bundles = run.columns.stored("escort_bundles", "household")
+    assert bundles is not None and bundles.len()
+    for household in bundles.unique().sort():
+        for c in chosen_by(run, household)[1]:
+            if c.now:
+                by[c.model] |= {*c.by} if len(c.by) == 1 else {"several"}
+        for c in plain(screen, "household", id=household)["choices"]:
+            if c["now"] and c["model"] in ("tour_mode_choice", "trip_mode_choice"):
+                assert c["now"]["why"] == "An adult of the home took the child, who goes the way the adult does."
+    assert by["tour_mode_choice"] == {"school_escort_tour_modes"} and by["stop_frequency"] == {"school_escort_trips"}
+    assert by["trip_mode_choice"] <= {"school_escort_trip_modes"} and "several" not in set().union(*by.values())
+
+
 def plain(screen: Households, route: str, **query: object) -> dict:
     said = ask(screen, route, {"run": "base", **{name: str(value) for name, value in query.items()}})
     return json.loads(json.dumps(said, allow_nan=False))
