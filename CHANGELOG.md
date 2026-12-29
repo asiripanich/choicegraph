@@ -218,6 +218,7 @@ can change between releases, and no compatibility shims are kept.
 - In a browser tab, Results warned that a run made there came from an unknown choicegraph. A run records the version of the code that made it now, from any folder.
 - The black bar over the app in a browser tab stays closed once it is closed, also through a run. Only something that went wrong brings it back.
 - On Windows, the browser app no longer shows an empty line after each line that a run prints.
+- On Windows, a page of the browser app no longer shows `PermissionError` when it reads a file in the instant in which an edit replaces it.
 - When a download of the app in a browser tab fails, the bar at its top says so. It said `app is undefined`.
 - **Every number of a model can be changed in the browser app, also after a calibration.** A model with numbers that `coefficients:` in project.yaml changes, as
   `choicegraph calibrate --accept` leaves it, could only be read there. A number now changes where it stands: as a value in project.yaml, in the CSV of changed rows that it

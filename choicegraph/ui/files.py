@@ -43,8 +43,9 @@ def settings_files(folder: Path, leave: Collection[Path] = ()) -> Iterator[Path]
 
 
 def read(path: Path) -> str:
-    """The file's text, with its line ends and byte-order mark."""
-    return path.read_bytes().decode("utf-8")
+    """The file's text, with its line ends and byte-order mark. Windows refuses to read it in the instant in which `write`
+    puts a new one in its place."""
+    return insist(path.read_bytes, path.parent).decode("utf-8")
 
 
 def may_write(path: Path) -> None:
