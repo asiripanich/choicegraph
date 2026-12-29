@@ -126,8 +126,8 @@ Working the options out takes a few seconds for each decision.
 
 - Of more than 100,000 households it reads 100,000, evenly picked, and says so.
 - When a later step changed what a choice had read, a line counts the choices that do not fit any more.
-- Two kinds of decision are grey in the list: a choice of a zone, as every zone has its own answer (follow it on [Explain](#explain)), and one with
-  more than 64 options.
+- Some decisions are grey in the list: a choice of a zone, as every zone has its own answer (follow it on [Explain](#explain)), one with more than
+  64 options, and one that chooses several times for the same chooser. Click a grey name, and the page says why.
 - A fractional run, and one saved without its tables, cannot be shown.
 
 </details>

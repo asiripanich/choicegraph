@@ -1,23 +1,21 @@
-"""The steps that a package.yaml of the project's own does not name and could, each with the edit that puts it back.
+"""The steps that were taken out of a package.yaml of the project's own, each with the edit that puts it back.
 
-A take out of a step in such a file leaves no line behind, so what was there is found elsewhere: in the file as it was
-just before the app took the step out; after a restart, in the package.yaml of the starter that the project is a copy of; and in the
-models/<step>.yaml files that no step of the package reads. A model that the starter ships and does not list itself is
-no step taken out, and is left alone.
+A take out of a step in such a file leaves no line behind. So the app keeps a note, `.choicegraph/taken_out.json` in the
+project's folder: each step that it took out, and the file as it was just before. A step that the project never had, such
+as another one of a starter that it looks like, is none of these: Add a step has it (add_step.py).
 """
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable
-from functools import lru_cache, partial
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import yaml
-
-from .._yaml import load_yaml, with_names
+from .._yaml import load_yaml
 from ..errors import SpecError
-from .files import plain, read
+from .files import plain, read, write
 from .step_edits import add_from, add_to_stage, flow, label_of
 
 if TYPE_CHECKING:
@@ -25,52 +23,59 @@ if TYPE_CHECKING:
     from .workspace import Workspace, _Loaded
 
 PutBack = tuple[Path, Callable[[str], str]]  # the package.yaml, and the edit of its text
+NOTE = Path(".choicegraph") / "taken_out.json"  # in the project's folder: {<package>.<step>: the package.yaml's text}
+
+
+def noted(root: Path) -> dict[str, str]:
+    """What the note says, the step that was taken out last at the end; empty when there is none that can be read."""
+    try:
+        said = json.loads(read(root / NOTE))
+    except (OSError, ValueError):
+        return {}
+    return {k: v for k, v in said.items() if isinstance(v, str)} if isinstance(said, dict) else {}
+
+
+def note(root: Path, step_id: str, before: str) -> None:
+    """Keep the package.yaml that a step is about to be taken out of. A step that is in the run after all does no harm here."""
+    said = noted(root)
+    said.pop(step_id, None)
+    (root / NOTE).parent.mkdir(exist_ok=True)
+    write(root / NOTE, json.dumps({**said, step_id: before}, indent=1, ensure_ascii=False) + "\n")
 
 
 def left_out(ws: "Workspace", loaded: "_Loaded") -> dict[str, PutBack]:
     """<package>.<step> -> how it is put back."""
     out: dict[str, PutBack] = {}
+    said = noted(ws.root)
     for name, pkg in loaded.declarations.packages.items():
         file = pkg.find("package.yaml")
         if file is None or not ws.owned(file):
             continue
         there = {s.label for s in pkg.steps} | {k.partition(".")[2] for k in ws._own_changes(loaded)}
         there = {label.rpartition(".")[2] for label in there}  # od_matrices.trips is listed as trips
-        for label, edit in _of_package(ws, loaded, pkg, file, there).items():
+        for label, edit in _of_package(pkg, file, there, said).items():
             out[f"{name}.{label}"] = (file, edit)
     return out
 
 
 def _of_package(
-    ws: "Workspace", loaded: "_Loaded", pkg: "PackageDecl", file: Path, there: set[str]
+    pkg: "PackageDecl", file: Path, there: set[str], said: dict[str, str]
 ) -> dict[str, Callable[[str], str]]:
     now = _listed(plain(read(file)))
-    before = [text for sid, text in ws.session.taken_out.items() if sid.partition(".")[0] == pkg.name]
     out: dict[str, Callable[[str], str]] = {}
-    if isinstance(now, list):
-        for sid, text in ws.session.taken_out.items():
-            label, was = sid.rpartition(".")[2], _listed(text)
-            at = [k for k, item in enumerate(was) if label_of(item) == label] if isinstance(was, list) else []
-            if sid.partition(".")[0] == pkg.name and label not in there and at:
-                out[label] = partial(add_from, source=text, index=at[0])
-        return out
-    starter, spares = _starter_list(pkg.name, frozenset(there))
-    known = loaded.files(ws)
-    mine = [
-        p.stem
-        for p in sorted((file.parent / "models").glob("*.yaml"))
-        if p.stem not in spares and p.resolve() not in known and _says_step(p)
-    ]
-    last = list(now)[-1] if now else ""
-    spare = {last: [*(now[last] if now else []), *mine]}
-    for steps, source in (*((_listed(t), t) for t in reversed(before)), (starter, None), (spare, None)):
-        for stage, items in steps.items() if isinstance(steps, dict) else ():
+    for sid, text in reversed(said.items()):
+        label, was = sid.rpartition(".")[2], _listed(text)
+        if sid.partition(".")[0] != pkg.name or label in there or type(was) is not type(now):
+            continue
+        for stage, items in was.items() if isinstance(was, dict) else [("", was)]:
             labels = [label_of(item) for item in items]
-            for k, item in enumerate(items):
-                if labels[k] not in there and labels[k] not in out and stage in now and _loads(pkg, labels[k]):
-                    out[labels[k]] = partial(
-                        add_to_stage, stage=stage, name=flow(item), before=labels[:k], source=source
-                    )
+            k = labels.index(label) if label in labels else -1
+            if k < 0 or isinstance(items[k], str) and not _loads(pkg, label):  # its file is gone since
+                continue
+            if isinstance(now, list):
+                out[label] = partial(add_from, source=text, index=k)
+            elif stage in now:
+                out[label] = partial(add_to_stage, stage=stage, name=flow(items[k]), before=labels[:k], source=text)
     return out
 
 
@@ -87,39 +92,3 @@ def _loads(pkg: "PackageDecl", label: str) -> bool:
     except SpecError:
         return False
     return True
-
-
-def _says_step(path: Path) -> bool:
-    """Whether a file of models/ holds a step: a model's spec, or what the step runs."""
-    try:
-        raw = load_yaml(plain(read(path)))
-    except (yaml.YAMLError, OSError, ValueError):
-        return False
-    return isinstance(raw, dict) and any(k in with_names(raw, path) for k in ("model", "use", "python", "od_matrices"))
-
-
-def _starter_list(package: str, labels: frozenset[str]) -> tuple[dict, set[str]]:
-    """The steps of the starter that a package.yaml was copied from, by stage, and the names of the starter's models:
-    of the starters with such a package, the one whose steps are the most like these. Empty when none is like them."""
-    best: tuple[dict, set[str]] = ({}, set())
-    most = 0.5
-    for steps, models in _shipped(package):
-        theirs = {label_of(item) for items in steps.values() for item in items}
-        alike = len(theirs & labels) / len(theirs | labels)
-        if alike > most:
-            best, most = (steps, models), alike
-    return best
-
-
-@lru_cache(maxsize=8)
-def _shipped(package: str) -> list[tuple[dict, set[str]]]:
-    """(steps: by stage, the names of its models) of the package in each starter that has it."""
-    from ..core.packages.extensions import starters
-
-    out = []
-    for folder in starters().values():
-        file = folder / "packages" / package / "package.yaml"
-        steps = _listed(plain(read(file))) if file.exists() else None
-        if isinstance(steps, dict):
-            out.append((steps, {p.stem for p in (file.parent / "models").glob("*.yaml")}))
-    return out
