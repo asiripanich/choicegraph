@@ -106,7 +106,7 @@ options:
 ### choicegraph mcp
 
 ```text
-usage: choicegraph mcp [-h] [--flow FLOW] [project]
+usage: choicegraph mcp [-h] [--flow FLOW] [--name NAME] [project]
 
 Let an AI program on this computer use a project: it reads totals, writes new scenarios and runs
 them. The program starts this command by itself; type it in a terminal to read how to connect one.
@@ -117,6 +117,8 @@ positional arguments:
 options:
   -h, --help   show this help message and exit
   --flow FLOW  the flow of run: to use, by name (default: the first one in project.yaml)
+  --name NAME  what you call the project in the chat, such as brisbane, when you connect several;
+               the AI sees it
 ```
 
 ### choicegraph lint
@@ -226,14 +228,15 @@ usage: choicegraph compare [-h] [--base RUN] [--segment NAME] [--models] [--anyw
 
 positional arguments:
   run[,run...]         the scenario's run: its folder or its name, such as dearer_driving; several
-                       are printed in one table, a column each
+                       are printed in one table, a column each, beside a column of the run that
+                       they are compared with
   project              the project folder (default: the one this folder is in)
 
 options:
   -h, --help           show this help message and exit
-  --base RUN           the run to compare it with (default: the one that run --base gave, else the
-                       run of the scenario that it starts from, else the run of its flow without a
-                       scenario, base)
+  --base RUN           the run to compare it with, or all of several (default: each one with the
+                       run that run --base gave, else with that of the scenario that it starts
+                       from, else with that of its flow without a scenario, base)
   --segment NAME       compare a part of the population: a segment of the project's segments.yaml,
                        such as low_income; the tables have every model's choices too, and go to
                        runs/NAME/compare/SEGMENT

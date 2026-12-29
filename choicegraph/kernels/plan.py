@@ -18,7 +18,8 @@ from typing import Any, NoReturn
 
 import numpy as np
 
-from ..data import CodedMatrix
+from ..ahead import Cells
+from ..data import CodedMatrix, Skims
 from ..evaluator import Evaluator
 from ..expressions import BINARY, BOOLEAN, COMPARE, FUNCTIONS, UNARY, Op
 from ..spec import Alternative, ChoiceModel
@@ -347,13 +348,20 @@ def coefficient_rows(plan: KernelPlan, compiled: Any, bound: Evaluator) -> tuple
 
 
 def by_periods(
-    plan: KernelPlan, bound: Evaluator, row: np.ndarray | None = None, transposed: Callable[[Leg], bool] | None = None
+    plan: KernelPlan,
+    bound: Evaluator,
+    ends: Callable[[str, np.ndarray], np.ndarray | None],
+    row: np.ndarray | None = None,
+    transposed: Callable[[Leg], bool] | None = None,
 ) -> list[tuple[np.ndarray, tuple]]:
     """The calls of a kernel: [(which pairs, the matrix of each leg for them)]. Pair q is of chooser row[q] of
     `bound`, or of chooser q without `row`. A kernel reads one matrix for each leg, so it runs once for each
     combination of the outbound and return periods among the pairs. The matrices are read where a skim store
     has them: a float32 matrix, or the (codes, values) of a coded one. A leg that `transposed` names is given as
-    its transpose (`Skims.transposed`), for a kernel that reads it by its second zone first."""
+    its transpose (`Skims.transposed`), for a kernel that reads it by its second zone first.
+
+    ends: the position in the skims of an end of a leg, for some of the pairs (their numbers), as a column or a row of
+    them for each pair; None for every zone. The skims are told what is about to be read (`Skims.expect`)."""
     skims: Any = bound.ctx.skims
     free = {leg.period for leg in plan.legs if not leg.pinned}  # a leg fixed to a period (od.X__MD) never changes
     periods: dict[str, Any] = {key: bound.od(key) for key in ("period", "back_period") if key in free}
@@ -367,22 +375,39 @@ def by_periods(
         of_pair = combo if row is None else combo[row]
         found = [np.flatnonzero(of_pair == c) for c in used]
 
-    def matrix(leg: Leg, chooser: int) -> Any:
+    expected: list[tuple[str, str, bool, Cells]] = []
+    shared: dict[tuple[int, str, str], Cells] = {}
+
+    def cells(k: int, frm: str, to: str) -> Cells:
+        """What call k reads of a leg between these ends."""
+
+        def find():
+            row, column = ends(frm, found[k]), ends(to, found[k])
+            if row is None or column is None:  # every zone, at one end: whole rows
+                return (np.arange(len(skims.zone_ids)) if row is None else row.ravel()), None
+            return row, column
+
+        return shared.setdefault((k, frm, to), Cells(find))
+
+    def matrix(k: int, leg: Leg, chooser: int) -> Any:
         turned = transposed is not None and transposed(leg)
         if leg.pinned:
             label = leg.pinned
         else:
             groups = periods[leg.period]
             label = str(groups.labels[groups.codes[chooser]])
+        expected.append((leg.name, label, turned, cells(k, *((leg.to, leg.frm) if turned else (leg.frm, leg.to)))))
         if isinstance(skims, TwoZoneSkims):
             return small_leg(skims, leg.name, label, turned)
         return _leg_arrays((skims.transposed if turned else skims.matrix)(leg.name, label))
 
     calls = []
-    for pairs in found:
+    for k, pairs in enumerate(found):
         if len(pairs):
             chooser = pairs[0] if row is None else row[pairs[0]]  # one of them tells the periods of all
-            calls.append((pairs, tuple(matrix(leg, chooser) for leg in plan.legs)))
+            calls.append((pairs, tuple(matrix(k, leg, chooser) for leg in plan.legs)))
+    if expected and isinstance(skims, Skims):
+        skims.expect(expected)
     return calls
 
 

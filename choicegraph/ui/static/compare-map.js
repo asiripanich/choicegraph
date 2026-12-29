@@ -17,15 +17,16 @@ const EVERY = "all";
 export const ZONES = "zones";  // the address, for the zones as they are
 
 // ---------------------------------------------------------------------- the questions
-// asks: what the address says: {open, pick, at, area}; the map's own question is asked again only for another base
-export function useWhere({ on, page, base, runs, run, made, panel, filters, anyway, asks }) {
+// own: the runs that stand beside another than the base; asks: what the address says: {open, pick, at, area}; the map's own question is asked
+// again only for another base
+export function useWhere({ on, page, base, own, runs, run, made, panel, filters, anyway, asks }) {
   const { pick, at, area } = asks, { key, nest } = rowOf(pick);
-  const question = on && base ? JSON.stringify([base, runs, run, made, panel, filters, anyway, pick, at, area]) : null;
+  const question = on && base ? JSON.stringify([base, own, runs, run, made, panel, filters, anyway, pick, at, area]) : null, under = own[run] || base;
   const found = useAsked("dashboard/map", question, {
-    base, runs: runs.join(","), run, panel, filters: JSON.stringify(filters), anyway: anyway.join(","), key, nest: nest ? "1" : "", at, page,
+    base, bases: JSON.stringify(own), runs: runs.join(","), run, panel, filters: JSON.stringify(filters), anyway: anyway.join(","), key, nest: nest ? "1" : "", at, page,
     ...(area === ZONES ? { zones: "1" } : area ? { by: area } : {}),
   });
-  const ground = useAsked("map", on && base ? JSON.stringify([base, made]) : null, { run: base });
+  const ground = useAsked("map", on && base ? JSON.stringify([under, made]) : null, { run: under });
   return { ...found, ground };
 }
 
@@ -97,18 +98,19 @@ function saidRange({ lo, hi }, unit) {
 }
 
 // ---------------------------------------------------------------------- the screen
-// runs: those that can be shown; run: the one that is, "" for the base alone; found: what useWhere says; panels: those of the view
+// base: what the run stands beside; runs: those that can be shown; run: the one that is, "" for the base alone; found: what useWhere says; panels:
+// those of the view
 export function OnMap({ base, runs, run, asks, found, panels, go, some, clear }) {
   const { view, fresh, error, ground } = found;
   const wrong = error || ground.error, wait = !wrong && !(fresh && ground.fresh);
   const usual = asks.pick || asks.at || asks.area;
   return html`
-    ${view && !view.why ? html`<${Controls} view=${view} panel=${panels.find((p) => p.name === view.panel)} runs=${runs} run=${run} asks=${asks} go=${go} />` : null}
+    ${view && (!view.why || runs.length > 1) ? html`<${Controls} view=${view} panel=${panels.find((p) => p.name === view.panel)} runs=${runs} run=${run} asks=${asks} go=${go} />` : null}
     ${wrong ? html`<section class="ccard cstate" role="alert"><h2>This can't be worked out</h2><p class="error">${wrong}</p><div class="row-gap">
       ${some ? html`<button class="btn" onClick=${clear}>Clear filters</button>` : null}${usual ? html`<button class="btn" onClick=${() => go({ pick: "", at: "", area: "" })}>Start with the usual map</button>` : null}</div></section>` : null}
     ${wait ? html`<${Working}>Counting zone by zone. The first time, this takes some seconds…<//>` : null}
     ${view && ground.view && !wrong ? html`<div class=${wait ? "cresult cdim" : "cresult"} inert=${wait}>${view.why ? html`<section class="ccard cstate"><h2 class="mono">${soft(view.panel)}</h2>
-      <p>This can't be shown on a map: ${view.why}${/[.!?]$/.test(view.why) ? "" : "."}</p><p class="mut">Pick another decision.</p></section>`
+      <p>This can't be shown on a map: ${view.why}${/[.!?]$/.test(view.why) ? "" : "."}</p>${Object.values(view.panels).some((why) => !why) ? html`<p class="mut">Pick another decision.</p>` : null}</section>`
       : html`<${Card} key=${`${view.panel} ${view.by} ${view.at}`} view=${view} ground=${ground.view} panel=${panels.find((p) => p.name === view.panel)} base=${base} asks=${asks} some=${some} go=${go} clear=${clear} />`}</div>` : null}`;
 }
 
@@ -122,10 +124,12 @@ const picked = (view) => view.key === null ? EVERY : rowId({ key: view.key }, vi
 const rowsIn = (view, panel) => panel && panel.value === "sum" ? first(panel.name.replace(/_/g, " ")) : first(rowsOf(view.table));
 
 function Controls({ view, panel, runs, run, asks, go }) {
+  const which = runs.length > 1 ? html`<div class="cviews" role="group" aria-label="Which run">${runs.map((r) => html`<button key=${r} class="mono" aria-pressed=${r === run} onClick=${() => go({ of: r === runs[0] ? "" : r })}>${r}</button>`)}</div>` : null;
+  if (view.why) return html`<div class="cask">${which}</div>`;
   const all = options(panel), now = picked(view), nests = all.filter((o) => o.nest), rest = all.filter((o) => !o.nest), rows = rowsIn(view, panel).toLowerCase();
   const list = (its) => its.map((o) => html`<option value=${o.id}>${o.says}</option>`);
   return html`<div class="cask">
-    ${runs.length > 1 ? html`<div class="cviews" role="group" aria-label="Which run">${runs.map((r) => html`<button key=${r} class="mono" aria-pressed=${r === run} onClick=${() => go({ of: r === runs[0] ? "" : r })}>${r}</button>`)}</div>` : null}
+    ${which}
     ${all.length ? html`<label class="cask-one"><span>Count</span><select value=${now} onChange=${(e) => go({ pick: e.target.value })}>
       <option value=${EVERY}>all ${rows}</option>${all.some((o) => o.id === now) || now === EVERY ? null : html`<option value=${now}>${view.key.join(", ")}</option>`}
       ${nests.length ? html`<optgroup label="Together">${list(nests)}</optgroup><optgroup label="One by one">${list(rest)}</optgroup>` : list(rest)}</select></label>` : null}
@@ -149,7 +153,7 @@ function Card({ view, ground, panel, base, asks, some, go, clear }) {
   const what = `${rows}${option ? `: ${option.says}` : view.key === null ? "" : `: ${view.key.join(", ")}`}`;
   const unclear = alone ? 0 : entries.filter((e) => e.change && !e.clear).length, moved = alone ? 0 : entries.filter((e) => e.change).length;
   return html`<article class="ccard cmap" aria-label="Map">
-    <div class="cpanel-head"><div><h2>${what}</h2><p class="mut sm"><span class="mono">${soft(view.panel)}</span>, by zone of ${place.said.toLowerCase()}${area ? `, put together by ${area.said.toLowerCase()}` : ""}</p></div>
+    <div class="cpanel-head"><div><h2>${what}</h2><p class="mut sm"><span class="mono">${soft(view.panel)}</span>, by zone of ${place.said.toLowerCase()}${area ? `, put together by ${area.said.toLowerCase()}` : ""}${alone ? null : html`. <span class="mono">${soft(view.run)}</span> beside <span class="mono">${soft(base)}</span>`}</p></div>
       <p class="cmap-total"><strong>${alone ? count(total.was) : saidChange(total.x, unit)}</strong><span class="mut sm">${alone ? "in all" : total.change ? html`in all, ${total.clear ? saidRange(total, unit) : "which could be chance"}` : "no change in all"}</span></p></div>
     <${Places} view=${view} ground=${ground} entries=${entries} words=${words} says=${`Map of ${what}: ${alone ? "how many" : "the change"} in each ${area ? area.said.toLowerCase() : "zone"}. The list beside it says the same.`} />
     ${unclear > moved / 2 ? html`<p class="cwarn sm">In ${whole(unclear)} of the ${whole(moved)} ${area ? "areas" : "zones"} with a change, it could be chance: too few households changed there.${larger(view) ? html` Larger areas tell more: <button class="link" onClick=${() => go({ area: larger(view).column })}>show ${larger(view).said.toLowerCase()} (${larger(view).n})</button>.` : ""}</p>` : null}

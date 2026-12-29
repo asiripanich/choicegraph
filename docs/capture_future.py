@@ -1,5 +1,5 @@
-"""Make what docs/future-years.md shows of a real model: docs/compare_output/future.txt, from which its chart is drawn, docs/ui-future-years.png and
-docs/ui-future-folder.png. And what docs/new-base.md does: docs/ui-new-base.png and docs/ui-own-project.png.
+"""Make what docs/future-years.md shows of a real model: docs/compare_output/future.txt, from which its chart is drawn, and years.txt, docs/ui-future-years.png,
+docs/ui-future-folder.png and docs/ui-future-results.png. And what docs/new-base.md does: docs/ui-new-base.png and docs/ui-own-project.png.
 
     uv run --group browser python docs/capture_future.py DATA PROJECT [CHROMIUM]
 
@@ -10,6 +10,7 @@ times 10% longer in the peaks. It is made in PROJECT, a new folder that ends in 
 about 3 minutes on 4 cores. A PROJECT that is there already is only compared and photographed.
 """
 
+import os
 import shutil
 import subprocess
 import sys
@@ -63,6 +64,7 @@ steps:
   activitysim.workplace_location: {shadow_pricing: null}
 """
 COMPARED = ("2050", "2050_dearer_driving", "2050_dearer_driving --base base")
+TOGETHER = "2050,2050_dearer_driving"  # the year and its policy in one table
 COUNTIES = (1, 3)  # San Francisco and Santa Clara, where most of the made-up growth is
 
 
@@ -95,9 +97,16 @@ def future(data: Path, inputs: Path) -> None:
     write_omx(inputs / "2050/roads.omx", np.load(data / "skims/zones.npy"), longer)
 
 
-def command(project: Path, *words: str) -> str:
+def command(project: Path, *words: str, coloured: bool = False) -> str:
     real = [sys.executable, "-m", "choicegraph", *words]
-    return subprocess.run(real, cwd=project, check=True, stdout=subprocess.PIPE, encoding="utf-8").stdout
+    env = {**os.environ, "FORCE_COLOR": "1", "TERM": "xterm-256color"} if coloured else None
+    return subprocess.run(real, cwd=project, env=env, check=True, stdout=subprocess.PIPE, encoding="utf-8").stdout
+
+
+def compared(project: Path, words: str, coloured: bool = False) -> str:
+    """What a comparison prints down to its totals: what comes after them is one table for each summary."""
+    total = command(project, "compare", *words.split(), coloured=coloured).split("\n\n", 2)[:2]
+    return f"$ choicegraph compare {words}\n" + "\n\n".join(total) + "\n"
 
 
 def make(project: Path, data: Path) -> None:
@@ -115,17 +124,23 @@ def make(project: Path, data: Path) -> None:
 def main(data: Path, project: Path, chromium: str | None = None) -> None:
     if not project.exists():
         make(project, data)
-    printed = []
-    for words in COMPARED:  # its totals: what comes after them is one table for each summary
-        total = command(project, "compare", *words.split()).split("\n\n", 2)[:2]
-        printed.append(f"$ choicegraph compare {words}\n" + "\n\n".join(total) + "\n")
-    (DOCS / "compare_output/future.txt").write_text("\n".join(printed), encoding="utf-8")
+    printed = "\n".join(compared(project, words) for words in COMPARED)
+    (DOCS / "compare_output/future.txt").write_text(printed, encoding="utf-8")
+    (DOCS / "compare_output/years.txt").write_text(compared(project, TOGETHER, coloured=True), encoding="utf-8")
     app = App(Workspace(project), 0, token="pictures")
     threading.Thread(target=app.serve_forever, daemon=True).start()
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=chromium)
         page = browser.new_page(viewport={"width": 1360, "height": 764}, device_scale_factor=2)
-        page.goto(f"http://127.0.0.1:{app.port}/?token={app.token}#scenarios")
+        address = f"http://127.0.0.1:{app.port}/?token={app.token}#"
+        page.set_viewport_size({"width": 1360, "height": 894})  # down to the end of the figures
+        page.goto(f"{address}results?base=base&runs={','.join(SCENARIOS)}")
+        page.locator(".cresult:not(.cdim)").first.wait_for()
+        page.wait_for_timeout(1500)  # numbers and boxes fade in
+        page.screenshot(path=DOCS / "ui-future-results.png")
+        page.set_viewport_size({"width": 1360, "height": 764})
+        page.goto("about:blank")
+        page.goto(f"{address}scenarios")
         page.get_by_text("from 2050").first.wait_for()
         page.wait_for_timeout(4000)  # lint has answered, and what the saved runs are
         page.screenshot(path=DOCS / "ui-future-years.png")

@@ -535,6 +535,16 @@ VIDEOS = (
         commit="37345c138980b7a841c381df3404ffd0237fa8d5",
     ),
     Video(
+        "policy-beside-its-year",
+        "Compare a policy with its own year",
+        "1:23",
+        "future-years",
+        "Dearer driving in 2050 seems to bring more traffic, until you put it beside 2050 and not beside today. The Results tab and the command do so by themselves.",
+        "Recorded with the development version, December 2026, with a made-up 2050",
+        commit="b5a6b5356f1545ed7be93a44e8421ff39f7d672f",
+        section="#in-the-browser-app",
+    ),
+    Video(
         "how-sure-is-your-forecast",
         "How sure is your forecast?",
         "0:54",
@@ -799,10 +809,10 @@ VIDEOS = (
     Video(
         "ask-from-an-ai-chat",
         "Ask your model from an AI chat",
-        "1:40",
+        "1:51",
         "ai-chat",
         "What if transit cost half as much? An AI chat writes the scenario, runs the model on your computer and shows the chart.",
-        commit="3d893f14e05591dd1a80427cdf008bfe859ba953",
+        commit="187e30dfe8039c96ad1ef6ad720ecb2e43b1dd01",
         group="videos-app",
     ),
     Video(

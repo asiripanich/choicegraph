@@ -12,9 +12,11 @@
   <a href="https://cg.amarin.dev/"><img src="https://img.shields.io/badge/docs-cg.amarin.dev-blue" alt="documentation"></a>
 </p>
 
-Choice simulation for strategic transport models, built to be faster than ActivitySim and to use
-less memory. The demand models are YAML specs and CSV coefficients, with a road assignment that
-repeats until trips settle.
+**See what a policy would do to a whole region's travel, on one ordinary computer.**
+
+choicegraph simulates the daily choices of every household, several times faster than ActivitySim and in less memory. So you can
+run many scenarios and get a range for each forecast, not a single number. Models are plain YAML and CSV files. Import one from
+ActivitySim, change it in the browser app, or ask it questions from an AI chat.
 
 <h3 align="center"><a href="https://cg.amarin.dev/">Read the documentation at cg.amarin.dev</a></h3>
 

@@ -237,7 +237,7 @@ def test_the_project_as_it_is_and_its_scenarios_are_made_in_one_go(tmp_path):
         "wrong": "failed",
         "far": "finished",
     }
-    assert all(r["base"] == ("base" if r["of"] != "base" else None) for r in now["asked"])
+    assert all(r["bases"] == (["base"] if r["of"] != "base" else []) for r in now["asked"])
     assert "has no coefficient nothing" in runner.of("wrong")["message"]
     assert len(runner.of("near")["progress"]["steps"]) == 3 and runner.of("near")["console"]
     metas = {name: json.loads((root / "runs" / name / "run.json").read_text()) for name in ("base", "near", "far")}

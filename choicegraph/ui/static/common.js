@@ -191,6 +191,9 @@ export const sentence = (text, names = []) => {
 };
 // a sentence with its `commands` set as such
 export const coded = (text) => text.split("`").map((part, i) => i % 2 ? html`<span class="mono">${part}</span>` : part);
+// a text with these names in it set as such; `study: scenario` is one name too
+const NAMES = /((?:[\w-]+(?:\.[\w-]+)*: )?[\w-]+(?:\.[\w-]+)*)/;
+export const named = (text, names) => text.split(NAMES).map((part, i) => i % 2 && names.includes(part) ? html`<span class="mono">${part}</span>` : part);
 // puts the keyboard on this, where the button that was pressed goes away
 export const focusNow = (what) => { if (what) what.focus({ preventScroll: true }); };
 

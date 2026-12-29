@@ -27,7 +27,8 @@ can change between releases, and no compatibility shims are kept.
   ([A kind](docs/develop/extensions.md#a-kind-kinds)).
 - **Ask from an AI chat, with `choicegraph mcp`.** The Claude desktop app, Claude Code or another program that speaks the Model Context Protocol can read a project on the same
   computer, write a scenario, with a constant, skims or coefficients changed, run it and read the results beside the project's own run. A program that supports MCP Apps shows them as a chart in
-  the chat, and "open it in the app" opens the browser app on that run. The chat never changes the project itself, and its answers hold totals only: no household, no person, no zone. It needs `pip install "choicegraph[mcp]"`
+  the chat, and "open it in the app" opens the browser app on that run. The chat never changes the project itself, and its answers hold totals only: no household, no person, no zone. It needs `pip install "choicegraph[mcp]"`.
+  With `--name brisbane` one chat can use several projects, and every answer and chart says whose it is
   ([Ask from an AI chat](docs/ai-chat.md)).
 - **An example of a home that plans its day together**, `examples/brisbane/tasha`: the people of the Brisbane example, modelled the way of TASHA, the model of Toronto. They choose what to do, the
   activities are put into the day one after another, the cars go to the tours for which the utility of the whole home is largest, and who has none may get a lift from someone who really
@@ -52,6 +53,13 @@ can change between releases, and no compatibility shims are kept.
 - **The Scenarios tab of the browser app draws the tree of scenarios over its columns**, and each value as a band, from the scenario that sets it over all that take it. After an edit it says which scenarios follow, and how many saved runs
   are out of date. A new scenario can take its data from a folder, such as `inputs/2050/`: each table gets the file of its name there. The rows of the input files say how many rows each has, and those of skim files how many matrices. A
   scenario can start from another one later on, be copied under another, and be deleted while others start from it: they keep their numbers, or go too ([Scenarios side by side](docs/ui-scenarios.md)).
+- **Each run is compared with that of the scenario it starts from, also when there are several.** `choicegraph compare 2050,2050_dearer_driving` puts 2050 beside today and its policy beside 2050, in one table. So do the Results tab of the
+  browser app, with its map, **Who gains** and the roads, **Compare them** after a run, and a study that runs both, draw by draw. `--base RUN`, or **Compared with** in the app, puts them all beside one run,
+  and a run that was told to start from another one (`choicegraph run --base`) stands beside that one ([Future years](docs/future-years.md#run-and-compare)).
+- **A comparison says when a scenario has other households**, such as a future year, and how many: "2050 has other households than base, 65,000 instead of 50,000". Totals hold that difference; shares, and numbers per household or person, do not.
+  `run.json` says how many `households` a run had.
+- **`choicegraph lint` and `choicegraph run` say when `sample:` is a number and the scenario has households of its own**: 5,000 is another share of them than of the project's, and `choicegraph compare` refuses such a pair. A percent, such as 10%, is the same share of both.
+- **`choicegraph compare STUDY` prints the columns of several scenarios a few at a time**, so that a table fits the screen, and leaves out the tables in which nothing changed.
 - **A scenario can be made the project**: `choicegraph promote 2050 --keep-as today`, or **Make it the project…** in the menu of a scenario in the browser app, with one Undo. What the project was is the scenario `today` then, and every
   scenario keeps its numbers: what each reads is compared before and after, and nothing is written when a number would be another one. The saved runs go along under their new names, so none has
   to run again, and a study runs `today` in place of 2050. The scenarios that started from the project start from `today`, or go on from the project with `--others follow` ([Make a scenario the project](docs/new-base.md)).
@@ -67,6 +75,9 @@ can change between releases, and no compatibility shims are kept.
   trips take 4 s in place of 69, and every choice is the same. `choicegraph compile` makes the code for them ahead ([Two zone levels](docs/develop/skims.md#two-zone-levels)).
 - **Accessibility with two zone levels takes a tenth of the time.** What is between large zones is worked out once for each pair of them, not of small zones, with the same numbers. SEMCOG's, with 28,637 small zones, took
   16 minutes and takes 1 ([Two zone levels](docs/develop/skims.md#two-zone-levels)).
+- **Skims larger than the memory wait less for the disk.** Before a compiled model computes a chunk of choosers, choicegraph asks for the parts of the skims that the chunk reads, so that the disk brings them in
+  together, and no longer reads whole matrices that cannot stay in memory. On the whole of SANDAG, whose skims are 50 GB, a machine of 17 GB with four blocks at once computes a chunk of the scheduling of work tours in about 5 s in place of 50. The results are the same. Not on Windows
+  ([Skims larger than the memory](docs/develop/skims.md#skims-larger-than-the-memory)).
 - **`activitysim.disaggregate_accessibility` divides its work among the processes of a run.** Each of them worked out every origin zone, so four processes took four times the memory, and the whole of SANDAG stopped in this step
   with the default settings. Each takes a share of the origins now, and the nearest origin zone is looked up only for homes in a zone that is none. The results are the same.
 - **`choicegraph status` no longer calls a run stale when a setting says the same in other words**: the patterns of `times:` or the keys of `rename:` in another order, or a skim times 1. A run
@@ -121,6 +132,7 @@ can change between releases, and no compatibility shims are kept.
   steps that run again on the graph and takes the others from the run. A run that failed is carried on from where it got to. The run.json of such a run says which one it
   carries on from, under `carried_on` ([Run only what changed](docs/ui-run.md#run-only-what-changed)).
 - **A click on Start is no longer lost** in the browser app when a file of the project changed just before. The button was off for a moment then, and now it waits for the check and starts the run. The same holds for Start the calibration and Start the search.
+  Nor is a click or a key lost when the graph beside the form is read again after an edit.
 - **The browser app asked whether to leave a form that it was saving**, as if that were not saved. It did so each time when a table was added, and on a slow machine for a new option, group, nest, setting,
   constant, column, formula or link, when something else was clicked before the answer came. A form that is refused is still asked about.
 - **The Explain tab of the browser app explains a whole model**, as `choicegraph explain` does: what sets those who took an option apart from those who could have and did not, and
@@ -207,6 +219,7 @@ can change between releases, and no compatibility shims are kept.
 - In a browser tab, Results warned that a run made there came from an unknown choicegraph. A run records the version of the code that made it now, from any folder.
 - The black bar over the app in a browser tab stays closed once it is closed, also through a run. Only something that went wrong brings it back.
 - On Windows, the browser app no longer shows an empty line after each line that a run prints.
+- On Windows, a page of the browser app no longer shows `PermissionError` when it reads a file in the instant in which an edit replaces it.
 - When a download of the app in a browser tab fails, the bar at its top says so. It said `app is undefined`.
 - **Every number of a model can be changed in the browser app, also after a calibration.** A model with numbers that `coefficients:` in project.yaml changes, as
   `choicegraph calibrate --accept` leaves it, could only be read there. A number now changes where it stands: as a value in project.yaml, in the CSV of changed rows that it
