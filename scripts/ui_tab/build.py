@@ -64,8 +64,8 @@ SHAPES = (
 SHAPEFILE = tuple(f"bayarea_rtaz1454_rev1_WGS84.{part}" for part in ("shp", "dbf", "prj"))
 CITY = ROOT / "examples" / "brisbane"
 # What examples/brisbane/small.py made. A commit that is not in main holds it, as those of the videos (docs/_videos.py)
-SMALL_BRISBANE = "https://raw.githubusercontent.com/asiripanich/choicegraph/4f6a53e78efec14a1e142e59b1810f26d197d4af/data/brisbane-small.tar.gz"
-SMALL_BRISBANE_SHA256 = "75f2b83f26092de29218acbf602cc97325ec2e3fc2d8da000f535c2666ec798e"
+SMALL_BRISBANE = "https://raw.githubusercontent.com/asiripanich/choicegraph/4a1a7183e3df71b144b6cf0822d2c1aac3810b80/data/brisbane-small.tar.gz"
+SMALL_BRISBANE_SHA256 = "fbc3703cbf5497d0a9aeac9a83625a9a9b8a294548dd1e20adbc7ccb2db6a748"
 ESTIMATIONS = {  # those that end in a tab in some 15 seconds, and what the app says of them
     "long_term": "Cars owned, working from home, and days a week worked at home",
     "rides": "Who drives each child to school, and home",
