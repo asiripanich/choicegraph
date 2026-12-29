@@ -71,7 +71,7 @@ worker, which does the run and sends its progress and results back. Stopping the
   <img src="_static/in-your-browser-phone.png" width="520" alt="The Run screen on a phone: while a run goes, the black bar names the step it is at; after it, the finished run is under the form">
 
 - **The choices are the same** as those of an installed choicegraph: a test holds every share of all 45 steps to them.
-- **What is left out:** a run uses one core, so Memory and Workers stay empty, and there is no road assignment. The project is the example; you can't bring your
+- **What is left out:** a run uses one core, so the form has no **Memory, cores, checkpoints**, and there is no road assignment. The project is the example; you can't bring your
   own files yet.
 
 <details>

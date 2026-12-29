@@ -7,7 +7,7 @@ the road network table and the cache that holds the network's nodes. The docs bu
 itself, because it needs the data, the download and about ten minutes, so the output is kept in
 docs/mtc_loop_output/ and made again with this script when the example changes.
 
-It runs the project, lints it, explains its choices, and draws the charts and network.svg: the roads'
+It keeps the two files of settings of the project, lints it, runs it, explains its choices, and draws the charts and network.svg: the roads'
 PM flows in the last pass, and how much each link's time moved from one pass to the next. The assignment
 overwrites its outputs/aequilibrae/links.parquet every pass, so the run is watched and each version copied as it
 appears. It also writes run-facts.txt: the run's time, passes and peak memory as the run counted them.
@@ -92,6 +92,10 @@ def main(work: Path, out: Path, keep: Path | None = None) -> None:
             shown = " ".join(["$ choicegraph explain WORK/run tour_mode_choice", *args])
             (out / f"{name}.html").write_text(coloured("\n".join([shown, *lines])), encoding="utf-8")
 
+        for name in ("project", "local"):  # the two files of settings that build.py wrote
+            text = (project / f"{name}.yaml").read_text(encoding="utf-8")
+            text = text.replace(f"{ROOT}/", "").replace(f"{work}/", "WORK/").replace(str(work), "WORK")
+            (out / f"region-{name}.yaml").write_text(text, encoding="utf-8")
         command("lint", "lint", "WORK/project")
         command("run", "run", "WORK/project", "--out", "run", watch=True)
         shown = (out / "run.txt").read_text(encoding="utf-8").splitlines()
