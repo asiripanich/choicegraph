@@ -1,12 +1,12 @@
-"""Capture the output that docs/scenarios.md, docs/segments.md, docs/studies.md, docs/cli.md and docs/run-output.md show of one project run many
+"""Capture the output that docs/scenarios.md, docs/segments.md, docs/studies.md and docs/cli.md show of one project run many
 times: scenarios beside their base, seeds, and a study.
 
     python docs/capture_scenarios.py DATA OUT_DIR [--study]
 
-DATA holds `region-5k/`, `region-50k/` and `skims/`, as `scripts/data_pack.sh use DATA` copies them. The project is the MTC starter
+DATA holds `region-5k/` and `skims/`, as `scripts/data_pack.sh use DATA` copies them. The project is the MTC starter
 on 5,000 households of the whole region, without shadow prices: a sample of households leaves most zones over their target.
-The docs build has no such data, so the output is kept in docs/compare_output/, docs/study_output/ and docs/mtc_loop_output/ with
-its colours, and made again with this script when what the commands print changes. It takes about 5 minutes on 4 cores, and the
+The docs build has no such data, so the output is kept in docs/compare_output/ and docs/study_output/ with its
+colours, and made again with this script when what the commands print changes. It takes about 5 minutes on 4 cores, and the
 study, 203 runs, 20 more.
 """
 
@@ -44,7 +44,9 @@ vary:
 
 
 def main(data: Path, docs: Path, study: bool) -> None:
-    compared, studied, printed = docs / "compare_output", docs / "study_output", docs / "mtc_loop_output"
+    compared, studied = docs / "compare_output", docs / "study_output"
+    for folder in (compared, studied):
+        folder.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp) / "bay_area"
         for name, text in {
@@ -101,12 +103,6 @@ def main(data: Path, docs: Path, study: bool) -> None:
         chance = next(i for i, line in enumerate(few) if "means over 4 seeds" in line)
         kept = [*few[:4], *few[totals : more + 1], "", *few[chance : chance + 2]]
         (compared / "few.txt").write_text("\n".join(kept) + "\n", encoding="utf-8")
-        run = command("run", "--verbose", "--name", "fifty", "--inputs-dir", str(data / "region-50k")).splitlines()
-        at = next(i for i, line in enumerate(run) if "initialize_vehicles" in line)
-        end = next(i for i, line in enumerate(run) if "trip_mode_choice" in line)
-        kept = [line for line in run[1 : at + 1] if "local.yaml sets" not in line]
-        short = "\n".join(["$ choicegraph run --verbose", *kept, "    ...", *run[end:]]) + "\n"
-        (printed / "run-table.txt").write_text(short.replace("runs/fifty", "runs/base"), encoding="utf-8")
 
 
 if __name__ == "__main__":

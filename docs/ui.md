@@ -231,10 +231,6 @@ hand. In a project that owns its files, it is any difference from what the file 
 
 ## Settings and run order
 
-```{raw} html
-:file: _generated/showcase/video-app-steps.html
-```
-
 ![school_location with its shadow pricing changed and its menu open; free_parking, moved before the step it needs, has a mark in the run order](ui-steps.png)
 
 - **Settings** has a row for each thing the step can be told, with what it does and where its value comes from ([Settings of a step](ui-model.md#settings-of-a-step)).

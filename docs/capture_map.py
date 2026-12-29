@@ -41,6 +41,8 @@ def lay_under(page: Page, ground: str) -> None:
 
 
 def main(project: Path, run: str, out: Path, chromium: str | None = None) -> None:
+    if not (project / "runs" / run).is_dir():  # the page would show the base alone
+        raise SystemExit(f"{project} has no run {run}")
     server = App(Workspace(project), token="pictures")
     threading.Thread(target=server.serve_forever, daemon=True).start()
     with sync_playwright() as playwright:

@@ -8,7 +8,7 @@ scenario changes there.** This page shows how to read that map in [the browser a
 
 ![The Results tab on its map of the roads in the evening peak: a wider road carries more vehicles and a darker one is fuller. A list beside the map names the longest full stretches, and bars under it pick the time of day](https://cg.amarin.dev/stable/_images/ui-roads.png)
 
-This is the [whole Bay Area](https://cg.amarin.dev/stable/bay-area.html) in the evening peak: 352 km of road are at least 90% full. When driving costs 25 cents a mile in place of 18, it is 305 km.
+This is the [whole Bay Area](https://cg.amarin.dev/stable/bay-area.html) in the evening peak: 360 km of road are at least 90% full. When driving costs 25 cents a mile in place of 18, it is 302 km.
 
 | Map | Width | Colour |
 |---|---|---|
@@ -54,7 +54,7 @@ A row of the list also takes the map to its road or line.
 Which roads do people with a low income drive on? Press **Who uses it** and pick the group. A road is as wide as their vehicles, and the darker its violet, the higher
 their share. The list names where it is highest.
 
-![The card of a road in Oakland: 39% of its morning traffic has a low income, where all roads together have 11%](https://cg.amarin.dev/stable/_images/ui-roads-who-link.png)
+![The card of a road in Oakland: 40% of its morning traffic has a low income, where all roads together have 11%](https://cg.amarin.dev/stable/_images/ui-roads-who-link.png)
 
 A click on a road or a line says who uses it. The mark on each bar is that group's share of the whole network.
 
@@ -69,7 +69,7 @@ A click on a road or a line says who uses it. The mark on each bar is that group
 ![Where the people live who drive over the bridge from San Francisco to Oakland in the morning peak: most of them in San Francisco and just south of it. The bridge is a black line on the map](https://cg.amarin.dev/stable/_images/ui-roads-homes.png)
 
 Whose road is it? Click a road or a line, then **Show where they live**. The map shades the places where the people who use it live: the darker, the more of them. This is the
-bridge from San Francisco to Oakland in the morning peak, and 84% of its drivers live in five districts of the city or just south of it.
+bridge from San Francisco to Oakland in the morning peak, and 83% of its drivers live in five districts of the city or just south of it.
 
 - **Of** picks one group, such as people with a low income.
 - **Homes by** picks larger or smaller areas. A project with over 100 zones starts with larger ones, because a single zone has few sampled trips.

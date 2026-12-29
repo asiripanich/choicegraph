@@ -33,7 +33,7 @@ On the Results tab, **+ New summary** stands under the list of decisions. It ope
 
 Give it a name and press **Save the summary**. It opens on the Results tab, for every run that is ticked:
 
-![the new summary for two runs: the change of each mode's share in each income group when transit fares are halved, with its range. The train gains 21.8 points among low incomes and 13.4 among high incomes](https://cg.amarin.dev/stable/_images/ui-summary.png)
+![the new summary for two runs: the change of each mode's share in each income group when transit fares are halved, with its range. The train gains 18.0 points among low incomes and 11.1 among high incomes](https://cg.amarin.dev/stable/_images/ui-summary.png)
 
 ## Change or delete one
 
