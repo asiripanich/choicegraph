@@ -9,7 +9,8 @@ and without the engine that streams a table to a file.
     counts    np.repeat and np.bincount take counts of 64 bits
     files     a file mapped for writing is an array, written at flush(); a disk without links between files
     tables    a Parquet file is an Arrow stream under the same name, with what its writer said of it after the stream; `as_here`
-              makes one of a Parquet file on a computer that reads those
+              makes one of a Parquet file on a computer that reads those. A CSV file is read as bytes: Polars maps one that has
+              a name into memory, and asks for threads of its own from 1 MB on
 
 There is no Numba either; choicegraph itself does without (choicegraph.kernels.worth).
 """
@@ -200,6 +201,8 @@ def write_csv(table: pl.DataFrame, file=None, *, include_header=True, separator=
 def tables() -> None:
     from polars.expr.string import ExprStringNameSpace
 
+    read_csv = pl.read_csv
+    pl.read_csv = lambda source, **more: read_csv(_bytes(source), **more)
     pl.read_parquet, pl.read_parquet_schema = read_table, schema_of
     pl.read_parquet_metadata = lambda source: said_of(_bytes(source))
     pl.scan_parquet = lambda source, **more: read_table(source, **more).lazy()

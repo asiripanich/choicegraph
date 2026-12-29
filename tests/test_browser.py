@@ -3211,8 +3211,14 @@ def test_a_change_is_for_one_group_of_people_and_results_show_them_first(app, pa
         {"older": {"constants": {"walk_limit": 0.1}}, "grown_up": {"constants": {"walk_limit": 0.2}}},
     )
     assert yaml.safe_load(file.read_text(encoding="utf-8")) == {"constants": said[0], "groups": said[1]}
-    page.get_by_role("button", name="Undo walk_limit for grown_up in short_walks").click()
-    page.get_by_role("button", name="Take out the row").click()
+    with held_back(page, "/api/scenarios/notes"):
+        page.get_by_role("button", name="Undo walk_limit for grown_up in short_walks").click()
+        out = page.get_by_role("button", name="Take out the row")
+        out.wait_for()
+        assert (
+            not rows.nth(1).locator(".scn-note").count()
+        )  # a note that left later would move the button under a click
+    out.click()
     rows.nth(1).wait_for(state="detached")
     assert "grown_up" not in file.read_text(encoding="utf-8")
 
