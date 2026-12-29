@@ -97,6 +97,17 @@ export function useKept(key, start) {
   return [value, (v) => { kept.set(key, v); set(v); }];
 }
 
+const phone = matchMedia("(max-width: 760px)");
+export function usePhone() {
+  const [is, set] = useState(phone.matches);
+  useEffect(() => {
+    const on = () => set(phone.matches);
+    phone.addEventListener("change", on);
+    return () => phone.removeEventListener("change", on);
+  }, []);
+  return is;
+}
+
 // closes a menu when Escape is pressed or something outside it is clicked
 export function useAway(box, close) {
   useEffect(() => {

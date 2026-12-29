@@ -943,6 +943,46 @@ def test_the_names_of_a_formula_show_in_words_as_names_or_as_the_text_of_the_fil
     assert term.inner_text() == "p.b_pass * transit_pass"
 
 
+def test_the_segments_have_their_name_and_the_names_of_formulas_their_switch_in_the_head_of_the_table(starter, page):
+    go(page, starter, "activitysim.tour_mode_choice")
+    how, purposes = page.get_by_role("group", name="How the names show"), page.get_by_role("group", name="Purpose")
+    page.get_by_role("table", name="Term", exact=True).get_by_role("columnheader").filter(has=how).wait_for()
+    assert purposes.locator("[aria-pressed=true]").inner_text() == "Work"
+    purposes.get_by_role("button", name="At work").click()
+    how.get_by_role("button", name="Text").click()
+    page.locator(".sheet code.raw").first.wait_for()
+    assert page.locator(".savebar .legend").is_visible()
+    page.locator(".sht", has_text="Availability").click()  # no table there: the switch is over the formulas
+    page.get_by_text("Show formulas as").wait_for()
+    assert how.locator("[aria-pressed=true]").inner_text() == "Text" and not page.locator(".legend").count()
+    page.locator(".sht", has_text="Utility").click()
+    page.set_viewport_size({"width": 390, "height": 800})
+    how = page.get_by_role("combobox", name="How the names show")
+    assert how.input_value() == "text"
+    how.select_option("words")
+    page.locator(".sheet .pill").first.wait_for()
+    page.evaluate("location.hash = 'activitysim.cdap'")
+    page.get_by_role("group", name="Person type").get_by_role("button", name="Retired").click()
+    page.get_by_role("table", name="Retired", exact=True).wait_for()
+    page.evaluate("location.hash = 'activitysim.tour_mode_choice'")
+    chosen = purposes.get_by_role("button", name="At work")  # the last of a row that is wider than the phone
+    chosen.and_(page.locator("[aria-pressed=true]")).wait_for()
+    box = chosen.bounding_box()
+    assert box["x"] > 90 and box["x"] + box["width"] <= 390
+
+
+def test_a_skim_shows_two_pins_in_a_line_that_is_no_higher_for_them(app, page):
+    go(page, app, "travel.tour_mode")
+    page.locator(".row .pill.w-travel").first.wait_for()
+    pills = page.evaluate("""() => [...document.querySelectorAll(".row .pill")].filter((e) => e.querySelector(".pic")).map((e) => {
+        const [pill, drawn, words] = [e, e.querySelector("path"), e.lastElementChild].map((x) => x.getBoundingClientRect());
+        return { skim: e.matches(".w-travel"), wide: drawn.width > 12, high: Math.round(pill.height),
+          room: Math.min(drawn.left - pill.left, words.left - drawn.right, drawn.top - pill.top, pill.bottom - drawn.bottom) };
+    })""")
+    assert [x["wide"] for x in pills] == [x["skim"] for x in pills] and {x["skim"] for x in pills} == {True, False}
+    assert len({x["high"] for x in pills}) == 1 and min(x["room"] for x in pills) > 1
+
+
 def test_every_formula_of_a_starter_is_the_same_once_it_is_typed_letter_by_letter(starter, page):
     go(page, starter)
     page.get_by_role("navigation", name="Screens").wait_for()

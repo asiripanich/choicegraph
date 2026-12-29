@@ -266,7 +266,7 @@ class Range {
   get sight() {
     const [r, page] = [this.root, this.root.closest(".page") || document.documentElement].map((e) => e.getBoundingClientRect());
     const head = this.root.querySelector(".th"), names = head && head.children[1];
-    return { top: Math.max(r.top, page.top) + (head ? head.offsetHeight : 0), bottom: Math.min(r.bottom, page.bottom), left: names ? Math.min(names.getBoundingClientRect().right, r.right) : r.left, right: r.left + this.root.clientWidth };
+    return { top: Math.max(r.top + this.root.clientTop, page.top) + (head ? head.getBoundingClientRect().height : 0), bottom: Math.min(r.bottom, page.bottom), left: names ? Math.min(names.getBoundingClientRect().right, r.right) : r.left, right: r.left + this.root.clientWidth };
   }
 
   #show(l, h) {  // scrolls to a place that is out of sight
