@@ -13,7 +13,8 @@
 
 ![Three steps. Copies of the project's tour mode model with other terms are each fitted to the same survey. They are compared by how well each explains the same choices. The one that is picked is written to the project: in its place, or as a scenario beside it](_static/compare-specifications.svg)
 
-You need [an estimation](estimation.md) that is set up. The pictures are of the [Brisbane example](brisbane-estimates.md): how 23,375 households travelled, 58,690 tours.
+You need [an estimation](estimation.md) that is set up. The pictures are of the [Brisbane example](brisbane-estimates.md): how 23,375 households travelled, 58,690 tours. They show
+how it came to [its nest of the ways by car](brisbane-estimates.md#the-ways-by-car-are-in-a-nest): the project's model in them has none, and `car_nest` is the one that was written to the project.
 
 ## In the browser app
 

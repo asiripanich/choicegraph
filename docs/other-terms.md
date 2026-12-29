@@ -81,7 +81,7 @@ skims: {times: {TRANSIT_RIDE: 0.8, TRANSIT_WAIT: 0.8}}
 ```
 
 `choicegraph compare faster_transit_car_nest` then puts it beside the run of `car_nest`, not beside the project's. This is what goes wrong without it, for faster transit in the
-[Brisbane example](brisbane.md) with `car_nest`, fitted to the same survey (50,000 households):
+[Brisbane example](brisbane.md), whose own model has this nest by now. Here it is a scenario of a project without one, both fitted to the same survey (50,000 households):
 
 | Trips by transit | Before | With faster transit | Change |
 | --- | ---: | ---: | ---: |
