@@ -73,6 +73,9 @@ def _short(path: Path) -> Path:
 
 
 # --------------------------------------------------------------------------- in words
+DOES = {1: "gain", -1: "lose", 0: "neither gain nor lose"}
+
+
 def lines(said: Mapping, segment: str | None = None) -> list[str]:
     total, money = said["total"], said["in_money"]
     unit = "people" if said["unit"] == "persons" else said["unit"]
@@ -82,10 +85,11 @@ def lines(said: Mapping, segment: str | None = None) -> list[str]:
     out = [f"{mark('strong', said['run'])} beside {said['base']}: what a day is worth to people{prices}", ""]
     if segment:
         out[0] += f", of the segment {segment}"
-    head = f"{unit.capitalize()} {_does(one['value'])} {_amount(said, measure, abs(one['value']))} a day on average"
-    if money and total["minutes"]["value"] is not None:
-        head += f", worth {_amount(said, 'minutes', abs(total['minutes']['value']))} minutes"
-    out.append(f"{mark('strong', head)}.")
+    out.append(f"{mark('strong', f'{unit.capitalize()} {_worth(said)}')}.")
+    if money and _way(said, "money") * _way(said, "minutes") < 0:
+        out.append(
+            "The two can differ: money is worth less to those who have more of it, and a minute counts the same for all."
+        )
     if one["low"] is not None:
         between = " and ".join(_amount(said, measure, v) for v in (one["low"], one["high"]))
         out.append(f"Chance leaves it between {between}, 95 times in 100.")
@@ -136,8 +140,28 @@ def _groups(said: Mapping) -> list[str]:
     return [mark("quiet", out[0]), *out[1:], *([mark("quiet", "  ? may be chance")] if unclear else [])]
 
 
-def _does(value: float) -> str:
-    return "gain" if value > 0 else "lose"
+def _worth(said: Mapping) -> str:
+    """What all of them have of it, as in "lose $4.08 a day on average, worth 46 minutes". Where some gain and others lose, money and
+    minutes can go different ways, so each says its own."""
+    total, first = said["total"], "money" if said["in_money"] else "minutes"
+
+    def of(measure: str) -> str:
+        amount = _amount(said, measure, abs(total[measure]["value"]))
+        return amount if measure == "money" else f"{amount} minutes"
+
+    way, time = _way(said, first), _way(said, "minutes")
+    head = f"{DOES[way]}{f' {of(first)}' if way else ''} a day on average"
+    if first == "minutes" or not time:
+        return head
+    return f"{head}, worth {of('minutes')}" if time == way else f"{head}, but {DOES[time]} {of('minutes')}"
+
+
+def _way(said: Mapping, measure: str) -> int:
+    """1 where all of them together gain, -1 where they lose, and 0 where the number that is shown is 0."""
+    value = said["total"][measure]["value"]
+    if value is None or not any(c in "123456789" for c in _amount(said, measure, value)):
+        return 0
+    return 1 if value > 0 else -1
 
 
 def _amount(said: Mapping, measure: str, value: float | None, whole: bool = False) -> str:

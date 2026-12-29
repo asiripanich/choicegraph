@@ -5,6 +5,8 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **`choicegraph compare NAME --benefits` says which way the money goes and which way the minutes.** Where some gain and others lose, all together can lose money and gain time, as money is worth less to those
+  who have more of it. It said "lose $0.01 a day on average, worth 1.2 minutes" where they gain 1.2 minutes. The page **Who gains** of the browser app had the sign right, and now says it in words too.
 - **The browser app says which version it is, and the app in your browser opens the others.** Beside its name stands the number of a release, or `dev` and the commit, linked to it on GitHub. In the app in your browser a click on it
   lists the releases that have that page. Each opens in a new tab, so what you changed stays ([Which version you are on](docs/in-your-browser.md#which-version-you-are-on)).
 - **The Scenarios tab of the browser app changes each number of a coefficient.** A coefficient with several numbers, such as one for each purpose, is one row: type one value for all of them, or open the row and
