@@ -18,7 +18,8 @@ can change between releases, and no compatibility shims are kept.
   ([A kind](docs/develop/extensions.md#a-kind-kinds)).
 - **Ask from an AI chat, with `choicegraph mcp`.** The Claude desktop app, Claude Code or another program that speaks the Model Context Protocol can read a project on the same
   computer, write a scenario, with a constant, skims or coefficients changed, run it and read the results beside the project's own run. A program that supports MCP Apps shows them as a chart in
-  the chat, and "open it in the app" opens the browser app on that run. The chat never changes the project itself, and its answers hold totals only: no household, no person, no zone. It needs `pip install "choicegraph[mcp]"`
+  the chat, and "open it in the app" opens the browser app on that run. The chat never changes the project itself, and its answers hold totals only: no household, no person, no zone. It needs `pip install "choicegraph[mcp]"`.
+  With `--name brisbane` one chat can use several projects, and every answer and chart says whose it is
   ([Ask from an AI chat](docs/ai-chat.md)).
 - **An example of a home that plans its day together**, `examples/brisbane/tasha`: the people of the Brisbane example, modelled the way of TASHA, the model of Toronto. They choose what to do, the
   activities are put into the day one after another, the cars go to the tours for which the utility of the whole home is largest, and who has none may get a lift from someone who really

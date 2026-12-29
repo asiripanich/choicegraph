@@ -887,6 +887,7 @@ same command by itself and talks to it over standard input and output. Nothing l
 
 | option | meaning |
 |---|---|
+| `--name NAME` | what you call the project in the chat, such as `brisbane`, when you connect [several](ai-chat.md#several-projects): up to 24 letters, digits, `-` and `_` |
 | `--flow NAME` | another [flow of `run:`](concepts/packages.md#the-order-of-the-run) than the first |
 
 [Ask from an AI chat](ai-chat.md) shows what to ask, and what the AI gets to see.

@@ -43,6 +43,37 @@ It prints what to paste into your program, with the paths of your computer fille
 
 From then on the program starts the command by itself. Your project needs its [inputs](models/inputs.md) in place, as for any run.
 
+## Several projects
+
+Give each project a short name when you connect it, and one chat can use them all:
+
+```console
+$ choicegraph mcp models/brisbane --name brisbane
+$ choicegraph mcp models/bay-area --name bay-area
+```
+
+![You ask what happens in brisbane if transit costs half as much. The chat goes to choicegraph-brisbane alone, which runs the project in models/brisbane. choicegraph-bay-area, beside it, is not asked. Every answer starts with the name of its project](_static/chat-projects.svg)
+
+| You ask | The AI |
+| --- | --- |
+| In brisbane, what if transit cost half as much? | runs that project only |
+| Try the same in both | runs one after the other, and compares the changes |
+| What if transit cost half as much? | asks which project you mean |
+
+- **The name is on everything**: the connection, each answer and each chart. Scenarios and runs stay in their own project.
+- In the settings file of the Claude desktop app, the projects stand side by side inside one `mcpServers`:
+
+  ```json
+  {
+    "mcpServers": {
+      "choicegraph-brisbane": {"command": "...", "args": [...]},
+      "choicegraph-bay-area": {"command": "...", "args": [...]}
+    }
+  }
+  ```
+
+- **Runs share the memory of your computer**, so the AI is told to run one project at a time.
+
 ## What to ask
 
 | Ask | What it does |
@@ -96,7 +127,7 @@ values of the settings. They never hold:
 
 - a household, a person or a zone, or a table by zone
 - a count under 20
-- the project's name or a path on your computer. When a run fails, the chat only learns at which step, as the message could quote your data
+- the name of the project's folder or a path on your computer. The AI knows a project only by the `--name` that you gave it. When a run fails, the chat only learns at which step, as the message could quote your data
 
 It does send the descriptions that you wrote for constants, scenarios and segments. Ask your organisation first if those are confidential.
 
