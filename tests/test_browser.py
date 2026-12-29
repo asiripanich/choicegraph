@@ -32,6 +32,9 @@ import filecity
 import network_runs
 import toll_city
 from activitysim_configs import make_configs
+from choicegraph.chat import maps
+from choicegraph.chat.chat import Chat
+from choicegraph.chat.page import page as bundled
 from choicegraph.cli import main
 from choicegraph.core.calibration import calibrate
 from choicegraph.core.dashboard.board import Board
@@ -5410,6 +5413,84 @@ def test_the_chart_in_a_chat_is_drawn_from_what_the_app_hands_it(page):
     )
     inside = page.frame_locator("iframe")
     inside.locator("html[data-theme=dark] h1:text-is('dearer beside base')").wait_for()
+    assert inside.locator("body").evaluate("(e) => getComputedStyle(e).backgroundColor") == "rgb(31, 32, 38)"
     assert inside.locator("tbody tr:not(.axis) td:first-child").all_inner_texts() == ["Bike", "<b>Bus</b>"]
     assert inside.locator("td.track circle").count() == 2
     page.wait_for_function("document.querySelector('iframe').height > 150")
+
+
+def test_the_map_in_a_chat_is_the_one_of_the_app(page, city, tmp_path):
+    """The page has nothing but what the chat app hands it, and asks it for another time of day, for the lines at a place and for the app."""
+    network_runs.assigned(city / "runs" / "base")
+    network_runs.assigned(city / "runs" / "short_walks", 2)
+    network_runs.places(city)
+    chat, asked = Chat(city), []
+
+    def told(show="roads", named="", time="AM", change=False, **_):
+        return chat.network("short_walks", "base", maps.Asked(show, named, time, change)).map
+
+    def tool(call):
+        asked.append((call["name"], given := call["arguments"]))
+        if call["name"] == "network_map":
+            return told(**given)
+        return chat.lines_here(**given) if call["name"] == "lines_here" else {}
+
+    page.expose_function("tool", tool)
+    (tmp_path / "app.html").write_text("<iframe style='width: 700px; height: 600px' sandbox='allow-scripts'></iframe>")
+    page.goto((tmp_path / "app.html").as_uri())
+    page.evaluate(
+        """([html, first]) => {
+          const frame = document.querySelector("iframe"), tell = (m) => frame.contentWindow.postMessage({ jsonrpc: "2.0", ...m }, "*");
+          addEventListener("message", async ({ data: { id, method, params } }) => {
+            if (method === "ui/initialize") tell({ id, result: { hostCapabilities: { serverTools: {} }, hostContext: { theme: "light", availableDisplayModes: ["inline", "fullscreen"] } } });
+            if (method === "ui/notifications/initialized") tell({ method: "ui/notifications/tool-result", params: { structuredContent: first } });
+            if (method === "ui/request-display-mode") tell({ id, result: { mode: params.mode } });
+            if (method === "tools/call") tell({ id, result: { structuredContent: await tool(params) } });
+          });
+          frame.srcdoc = html;
+        }""",
+        [bundled("map.html", ("zone-map.css",)), told(named="2")],
+    )
+    inside = page.frame_locator("iframe")
+    foot, button = inside.locator(".foot"), lambda name: inside.get_by_role("button", name=name, exact=True)
+    foot.get_by_text("400 vehicles, 40% full").wait_for()
+    button("PM").click()
+    foot.get_by_text("1,600 vehicles, 220% full").wait_for()  # the same road
+    button("Change").click()
+    foot.get_by_text("+800 vehicles (+100%), base: 800, short_walks: 1,600").wait_for()
+    button("Open in the app").click()
+    button("Opened in your browser").wait_for()
+    assert asked[-1] == (
+        "open_app",
+        {"run": "short_walks", "show": "roads", "time": "PM", "change": True, "named": "2"},
+    )
+    button("Transit").click()
+    inside.get_by_role("heading", name="How the ridership changes, PM").wait_for()
+    ground = inside.locator(".zm-items").bounding_box()
+    assert ground is not None
+    # the middle of the piece from 12 to 13: 557 m to the east of the middle of a map that is 2 km high
+    east = 557 * (ground["height"] - 48) / 2000
+    page.mouse.click(ground["x"] + ground["width"] / 2 + east, ground["y"] + ground["height"] / 2)
+    foot.locator(".here button").first.click()
+    foot.get_by_text("(+100%) boardings").wait_for()
+    button("Base map").click()
+    inside.get_by_role("radio").first.wait_for()
+    assert inside.locator(".zm-grounds label").all_inner_texts() == [
+        "None",
+        "OpenStreetMap",
+    ]  # what needs no server of the app
+    button("Base map").click()
+    button("Larger").click()
+    button("Back to the chat").wait_for()
+    # its letters stand on a ground of its own, whatever the app has behind the page
+    look = """(root) => [root, root.querySelector("h1")].map((e, i) => getComputedStyle(e)[i ? "color" : "backgroundColor"])"""
+    dressed = """(context) => document.querySelector("iframe").contentWindow.postMessage({ jsonrpc: "2.0", method: "ui/notifications/host-context-changed", params: context }, "*")"""
+    assert inside.locator("html").evaluate(look) == ["rgb(255, 255, 255)", "rgb(23, 23, 28)"]
+    page.evaluate(dressed, {"theme": "dark"})
+    inside.locator("html[data-theme=dark]").wait_for()
+    assert inside.locator("html").evaluate(look) == ["rgb(31, 32, 38)", "rgb(236, 236, 241)"]
+    both = {
+        "--color-background-primary": "light-dark(rgb(250, 249, 245), rgb(38, 38, 36))"
+    }  # as an app may say its own
+    page.evaluate(dressed, {"styles": {"variables": both}})
+    once(page, lambda: inside.locator("html").evaluate(look), lambda now: now[0] == "rgb(38, 38, 36)")

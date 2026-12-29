@@ -7,13 +7,11 @@ import { useAsked, Working } from "./compare-asked.js";
 import { ENOUGH, Homes, HomesAsk, tip, useDrawn, useHomes } from "./compare-homes.js";
 import { Key as KeyOfHomes } from "./compare-map.js";
 import { colorOf, signed, whole } from "./compare-numbers.js";
+import { change, Key, kindsOf, LESS, looks, MORE, OTHER, percent, step, strip, topOf } from "./network-look.js";
 import { drawing, network } from "./network-map.js";
 import { ZoneMap } from "./zone-map.js";
 
-const FULL = ["#c3c5d0", "#c4aef8", "#9a6cf0", "#4c1d95"], FULL_ENDS = [70, 90, 100];  // percent of the capacity: from which on the next colour holds
 const HEAVY = 90;  // percent: a road that is this full is listed
-const MORE = ["#a6c5f0", "#5a90dc", "#1b54ad"], LESS = ["#f8c290", "#e2812f", "#a34505"], CHANGE_ENDS = [2, 10, 25];  // percent, as on the map of zones
-const SAME = "#c3c5d0", OTHER = "#8d8f9d", KINDS = ["#6420d8", "#12a07c", "#e08a00"];  // the three types of line with the most riders on them; the others
 // how a group's share of a road compares with its share of all of them: from which on the next colour holds
 const SHARES = ["#aeb4c2", "#d9c9fb", "#b394f5", "#8a4fe8", "#4a12ab"], SHARE_ENDS = [0.6, 0.85, 1.15, 1.6], FEW = "#e4e5ea";
 const PAD = { left: 24, top: 24, right: 24, bottom: 24 }, PAD_ONE = { left: 40, top: 100, right: 60, bottom: 40 };  // around it all, and around what is picked, below the key
@@ -52,15 +50,6 @@ function add(rows, measure, time, n) {
   return out;
 }
 
-// the size that nearly all are under, so that one giant does not make the others thin
-function topOf(values) {
-  const sorted = Float64Array.from(values, Math.abs).filter((v) => v > 0).sort();
-  return sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(0.995 * sorted.length))] : 1;
-}
-
-const change = (was, now) => was ? 100 * (now - was) / was : now ? Infinity : 0;  // percent
-const step = (ends, x) => ends.filter((end) => x >= end).length;
-
 // the time that is shown when the address says none: when most of the road is full, else when most is carried
 function busiest(view, roads, base) {
   const most = (sizes) => sizes.reduce((best, s, k) => s > sizes[best] ? k : best, 0);
@@ -72,18 +61,10 @@ function busiest(view, roads, base) {
 }
 const totalOf = (view, run, measure, period) => ((view.totals[run] || {})[measure] || {})[period];
 
-// the types of line in the order of how far they carry how many in the base, with their colours: [[type, name, colour]]
-function kindsOf(transit, base) {
-  const load = transit.of(base, "load", -1), far = new Map(Object.keys(transit.types).map((t) => [t, 0]));
-  transit.type.forEach((t, i) => far.set(t, far.get(t) + load[i] * transit.its.long[i]));
-  return [...far].sort((a, b) => b[1] - a[1]).map(([t], k) => [t, transit.types[t], KINDS[k] || OTHER]);
-}
-
 const rounded = (x) => x >= 100 ? whole(x) : x.toFixed(1);
 // a length on the map in words; "" where its unit is not known
 const distance = (long, unit) => unit === "metres" ? `${rounded(long / 1000)} km` : unit === "feet" ? `${rounded(long / 5280)} mi` : "";
 const part = (x) => `${x > 0 && x < 0.01 ? "<1" : Math.round(100 * x)}%`;
-const percent = (x) => x === Infinity ? "new" : `${signed(x, Math.abs(x) >= 20 ? 0 : 1)}%`;
 // a period inside a sentence; a code, such as AM, stays as it is
 const during = (said) => said === said.toUpperCase() ? `in ${said}` : `in the ${said.toLowerCase()}`;
 const minutes = (m) => m < 1 ? `${Math.max(1, Math.round(60 * m))} seconds` : `${m.toFixed(1)} minutes`;
@@ -130,7 +111,7 @@ function Card({ view, ground, base, run, first, wanted, others, asks, go, slot, 
   const [kind, ...rest] = asks.pick.split(":"), id = rest.join(":"), known = kind === "line" ? onLines : kind === (onLines ? "piece" : "link") && it.at.has(id);
   const follows = (r) => !view.own && !!((view.homes || {})[r] || {})[onLines ? "transit" : "roads"], live = !!asks.live && known && follows(run && asks.of === run ? run : base);
   const compared = !!run && asks.see === "change" && !live, shown = run && (compared || asks.of === run) ? run : base;
-  const measure = onLines ? "load" : "volume", kinds = useMemo(() => transit ? kindsOf(transit, base) : [], [transit]);
+  const measure = onLines ? "load" : "volume", kinds = useMemo(() => transit ? kindsOf(transit.types, transit.type, transit.of(base, "load", -1), transit.its.long) : [], [transit]);
   const unit = view.own ? view.own.unit : ground.unit;
   const words = { base, run, shown, compared, onLines, unit, when: time < 0 ? "over the whole day" : during(view.periods[time].said), things: onLines ? "riders" : "vehicles" };
   const users = useAsked("network/who", group ? JSON.stringify([base, run, onLines, group.by, group.value, anyway]) : null, { base, run, anyway: anyway ? "1" : "", what: onLines ? "transit" : "roads", by: group ? group.by : "", value: group ? group.value : "" });
@@ -152,10 +133,9 @@ function Card({ view, ground, base, run, first, wanted, others, asks, go, slot, 
 
   const picture = useMemo(() => {
     const now = it.of(shown, measure, time), was = it.of(base, measure, time), full = onLines ? null : it.of(shown, "full", time);
-    const top = topOf(it.of(base, measure, time)), moved = compared ? now.map((v, i) => v - was[i]) : null, most = compared ? Math.max(topOf(moved), top / 20) : top;
     const name = nameOf(it, onLines);
     if (theirs) {
-      const share = (i) => theirs.part[i] / (theirs.all[i] || 1), enough = (i) => theirs.sampled[i] >= ENOUGH, widest = top * theirs.average || 1;
+      const top = topOf(was), share = (i) => theirs.part[i] / (theirs.all[i] || 1), enough = (i) => theirs.sampled[i] >= ENOUGH, widest = top * theirs.average || 1;
       const look = (i) => {
         if (!theirs.all[i]) return onLines ? null : { size: 0, colour: FEW, over: -1 };
         const size = theirs.part[i] / widest;
@@ -166,19 +146,7 @@ function Card({ view, ground, base, run, first, wanted, others, asks, go, slot, 
       const says = (i) => `${name(i)}\n${enough(i) ? `${theirs.said}: ${part(share(i))} of ${onLines ? "riders" : "residents' vehicles"}, about ${whole(theirs.part[i])}` : "Too few sampled trips to tell"}`;
       return { look, says, name, most: widest, now, was, share, enough };
     }
-    const often = new Map();  // how many pieces a type has: the rare ones lie on top
-    if (onLines) for (const type of it.type) often.set(type, (often.get(type) || 0) + 1);
-    const colours = new Map(kinds.map(([type, , colour]) => [type, { colour, over: -often.get(type) }]));
-    const look = (i) => {
-      const size = Math.abs(compared ? moved[i] : now[i]) / most;
-      if (compared) {
-        const by = change(was[i], now[i]), k = step(CHANGE_ENDS, Math.abs(by));
-        return k ? { size, colour: (by > 0 ? MORE : LESS)[k - 1], over: k } : { size: 0, colour: SAME, over: 0 };
-      }
-      if (onLines) return now[i] ? { size, ...colours.get(it.type[i]) } : null;
-      const k = step(FULL_ENDS, full[i]);
-      return { size, colour: FULL[k], over: k };
-    };
+    const { look, most, moved } = looks({ now, was: compared ? was : null, full, kinds, type: it.type, usual: was });
     const says = (i) => [name(i), compared ? `${signed(moved[i], 0)} ${words.things} (${percent(change(was[i], now[i]))})` : `${whole(now[i])} ${words.things}${full && full[i] ? `, ${Math.round(full[i])}% full` : ""}`,
       compared ? `${base}: ${whole(was[i])}\n${run}: ${whole(now[i])}` : ""].filter(Boolean).join("\n");
     return { look, says, name, most, now, was, moved, full, lines: null };
@@ -208,7 +176,7 @@ function Card({ view, ground, base, run, first, wanted, others, asks, go, slot, 
       <div class="cmap-both"><div>
         <div class="cmap-box"><${ZoneMap} zones=${zones} lines=${lines} ...${onHomes} pad=${sight ? PAD_ONE : PAD} frame=${sight} frameKey=${live && drawn ? "homes" : aim ? aim.key : ""}
           says=${live ? `Map of where the people on ${called} live ${words.when}. The list beside it says the same.` : `Map of the ${onLines ? "transit lines" : "roads"}: ${compared ? `how ${run} differs from ${base}` : group ? `where ${group.said} is of the people on them in ${shown}` : `what they carry in ${shown}`} ${words.when}. The list beside it says the same.`}>
-          ${live ? drawn && !drawn.few ? html`<${KeyOfHomes} paint=${drawn.paint} words=${{ alone: true, number: (b) => `${b}%`, less: "Few", more: "Many" }} />` : null : html`<${Key} words=${words} kinds=${kinds} most=${picture.most} theirs=${theirs} />`}<//></div>
+          ${live ? drawn && !drawn.few ? html`<${KeyOfHomes} paint=${drawn.paint} words=${{ alone: true, number: (b) => `${b}%`, less: "Few", more: "Many" }} />` : null : html`<${Key} words=${words} kinds=${kinds} most=${picture.most} own=${theirs && html`<div><span>Their share</span>${strip(SHARES, SHARE_ENDS.map((e) => part(e * theirs.average)))}</div><div class="cnet-kinds"><span><i style=${{ background: FEW }}></i>Too few sampled trips to tell</span></div>`} />`}<//></div>
         <${Times} view=${view} run=${shown} measure=${onLines ? "boardings" : "vehicle_distance"} time=${time} pick=${(t) => go({ time: t === usual ? "" : t < 0 ? DAY : view.periods[t].name })} /></div>
       <div class="cmap-list cnet-side">${live ? html`<${Homes} asked=${homes} drawn=${drawn} name=${called} words=${words} group=${theirGroup} over=${setOver} back=${() => go({ live: "" })} />`
         : known ? html`<section class="cnet-card" aria-label="What was picked"><button class="link sm cnet-close" onClick=${() => { setAim(null); go({ pick: "" }); }}>Close</button>
@@ -224,16 +192,6 @@ function Card({ view, ground, base, run, first, wanted, others, asks, go, slot, 
 const nameOf = (it, onLines) => (i) => onLines ? it.types[it.type[i]] : it.name.length && it.name[i] >= 0 ? it.names[it.name[i]] : `Road ${it.id[i]}`;
 
 // ---------------------------------------------------------------------- what lies over and under the map
-function Key({ words: { compared, onLines, things }, kinds, most, theirs }) {
-  const strip = (colours, ends) => html`<span class="cramp">${colours.map((c, k) => html`<span key=${c}><i style=${{ background: c }}></i>${ends[k] === undefined ? null : html`<b>${ends[k]}</b>`}</span>`)}</span>`;
-  const said = Number(most.toPrecision(2));
-  const colours = theirs ? html`<div><span>Their share</span>${strip(SHARES, SHARE_ENDS.map((e) => part(e * theirs.average)))}</div><div class="cnet-kinds"><span><i style=${{ background: FEW }}></i>Too few sampled trips to tell</span></div>`
-    : compared ? html`<div><span>Less</span>${strip([...LESS].reverse().concat(SAME, MORE), [-25, -10, -2, 2, 10, 25].map((e) => `${signed(e, 0)}%`))}<span>More</span></div>`
-    : !onLines ? html`<div><span>How full</span>${strip(FULL, FULL_ENDS.map((e) => `${e}%`))}</div>`
-    : html`<div class="cnet-kinds">${kinds.filter(([, , c]) => c !== OTHER).map(([type, name, c]) => html`<span key=${type}><i style=${{ background: c }}></i>${name}</span>`)}${kinds.length > KINDS.length ? html`<span title=${kinds.slice(KINDS.length).map((k) => k[1]).join(", ")}><i style=${{ background: OTHER }}></i>Others</span>` : null}</div>`;
-  return html`<div class="ckeys">${colours}<div class="cnet-wide"><svg width="42" height="12" viewBox="0 0 42 12" aria-hidden="true"><path d="M0 5.5 42 1V11Z" /></svg><span>${compared ? `Up to ${whole(said)} ${things} more or fewer` : theirs ? `Up to ${whole(said)} of these ${things}` : `Up to ${whole(said)} ${things}`}</span></div></div>`;
-}
-
 // the periods as bars, as tall as what they carry
 function Times({ view, run, measure, time, pick }) {
   const sizes = view.periods.map((p) => totalOf(view, run, measure, p.name) || 0), most = Math.max(...sizes) || 1;
