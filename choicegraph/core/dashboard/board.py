@@ -615,13 +615,21 @@ class Board:
         if run.kind == STUDY:
             study = study_runs.read(run.folder)
             luck, reached = _several(_draws(study), "draw"), False
-            meta = {**meta, "scenario": None, "scenario_extends": None, "base_run": None, "ended": study.get("ended")}
+            meta = {
+                **meta,
+                "scenario": None,
+                "scenario_extends": None,
+                "scenario_groups": None,
+                "base_run": None,
+                "ended": study.get("ended"),
+            }
             scenarios = [s for s, draws in study_runs.by_draw(study).items() if s != study_runs.BASE and 0 in draws]
         return {
             "name": run.name,
             "kind": run.kind,
             "scenario": meta.get("scenario"),
             "extends": list(meta.get("scenario_extends") or ()),  # the scenarios that it starts from, the nearest first
+            "groups": list(meta.get("scenario_groups") or ()),  # the segments that it changes something for alone
             # the run that run --base gave it instead, by its name here
             "base_run": str(meta.get("base_run") or "").removeprefix(f"{saved_runs.RUNS}/"),
             "scenarios": scenarios,  # of a study: those that have a column each, beside that of its project as it is

@@ -36,6 +36,23 @@ $ choicegraph compare free_over_65
 $ choicegraph compare free_over_65 --segment over_65
 ```
 
+## In the browser app
+
+```{raw} html
+:file: _generated/showcase/video-pick-a-group.html
+```
+
+On the [Scenarios tab](ui-scenarios.md), a skim that is read times a number and a constant have a line **For everybody**. Click it and pick a group: it gets a row of its own, and you type its
+number there. The list has the groups of `segments.yaml` that a scenario can use. For the others it says why not.
+
+![The Scenarios tab. Under the row of the fares for everybody, 1.2 in fair_fares, are a row for over_65 with 0 and one for low_income with 0.5, with the line: who is also in over_65 has the number of over_65](ui-scenarios-group.png)
+
+The row also says who has the number of another group, and which steps of the run go on with everybody's.
+
+Once the scenario has run, the [Results tab](ui-results.md) names the group. **See these people** counts them alone:
+
+![The Results tab: under Who and what to count, the line free_over_65 changes something for over_65 alone, with the link See these people](ui-results-group.png)
+
 ## What can change
 
 | Under the group | What it does | Example |
