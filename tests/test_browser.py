@@ -839,6 +839,33 @@ def test_a_term_is_written_from_the_list_and_gets_a_number_of_its_own(app, page,
     assert "licensed_adult," in csv.read_text(encoding="utf-8")
 
 
+def test_a_new_number_has_the_name_that_was_typed_and_one_made_up_begins_with_no_other_meaning(child, page, tmp_path):
+    """Half of the numbers of this model begin with dist_, and the terms written here read no distance."""
+    models = tmp_path / "packages/activitysim/models"
+    go(page, child, "activitysim.workplace_location")
+    page.get_by_role("button", name="Add a term").click()
+    page.keyboard.type("is_worker * p.mine")
+    offered = page.get_by_role("group", name="A new number").get_by_role("option")
+    offered.first.wait_for()
+    assert [text.split("\n")[-2:] for text in offered.all_inner_texts()] == [
+        ["mine", "new, one number"],
+        ["mine", "one for each income segment"],
+    ]
+    sees(page, "One number. It starts at 0", ".wabout")
+    assert page.locator(".wabout .mono").inner_text() == "p.mine"
+    sees(page, "mine is new, and starts at 0.", ".wsay")
+    page.keyboard.press("Enter")
+    page.wait_for_function("document.activeElement.matches('input.num')")
+    page.get_by_role("button", name="Add a term").click()
+    page.keyboard.type("is_worker ")
+    sees(page, "Gets a new number in front, is worker, at 0 to start with.", ".wsay")
+    page.keyboard.press("Enter")
+    sees(page, "4 things changed", ".savebar")
+    spec, csv = ((models / f"workplace_location.{ext}").read_text(encoding="utf-8") for ext in ("yaml", "csv"))
+    assert "  - chooser.is_worker * p.mine\n  - p.is_worker * chooser.is_worker\n" in spec
+    assert csv.endswith("mine,,0\nis_worker,,0\n")
+
+
 def test_what_is_typed_narrows_the_list_and_short_names_are_written_out(app, page, city):
     go(page, app, "travel.tour_mode")
     page.locator('.row[data-term="3"] .pill', has_text="transit pass").click()  # what is typed takes its place

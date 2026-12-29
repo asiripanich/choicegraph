@@ -87,8 +87,9 @@ function told(names, held, ps, on, parts, hint) {
   const [made, ...others] = fresh(names, ps), had = held.text === null || pieces(held.text).some((p) => p.k === "coef"), { copy } = held;
   if (made) {
     const all = [made, ...others].map((m) => m.name), were = all.map((name) => origin(copy, ps, name)), list = (some) => some.map((name, i) => html`${i ? ", " : ""}<b>${bare(name)}</b>`);
-    const start = !were.every(Boolean) ? "at 0" : all.length > 2 ? "as those that they are copied from" : html`as those of ${list(were)}`;
-    return { how: "new", may: "yes", icon: COEF.icon, says: html`${list(all)} ${others.length ? "are" : "is"} new, and ${others.length ? "their" : "its"} numbers start ${start}.`,
+    const one = !others.length && !ps.find((p) => p.k === "coef" && p.name === made.name).key.length;  // one number, not one for each of something
+    const start = !were.every(Boolean) ? "at 0" : one ? html`as ${list(were)} is` : all.length > 2 ? "as those that they are copied from" : html`as those of ${list(were)}`;
+    return { how: "new", may: "yes", icon: COEF.icon, says: html`${list(all)} ${others.length ? "are" : "is"} new, and ${one ? "starts" : `${others.length ? "their" : "its"} numbers start`} ${start}.`,
       mend: !were[0] && made.like && [`Did you mean ${bare(made.like)}?`, ps.map((p) => p.k === "coef" && p.name === made.name ? caret.keyed(names, made.like) : p)] };
   }
   const weighed = ps[ps[0].t === "-" ? 1 : 0].k === "num" && ps.some((p) => p.t === "*");  // 0.5 * hh.num_workers has its number
