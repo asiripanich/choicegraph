@@ -253,7 +253,8 @@ function WhoFor({ r, groups, pick }) {
 }
 
 // drop: takes out a row that no scenario has a cell in; fresh: the scenarios whose value the last edit changed; addFor(row, group): a row
-// for the same thing and other people; every: of a row for a group, that for everybody; note: what goes on with everybody's number
+// for the same thing and other people; every: of a row for a group, that for everybody; note: what goes on with everybody's
+// number, which a row with no number has not: the next answer would take it away and move the button under a click
 function Row({ r, columns, first, grid, fresh, changes, put, undo, drop, groups, addFor, every, note }) {
   const [hot, setHot] = useState("");  // the scenario whose band the pointer or the keyboard is on
   const [at, setAt] = useState(null);  // the column whose cell has the keyboard
@@ -263,8 +264,7 @@ function Row({ r, columns, first, grid, fresh, changes, put, undo, drop, groups,
     <div class="scn-what" role="rowheader"><span class="mono">${soft(r.name)}</span>${r.says ? html`<small>${r.says}</small>` : null}
       ${r.there ? null : html`<small class="warn">The project has no such ${r.part === "constants" ? "constant" : r.part === "coefficients" ? "coefficient" : r.part === "inputs" ? "table" : "option"}.</small>`}
       ${r.whose ? html`<${WhoFor} r=${r} groups=${groups} pick=${(group) => addFor(r, group)} />` : null}
-      ${note ? html`<small class="scn-note">${sentence(note)}</small>` : null}
-      ${Object.keys(r.cells).length ? null : html`<button class="link sm" onClick=${drop}>Take out the row</button>`}</div>
+      ${Object.keys(r.cells).length ? note ? html`<small class="scn-note">${sentence(note)}</small>` : null : html`<button class="link sm" onClick=${drop}>Take out the row</button>`}</div>
     ${r.group ? html`<div class="scn-base" role="cell">${every ? html`<small>as everybody</small>` : html`<span>${r.unit === "times" ? "times " : ""}${r.base}</span><small>for everybody</small>`}</div>` : html`<div class="scn-base" role="cell"><span class=${files ? "mono" : ""} title=${r.base}>${r.unit === "times" ? "times " : ""}${files ? soft(r.base) : r.base}</span>${r.unit && r.unit !== "times" ? html`<small>${r.unit}</small>` : null}${r.holds ? html`<small>${r.holds}</small>` : null}</div>`}
     ${columns.map((c, k) => html`<${Cell} key=${c.id} r=${r} every=${every} c=${c} k=${k} columns=${columns} first=${c === first} hot=${hot} fresh=${fresh.includes(c.name)} at=${at === c.id} changes=${changes} put=${put} undo=${undo} />`)}</div>`;
 }

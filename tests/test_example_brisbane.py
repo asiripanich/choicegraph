@@ -86,6 +86,7 @@ def test_an_estimation_of_the_home_that_plans_together_has_no_problems(name, unf
     assert f"{name}: no problems" in capsys.readouterr().out
 
 
+@pytest.mark.slow
 def test_the_small_one_of_the_browser_tab_has_no_problems(tmp_path, monkeypatch, capsys):
     """scripts/ui_tab/build.py makes it of calibrated/, so a change of the models here is one there."""
     monkeypatch.syspath_prepend(str(CITY.parents[1] / "scripts" / "ui_tab"))
