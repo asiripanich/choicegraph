@@ -16,6 +16,7 @@ can change between releases, and no compatibility shims are kept.
   whole of SANDAG has 24,333 zones and 14,000 chunks, so that came to 2.7 GB for each process, and the run stopped there.
 - **Processes that compile the same loop at the same moment no longer mix up what Numba keeps.** The kept machine code of a skim lookup could then stand under the types of another, and every run stopped with
   `can't unbox array from PyObject into native value` until the cache folder was deleted. This was rare. A cache that is mixed up already mends itself: what does not fit is compiled again.
+- **`choicegraph list` shows the sample of the runs behind a question**, such as `choicegraph compare NAME --parts`. It said `all` also where they had 1,000 households.
 
 ## 0.5.0 (2026-12-29)
 
