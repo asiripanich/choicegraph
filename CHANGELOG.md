@@ -23,7 +23,7 @@ can change between releases, and no compatibility shims are kept.
 - **A schedule that counts in half hours shows the clock in the browser app.** With a derived column such as `clock: depart / 2` on the trips, the page of a scheduling model writes 8, 8:30 and 9 over its columns, and says
   "for each half hour later" ([Schedules](docs/ui.md#schedules)).
 - **A calibration of schedules solves about three times as fast.** For a model that chooses in rounds, such as one that schedules the tours of a person one after another, each step of the solve also worked out why every tour chose as it did, and
-  threw that away. A step for the half hours of Brisbane's tours took 4.6 seconds and takes 1.5 (20,000 homes, 4 cores). The coefficients that it finds are the same.
+  threw that away. A step for the half hours of Brisbane's tours took 4.6 seconds and takes 1.5 (20,000 homes, 4 cores). The probabilities are the same.
 - **Several ways to write a model can be fitted to one survey and compared, and one of them made the project's.** A *specification* is a copy of a model with other terms, nests or attributes, in
   `estimations/NAME/specifications/`. `choicegraph estimate NAME --new SPEC` makes one, `--specification SPEC` fits it, and `--compare` says which explains better what people chose, with BIC and a test (a likelihood ratio when one is a
   special case of the other, else Vuong's test). `--specification SPEC --accept` puts it in place of the project's model, keeps the old one, and lists what to fit, calibrate and run again. `--keep-as SCENARIO` makes it a scenario.

@@ -23,6 +23,10 @@ coefficients:
   stop_frequency: coefficients/stop_frequency.csv
   tour_mode_choice: coefficients/tour_mode_choice.csv
   non_mandatory_tour_destination: coefficients/non_mandatory_tour_destination.csv
+  joint_tour_scheduling: coefficients/joint_tour_scheduling.csv
+  non_mandatory_tour_scheduling: coefficients/non_mandatory_tour_scheduling.csv
+  mandatory_tour_scheduling_school: coefficients/mandatory_tour_scheduling_school.csv
+  mandatory_tour_scheduling_work: coefficients/mandatory_tour_scheduling_work.csv
   joint_tour_frequency: coefficients/joint_tour_frequency.csv
   non_mandatory_tour_frequency: coefficients/non_mandatory_tour_frequency.csv
   mandatory_tour_frequency: coefficients/mandatory_tour_frequency.csv
