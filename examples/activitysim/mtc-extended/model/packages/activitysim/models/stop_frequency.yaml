@@ -1,0 +1,212 @@
+# from ActivitySim's stop_frequency_work.csv
+type: mnl
+unit: tours
+files:
+  stop_alts: stop_frequency_alternatives.csv
+prepare:
+  derived:
+    hhsize: person.household.hhsize
+    income_in_thousands: person.household.income_in_thousands
+    auto_ownership: person.household.auto_ownership
+    origin: where(tour_category == 'atwork', parent_tour.destination, person.home_zone_id)
+    return_purpose: where(tour_category == 'atwork', 'work', 'home')
+    distance_in_miles: |-
+      skim('DIST', 'MD', where(tour_category == 'atwork', person.workplace_zone_id, person.home_zone_id), destination)
+    is_joint: tour_category == 'joint'
+    num_full: person.household.n_ptype_1
+    num_part: person.household.n_ptype_2
+    num_student: person.household.n_pstudent_3
+    num_age_0_4: person.household.n_age_5
+    num_age_5_15: person.household.n_age_5_and_age_16
+    num_adult: person.household.n_age_16
+    more_cars_than_workers: person.household.auto_ownership >= num_full + num_part
+    tour_mode_is_transit: |-
+      tour_mode == 'WALK_LOC' or tour_mode == 'WALK_LRF' or tour_mode == 'WALK_EXP' or (tour_mode == 'WALK_HVY') or (tour_mode == 'WALK_COM') or (tour_mode == 'DRIVE_LOC') or (tour_mode == 'DRIVE_LRF') or (tour_mode == 'DRIVE_EXP') or (tour_mode == 'DRIVE_HVY') or (tour_mode == 'DRIVE_COM')
+    tour_mode_is_drive_transit: |-
+      tour_mode == 'DRIVE_LOC' or tour_mode == 'DRIVE_LRF' or tour_mode == 'DRIVE_EXP' or (tour_mode == 'DRIVE_HVY') or (tour_mode == 'DRIVE_COM')
+    tour_mode_is_non_motorized: tour_mode == 'WALK' or tour_mode == 'BIKE'
+    num_school_tours: person.n_where_tour_category_atwork_where_tour_ty
+    num_univ_tours: person.is_university * num_school_tours
+    num_shop_tours: person.n_not_tour_category_joint_and_tour_type_sh
+    num_maint_tours: person.n_not_tour_category_joint_and_tour_type_ot
+    num_eatout_tours: person.n_not_tour_category_joint_and_tour_type_ea
+    num_social_tours: person.n_not_tour_category_joint_and_tour_type_so
+    num_atwork_subtours: |-
+      where(atwork_subtour_frequency == 'no_subtours', 0, where(atwork_subtour_frequency == 'eat', 1, where(atwork_subtour_frequency == 'business1', 1, where(atwork_subtour_frequency == 'maint', 1, where(atwork_subtour_frequency == 'business2', 2, where(atwork_subtour_frequency == 'eat_business', 2, 0))))))
+    num_hh_shop_tours: person.household.n_n_tour_type_shopping
+    num_hh_maint_tours: person.household.n_n_tour_type_othmaint
+    hhacc: |-
+      where(not tour_mode_is_non_motorized, where(not tour_mode_is_transit, 0, where(where(start <= 5, 'EA', where(start <= 9, 'AM', where(start <= 14, 'MD', where(start <= 18, 'PM', 'EV')))) == 'AM' or where(start <= 5, 'EA', where(start <= 9, 'AM', where(start <= 14, 'MD', where(start <= 18, 'PM', 'EV')))) == 'PM', person.household.home_zone_id.trPkRetail, person.household.home_zone_id.trOpRetail)), person.household.home_zone_id.nmRetail)
+    pracc: |-
+      where(not tour_mode_is_non_motorized, where(not tour_mode_is_transit, 0, where(where(start <= 5, 'EA', where(start <= 9, 'AM', where(start <= 14, 'MD', where(start <= 18, 'PM', 'EV')))) == 'AM' or where(start <= 5, 'EA', where(start <= 9, 'AM', where(start <= 14, 'MD', where(start <= 18, 'PM', 'EV')))) == 'PM', destination.trPkRetail, destination.trOpRetail)), destination.nmRetail)
+    destination_area_type: destination.area_type
+    is_mixed: where(tour_category == 'joint', composition, '') == 'mixed'
+    is_adults_tour: where(tour_category == 'joint', composition, '') == 'adults'
+    is_social: primary_purpose == 'social'
+    is_outbound_school_escort: where(school_esc_outbound == 'ride_share' or school_esc_outbound == 'pure_escort',
+      True, False)
+    is_inbound_school_escort: where(school_esc_inbound == 'ride_share' or school_esc_inbound == 'pure_escort', True,
+      False)
+alternatives:
+- 0out_0in
+- 0out_1in
+- 0out_2in
+- 0out_3in
+- 1out_0in
+- 1out_1in
+- 1out_2in
+- 1out_3in
+- 2out_0in
+- 2out_1in
+- 2out_2in
+- 2out_3in
+- 3out_0in
+- 3out_1in
+- 3out_2in
+- 3out_3in
+- 4out_3in
+keys:
+  primary_purpose:
+    from: chooser.primary_purpose
+    values:
+    - work
+    - school
+    - univ
+    - social
+    - shopping
+    - eatout
+    - escort
+    - othmaint
+    - othdiscr
+    - atwork
+utilities:
+- |-
+  p.coef_middle_to_low_income_hh[primary_purpose, alt] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
+- |-
+  p.coef_mid_to_high_income_hh[primary_purpose, alt] * (chooser.income_in_thousands >= 50000 and chooser.income_in_thousands < 100000)
+- p.coef_high_income_hh[primary_purpose, alt] * (chooser.income_in_thousands >= 100000)
+- p.coef_number_of_hh_persons[primary_purpose, alt] * chooser.hhsize
+- p.coef_number_of_students_in_hh[primary_purpose, alt] * chooser.num_student
+- |-
+  p.coef_presence_of_kids_between_0_and_4_including_years_old[primary_purpose, alt] * (chooser.num_age_0_4 > 0)
+- p.coef_num_kids_between_5_and_15_including_years_old[primary_purpose, alt] * chooser.num_age_5_15
+- |-
+  p.coef_presence_of_kids_between_5_and_15_including_years_old[primary_purpose, alt] * (chooser.num_age_5_15 > 0)
+- p.coef_number_of_adults_16_years_old_[primary_purpose, alt] * chooser.num_adult
+- p.coef_number_of_cars_number_of_workers[primary_purpose, alt] * chooser.more_cars_than_workers
+- p.coef_dummy_for_female_1[primary_purpose, alt] * person.female
+- p.coef_dummy_for_all_stops_made_by_transit[primary_purpose, alt] * chooser.tour_mode_is_transit
+- p.coef_dummy_for_walking_to_all_stops[primary_purpose, alt] * chooser.tour_mode_is_non_motorized
+- p.coef_number_of_work_tours_undertaken_by_the_person_1[primary_purpose, alt] * person.num_work_tours
+- |-
+  p.coef_number_of_university_tours_tours_undertaken_by_the_person_1[primary_purpose, alt] * chooser.num_univ_tours
+- |-
+  p.coef_number_of_school_tours_tours_undertaken_by_the_person[primary_purpose, alt] * chooser.num_school_tours
+- |-
+  p.coef_number_of_escort_tours_tours_undertaken_by_the_person[primary_purpose, alt] * person.num_escort_tours
+- |-
+  p.coef_number_of_shop_tours_undertaken_by_the_houshold[primary_purpose, alt] * chooser.num_hh_shop_tours
+- |-
+  p.coef_am_peak_departure_between_6am_and_7_am_including_interacted_with_outbound_tours[primary_purpose, alt] * (chooser.start > 5 and chooser.start < 8)
+- p.coef_evening_arrival_19_00_interacted_with_return_tours[primary_purpose, alt] * (chooser.end > 18)
+- |-
+  p.coef_dummy_for_the_duration_of_the_tour_being_equal_or_greater_than_or_equal_to_11_hours[primary_purpose, alt] * (chooser.duration > 10)
+- |-
+  p.coef_dummy_for_distance_less_than_20_miles[primary_purpose, alt] * (chooser.distance_in_miles < 20)
+- p.coef_dummy_for_distance_in_miles[primary_purpose, alt] * chooser.distance_in_miles
+- p.alternative_specific_constant_for_outbound_stops_1[primary_purpose, alt]
+- p.alternative_specific_constant_for_return_stops_1[primary_purpose, alt]
+- p.alternative_specific_constant_for_the_total_number_of_stops_1[primary_purpose, alt]
+- p.coef_number_of_subtours_in_the_tour[primary_purpose, alt] * chooser.num_atwork_subtours
+- p.coef_arrival_later_than_17_00_[primary_purpose, alt] * (chooser.end > 16)
+- |-
+  p.coef_dummy_for_the_duration_of_the_tour_being_equal_or_greater_than_or_equal_to_9_hours_[primary_purpose, alt] * (chooser.duration > 8)
+- p.coef_number_of_vehicles[primary_purpose, alt] * chooser.auto_ownership
+- p.coef_hh_accesibility_for_inbound_tours_interaction[primary_purpose, alt] * chooser.hhacc
+- |-
+  p.coef_number_of_work_tours_undertaken_by_the_person_2[primary_purpose, alt] * ((not chooser.is_joint) * person.num_work_tours)
+- |-
+  p.coef_number_of_shop_tours_undertaken_by_the_person[primary_purpose, alt] * ((not chooser.is_joint) * chooser.num_shop_tours)
+- |-
+  p.coef_number_of_persons_participating_in_the_tour_outgoing_stops_interaction[primary_purpose, alt] * (chooser.is_joint * chooser.number_of_participants)
+- |-
+  p.coef_at_least_one_kid_and_one_adult_participate_in_the_tour[primary_purpose, alt] * chooser.is_mixed
+- |-
+  p.coef_dummy_for_the_duration_of_the_tour_being_equal_or_greater_than_or_equal_to_3_hours_[primary_purpose, alt] * (chooser.duration > 2)
+- p.alternative_specific_constant_for_outbound_stops_2[primary_purpose, alt] * (not chooser.is_joint)
+- p.alternative_specific_constant_for_return_stops_2[primary_purpose, alt] * (not chooser.is_joint)
+- |-
+  p.alternative_specific_constant_for_the_total_number_of_stops_2[primary_purpose, alt] * (not chooser.is_joint)
+- |-
+  p.alternative_specific_constant_for_outbound_stops_on_joint_tours[primary_purpose, alt] * chooser.is_joint
+- |-
+  p.alternative_specific_constant_for_return_stops_on_joint_tours[primary_purpose, alt] * chooser.is_joint
+- |-
+  p.alternative_specific_constant_for_the_total_number_of_stops_on_joint_tours[primary_purpose, alt] * chooser.is_joint
+- p.coef_dummy_for_an_outbound_visiting_tour[primary_purpose, alt] * chooser.is_social
+- p.coef_dummy_for_a_return_visiting_tour[primary_purpose, alt] * chooser.is_social
+- |-
+  p.coef_dummy_for_a_visiting_tour_with_both_outbound_and_return_leg[primary_purpose, alt] * chooser.is_social
+- p.coef_dummy_for_female_2[primary_purpose, alt] * (not chooser.is_joint and person.female)
+- |-
+  p.coef_number_of_university_tours_tours_undertaken_by_the_person_2[primary_purpose, alt] * ((not chooser.is_joint) * chooser.num_univ_tours)
+- |-
+  p.coef_number_of_maintenace_tours_tours_undertaken_by_the_person[primary_purpose, alt] * ((not chooser.is_joint) * chooser.num_maint_tours)
+- p.coef_dummy_for_only_adults_participate_in_the_tour[primary_purpose, alt] * chooser.is_adults_tour
+- p.coef_dummy_for_distance_less_than_5_miles[primary_purpose, alt] * (chooser.distance_in_miles < 5)
+- |-
+  p.coef_middle_to_low_income_hh__1[primary_purpose, alt] * (chooser.income_in_thousands > 19999 and chooser.income_in_thousands < 50000)
+- |-
+  p.coef_number_of_shool_tours_tours_undertaken_by_the_person[primary_purpose, alt] * ((not chooser.is_joint) * chooser.num_school_tours)
+- |-
+  p.coef_number_of_maintenace_tours_undertaken_by_the_houshold[primary_purpose, alt] * chooser.num_hh_maint_tours
+- |-
+  p.coef_number_of_persons_participating_in_the_tour_return_stops_interaction[primary_purpose, alt] * (chooser.is_joint * chooser.number_of_participants)
+- |-
+  p.coef_dummy_for_distance_less_than_20_miles_[primary_purpose, alt] * (chooser.distance_in_miles < 20)
+- |-
+  p.coef_dummy_for_distance_less_than_10_miles_[primary_purpose, alt] * (chooser.distance_in_miles < 10)
+- p.flexible_id_ext_constant[primary_purpose, alt]
+- p.coef_middle_to_low_income_hh__2[primary_purpose, alt] * (chooser.income_in_thousands < 50000)
+- |-
+  p.coef_number_of_eating_tours_tours_undertaken_by_the_person[primary_purpose, alt] * chooser.num_eatout_tours
+- p.coef_subtour_departure_less_than_or_equal_to_11am[primary_purpose, alt] * (chooser.start < 12)
+- p.coef_subtour_return_time_greater_or_equal_to_2pm[primary_purpose, alt] * (chooser.end > 16)
+- p.coef_subtour_duration_in_hours_integer_[primary_purpose, alt] * (chooser.end - chooser.start)
+- |-
+  p.coef_dummy_for_subtour_origin_tour_destination_at_exurban_or_rual_areatypes_6_or_7_[primary_purpose, alt] * (chooser.destination_area_type > 5)
+- p.coef_primary_destination_accessibility_log_of_it_[primary_purpose, alt] * chooser.pracc
+- |-
+  p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[primary_purpose, alt] * chooser.distance_in_miles
+availability:
+  0out_1in: |-
+    ((chooser.primary_purpose == 'work' or chooser.primary_purpose == 'school' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'escort') and (not (chooser.tour_mode_is_drive_transit) and not (chooser.is_inbound_school_escort))) or ((chooser.primary_purpose == 'social' or chooser.primary_purpose == 'shopping' or chooser.primary_purpose == 'eatout' or chooser.primary_purpose == 'othmaint' or chooser.primary_purpose == 'othdiscr') and (not (chooser.tour_mode_is_drive_transit))) or (chooser.primary_purpose == 'atwork')
+  0out_2in: |-
+    ((chooser.primary_purpose == 'work' or chooser.primary_purpose == 'school' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'escort') and (not (chooser.tour_mode_is_drive_transit) and not (chooser.is_inbound_school_escort))) or ((chooser.primary_purpose == 'social' or chooser.primary_purpose == 'shopping' or chooser.primary_purpose == 'eatout' or chooser.primary_purpose == 'othmaint' or chooser.primary_purpose == 'othdiscr') and (not (chooser.tour_mode_is_drive_transit))) or (chooser.primary_purpose == 'atwork')
+  0out_3in: |-
+    ((chooser.primary_purpose == 'work' or chooser.primary_purpose == 'school' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'escort') and (not (chooser.tour_mode_is_drive_transit) and not (chooser.is_inbound_school_escort))) or ((chooser.primary_purpose == 'social' or chooser.primary_purpose == 'shopping' or chooser.primary_purpose == 'eatout' or chooser.primary_purpose == 'othmaint' or chooser.primary_purpose == 'othdiscr') and (not (chooser.tour_mode_is_drive_transit))) or (chooser.primary_purpose == 'atwork')
+  1out_0in: |-
+    ((chooser.primary_purpose == 'work' or chooser.primary_purpose == 'school' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'escort') and (not (chooser.tour_mode_is_drive_transit) and not (chooser.is_outbound_school_escort))) or ((chooser.primary_purpose == 'social' or chooser.primary_purpose == 'shopping' or chooser.primary_purpose == 'eatout' or chooser.primary_purpose == 'othmaint' or chooser.primary_purpose == 'othdiscr') and (not (chooser.tour_mode_is_drive_transit))) or (chooser.primary_purpose == 'atwork')
+  1out_1in: |-
+    ((chooser.primary_purpose == 'work' or chooser.primary_purpose == 'school' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'escort') and (not (chooser.tour_mode_is_drive_transit) and not (chooser.is_outbound_school_escort) and not (chooser.is_inbound_school_escort))) or ((chooser.primary_purpose == 'social' or chooser.primary_purpose == 'shopping' or chooser.primary_purpose == 'eatout' or chooser.primary_purpose == 'othmaint' or chooser.primary_purpose == 'othdiscr') and (not (chooser.tour_mode_is_drive_transit))) or (chooser.primary_purpose == 'atwork')
+  1out_2in: |-
+    ((chooser.primary_purpose == 'work' or chooser.primary_purpose == 'school' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'escort') and (not (chooser.tour_mode_is_drive_transit) and not (chooser.is_outbound_school_escort) and not (chooser.is_inbound_school_escort))) or ((chooser.primary_purpose == 'social' or chooser.primary_purpose == 'shopping' or chooser.primary_purpose == 'eatout' or chooser.primary_purpose == 'othmaint' or chooser.primary_purpose == 'othdiscr') and (not (chooser.tour_mode_is_drive_transit))) or (chooser.primary_purpose == 'atwork')
+  1out_3in: |-
+    ((chooser.primary_purpose == 'work' or chooser.primary_purpose == 'school' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'escort') and (not (chooser.tour_mode_is_drive_transit) and not (chooser.is_outbound_school_escort) and not (chooser.is_inbound_school_escort))) or ((chooser.primary_purpose == 'social' or chooser.primary_purpose == 'shopping' or chooser.primary_purpose == 'eatout' or chooser.primary_purpose == 'othmaint' or chooser.primary_purpose == 'othdiscr') and (not (chooser.tour_mode_is_drive_transit))) or (chooser.primary_purpose == 'atwork')
+  2out_0in: |-
+    ((chooser.primary_purpose == 'work' or chooser.primary_purpose == 'school' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'escort') and (not (chooser.tour_mode_is_drive_transit) and not (chooser.is_outbound_school_escort))) or ((chooser.primary_purpose == 'social' or chooser.primary_purpose == 'shopping' or chooser.primary_purpose == 'eatout' or chooser.primary_purpose == 'othmaint' or chooser.primary_purpose == 'othdiscr') and (not (chooser.tour_mode_is_drive_transit))) or (chooser.primary_purpose == 'atwork')
+  2out_1in: |-
+    ((chooser.primary_purpose == 'work' or chooser.primary_purpose == 'school' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'escort') and (not (chooser.tour_mode_is_drive_transit) and not (chooser.is_outbound_school_escort) and not (chooser.is_inbound_school_escort))) or ((chooser.primary_purpose == 'social' or chooser.primary_purpose == 'shopping' or chooser.primary_purpose == 'eatout' or chooser.primary_purpose == 'othmaint' or chooser.primary_purpose == 'othdiscr') and (not (chooser.tour_mode_is_drive_transit))) or (chooser.primary_purpose == 'atwork')
+  2out_2in: |-
+    ((chooser.primary_purpose == 'work' or chooser.primary_purpose == 'school' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'escort') and (not (chooser.tour_mode_is_drive_transit) and not (chooser.is_outbound_school_escort) and not (chooser.is_inbound_school_escort))) or ((chooser.primary_purpose == 'social' or chooser.primary_purpose == 'shopping' or chooser.primary_purpose == 'eatout' or chooser.primary_purpose == 'othmaint' or chooser.primary_purpose == 'othdiscr') and (not (chooser.tour_mode_is_drive_transit))) or (chooser.primary_purpose == 'atwork')
+  2out_3in: |-
+    ((chooser.primary_purpose == 'work' or chooser.primary_purpose == 'school' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'escort') and (not (chooser.tour_mode_is_drive_transit) and not (chooser.is_outbound_school_escort) and not (chooser.is_inbound_school_escort))) or ((chooser.primary_purpose == 'social' or chooser.primary_purpose == 'shopping' or chooser.primary_purpose == 'eatout' or chooser.primary_purpose == 'othmaint' or chooser.primary_purpose == 'othdiscr') and (not (chooser.tour_mode_is_drive_transit))) or (chooser.primary_purpose == 'atwork')
+  3out_0in: |-
+    ((chooser.primary_purpose == 'work' or chooser.primary_purpose == 'school' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'escort') and (not (chooser.tour_mode_is_drive_transit) and not (chooser.is_outbound_school_escort))) or ((chooser.primary_purpose == 'social' or chooser.primary_purpose == 'shopping' or chooser.primary_purpose == 'eatout' or chooser.primary_purpose == 'othmaint' or chooser.primary_purpose == 'othdiscr') and (not (chooser.tour_mode_is_drive_transit))) or (chooser.primary_purpose == 'atwork')
+  3out_1in: |-
+    ((chooser.primary_purpose == 'work' or chooser.primary_purpose == 'school' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'escort') and (not (chooser.tour_mode_is_drive_transit) and not (chooser.is_outbound_school_escort) and not (chooser.is_inbound_school_escort))) or ((chooser.primary_purpose == 'social' or chooser.primary_purpose == 'shopping' or chooser.primary_purpose == 'eatout' or chooser.primary_purpose == 'othmaint' or chooser.primary_purpose == 'othdiscr') and (not (chooser.tour_mode_is_drive_transit))) or (chooser.primary_purpose == 'atwork')
+  3out_2in: |-
+    ((chooser.primary_purpose == 'work' or chooser.primary_purpose == 'school' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'escort') and (not (chooser.tour_mode_is_drive_transit) and not (chooser.is_outbound_school_escort) and not (chooser.is_inbound_school_escort))) or ((chooser.primary_purpose == 'social' or chooser.primary_purpose == 'shopping' or chooser.primary_purpose == 'eatout' or chooser.primary_purpose == 'othmaint' or chooser.primary_purpose == 'othdiscr') and (not (chooser.tour_mode_is_drive_transit))) or (chooser.primary_purpose == 'atwork')
+  3out_3in: |-
+    ((chooser.primary_purpose == 'work' or chooser.primary_purpose == 'school' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'escort') and (not (chooser.tour_mode_is_drive_transit) and not (chooser.is_outbound_school_escort) and not (chooser.is_inbound_school_escort))) or ((chooser.primary_purpose == 'social' or chooser.primary_purpose == 'shopping' or chooser.primary_purpose == 'eatout' or chooser.primary_purpose == 'othmaint' or chooser.primary_purpose == 'othdiscr') and (not (chooser.tour_mode_is_drive_transit))) or (chooser.primary_purpose == 'atwork')
+  4out_3in: ((chooser.primary_purpose == 'othdiscr') and (not (chooser.tour_mode_is_drive_transit)))

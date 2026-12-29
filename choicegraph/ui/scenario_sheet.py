@@ -15,10 +15,13 @@ A row's id is its part of the files and its name there:
 
     inputs/land_use (the file of a table)            skim files/skims
     skims/*_FAR (read times a number)                constants/costPerMile, constants/fares[bus]
-    options/parking_cost                             coefficients/tour_mode/coef_ivt[work]
+    options/parking_cost                             coefficients/tour_mode/coef_cost
 
 A skim or a constant that changes for one group of people alone has a row of its own under that for everybody, whose id ends in the
 segment's name: skims/*_FAR@over_65, constants/costPerMile@over_65 (`groups:` of a scenario, core/settings/groups.py).
+
+A coefficient with several numbers is one row, coefficients/tour_mode/coef_ivt, whatever the files name of it: `numbers` of the row holds
+each of them, and what every scenario says of it (scenario_numbers.py, which has the edit set_numbers).
 
 The edits (workspace.OPS) are set_cell, and new_scenario, describe_scenario, rename_scenario and delete_scenario, which take a
 study's column too, start_scenario for what a scenario starts from, name_parts for the parts of one, and set_study for what a study says
@@ -45,13 +48,14 @@ from ..core.settings.scenario_specs import KEY as SPECS
 from ..core.world.catalog import inputs_folder, stands_for
 from ..errors import ChoicegraphError, SpecError
 from ..yaml_lines import key_lines
-from . import scenario_files, scenario_runs, settings, study_cells
+from . import scenario_files, scenario_numbers, scenario_runs, settings, study_cells
 from .edits import Change, EditError
 from .files import as_was, plain, read
 from .settings import change_of, held, note_at, text_of, typed, value_at, with_key, without_key
 
 if TYPE_CHECKING:
     from ..core.settings.project_decl import ProjectDecl
+    from ..spec_tree import ParamRead
     from .workspace import Workspace, _Loaded
 
 FOLDER = scenarios.FOLDER
@@ -344,6 +348,25 @@ class Project:
     def _numbers(self) -> dict[str, list[coefficient_rows.Cell]]:
         return {}
 
+    def whole(self, model: str, name: str) -> scenario_numbers.Whole | None:
+        """A coefficient of a model that has several numbers, which are one row of the sheet; None for another one."""
+        if (model, name) not in self._wholes:
+            its = [c for c in self.numbers(model) if c.name == name]
+            several = len(its) > 1 and len({c.shown for c in its}) == len(its)
+            self._wholes[model, name] = scenario_numbers.Whole(model, name, its) if several else None
+        return self._wholes[model, name]
+
+    @cached_property
+    def _wholes(self) -> dict[tuple[str, str], scenario_numbers.Whole | None]:
+        return {}
+
+    def reads(self, model: str) -> list[ParamRead]:
+        """How the formulas of a model read its coefficients."""
+        package = self.loaded.declarations.packages[self.models[model][0]]
+        loaded = next(s for s in package.models if s.label == model).load()
+        specs = loaded.specs() if hasattr(loaded, "specs") else [loaded]
+        return [read for spec in specs for read in getattr(spec, "param_reads", ())]
+
     def row(self, row: str) -> dict:
         """What the page shows of a row besides its cells: its words, its box and what the project has."""
         part, model, name = parts_of(row)
@@ -371,8 +394,14 @@ class Project:
                 "base": _span([c.value for c in its]),
                 "step": self.models.get(model, ("", ""))[1],
             }
+            words = self.loaded.words
+            bare = _split(name)[0]
+            out["says"] = words.terms.get(f"{model}.{bare}") or words.terms.get(bare) or words.parts.get(bare) or ""
             if len(its) > 1:
                 out["unit"] = f"{len(its)} numbers"
+            if (whole := self.whole(model, name)) is not None:
+                out["base"] = _span([whole.cells[k].value for k in whole.live])
+                out["numbers"] = scenario_numbers.shown(whole, self)
         elif part == SKIMS:
             factors = self.decl.scaling.factors if self.decl.scaling is not None else {}
             factor = factors.get(name, next((f for p, f in factors.items() if stands_for([p], name)), None))
@@ -538,30 +567,44 @@ def sheet(ws: "Workspace") -> dict:
     tree = _as_a_tree(_columns(ws))
     columns = [c for c, _ in tree]
     of = {c.name: c for c in columns}
+    states = {c.name: scenario_numbers.said(project.whole, c.cells()) for c in columns}
+    apart = {name: {e.row for s in its.values() for e in s.entries} for name, its in states.items()}
     found = {
         f"scenario/{c.name}": {
-            row: {**_said(x), "holds": project.holds(row, x.text, c)} for row, x in c.cells().items()
+            row: {**_said(x), "holds": project.holds(row, x.text, c)}
+            for row, x in c.cells().items()
+            if row not in apart[c.name]
         }
         for c in columns
     }
     varied = [study_cells.column(ws, name) for name in study_cells.names(ws)]
+    ranges: dict[str, dict[str, dict]] = {}  # of the coefficients with several numbers: a study -> a row -> its ranges
     for study in varied:
-        found[study["id"]] = {
+        its = {
             row: {**x, "file": study["file"], "path": list(study_cells.path_of(row))}
             for row, x in study.pop("cells").items()
         }
+        found[study["id"]], ranges[study["id"]] = scenario_numbers.ranges(project.whole, its)
     there = runs.list_runs(ws.root)
     saved = scenario_runs.of_each(there)
-    ids = dict.fromkeys(row for cells in found.values() for row in cells)
-    models, tables = list(project.models), list(loaded.decl.inputs)
-    rows = []
     below = {
         f"scenario/{c.name}": {
             row: {**x, "holds": project.holds(row, x["text"], of[x["from"]])}
             for row, x in project.below(c, columns).items()
+            if row not in apart[x["from"]]
         }
         for c in columns
     }
+    numbers = {
+        f"scenario/{c.name}": scenario_numbers.of_each(
+            project.whole, states[c.name], [(b.name, states[b.name]) for b in _starts_from(c, columns)]
+        )
+        for c in columns
+    } | ranges
+    files = {f"scenario/{c.name}": c.rel for c in columns} | {s["id"]: s["file"] for s in varied}
+    ids = dict.fromkeys(row for its in (*found.values(), *numbers.values()) for row in its)
+    models, tables = list(project.models), list(loaded.decl.inputs)
+    rows = []
 
     things: dict[tuple[str, str], int] = {}  # a row for a group stands under that for everybody
 
@@ -575,7 +618,14 @@ def sheet(ws: "Workspace") -> dict:
     for row in sorted(ids, key=place):
         cells = {column: its[row] for column, its in found.items() if row in its}
         theirs = {column: its[row] for column, its in below.items() if row in its}
-        rows.append({**project.row(row), "cells": cells, "below": theirs})
+        out = {**project.row(row), "cells": cells, "below": theirs}
+        if "numbers" in out and (whole := project.whole(*parts_of(row)[1:])) is not None:
+            its = {column: numbers[column][row] for column in numbers if row in numbers[column]}
+            out["numbers"]["said"] = its
+            for column, said in its.items():
+                for part, cell in scenario_numbers.in_a_row(whole, said, files[column]).items():
+                    out[part][column] = cell
+        rows.append(out)
     offers = project.offers()
     return {
         "columns": [

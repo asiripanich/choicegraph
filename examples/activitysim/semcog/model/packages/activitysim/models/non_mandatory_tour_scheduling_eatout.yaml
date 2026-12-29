@@ -1,0 +1,128 @@
+use: non_mandatory_tour_scheduling
+
+# from ActivitySim's tour_scheduling_nonmandatory_eatout.csv
+type: mnl
+unit: tours
+filter: (chooser.tour_category == 'non_mandatory') and chooser.tour_type == 'eatout'
+alternatives_from: tdd_alts
+files:
+  tdd_alts: tour_departure_and_duration_alternatives.csv
+sequence:
+  rounds: tour_num
+  timetable: person
+  carry:
+  - start
+  - end
+  keep:
+  - start
+  - end
+  - duration
+prepare:
+  derived:
+    tour_purpose: tour_type
+    origin: person.home_zone_id
+    auto_ownership: person.household.auto_ownership
+    hhsize: person.household.hhsize
+    num_workers: person.household.num_workers
+    value_of_time: person.value_of_time
+    density_index: person.household.home_zone_id.density_index
+    parent_tour_mode: ''''''
+    is_mandatory: 'False'
+    is_joint: 'False'
+    is_atwork_subtour: 'False'
+    is_escort: tour_type == 'escort'
+    free_parking_available: 'False'
+    num_person_joint_tours: person.n_joint
+    origin_to_destination_distance: skim('SOV_DIST', 'MD', person.home_zone_id, destination)
+    age: person.age
+    income: person.household.income
+    is_tour: 'True'
+    is_university: person.is_university
+    ptype: person.ptype
+    transit_pass_ownership: person.transit_pass_ownership
+    transit_pass_subsidy: person.transit_pass_subsidy
+    umich_student: person.umich_student
+    umich_worker: person.umich_worker
+utilities:
+- p.coef_mode_choice_logsum * logsum.tour_mode_choice
+- |-
+  p.coef_eatout_distance_to_destination_duration_less_than_ref * where(alt.duration < 2, ((2 - alt.duration) * (alt.duration <= 2) + (alt.duration - 2) * (alt.duration > 2)) * chooser.origin_to_destination_distance, 0)
+- |-
+  p.coef_eatout_distance_to_destination_duration_greater_than_ref * where(alt.duration > 2, ((2 - alt.duration) * (alt.duration <= 2) + (alt.duration - 2) * (alt.duration > 2)) * chooser.origin_to_destination_distance, 0)
+- |-
+  p.coef_eatout_low_income_duration_less_than_ref * where(person.is_income_less25K and alt.duration < 2, (2 - alt.duration) * (alt.duration <= 2) + (alt.duration - 2) * (alt.duration > 2), 0)
+- |-
+  p.coef_eatout_medium_income_duration_less_than_ref * where(person.is_income_25K_to_60K and alt.duration < 2, (2 - alt.duration) * (alt.duration <= 2) + (alt.duration - 2) * (alt.duration > 2), 0)
+- |-
+  p.coef_eatout_zeroauto_HH_duration_greater_than_ref * where(chooser.auto_ownership == 0 and alt.duration > 2, (2 - alt.duration) * (alt.duration <= 2) + (alt.duration - 2) * (alt.duration > 2), 0)
+- |-
+  p.coef_eatout_university_student_departure_after_7_pm_linear * where(alt.start > 31 and person.ptype == 3, (31 - alt.start) * (alt.start <= 31) + (alt.start - 31) * (alt.start > 31), 0)
+- |-
+  p.coef_eatout_female_duration_less_than_ref * where(alt.duration < 2 and person.female, (2 - alt.duration) * (alt.duration <= 2) + (alt.duration - 2) * (alt.duration > 2), 0)
+- |-
+  p.coef_eatout_female_duration_greater_than_ref * where(alt.duration > 2 and person.female, (2 - alt.duration) * (alt.duration <= 2) + (alt.duration - 2) * (alt.duration > 2), 0)
+- |-
+  p.coef_eatout_time_pressure_departure_before_6_30_pm * where(alt.start < 31, ((31 - alt.start) * (alt.start <= 31) + (alt.start - 31) * (alt.start > 31)) * (log(30 * (tt.longest_free / (1.0 + chooser.tour_count - chooser.tour_num))) / 2.302585092994046), 0)
+- |-
+  p.coef_eatout_time_pressure_duration_less_than_ref * where(alt.duration < 2, ((2 - alt.duration) * (alt.duration <= 2) + (alt.duration - 2) * (alt.duration > 2)) * (log(30 * (tt.longest_free / (1.0 + chooser.tour_count - chooser.tour_num))) / 2.302585092994046), 0)
+- p.coef_eatout_departure_constant_7_30_am_to_9_am * (alt.start >= 10 and alt.start <= 12)
+- p.coef_eatout_departure_constant_10_30_am_to_11_am * (alt.start == 16)
+- p.coef_eatout_departure_constant_11_am_to_11_30_am * (alt.start == 17)
+- p.coef_eatout_departure_constant_11_30_am_to_12_pm * (alt.start == 18)
+- p.coef_eatout_departure_constant_12_pm_to_12_30_pm * (alt.start == 19)
+- p.coef_eatout_departure_constant_12_30_pm_to_1_pm * (alt.start == 20)
+- p.coef_eatout_departure_constant_1_pm_to_1_30_pm * (alt.start == 21)
+- |-
+  p.coef_eatout_departure_constant_shift_for_every_30_minutes_before_5_30_pm_linear * where(alt.start < 30, (30 - alt.start) * (alt.start <= 30) + (alt.start - 30) * (alt.start > 30), 0)
+- p.coef_eatout_departure_constant_before_6_pm * (alt.start < 31)
+- p.coef_eatout_departure_constant_6_pm_to_6_30_pm * (alt.start == 31)
+- p.coef_eatout_departure_constant_6_30_pm_to_7_pm * (alt.start == 32)
+- p.coef_eatout_departure_constant_7_pm_to_7_30_pm * (alt.start == 33)
+- p.coef_eatout_departure_constant_after_7_30_pm * (alt.start > 33)
+- |-
+  p.coef_eatout_departure_constant_shift_for_every_30_minutes_after_8_pm_linear * where(alt.start > 34, (34 - alt.start) * (alt.start <= 34) + (alt.start - 34) * (alt.start > 34), 0)
+- p.coef_eatout_arrival_constant_9_30_am_to_11_am * (alt.end >= 14 and alt.end <= 16)
+- p.coef_eatout_arrival_constant_12_30_pm_to_1_pm * (alt.end == 20)
+- p.coef_eatout_arrival_constant_1_pm_to_1_30_pm * (alt.end == 21)
+- p.coef_eatout_arrival_constant_1_30_pm_to_2_pm * (alt.end == 22)
+- p.coef_eatout_arrival_constant_2_pm_to_2_30_pm * (alt.end == 23)
+- p.coef_eatout_arrival_constant_2_30_pm_to_3_pm * (alt.end == 24)
+- p.coef_eatout_arrival_constant_shift_for_every_30_minutes_before_6_pm_linear * (alt.end < 31)
+- |-
+  p.coef_eatout_arrival_constant_before_6_30_pm * where(alt.end < 32, (32 - alt.end) * (alt.end <= 32) + (alt.end - 32) * (alt.end > 32), 0)
+- p.coef_eatout_arrival_constant_6_30_pm_to_7_pm * (alt.end == 32)
+- p.coef_eatout_arrival_constant_7_pm_to_7_30_pm * (alt.end == 33)
+- p.coef_eatout_arrival_constant_7_30_pm_to_8_pm * (alt.end == 34)
+- p.coef_eatout_arrival_constant_8_pm_to_8_30_pm * (alt.end == 35)
+- p.coef_eatout_arrival_constant_8_30_pm_to_9_pm * (alt.end == 36)
+- p.coef_eatout_arrival_constant_after_9_pm * (alt.end > 36)
+- |-
+  p.coef_eatout_arrival_constant_shift_for_every_30_minutes_after_9_30_pm_linear * where(alt.end > 37, (37 - alt.end) * (alt.end <= 37) + (alt.end - 37) * (alt.end > 37), 0)
+- p.coef_eatout_duration_constant_0_hour * (alt.duration == 0)
+- p.coef_eatout_duration_constant_30_minutes * (alt.duration == 1)
+- p.coef_eatout_duration_constant_1_hour * (alt.duration == 2)
+- p.coef_eatout_duration_constant_1_hour_30_minutes * (alt.duration == 3)
+- p.coef_eatout_duration_constant_2_hours * (alt.duration == 4)
+- p.coef_eatout_duration_constant_2_hour_30_minutes_or_more * (alt.duration > 4)
+- |-
+  p.coef_eatout_duration_constant_shift_for_every_30_minutes_more_than_3_hrs_linear * where(alt.duration > 5, (5 - alt.duration) * (alt.duration <= 5) + (alt.duration - 5) * (alt.duration > 5), 0)
+- p.coef_eatout_calibration_constant_duration_1 * (alt.duration == 0)
+- p.coef_eatout_calibration_constant_duration_2 * (alt.duration == 1)
+- p.coef_eatout_calibration_constant_duration_3 * (alt.duration == 2)
+- p.coef_eatout_calibration_constant_duration_4 * (alt.duration == 3)
+- p.coef_eatout_calibration_constant_departure_1 * (alt.start == 1)
+- p.coef_eatout_calibration_constant_departure_2 * (alt.start == 2)
+- p.coef_eatout_calibration_constant_departure_3 * (alt.start == 3)
+- p.coef_eatout_calibration_constant_departure_17 * (alt.start == 17)
+- p.coef_eatout_calibration_constant_departure_18 * (alt.start == 18)
+- p.coef_eatout_calibration_constant_departure_19 * (alt.start == 19)
+- p.coef_eatout_calibration_constant_departure_20 * (alt.start == 20)
+- p.coef_eatout_calibration_constant_departure_21 * (alt.start == 21)
+logsums:
+  tour_mode_choice: tour_mode_choice.yaml
+logsum_inputs:
+  tour_mode_choice:
+    out_period: alt.out_period
+    in_period: alt.in_period
+    duration: alt.ls_duration_eatout
+availability: tt.fits

@@ -7,7 +7,8 @@
         walk_light_rail_ASC[*/WALK_LRF]: 1.2          # * is any key and a|b either; the alternative is the last
       workplace_location: coefficients/workplace.csv  # many: a CSV of only the changed rows (name, index, value)
 
-A value stands for the numbers that a study would name so (`fitting`). A CSV may add a row as well; it names each by the
+A value stands for the numbers that a study would name so (`fitting`). Where the same file gives a model `coef_ivt[*]` and
+`coef_ivt[work]`, the more exact one counts for work, in whatever order they stand (`_more_exactly`). A CSV may add a row as well; it names each by the
 index in full, the alternative last when the coefficient differs by alternative. `file:` among a model's values names a
 CSV beside them, as in `inputs:`. In both a name may start with `sample.` or `logsum.<name>.`, for the other spec that
 draws the sample or gives the logsum. The changes are of the model's coefficients file itself, so every step, logsum and
@@ -197,7 +198,7 @@ def _each(
             have = cells(pkg, named.model, tables)
             mine = [c for c in have if c.file not in gone]
             try:
-                was = _over(named, mine)
+                was = _over(named, mine, _more_exactly(named, rows, mine, said))
             except SpecError:
                 if len(mine) == len(have):
                     raise
@@ -282,17 +283,54 @@ def _keys_fit(pattern: str, cell: Cell) -> bool:
     return len(parts) == len(keys) and all(_fits(p, k) for p, k in zip(parts, keys))
 
 
-def _over(named: Named, cells: list[Cell]) -> list[Cell]:
-    """The numbers that a value goes over. One that stands for several leaves those that switch an alternative off."""
+def _over(named: Named, cells: list[Cell], others: Collection[Cell] = ()) -> list[Cell]:
+    """The numbers that a value goes over. One that stands for several leaves those that switch an alternative off, and
+    others: those that the same file gives more exactly."""
     assert named.value is not None
     what = named.value[0]
-    found = fitting(cells, what, named.model, named.where, "; to add a row, name a CSV of changed rows")
+    found = _stands_for(named, cells)
+    if others:
+        found = [c for c in found if c not in others and abs(c.value) < OFF]
     if split(what, named.where)[1] is None and len({c.value for c in found}) > 1:
         some = ", ".join(f"{c.shown} {c.value:g}" for c in found[:3]) + " ..." * (len(found) > 3)
         every = {"/".join("*" for k in (*c.index.split("/"), c.alt) if k) for c in found}
         whole = f", or {what}[{every.pop()}] for all of them" if len(every) == 1 and "" not in every else ""
         raise SpecError(f"{named.where}: has {len(found)} values ({some}): name one{whole}")
     return [c for c in found if abs(c.value) < OFF] or found
+
+
+def _stands_for(named: Named, cells: list[Cell]) -> list[Cell]:
+    assert named.value is not None
+    otherwise = "; to add a row, name a CSV of changed rows"
+    return fitting(cells, named.value[0], named.model, named.where, otherwise)
+
+
+def _more_exactly(named: Named, rows: Rows, cells: list[Cell], said: Mapping[Path, str]) -> set[Cell]:
+    """Of the numbers that a value stands for, those that the same file gives the model more exactly: by a value that
+    stands for some of them only, or by a row of the CSV beside it."""
+    beside = [n for n in rows if (n.by, n.model) == (named.by, named.model) and n != named]
+    mine = set(_stands_for(named, cells)) if beside else set()
+    out: set[Cell] = set()
+    if len(mine) < 2:
+        return out
+    for other in beside:
+        if other.value is not None:
+            try:
+                theirs = set(_stands_for(other, cells))
+            except SpecError:  # said when it is that one's turn
+                continue
+            out |= theirs if theirs < mine else set()
+        else:
+            table = read(other.file, other.where, said.get(other.file))
+            given = {
+                (name, keys)
+                for name, index in table.select("name", "index").iter_rows()
+                for keys in row(name, index)[1]
+            }
+            out |= {
+                c for c in mine if any((c.name, keys) in given for index in c.rows for keys in row(c.name, index)[1])
+            }
+    return out
 
 
 def _as_rows(cells: list[Cell], value: float) -> pl.DataFrame:

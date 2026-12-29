@@ -1,0 +1,118 @@
+use: mandatory_tour_scheduling
+
+# from ActivitySim's tour_scheduling_university.csv
+type: mnl
+unit: tours
+alternatives_from: tdd_alts
+files:
+  tdd_alts: tour_departure_and_duration_alternatives.csv
+sequence:
+  rounds: tour_num
+  timetable: person
+  carry:
+  - start
+  - end
+  keep:
+  - start
+  - end
+  - duration
+filter: chooser.tour_type == 'school' and person.is_university
+prepare:
+  derived:
+    tour_purpose: where(tour_type == 'school' and person.is_university, 'univ', tour_type)
+    origin: person.home_zone_id
+    auto_ownership: person.household.auto_ownership
+    hhsize: person.household.hhsize
+    num_workers: person.household.num_workers
+    age: person.age
+    value_of_time: person.value_of_time
+    density_index: person.household.home_zone_id.density_index
+    parent_tour_mode: ''''''
+    is_mandatory: 'True'
+    is_joint: 'False'
+    is_atwork_subtour: 'False'
+    is_escort: 'False'
+    free_parking_available: tour_type == 'work' and person.free_parking_at_work
+    subsequent_tour_is_work: |-
+      tour_type == 'work' and tour_type_num < tour_type_count or (tour_type == 'school' and tour_num < tour_count and (tour_type_num == tour_type_count))
+    subsequent_tour_is_school: |-
+      tour_type == 'school' and tour_type_num < tour_type_count or (tour_type == 'work' and tour_num < tour_count and (tour_type_num == tour_type_count))
+    is_tour: 'True'
+    is_university: person.is_university
+utilities:
+- p.coef_Mode_Choice_Logsum * logsum.tour_mode_choice
+- |-
+  p.coef_Low_income_lt25000_Departure_before_800_am_Linear * ((person.is_income_less25K and alt.start < 11) * (min(11 - alt.start, 8) * (alt.start <= 11) + min(alt.start - 11, 22) * (alt.start > 11)))
+- |-
+  p.coef_Low_income_lt25000_Duration_lt_4hrs * ((person.is_income_less25K and alt.duration < 8) * (min(8 - alt.duration, 6) * (alt.duration <= 8) + min(alt.duration - 8, 28) * (alt.duration > 8)))
+- |-
+  p.coef_Medium_high_income_60k_to_120k_Departure_after_830_am_Linear * ((person.is_income_60K_to_120K and alt.start > 11) * (min(11 - alt.start, 8) * (alt.start <= 11) + min(alt.start - 11, 22) * (alt.start > 11)))
+- |-
+  p.coef_Medium_high_income_60k_to_120k_Duration_gt_4hrs * ((person.is_income_60K_to_120K and alt.duration > 8) * (min(8 - alt.duration, 6) * (alt.duration <= 8) + min(alt.duration - 8, 28) * (alt.duration > 8)))
+- |-
+  p.coef_High_income_120k_plus_Departure_after_830_am_Linear * ((person.is_income_greater120K and alt.start > 11) * (min(11 - alt.start, 8) * (alt.start <= 11) + min(alt.start - 11, 22) * (alt.start > 11)))
+- |-
+  p.coef_Age_41_plus_Departure_after_830_am_Linear * ((person.age >= 41 and alt.start > 11) * (min(11 - alt.start, 8) * (alt.start <= 11) + min(alt.start - 11, 22) * (alt.start > 11)))
+- |-
+  p.coef_Age_41_plus_Durationlt_4_hrs_Linear * ((person.age >= 41 and alt.duration < 8) * (min(8 - alt.duration, 6) * (alt.duration <= 8) + min(alt.duration - 8, 28) * (alt.duration > 8)))
+- |-
+  p.coef_Distance_to_destination_Departure_before_800_am_Linear * ((alt.start < 11) * (min(11 - alt.start, 8) * (alt.start <= 11) + min(alt.start - 11, 22) * (alt.start > 11)) * person.distance_to_school)
+- |-
+  p.coef_Distance_to_destination_Departure_after_830_am_Linear * ((alt.start > 11) * (min(11 - alt.start, 8) * (alt.start <= 11) + min(alt.start - 11, 22) * (alt.start > 11)) * person.distance_to_school)
+- |-
+  p.coef_Distance_to_destination_Durationlt_4_hrs_Linear * ((alt.duration < 8) * (min(8 - alt.duration, 6) * (alt.duration <= 8) + min(alt.duration - 8, 28) * (alt.duration > 8)) * person.distance_to_school)
+- |-
+  p.coef_Distance_to_destination_Durationgt_4_hrs_Linear * ((alt.duration > 8) * (min(8 - alt.duration, 6) * (alt.duration <= 8) + min(alt.duration - 8, 28) * (alt.duration > 8)) * person.distance_to_school)
+- |-
+  p.coef_Distance_to_destination_Durationlt_4_hrs_Square_Root * ((alt.duration < 8) * abs(min(8 - alt.duration, 6) * (alt.duration <= 8) + min(alt.duration - 8, 28) * (alt.duration > 8)) ** 0.5 * person.distance_to_school)
+- |-
+  p.coef_Subsequent_tour_is_work_tour_Departure_after_830_am * ((((chooser.tour_count > 1 and chooser.tour_num == 1) and chooser.subsequent_tour_is_work) and alt.start > 11) * (min(11 - alt.start, 8) * (alt.start <= 11) + min(alt.start - 11, 22) * (alt.start > 11)))
+- |-
+  p.coef_Subsequent_tour_is_work_tour_Duration_lt_4_hours * ((((chooser.tour_count > 1 and chooser.tour_num == 1) and chooser.subsequent_tour_is_work) and alt.duration < 8) * (min(8 - alt.duration, 6) * (alt.duration <= 8) + min(alt.duration - 8, 28) * (alt.duration > 8)))
+- |-
+  p.coef_Subsequent_tour_is_work_tour_Duration_gt_4_hours * ((((chooser.tour_count > 1 and chooser.tour_num == 1) and chooser.subsequent_tour_is_work) and alt.duration > 8) * (min(8 - alt.duration, 6) * (alt.duration <= 8) + min(alt.duration - 8, 28) * (alt.duration > 8)))
+- |-
+  p.coef_Subsequent_tour_is_school_tour_Departure_after_830_am * ((((chooser.tour_count > 1 and chooser.tour_num == 1) and chooser.subsequent_tour_is_school) and alt.start > 11) * (min(11 - alt.start, 8) * (alt.start <= 11) + min(alt.start - 11, 22) * (alt.start > 11)))
+- |-
+  p.coef_Subsequent_tour_is_school_tour_Duration_lt_4_hours * ((((chooser.tour_count > 1 and chooser.tour_num == 1) and chooser.subsequent_tour_is_school) and alt.duration < 8) * (min(8 - alt.duration, 6) * (alt.duration <= 8) + min(alt.duration - 8, 28) * (alt.duration > 8)))
+- |-
+  p.coef_Subsequent_tour_is_school_tour_Duration_gt_4_hours * ((((chooser.tour_count > 1 and chooser.tour_num == 1) and chooser.subsequent_tour_is_school) and alt.duration > 8) * (min(8 - alt.duration, 6) * (alt.duration <= 8) + min(alt.duration - 8, 28) * (alt.duration > 8)))
+- |-
+  p.coef_Second_tour_of_two_mandatory_tours_Duration_lt_4_hours * (((chooser.tour_count > 1 and chooser.tour_num > 1) and alt.duration < 8) * (min(8 - alt.duration, 6) * (alt.duration <= 8) + min(alt.duration - 8, 28) * (alt.duration > 8)))
+- |-
+  p.coef_Second_tour_of_two_mandatory_tours_Duration_gt_4_hours * (((chooser.tour_count > 1 and chooser.tour_num > 1) and alt.duration > 8) * (min(8 - alt.duration, 6) * (alt.duration <= 8) + min(alt.duration - 8, 28) * (alt.duration > 8)))
+- |-
+  p.coef_Departure_Constant_Shift_for_every_30_minutes_before_0700_am_Linear * ((alt.start < 9) * (min(9 - alt.start, 6) * (alt.start < 9) + min(alt.start - 13, 20) * (alt.start > 13)))
+- p.coef_Departure_Constant_Before_0730_AM * (alt.start < 10)
+- p.coef_Departure_Constant_0730_AM_0800_AM * (alt.start == 10)
+- p.coef_Departure_Constant_0800_AM_0830_AM * (alt.start == 11)
+- p.coef_Departure_Constant_0830_AM_0900_AM * (alt.start == 12)
+- p.coef_Departure_Constant_After_0900_AM * (alt.start > 12)
+- |-
+  p.coef_Departure_Constant_Shift_for_every_30_minutes_after_0930_am_Square_Root * ((alt.start > 13) * (min(9 - alt.start, 6) * (alt.start < 9) + min(alt.start - 13, 20) * (alt.start > 13)) ** 0.5)
+- |-
+  p.coef_Arrival_Constant_Shift_for_every_30_minutes_before_0230_pm_Linear * ((alt.end < 24) * (min(24 - alt.end, 12) * (alt.end < 24) + min(alt.end - 28, 19) * (alt.end > 28)))
+- p.coef_Arrival_Constant_Before_0300_PM * (alt.end < 25)
+- p.coef_Arrival_Constant_0300_PM_0330_PM * (alt.end == 25)
+- p.coef_Arrival_Constant_0330_PM_0400_PM * (alt.end == 26)
+- p.coef_Arrival_Constant_0400_PM_0430_PM * (alt.end == 27)
+- p.coef_Arrival_Constant_After_0430_PM * (alt.end > 27)
+- |-
+  p.coef_Arrival_Constant_Shift_for_every_30_minutes_after_0500_pm_Linear * ((alt.end > 28) * (min(24 - alt.end, 12) * (alt.end < 24) + min(alt.end - 28, 19) * (alt.end > 28)))
+- |-
+  p.coef_Arrival_Constant_Shift_for_every_30_minutes_after_0500_pm_Square_Root * ((alt.end > 28) * (min(24 - alt.end, 12) * (alt.end < 24) + min(alt.end - 28, 19) * (alt.end > 28)) ** 0.5)
+- |-
+  p.coef_Duration_Constant_Shift_for_every_30_minutes_less_than_4p5_hrs_Square_Root * ((alt.duration < 9) * (min(9 - alt.duration, 7) * (alt.duration < 9) + min(alt.duration - 11, 25) * (alt.duration > 11)))
+- p.coef_Duration_Constant_4p5_hours_or_less * (alt.duration < 10)
+- p.coef_Duration_Constant_5_hours * (alt.duration == 10)
+- p.coef_Duration_Constant_5p5_hours_or_more * (alt.duration > 10)
+- |-
+  p.coef_Duration_Constant_Shift_for_every_30_minutes_more_than_5p5_hrs_Linear * ((alt.duration > 11) * (min(9 - alt.duration, 7) * (alt.duration < 9) + min(alt.duration - 11, 25) * (alt.duration > 11)) ** 0.5)
+logsums:
+  tour_mode_choice: tour_mode_choice.yaml
+logsum_inputs:
+  tour_mode_choice:
+    out_period: alt.out_period
+    in_period: alt.in_period
+    duration: alt.ls_duration_univ
+availability: tt.fits

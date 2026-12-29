@@ -1,0 +1,603 @@
+# from ActivitySim's trip_destination.csv
+type: mnl
+unit: trips
+alternatives_from: zones
+od:
+  orig: chooser.origin
+  primary: chooser.tour_leg_dest
+  period: chooser.trip_period
+  via: chooser.tour_leg_dest
+prepare:
+  derived:
+    hhsize: person.household.hhsize
+    auto_ownership: person.household.auto_ownership
+    is_atwork_subtour: tour.tour_category == 'atwork'
+    parent_tour_mode: where(tour.tour_category == 'atwork', tour.parent_tour.tour_mode, '')
+    tour_mode: tour.tour_mode
+    tour_mode_is_transit: |-
+      ((((tour_mode == 'WALK_ALLTRN' or tour_mode == 'WALK_PRMTRN') or tour_mode == 'PNR_ALLTRN') or tour_mode == 'PNR_PRMTRN') or tour_mode == 'KNR_ALLTRN') or tour_mode == 'KNR_PRMTRN'
+    tour_mode_is_shared_ride: |-
+      ((tour_mode == 'SHARED2FREE' or tour_mode == 'SHARED2PAY') or tour_mode == 'SHARED3FREE') or tour_mode == 'SHARED3PAY'
+    trip_period: |-
+      where(where(outbound, tour.start, tour.end) <= 6, 'EA', where(where(outbound, tour.start, tour.end) <= 14, 'AM', where(where(outbound, tour.start, tour.end) <= 24, 'MD', where(where(outbound, tour.start, tour.end) <= 32, 'PM', 'EV'))))
+    is_joint: tour.tour_category == 'joint'
+    tour_leg_dest: |-
+      where(outbound, tour.destination, where(tour.tour_category == 'atwork', person.workplace_zone_id, person.home_zone_id))
+    age: person.age
+    end: tour.end
+    is_high_income: person.household.is_high_income
+    is_low_income: person.household.is_low_income
+    is_medium_income: person.household.is_medium_income
+    is_very_high_income: person.household.is_very_high_income
+    number_of_participants: tour.number_of_participants
+    start: tour.start
+logsums:
+  trip_mode_out: trip_mode_choice.yaml
+  trip_mode_back: trip_mode_choice.yaml
+logsum_inputs:
+  trip_mode_back:
+    origin: alt.zone_id
+sample:
+  size: 30
+  spec: trip_destination_sample.yaml
+utilities:
+- 1.821 * logsum.trip_mode_out
+- 1.821 * logsum.trip_mode_back
+- 0.7112 * (chooser.origin == alt.zone_id)
+- 1.037 * (chooser.destination == alt.zone_id)
+- |-
+  log(1 + p.size_EnrollDS[purpose] * dest.EnrollDS + p.size_EnrollPD[purpose] * dest.EnrollPD + p.size_N11[purpose] * dest.N11 + p.size_N21[purpose] * dest.N21 + p.size_N22[purpose] * dest.N22 + p.size_N23[purpose] * dest.N23 + p.size_N313233[purpose] * dest.N313233 + p.size_N42[purpose] * dest.N42 + p.size_N4445[purpose] * dest.N4445 + p.size_N4849[purpose] * dest.N4849 + p.size_N51[purpose] * dest.N51 + p.size_N52[purpose] * dest.N52 + p.size_N53[purpose] * dest.N53 + p.size_N54[purpose] * dest.N54 + p.size_N55[purpose] * dest.N55 + p.size_N56[purpose] * dest.N56 + p.size_N61[purpose] * dest.N61 + p.size_N62[purpose] * dest.N62 + p.size_N71[purpose] * dest.N71 + p.size_N72[purpose] * dest.N72 + p.size_N81[purpose] * dest.N81 + p.size_N92[purpose] * dest.N92 + p.size_hshld[purpose] * dest.hshld + p.size_univ[purpose] * dest.univ)
+- |-
+  p.WORK_Distance_squared[primary_purpose] * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD) ** 2
+- p.WORK_Distance_cubed[primary_purpose] * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD) ** 3
+- p.WORK_Log_of_distance[primary_purpose] * log(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD)
+- |-
+  p.WORK_Distance_return_half_tour[primary_purpose] * ((not chooser.outbound) * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.WORK_Distance_2nd_stop_of_half_tour[primary_purpose] * ((chooser.trip_num == 2) * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.WORK_Distance_3rd_stop_on_half_tour[primary_purpose] * ((chooser.trip_num > 3) * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.WORK_Distance_shared_ride_tour[primary_purpose] * (chooser.tour_mode_is_shared_ride * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.WORK_Distance_walk_bike_tour[primary_purpose] * ((chooser.tour_mode == 'WALK' or chooser.tour_mode == 'BIKE') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.WORK_Distance_work_stop_purpose[primary_purpose] * ((chooser.purpose == 'work') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.WORK_Distance_escort_stop_purpose[primary_purpose] * ((chooser.purpose == 'escort') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.WORK_Distance_shopping_stop_purpose[primary_purpose] * ((chooser.purpose == 'shopping') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.WORK_Distance_eat_out_stop_purpose[primary_purpose] * ((chooser.purpose == 'eatout') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.WORK_Distance_other_maintenance_stop_purpose[primary_purpose] * ((chooser.purpose == 'othmaint') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.WORK_Distance_social_visiting_stop_purpose[primary_purpose] * ((chooser.purpose == 'social') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.WORK_Distance_other_discretionary_stop_purpose[primary_purpose] * ((chooser.purpose == 'othdiscr') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.WORK_Distance_calibration_adjustment[primary_purpose] * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD)
+- |-
+  p.WORK_constant_for_transit_tours_stop_w_in_walking_distance_of_home[primary_purpose] * where(((not chooser.outbound and chooser.trip_num == 1) and od.SOV_FREE_DISTANCE__MD < 3) and chooser.tour_mode_is_transit, 1, 0)
+- |-
+  p.WORK_constant_for_transit_tours_stop_w_in_walking_distance_of_prim_dest[primary_purpose] * where(((chooser.outbound and chooser.trip_num == 1) and dp.SOV_FREE_DISTANCE__MD < 3) and chooser.tour_mode_is_transit, 1, 0)
+- |-
+  p.WORK_OOD_Distance[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 10) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 10), 0)
+- |-
+  p.WORK_OOD_Distance_squared[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 10) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 10) ** 2, 0)
+- |-
+  p.WORK_OOD_Distance_cubed[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 10) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 10) ** 3, 0)
+- |-
+  p.WORK_Log_of_OOD_distance[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 50) > 0, log(1 + min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 50)), 0)
+- |-
+  p.WORK_Negative_OOD[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 10) < 0, 1, 0)
+- |-
+  p.UNIVERSITY_Distance_squared[primary_purpose] * min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8) ** 2
+- |-
+  p.UNIVERSITY_Distance_cubed[primary_purpose] * min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8) ** 3
+- |-
+  p.UNIVERSITY_Log_of_distance[primary_purpose] * log(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8))
+- |-
+  p.UNIVERSITY_Distance_return_half_tour[primary_purpose] * ((not chooser.outbound) * min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8))
+- |-
+  p.UNIVERSITY_Distance_2nd_stop_of_half_tour[primary_purpose] * ((chooser.trip_num == 2) * min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8))
+- |-
+  p.UNIVERSITY_Distance_3rd_stop_on_half_tour[primary_purpose] * ((chooser.trip_num > 3) * min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8))
+- |-
+  p.UNIVERSITY_Distance_shared_ride_tour[primary_purpose] * (chooser.tour_mode_is_shared_ride * min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8))
+- |-
+  p.UNIVERSITY_Distance_walk_bike_tour[primary_purpose] * ((chooser.tour_mode == 'WALK' or chooser.tour_mode == 'BIKE') * min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8))
+- |-
+  p.UNIVERSITY_Distance_work_stop_purpose[primary_purpose] * ((chooser.purpose == 'work') * min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8))
+- |-
+  p.UNIVERSITY_Distance_escort_stop_purpose[primary_purpose] * ((chooser.purpose == 'escort') * min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8))
+- |-
+  p.UNIVERSITY_Distance_shopping_stop_purpose[primary_purpose] * ((chooser.purpose == 'shopping') * min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8))
+- |-
+  p.UNIVERSITY_Distance_eat_out_stop_purpose[primary_purpose] * ((chooser.purpose == 'eatout') * min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8))
+- |-
+  p.UNIVERSITY_Distance_other_maintenance_stop_purpose[primary_purpose] * ((chooser.purpose == 'othmaint') * min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8))
+- |-
+  p.UNIVERSITY_Distance_social_visiting_stop_purpose[primary_purpose] * ((chooser.purpose == 'social') * min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8))
+- |-
+  p.UNIVERSITY_Distance_other_discretionary_stop_purpose[primary_purpose] * ((chooser.purpose == 'othdiscr') * min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8))
+- |-
+  p.UNIVERSITY_constant_for_transit_tours_stop_w_in_walking_distance_of_home[primary_purpose] * where(((not chooser.outbound and chooser.trip_num == 1) and od.SOV_FREE_DISTANCE__MD < 3) and chooser.tour_mode_is_transit, 1, 0)
+- |-
+  p.UNIVERSITY_constant_for_transit_tours_stop_w_in_walking_distance_of_prim_dest[primary_purpose] * where(((chooser.outbound and chooser.trip_num == 1) and od.SOV_FREE_DISTANCE__MD < 3) and chooser.tour_mode_is_transit, 1, 0)
+- |-
+  p.UNIVERSITY_OOD_Distance[primary_purpose] * where(min(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8) - ov.SOV_FREE_DISTANCE__MD, 10) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 10), 0)
+- |-
+  p.UNIVERSITY_OOD_Distance_squared[primary_purpose] * where(min(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8) - ov.SOV_FREE_DISTANCE__MD, 10) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 10) ** 2, 0)
+- |-
+  p.UNIVERSITY_OOD_Distance_cubed[primary_purpose] * where(min(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8) - ov.SOV_FREE_DISTANCE__MD, 10) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 10) ** 3, 0)
+- |-
+  p.UNIVERSITY_Negative_OOD[primary_purpose] * where(min(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8) - ov.SOV_FREE_DISTANCE__MD, 10) < 0, 1, 0)
+- |-
+  p.SCHOOL_Distance_squared[primary_purpose] * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD) ** 2
+- |-
+  p.SCHOOL_Distance_cubed[primary_purpose] * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD) ** 3
+- p.SCHOOL_Log_of_distance[primary_purpose] * log(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD)
+- |-
+  p.SCHOOL_Distance_return_half_tour[primary_purpose] * ((not chooser.outbound) * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.SCHOOL_Distance_2nd_stop_of_half_tour[primary_purpose] * ((chooser.trip_num == 2) * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.SCHOOL_Distance_3rd_stop_on_half_tour[primary_purpose] * ((chooser.trip_num > 3) * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.SCHOOL_Distance_shared_ride_tour[primary_purpose] * (chooser.tour_mode_is_shared_ride * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.SCHOOL_Distance_walk_bike_tour[primary_purpose] * ((chooser.tour_mode == 'WALK' or chooser.tour_mode == 'BIKE') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.SCHOOL_Distance_work_stop_purpose[primary_purpose] * ((chooser.purpose == 'work') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.SCHOOL_Distance_escort_stop_purpose[primary_purpose] * ((chooser.purpose == 'escort') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.SCHOOL_Distance_shopping_stop_purpose[primary_purpose] * ((chooser.purpose == 'shopping') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.SCHOOL_Distance_eat_out_stop_purpose[primary_purpose] * ((chooser.purpose == 'eatout') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.SCHOOL_Distance_other_maintenance_stop_purpose[primary_purpose] * ((chooser.purpose == 'othmaint') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.SCHOOL_Distance_social_visiting_stop_purpose[primary_purpose] * ((chooser.purpose == 'social') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.SCHOOL_Distance_other_discretionary_stop_purpose[primary_purpose] * ((chooser.purpose == 'othdiscr') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.SCHOOL_constant_for_transit_tours_stop_w_in_walking_distance_of_home[primary_purpose] * where(((not chooser.outbound and chooser.trip_num == 1) and od.SOV_FREE_DISTANCE__MD < 3) and chooser.tour_mode_is_transit, 1, 0)
+- |-
+  p.SCHOOL_constant_for_transit_tours_stop_w_in_walking_distance_of_prim_dest[primary_purpose] * where(((chooser.outbound and chooser.trip_num == 1) and dp.SOV_FREE_DISTANCE__MD < 3) and chooser.tour_mode_is_transit, 1, 0)
+- |-
+  p.SCHOOL_OOD_Distance[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9), 0)
+- |-
+  p.SCHOOL_OOD_Distance_squared[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) ** 2, 0)
+- |-
+  p.SCHOOL_OOD_Distance_cubed[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) ** 3, 0)
+- |-
+  p.SCHOOL_Log_of_OOD_distance[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 50) > 0, log(1 + min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 50)), 0)
+- |-
+  p.SCHOOL_Negative_OOD[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 10) < 0, 1, 0)
+- |-
+  p.SCHOOL_OOD_bin_0_to_1_mile[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) >= 0 and min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) < 1, 1, 0)
+- |-
+  p.ESCORT_Distance_squared[primary_purpose] * min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8) ** 2
+- |-
+  p.ESCORT_Distance_cubed[primary_purpose] * min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8) ** 3
+- |-
+  p.ESCORT_Log_of_distance[primary_purpose] * log(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8))
+- |-
+  p.ESCORT_Distance_return_half_tour[primary_purpose] * ((not chooser.outbound) * min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8))
+- |-
+  p.ESCORT_Distance_2nd_stop_of_half_tour[primary_purpose] * ((chooser.trip_num == 2) * min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8))
+- |-
+  p.ESCORT_Distance_3rd_stop_on_half_tour[primary_purpose] * ((chooser.trip_num > 3) * min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8))
+- |-
+  p.ESCORT_Distance_shared_ride_tour[primary_purpose] * (chooser.tour_mode_is_shared_ride * min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8))
+- |-
+  p.ESCORT_Distance_walk_bike_tour[primary_purpose] * ((chooser.tour_mode == 'WALK' or chooser.tour_mode == 'BIKE') * min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8))
+- |-
+  p.ESCORT_Distance_work_stop_purpose[primary_purpose] * ((chooser.purpose == 'work') * min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8))
+- |-
+  p.ESCORT_Distance_escort_stop_purpose[primary_purpose] * ((chooser.purpose == 'escort') * min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8))
+- |-
+  p.ESCORT_Distance_shopping_stop_purpose[primary_purpose] * ((chooser.purpose == 'shopping') * min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8))
+- |-
+  p.ESCORT_Distance_eat_out_stop_purpose[primary_purpose] * ((chooser.purpose == 'eatout') * min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8))
+- |-
+  p.ESCORT_Distance_other_maintenance_stop_purpose[primary_purpose] * ((chooser.purpose == 'othmaint') * min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8))
+- |-
+  p.ESCORT_Distance_social_visiting_stop_purpose[primary_purpose] * ((chooser.purpose == 'social') * min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8))
+- |-
+  p.ESCORT_Distance_other_discretionary_stop_purpose[primary_purpose] * ((chooser.purpose == 'othdiscr') * min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8))
+- |-
+  p.ESCORT_constant_for_transit_tours_stop_w_in_walking_distance_of_home[primary_purpose] * where(((not chooser.outbound and chooser.trip_num == 1) and od.SOV_FREE_DISTANCE__MD < 3) and chooser.tour_mode_is_transit, 1, 0)
+- |-
+  p.ESCORT_constant_for_transit_tours_stop_w_in_walking_distance_of_prim_dest[primary_purpose] * where(((chooser.outbound and chooser.trip_num == 1) and od.SOV_FREE_DISTANCE__MD < 3) and chooser.tour_mode_is_transit, 1, 0)
+- |-
+  p.ESCORT_OOD_Distance[primary_purpose] * where(min(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8) - ov.SOV_FREE_DISTANCE__MD, 11) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 11), 0)
+- |-
+  p.ESCORT_OOD_Distance_squared[primary_purpose] * where(min(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8) - ov.SOV_FREE_DISTANCE__MD, 11) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 11) ** 2, 0)
+- |-
+  p.ESCORT_OOD_Distance_cubed[primary_purpose] * where(min(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8) - ov.SOV_FREE_DISTANCE__MD, 11) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 11) ** 3, 0)
+- |-
+  p.ESCORT_Log_of_OOD_distance[primary_purpose] * where(min(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8) - ov.SOV_FREE_DISTANCE__MD, 50) > 0, log(1 + min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 50)), 0)
+- |-
+  p.ESCORT_Negative_OOD[primary_purpose] * where(min(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 8) - ov.SOV_FREE_DISTANCE__MD, 10) < 0, 1, 0)
+- |-
+  p.ESCORT_Logarithm_term_applied_to_all_distances[primary_purpose] * where(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD > 8, log(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 50)), 0)
+- |-
+  p.SHOPPING_Distance_squared[primary_purpose] * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD) ** 2
+- |-
+  p.SHOPPING_Distance_cubed[primary_purpose] * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD) ** 3
+- |-
+  p.SHOPPING_Log_of_distance[primary_purpose] * log(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD)
+- |-
+  p.SHOPPING_Distance_return_half_tour[primary_purpose] * ((not chooser.outbound) * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.SHOPPING_Distance_2nd_stop_of_half_tour[primary_purpose] * ((chooser.trip_num == 2) * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.SHOPPING_Distance_3rd_stop_on_half_tour[primary_purpose] * ((chooser.trip_num > 3) * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.SHOPPING_Distance_shared_ride_tour[primary_purpose] * (chooser.tour_mode_is_shared_ride * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.SHOPPING_Distance_walk_bike_tour[primary_purpose] * ((chooser.tour_mode == 'WALK' or chooser.tour_mode == 'BIKE') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.SHOPPING_indiv_tour_distance_work_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'work', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SHOPPING_indiv_tour_distance_escort_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'escort', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SHOPPING_indiv_tour_distance_shopping_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'shopping', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SHOPPING_indiv_tour_distance_eat_out_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'eatout', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SHOPPING_indiv_tour_distance_other_maintenance_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'othmaint', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SHOPPING_indiv_tour_distance_social_visiting_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'social', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SHOPPING_indiv_tour_distance_other_discretionary_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'othdiscr', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SHOPPING_joint_tour_distance_work_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'work', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SHOPPING_joint_tour_distance_escort_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'escort', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SHOPPING_joint_tour_distance_shopping_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'shopping', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SHOPPING_joint_tour_distance_eat_out_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'eatout', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SHOPPING_joint_tour_distance_other_maintenance_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'othmaint', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SHOPPING_joint_tour_distance_social_visiting_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'social', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SHOPPING_joint_tour_distance_other_discretionary_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'othdiscr', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SHOPPING_distance_calibration_adjustment_individual[primary_purpose] * where(not chooser.is_joint, od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SHOPPING_distance_calibration_adjustment_joint[primary_purpose] * where(chooser.is_joint, od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SHOPPING_constant_for_transit_tours_stop_w_in_walking_distance_of_home[primary_purpose] * where(((not chooser.outbound and chooser.trip_num == 1) and od.SOV_FREE_DISTANCE__MD < 3) and chooser.tour_mode_is_transit, 1, 0)
+- |-
+  p.SHOPPING_constant_for_transit_tours_stop_w_in_walking_distance_of_prim_dest[primary_purpose] * where(((chooser.outbound and chooser.trip_num == 1) and dp.SOV_FREE_DISTANCE__MD < 3) and chooser.tour_mode_is_transit, 1, 0)
+- |-
+  p.SHOPPING_OOD_Distance[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9), 0)
+- |-
+  p.SHOPPING_OOD_Distance_squared[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) ** 2, 0)
+- |-
+  p.SHOPPING_OOD_Distance_cubed[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) ** 3, 0)
+- |-
+  p.SHOPPING_Log_of_OOD_distance[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 50) > 0, log(1 + min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 50)), 0)
+- |-
+  p.SHOPPING_Negative_OOD[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) < 0, 1, 0)
+- |-
+  p.SHOPPING_OOD_bin_0_to_1_mile[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) >= 0 and min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) < 1, 1, 0)
+- |-
+  p.EATOUT_Distance_squared[primary_purpose] * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD) ** 2
+- |-
+  p.EATOUT_Distance_cubed[primary_purpose] * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD) ** 3
+- p.EATOUT_Log_of_distance[primary_purpose] * log(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD)
+- |-
+  p.EATOUT_Distance_return_half_tour[primary_purpose] * ((not chooser.outbound) * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.EATOUT_Distance_2nd_stop_of_half_tour[primary_purpose] * ((chooser.trip_num == 2) * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.EATOUT_Distance_3rd_stop_on_half_tour[primary_purpose] * ((chooser.trip_num > 3) * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.EATOUT_Distance_shared_ride_tour[primary_purpose] * (chooser.tour_mode_is_shared_ride * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.EATOUT_Distance_walk_bike_tour[primary_purpose] * ((chooser.tour_mode == 'WALK' or chooser.tour_mode == 'BIKE') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.EATOUT_indiv_tour_distance_work_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'work', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.EATOUT_indiv_tour_distance_escort_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'escort', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.EATOUT_indiv_tour_distance_shopping_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'shopping', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.EATOUT_indiv_tour_distance_eat_out_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'eatout', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.EATOUT_indiv_tour_distance_other_maintenance_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'othmaint', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.EATOUT_indiv_tour_distance_social_visiting_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'social', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.EATOUT_indiv_tour_distance_other_discretionary_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'othdiscr', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.EATOUT_joint_tour_distance_work_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'work', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.EATOUT_joint_tour_distance_escort_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'escort', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.EATOUT_joint_tour_distance_shopping_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'shopping', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.EATOUT_joint_tour_distance_eat_out_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'eatout', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.EATOUT_joint_tour_distance_other_maintenance_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'othmaint', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.EATOUT_joint_tour_distance_social_visiting_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'social', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.EATOUT_joint_tour_distance_other_discretionary_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'othdiscr', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.EATOUT_distance_calibration_adjustment_individual[primary_purpose] * where(not chooser.is_joint, od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.EATOUT_distance_calibration_adjustment_joint[primary_purpose] * where(chooser.is_joint, od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.EATOUT_OOD_Distance[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9), 0)
+- |-
+  p.EATOUT_OOD_Distance_squared[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) ** 2, 0)
+- |-
+  p.EATOUT_OOD_Distance_cubed[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) ** 3, 0)
+- |-
+  p.EATOUT_Log_of_OOD_distance[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 50) > 0, log(1 + min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 50)), 0)
+- |-
+  p.EATOUT_Negative_OOD[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) < 0, 1, 0)
+- |-
+  p.EATOUT_OOD_bin_0_to_1_mile[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) >= 0 and min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) < 1, 1, 0)
+- |-
+  p.MAINTENANCE_Distance_squared[primary_purpose] * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD) ** 2
+- |-
+  p.MAINTENANCE_Distance_cubed[primary_purpose] * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD) ** 3
+- |-
+  p.MAINTENANCE_Log_of_distance[primary_purpose] * log(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD)
+- |-
+  p.MAINTENANCE_Distance_return_half_tour[primary_purpose] * ((not chooser.outbound) * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.MAINTENANCE_Distance_2nd_stop_of_half_tour[primary_purpose] * ((chooser.trip_num == 2) * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.MAINTENANCE_Distance_3rd_stop_on_half_tour[primary_purpose] * ((chooser.trip_num > 3) * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.MAINTENANCE_Distance_shared_ride_tour[primary_purpose] * (chooser.tour_mode_is_shared_ride * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.MAINTENANCE_Distance_walk_bike_tour[primary_purpose] * ((chooser.tour_mode == 'WALK' or chooser.tour_mode == 'BIKE') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.MAINTENANCE_indiv_tour_distance_work_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'work', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.MAINTENANCE_indiv_tour_distance_escort_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'escort', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.MAINTENANCE_indiv_tour_distance_shopping_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'shopping', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.MAINTENANCE_indiv_tour_distance_eat_out_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'eatout', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.MAINTENANCE_indiv_tour_distance_other_maintenance_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'othmaint', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.MAINTENANCE_indiv_tour_distance_social_visiting_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'social', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.MAINTENANCE_indiv_tour_distance_other_discretionary_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'othdiscr', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.MAINTENANCE_joint_tour_distance_work_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'work', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.MAINTENANCE_joint_tour_distance_escort_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'escort', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.MAINTENANCE_joint_tour_distance_shopping_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'shopping', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.MAINTENANCE_joint_tour_distance_eat_out_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'eatout', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.MAINTENANCE_joint_tour_distance_other_maintenance_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'othmaint', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.MAINTENANCE_joint_tour_distance_social_visiting_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'social', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.MAINTENANCE_joint_tour_distance_other_discretionary_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'othdiscr', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.MAINTENANCE_distance_calibration_adjustment_individual[primary_purpose] * where(not chooser.is_joint, od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.MAINTENANCE_distance_calibration_adjustment_joint[primary_purpose] * where(chooser.is_joint, od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.MAINTENANCE_OOD_Distance[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 16) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 16), 0)
+- |-
+  p.MAINTENANCE_OOD_Distance_squared[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 16) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 16) ** 2, 0)
+- |-
+  p.MAINTENANCE_OOD_Distance_cubed[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 16) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 16) ** 3, 0)
+- |-
+  p.MAINTENANCE_Log_of_OOD_distance[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 50) > 0, log(1 + min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 50)), 0)
+- |-
+  p.MAINTENANCE_Negative_OOD[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 16) < 0, 1, 0)
+- |-
+  p.MAINTENANCE_OOD_bin_0_to_1_mile[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 16) >= 0 and min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 16) < 1, 1, 0)
+- |-
+  p.SOCIAL_Distance_squared[primary_purpose] * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD) ** 2
+- |-
+  p.SOCIAL_Distance_cubed[primary_purpose] * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD) ** 3
+- p.SOCIAL_Log_of_distance[primary_purpose] * log(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD)
+- |-
+  p.SOCIAL_Distance_return_half_tour[primary_purpose] * ((not chooser.outbound) * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.SOCIAL_Distance_2nd_stop_of_half_tour[primary_purpose] * ((chooser.trip_num == 2) * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.SOCIAL_Distance_3rd_stop_on_half_tour[primary_purpose] * ((chooser.trip_num > 3) * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.SOCIAL_Distance_shared_ride_tour[primary_purpose] * (chooser.tour_mode_is_shared_ride * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.SOCIAL_Distance_walk_bike_tour[primary_purpose] * ((chooser.tour_mode == 'WALK' or chooser.tour_mode == 'BIKE') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.SOCIAL_indiv_tour_distance_work_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'work', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SOCIAL_indiv_tour_distance_escort_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'escort', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SOCIAL_indiv_tour_distance_shopping_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'shopping', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SOCIAL_indiv_tour_distance_eat_out_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'eatout', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SOCIAL_indiv_tour_distance_other_maintenance_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'othmaint', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SOCIAL_indiv_tour_distance_social_visiting_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'social', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SOCIAL_indiv_tour_distance_other_discretionary_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'othdiscr', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SOCIAL_joint_tour_distance_work_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'work', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SOCIAL_joint_tour_distance_escort_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'escort', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SOCIAL_joint_tour_distance_shopping_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'shopping', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SOCIAL_joint_tour_distance_eat_out_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'eatout', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SOCIAL_joint_tour_distance_other_maintenance_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'othmaint', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SOCIAL_joint_tour_distance_social_visiting_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'social', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SOCIAL_joint_tour_distance_other_discretionary_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'othdiscr', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SOCIAL_distance_calibration_adjustment_individual[primary_purpose] * where(not chooser.is_joint, od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SOCIAL_distance_calibration_adjustment_joint[primary_purpose] * where(chooser.is_joint, od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.SOCIAL_constant_for_transit_tours_stop_w_in_walking_distance_of_home[primary_purpose] * where(((not chooser.outbound and chooser.trip_num == 1) and od.SOV_FREE_DISTANCE__MD < 3) and chooser.tour_mode_is_transit, 1, 0)
+- |-
+  p.SOCIAL_constant_for_transit_tours_stop_w_in_walking_distance_of_prim_dest[primary_purpose] * where(((chooser.outbound and chooser.trip_num == 1) and dp.SOV_FREE_DISTANCE__MD < 3) and chooser.tour_mode_is_transit, 1, 0)
+- |-
+  p.SOCIAL_OOD_Distance[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9), 0)
+- |-
+  p.SOCIAL_OOD_Distance_squared[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) ** 2, 0)
+- |-
+  p.SOCIAL_OOD_Distance_cubed[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) ** 3, 0)
+- |-
+  p.SOCIAL_Log_of_OOD_distance[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 50) > 0, log(1 + min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 50)), 0)
+- |-
+  p.SOCIAL_Negative_OOD[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) < 0, 1, 0)
+- |-
+  p.SOCIAL_OOD_bin_0_to_1_mile[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) >= 0 and min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) < 1, 1, 0)
+- |-
+  p.DISCRETIONARY_Distance_squared[primary_purpose] * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD) ** 2
+- |-
+  p.DISCRETIONARY_Distance_cubed[primary_purpose] * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD) ** 3
+- |-
+  p.DISCRETIONARY_Log_of_distance[primary_purpose] * log(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD)
+- |-
+  p.DISCRETIONARY_Distance_return_half_tour[primary_purpose] * ((not chooser.outbound) * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.DISCRETIONARY_Distance_2nd_stop_of_half_tour[primary_purpose] * ((chooser.trip_num == 2) * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.DISCRETIONARY_Distance_3rd_stop_on_half_tour[primary_purpose] * ((chooser.trip_num > 3) * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.DISCRETIONARY_Distance_shared_ride_tour[primary_purpose] * (chooser.tour_mode_is_shared_ride * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.DISCRETIONARY_Distance_walk_bike_tour[primary_purpose] * ((chooser.tour_mode == 'WALK' or chooser.tour_mode == 'BIKE') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.DISCRETIONARY_indiv_tour_distance_work_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'work', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.DISCRETIONARY_indiv_tour_distance_escort_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'escort', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.DISCRETIONARY_indiv_tour_distance_shopping_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'shopping', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.DISCRETIONARY_indiv_tour_distance_eat_out_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'eatout', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.DISCRETIONARY_indiv_tour_distance_other_maintenance_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'othmaint', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.DISCRETIONARY_indiv_tour_distance_social_visiting_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'social', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.DISCRETIONARY_indiv_tour_distance_other_discretionary_stop_purpose[primary_purpose] * where(not chooser.is_joint and chooser.purpose == 'othdiscr', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.DISCRETIONARY_joint_tour_distance_work_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'work', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.DISCRETIONARY_joint_tour_distance_escort_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'escort', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.DISCRETIONARY_joint_tour_distance_shopping_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'shopping', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.DISCRETIONARY_joint_tour_distance_eat_out_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'eatout', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.DISCRETIONARY_joint_tour_distance_other_maintenance_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'othmaint', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.DISCRETIONARY_joint_tour_distance_social_visiting_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'social', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.DISCRETIONARY_joint_tour_distance_other_discretionary_stop_purpose[primary_purpose] * where(chooser.is_joint and chooser.purpose == 'othdiscr', od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD, 0)
+- |-
+  p.DISCRETIONARY_constant_for_transit_tours_stop_w_in_walking_distance_of_home[primary_purpose] * where(((not chooser.outbound and chooser.trip_num == 1) and od.SOV_FREE_DISTANCE__MD < 3) and chooser.tour_mode_is_transit, 1, 0)
+- |-
+  p.DISCRETIONARY_constant_for_transit_tours_stop_w_in_walking_distance_of_prim_dest[primary_purpose] * where(((chooser.outbound and chooser.trip_num == 1) and dp.SOV_FREE_DISTANCE__MD < 3) and chooser.tour_mode_is_transit, 1, 0)
+- |-
+  p.DISCRETIONARY_OOD_Distance[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 27) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 27), 0)
+- |-
+  p.DISCRETIONARY_OOD_Distance_squared[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 27) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 27) ** 2, 0)
+- |-
+  p.DISCRETIONARY_OOD_Distance_cubed[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 27) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 27) ** 3, 0)
+- |-
+  p.DISCRETIONARY_Log_of_OOD_distance[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 27) > 0, log(1 + min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 27)), 0)
+- |-
+  p.DISCRETIONARY_Negative_OOD[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 27) < 0, 1, 0)
+- |-
+  p.DISCRETIONARY_OOD_bin_0_to_1_mile[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 27) >= 0 and min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 27) < 1, 1, 0)
+- |-
+  p.ATWORK_Distance_squared[primary_purpose] * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD) ** 2
+- |-
+  p.ATWORK_Distance_cubed[primary_purpose] * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD) ** 3
+- p.ATWORK_Log_of_distance[primary_purpose] * log(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD)
+- |-
+  p.ATWORK_Distance_return_half_tour[primary_purpose] * ((not chooser.outbound) * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.ATWORK_Distance_2nd_stop_of_half_tour[primary_purpose] * ((chooser.trip_num == 2) * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.ATWORK_Distance_3rd_stop_on_half_tour[primary_purpose] * ((chooser.trip_num > 3) * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.ATWORK_Distance_shared_ride_tour[primary_purpose] * (chooser.tour_mode_is_shared_ride * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.ATWORK_Distance_walk_bike_tour[primary_purpose] * ((chooser.tour_mode == 'WALK' or chooser.tour_mode == 'BIKE') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.ATWORK_distance_work_stop_purpose[primary_purpose] * ((chooser.purpose == 'work') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.ATWORK_distance_escort_stop_purpose[primary_purpose] * ((chooser.purpose == 'escort') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.ATWORK_distance_shopping_stop_purpose[primary_purpose] * ((chooser.purpose == 'shopping') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.ATWORK_distance_eat_out_stop_purpose[primary_purpose] * ((chooser.purpose == 'eatout') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.ATWORK_distance_other_maintenance_stop_purpose[primary_purpose] * ((chooser.purpose == 'othmaint') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.ATWORK_distance_social_visiting_stop_purpose[primary_purpose] * ((chooser.purpose == 'social') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.ATWORK_distance_other_discretionary_stop_purpose[primary_purpose] * ((chooser.purpose == 'othdiscr') * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD))
+- |-
+  p.ATWORK_distance_calibration_adjustment[primary_purpose] * (od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD)
+- |-
+  p.ATWORK_OOD_Distance[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9), 0)
+- |-
+  p.ATWORK_OOD_Distance_squared[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) ** 2, 0)
+- |-
+  p.ATWORK_OOD_Distance_cubed[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) > 0, min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) ** 3, 0)
+- |-
+  p.ATWORK_Log_of_OOD_distance[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) > 0, log(1 + min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9)), 0)
+- |-
+  p.ATWORK_Negative_OOD[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) < 0, 1, 0)
+- |-
+  p.ATWORK_OOD_bin_0_to_1_mile[primary_purpose] * where(min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) >= 0 and min(od.SOV_FREE_DISTANCE__MD + dp.SOV_FREE_DISTANCE__MD - ov.SOV_FREE_DISTANCE__MD, 9) < 1, 1, 0)
+availability: |-
+  where(chooser.purpose == 'work', dest.N11 + dest.N21 + dest.N22 + dest.N23 + dest.N313233 + dest.N42 + dest.N4445 + dest.N4849 + dest.N51 + dest.N52 + dest.N53 + dest.N54 + dest.N55 + dest.N56 + dest.N61 + dest.N62 + dest.N71 + dest.N72 + dest.N81 + dest.N92 + dest.hshld, where(chooser.purpose == 'escort', dest.N61 + dest.hshld, where(chooser.purpose == 'shopping', dest.N4445 + dest.hshld, where(chooser.purpose == 'eatout', dest.N72 + dest.hshld, where(chooser.purpose == 'othmaint', dest.N62 + dest.N81 + dest.hshld, where(chooser.purpose == 'social', dest.N71 + dest.hshld, where(chooser.purpose == 'othdiscr', dest.N71 + dest.N72 + dest.N81 + dest.hshld, where(chooser.purpose == 'univ', dest.univ, dest.EnrollDS + dest.EnrollPD)))))))) > 0 and not (logsum.trip_mode_out < -100) and not (logsum.trip_mode_back < -100)
+keys:
+  primary_purpose:
+    from: chooser.primary_purpose
+    values:
+    - work
+    - univ
+    - school
+    - escort
+    - shopping
+    - eatout
+    - othmaint
+    - social
+    - othdiscr
+    - atwork
+  purpose:
+    from: chooser.purpose
+    values:
+    - work
+    - escort
+    - shopping
+    - eatout
+    - othmaint
+    - social
+    - othdiscr
+    - univ
+    - school

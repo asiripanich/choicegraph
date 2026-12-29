@@ -1,0 +1,46 @@
+# from ActivitySim's trip_destination_sample.csv
+type: mnl
+unit: trips
+alternatives_from: zones
+od:
+  orig: chooser.origin
+  primary: chooser.tour_leg_dest
+  period: chooser.trip_period
+utilities:
+- |-
+  log(1 + p.size_AGE0519[purpose] * dest.AGE0519 + p.size_AGREMPN[purpose] * dest.AGREMPN + p.size_COLLFTE[purpose] * dest.COLLFTE + p.size_COLLPTE[purpose] * dest.COLLPTE + p.size_FPSEMPN[purpose] * dest.FPSEMPN + p.size_HEREMPN[purpose] * dest.HEREMPN + p.size_HSENROLL[purpose] * dest.HSENROLL + p.size_MWTEMPN[purpose] * dest.MWTEMPN + p.size_OTHEMPN[purpose] * dest.OTHEMPN + p.size_RETEMPN[purpose] * dest.RETEMPN + p.size_TOTHH[purpose] * dest.TOTHH)
+- |-
+  p.distance_calibration_adjustment_individual_inbound[primary_purpose] * ((not chooser.is_joint and (not chooser.outbound)) * (od.DIST + dp.DIST))
+- |-
+  p.distance_calibration_adjustment_individual_outbound[primary_purpose] * ((not chooser.is_joint and chooser.outbound) * (od.DIST + dp.DIST))
+- p.distance_calibration_adjustment_joint[primary_purpose] * (chooser.is_joint * (od.DIST + dp.DIST))
+- p.stop_proximity_to_home_outbound[primary_purpose] * (chooser.outbound * od.DIST)
+- p.stop_proximity_to_home_inbound[primary_purpose] * ((not chooser.outbound) * od.DIST)
+- p.stop_proximity_to_main_destination_outbound[primary_purpose] * (chooser.outbound * dp.DIST)
+availability: |-
+  where(chooser.purpose == 'work', dest.AGREMPN + dest.FPSEMPN + dest.HEREMPN + dest.MWTEMPN + dest.OTHEMPN + dest.RETEMPN, where(chooser.purpose == 'escort', dest.AGE0519 + dest.HEREMPN + dest.HSENROLL + dest.RETEMPN + dest.TOTHH, where(chooser.purpose == 'shopping', dest.RETEMPN + dest.TOTHH, where(chooser.purpose == 'eatout', dest.HEREMPN + dest.RETEMPN, where(chooser.purpose == 'othmaint' or chooser.purpose == 'social', dest.HEREMPN + dest.RETEMPN + dest.TOTHH, where(chooser.purpose == 'othdiscr', dest.HEREMPN + dest.HSENROLL + dest.OTHEMPN + dest.RETEMPN + dest.TOTHH, dest.COLLFTE + dest.COLLPTE + dest.TOTHH)))))) > 0 and not (chooser.tour_mode == 'WALK' and od.DISTWALK > c.max_walk_distance) and not (chooser.tour_mode == 'WALK' and dp.DISTWALK > c.max_walk_distance) and not (chooser.tour_mode == 'BIKE' and od.DISTBIKE > c.max_bike_distance) and not (chooser.tour_mode == 'BIKE' and dp.DISTBIKE > c.max_bike_distance)
+keys:
+  primary_purpose:
+    from: chooser.primary_purpose
+    values:
+    - work
+    - univ
+    - school
+    - escort
+    - shopping
+    - eatout
+    - othmaint
+    - social
+    - othdiscr
+    - atwork
+  purpose:
+    from: chooser.purpose
+    values:
+    - work
+    - escort
+    - shopping
+    - eatout
+    - othmaint
+    - social
+    - othdiscr
+    - univ

@@ -1,0 +1,15 @@
+# Written to the run's summaries folder, one CSV each; `choicegraph compare` sets two runs' side by side.
+summaries:
+  households_count: {from: households, stat: count}
+  persons_count: {from: persons, stat: count}
+  tours_count: {from: tours, stat: count}
+  trips_count: {from: trips, stat: count}
+  person_tours: {from: tours, value: number_of_participants, stat: sum}
+  person_trips: {from: trips, value: number_of_participants, stat: sum}
+  trips_by_mode_count: {from: trips, value: number_of_participants, stat: sum, by: trip_mode}
+  trips_by_purpose_count: {from: trips, value: number_of_participants, stat: sum, by: primary_purpose}
+  trip_purpose_by_time_of_day: {from: trips, value: number_of_participants, stat: sum, by: [depart, primary_purpose]}
+  tour_mode_to_trip_mode: {from: trips, stat: count, by: [tour_mode, trip_mode]}
+  persons_by_home_zone: {from: persons, stat: count, by: home_zone_id}
+  persons_by_work_zone: {from: persons, stat: count, by: workplace_zone_id}
+  vehicles_by_fuel: {from: vehicles, stat: count, by: fuel_type}

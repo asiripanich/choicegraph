@@ -1,0 +1,213 @@
+# settings.yaml's output_tables, in ActivitySim's column names. A link is written as <link>_id. Without only: true a
+# table has every other column too, such as the counts the import made for the models' terms.
+accessibility:
+  table: zones
+  file: final_accessibility
+  columns: [zone_id, auPkRetail, auPkTotal, auOpRetail, auOpTotal, trPkRetail, trPkTotal, trOpRetail, trOpTotal,
+    nmRetail, nmTotal]
+  only: true
+land_use:
+  table: zones
+  file: final_land_use
+  columns: [zone_id, household_density, employment_density, density_index, retail, service, emp, pop, hshld, univ,
+    acres, PARKTOT, PARKLNG, PROPFREE, PARKRATE, areatype, county, CBDFlag, N11, N21, N22, N23, N313233, N42, N4445,
+    N4849, N51, N52, N53, N54, N55, N56, N61, N62, N71, N72, N81, N92, EnrollDS, EnrollPD, I_PCTLT10K, I_PCT10TO20,
+    I_PCT20TO40, I_PCTGT40, RetailEmp30, PARKING_ZONE, is_CBD, is_parking_zone]
+  only: true
+households:
+  file: final_households
+  columns: [household_id, home_zone_id, hhsize, auto_ownership, num_workers, income_in_thousands, income_segment,
+    num_drivers, num_adults, num_children, num_young_children, num_young_adults, non_family, family, hh_work_auto_savings_ratio,
+    num_under16_not_at_school, num_travel_active, num_travel_active_adults, num_travel_active_preschoolers, num_travel_active_children,
+    num_travel_active_non_preschoolers, participates_in_jtf_model, joint_tour_frequency, num_hh_joint_tours, hincp,
+    hht, num_school_children, num_young_retirees, num_old_retirees, num_nondriving_age_children, num_children_under19,
+    num_children_less_16, num_children_16plus, num_fullTime_workers, num_partTime_workers, num_students, num_nonworker_adults,
+    num_predrive_child, is_low_income, is_medium_income, is_high_income, is_very_high_income, retired_adults_only_hh,
+    areatype, CBDFlag, I_PCTLT10K, I_PCT10TO20, I_PCT20TO40, I_PCTGT40, PARKRATE, PROPFREE, RetailEmp30, is_CBD,
+    is_urban, is_suburban, worker_rail_proportion, student_rail_proportion]
+  only: true
+persons:
+  file: final_persons
+  columns:
+  - person_id
+  - household
+  - home_zone_id
+  - {school_zone_id: 'fill(school_zone_id, -1)'}
+  - {workplace_zone_id: 'fill(workplace_zone_id, -1)'}
+  - age
+  - PNUM
+  - sex
+  - ptype
+  - adult
+  - student_is_employed
+  - is_student
+  - is_university
+  - school_segment
+  - is_worker
+  - {school_location_logsum: logsum(school_location)}
+  - distance_to_school
+  - roundtrip_auto_time_to_school
+  - {workplace_location_logsum: logsum(workplace_location)}
+  - distance_to_work
+  - work_zone_area_type
+  - roundtrip_auto_time_to_work
+  - work_auto_savings_ratio
+  - free_parking_at_work
+  - cdap_activity
+  - travel_active
+  - under16_not_at_school
+  - mandatory_tour_frequency
+  - work_and_school_and_worker
+  - work_and_school_and_student
+  - num_work_tours
+  - num_joint_tours
+  - non_mandatory_tour_frequency
+  - num_non_mand
+  - num_escort_tours
+  - num_eatout_tours
+  - num_shop_tours
+  - num_maint_tours
+  - num_discr_tours
+  - num_social_tours
+  - num_non_escort_tours
+  - agep
+  - pecasOcc
+  - esr
+  - wkw
+  - wkhp
+  - schg
+  - home_zone_id_input
+  - is_age1617
+  - is_ageless19
+  - is_age1622
+  - is_ageless40
+  - is_age4059
+  - is_age6079
+  - is_age60plus
+  - is_adult
+  - is_male
+  - is_female
+  - is_fulltime_worker
+  - is_parttime_worker
+  - work_segment
+  - is_nonworker_adult
+  - is_k12
+  - is_predrive
+  - is_driving_age
+  - is_nondriving_age
+  - PreSchoolStudent
+  - nonstudent_goes_to_school
+  - preschoolChildren
+  - PARKRATE
+  - hh_income
+  - is_no_income
+  - is_low_income
+  - is_medium_income
+  - is_high_income
+  - is_very_high_income
+  - is_income_less10K
+  - is_income_10K_20K
+  - is_income_20K_40K
+  - is_income_less50K
+  - is_income_less25K
+  - is_income_25K_to_60K
+  - is_income_60K_to_120K
+  - is_income_greater60K
+  - is_income_greater120K
+  - I_PCTLT10K
+  - I_PCTLT10TO20
+  - I_PCTLT20TO40
+  - I_PCTGT40
+  - hhsize
+  - is_hhsize1
+  - is_hh_with_child_less16
+  - is_hh_with_child_16plus
+  - is_non_worker_in_HH
+  - is_pre_drive_child_in_HH
+  - num_workers
+  - num_non_workers
+  - num_full
+  - num_part
+  - num_students
+  - num_adults
+  - is_all_adults_full_time_workers
+  - CBDFlag
+  - is_CBD
+  - is_exurban
+  - is_rural
+  - is_rural_or_exurban
+  - is_urban
+  - is_suburban
+  - chose_school_location
+  - noUsualSchoolLocation
+  - auto_time_home_to_school
+  - auto_time_school_to_home
+  - auto_time_home_to_work
+  - auto_time_work_to_home
+  - workers_prmTrn_ivt
+  - workers_totalTrn_ivt
+  - students_prmTrn_ivt
+  - students_totalTrn_ivt
+  - usualWorkLocationIsHome
+  - noUsualWorkLocation
+  - num_mand_tours
+  - has_pre_school_child_with_mandatory
+  - has_driving_age_child_with_mandatory
+  - num_shop_maint_tours
+  - num_shop_maint_escort_tours
+  - num_add_shop_maint_tours
+  - num_soc_discr_tours
+  - num_add_soc_discr_tours
+  only: true
+tours:
+  file: final_tours
+  columns:
+  - tour_id
+  - person
+  - {household_id: person.household}
+  - parent_tour
+  - tour_type
+  - tour_type_count
+  - tour_type_num
+  - tour_num
+  - tour_count
+  - tour_category
+  - number_of_participants
+  - start
+  - end
+  - duration
+  - composition
+  - tour_mode
+  - {mode_choice_logsum: 'logsum(tour_mode_choice, atwork_subtour_mode_choice)'}
+  - atwork_subtour_frequency
+  - stop_frequency
+  - primary_purpose
+  - {destination_id: destination}
+  only: true
+trips:
+  file: final_trips
+  columns:
+  - trip_id
+  - tour
+  - person
+  - {household_id: person.household}
+  - primary_purpose
+  - trip_num
+  - outbound
+  - trip_count
+  - purpose
+  - depart
+  - trip_mode
+  - {mode_choice_logsum: logsum(trip_mode_choice)}
+  - {origin_id: origin}
+  - {destination_id: destination}
+  only: true
+joint_tour_participants:
+  file: final_joint_tour_participants
+  columns:
+  - participant_id
+  - tour
+  - person
+  - {household_id: person.household}
+  - participant_num
+  only: true

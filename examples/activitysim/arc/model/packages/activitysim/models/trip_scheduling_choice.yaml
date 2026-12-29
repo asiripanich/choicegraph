@@ -1,0 +1,191 @@
+# from ActivitySim's trip_scheduling_choice.csv
+type: mnl
+unit: tours
+filter: chooser.num_outbound_stops + chooser.num_inbound_stops > 0
+alternatives_from: schedule_alts
+files:
+  schedule_alts: trip_scheduling_choice_alternatives.csv
+attributes:
+  main_leg: chooser.duration - alt.outbound_duration - alt.inbound_duration
+prepare:
+  derived:
+    tour_outbound_dist: |-
+      skim('SOV_FREE_DISTANCE', 'MD', where(tour_category == 'atwork', parent_tour.destination, person.home_zone_id), destination)
+    tour_inbound_dist: |-
+      skim('SOV_FREE_DISTANCE', 'MD', destination, where(tour_category == 'atwork', parent_tour.destination, person.home_zone_id))
+    main_leg_dist: skim('SOV_FREE_DISTANCE', 'MD', last_outbound_stop, first_inbound_stop)
+    outbound_leg_fft: |-
+      skim('SOV_FREE_TIME', 'MD', where(tour_category == 'atwork', parent_tour.destination, person.home_zone_id), destination)
+    inbound_leg_fft: |-
+      skim('SOV_FREE_TIME', 'MD', destination, where(tour_category == 'atwork', parent_tour.destination, person.home_zone_id))
+    main_leg_fft: skim('SOV_FREE_TIME', 'MD', last_outbound_stop, first_inbound_stop)
+    ptype: person.ptype
+coefficients: trip_scheduling_choice.csv
+utilities:
+- -6.5884 * (main_leg == 0 and chooser.tour_type == 'othdiscr')
+- -5.0326 * (main_leg == 1 and chooser.tour_type == 'othdiscr')
+- -2.0526 * (main_leg == 2 and chooser.tour_type == 'othdiscr')
+- -1.0313 * (main_leg == 3 and chooser.tour_type == 'othdiscr')
+- -0.46489 * (main_leg == 4 and chooser.tour_type == 'othdiscr')
+- 0.060382 * where(chooser.tour_type == 'othdiscr', main_leg, 0)
+- -0.7508 * where(chooser.tour_type == 'eatout', abs(main_leg - 4.5), 0)
+- 0.53247 * where(chooser.tour_type == 'eatout', main_leg, 0)
+- -3.6079 * (main_leg == 0 and chooser.tour_type == 'othmaint')
+- -1.9376 * (main_leg == 1 and chooser.tour_type == 'othmaint')
+- -0.99484 * (main_leg == 2 and chooser.tour_type == 'othmaint')
+- -0.29166 * (main_leg == 3 and chooser.tour_type == 'othmaint')
+- 0.18669 * (main_leg == 4 and chooser.tour_type == 'othmaint')
+- -0.03572 * where(chooser.tour_type == 'othmaint', main_leg, 0)
+- 1.2449 * (main_leg == 14 and chooser.tour_type == 'school')
+- 1.8492 * (main_leg == 15 and chooser.tour_type == 'school')
+- 2.0672 * (main_leg == 16 and chooser.tour_type == 'school')
+- 1.8571 * (main_leg == 17 and chooser.tour_type == 'school')
+- 1.3826 * (main_leg == 18 and chooser.tour_type == 'school')
+- 0.92034 * (main_leg == 19 and chooser.tour_type == 'school')
+- 0.37001 * (main_leg == 20 and chooser.tour_type == 'school')
+- 1.7393 * where(chooser.tour_type == 'school', main_leg, 0)
+- -1.5696 * where(chooser.tour_type == 'school', max(main_leg - 3, 0), 0)
+- -0.43764 * where(chooser.tour_type == 'school', max(main_leg - 23, 0), 0)
+- -1.2273 * (main_leg == 0 and chooser.tour_type == 'escort')
+- 0.48815 * (main_leg == 1 and chooser.tour_type == 'escort')
+- 0.37136 * (main_leg == 2 and chooser.tour_type == 'escort')
+- -0.29005 * (main_leg == 3 and chooser.tour_type == 'escort')
+- -0.005499 * where(chooser.tour_type == 'escort', main_leg, 0)
+- -4.5136 * (main_leg == 0 and chooser.tour_type == 'shopping')
+- -1.8461 * (main_leg == 1 and chooser.tour_type == 'shopping')
+- -0.81101 * (main_leg == 2 and chooser.tour_type == 'shopping')
+- -0.42265 * (main_leg == 3 and chooser.tour_type == 'shopping')
+- -0.25089 * (main_leg == 4 and chooser.tour_type == 'shopping')
+- -0.30597 * where(chooser.tour_type == 'shopping', main_leg, 0)
+- 1.1482 * where(chooser.tour_type == 'social', main_leg, 0)
+- -0.94185 * where(chooser.tour_type == 'social', max(main_leg - 5, 0), 0)
+- 0.56244 * where(chooser.tour_type == 'univ', main_leg, 0)
+- -0.55984 * where(chooser.tour_type == 'univ', max(main_leg - 8, 0), 0)
+- -0.22445 * where(chooser.tour_type == 'univ', max(main_leg - 16, 0), 0)
+- 0.45055 * where(chooser.tour_type == 'work', main_leg, 0)
+- -0.27206 * where(chooser.tour_type == 'work', max(main_leg - 9, 0), 0)
+- 0.009149 * where(chooser.tour_type == 'work', max(main_leg - 14, 0), 0)
+- 0.12954 * (main_leg == 17 and chooser.tour_type == 'work')
+- 0.54498 * (main_leg == 18 and chooser.tour_type == 'work')
+- 0.64445 * (main_leg == 19 and chooser.tour_type == 'work')
+- 0.56793 * (main_leg == 20 and chooser.tour_type == 'work')
+- 0.16153 * (main_leg == 21 and chooser.tour_type == 'work')
+- -0.15183 * (main_leg == 22 and chooser.tour_type == 'work')
+- -0.57964 * where(chooser.tour_type == 'work', max(main_leg - 22, 0), 0)
+- 0.00387 * (main_leg * chooser.main_leg_fft)
+- -0.007568 * (main_leg * sin(2 * 3.141592653589793 * (chooser.start / 48)))
+- 0.11681 * (main_leg * cos(2 * 3.141592653589793 * (chooser.start / 48)))
+- 0.019579 * (main_leg * sin(4 * 3.141592653589793 * (chooser.start / 48)))
+- 0.01919 * (main_leg * cos(4 * 3.141592653589793 * (chooser.start / 48)))
+- 0.037065 * where(chooser.ptype == 1 and chooser.tour_type == 'work', main_leg, 0)
+- 0.5253 * (main_leg == 19 and chooser.tour_type == 'work')
+- 0.7719 * (main_leg == 20 and chooser.tour_type == 'work')
+- 1.0697 * (main_leg == 21 and chooser.tour_type == 'work')
+- 1.2412 * (main_leg == 22 and chooser.tour_type == 'work')
+- 1.1888 * (main_leg == 23 and chooser.tour_type == 'work')
+- 0.3565 * (main_leg == 16 and chooser.tour_type == 'school')
+- 0.5677 * (main_leg == 17 and chooser.tour_type == 'school')
+- 0.8005 * (main_leg == 18 and chooser.tour_type == 'school')
+- 0.7861 * (main_leg == 19 and chooser.tour_type == 'school')
+- -2.8173 * (main_leg == 0 and chooser.tour_type == 'escort')
+- -0.359 * (main_leg == 1 and chooser.tour_type == 'escort')
+- 1.2018 * (main_leg == 2 and chooser.tour_type == 'escort')
+- 1.6866 * (main_leg == 3 and chooser.tour_type == 'escort')
+- -3.3465 * (main_leg == 0 and chooser.tour_type == 'othmaint')
+- -1.511 * (main_leg == 1 and chooser.tour_type == 'othmaint')
+- -0.4784 * (main_leg == 2 and chooser.tour_type == 'othmaint')
+- 0.0637 * (main_leg == 3 and chooser.tour_type == 'othmaint')
+- 0.4645 * (main_leg == 4 and chooser.tour_type == 'othmaint')
+- -2.0645 * (main_leg == 0 and chooser.tour_type == 'shopping')
+- -1.0205 * (main_leg == 1 and chooser.tour_type == 'shopping')
+- -0.0582 * (main_leg == 2 and chooser.tour_type == 'shopping')
+- 0.5533 * (main_leg == 3 and chooser.tour_type == 'shopping')
+- -50.0 * (main_leg == 0 and chooser.tour_type == 'eatout')
+- -50.0 * (main_leg == 1 and chooser.tour_type == 'eatout')
+- -6.8372 * (main_leg == 2 and chooser.tour_type == 'eatout')
+- -0.3319 * (main_leg == 3 and chooser.tour_type == 'eatout')
+- 0.8709 * (main_leg == 4 and chooser.tour_type == 'eatout')
+- 1.2215 * (main_leg == 5 and chooser.tour_type == 'eatout')
+- 1.0655 * (main_leg == 6 and chooser.tour_type == 'eatout')
+- -5.9111 * (main_leg == 0 and chooser.tour_type == 'social')
+- -2.9703 * (main_leg == 1 and chooser.tour_type == 'social')
+- -1.5087 * (main_leg == 2 and chooser.tour_type == 'social')
+- -1.988 * (main_leg == 0 and chooser.tour_type == 'at_work')
+- 0.1619 * (main_leg == 1 and chooser.tour_type == 'at_work')
+- 0.335 * (main_leg == 2 and chooser.tour_type == 'at_work')
+- 1.0155 * (main_leg == 3 and chooser.tour_type == 'at_work')
+- 0.0058104 * (alt.outbound_duration * chooser.outbound_leg_fft)
+- -0.20702 * (alt.outbound_duration * sin(2 * 3.141592653589793 * (chooser.start / 48)))
+- 0.18594 * (alt.outbound_duration * cos(2 * 3.141592653589793 * (chooser.start / 48)))
+- -0.11703 * (alt.outbound_duration * sin(4 * 3.141592653589793 * (chooser.start / 48)))
+- -0.014628 * (alt.outbound_duration * cos(4 * 3.141592653589793 * (chooser.start / 48)))
+- |-
+  -0.31564 * where(chooser.num_outbound_stops > 0, alt.outbound_duration / chooser.num_outbound_stops, 0)
+- |-
+  0.34505 * (where(chooser.num_outbound_stops > 0, alt.outbound_duration / chooser.num_outbound_stops, 0) * chooser.num_work_stops_ob)
+- |-
+  0.48727 * (where(chooser.num_outbound_stops > 0, alt.outbound_duration / chooser.num_outbound_stops, 0) * chooser.num_school_stops_ob)
+- |-
+  -0.012751 * (where(chooser.num_outbound_stops > 0, alt.outbound_duration / chooser.num_outbound_stops, 0) * chooser.num_escort_stops_ob)
+- |-
+  0.74173 * (where(chooser.num_outbound_stops > 0, alt.outbound_duration / chooser.num_outbound_stops, 0) * chooser.num_shopping_stops_ob)
+- |-
+  0.16135 * (where(chooser.num_outbound_stops > 0, alt.outbound_duration / chooser.num_outbound_stops, 0) * chooser.num_maint_stops_ob)
+- |-
+  1.274 * (where(chooser.num_outbound_stops > 0, alt.outbound_duration / chooser.num_outbound_stops, 0) * chooser.num_eat_out_stops_ob)
+- |-
+  0.46026 * (where(chooser.num_outbound_stops > 0, alt.outbound_duration / chooser.num_outbound_stops, 0) * chooser.num_social_visit_stops_ob)
+- |-
+  1.5282 * (where(chooser.num_outbound_stops > 0, alt.outbound_duration / chooser.num_outbound_stops, 0) * chooser.num_discr_stops_ob)
+- |-
+  -1.2604 * (max(where(chooser.num_outbound_stops > 0, alt.outbound_duration / chooser.num_outbound_stops, 0) - 2, 0) * chooser.num_eat_out_stops_ob)
+- |-
+  -1.2137 * (max(where(chooser.num_outbound_stops > 0, alt.outbound_duration / chooser.num_outbound_stops, 0) - 2, 0) * chooser.num_shopping_stops_ob)
+- |-
+  -1.3133 * (max(where(chooser.num_outbound_stops > 0, alt.outbound_duration / chooser.num_outbound_stops, 0) - 2, 0) * chooser.num_discr_stops_ob)
+- -0.723010589 * (chooser.num_outbound_stops == 1 and alt.outbound_duration == 0)
+- 0.792121459 * (chooser.num_outbound_stops == 1 and alt.outbound_duration == 1)
+- -4.854181844 * (chooser.num_outbound_stops == 2 and alt.outbound_duration == 0)
+- -0.181033741 * (chooser.num_outbound_stops == 2 and alt.outbound_duration == 1)
+- 0.967315884 * (chooser.num_outbound_stops == 2 and alt.outbound_duration == 2)
+- 0.467052643 * (chooser.num_outbound_stops == 2 and alt.outbound_duration == 3)
+- -15.05439781 * (chooser.num_outbound_stops == 3 and alt.outbound_duration == 0)
+- -4.807075147 * (chooser.num_outbound_stops == 3 and alt.outbound_duration == 1)
+- -0.127915425 * (chooser.num_outbound_stops == 3 and alt.outbound_duration == 2)
+- 0.30556271 * (chooser.num_outbound_stops == 3 and alt.outbound_duration == 3)
+- 0.002936 * (alt.inbound_duration * chooser.inbound_leg_fft)
+- -0.44644 * where(chooser.num_inbound_stops > 0, alt.inbound_duration / chooser.num_inbound_stops, 0)
+- |-
+  0.34505 * (where(chooser.num_inbound_stops > 0, alt.inbound_duration / chooser.num_inbound_stops, 0) * chooser.num_work_stops_ib)
+- |-
+  0.48727 * (where(chooser.num_inbound_stops > 0, alt.inbound_duration / chooser.num_inbound_stops, 0) * chooser.num_school_stops_ib)
+- |-
+  -0.012751 * (where(chooser.num_inbound_stops > 0, alt.inbound_duration / chooser.num_inbound_stops, 0) * chooser.num_escort_stops_ib)
+- |-
+  0.16135 * (where(chooser.num_inbound_stops > 0, alt.inbound_duration / chooser.num_inbound_stops, 0) * chooser.num_maint_stops_ib)
+- |-
+  1.274 * (where(chooser.num_inbound_stops > 0, alt.inbound_duration / chooser.num_inbound_stops, 0) * chooser.num_eat_out_stops_ib)
+- |-
+  0.74173 * (where(chooser.num_inbound_stops > 0, alt.inbound_duration / chooser.num_inbound_stops, 0) * chooser.num_shopping_stops_ib)
+- |-
+  0.46026 * (where(chooser.num_inbound_stops > 0, alt.inbound_duration / chooser.num_inbound_stops, 0) * chooser.num_social_visit_stops_ib)
+- |-
+  1.5282 * (where(chooser.num_inbound_stops > 0, alt.inbound_duration / chooser.num_inbound_stops, 0) * chooser.num_discr_stops_ib)
+- |-
+  -1.2604 * (max(where(chooser.num_inbound_stops > 0, alt.inbound_duration / chooser.num_inbound_stops, 0) - 2, 0) * chooser.num_eat_out_stops_ib)
+- |-
+  -1.2137 * (max(where(chooser.num_inbound_stops > 0, alt.inbound_duration / chooser.num_inbound_stops, 0) - 2, 0) * chooser.num_shopping_stops_ib)
+- |-
+  -1.3133 * (max(where(chooser.num_inbound_stops > 0, alt.inbound_duration / chooser.num_inbound_stops, 0) - 2, 0) * chooser.num_discr_stops_ob)
+- -1.92713 * (chooser.num_inbound_stops == 1 and alt.inbound_duration == 0)
+- 0.291882 * (chooser.num_inbound_stops == 1 and alt.inbound_duration == 1)
+- -6.934284 * (chooser.num_inbound_stops == 2 and alt.inbound_duration == 0)
+- -1.325881 * (chooser.num_inbound_stops == 2 and alt.inbound_duration == 1)
+- 0.479435 * (chooser.num_inbound_stops == 2 and alt.inbound_duration == 2)
+- 0.474259 * (chooser.num_inbound_stops == 2 and alt.inbound_duration == 3)
+- -14.253409 * (chooser.num_inbound_stops == 3 and alt.inbound_duration == 0)
+- -8.055671 * (chooser.num_inbound_stops == 3 and alt.inbound_duration == 1)
+- -2.151257 * (chooser.num_inbound_stops == 3 and alt.inbound_duration == 2)
+- 0.378101 * (chooser.num_inbound_stops == 3 and alt.inbound_duration == 3)
+availability: |-
+  alt.outbound_duration + alt.inbound_duration <= chooser.duration and not (main_leg > chooser.duration) and not (alt.outbound_duration > chooser.duration) and not (chooser.num_outbound_stops == 0 and alt.outbound_duration > 0) and not (alt.inbound_duration > chooser.duration) and not (chooser.num_inbound_stops == 0 and alt.inbound_duration > 0)

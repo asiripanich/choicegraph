@@ -20,7 +20,8 @@ first page, which opens and makes projects, has answers of its own (start.py).
     GET settings?page=  one page of the project's own settings: constants (pages.py)
     GET scenarios       what every scenario changes, side by side; scenarios/problems: those that would not run;
                              scenarios/notes: what to know of what they change for one group of people;
-                             scenarios/numbers?model=   the coefficients that a row can be of; scenarios/folder?name=&from=
+                             scenarios/numbers?model=   the coefficients that a row can be of; scenarios/row?id=   a row that no
+                             scenario has yet; scenarios/folder?name=&from=
                              what one made from a folder of the inputs says (scenario_sheet.py); scenarios/stale?name=   which
                              of its saved runs an edit put out of date (scenario_runs.py); scenarios/promotion?name=&keep=&others=
                              the tree and the runs as they would be with this one made the project (promotion.py);
@@ -198,6 +199,8 @@ class Answers:
                 return scenario_sheet.notes(ws)
             case "scenarios/numbers":
                 return scenario_sheet.numbers(ws, query.get("model", ""))
+            case "scenarios/row":
+                return scenario_sheet.Project(ws, ws._loaded()).row(query.get("id", ""))
             case "scenarios/folder":
                 return scenario_sheet.folder(ws, name, query.get("from", ""))
             case "scenarios/stale":
