@@ -176,8 +176,15 @@ function App() {
     if (!where.id || !isStep(where.id)) return;
     let stop = false;  // a slow answer about the step before must not replace this one
     const q = `step?id=${encodeURIComponent(where.id)}` + (where.file ? `&file=${encodeURIComponent(where.file)}` : "");
+    const read = async () => {  // while an edit is on its way its answer comes first: what it wrote may be in this one already
+      for (;;) {
+        const s = await api(q), going = [...asked.current.values()];
+        if (stop || !going.length) return s;
+        await Promise.allSettled(going);
+      }
+    };
     // while a file does not read (it is being edited by hand) the step stays as it was, with any term being written
-    api(q).then((s) => { if (!stop) setStep((old) => s.unread && old && !old.error ? old : s); },
+    read().then((s) => { if (!stop) setStep((old) => s.unread && old && !old.error ? old : s); },
       (e) => {
         if (e.stopped) setStopped(true);
         if (!stop) setStep((old) => e.stopped && old && old.id === where.id ? old : { label: labelOf(where.id), error: String(e.message || e) });
