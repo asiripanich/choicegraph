@@ -17,7 +17,6 @@ from dataclasses import dataclass, field
 import numpy as np
 import polars as pl
 
-from .ahead import Cells
 from .errors import DataError as DataError
 from .kernels.worth import pays
 from .narrow import is_narrow, wide_numpy, widen_series
@@ -250,10 +249,6 @@ class Skims:
             copy.flags.writeable = False
             held[(name, period)] = copy
         return held[(name, period)]
-
-    def expect(self, reads: "list[tuple[str, str, bool, Cells]]") -> None:
-        """A kernel is about to read these cells: (skim, period, whether of the transposed matrix, the cells). Skims in
-        memory have nothing to do; a store may have them read from the disk together (`ahead`)."""
 
     def positions(self, zones) -> np.ndarray:
         """The row of each zone in the matrices."""

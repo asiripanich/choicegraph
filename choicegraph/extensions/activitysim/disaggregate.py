@@ -57,6 +57,7 @@ KEYS = ("templates", "origins", "destinations", "columns", "merge_on", "nearest"
 NEEDS = ("templates", "origins", "columns", "nearest")
 ORIGIN = "_origin"  # the origin zone of a made-up household
 HOUSEHOLD = "_household"  # the made-up household a made-up row belongs to
+CELLS = 16_000_000  # pairs of zones whose skim is looked at together for the nearest origin
 
 
 def check(options: dict, decl: Declarations, known: Callable[[str], set[str]] | None = None) -> list[str]:
@@ -82,13 +83,30 @@ def accessibility(ctx: StepContext) -> None:
 
     zones = ctx.table(zone_entity)
     origins = _origins(ctx, zones, decl.entities[zone_entity].key, opts["origins"], where)
-    sandbox = ctx.sandbox()
-    _copy_zones(ctx, sandbox, zone_entity)
-    owner = _proto_population(ctx, sandbox, opts["templates"], link, origins, where)
 
-    n_zones = zones.height
+    def of_share(share: slice) -> tuple[pl.DataFrame, dict[str, str]]:
+        """The means of the made-up persons in these origin zones, and why a column has none."""
+        sandbox = ctx.sandbox()
+        _copy_zones(ctx, sandbox, zone_entity)
+        owner = _proto_population(ctx, sandbox, opts["templates"], link, origins, origins[share], where)
+        per_household, empty = _logsums(sandbox, opts, decl, hh_entity, owner, zones.height, where)
+        return _means(decl, sandbox, opts, hh_entity, owner, per_household, where), empty
+
+    # each process of a shared phase takes a share of the origin zones, or all of them when there are fewer than processes
+    if len(origins) < ctx.team.size:
+        found = [of_share(slice(None))]
+    else:
+        found = ctx.team.shares(f"disaggregate accessibility {where}", len(origins), of_share)
+    for column, why in found[0][1].items():
+        if all(column in empty for _, empty in found):
+            warnings.warn(f"{where}: columns: {column}: {why}, so the column is empty", stacklevel=2)
+    _merge(ctx, opts, hh_entity, link, origins, pl.concat([means for means, _ in found]), where)
+
+
+def _logsums(sandbox, opts, decl, hh_entity, owner, n_zones, where) -> tuple[list[pl.DataFrame], dict[str, str]]:
+    """For each column, its mean logsum for each made-up household; and the columns that no chooser counts for, with why."""
     size = _sample_size(opts.get("destinations") or 0, n_zones, where)
-    per_household = []
+    per_household, empty = [], {}
     computed: dict[str, tuple[str, pl.DataFrame]] = {}  # step -> its choosers' table and logsums: columns share a step
     for column, how in opts["columns"].items():
         step = how["step"]
@@ -116,12 +134,9 @@ def accessibility(ctx: StepContext) -> None:
             has = ", ".join(f"{c} {v}" for c, v in conditions.items())
             why = f"where: none of the {chooser} of the templates that {step} computes utilities for has {has}"
             none = f"{step} chooses for none of the {chooser} of the templates (its filter: leaves them all out)"
-            warnings.warn(
-                f"{where}: columns: {column}: {why if conditions else none}, so the column is empty", stacklevel=2
-            )
+            empty[column] = why if conditions else none
         per_household.append(ls.group_by(HOUSEHOLD).agg(pl.col("logsum").mean().alias(column)))
-
-    _merge(ctx, sandbox, opts, hh_entity, link, origins, owner, per_household, where)
+    return per_household, empty
 
 
 def _origins(ctx, zones: pl.DataFrame, key: str, how: dict, where: str) -> np.ndarray:
@@ -162,9 +177,13 @@ def _copy_zones(ctx, sandbox, zone_entity: str) -> None:
         sandbox.attach(zone_entity, view.select(e.key, *extra))
 
 
-def _proto_population(ctx, sandbox, templates: dict, link, origins: np.ndarray, where: str) -> dict:
-    """The templates copied into each origin zone, in the sandbox. Returns, for each
-    table, its new keys and the made-up household each belongs to."""
+def _proto_population(
+    ctx, sandbox, templates: dict, link, origins: np.ndarray, mine: np.ndarray, where: str
+) -> dict[str, pl.DataFrame]:
+    """The templates copied into the origin zones `mine`, in the sandbox. Returns, for each
+    table, its new keys and the made-up household each belongs to. The keys are those that the
+    row has among all the origins, since the draws go by them."""
+    at = np.flatnonzero(np.isin(origins, mine))
     decl = ctx.declarations
     read = {}
     for name, rel in templates.items():
@@ -187,8 +206,8 @@ def _proto_population(ctx, sandbox, templates: dict, link, origins: np.ndarray, 
             raise SpecError(f"{where}: templates: {name} has columns {unknown} the table does not declare")
         if t[e.key].is_duplicated().any():
             raise SpecError(f"{where}: templates: {name} repeats keys in {e.key!r}")
-        rows = pl.concat([t.with_columns(pl.lit(z).alias(ORIGIN)) for z in origins])
-        keys = np.arange(1, rows.height + 1, dtype=np.int64)
+        rows = pl.concat([t.with_columns(pl.lit(z).alias(ORIGIN)) for z in mine])
+        keys = (at[:, None] * t.height + np.arange(1, t.height + 1, dtype=np.int64)).ravel()
         rows = rows.with_columns(pl.Series("_new", keys))
         new_key[name] = rows.select(ORIGIN, pl.col(e.key).alias("_tkey"), "_new")
         if name == link.source:
@@ -235,9 +254,8 @@ def _order(decl, read: dict, top: str, where: str) -> list[str]:
     return order
 
 
-def _merge(ctx, sandbox, opts, hh_entity, link, origins, owner, per_household, where) -> None:
-    """Each made-up group's mean over its persons, onto the project's households."""
-    decl = ctx.declarations
+def _means(decl, sandbox, opts, hh_entity, owner, per_household, where) -> pl.DataFrame:
+    """Each made-up group's mean over its persons: a row for each origin zone and values of merge_on."""
     merge_on = [str(c) for c in opts.get("merge_on") or []]
     columns = list(opts["columns"])
     proto = sandbox.view(hh_entity)
@@ -259,13 +277,19 @@ def _merge(ctx, sandbox, opts, hh_entity, link, origins, owner, per_household, w
     )
     groups = groups.join(weight, on=HOUSEHOLD, how="left").with_columns(pl.col("_w").fill_null(0))
     by = [ORIGIN, *merge_on]
-    means = groups.group_by(by).agg(
+    return groups.group_by(by).agg(
         pl.when(pl.col("_w").filter(pl.col(c).is_not_null()).sum() > 0)
         .then((pl.col(c) * pl.col("_w")).sum() / pl.col("_w").filter(pl.col(c).is_not_null()).sum())
         .alias(c)
         for c in columns
     )
 
+
+def _merge(ctx, opts, hh_entity, link, origins, means, where) -> None:
+    """The means onto the project's households, each from the origin zone nearest its home."""
+    decl = ctx.declarations
+    hk = decl.entities[hh_entity].key
+    merge_on, columns = [str(c) for c in opts.get("merge_on") or []], list(opts["columns"])
     real = ctx.table(hh_entity)
     for c in merge_on:
         if c not in real.columns:
@@ -278,7 +302,7 @@ def _merge(ctx, sandbox, opts, hh_entity, link, origins, owner, per_household, w
     out = (
         real.select(hk, *merge_on, pl.col(link.name).cast(pl.Int64).alias("_home"))
         .join(nearest, on="_home", how="left")
-        .join(means.with_columns(pl.col(c).cast(real[c].dtype) for c in merge_on), on=by, how="left")
+        .join(means.with_columns(pl.col(c).cast(real[c].dtype) for c in merge_on), on=[ORIGIN, *merge_on], how="left")
         .select(hk, *columns)
     )
     ctx.world.update(hh_entity, out)
@@ -288,8 +312,12 @@ def _nearest(ctx, zones: np.ndarray, origins: np.ndarray, how: dict, where: str)
     """Each home zone's nearest origin zone by the skim (itself when it is an origin)."""
     if "skim" not in how:
         raise SpecError(f"{where}: nearest: names the skim, e.g. {{skim: DIST, period: MD}}")
-    skims = ctx.skims
-    d = skims.block(str(how["skim"]), how.get("period"), skims.positions(zones), skims.positions(origins))
-    pick = origins[np.argmin(d, axis=1)] if len(origins) else np.full(len(zones), -1)
-    pick = np.where(np.isin(zones, origins), zones, pick)
+    if not len(origins):
+        return pl.DataFrame({"_home": zones, ORIGIN: np.full(len(zones), -1)})
+    skims, pick, away = ctx.skims, zones.copy(), np.flatnonzero(~np.isin(zones, origins))
+    n = max(1, CELLS // len(skims.zone_ids))  # with 24,000 small zones, every pair at once is gigabytes
+    for i in range(0, max(len(away), 1), n):  # once at least, which says that there is no such skim
+        part = away[i : i + n]
+        d = skims.block(str(how["skim"]), how.get("period"), skims.positions(zones[part]), skims.positions(origins))
+        pick[part] = origins[np.argmin(d, axis=1)]
     return pl.DataFrame({"_home": zones, ORIGIN: pick})

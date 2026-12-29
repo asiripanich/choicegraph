@@ -345,15 +345,8 @@ def utility_data(plan: UtilityPlan, bound: Evaluator) -> UtilityData:
     uses_alt = any(ALT_END in (leg.frm, leg.to) for leg in plan.legs)
     alt_pos = _positions(skims, table, True) if uses_alt else np.zeros(len(table), dtype=np.int64)
 
+    parts = [UtilityPart(rows, matrices) for rows, matrices in by_periods(plan, bound, transposed=reads_a_column)]
     drawn = None if bound.drawn is None else np.ascontiguousarray(bound.drawn, dtype=np.int64)
-
-    def positions(end: str, rows: np.ndarray) -> np.ndarray | None:
-        if end != ALT_END:
-            return ends[rows, plan.ends.index(end)][:, None]
-        return None if drawn is None else alt_pos[drawn[rows]]
-
-    calls = by_periods(plan, bound, positions, transposed=reads_a_column)
-    parts = [UtilityPart(rows, matrices) for rows, matrices in calls]
     return UtilityData(
         row_values, alt_values, alt_pos, ends, drawn, parts, Givens(plan, bound) if plan.givens else None
     )

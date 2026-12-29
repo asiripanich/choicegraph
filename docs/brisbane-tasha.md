@@ -51,7 +51,7 @@ travel without asking who has the car.
   That one was calibrated in five stages, hours included, and this one in two.
 - **Its cars don't go on the roads.** It takes the travel times that people gave in the survey.
 
-All 3.78 million people take 4 minutes and 8.0 GB of memory on 4 cores. With `--blocks 16` it is 4.9 GB, and 26 seconds more.
+All 3.78 million people take 4 minutes and 8.0 GB of memory on 4 cores. With `--workers 4 --blocks 16` it is 4.9 GB, and 26 seconds more.
 
 ## Try it
 
