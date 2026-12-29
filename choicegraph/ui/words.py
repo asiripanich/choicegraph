@@ -53,6 +53,12 @@ class Words:
                 return str(said[value])
         return self.names.get(value) or (value if value.isdigit() else plain_name(value))
 
+    def key(self, key: str) -> str:
+        """What a key is, for the front of the buttons that pick one of its values: `chooser.ptype` as "Person type"."""
+        last = key.rpartition(".")[2]
+        said = self.pills.get(last)
+        return said[:1].upper() + said[1:] if said else plain_name(last)
+
     def place(self, value: str, *under: str) -> int | None:
         """Where the words list a value, to show values in that order."""
         for key in under:
