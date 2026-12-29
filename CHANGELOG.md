@@ -29,6 +29,9 @@ can change between releases, and no compatibility shims are kept.
   try, and two estimations on 5,000 homes of the travel survey. It leaves out the traffic on the roads, and too few people walk there ([Seven examples](docs/in-your-browser.md#two-examples)).
   `python examples/brisbane/small.py` cuts its data from the whole example.
 - **Estimate it works in that page.** An estimation could not start inside a browser tab, where no program starts another. It now runs beside the app, as a run does. A CSV file of 1 MB or more stopped the app there, and is read.
+- **Who gains names what its amounts don't count.** They come from the mode choice of trips, so a policy that acts on another choice alone, such as Brisbane's `walk_to_school` (who may be driven) and `high_schools_later` (when school
+  starts), read "Households neither gain nor lose". The page and `choicegraph compare NAME --benefits` now say that this can't be told, and which change it is. A scenario that also changes a cost or a time keeps its amounts, with
+  a line above them for what is left out ([What only another choice reads](docs/who-gains.md#what-only-another-choice-reads)).
 - **Who gains works in that page**, for the scenarios of both examples, with the numbers of an installed choicegraph. It said "emscripten does not support processes", as it starts a second Python on a computer. In a narrow window
   the black bar no longer takes half of the page.
 - **Several ways to write a model can be fitted to one survey and compared, and one of them made the project's.** A *specification* is a copy of a model with other terms, nests or attributes, in

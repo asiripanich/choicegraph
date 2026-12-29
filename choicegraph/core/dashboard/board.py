@@ -532,6 +532,8 @@ class Board:
         pairs = [f for f in found if f is not None]
         if len(pairs) < len(found):
             return None
+        if why := gains.nothing_counted(pairs):
+            return {**head, "why": why}
         more = [name for name in dict.fromkeys(runs) if name not in (base, run)]
         beside = [b, *(self.pair(of[name], name, name in anyway)[1] for name in more)]
         without = frozenset().union(*(one.skipped() for each in beside for pair in each.pairs for one in pair))

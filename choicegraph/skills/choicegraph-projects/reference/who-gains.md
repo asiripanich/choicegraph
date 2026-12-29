@@ -82,7 +82,7 @@ The table is written to `runs/NAME/compare/benefits.csv`, with the low and high 
 3. **A model that says what a dollar or a minute is worth.** The MTC and SANDAG starters do, for their trip mode choice, and the [Brisbane](https://cg.amarin.dev/stable/brisbane.html) example does in minutes.
    For your own, see [below](#say-what-a-dollar-is-worth). The Results tab has **Who gains** only where the base has such a model.
 
-A scenario may change costs, times and constants, and where jobs and homes are. When it changes the coefficients of the mode choice, people like other things than before, and no
+A scenario may change costs, times and constants. [What only other choices read](#what-only-another-choice-reads) is named and not counted. When it changes the coefficients of the mode choice, people like other things than before, and no
 amount of money says how much better off that makes them. choicegraph then says which coefficient it is, and gives no number.
 
 ## How it is worked out
@@ -120,9 +120,33 @@ A trip that several people make together is one choice, so it counts once, for t
 - **What the scenario costs** to build and to run.
 - **What tolls, fares and fuel tax bring in.** People lose a toll, and somebody receives it. Look at it beside the benefit.
 - **Crashes, noise and emissions.**
-- **A better place to live or work.** When a scenario moves jobs or homes, only the travel is counted.
 
 So it is one part of the case for a scenario, and not the whole of it.
+
+### What only another choice reads
+
+The amounts come from one model, the mode choice of trips. It counts what changes for a trip: its costs, its times, the ways to go. **What a scenario changes in another choice alone is not in
+the amounts**, although people may gain or lose a lot by it:
+
+| The scenario changes | Which choice reads it | In the amounts? |
+| --- | --- | --- |
+| a fare, a toll, the time on a bus | the mode of a trip | yes |
+| who may be driven to school, or when school starts ([Brisbane](https://cg.amarin.dev/stable/brisbane-lifts.html#what-a-planner-can-try)) | the lift, the mode of a tour, the hours | no |
+| where jobs and shops are | the destination | no |
+| a coefficient of another model | that model | no |
+
+choicegraph finds these by itself, in any project:
+
+- **All of the scenario is like this:** no amount is shown, as a 0 would look as if nobody gained or lost. The page and the command say what was changed instead.
+- **Some of it is:** the amounts are of the rest, and a line above them names what is not counted.
+
+```console
+$ choicegraph compare walk_to_school --benefits
+choicegraph compare: walk_to_school: the benefit counts what changes for trips in trip_mode_choice, and nothing does here: only
+other steps read walk_to_school_km. People may still gain or lose by it, so no 0 is shown
+```
+
+What people do instead is in the other views of Results: how many children walk, when parents leave, how far people drive.
 
 ## Keep the shadow prices
 
