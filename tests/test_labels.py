@@ -52,7 +52,6 @@ def test_a_sum_that_is_multiplied_or_divided_is_taken_apart_too():
 @pytest.mark.parametrize(
     ("labels", "message"),
     [
-        ({"fare": ["b_tme"]}, "m.labels.fare: the utilities read no 'b_tme'; did you mean 'b_time'"),
         ({"fare": []}, "m.labels.fare: list the coefficients"),
         ({"fare": [1]}, "m.labels.fare: list the coefficients"),
         (["b_time"], "m.labels: write a mapping of labels"),

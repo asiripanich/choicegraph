@@ -12,7 +12,8 @@ saved results are made of.
 
 Recorded for every step that package.yaml lists by name: models/<step>.yaml. For a model step: its spec, every spec that
 one names (its logsums, its sample, the models of its members) and the files they name (coefficients, a table of
-probabilities or of alternatives), and the Python modules it names (prepare: python, then:). For a python step: its
+probabilities or of alternatives), and the Python modules it names (prepare: python, then:). Of a coefficients CSV it is
+the numbers that are hashed, and not how or where they are written (`digest_of`). For a python step: its
 module. For every step: the files its settings name, and a hash of the settings, which project.yaml's steps: may change.
 For a step whose code runs the models of other steps: what is recorded for those steps too.
 Recorded apart: in state.project the settings of the whole run (seed, method, options, inputs:, skims:). Not recorded:
@@ -29,7 +30,8 @@ saved has no state.tables, in state.declared the hash of each entities.yaml (`By
 models of other steps its own files alone (`as_kept`). A run carried on from its checkpoint has no state.tables of the
 steps before that either, unless nothing they read was edited.
 
-    run.json state.reads    {"<package>.<step label>": {"<file>": "<sha256>"}}  (every step the run ran)
+    run.json state.reads    {"<package>.<step label>": {"<file>": "<sha256>"}}  (every step the run ran), "numbers <sha256>" of
+                            the numbers in a coefficients CSV
     run.json state.settings {"<package>.<step label>": "<sha256>"}
     run.json state.project  {"<setting>": "<value>", or null when the command gave it (--seed, --option)}
     run.json state.constants {"steps": {"<package>.<step label>": {"<name>": "<sha256>"}}, "declared": {"<name>": "<sha256>"}}
@@ -51,11 +53,13 @@ from __future__ import annotations
 
 import hashlib
 import warnings
-from collections.abc import Collection, Iterable
+from collections.abc import Collection, Iterable, Mapping
+from contextlib import suppress
 from dataclasses import asdict, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
+from ... import coef_edit
 from ..._yaml import read_yaml
 from ...errors import SpecError
 from ...spec_tree import CONSTANT_PREFIX
@@ -77,7 +81,7 @@ if TYPE_CHECKING:
     from ..settings.project_decl import ProjectDecl
 
 
-NOT_SET, HASH = "not set", "sha256 "
+NOT_SET, HASH, NUMBERS = "not set", "sha256 ", "numbers "
 CHANGED, GONE, NEW = "changed", "is gone", "is new"  # what files_changed says of a file
 FROM_START = "A run reads its tables as it starts: run the project from its start"
 
@@ -85,6 +89,16 @@ FROM_START = "A run reads its tables as it starts: run the project from its star
 def sha256_of(path: Path) -> str:
     """The hash of a file, whatever its line ends: git gives the files of a project other ones on Windows."""
     return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def digest_of(path: Path, numbers: bool) -> str:
+    """The hash of what a step reads in a file. numbers: it is a coefficients CSV, of which the numbers count and not how they
+    are written: a project and a scenario may give the same one in the CSV beside the model or under a coefficients: of
+    their own."""
+    if numbers:
+        with suppress(SpecError):  # one that does not read is told by whoever loads it
+            return f"{NUMBERS}{coef_edit.digest(path)}"
+    return sha256_of(path)
 
 
 def declared(models: Models, step: Touched | None = None) -> tuple[dict[str, str], dict[str, str]]:
@@ -287,10 +301,11 @@ def made_of(models: Models, step: StepDecl, others: Iterable[StepDecl] | None = 
     """What the step is made of as its files are now, with the models of other steps that its code runs (`others`)."""
     others = models_run(models, step) if others is None else others
     files = dict.fromkeys(p for s in (step, *others) for p in s.files(models))
+    numbers = {p for s in (step, *others) for p in s.coefficients(models)}
     constants = {name: digest for s in (step, *others) for name, digest in s.constants(models).items()}
     # who chooses in those models, which project.yaml's steps: may change too
     settings = "\n".join([step.settings(), *(str(s.options["filter"]) for s in others if "filter" in s.options)])
-    return Made({shown_as(models, p): sha256_of(p) for p in files if p.exists()}, settings, constants)
+    return Made({shown_as(models, p): digest_of(p, p in numbers) for p in files if p.exists()}, settings, constants)
 
 
 def as_kept(models: Models, step: StepDecl, ran: dict[str, Made]) -> tuple[Made, Made, bool]:
@@ -404,7 +419,7 @@ def record(project: Project) -> dict:
         "declared": tables,
         "files": project._files,
         "draws": _draws(project),
-        "changed": _changed_by_scenario(project),
+        "changed": changed_by_scenario(project.decl, project.declarations.packages),
         "summaries": summaries_digest(project.declarations.packages.values()),
     }
 
@@ -417,15 +432,18 @@ def _settings(project: Project) -> dict[str, str | None]:
     return {**{k: v for k, v in project.settings.items() if k != TIMES}, **times}
 
 
-def _changed_by_scenario(project: Project) -> list[str]:
-    """The coefficients files whose rows the scenario changes, one of another model too when it changes its logsum."""
-    decl = project.decl
+def changed_by_scenario(decl: ProjectDecl, packages: Mapping[str, PackageDecl]) -> list[str]:
+    """The coefficients files whose rows the scenario changes, one of another model too when it changes its logsum: state.changed
+    of a run of it."""
     if decl.scenario is None or not decl.scenario.rows:
         return []
     out = []
-    for name, pkg in project.declarations.packages.items():
-        own = replace(decl, scenario=None).load_package(name).changed
-        out += [f"{name}/{rel.as_posix()}" for rel, file in pkg.changed.items() if own.get(rel) != file]
+    for name, pkg in packages.items():
+        own = replace(decl, scenario=None).load_package(name)
+        for rel, file in pkg.changed.items():
+            before = own.changed.get(rel) or own.find(rel)
+            if before is None or digest_of(before, numbers=True) != digest_of(file, numbers=True):
+                out.append(f"{name}/{rel.as_posix()}")
     return out
 
 
@@ -478,7 +496,7 @@ def check(project: Project, saved: dict, folder: Path) -> None:
             )
             if not path.exists():
                 problems.setdefault(shown, []).append((step_key, GONE))
-            elif sha256_of(path) != digest:
+            elif digest_of(path, digest.startswith(NUMBERS)) != digest:
                 problems.setdefault(shown, []).append((step_key, CHANGED))
     ran, constants_as_now = noted(saved), constants_now(models)
     packages = project.declarations.packages

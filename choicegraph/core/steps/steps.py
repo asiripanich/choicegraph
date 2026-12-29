@@ -38,7 +38,7 @@ from ...errors import DataError, SpecError
 from ...narrow import WEIGHT
 from ...no_alternative import NoAlternative
 from ...spec import ChoiceModel
-from ...spec_files import files_of_spec, with_named_specs
+from ...spec_files import coefficients_of, files_of_spec, with_named_specs
 from ...spec_tree import SKIM_NS, Ref
 from ...twozone import TwoZoneSkims
 from ...yaml_lines import at_file
@@ -166,11 +166,11 @@ class ModelStep(StepDecl):
         return with_named_specs(self.target, self.folders)
 
     def files(self, models: Models) -> list[Path]:
-        named, packages = _resolved(files_of_spec(self.target, self.folders)), models.declarations.packages.values()
-        changed = {
-            own: file for pkg in packages for own, file in pkg.changed_files().items()
-        }  # with the project's rows
-        return _resolved([*(changed.get(f, f) for f in named), *self.own_code(models), *super().files(models)])
+        named = _as_changed(files_of_spec(self.target, self.folders), models)
+        return _resolved([*named, *self.own_code(models), *super().files(models)])
+
+    def coefficients(self, models: Models) -> set[Path]:
+        return {*super().coefficients(models), *_as_changed(coefficients_of(self.target, self.folders), models)}
 
     def constants(self, models: Models) -> dict[str, str]:
         """Those of its specs, of the models it reads (logsums:, sample:) and those read in turn, and of its formulas
@@ -1204,3 +1204,10 @@ def _submodels(compiled: Any) -> Iterator[ChoiceModel]:
 
 def _resolved(paths: list) -> list[Path]:
     return list(dict.fromkeys(Path(p).resolve() for p in paths if p))
+
+
+def _as_changed(files: list[Path], models: Models) -> list[Path]:
+    """The files as a model reads them: a coefficients CSV whose rows the project changes is the one with the changes."""
+    packages = models.declarations.packages.values()
+    changed = {own: file for pkg in packages for own, file in pkg.changed_files().items()}
+    return _resolved([changed.get(f, f) for f in _resolved(files)])

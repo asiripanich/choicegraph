@@ -106,6 +106,21 @@ def files_of_spec(path: str | Path, folders: tuple[Path, ...] = ()) -> list[Path
     return list(dict.fromkeys(out))
 
 
+def coefficients_of(path: str | Path, folders: tuple[Path, ...] = ()) -> list[Path]:
+    """The coefficients files among `files_of_spec`."""
+    from ._yaml import model_file
+
+    out: list[Path] = []
+    for f in with_named_specs(path, folders):
+        try:
+            name = model_file(f)[1].get("coefficients")
+        except (SpecError, OSError):
+            continue
+        if isinstance(name, str) and (file := named_file(f, name, folders)).is_file():
+            out.append(file)
+    return list(dict.fromkeys(out))
+
+
 def names_in_spec(path: Path) -> list[str]:
     """The names of the files that a spec names, as it writes them; none for one that cannot be read."""
     from ._yaml import model_file

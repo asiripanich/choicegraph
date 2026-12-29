@@ -287,7 +287,7 @@ one term adds up several things, as a generalised cost adds time, fare and parki
 `explain` can tell parking from time although both share `coef_ivt`. The first label that fits wins, so put the
 special ones first. They are also the names that
 `explain --what-if parking=2` takes. Labels are read only by these two: they change no utility and cost a run nothing.
-A name the utilities do not read is an error.
+`choicegraph lint` notes a name that no term reads.
 
 ## Names in expressions
 

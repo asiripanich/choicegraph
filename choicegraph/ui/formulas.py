@@ -29,7 +29,8 @@ import yaml
 
 from .._yaml import compose, load_yaml, split_step, with_names
 from ..errors import SpecError
-from ..spec import ROOT, parse_spec
+from ..labels import names_to_label
+from ..spec import ROOT, ChoiceModel, parse_spec
 from ..spec_tree import one_line
 from .edits import (
     Change,
@@ -146,30 +147,25 @@ def _mapping(text: str) -> dict:
     return raw
 
 
-_NO_LONGER_READ = re.compile(r"^\S*?labels\.(.+?): the utilities read no '([^']+)'")
-
-
 def _read_back(before: str, after: str, spec: Path, find: Callable[[str], Path], less: bool) -> str:
     """The text after an edit, refused in the loader's words when it does not read and the one before did. less: the edit
-    took something out, so what no utility reads any more goes from `labels:`, the names of the parts of a utility."""
+    took something out, so what no term reads any more goes from `labels:`, the names of the parts of a utility."""
 
-    def fault(text: str) -> str:
+    def load(text: str) -> ChoiceModel | str:
         try:
-            parse_spec(split_step(with_names(_mapping(text), spec))[1], find)
+            return parse_spec(split_step(with_names(_mapping(text), spec))[1], find)
         except (SpecError, yaml.YAMLError) as exc:
             return str(exc).removeprefix(f"{spec.stem}.")
-        return ""
 
-    why = fault(after)
-    if why and fault(before):
+    now, was = load(after), load(before)
+    if isinstance(was, str):
         return after  # a fault that stood there before, or a spec of an extension's own kind: lint says so
-    while less and (gone := _NO_LONGER_READ.match(why)):
-        label, name = gone.groups()
-        left = [n for n in _at(_mapping(after), ("labels", label)) or [] if str(n) != name]
-        after = set_value(after, ("labels", label), left or None)
-        why = fault(after)
-    if why:
-        raise EditError(f"nothing was written: {why}")
+    if isinstance(now, str):
+        raise EditError(f"nothing was written: {now}")
+    gone = names_to_label(was) - names_to_label(now) if less and now.labels else set()
+    for label, names in now.labels.items():
+        if not gone.isdisjoint(names):
+            after = set_value(after, ("labels", label), [n for n in names if n not in gone] or None)
     return after
 
 

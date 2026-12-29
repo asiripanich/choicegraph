@@ -12,7 +12,7 @@ const sum = (t) => ["+", "-", "and", "or", "not"].includes(t.t) || COMPARE.has(t
 
 export const begin = (text) => ({ ...START, left: pieces(text), right: [] });
 // the formula with a number in front of it, which all of it is multiplied by
-export const numbered = (names, ps, name) => { const ed = accept(names, { ...START, left: [], right: ps }, { kind: "number", piece: keyed(names, name, names.keyFor(ps)) }); return [...ed.left, ...ed.right]; };
+export const numbered = (names, ps, name, key = names.keyFor(ps)) => { const ed = accept(names, { ...START, left: [], right: ps }, { kind: "number", piece: keyed(names, name, key) }); return [...ed.left, ...ed.right]; };
 export const pieceText = (names, t) => t.k === "coef" ? `p.${t.name}` : t.k === "name" ? names.short(t.t) : t.t;  // as it is typed
 
 // what is typed, as the file has it: hh.num_workers is chooser.num_workers there, and a coefficient is read by its key.

@@ -286,6 +286,11 @@ class Runner:
         """Whether something that the app was asked for goes, or waits for it."""
         return any(job.going() or job.waits() for job in self.jobs)
 
+    def forget(self) -> None:
+        """Say nothing more of the runs that were asked for, which have ended: their folders have other names now."""
+        with self._lock:
+            self.jobs, self.flow, self.calibration, self.followed = [], "", None, None
+
     def plan(self, args: dict) -> dict:
         """What `start` would do (commands.plan)."""
         return commands.plan(self.root, args, self.several)

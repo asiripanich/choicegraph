@@ -389,6 +389,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "term-lines",
+        "Move, copy and switch off terms",
+        "1:02",
+        "ui-model",
+        "Drag a term by its name, copy it with a number of its own, or switch it off and see what it does.",
+        commit="c50a69e676c00fea8827807f89e04b54dc130465",
+        section="#move-copy-and-switch-off-terms",
+        group="videos-app",
+    ),
+    Video(
         "project-settings",
         "Change the settings of your project",
         "0:58",
@@ -514,6 +524,15 @@ VIDEOS = (
         commit="8487e6ecf8230e834f2b278822d6c8c7047fb873",
         section="#read-it",
         group="videos-app",
+    ),
+    Video(
+        "new-base",
+        "Make a scenario the project",
+        "1:10",
+        "new-base",
+        "When 2050 is what you work from: the tree turns, every number and every saved run stays, and one Undo takes it back. Or 2050 goes into a folder of its own.",
+        "Recorded with the development version, December 2026, with a made-up 2050",
+        commit="37345c138980b7a841c381df3404ffd0237fa8d5",
     ),
     Video(
         "how-sure-is-your-forecast",

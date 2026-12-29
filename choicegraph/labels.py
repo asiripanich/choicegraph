@@ -9,7 +9,8 @@
 A label takes the terms that read one of its names, and the first label that fits wins. An attribute is often a sum, as
 a generalised time adds minutes, a fare and parking, so a term is first taken apart where its data adds up, and each
 part finds its own label. A term with no label goes by its coefficient. The utilities do not change: labels are only
-read when a choice is explained.
+read when a choice is explained. So a name that no term reads stops nothing, as when a term is switched off:
+`choicegraph lint` tells of it (core.lint.unread).
 """
 
 from __future__ import annotations
@@ -21,12 +22,11 @@ from typing import TYPE_CHECKING, NamedTuple, cast
 
 import numpy as np
 
-from ._near import near
 from .errors import SpecError
 from .spec_tree import AT, LOG_SHARE, attribute_key, is_param_leaf, names_read
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Iterator
+    from collections.abc import Iterator
 
     from .engine import BoundModel
     from .spec import ChoiceModel
@@ -53,15 +53,9 @@ def parse_labels(raw: object, where: str) -> dict[str, tuple[str, ...]]:
     return out
 
 
-def check_labels(model: ChoiceModel, attributes: Iterable[str]) -> None:
-    """Every name a label takes is one the utilities read, or an attribute of the spec."""
-    if not model.labels:
-        return
-    have = set(attributes).union(*(_read(model, t, t.expr.tree) for a in model.alternatives for t in a.terms))
-    for label, names in model.labels.items():
-        for name in names:
-            if name not in have:
-                raise SpecError(f"{model.name}.labels.{label}: the utilities read no {name!r}{near(name, have)}")
+def names_to_label(model: ChoiceModel) -> set[str]:
+    """Every name that a label of this spec can take: what its terms read."""
+    return set().union(*(_read(model, t, t.expr.tree) for a in model.alternatives for t in a.terms))
 
 
 class Part(NamedTuple):

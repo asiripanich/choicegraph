@@ -116,6 +116,10 @@ scenario that sets it over all that take it:
 Change the cost per mile of 2050, and 2050_fast_transit follows, while 2050_dearer_driving keeps its own 30. The bar at the bottom says so, and how many saved runs are
 out of date. [More about the sheet](https://cg.amarin.dev/stable/ui-scenarios.html).
 
+## When 2050 is what you work from
+
+[Make 2050 the project](new-base.md): today stays, as a scenario of it, and every scenario and saved run keeps its numbers. Or save 2050 as a project of its own.
+
 ## Read next
 
 - [Scenarios](scenarios.md): every key of the file, and how to run and compare.

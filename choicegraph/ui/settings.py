@@ -35,7 +35,7 @@ from ..core.reporting.progress import HEARTBEAT
 from ..errors import ChoicegraphError, SpecError
 from ..yaml_lines import key_lines, locate
 from .edits import Change, EditError, NotRead, _reads as is_yaml, change, still_shown
-from .files import as_was, header_at, plain, read, write as write_file
+from .files import SKIP, as_was, header_at, plain, read, write as write_file
 from .step_edits import (
     _added,
     _children,
@@ -541,8 +541,6 @@ def _ended(text: str) -> str:
 
 def file_in(ws: "Workspace", rel: str) -> Path:
     """The path of a file of the project's own that the app may write, by its path in the project."""
-    from .workspace import SKIP
-
     path = Path(os.path.normpath(ws.root / rel))
     parts = path.relative_to(ws.root).parts if path.is_relative_to(ws.root) else ()
     if not parts or parts[0] in SKIP or any(part.startswith(".") for part in parts) or path.suffix not in TEXTS:

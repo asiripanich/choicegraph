@@ -12,8 +12,8 @@ import yaml
 import choicegraph
 from choicegraph.engine import load_coefficients
 from choicegraph.ui.changes import changes_between, without
-from choicegraph.ui.edits import EditError, edit_cells, edit_rows, edit_terms
-from choicegraph.ui.model import read_rows
+from choicegraph.ui.edits import EditError, edit_cells, edit_lines, edit_rows, edit_terms
+from choicegraph.ui.model import read_model, read_rows
 from choicegraph.ui.server import App
 from choicegraph.ui.step_edits import entry_value
 from choicegraph.ui.workspace import Workspace
@@ -125,6 +125,96 @@ def test_an_edit_to_a_term_that_changed_since_the_page_read_it_is_refused():
         edit_terms(SPEC, "set_term", 0, "p.asc[alt]", expect="something else")
     with pytest.raises(EditError, match="at least one term"):
         edit_terms("utilities:\n  - p.a\n", "delete_term", 0, None, expect=None)
+
+
+LINES = """\
+model: m
+utilities:
+  - p.a * (chooser.x == 1)   # first
+  # - p.b[alt] * (chooser.y == 2)   # Two of them
+  # What it costs
+  - >-
+    p.f * (od.TOLL
+
+      + od.FARE)
+  - p.h * near
+attributes:
+  near: od.DIST < 1
+"""
+
+
+def at(*places: int) -> list[dict]:
+    return [{"index": i} for i in places]
+
+
+def off_in(folder: Path, text: str) -> list[tuple]:
+    """The terms of a spec that are switched off, as the page has them, each with the term that it stands under."""
+    (folder / "m.yaml").write_text(text)
+    view = read_model(folder / "m.yaml", lambda name: None, "m.yaml")
+    return [(t.text, t.comment, t.after) for t in view.off]
+
+
+def test_a_term_that_is_switched_off_is_a_comment_in_its_place_and_comes_back_as_it_was(tmp_path):
+    held = ("p.b[alt] * (chooser.y == 2)", "Two of them", 0)
+    off = edit_lines(LINES, "switch_off", at(1))
+    unchanged_except(LINES, off, {6, 7, 8, 9}, ["  # - >-", "  #   p.f * (od.TOLL", "  #", "  #     + od.FARE)"])
+    assert off_in(tmp_path, LINES) == [held]
+    assert off_in(tmp_path, off) == [held, ("p.f * (od.TOLL + od.FARE)", "", 0)]
+    assert edit_lines(off, "switch_on", at(1)) == LINES
+    both = edit_lines(LINES, "switch_off", at(0, 2))
+    unchanged_except(LINES, both.replace("  # - p.h", "  - p.h"), {3}, ["  # - p.a * (chooser.x == 1)   # first"])
+    assert off_in(tmp_path, both) == [("p.a * (chooser.x == 1)", "first", -1), (*held[:2], -1), ("p.h * near", "", 0)]
+    assert edit_lines(both, "switch_on", at(0, 2)) == LINES
+    assert edit_lines(LINES, "delete_off", at(0)) == LINES.replace(
+        "  # - p.b[alt] * (chooser.y == 2)   # Two of them\n", ""
+    )
+    bare = "utilities:\n- p.a\n- p.b"  # its last line has no end
+    for n, written in enumerate(("utilities:\n# - p.a\n- p.b", "utilities:\n- p.a\n# - p.b")):
+        assert edit_lines(bare, "switch_off", at(n)) == written
+        assert edit_lines(written, "switch_on", at(0)) == bare
+
+
+def test_a_comment_is_a_term_that_is_switched_off_when_it_can_be_nothing_else(tmp_path):
+    for comment, reads in (
+        ("# - p.c * od.TIME  # why", "p.c * od.TIME"), ("#- od.TIME > 30", "od.TIME > 30"), ("#   - near", "near"),
+        ("# - cost", None), ("# - see p.c", None), ("# p.c * od.TIME", None), ("# - the terms: p.c, p.d", None),
+        ("# - [p.c, p.d]", None), ("# -", None), ("# - p.c * (od.TIME", None),
+    ):  # fmt: skip
+        text = LINES.replace("  # What it costs", f"  {comment}")
+        assert [t for t, _, _ in off_in(tmp_path, text)][1:] == ([reads] if reads else []), comment
+    below = LINES.replace("  # What it costs", "  # - p.c * od.TIME\n  #   it was not significant")
+    assert ("p.c * od.TIME", "", 0) in off_in(tmp_path, below)  # with a sentence under it, which is none of its lines
+
+
+def test_terms_move_with_all_of_their_lines_and_the_others_stay_as_they_are():
+    first, off, why, *cost, last = LINES.splitlines(keepends=True)[2:10]
+    top, end = LINES[: LINES.index(first)], LINES[LINES.index("attributes") :]
+
+    def moved(*terms: int, **to) -> str:
+        return edit_lines(LINES, "move_terms", at(*terms), **to)
+
+    assert moved(2, beside=0) == "".join([top, last, first, off, why, *cost, end])
+    assert moved(0, beside=1, after=True) == "".join([top, off, why, *cost, first, last, end])
+    assert moved(0, 2, beside=1) == "".join([top, off, why, first, last, *cost, end])
+    assert moved(1, beside=0, after=True) == "".join([top, first, *cost, off, why, last, end])
+    assert edit_lines("utilities:\n- p.a\n- p.b", "move_terms", at(1), beside=0) == "utilities:\n- p.b\n- p.a"
+
+
+def test_lines_that_cannot_be_changed_as_asked_are_refused():
+    alone = "utilities:\n  - p.a\n  - fixed\n"
+    for text, op, terms, more, why in (
+        (LINES, "switch_off", at(0, 1, 2), {}, "at least one term"),
+        (alone, "switch_off", at(1), {}, "would read as a remark"),
+        (LINES, "switch_off", at(3), {}, "no term 4"),
+        (LINES, "switch_on", at(1), {}, "no term 2"),
+        (LINES, "switch_off", [{"index": 0, "expect": "p.a"}], {}, "changed since"),
+        (LINES, "switch_off", [], {}, "no term was named"),
+        (LINES, "move_terms", at(1), {"beside": 1}, "not there any more"),
+        (LINES, "move_terms", at(1), {}, "not there any more"),
+        ("utilities: [p.a, p.b]\n", "switch_off", at(0), {}, "a line of its own"),
+    ):
+        with pytest.raises(EditError, match=why):
+            edit_lines(text, op, terms, **more)
 
 
 def test_row_edits_change_one_line():
@@ -301,6 +391,17 @@ def test_an_edit_in_a_project_that_owns_the_file_writes_it_in_place(tmp_path):
     assert spec.read_text() != before and len(ws.step("travel.tour_mode")["model"]["terms"]) == 5
     ws.undo({"all": True})
     assert spec.read_text() == before
+
+
+def test_a_term_whose_name_stands_under_labels_can_be_switched_off(tmp_path):
+    """Else the model would not load: `labels:` stays as it is, for when the term is switched on again."""
+    root = copy_city(tmp_path / "city")
+    spec = root / "packages" / "travel" / "models" / "tour_mode.yaml"
+    spec.write_text(spec.read_text() + "labels: {passes: [transit_pass]}\n")
+    ws = Workspace(root)
+    ws.edit("travel.tour_mode", None, "switch_off", {"terms": [{"index": 3}]})
+    assert "  # - p.b_pass * transit_pass\n" in spec.read_text() and "passes: [transit_pass]" in spec.read_text()
+    assert ws.step("travel.tour_mode")["problems"] == []
 
 
 def test_a_spec_that_names_neither_itself_nor_its_csv_is_shown_and_edited_as_one_that_does(tmp_path):
