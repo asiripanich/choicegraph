@@ -40,6 +40,8 @@ can change between releases, and no compatibility shims are kept.
   **Words**, **Names** and **Text** are a small grey switch in the head of the table, beside **Term**, and stay in sight as the table scrolls. What the colours mean stands in the bar under the table. On a phone each kind of
   segment is one row that scrolls sideways ([Reading a model](docs/ui.md#reading-a-model)).
 - **What an edit wrote shows in the browser app with its answer, not before it.** A new nest could show while the options that it was made of were still picked, so that the next move took them along and was refused.
+- **A click made right after an edit is not lost in the browser app.** On a slow machine the keyboard could go back to what was edited while the next button was being pressed, such as **Delete**: its form
+  closed and nothing happened.
 - **An edit in the browser app no longer gives way for a moment to what was read before it.** On a slow machine, an older answer could come after the next edit: the number that had just been typed jumped back, and an **Undo**
   pressed then said "the change is not there any more".
 - **A term can be dragged to the top of the table in Firefox.** Held over the head of the table, it found no row to land before, for a head whose height is no whole number of pixels.
