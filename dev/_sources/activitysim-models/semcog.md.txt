@@ -10,6 +10,8 @@ zones.**
 The agency is SEMCOG, the Southeast Michigan Council of Governments. Its model is ActivitySim's `production_semcog`: a model in
 use, not a prototype.
 
+<p><b>Nothing to install:</b> <a class="reference external" href="../in-your-browser/index.html?example=semcog">open Southeast Michigan in your browser</a>, with some of its homes.</p>
+
 ## Get it and run it
 
 From a clone of the repository, with a folder of your choosing for `WORK`:

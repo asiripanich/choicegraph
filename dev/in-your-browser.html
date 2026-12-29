@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0ffaf503018d5833dcc4bd10f893bf3c10e101a5">0ffaf50</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/bee5f2870e8ced23820288d325b3320f7d25b71c">bee5f28</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -448,8 +448,9 @@ nothing you do is sent anywhere. (<strong>Base map</strong>, a button on every m
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
 <section id="two-examples">
-<span id="id1"></span><h2>Two examples<a class="headerlink" href="#two-examples" title="Link to this heading">¶</a></h2>
-<p>Pick one from the list <strong>Example</strong> on the black bar. The page fetches the data of that one alone.</p>
+<span id="seven-examples"></span><h2>Seven examples<a class="headerlink" href="#two-examples" title="Link to this heading">¶</a></h2>
+<p>Pick one from the list <strong>Example</strong> on the black bar. The page fetches the data of that one alone. Two are there to start with, and
+<a class="reference internal" href="#activitysims-examples">five more are ActivitySim's</a>.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -485,6 +486,64 @@ stay off the roads, so no trip gets slower. <strong>Too few people walk:</strong
 every other mode stays within about 1 of 100.</p>
 <p>To estimate there, open <strong>Run</strong>, <strong>Estimate it</strong>, pick <code class="docutils literal notranslate"><span class="pre">long_term</span></code> or <code class="docutils literal notranslate"><span class="pre">rides</span></code>, and press <strong>Start the fit</strong>. Each takes about 15 seconds. The example's other seven estimations are left
 out: that of the modes had not ended after two and a half minutes in a browser.</p>
+<section id="activitysims-examples">
+<span id="activitysim-s-examples"></span><h3>ActivitySim's examples<a class="headerlink" href="#activitysims-examples" title="Link to this heading">¶</a></h3>
+<p><strong>Open the model that is most like your region's.</strong> Each is one of <a class="reference internal" href="activitysim-models.html"><span class="std std-doc">ActivitySim's own examples</span></a>, turned into a choicegraph project as
+<a class="reference internal" href="import-activitysim.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">import</span> <span class="pre">activitysim</span></code></span></a> does it, with a policy to try.</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/agencies-tab.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/d229fee087f8eb63cea2b598f9b5fe028101fc32/videos/agencies-tab.mp4" aria-label="Video: ActivitySim&#x27;s models in your browser, 1:02"></video>
+<figcaption><strong>Video, 1:02.</strong> Pick one of ActivitySim&#x27;s five examples on the page that runs in your browser, read Washington&#x27;s model, and run its policy. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p></p></th>
+<th class="head"><p>Homes</p></th>
+<th class="head"><p>One run</p></th>
+<th class="head"><p>Maps</p></th>
+<th class="head"><p>Look here for</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><a href="in-your-browser/index.html?example=mtc-extended">San Francisco, with vehicles</a></p></td>
+<td><p>5,000</p></td>
+<td><p>27 s</p></td>
+<td><p>yes</p></td>
+<td><p><a class="reference internal" href="activitysim-models/mtc-extended.html"><span class="std std-doc">a type for every car, and the school run</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a href="in-your-browser/index.html?example=arc">Atlanta</a></p></td>
+<td><p>2,000</p></td>
+<td><p>1 min 3 s</p></td>
+<td><p>no</p></td>
+<td><p><a class="reference internal" href="activitysim-models/arc.html"><span class="std std-doc">a day in half hours</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a href="in-your-browser/index.html?example=mwcog">Washington, DC</a></p></td>
+<td><p>2,000</p></td>
+<td><p>18 s</p></td>
+<td><p>yes</p></td>
+<td><p><a class="reference internal" href="activitysim-models/mwcog.html"><span class="std std-doc">working from home, and transit passes</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><a href="in-your-browser/index.html?example=psrc">Seattle</a></p></td>
+<td><p>2,000</p></td>
+<td><p>29 s</p></td>
+<td><p>no</p></td>
+<td><p><a class="reference internal" href="activitysim-models/psrc.html"><span class="std std-doc">small zones within large ones</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><a href="in-your-browser/index.html?example=semcog">Southeast Michigan</a></p></td>
+<td><p>2,000</p></td>
+<td><p>35 s</p></td>
+<td><p>no</p></td>
+<td><p><a class="reference internal" href="activitysim-models/semcog.html"><span class="std std-doc">small zones and half hours together</span></a></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><img alt="Washington in the browser tab: a map with a dot for each zone, larger and darker where more people work at home than in the saved run, 173 more in all" src="_images/in-your-browser-washington.png" /></p>
+<p><strong>They say nothing about the region.</strong> ActivitySim cut its data to a small part of each, to try the model, and we keep some of those homes. Three have no maps, because their data don't
+say where the zones are. In Seattle nobody takes transit until you run <code class="docutils literal notranslate"><span class="pre">boardings_as_count</span></code>, as the data count boardings in hundredths.</p>
+<p><a class="reference internal" href="activitysim-models/sandag.html"><span class="std std-doc">SANDAG's model</span></a> is not here: its travel times alone are a download of 180 MB. It runs on a computer.</p>
 <details>
 <summary>Whose data Brisbane is made from</summary>
 <p>All of it was changed on the way: sampled, repeated and joined to suburbs.</p>
@@ -527,6 +586,7 @@ out: that of the modes had not ended after two and a half minutes in a browser.<
 <p><a class="reference external" href="https://github.com/asiripanich/choicegraph/blob/main/examples/brisbane/sources.csv">sources.csv</a> has every address, and <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">examples/brisbane/small.py</span></code> cuts the small
 version from the whole one.</p>
 </details>
+</section>
 </section>
 <section id="a-change-start-to-finish">
 <h2>A change, start to finish<a class="headerlink" href="#a-change-start-to-finish" title="Link to this heading">¶</a></h2>
@@ -575,7 +635,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
   <text class="cg-label" x="575" y="76" text-anchor="middle">unzip</text>
 </svg>
 </div>
-<p><strong>Download this project</strong> is on the black bar, and under <strong>Project</strong>, <strong>Files</strong>. The zip has every file of the project as you left it, about 2.4 MB in all, or 6 MB for Brisbane. On a computer with
+<p><strong>Download this project</strong> is on the black bar, and under <strong>Project</strong>, <strong>Files</strong>. The zip has every file of the project as you left it, 1 to 6 MB in all. On a computer with
 <a class="reference internal" href="install.html"><span class="std std-doc">choicegraph installed</span></a>:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>unzip<span class="w"> </span>myregion.zip<span class="w">          </span><span class="c1"># or double-click it</span>
 choicegraph<span class="w"> </span>ui<span class="w"> </span>myregion
@@ -662,13 +722,14 @@ We tried the Bay Area on an iPhone, and Brisbane only at the size of a phone, wh
 </li>
 <li><p><strong>The choices are the same</strong> as those of an installed choicegraph: a test holds every share of all 45 steps to them.</p></li>
 <li><p><strong>What is left out:</strong> a run uses one core, so the form has no <strong>Memory, cores, checkpoints</strong>, and there is no road assignment. What makes many runs needs choicegraph on a computer: studies, other
-seeds, <a class="reference internal" href="find-a-value.html"><span class="std std-doc">the value that meets a goal</span></a>, and which change of a scenario did what. The project is one of the two examples; you can't bring your own files yet.</p></li>
+seeds, <a class="reference internal" href="find-a-value.html"><span class="std std-doc">the value that meets a goal</span></a>, and which change of a scenario did what. The project is one of the seven examples; you can't bring your own files yet.</p></li>
 </ul>
 <details>
 <summary>How it is made</summary>
 <p>Python, NumPy and Polars are those of <a class="reference external" href="https://pyodide.org">Pyodide</a>, which the page fetches from the network of jsDelivr. A browser has no Numba, no threads and no Parquet
 there, so NumPy works out the utilities and tables are kept as Arrow. <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">scripts/ui_tab/build.py</span></code> makes the page, and the docs site makes it again at every build, with the models as they are then. Brisbane's
-data come from one small file, whose checksum the build compares.</p>
+data come from one small file, and the models and data of ActivitySim's examples from its source package on PyPI, whose checksums the build compares. If a file can't be
+fetched then, the build stops and the page stays as it was. If your browser can't fetch the file of an example, the black bar says so.</p>
 </details>
 </section>
 </section>
@@ -729,7 +790,10 @@ data come from one small file, whose checksum the build compares.</p>
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">Run a model in your browser</a><ul>
-<li><a class="reference internal" href="#two-examples">Two examples</a></li>
+<li><a class="reference internal" href="#two-examples">Seven examples</a><ul>
+<li><a class="reference internal" href="#activitysims-examples">ActivitySim's examples</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#a-change-start-to-finish">A change, start to finish</a></li>
 <li><a class="reference internal" href="#which-version-you-are-on">Which version you are on</a></li>
 <li><a class="reference internal" href="#download-this-project">Take your model home</a></li>
