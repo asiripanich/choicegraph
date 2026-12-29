@@ -41,6 +41,15 @@ class Group:
     prepare: Callable[[Path], None] | None = None
 
 
+# What a script is run with: the bar of the app shows no version, as a picture stays when the commit of today is long past.
+PLAIN = """import runpy, sys
+from choicegraph import built
+built.said = lambda: {"version": "", "commit": None}
+del sys.argv[0]
+sys.path.insert(0, sys.argv.pop(0))
+runpy.run_path(sys.argv[0], run_name="__main__")"""
+
+
 def step(*command: str | Path, cwd: Path = ROOT) -> None:
     subprocess.run([str(word) for word in command], cwd=cwd, check=True)
 
@@ -187,7 +196,7 @@ def taken(name: str, group: Group, folders: dict[str, Path], chromium: str | Non
         for word, folder in folders.items():
             words = [str(folder / w[len(word) :].strip("/")) if w.split("/")[0] == word else w for w in words]
         print(f"{name}: {script}", flush=True)
-        step(sys.executable, HERE / script, *words, *([chromium] if chromium else []))
+        step(sys.executable, "-c", PLAIN, HERE, HERE / script, *words, *([chromium] if chromium else []))
 
 
 def main() -> int:
