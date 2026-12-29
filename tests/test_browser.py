@@ -827,6 +827,11 @@ def test_a_term_is_written_from_the_list_and_gets_a_number_of_its_own(app, page,
     page.get_by_role("option", name="licensed adult").first.wait_for()
     page.keyboard.press("Enter")  # takes the first of the list
     sees(page, "at 0 to start with", ".wfoot")
+    sees(page, "Go on with", ".wlist")
+    signs = page.locator(".wpart.few .wword")  # small buttons, each with room for all of its sign
+    assert signs.all_inner_texts() == ["and", "or", "×"]
+    cut = signs.evaluate_all("(all) => all.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.innerText)")
+    assert cut == []
     page.keyboard.press("Enter")  # and this one adds the term
     page.wait_for_function("document.activeElement.matches('input.num')")
     assert page.locator(".row.sel input.num").count() == 7  # a box for each option, though all are 0
@@ -835,6 +840,33 @@ def test_a_term_is_written_from_the_list_and_gets_a_number_of_its_own(app, page,
     sees(page, "2 things changed", ".savebar")
     assert "  - p.licensed_adult[alt] * person.licensed_adult\n" in spec.read_text(encoding="utf-8")
     assert "licensed_adult," in csv.read_text(encoding="utf-8")
+
+
+def test_a_new_number_has_the_name_that_was_typed_and_one_made_up_begins_with_no_other_meaning(child, page, tmp_path):
+    """Half of the numbers of this model begin with dist_, and the terms written here read no distance."""
+    models = tmp_path / "packages/activitysim/models"
+    go(page, child, "activitysim.workplace_location")
+    page.get_by_role("button", name="Add a term").click()
+    page.keyboard.type("is_worker * p.mine")
+    offered = page.get_by_role("group", name="A new number").get_by_role("option")
+    offered.first.wait_for()
+    assert [text.split("\n")[-2:] for text in offered.all_inner_texts()] == [
+        ["mine", "new, one number"],
+        ["mine", "one for each income segment"],
+    ]
+    sees(page, "One number. It starts at 0", ".wabout")
+    assert page.locator(".wabout .mono").inner_text() == "p.mine"
+    sees(page, "mine is new, and starts at 0.", ".wsay")
+    page.keyboard.press("Enter")
+    page.wait_for_function("document.activeElement.matches('input.num')")
+    page.get_by_role("button", name="Add a term").click()
+    page.keyboard.type("is_worker ")
+    sees(page, "Gets a new number in front, is worker, at 0 to start with.", ".wsay")
+    page.keyboard.press("Enter")
+    sees(page, "4 things changed", ".savebar")
+    spec, csv = ((models / f"workplace_location.{ext}").read_text(encoding="utf-8") for ext in ("yaml", "csv"))
+    assert "  - chooser.is_worker * p.mine\n  - p.is_worker * chooser.is_worker\n" in spec
+    assert csv.endswith("mine,,0\nis_worker,,0\n")
 
 
 def test_what_is_typed_narrows_the_list_and_short_names_are_written_out(app, page, city):
