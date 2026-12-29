@@ -3449,6 +3449,29 @@ def test_a_coefficient_has_one_value_for_all_its_numbers_or_each_its_own(app, pa
     once(page, given, lambda got: got is None)
 
 
+def test_what_was_read_before_an_edit_does_not_hide_the_edit(app, page, city):
+    """The app reads the project a moment after an edit, and that answer comes here only once the next edit is made."""
+    files = [city / f"scenarios/{name}.yaml" for name in ("short_walks", "shorter")]
+    for file in files:
+        file.write_text("constants: {walk_limit: 8}\n", encoding="utf-8")
+    go(page, app, "scenarios")
+    sees(page, "Every step fits", ".top")
+    late: list = []
+    page.route(re.compile("/api/changes"), lambda route: late.append((route, route.fetch())))
+    types(page, cell(page, "walk_limit", "short_walks"), "7")
+    while not late:
+        page.wait_for_timeout(50)
+    types(page, cell(page, "walk_limit", "shorter"), "6")
+    sees(page, "walk_limit in shorter was 8, and is 6.", ".savebar")
+    route, answer = late[0]  # nothing that is read later comes and puts it right
+    with page.expect_response(re.compile("/api/changes")):
+        route.fulfill(response=answer)
+    page.wait_for_timeout(100)
+    page.get_by_role("button", name="Undo walk_limit in shorter").click(timeout=5 * SECONDS)
+    once(page, lambda: files[1].read_text(encoding="utf-8"), lambda text: "8" in text)
+    assert "7" in files[0].read_text(encoding="utf-8")
+
+
 def test_the_numbers_of_two_keys_are_a_table_of_one_scenario_at_a_time(app, page, city):
     file, rows = city / "scenarios/short_walks.yaml", city / "scenarios/short_walks_tour_mode.csv"
     file.write_text("coefficients: {tour_mode: {'asc[low/bus]': 3}}\n", encoding="utf-8")
@@ -3825,6 +3848,27 @@ def test_an_answer_from_before_a_revert_does_not_bring_the_changes_back(app, pag
         route.fulfill(response=answer)
     page.wait_for_timeout(100)
     assert "Everything is back as it was" in words(page, ".savebar")
+
+
+def test_a_step_that_was_read_before_an_edit_does_not_hide_the_edit(app, page):
+    go(page, app, "travel.tour_mode")
+    ride, train = page.get_by_label("Constant, Shared ride").first, page.get_by_label("Constant, Train").first
+    ride.wait_for()
+    sees(page, "Every step fits", ".top")
+    late: list = []
+    page.route(re.compile("/api/step[?]"), lambda route: late.append((route, route.fetch())))
+    ride.fill("-1.25")
+    page.keyboard.press("Enter")
+    while not late:
+        page.wait_for_timeout(50)
+    train.fill("-1.3")
+    page.keyboard.press("Enter")
+    sees(page, "2 numbers changed", ".savebar")
+    route, answer = late[0]
+    with page.expect_response(re.compile("/api/step[?]")):
+        route.fulfill(response=answer)
+    page.wait_for_timeout(100)
+    assert [ride.input_value(), train.input_value()] == ["-1.25", "-1.3"]
 
 
 def test_the_bar_of_changes_stays_in_its_place_while_a_step_is_read(app, page):
