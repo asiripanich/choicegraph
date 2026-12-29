@@ -1,0 +1,35 @@
+calibrating roads
+  2 shifts on 210 cells of tour_mode_choice.csv
+  a pass reruns from accessibility_peak and stops after assign; the pass kept runs on to the end and is saved; 9 steps read a changed file: activitysim.school_location, activitysim.workplace_location, activitysim.mandatory_tour_scheduling_work, activitysim.mandatory_tour_scheduling_school and 5 more
+  target lines: 9 rows, counted from each rerun
+  target kept_back: 6 rows, reported and not calibrated (objective: false)
+  note: lines is counted from each rerun, up to assign, the last step that changes what it reads; each pass runs the loop demand_supply whole. It has drawing noise, and what a shift does to it is learned from pass to pass. Expect more passes
+  note: a pass stops after the loop demand_supply, which holds assign
+pass 1: 0 of 9 target rows inside, the furthest gap at 6.74 tolerances (73.2 s)
+  counted: lines: north, AM is 6.646e+04 against 4.972e+04; lines: south, AM is 4.602e+04 against 3.55e+04; lines: west, PM is 9.14e+04 against 7.131e+04; and 6 more
+  pass 1 ran on to the end of the run, for what is watched or reported before (1.0 s)
+  solved in 0.0 s (0 model calls): expects the furthest gap at 0.95 tolerances
+pass 2: 0 of 9 target rows inside, the furthest gap at 3.69 tolerances (60.0 s)
+  counted: lines: north, AM is 5.888e+04 against 4.972e+04; lines: south, AM is 4.188e+04 against 3.55e+04; lines: north, MD is 6.69e+04 against 5.686e+04; and 6 more
+  solved in 0.1 s (0 model calls): expects the furthest gap at 1.62 tolerances
+pass 3: 7 of 9 target rows inside, the furthest gap at 1.97 tolerances (78.7 s)
+  counted: lines: west, MD is 6.152e+04 against 6.825e+04; lines: south, MD is 4.196e+04 against 4.517e+04; lines: north, PM is 6.724e+04 against 7.025e+04; and 6 more
+  solved in 0.0 s (0 model calls): expects the furthest gap at 0.86 tolerances
+pass 4: 8 of 9 target rows inside, the furthest gap at 1.21 tolerances (39.6 s)
+  counted: lines: south, AM is 3.764e+04 against 3.55e+04; lines: north, MD is 5.96e+04 against 5.686e+04; lines: west, PM is 7.399e+04 against 7.131e+04; and 6 more
+  solved in 0.0 s (0 model calls): expects the furthest gap at 0.96 tolerances
+pass 5: 7 of 9 target rows inside, the furthest gap at 1.03 tolerances (55.5 s)
+  counted: lines: west, MD is 6.473e+04 against 6.825e+04; lines: south, AM is 3.729e+04 against 3.55e+04; lines: south, MD is 4.302e+04 against 4.517e+04; and 6 more
+  solved in 0.0 s (0 model calls): expects the furthest gap at 0.93 tolerances
+pass 6: 8 of 9 target rows inside, the furthest gap at 1.17 tolerances (54.6 s)
+  counted: lines: south, AM is 3.759e+04 against 3.55e+04; lines: west, MD is 6.525e+04 against 6.825e+04; lines: west, PM is 7.444e+04 against 7.131e+04; and 6 more
+  measured how far the targets hold each shift in 0.0 s
+pass 6 is kept and run to the end, the run that is saved (0.8 s)
+done in 395.4 s after 6 passes: 8 of 9 target rows inside (stopped at the passes allowed)
+  without a car, to work: +0.6437
+  without a car, elsewhere: +0.3848
+saved the calibrated run to PROJECT/runs/roads; what the calibration did is in PROJECT/runs/roads/calibration/report.html
+as the saved run drew them (a drawn value differs from its expected one by drawing noise):
+  targets: kept_back: 6 of 6 target rows inside
+  targets: lines: 8 of 9 target rows inside; furthest: south, AM is 3.759e+04 against 3.55e+04 (tolerance 1.78e+03)
+the shifts are the scenario roads (scenarios/roads.yaml): `choicegraph run --scenario roads` runs them, `choicegraph calibrate roads --accept` makes them the project's own

@@ -7,7 +7,7 @@ import pytest
 from choicegraph.core.estimation import estimation, writing
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.ui.commands import plan
-from estimation_app import App
+from estimation_app import App, Tab
 from specifications_city import FILES, HOME, coefficients, copy, make
 
 STEP = "travel.tour_mode"
@@ -157,3 +157,19 @@ def test_one_is_fitted_from_the_app(app, city):
     assert now["status"] == "finished", now["lines"]
     assert (estimation.results(city, "modes", "mine") / "fit.json").is_file()
     assert names(app)["mine"]["test"]["word"] == "The same"
+
+
+@pytest.mark.slow
+def test_in_a_browser_tab_one_is_fitted_and_tried(city, tmp_path, monkeypatch):
+    there = Tab(city, tmp_path / "worker", monkeypatch)
+    there.do("specify", specification="mine")
+    assert there.send("estimate", name="modes", specification="mine")["specification"] == "mine"
+    there.work()
+    assert there.ask("going")["status"] == "finished", there.ask("going")["lines"]
+    assert names(there)["mine"]["test"]["word"] == "The same"
+
+    there.send("run", tries={"estimation": "modes", "specification": "mine"}, sample="50")
+    for saved in ("base", "modes_mine"):
+        there.work()
+        said = (city / f"runs/{saved}/run.json").read_text(encoding="utf-8")
+        assert '"status": "finished"' in said, said

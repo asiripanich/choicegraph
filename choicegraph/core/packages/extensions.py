@@ -358,7 +358,8 @@ class ExtensionStep:
     the output that it needs for this. `follow(step, measure, ids, period, demand)` gives, for each class of the matrices
     `demand` (its `matrices:` as the saved trips add up, that period alone) that is on the rows `ids`, a zones x zones
     array of how many times a trip uses them, and what to multiply trips by so that they come to `measure` (volume, load,
-    boardings) of the run."""
+    boardings) of the run. `volumes` is the output that says how many vehicles are on each link: link_id, period, volume, which a
+    calibration sets beside traffic counts (core.tables.road_counts). Such a step names its periods in its setting `periods`."""
 
     run: Callable[[Any], None]
     options: Callable[[dict[str, Any], Callable[[str], Path | None], str], dict[str, Any]]
@@ -376,6 +377,7 @@ class ExtensionStep:
     micro: str = ""
     follows: tuple[str, str] = ("", "")
     follow: Callable[..., dict[str, tuple[Any, float]]] | None = None
+    volumes: str = ""
 
 
 def _entry_points() -> tuple[importlib.metadata.EntryPoint, ...]:

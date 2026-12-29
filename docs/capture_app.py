@@ -108,13 +108,17 @@ GROUPS = {
         """ui-calibrate ui-calibrate-accepted ui-calibrate-moves ui-calibrate-new ui-calibrate-plan ui-calibrate-stopped ui-calibration
         ui-calibration-changed ui-calibration-row""",
     ),
+    "counts": Group(
+        (("capture_counts.py", str(SMALL.parent), "OUT", "WORK/counts/roads"),),
+        "ui-calibrate-counts",
+    ),
     "city": Group(
         (("capture_city.py", "OUT"),),
         "ui-estimate ui-estimate-held ui-estimate-new ui-estimate-result ui-segment-change ui-summary ui-summary-new",
     ),
     "tab": Group(
         (("capture_tab.py", str(SMALL), "OUT"),),
-        "_static/in-your-browser _static/in-your-browser-phone _static/in-your-browser-versions",
+        "_static/in-your-browser _static/in-your-browser-brisbane _static/in-your-browser-phone _static/in-your-browser-versions",
     ),
     "compare": Group(
         (("capture_compare.py", "DATA", "OUT", "WORK/compare/my_region"),),

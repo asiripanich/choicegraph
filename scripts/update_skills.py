@@ -76,6 +76,7 @@ PAGES: dict[str, dict[str, str]] = {
         "run-output.md": "run-output.md",
         "calibration.md": "calibration.md",
         "calibration-targets.md": "calibration-targets.md",
+        "calibration-counts.md": "calibration-counts.md",
         "calibration-file.md": "calibration-file.md",
         "estimation.md": "estimation.md",
         "estimation-models.md": "estimation-models.md",

@@ -95,8 +95,8 @@ def opened(browser, site):
     page.on("pageerror", lambda e: wrong.append(f"error: {e}"))
     page.on("console", lambda m: wrong.append(f"console: {m.text}") if m.type == "error" else None)
 
-    def go(project: Path):
-        build.build(folder / "dev" / "in-your-browser", project, pyodide)
+    def go(*projects: Path):
+        build.build(folder / "dev" / "in-your-browser", *projects, pyodide=pyodide)
         page.goto(f"{address}/dev/in-your-browser/index.html")
         page.wait_for_selector(".in-tab:has-text('Everything runs in this tab'), .in-tab.wrong", timeout=120 * SECONDS)
         assert "Everything runs in this tab" in page.inner_text(".in-tab")
@@ -131,7 +131,7 @@ def ends(page, run: str, how: str = "finished", seconds: int = 90) -> None:
 
 
 def test_a_model_is_run_changed_and_stopped_inside_the_tab(opened, tmp_path):
-    project = day_project.make(tmp_path / "project")
+    project = day_project.make(tmp_path / "myregion")
     day_project.run(project)
     page = opened(project)
     page.locator(".ver button").click()  # which version this is, and the others that have the page
@@ -191,9 +191,34 @@ def test_a_model_is_run_changed_and_stopped_inside_the_tab(opened, tmp_path):
     assert card.locator("canvas").count()
 
 
+def test_another_example_is_a_page_of_its_own_with_its_own_data(opened, tmp_path):
+    asked = []
+    opened.page.on("request", lambda r: asked.append(r.url.rpartition("/")[2]))
+    page = opened(*(day_project.make(tmp_path / name) for name in ("myregion", "brisbane")))
+    bar, chosen = page.locator(".in-tab"), page.get_by_label("Example")
+    assert chosen.locator("option").all_inner_texts() == ["San Francisco Bay Area", "Brisbane"]
+    assert "small Brisbane" not in bar.inner_text() and "brisbane.tar.gz" not in asked
+
+    page.evaluate("location.hash = 'travel.trip_mode_choice'")
+    cell = page.locator(".sheet input.num").first
+    cell.fill("-3")
+    cell.press("Enter")
+    page.wait_for_selector("text=/1 change/")
+    page.once("dialog", lambda d: d.dismiss())  # it asks before the change is forgotten
+    chosen.select_option("Brisbane")
+    assert chosen.input_value() == "myregion" and "?example" not in page.url
+
+    page.once("dialog", lambda d: d.accept())
+    chosen.select_option("Brisbane")
+    page.wait_for_url("**?example=brisbane")
+    page.wait_for_selector(".in-tab:has-text('small Brisbane')", timeout=120 * SECONDS)
+    assert chosen.input_value() == "brisbane" and "brisbane.tar.gz" in asked
+    page.wait_for_selector(".proj:text-is('brisbane')")
+
+
 def test_a_page_that_gets_no_python_says_what_went_wrong_first(browser, site, tmp_path):
     folder, address = site
-    build.build(folder / "app", day_project.make(tmp_path / "project"), "../nowhere/")
+    build.build(folder / "app", day_project.make(tmp_path / "myregion"), pyodide="../nowhere/")
     page = browser.new_page()
     page.goto(f"{address}/app/index.html")
     page.wait_for_selector("text=Could not read the project")
@@ -204,7 +229,7 @@ def test_a_page_that_gets_no_python_says_what_went_wrong_first(browser, site, tm
 
 
 def test_on_a_phone_the_one_python_does_the_run_too(opened, tmp_path):
-    project = day_project.make(tmp_path / "project")
+    project = day_project.make(tmp_path / "myregion")
     day_project.run(project)
     opened.page.add_init_script(PHONE)
     page = opened(project)

@@ -5,6 +5,10 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **The page that runs in your browser has a second example, Brisbane.** The list **Example** on the black bar picks it: 327 suburbs and 5,000 homes, with the calibrated models of `examples/brisbane`, three policies to
+  try, and two estimations on 5,000 homes of the travel survey. It leaves out the traffic on the roads, and too few people walk there ([Two examples](docs/in-your-browser.md#two-examples)).
+  `python examples/brisbane/small.py` cuts its data from the whole example.
+- **Estimate it works in that page.** An estimation could not start inside a browser tab, where no program starts another. It now runs beside the app, as a run does. A CSV file of 1 MB or more stopped the app there, and is read.
 - **Several ways to write a model can be fitted to one survey and compared, and one of them made the project's.** A *specification* is a copy of a model with other terms, nests or attributes, in
   `estimations/NAME/specifications/`. `choicegraph estimate NAME --new SPEC` makes one, `--specification SPEC` fits it, and `--compare` says which explains better what people chose, with BIC and a test (a likelihood ratio when one is a
   special case of the other, else Vuong's test). `--specification SPEC --accept` puts it in place of the project's model, keeps the old one, and lists what to fit, calibrate and run again. `--keep-as SCENARIO` makes it a scenario.
@@ -27,6 +31,8 @@ can change between releases, and no compatibility shims are kept.
   **Words**, **Names** and **Text** are a small grey switch in the head of the table, beside **Term**, and stay in sight as the table scrolls. What the colours mean stands in the bar under the table. On a phone each kind of
   segment is one row that scrolls sideways ([Reading a model](docs/ui.md#reading-a-model)).
 - **What an edit wrote shows in the browser app with its answer, not before it.** A new nest could show while the options that it was made of were still picked, so that the next move took them along and was refused.
+- **An edit in the browser app no longer gives way for a moment to what was read before it.** On a slow machine, an older answer could come after the next edit: the number that had just been typed jumped back, and an **Undo**
+  pressed then said "the change is not there any more".
 - **A term can be dragged to the top of the table in Firefox.** Held over the head of the table, it found no row to land before, for a head whose height is no whole number of pixels.
 - **In the Brisbane example a parent really drives the child to school.** Each child under 18 goes with a parent on the way to work, with a parent who drives only for it, or with nobody of the home,
   there and back. Two new models choose it, after the hours of the school and before the hours of work, so work fits around it, brothers and sisters share the car, and the car is out with that parent. For 93 of 100 rides of children to and from school someone of the home is on the road at that hour. It was 37, and the survey has 96.
@@ -48,6 +54,10 @@ can change between releases, and no compatibility shims are kept.
   people read in place of everybody's: free transit from age 65, or cheaper driving for poorer households. It works for every model that reads them for a person, a tour or a trip, with no change
   to a spec and no copy of the skims, and nobody outside the group gets another number. `choicegraph lint` names the steps that go on with everybody's, and `choicegraph config` lists each
   number of a group ([For one group of people](docs/one-group.md)).
+- **`choicegraph calibrate` can aim at traffic counts**: `counts: FILE.csv` under a target, with a row for each link and period, stands beside the vehicles that the road
+  assignment puts there. `by:` adds the rows up, such as over a line across several roads, `error` says how sure a count is, and `objective: false` keeps some counts back to see whether the
+  model came nearer to them too ([Calibrate to traffic counts](docs/calibration-counts.md)). Tried on made-up counts only so far.
+- **A calibration whose passes run a loop** with the calibrated model as its first step stopped after the first pass: "stopped inside a loop before ...". It runs.
 - **A choice among tens of thousands of zones no longer takes more memory with each chunk of choosers.** Each chunk kept a list of every zone until the step ended. The parking location of the
   whole of SANDAG has 24,333 zones and 14,000 chunks, so that came to 2.7 GB for each process, and the run stopped there.
 - **Processes that compile the same loop at the same moment no longer mix up what Numba keeps.** The kept machine code of a skim lookup could then stand under the types of another, and every run stopped with

@@ -238,7 +238,12 @@ def test_a_csv_is_written_as_polars_writes_it():
 def test_a_run_gives_the_same_choices_with_what_a_tab_has(tmp_path):
     root = day_project.make(tmp_path)
     mine = day_project.run(root)
-    code = f"import sys; sys.modules['numba'] = None; sys.path.insert(0, {str(TAB)!r}); import lacks; lacks.install()\n"
+    code = "import polars as pl; read = pl.read_csv\n"  # Polars there reads no CSV of 1 MB by its name
+    code += "def read_csv(source, **more): assert isinstance(source, bytes); return read(source, **more)\n"
+    code += "pl.read_csv = read_csv\n"
+    code += (
+        f"import sys; sys.modules['numba'] = None; sys.path.insert(0, {str(TAB)!r}); import lacks; lacks.install()\n"
+    )
     code += "import tab; tab.in_small_pieces(rows=50, mb=0.05)\n"  # which changes nothing
     code += "from choicegraph.cli import main; sys.exit(main(sys.argv[1:]))"
     done = subprocess.run(
@@ -261,3 +266,16 @@ def test_the_project_has_the_shapes_that_its_map_names(tmp_path):
     build.make_project(tmp_path / "project", tmp_path / "inputs")
     named = ProjectDecl.load(tmp_path / "project").zone_map.file
     assert named == tmp_path / "project" / "inputs" / build.SHAPEFILE[0] and all(p.is_file() for p in parts(named))
+
+
+def test_data_of_brisbane_that_are_not_there_or_are_others_stop_the_build(tmp_path, monkeypatch):
+    monkeypatch.setattr(build, "fetch", lambda address, file: file.write_bytes(b"another file"))
+    with pytest.raises(SystemExit, match="SHA-256 checksum .* was expected.*small.py"):
+        build.small_brisbane(tmp_path / "data")
+
+    def gone(address, file):
+        raise OSError("HTTP Error 404: Not Found")
+
+    monkeypatch.setattr(build, "fetch", gone)
+    with pytest.raises(SystemExit, match="can't be fetched from https.*404.*small.py"):
+        build.small_brisbane(tmp_path / "data")

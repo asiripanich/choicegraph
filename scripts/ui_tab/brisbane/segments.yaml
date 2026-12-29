@@ -1,0 +1,13 @@
+# The parts of the population to look at in Results:
+no_car:
+  description: homes without a car
+  households: auto_ownership == 0
+
+school_children:
+  description: homes with children at school
+  households: num_school_children > 0
+
+commuters:
+  description: full-time workers' work tours
+  persons: ptype == 1
+  tours: tour_type == 'work'

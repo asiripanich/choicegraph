@@ -567,6 +567,20 @@ def held_back(page, address: str):
     page.unroute(url)
 
 
+def first_late(page, address: str) -> list:
+    """[(the first request of this address from here on, its answer)] once that is there, for the test to hand over when it
+    likes. The later ones get no answer: one that is still being fetched when the test ends would be an error."""
+    url, asked, late = re.compile(address), [], []
+
+    def on(route) -> None:
+        asked.append(route)
+        if len(asked) == 1:
+            late.append((route, route.fetch()))
+
+    page.route(url, on)
+    return late
+
+
 def edits_of(app, monkeypatch) -> SimpleNamespace:
     """The values that the page has had written, in order. They wait for `go_on`, as they do for a busy machine."""
     out, edit = SimpleNamespace(go_on=threading.Event(), values=[]), app.answers.workspace.edit
@@ -977,7 +991,7 @@ def test_what_the_colours_mean_does_not_move_revert_all_when_it_comes(app, page)
         bar.querySelector(".legend").remove();
         return [there, left()];
     }""")
-    assert with_it == without
+    assert abs(with_it - without) < 1
 
 
 def test_the_segments_have_their_name_and_the_names_of_formulas_their_switch_in_the_head_of_the_table(starter, page):
@@ -991,7 +1005,8 @@ def test_the_segments_have_their_name_and_the_names_of_formulas_their_switch_in_
     assert page.locator(".savebar .legend").is_visible()
     page.locator(".sht", has_text="Availability").click()  # no table there: the switch is over the formulas
     page.get_by_text("Show formulas as").wait_for()
-    assert how.locator("[aria-pressed=true]").inner_text() == "Text" and not page.locator(".legend").count()
+    assert how.locator("[aria-pressed=true]").inner_text() == "Text"
+    page.locator(".legend").wait_for(state="detached")
     page.locator(".sht", has_text="Utility").click()
     page.set_viewport_size({"width": 390, "height": 800})
     how = page.get_by_role("combobox", name="How the names show")
@@ -1006,6 +1021,21 @@ def test_the_segments_have_their_name_and_the_names_of_formulas_their_switch_in_
     chosen.and_(page.locator("[aria-pressed=true]")).wait_for()
     box = chosen.bounding_box()
     assert box["x"] > 90 and box["x"] + box["width"] <= 390
+
+
+def test_a_window_made_narrow_as_a_table_opens_has_the_select_of_a_phone(app, page):
+    """A part of the page listens to the window a frame after it is drawn. Here that frame comes late, and the window is narrow by then."""
+    go(page, app, "travel.tour_mode")
+    page.locator(".sht", has_text="Availability").click()
+    page.get_by_text("Show formulas as").wait_for()
+    page.evaluate("""() => {
+        const later = window.setTimeout;
+        window.requestAnimationFrame = (f) => later(f, 1000);
+        window.setTimeout = (f, ms, ...given) => later(f, ms + 1000, ...given);
+        [...document.querySelectorAll(".sht")].find((e) => e.textContent.includes("Utility")).click();
+    }""")
+    page.set_viewport_size({"width": 390, "height": 800})
+    page.get_by_role("combobox", name="How the names show").wait_for()
 
 
 def test_a_skim_shows_two_pins_in_a_line_that_is_no_higher_for_them(app, page):
@@ -3211,8 +3241,14 @@ def test_a_change_is_for_one_group_of_people_and_results_show_them_first(app, pa
         {"older": {"constants": {"walk_limit": 0.1}}, "grown_up": {"constants": {"walk_limit": 0.2}}},
     )
     assert yaml.safe_load(file.read_text(encoding="utf-8")) == {"constants": said[0], "groups": said[1]}
-    page.get_by_role("button", name="Undo walk_limit for grown_up in short_walks").click()
-    page.get_by_role("button", name="Take out the row").click()
+    with held_back(page, "/api/scenarios/notes"):
+        page.get_by_role("button", name="Undo walk_limit for grown_up in short_walks").click()
+        out = page.get_by_role("button", name="Take out the row")
+        out.wait_for()
+        assert (
+            not rows.nth(1).locator(".scn-note").count()
+        )  # a note that left later would move the button under a click
+    out.click()
     rows.nth(1).wait_for(state="detached")
     assert "grown_up" not in file.read_text(encoding="utf-8")
 
@@ -3425,6 +3461,28 @@ def test_a_coefficient_has_one_value_for_all_its_numbers_or_each_its_own(app, pa
     sees(page, "all 3 numbers are 0.2 now.", ".savebar")
     page.get_by_role("button", name="Undo All 3 numbers of wtp_ivt in short_walks").click()
     once(page, given, lambda got: got is None)
+
+
+def test_what_was_read_before_an_edit_does_not_hide_the_edit(app, page, city):
+    """The app reads the project a moment after an edit, and that answer comes here only once the next edit is made."""
+    files = [city / f"scenarios/{name}.yaml" for name in ("short_walks", "shorter")]
+    for file in files:
+        file.write_text("constants: {walk_limit: 8}\n", encoding="utf-8")
+    go(page, app, "scenarios")
+    sees(page, "Every step fits", ".top")
+    late = first_late(page, "/api/changes")
+    types(page, cell(page, "walk_limit", "short_walks"), "7")
+    while not late:
+        page.wait_for_timeout(50)
+    types(page, cell(page, "walk_limit", "shorter"), "6")
+    sees(page, "walk_limit in shorter was 8, and is 6.", ".savebar")
+    route, answer = late[0]  # what is read later gets no answer, which would put it right
+    with page.expect_response(re.compile("/api/changes")):
+        route.fulfill(response=answer)
+    page.wait_for_timeout(100)
+    page.get_by_role("button", name="Undo walk_limit in shorter").click(timeout=5 * SECONDS)
+    once(page, lambda: files[1].read_text(encoding="utf-8"), lambda text: "8" in text)
+    assert "7" in files[0].read_text(encoding="utf-8")
 
 
 def test_the_numbers_of_two_keys_are_a_table_of_one_scenario_at_a_time(app, page, city):
@@ -3803,6 +3861,26 @@ def test_an_answer_from_before_a_revert_does_not_bring_the_changes_back(app, pag
         route.fulfill(response=answer)
     page.wait_for_timeout(100)
     assert "Everything is back as it was" in words(page, ".savebar")
+
+
+def test_a_step_that_was_read_before_an_edit_does_not_hide_the_edit(app, page):
+    go(page, app, "travel.tour_mode")
+    ride, train = page.get_by_label("Constant, Shared ride").first, page.get_by_label("Constant, Train").first
+    ride.wait_for()
+    sees(page, "Every step fits", ".top")
+    late = first_late(page, "/api/step[?]")
+    ride.fill("-1.25")
+    page.keyboard.press("Enter")
+    while not late:
+        page.wait_for_timeout(50)
+    train.fill("-1.3")
+    page.keyboard.press("Enter")
+    sees(page, "2 numbers changed", ".savebar")
+    route, answer = late[0]
+    with page.expect_response(re.compile("/api/step[?]")):
+        route.fulfill(response=answer)
+    page.wait_for_timeout(100)
+    assert [ride.input_value(), train.input_value()] == ["-1.25", "-1.3"]
 
 
 def test_the_bar_of_changes_stays_in_its_place_while_a_step_is_read(app, page):

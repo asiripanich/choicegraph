@@ -23,6 +23,7 @@ $ choicegraph calibrate work_modes --accept      # make the result the project's
 | On other pages | |
 | --- | --- |
 | [Targets, and how far to trust them](calibration-targets.md) | several targets at once, targets from a survey or from any number a run gives, and how sure a result is |
+| [Calibrate to traffic counts](calibration-counts.md) | the vehicles counted on the roads as targets, with a trial |
 | [The calibration file](calibration-file.md) | every key, row patterns, methods, how it works, all limitations, time and memory |
 | [The browser app](ui-run.md#a-calibration) | the same with buttons: set it up, follow each pass, read the report and accept its numbers |
 
@@ -319,7 +320,7 @@ name puts the scenario back before it starts.
 
 ## Limitations
 
-- **Not to roads.** Road times are held as they are. There is no calibration to counts, vehicle distance or matrices yet.
+- **Not to road times, vehicle distance or matrices.** [Traffic counts](calibration-counts.md) can be a target.
 - **Not estimation.** The shifts are fitted to aggregate targets, with no standard errors. Many shifts against few target
   rows follow noise: keep shifts fewer than target rows, set limits, and read
   [how far each could be off](calibration-targets.md#does-anything-hold-this-shift). To fit coefficients to what people chose, see
@@ -348,5 +349,6 @@ too, `cores:` and [`save:`](run-output.md#what-a-run-keeps) among them. `memory:
 :hidden:
 
 calibration-targets
+calibration-counts
 calibration-file
 ```

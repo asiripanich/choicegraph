@@ -6,7 +6,8 @@ test process. It has run nothing, so no thread pool of Polars or Numba is there 
 nothing from it but the modules: its environment, its folder, its console and its work come from the test, as when it is
 spawned.
 
-What it hides is a process that needs something it does not import itself. So Windows and macOS spawn in the tests too, and
+What it hides is a process that needs something it does not import itself, and it can lose the exit code of one that dies: the
+fork server passes that on, and Python says 255 when it hears none. So Windows and macOS spawn in the tests too, and
 on Linux the tests that take the fixture `spawned` (conftest.py) do, and a command that a test starts in a new Python."""
 
 import os

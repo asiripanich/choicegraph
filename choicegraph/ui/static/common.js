@@ -113,6 +113,7 @@ export function usePhone() {
   const [is, set] = useState(phone.matches);
   useEffect(() => {
     const on = () => set(phone.matches);
+    on();  // the window may have changed since this was drawn
     phone.addEventListener("change", on);
     return () => phone.removeEventListener("change", on);
   }, []);

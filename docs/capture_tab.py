@@ -21,6 +21,7 @@ from capture_ui import Camera, type_number
 from playwright.sync_api import Browser, Page, sync_playwright
 
 BUILD = Path(__file__).parents[1] / "scripts/ui_tab/build.py"
+COUPLE = 223096  # a household of Brisbane, where both work in the city
 RELEASES = ("0.5.0", "0.4.0")  # that have the page, the newest first
 
 
@@ -92,6 +93,23 @@ def on_a_phone(browser: Browser, address: str, out: Path) -> None:
     phone.close()
 
 
+def brisbane(browser: Browser, address: str, out: Path) -> None:
+    """The other example: on the way home from work, two adults of an inner suburb, on the map."""
+    page = browser.new_page(viewport={"width": 1440, "height": 860}, device_scale_factor=2)
+    page.set_default_timeout(60_000)
+    opened(page, f"{address}?example=brisbane")
+    page.evaluate(f"location.hash = 'explain/base/{COUPLE}'")
+    clock = page.get_by_role("slider", name="Time of day")
+    clock.wait_for()
+    first, last = (int(clock.get_attribute(f"aria-value{end}") or 0) for end in ("min", "max"))
+    clock.click(position={"x": (clock.bounding_box() or {})["width"] * (17 * 60 + 22 - first) / (last - first), "y": 8})
+    page.mouse.move(2, 855)
+    page.wait_for_timeout(1500)
+    page.screenshot(path=out / "_static/in-your-browser-brisbane.png")
+    print("in-your-browser-brisbane")
+    page.close()
+
+
 def versions(browser: Browser, address: str, out: Path) -> None:
     """The menu of the versions beside the name of the app, at the top left."""
     page = browser.new_page(viewport={"width": 1440, "height": 860}, device_scale_factor=2)
@@ -122,6 +140,7 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         address = f"http://127.0.0.1:{server.server_port}/dev/in-your-browser/index.html"
         browser = p.chromium.launch(executable_path=chromium)
         versions(browser, address, out)
+        brisbane(browser, address, out)
         more_bikes(browser, address, out)
         on_a_phone(browser, address, out)
         browser.close()

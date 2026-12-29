@@ -12,6 +12,7 @@ result can be trusted. [Calibration](calibration.md) has the steps from first fi
 | All targets are met. Are the shifts right? | [Does anything hold this shift?](#does-anything-hold-this-shift) |
 | Must I write the target CSV? | [Targets from a survey](#targets-from-a-survey) |
 | My number is not a share or a mean of a choice | [Any number a run gives](#any-number-a-run-gives) |
+| I have traffic counts | [Calibrate to traffic counts](calibration-counts.md) |
 | May I move a distance or time coefficient? | [Coefficients other than constants](#coefficients-other-than-constants) |
 | The saved run is a little off its targets | [Is a gap real, or chance?](#is-a-gap-real-or-chance) |
 
@@ -504,7 +505,8 @@ its gaps before and after, as the full runs drew them. `watch:` is the same with
 
 ### A project with a demand and supply loop
 
-A model inside a [loop](models/loops.md) cannot be calibrated, and lint says so. Give `run:` a second [flow](concepts/packages.md)
+A model inside a [loop](models/loops.md) cannot be calibrated from its probabilities, and lint says so (a target of
+[traffic counts](calibration-counts.md) runs the loop whole in each pass). Give `run:` a second [flow](concepts/packages.md)
 that runs the demand once on the project's skims, and name it in the calibration:
 
 ```yaml
