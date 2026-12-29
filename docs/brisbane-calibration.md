@@ -27,7 +27,7 @@ Translink publishes how often its cards and tickets are used. No target knows of
 
 ![Boardings of buses, trains, trams and ferries on a weekday, in thousands, by tickets and in the run before and after](_static/brisbane/boardings.svg)
 
-**The total is 10% too high**: 649,000 boardings, and 592,000 by the tickets. Before the calibration it was 18% too high. And the day has the
+**The total is 6% too high**: 627,000 boardings, and 592,000 by the tickets. Before the calibration it was 18% too high. And the day has the
 wrong shape: too many board in the two peaks, and too few in the middle of the day and in the evening. The survey has the same fault. It has 25% of its riders on
 transit between 8:30 and 15:00, and the tickets have 33%. A calibration to a survey copies what the survey misses, and only another
 source can show it. Visitors to the city are one group that no household survey asks.
@@ -41,7 +41,7 @@ The census counted the cars of every home in 2021.
 - **How many cars there are is a target, from the census.** The survey of 2025 and 2026 hears from too few homes with three cars or
   more: it has 9% of them, where the census has 20%. So a calibration to the survey would take them away.
 - **Where they are is still a test.** No model was given the cars of a suburb. From suburb to suburb the run goes up and down with the census (a correlation of
-  0.82 to 0.93, for each number of cars), and 6% of a suburb's homes have another number of cars than in the census.
+  0.81 to 0.93, for each number of cars), and 6% of a suburb's homes have another number of cars than in the census.
 
 **A calibration is as good as its targets.** Where a count of everyone exists, take it before a survey of 5,000 homes.
 

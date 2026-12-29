@@ -9,13 +9,13 @@
 <path d="M16,250h330" stroke="var(--cg-edge, #c9c4d4)"/>
 <path d="M19.0,250.0V134.8q0,-3.0,3.0,-3.0h23.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-rest, #9a96a6)"/>
 <text x="33.5" y="127.8" text-anchor="middle" font-size="10.5">1.17</text>
-<path d="M50.0,250.0V132.0q0,-3.0,3.0,-3.0h23.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="64.5" y="125.0" text-anchor="middle" font-size="10.5">1.20</text>
+<path d="M50.0,250.0V131.9q0,-3.0,3.0,-3.0h23.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="64.5" y="124.9" text-anchor="middle" font-size="10.5">1.20</text>
 <text x="49.0" y="266.0" text-anchor="middle" font-size="11">to 6:00</text>
 <path d="M85.0,250.0V119.1q0,-3.0,3.0,-3.0h23.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-rest, #9a96a6)"/>
 <text x="99.5" y="112.1" text-anchor="middle" font-size="10.5">1.33</text>
-<path d="M116.0,250.0V115.6q0,-3.0,3.0,-3.0h23.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="130.5" y="108.6" text-anchor="middle" font-size="10.5">1.36</text>
+<path d="M116.0,250.0V115.7q0,-3.0,3.0,-3.0h23.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="130.5" y="108.7" text-anchor="middle" font-size="10.5">1.36</text>
 <text x="115.0" y="266.0" text-anchor="middle" font-size="11">6 to 9</text>
 <path d="M151.0,250.0V125.4q0,-3.0,3.0,-3.0h23.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-rest, #9a96a6)"/>
 <text x="165.5" y="118.4" text-anchor="middle" font-size="10.5">1.27</text>
@@ -24,8 +24,8 @@
 <text x="181.0" y="266.0" text-anchor="middle" font-size="11">9 to 15</text>
 <path d="M217.0,250.0V113.6q0,-3.0,3.0,-3.0h23.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-rest, #9a96a6)"/>
 <text x="231.5" y="106.6" text-anchor="middle" font-size="10.5">1.38</text>
-<path d="M248.0,250.0V124.9q0,-3.0,3.0,-3.0h23.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-focus, #6d28e8)"/>
-<text x="262.5" y="117.9" text-anchor="middle" font-size="10.5">1.27</text>
+<path d="M248.0,250.0V124.8q0,-3.0,3.0,-3.0h23.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="262.5" y="117.8" text-anchor="middle" font-size="10.5">1.27</text>
 <text x="247.0" y="266.0" text-anchor="middle" font-size="11">15 to 19</text>
 <path d="M283.0,250.0V134.7q0,-3.0,3.0,-3.0h23.0q3.0,0,3.0,3.0V250.0Z" fill="var(--cg-rest, #9a96a6)"/>
 <text x="297.5" y="127.7" text-anchor="middle" font-size="10.5">1.17</text>

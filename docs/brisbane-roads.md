@@ -28,8 +28,8 @@ We left it, because a number moved to fit would hide why. The [traffic counts](b
 
 ## What it takes
 
-**28 minutes and 4 GB of memory for all 3.78 million people**, on a machine with 4 cores and 16 GB. The run went round five times. 7.7% of the car trips changed
-in the second pass, 2.3% and 1.2% in the next two, and 0.9% in the last.
+**28 minutes and 4 GB of memory for all 3.78 million people**, on a machine with 4 cores and 16 GB. The run went round five times. 7.8% of the car trips changed
+in the second pass, 2.3% and 1.3% in the next two, and 0.9% in the last.
 
 ```console
 $ uv run --extra aequilibrae choicegraph run examples/brisbane/calibrated --name base
@@ -51,7 +51,7 @@ where you have better**. They are the same in every pass.
 
 | | Vehicles a day | Kilometres a day | Where it comes from |
 | --- | ---: | ---: | --- |
-| **The region's own cars** | 5,693,000 | 65.8 million | the run |
+| **The region's own cars** | 5,697,000 | 65.9 million | the run |
 | **Vans** | 547,000 | 10.1 million | How many for each job and home, and how far: a US handbook for places with no data of their own ([Quick Response Freight Manual](https://ops.fhwa.dot.gov/freight/publications/qrfm2/index.htm)). It has far more trips than Australia, so they are scaled to be 13% of all kilometres, as the ratio of vans to trucks in Sydney says |
 | **Trucks** | 201,000 | 4.3 million | the same handbook, scaled to 5.5% of all kilometres, the share in Australia's large cities |
 | **Cars from outside** | 40,000 | 1.7 million | 728,000 people live in 68 towns and suburbs up to 200 km around, from Gympie to Byron Bay and Toowoomba. They are taken to visit the region as often as its own people make trips that long |

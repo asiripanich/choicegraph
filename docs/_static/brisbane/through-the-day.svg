@@ -11,7 +11,7 @@
 <text x="34.0" y="125.4" text-anchor="end" font-size="11">10%</text>
 <path d="M40,220h664" stroke="var(--cg-edge, #c9c4d4)"/>
 <path d="M40.0,188.8L76.9,173.8L113.8,112.0L150.7,70.0L187.6,167.3L224.4,179.5L261.3,185.7L298.2,184.5L335.1,191.6L372.0,129.3L408.9,87.1L445.8,122.9L482.7,152.0L519.6,188.3L556.4,205.2L593.3,207.2L630.2,213.5L667.1,217.1L704.0,217.8" fill="none" stroke="var(--cg-rest, #9a96a6)" stroke-width="2.5" stroke-linejoin="round"/>
-<path d="M40.0,186.7L76.9,171.8L113.8,120.3L150.7,88.2L187.6,171.3L224.4,178.3L261.3,178.8L298.2,183.3L335.1,181.7L372.0,151.4L408.9,99.6L445.8,132.2L482.7,136.8L519.6,176.4L556.4,198.9L593.3,200.8L630.2,212.4L667.1,212.3L704.0,212.3" fill="none" stroke="var(--cg-focus, #6d28e8)" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M40.0,186.7L76.9,171.8L113.8,120.3L150.7,88.2L187.6,171.2L224.4,178.3L261.3,178.8L298.2,183.3L335.1,181.7L372.0,151.4L408.9,99.6L445.8,132.2L482.7,136.8L519.6,176.5L556.4,198.9L593.3,200.8L630.2,212.4L667.1,212.3L704.0,212.3" fill="none" stroke="var(--cg-focus, #6d28e8)" stroke-width="2.5" stroke-linejoin="round"/>
 <text x="76.9" y="237.0" text-anchor="middle" font-size="11">6:00</text>
 <text x="187.6" y="237.0" text-anchor="middle" font-size="11">9:00</text>
 <text x="298.2" y="237.0" text-anchor="middle" font-size="11">12:00</text>

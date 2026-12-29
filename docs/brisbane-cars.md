@@ -9,8 +9,8 @@ and never has more cars out than the home owns.
 
 ![The day of a home of the run with one car and two drivers: who is out at each hour, by what, and where the car is](_static/brisbane/one-car.svg)
 
-*Another home of the run, in Paddington, with names that we made up.* At 5:00 Ben drives to the station and leaves the car there. Ann would like it at 6:00, but
-the home gains more when Ben has it, so she takes the bus or the train. At 15:00 he is back with the car, and she drives to friends.
+*Another home of the run, in Holland Park West, with names that we made up.* At 6:00 Ben drives to the station and leaves the car there. Ann would like it at 9:00, but
+the home gains more when Ben has it, so she takes the bus or the train. At 17:00 he is back with the car, and she drives somebody to Toowong.
 
 How the home shares them is on [Cars of a household](extensions/activitysim/household-cars.md): when two people want the same car, it goes
 where the home gains the most by it, and the other chooses again without it.
@@ -58,11 +58,11 @@ them, and on 89% in the survey. No model was fitted to any of these numbers.
 
 | In the run of [the calibrated models](brisbane-calibration.md) | |
 | --- | ---: |
-| Homes with a car where a tour finds none | 4.4% |
-| These tours go as somebody's passenger | 43% |
-| by transit | 30% |
-| on foot or by bike | 23% |
-| by taxi or school bus | 4% |
+| Homes with a car where a tour finds none | 4.5% |
+| These tours go as somebody's passenger | 50% |
+| by transit | 26% |
+| on foot or by bike | 21% |
+| by taxi or school bus | 3% |
 | **Homes with a car that have more out than they own** | **none** |
 
 A driver brings 0.39 passengers on average, and between 0.40 and 0.43 in the survey.
