@@ -92,8 +92,8 @@ What to keep in mind:
 
 ![Who drives the children: the share driven by a parent on the way, by a parent only for it, and by nobody of the home, to school and home, in the survey and in the run](_static/brisbane/rides.svg)
 
-**Yes, to within 5 points.** These households were kept aside: no number was moved to fit them. And when a child rides to school or home, someone of the home
-is on the road in that half hour for 93 of 100 rides. In the survey it is 96.
+**Yes, to about 5 points.** These households were kept aside: no number was moved to fit them. And when a child rides to school or home, someone of the home
+is on the road in that half hour for 92 of 100 rides. In the survey it is 96.
 
 ## Two models and the school runs of ActivitySim
 
