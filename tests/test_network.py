@@ -64,12 +64,25 @@ ZONES = Places(ids=[1, 2], x=[-50.0, 50.0], y=[-50.0, 50.0], globe="the file doe
         ({"stop": [1], "x": [1.0], "y": [1.0]}, "no column 'node' with the number"),
         ({"node": [1], "x": [1.0]}, "does not say where the nodes are"),
         ({"node": [1], "lon": [1.0], "lat": [1.0]}, "not found there: the file does not say it"),
-        ({"node": [1, 2, 3], "x": [900.0, 901.0, 1.0], "y": [1.0, 1.0, 1.0]}, "are not where the zones are"),
+        ({"node": [1, 2, 3], "x": [900.0, 901.0, 902.0], "y": [1.0, 1.0, 1.0]}, "are not where the zones are"),
     ],
 )
 def test_a_file_of_nodes_that_does_not_fit_says_why(tmp_path, columns, says):
     with pytest.raises(DataError, match=says):
         nodes(tmp_path, ZONES, **columns)
+
+
+def test_the_roads_of_a_region_are_on_the_map_of_a_few_zones_of_it(tmp_path):
+    """examples/mtc/loop: 25 zones of downtown San Francisco, some 3 km across, and the nodes of the whole Bay Area."""
+    centre = Globe(-122.40, 37.79, 88_000.0, 111_000.0)
+    side = [-1500.0, -750.0, 0.0, 750.0, 1500.0]
+    zones = Places(ids=[*range(25)], x=side * 5, y=[y for y in side for _ in side], globe=centre)
+    east, north = (a.ravel() for a in np.meshgrid(np.linspace(-0.5, 0.5, 141), np.linspace(-0.5, 0.5, 141)))
+    lon, lat = -122.40 + east, 37.79 + north
+    got = nodes(tmp_path, zones, node=[*range(len(lon))], lon=lon.tolist(), lat=lat.tolist())
+    assert got.places is zones and len(got.ids) == 141**2
+    with pytest.raises(DataError, match="are not where the zones are"):  # as many, and none of them near
+        nodes(tmp_path, zones, node=[*range(len(lon))], lon=(lon + 3).tolist(), lat=lat.tolist())
 
 
 # --------------------------------------------------------------------------- the numbers

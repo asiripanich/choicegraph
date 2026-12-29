@@ -5,6 +5,8 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **Roads and transit has its map also where the network is much larger than the model.** `examples/mtc/loop` has 25 zones of downtown San Francisco and the roads of the whole Bay Area, and the browser app said that the nodes
+  "are not where the zones are", as most of them are far from any zone. It now asks whether the zones have nodes near them, so a file in other coordinates is still refused.
 - **The four MTC examples are in one folder, `examples/mtc`.** `mtc_small` is now `examples/mtc/loop`, `mtc_region` is `examples/mtc/loop-region`, `mtc_estimation` is `examples/mtc/estimate`
   and `mtc_segments` is `examples/mtc/shares`. The new [`examples/README.md`](https://github.com/asiripanich/choicegraph/tree/main/examples#readme) says which example to open for what. A run of the small loop is now of a project named
   `loop`, and of the fractional one `shares`. No choice changes.
