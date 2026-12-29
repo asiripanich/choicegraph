@@ -112,7 +112,10 @@ GROUPS = {
         (("capture_city.py", "OUT"),),
         "ui-estimate ui-estimate-held ui-estimate-new ui-estimate-result ui-segment-change ui-summary ui-summary-new",
     ),
-    "tab": Group((("capture_tab.py", str(SMALL), "OUT"),), "_static/in-your-browser _static/in-your-browser-phone"),
+    "tab": Group(
+        (("capture_tab.py", str(SMALL), "OUT"),),
+        "_static/in-your-browser _static/in-your-browser-phone _static/in-your-browser-versions",
+    ),
     "compare": Group(
         (("capture_compare.py", "DATA", "OUT", "WORK/compare/my_region"),),
         """ui-compare ui-compare-filter ui-compare-panels ui-compare-runs ui-compare-study ui-compare-uncertain ui-results ui-results-how""",

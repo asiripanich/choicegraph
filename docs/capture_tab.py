@@ -7,6 +7,7 @@ is made as the docs make it (scripts/ui_tab/build.py), and Python comes from its
 about 3 minutes.
 """
 
+import json
 import re
 import subprocess
 import sys
@@ -20,6 +21,7 @@ from capture_ui import Camera, type_number
 from playwright.sync_api import Browser, Page, sync_playwright
 
 BUILD = Path(__file__).parents[1] / "scripts/ui_tab/build.py"
+RELEASES = ("0.5.0", "0.4.0")  # that have the page, the newest first
 
 
 class Quiet(SimpleHTTPRequestHandler):
@@ -90,16 +92,35 @@ def on_a_phone(browser: Browser, address: str, out: Path) -> None:
     phone.close()
 
 
+def versions(browser: Browser, address: str, out: Path) -> None:
+    """The menu of the versions beside the name of the app, at the top left."""
+    page = browser.new_page(viewport={"width": 1440, "height": 860}, device_scale_factor=2)
+    page.set_default_timeout(60_000)
+    opened(page, address)
+    page.locator(".ver button").click()
+    page.get_by_role("region", name="Versions").get_by_text("latest release").wait_for()
+    page.wait_for_timeout(500)
+    page.screenshot(
+        path=out / "_static/in-your-browser-versions.png", clip={"x": 0, "y": 0, "width": 420, "height": 255}
+    )
+    print("in-your-browser-versions")
+    page.close()
+
+
 def main(data: Path, out: Path, chromium: str | None = None) -> None:
     with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:
-        site = Path(tmp)
+        docs = Path(tmp)
+        site = docs / "dev/in-your-browser"  # as it stands on the docs site, beside the same page of the releases
+        listed = [{"name": name, "label": name, "app": True} for name in ("dev", *RELEASES)]
+        (docs / "versions.json").write_text(json.dumps(listed), encoding="utf-8")
         subprocess.run(
             [sys.executable, str(BUILD), str(site), "--inputs", str(data)], check=True, stdout=subprocess.DEVNULL
         )
-        server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=str(site)))
+        server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=str(docs)))
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        address = f"http://127.0.0.1:{server.server_port}/index.html"
+        address = f"http://127.0.0.1:{server.server_port}/dev/in-your-browser/index.html"
         browser = p.chromium.launch(executable_path=chromium)
+        versions(browser, address, out)
         more_bikes(browser, address, out)
         on_a_phone(browser, address, out)
         browser.close()
