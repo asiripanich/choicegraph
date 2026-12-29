@@ -9,7 +9,7 @@
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Changelog - choicegraph 0.4.0</title>
+        <title>Changelog - choicegraph 0.5.0</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">choicegraph 0.4.0</div></a>
+      <a href="../index.html"><div class="brand">choicegraph 0.5.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.4.0</p>
+</a><p class="cg-version">Version 0.5.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -428,51 +428,42 @@
 <h1>Changelog<a class="headerlink" href="#changelog" title="Link to this heading">¶</a></h1>
 <p>All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.</p>
-<section id="unreleased">
-<h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
+<section id="id1">
+<span id="050-2026-12-29"></span><h2>0.5.0 (2026-12-29)<a class="headerlink" href="#id1" title="Link to this heading">¶</a></h2>
+<section id="results-that-change">
+<h3>Results that change<a class="headerlink" href="#results-that-change" title="Link to this heading">¶</a></h3>
+<p>No starter chooses otherwise than with 0.4.0. These do:</p>
 <ul class="simple">
-<li><p><strong>In the Brisbane example a home shares its cars, and every car comes home.</strong> A passenger has a tour mode of their own, <code class="docutils literal notranslate"><span class="pre">RIDE</span></code>, from what the survey says of who drove. A tour by park and ride leaves
-its car at one station and comes home by it (<code class="docutils literal notranslate"><span class="pre">STATION</span></code> in the travel times). The roads get one car for each trip that somebody drives, to a station too, in place of the people divided by 2 or 3.33.
-Adults without a licence go out less than others. Of 1,000 people, those with a job make 2.7 tours to class a day, and 1.0 to 1.5 in the survey. They made many more, as class was available only to people
-whose school the survey knows, and it knows only those who went.
-The example is estimated and calibrated again, and <code class="docutils literal notranslate"><span class="pre">check.py</span></code> compares who takes the car where a home has too few (<a class="reference internal" href="../brisbane-cars.html"><span class="std std-doc">Whose car is it?</span></a>).</p></li>
-<li><p><strong>A household shares its cars, so that none is in two places at once.</strong> <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">{cars:</span> <span class="pre">{modes:</span> <span class="pre">[...]}}</span></code> on the tour mode choice of the ActivitySim extension says which modes take a car. Every
-tour first chooses as if one were there. Where a home has too few, the cars go to the tours that together gain the most by them, error terms included, and the others choose again without one.
-<code class="docutils literal notranslate"><span class="pre">tours.car_available</span></code> and <code class="docutils literal notranslate"><span class="pre">tours.car</span></code> say who had which. It needs <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code>. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span></code> works out whether a car was left for a tour, so the survey need not say it
-(<a class="reference internal" href="../extensions/activitysim/household-cars.html"><span class="std std-doc">Cars of a household</span></a>).</p></li>
-<li><p><strong>A calibration of tour modes goes by the cars that the tours got.</strong> Where a home shares its cars, or a park-and-ride lot fills up, the tours that find none choose again. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span></code> counted
-what they would choose with a car for everyone, so the run it saved ended off its targets: 64% of Brisbane's tours to work by people driving alone, where the target is 67%. Now it calibrates the values that the
-run ends with, as it does with shadow prices found by simulation. The kind of a step says who chooses again, with <code class="docutils literal notranslate"><span class="pre">Kind.chooses_again</span></code>
-(<a class="reference internal" href="../calibration-file.html#all-limitations"><span class="std std-ref">All limitations</span></a>).</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> names each model that reads the logsum of a later one, where that one reads a column that only its own step fills.</strong> The run stopped at them one by one, as the column is blank until
-then.</p></li>
-<li><p><strong>The day of a household in the browser app draws a car once when one person hands it to another within the hour.</strong> The minutes of a trip are the page's own, and they could put the car in two places.</p></li>
-<li><p><strong>The browser app offers every setting inside <code class="docutils literal notranslate"><span class="pre">pnr:</span></code></strong> of a tour mode choice step, each with what holds without it. It showed only those that the step already gave.</p></li>
-<li><p><strong>A package can take <code class="docutils literal notranslate"><span class="pre">atwork_subtour_mode_choice</span></code> without <code class="docutils literal notranslate"><span class="pre">tour_mode_choice</span></code></strong>, whose spec it shares, when that file has <code class="docutils literal notranslate"><span class="pre">with:</span></code> too. It did not load, as nothing read those settings.</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">Kind.fills</span></code> of an extension's kind</strong> names the columns that its <code class="docutils literal notranslate"><span class="pre">on_survey</span></code> works out from what everybody took, and <code class="docutils literal notranslate"><span class="pre">on_survey</span></code> is given the columns that hold it, as a third argument
-(<a class="reference internal" href="../develop/extensions.html#a-kind-kinds"><span class="std std-ref">A kind</span></a>).</p></li>
-<li><p><strong>Ask from an AI chat, with <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">mcp</span></code>.</strong> The Claude desktop app, Claude Code or another program that speaks the Model Context Protocol can read a project on the same
-computer, write a scenario, with a constant, skims or coefficients changed, run it and read the results beside the project's own run. A program that supports MCP Apps shows them as a chart in
-the chat, and &quot;open it in the app&quot; opens the browser app on that run. The chat never changes the project itself, and its answers hold totals only: no household, no person, no zone. It needs <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;choicegraph[mcp]&quot;</span></code>.
-With <code class="docutils literal notranslate"><span class="pre">--name</span> <span class="pre">brisbane</span></code> one chat can use several projects, and every answer and chart says whose it is
-(<a class="reference internal" href="../ai-chat.html"><span class="std std-doc">Ask from an AI chat</span></a>).</p></li>
-<li><p><strong>An example of a home that plans its day together</strong>, <code class="docutils literal notranslate"><span class="pre">examples/brisbane/tasha</span></code>: the people of the Brisbane example, modelled the way of TASHA, the model of Toronto. They choose what to do, the
-activities are put into the day one after another, the cars go to the tours for which the utility of the whole home is largest, and who has none may get a lift from someone who really
-drives (<a class="reference internal" href="../brisbane-tasha.html"><span class="std std-doc">Brisbane, the TASHA way</span></a>).</p></li>
-<li><p><strong>A calibration moves the coefficients of a model that only the code of another step runs</strong> (<code class="docutils literal notranslate"><span class="pre">step.other_step</span></code>). It said that the run has no such model
-(<a class="reference internal" href="../calibration-file.html#all-limitations"><span class="std std-ref">All limitations</span></a>).</p></li>
-<li><p><strong>How much each change of a scenario did.</strong> When a scenario changes several things at once, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">NAME</span> <span class="pre">--parts</span></code> and <strong>What did what</strong> on the Results tab of the browser app
-make the few runs that tell the changes apart, and give each its share of the result with the range that chance leaves it. <code class="docutils literal notranslate"><span class="pre">parts:</span></code> in the scenario's file names the changes and
-puts some together (<a class="reference internal" href="../what-did-what.html"><span class="std std-doc">What did what?</span></a>).</p></li>
-<li><p><strong>Who gains from a scenario, in dollars and minutes a day.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">NAME</span> <span class="pre">--benefits</span></code> says what a scenario is worth to the households, for everyone and by income,
-or by any other column of the households and people with <code class="docutils literal notranslate"><span class="pre">--by</span></code>. The Results tab of the browser app has it as <strong>Who gains</strong>, by group and on a map, where a model has <code class="docutils literal notranslate"><span class="pre">benefits:</span></code>. It is the change of the
-logsum of the trip mode choice by the rule of a half, needs <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code>, and says what it leaves out (<a class="reference internal" href="../who-gains.html"><span class="std std-doc">Who gains, and how much</span></a>).</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">benefits:</span></code> in a spec says how much utility a dollar and a minute are</strong>, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> checks it by raising the skims that <code class="docutils literal notranslate"><span class="pre">check:</span></code> names. The trip mode choices of
-the MTC and SANDAG starters have it, and that of <code class="docutils literal notranslate"><span class="pre">examples/brisbane</span></code> in minutes (<a class="reference internal" href="../who-gains.html#id1"><span class="std std-ref">Say what a dollar is worth</span></a>).</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">keep_shadow_prices=true</span></code> gives a scenario the shadow prices of its base run</strong>, as they are, so that nobody changes where they work for the prices alone
-(<a class="reference internal" href="../who-gains.html#keep-the-shadow-prices"><span class="std std-ref">Keep the shadow prices</span></a>).</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">cg.model(name,</span> <span class="pre">under=other_run)</span></code></strong> computes a model's utilities for one saved run's people with the skims, constants and coefficients of another
-(<a class="reference internal" href="../models/call.html#the-same-people-under-another-run"><span class="std std-ref">The same people under another run</span></a>).</p></li>
+<li><p><strong>A scenario with a <code class="docutils literal notranslate"><span class="pre">skims:</span> <span class="pre">times:</span></code> of its own</strong>, in a project that has one too: the project's own scaling holds for the skims that the scenario does not name.
+Run the scenario again.</p></li>
+<li><p><strong>A calibration of a tour mode choice whose park and ride lots fill up</strong>: it goes by what the run ends with, so it moves the coefficients to other values.</p></li>
+<li><p><strong>The Brisbane example</strong>, which has its own traffic and shares its cars, and is estimated and calibrated again.</p></li>
+<li><p><strong>The rows of a large run's tables</strong> can come in another order, as the run divides its households into blocks by itself. What each row says is the same.</p></li>
+<li><p><strong>The final tours of an ActivitySim project</strong> have two more columns, <code class="docutils literal notranslate"><span class="pre">car_available</span></code> and <code class="docutils literal notranslate"><span class="pre">car</span></code>, which are blank without <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">{cars:</span> <span class="pre">...}</span></code>.</p></li>
+<li><p><strong>The SANDAG starter</strong> writes more columns in its final tables, and more summaries. It chooses the same.</p></li>
+</ul>
+</section>
+<section id="a-range-on-every-forecast">
+<h3>A range on every forecast<a class="headerlink" href="#a-range-on-every-forecast" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code> gives every change its range from one run of each side.</strong> Other random numbers, and other households like these, would leave the change in it
+95 times in 100. <code class="docutils literal notranslate"><span class="pre">?</span></code> marks a change that may be chance, and <code class="docutils literal notranslate"><span class="pre">*</span></code> a number that the households alone can't tell, such as traffic: run both sides with <code class="docutils literal notranslate"><span class="pre">--seeds</span> <span class="pre">4</span></code> for its
+range. The range is in the Results tab of the browser app and in the CSVs too, as <code class="docutils literal notranslate"><span class="pre">&lt;value&gt;_low</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;value&gt;_high</span></code>, and <code class="docutils literal notranslate"><span class="pre">compare.json</span></code> says under <code class="docutils literal notranslate"><span class="pre">ranges</span></code> what it is worked out from. On 5,000 households
+93 to 95 of 100 changes lay in it, also with a road loop and with shadow prices (<a class="reference internal" href="../how-sure.html"><span class="std std-doc">How sure is a forecast?</span></a>).</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span></code> writes <code class="docutils literal notranslate"><span class="pre">covariance.csv</span></code></strong>: how far each coefficient may be from its estimate, and which of them go together. <code class="docutils literal notranslate"><span class="pre">--accept</span></code> keeps it in the project, in
+<code class="docutils literal notranslate"><span class="pre">estimations/NAME/</span></code>.</p></li>
+<li><p><strong>A study can draw the coefficients that an estimation fitted</strong>, all together and by the errors of the fit: <code class="docutils literal notranslate"><span class="pre">vary:</span> <span class="pre">{estimations:</span> <span class="pre">[modes,</span> <span class="pre">destinations]}</span></code>
+(<a class="reference internal" href="../studies.html#coefficients-that-you-estimated"><span class="std std-ref">more</span></a>). Its results have them as one input, <em>estimated coefficients</em>.</p></li>
+<li><p><strong>A study, or several scenarios or seeds, that was stopped could leave a run behind</strong>: one that was just starting, on Windows or when <code class="docutils literal notranslate"><span class="pre">kill</span></code> reached the command alone, or
+those that took more than 3 s to stop in the browser app. The command that carried on then met that run in its folder, and said that one of its runs had failed.</p></li>
+</ul>
+</section>
+<section id="scenarios-and-future-years">
+<h3>Scenarios and future years<a class="headerlink" href="#scenarios-and-future-years" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>The browser app has a Scenarios tab</strong>: every scenario side by side in one sheet, a row for each constant, coefficient, skim, table or option that one of them changes. A cell is
+typed in, and emptied to have the project's value again. Scenarios are made, copied, renamed and deleted there, and comments in their files stay. A scenario that a run
+would not read says why (<a class="reference internal" href="../ui-scenarios.html"><span class="std std-doc">Scenarios side by side</span></a>).</p></li>
 <li><p><strong>A scenario can start from another one</strong>, with <code class="docutils literal notranslate"><span class="pre">extends:</span> <span class="pre">2050</span></code> in its file, and holds only what it changes. So a future year with its own people, land use and roads is one scenario, and each policy of
 that year is another. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">config</span></code> names the file of every value. A run starts from the road times and shadow prices of the run of the scenario that its own starts from, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code> puts it beside
 that run, and several at once go in that order (<a class="reference internal" href="../future-years.html"><span class="std std-doc">Future years</span></a>).</p></li>
@@ -485,130 +476,55 @@ and a run that was told to start from another one (<code class="docutils literal
 <li><p><strong>A comparison says when a scenario has other households</strong>, such as a future year, and how many: &quot;2050 has other households than base, 65,000 instead of 50,000&quot;. Totals hold that difference; shares, and numbers per household or person, do not.
 <code class="docutils literal notranslate"><span class="pre">run.json</span></code> says how many <code class="docutils literal notranslate"><span class="pre">households</span></code> a run had.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span></code> say when <code class="docutils literal notranslate"><span class="pre">sample:</span></code> is a number and the scenario has households of its own</strong>: 5,000 is another share of them than of the project's, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code> refuses such a pair. A percent, such as 10%, is the same share of both.</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">STUDY</span></code> prints the columns of several scenarios a few at a time</strong>, so that a table fits the screen, and leaves out the tables in which nothing changed.</p></li>
 <li><p><strong>A scenario can be made the project</strong>: <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">promote</span> <span class="pre">2050</span> <span class="pre">--keep-as</span> <span class="pre">today</span></code>, or <strong>Make it the project…</strong> in the menu of a scenario in the browser app, with one Undo. What the project was is the scenario <code class="docutils literal notranslate"><span class="pre">today</span></code> then, and every
 scenario keeps its numbers: what each reads is compared before and after, and nothing is written when a number would be another one. The saved runs go along under their new names, so none has
 to run again, and a study runs <code class="docutils literal notranslate"><span class="pre">today</span></code> in place of 2050. The scenarios that started from the project start from <code class="docutils literal notranslate"><span class="pre">today</span></code>, or go on from the project with <code class="docutils literal notranslate"><span class="pre">--others</span> <span class="pre">follow</span></code> (<a class="reference internal" href="../new-base.html"><span class="std std-doc">Make a scenario the project</span></a>).</p></li>
 <li><p><strong>A scenario can be saved as a project of its own</strong>: <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span> <span class="pre">../bay_2050</span> <span class="pre">--from</span> <span class="pre">.</span> <span class="pre">--scenario</span> <span class="pre">2050</span></code>, or <strong>Save as a project of its own…</strong> in the same menu. The new folder has the project as 2050 is, with the scenarios that
 start from it. It reads the input files where they are, or gets a copy of those that it reads with <code class="docutils literal notranslate"><span class="pre">--with-inputs</span></code>. In a browser tab it is downloaded as a zip.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">description:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code></strong> says what the project is, over its column in the Scenarios tab. A description may be a whole number, such as <code class="docutils literal notranslate"><span class="pre">2050</span></code>, there and in a scenario.</p></li>
-<li><p><strong>A saved run is no longer called stale when its coefficients CSV has the same numbers in another order of rows</strong>, or written another way. A run saved before this is called stale once.</p></li>
-<li><p><strong>What is typed in a cell of the Scenarios tab is no longer cut short while a new scenario is being made.</strong> The page moved the keyboard to the new scenario once it was there, so of 12.75 it could
-save 1. The page now leaves the keyboard alone, on every tab, when somebody is in a box.</p></li>
 <li><p><strong>A scenario's <code class="docutils literal notranslate"><span class="pre">skims:</span> <span class="pre">{times:</span> <span class="pre">...}</span></code> goes over the project's own one skim at a time.</strong> It took the place of all of it, so a scenario with faster transit lost what the project scales. A scenario that names its own skims still leaves the project's
 <code class="docutils literal notranslate"><span class="pre">times:</span></code> out.</p></li>
-<li><p><strong>Models of a project with two zone levels run in compiled code.</strong> Those that read skims, such as mode choice and the zones of trips, were computed with NumPy. With 10,000 of PSRC's households the zones of
-trips take 4 s in place of 69, and every choice is the same. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compile</span></code> makes the code for them ahead (<a class="reference internal" href="../develop/skims.html#two-zone-levels"><span class="std std-ref">Two zone levels</span></a>).</p></li>
-<li><p><strong>Accessibility with two zone levels takes a tenth of the time.</strong> What is between large zones is worked out once for each pair of them, not of small zones, with the same numbers. SEMCOG's, with 28,637 small zones, took
-16 minutes and takes 1 (<a class="reference internal" href="../develop/skims.html#two-zone-levels"><span class="std std-ref">Two zone levels</span></a>).</p></li>
-<li><p><strong>Skims larger than the memory wait less for the disk.</strong> Before a compiled model computes a chunk of choosers, choicegraph asks for the parts of the skims that the chunk reads, so that the disk brings them in
-together, and no longer reads whole matrices that cannot stay in memory. On the whole of SANDAG, whose skims are 50 GB, a machine of 17 GB with four blocks at once computes a chunk of the scheduling of work tours in about 5 s in place of 50. The results are the same. Not on Windows
-(<a class="reference internal" href="../develop/skims.html#skims-larger-than-the-memory"><span class="std std-ref">Skims larger than the memory</span></a>).</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">activitysim.disaggregate_accessibility</span></code> divides its work among the processes of a run.</strong> Each of them worked out every origin zone, so four processes took four times the memory, and the whole of SANDAG stopped in this step
-with the default settings. Each takes a share of the origins now, and the nearest origin zone is looked up only for homes in a zone that is none. The results are the same.</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">status</span></code> no longer calls a run stale when a setting says the same in other words</strong>: the patterns of <code class="docutils literal notranslate"><span class="pre">times:</span></code> or the keys of <code class="docutils literal notranslate"><span class="pre">rename:</span></code> in another order, or a skim times 1. A run
-saved before this is called stale once.</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> reads the file of every scenario</strong>, also without <code class="docutils literal notranslate"><span class="pre">--scenario</span></code>, and reports one that can't be read or that starts from a scenario that is not there.</p></li>
 <li><p><strong>A study runs a scenario whose name is a number</strong>, such as <code class="docutils literal notranslate"><span class="pre">scenarios:</span> <span class="pre">[2050]</span></code>. It refused the number.</p></li>
+<li><p><strong>A study is made, run and read in the browser app.</strong> It is a column of the Scenarios tab whose cells are ranges, such as <code class="docutils literal notranslate"><span class="pre">-20%</span> <span class="pre">to</span> <span class="pre">+50%</span></code>, <code class="docutils literal notranslate"><span class="pre">15</span> <span class="pre">to</span> <span class="pre">25,</span> <span class="pre">likely</span> <span class="pre">18</span></code> or <code class="docutils literal notranslate"><span class="pre">sd</span> <span class="pre">10%</span></code>, with
+the number of runs and the scenarios that it runs too. The Run tab starts it, says how many runs are done and about how long the others take, stops it, and carries on from the
+runs that are there (<a class="reference internal" href="../ui-studies.html"><span class="std std-doc">Studies in the app</span></a>).</p></li>
+</ul>
+</section>
+<section id="who-gains-what-did-what-and-which-value-meets-a-goal">
+<h3>Who gains, what did what, and which value meets a goal<a class="headerlink" href="#who-gains-what-did-what-and-which-value-meets-a-goal" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>Who gains from a scenario, in dollars and minutes a day.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">NAME</span> <span class="pre">--benefits</span></code> says what a scenario is worth to the households, for everyone and by income,
+or by any other column of the households and people with <code class="docutils literal notranslate"><span class="pre">--by</span></code>. The Results tab of the browser app has it as <strong>Who gains</strong>, by group and on a map, where a model has <code class="docutils literal notranslate"><span class="pre">benefits:</span></code>. It is the change of the
+logsum of the trip mode choice by the rule of a half, needs <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code>, and says what it leaves out (<a class="reference internal" href="../who-gains.html"><span class="std std-doc">Who gains, and how much</span></a>).</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">benefits:</span></code> in a spec says how much utility a dollar and a minute are</strong>, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> checks it by raising the skims that <code class="docutils literal notranslate"><span class="pre">check:</span></code> names. The trip mode choices of
+the MTC and SANDAG starters have it, and that of <code class="docutils literal notranslate"><span class="pre">examples/brisbane</span></code> in minutes (<a class="reference internal" href="../who-gains.html#id1"><span class="std std-ref">Say what a dollar is worth</span></a>).</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">keep_shadow_prices=true</span></code> gives a scenario the shadow prices of its base run</strong>, as they are, so that nobody changes where they work for the prices alone
+(<a class="reference internal" href="../who-gains.html#keep-the-shadow-prices"><span class="std std-ref">Keep the shadow prices</span></a>).</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">cg.model(name,</span> <span class="pre">under=other_run)</span></code></strong> computes a model's utilities for one saved run's people with the skims, constants and coefficients of another
+(<a class="reference internal" href="../models/call.html#the-same-people-under-another-run"><span class="std std-ref">The same people under another run</span></a>).</p></li>
+<li><p><strong>How much each change of a scenario did.</strong> When a scenario changes several things at once, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">NAME</span> <span class="pre">--parts</span></code> and <strong>What did what</strong> on the Results tab of the browser app
+make the few runs that tell the changes apart, and give each its share of the result with the range that chance leaves it. <code class="docutils literal notranslate"><span class="pre">parts:</span></code> in the scenario's file names the changes and
+puts some together (<a class="reference internal" href="../what-did-what.html"><span class="std std-doc">What did what?</span></a>).</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">find</span></code> finds the value of one number at which a result is what you want</strong>: <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">find</span> <span class="pre">costPerMile</span> <span class="pre">--between</span> <span class="pre">18</span> <span class="pre">73</span> <span class="pre">--until</span> <span class="pre">'trip_mode_choice[AUTO]'</span> <span class="pre">--is</span> <span class="pre">-5%</span></code>.
 Three values run at the same time, then one after another, each nearer. The answer has the range that chance leaves it, and <code class="docutils literal notranslate"><span class="pre">--keep</span></code> writes it as a scenario. Every run is
 kept, so a search that was stopped goes on, and another goal uses them again. <strong>Find a value</strong>, on the Scenarios tab of the browser app, does the same with a form and a curve that
 grows with each run (<a class="reference internal" href="../find-a-value.html"><span class="std std-doc">Find a value</span></a>).</p></li>
-<li><p><strong>A run no longer writes <code class="docutils literal notranslate"><span class="pre">graph.html</span></code> into its folder.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">graph</span> <span class="pre">PROJECT</span> <span class="pre">-o</span> <span class="pre">page.html</span></code> makes the same page, and the Run tab of
-<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> has the drawing (<a class="reference internal" href="../cli.html#the-interactive-page"><span class="std std-ref">The interactive page</span></a>).</p></li>
-<li><p><strong>A model's <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> can count and add up related rows</strong>, such as <code class="docutils literal notranslate"><span class="pre">n_adults:</span> <span class="pre">count(members,</span> <span class="pre">age</span> <span class="pre">&gt;=</span> <span class="pre">18)</span></code> for a household. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> passed such a formula, and the run
-then stopped with <code class="docutils literal notranslate"><span class="pre">unable</span> <span class="pre">to</span> <span class="pre">find</span> <span class="pre">column</span> <span class="pre">&quot;count(members,</span> <span class="pre">age</span> <span class="pre">&gt;=</span> <span class="pre">18)&quot;</span></code>. It gives what the same formula gives in <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>, and lint checks the rows and columns it names
-(<a class="reference internal" href="../models/prepare.html#the-prepare-block"><span class="std std-ref">Preparing data for a model</span></a>).</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> refuses a count of other rows in a summary's <code class="docutils literal notranslate"><span class="pre">where:</span></code> or <code class="docutils literal notranslate"><span class="pre">value:</span></code></strong>, which stopped a run at its end. It says to make it a derived column of the table.</p></li>
-<li><p><strong>The formulas, options and nests of a model can be changed in the browser app</strong>, not only its terms and numbers. Availability rules, attributes, prepared columns and who
-makes the choice open in the editor that terms have. An option can be added like another one, with its coefficients, rules and nest, or taken out. Options and nests are dragged
-from nest to nest, and a new nest starts at a scale that changes no choice (<a class="reference internal" href="../ui-model.html"><span class="std std-doc">Build a model in the app</span></a>).</p></li>
-<li><p><strong>A formula is written in the browser app where it stands, with a list of what fits.</strong> Each name in it is a pill in plain words, with a colour for whose data it is. <code class="docutils literal notranslate"><span class="pre">p.</span></code> lists the
-numbers of the model with their values, <code class="docutils literal notranslate"><span class="pre">hh.</span></code> what is known of the household, and a word every name that has it. A new term gets a number of its own at 0, and a misspelt name is
-underlined, with what it may be. Rules, attributes and prepared columns are written the same way. A project gives its own short words in <code class="docutils literal notranslate"><span class="pre">words.yaml</span></code>, under <code class="docutils literal notranslate"><span class="pre">pills:</span></code> and <code class="docutils literal notranslate"><span class="pre">whose:</span></code>
-(<a class="reference internal" href="../ui-model.html#write-a-formula"><span class="std std-ref">Write a formula</span></a>).</p></li>
-<li><p><strong>Many numbers of a model change at once in the browser app.</strong> They are chosen by dragging, with Shift, or by a row's number or a column's name, and then multiplied, added to, set
-or filled, in the bar under the table or by typing <code class="docutils literal notranslate"><span class="pre">×0.9</span></code>. What is copied goes to a spreadsheet, and comes back to the rows and columns of its names. Ctrl+Z takes back the
-last edit of a page as a whole. A phone has number keys with a minus
-(<a class="reference internal" href="../ui-model.html#change-many-numbers-at-once"><span class="std std-ref">Change many numbers at once</span></a>).</p></li>
-<li><p><strong>A term is moved, copied and switched off in the browser app.</strong> It is dragged by its name, or moved with Alt and the arrow keys. A copy gets coefficients of its own, which start
-with the numbers of the first. A term that is switched off stays in the spec as a comment, and its coefficients in the CSV, until it is switched on again or deleted. One that was
-commented out by hand shows the same way (<a class="reference internal" href="../ui-model.html#move-copy-and-switch-off-terms"><span class="std std-ref">Move, copy and switch off terms</span></a>).</p></li>
-<li><p><strong>A name under a spec's <code class="docutils literal notranslate"><span class="pre">labels:</span></code> that no term reads is a note of <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code>.</strong> It stopped the model from loading, also when the term that read it was only taken out
-(<a class="reference internal" href="../models/spec.html#labels"><span class="std std-ref">Labels</span></a>).</p></li>
-<li><p><strong>What is typed in a number of a model stays whole when its row moves meanwhile</strong>, as when a term above it is deleted: of 12.75 the app could save 1. It is also saved, in every
-browser, when one goes back a page before pressing Enter.</p></li>
-<li><p><strong>A new name for a term whose formula takes several lines was not saved</strong> in the browser app.</p></li>
-<li><p><strong>The order of the run is arranged in the browser app.</strong> Its stages are one list, moved by arrows or dragged, and a loop is a box around those it repeats: a stage goes in
-or out over its edge. Loops and flows are added and taken out there too. All of it is written to <code class="docutils literal notranslate"><span class="pre">run:</span></code> in project.yaml, each comment staying with its line
-(<a class="reference internal" href="../ui-model.html#the-order-of-the-run"><span class="std std-ref">The order of the run</span></a>).</p></li>
-<li><p><strong>ActivitySim's models of six regions as an example</strong>, <code class="docutils literal notranslate"><span class="pre">examples/activitysim</span></code>: MTC, MTC extended, ARC, MWCOG, PSRC, SEMCOG and SANDAG. One command downloads a model and its
-data from the source and makes a project that runs with no edit (<a class="reference internal" href="../activitysim-models.html"><span class="std std-doc">ActivitySim's models</span></a>, with a page and a scenario to try for each).
-With <code class="docutils literal notranslate"><span class="pre">--larger</span></code>, <code class="docutils literal notranslate"><span class="pre">build.py</span></code> takes the data that ActivitySim publishes for more of the region, for all but SANDAG, and the docs give the time and memory of
-<a class="reference internal" href="../activitysim-models.html#with-100-000-households"><span class="std std-ref">a run of 100,000 households</span></a> of each.</p></li>
-<li><p><strong>Every setting of a step has a control in the browser app</strong>, with a sentence on what it does and where its value comes from: how many zones are sampled, how shadow prices
-are found, time windows, blocks and memory of its own, and what each kind of step takes. They were boxes of YAML for <code class="docutils literal notranslate"><span class="pre">with:</span></code> and <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> alone. The bar of changes
-lists <code class="docutils literal notranslate"><span class="pre">blocks:</span></code>, <code class="docutils literal notranslate"><span class="pre">chunk_mb:</span></code> and the other keys of <code class="docutils literal notranslate"><span class="pre">steps:</span></code> too (<a class="reference internal" href="../ui-model.html#settings-of-a-step"><span class="std std-ref">Settings of a step</span></a>).</p></li>
-<li><p><strong>What each column of a table holds can be changed in the browser app</strong>, under Tables and columns on the Project tab: its type, limits, codes, unit and meaning, the columns worked
-out by a formula, the links and the checks. A project gets only what differs from its starter (<a class="reference internal" href="../ui-model.html#tables-and-columns"><span class="std std-ref">Tables and columns</span></a>).</p></li>
-<li><p><strong>A project's <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> goes over its starter's key by key</strong>: <code class="docutils literal notranslate"><span class="pre">age:</span> <span class="pre">{max:</span> <span class="pre">130}</span></code> changes that limit and nothing else, <code class="docutils literal notranslate"><span class="pre">null</span></code> takes out what the starter says, and <code class="docutils literal notranslate"><span class="pre">level:</span> <span class="pre">none</span></code>
-ends a check. Two files that said different things of a column stopped the run, so a project could not change one
-(<a class="reference internal" href="../concepts/changing-a-project.html#package-files"><span class="std std-ref">Changing a project</span></a>).</p></li>
-<li><p><strong>The browser app runs only what changed.</strong> Its Run form carries on from a saved run that kept checkpoints, as <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">--from</span></code> does: it says what an edit changed, marks the
-steps that run again on the graph and takes the others from the run. A run that failed is carried on from where it got to. The run.json of such a run says which one it
-carries on from, under <code class="docutils literal notranslate"><span class="pre">carried_on</span></code> (<a class="reference internal" href="../ui-run.html#run-only-what-changed"><span class="std std-ref">Run only what changed</span></a>).</p></li>
-<li><p><strong>A click on Start is no longer lost</strong> in the browser app when a file of the project changed just before. The button was off for a moment then, and now it waits for the check and starts the run. The same holds for Start the calibration and Start the search.
-Nor is a click or a key lost when the graph beside the form is read again after an edit.</p></li>
-<li><p><strong>The browser app asked whether to leave a form that it was saving</strong>, as if that were not saved. It did so each time when a table was added, and on a slow machine for a new option, group, nest, setting,
-constant, column, formula or link, when something else was clicked before the answer came. A form that is refused is still asked about.</p></li>
-<li><p><strong>The Explain tab of the browser app explains a whole model</strong>, as <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code> does: what sets those who took an option apart from those who could have and did not, and
-how many would switch if a part of the utility, such as parking or a fare, counted for more or less, with a slider. Filters keep one group of people. A choice of one person and
-an option under What people could choose link to it (<a class="reference internal" href="../ui-whole-model.html"><span class="std std-doc">Explain a whole model</span></a>).</p></li>
-<li><p><strong>The browser app has a first page that opens and makes projects.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> in a folder without a project opens on it: it lists the projects opened on this computer, makes one
-from a starter or from a project of yours, and imports ActivitySim's configs, naming each row that is left to write by hand. <strong>Projects</strong>, at the top of an open project, leads
-there, and several projects can be open at once (<a class="reference internal" href="../ui-start.html"><span class="std std-doc">Open or make a project</span></a>). The command said <code class="docutils literal notranslate"><span class="pre">no</span> <span class="pre">project</span> <span class="pre">folder</span> <span class="pre">given</span></code> there before.</p></li>
-<li><p><strong>The browser app says whether each model chooses what a finished ActivitySim run chose</strong>, as <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">activitysim</span></code> does. Press <strong>Against ActivitySim</strong> on the Results
-tab and name the run's output folder. A model that differs opens on its first differing choices, with the utilities behind them term by term. The command also writes
-<code class="docutils literal notranslate"><span class="pre">report.json</span></code>, which holds all that it prints, and says on stderr which step it is at
-(<a class="reference internal" href="../import-check.html#in-the-browser-app"><span class="std std-ref">Check that it chooses the same</span></a>).</p></li>
-<li><p><strong>The browser app gets missing input files.</strong> <strong>Get it</strong> beside a command of <code class="docutils literal notranslate"><span class="pre">fetch:</span></code> runs it after one more question, says how much has come, and can be stopped. What a command
-that stopped half way left can be removed, so that no run reads half a file. A command that installs a Python package is only shown
-(<a class="reference internal" href="../ui-run.html#when-the-button-is-grey"><span class="std std-ref">When the button is grey</span></a>).</p></li>
-<li><p><strong>The Run form of the browser app has what few runs need, under one fold</strong>: the run that scenarios start from, or a start afresh (<code class="docutils literal notranslate"><span class="pre">--base</span></code>, <code class="docutils literal notranslate"><span class="pre">--cold</span></code>), shares in place of single
-choices (<code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">fractional</span></code>), and other values for the project's own options (<code class="docutils literal notranslate"><span class="pre">--option</span></code>). A calibration takes its cores and options there too, and one that was saved under
-another name can be carried on (<a class="reference internal" href="../ui-run.html#rarely-needed"><span class="std std-ref">Rarely needed</span></a>).</p></li>
-<li><p><strong>Save as a page, in the browser app</strong>: the graph of the Run tab, or what every table holds, as one file that opens in any browser without a network. The page of the tables is
-new, for the command too: <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">tables</span> <span class="pre">-o</span> <span class="pre">tables.html</span></code> (<a class="reference internal" href="../ui-model.html#save-as-a-page"><span class="std std-ref">Save as a page</span></a>).</p></li>
-<li><p><strong>What the members of a household gain by doing the same can be added in the browser app</strong>, for two or three people of some types or for the whole household, and the choice that all
-of them make at once has its settings there (<a class="reference internal" href="../ui-model.html#what-a-household-does-together"><span class="std std-ref">What a household does together</span></a>). So does how many versions of the skims a loop
-keeps, and what the loop is for (<a class="reference internal" href="../ui-run.html#the-limits-of-a-loop"><span class="std std-ref">The limits of a loop</span></a>).</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">schema</span></code> says in plain words what each key of a step and a model does</strong>, for the editor that reads it.</p></li>
-<li><p><strong>A step can be added in the browser app</strong>: one that the starter has ready, one of another starter, whose files are copied into the project, or a new one. A new one is a yes or
-no, one of a list, one of the zones, shares from a table, or a Python function, and starts with a file that runs. The app says what of a ready one would not fit before it is
-added, and Undo takes the files that it made away again (<a class="reference internal" href="../ui-model.html#add-a-step"><span class="std std-ref">Add a step</span></a>).</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">probabilities:</span></code> with <code class="docutils literal notranslate"><span class="pre">match:</span> <span class="pre">[]</span></code>, the same shares for every row, stopped the run</strong>, though lint passed it. It draws from the one row of the table now.</p></li>
-<li><p>In the browser app, a rule or an attribute for an option called <code class="docutils literal notranslate"><span class="pre">yes</span></code> or <code class="docutils literal notranslate"><span class="pre">no</span></code> could not be written.</p></li>
-<li><p><strong>A warning in a run's output is a note.</strong> It is one line, <code class="docutils literal notranslate"><span class="pre">note:</span> <span class="pre">...</span></code>, as the commands print their other notes, and no longer names the line of choicegraph's code that
-gave it. <code class="docutils literal notranslate"><span class="pre">explain</span> <span class="pre">--shares</span> <span class="pre">--analytic</span></code> printed such a warning twice.</p></li>
-<li><p><strong>An example for fractional runs</strong>, <code class="docutils literal notranslate"><span class="pre">examples/mtc_segments</span></code>: the 5,000 households of prototype_mtc as 1,477 weighted segments, each with the probability
-of every number of cars, and the expected households by zone (<a class="reference internal" href="../concepts/micro-fractional.html#try-it-car-ownership-by-segment"><span class="std std-ref">Micro and fractional runs</span></a>).</p></li>
-<li><p><strong>A run uses every core with nothing set.</strong> It counts the households, the cores and the free memory, and picks one number of blocks for the whole run: as many at once as
-the cores (up to 8) and the memory allow. 500,000 households of the MTC starter take 139 s on 4 cores, where one piece takes 294 s, and 4.3 GB of memory, where one piece takes 2.9 GB. The choices
-are the same. The first lines of the run say what it picked and why (<a class="reference internal" href="../workers-memory-chunks.html#what-a-run-picks"><span class="std std-ref">What a run picks</span></a>).</p>
-<ul>
-<li><p>It is in one piece when blocks would save little time (under about 33,000 households on 4 cores), and when they could change a result: a mean or a rank that the project's own Python works out
-from every row, rows of an input that link two households, or <code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{checkpoints:</span> <span class="pre">...}</span></code>.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">--workers</span></code>, <code class="docutils literal notranslate"><span class="pre">--blocks</span></code>, <code class="docutils literal notranslate"><span class="pre">--memory</span></code> and <code class="docutils literal notranslate"><span class="pre">--cores</span></code> still overrule it. <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">1</span></code> runs one block at a time.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">STUDY</span></code> prints the columns of several scenarios a few at a time</strong>, so that a table fits the screen, and leaves out the tables in which nothing changed.</p></li>
 </ul>
-</li>
-<li><p><strong>The memory that a run in blocks is expected to take is higher on macOS</strong>, where a process keeps large blocks of memory that it has freed. The whole MTC region took 23% more
-than was expected there.</p></li>
-<li><p><strong>The Run tab of the browser app is the graph of the model, and each step on it has its time</strong>, while a run goes and after it. A step that runs is yellow, one in a
-run in blocks says how many of them have done it (<code class="docutils literal notranslate"><span class="pre">2/4</span></code>), and a failed one is red, with the reason beside it. Each pass of a loop has a button with its time and how much of the
-demand it moved. Several runs at once have a button each, and any saved run can be picked, also from the Results tab. The Graph tab is part of it
-(<a class="reference internal" href="../ui-run.html"><span class="std std-doc">Run in the app</span></a>).</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">progress.jsonl</span></code> has a line for each pass of a loop that ended</strong>: its seconds, how much demand moved, and whether that settled the loop. The lines of a run in blocks say
-how many blocks there are.</p></li>
+</section>
+<section id="ask-from-an-ai-chat">
+<h3>Ask from an AI chat<a class="headerlink" href="#ask-from-an-ai-chat" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>Ask from an AI chat, with <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">mcp</span></code>.</strong> The Claude desktop app, Claude Code or another program that speaks the Model Context Protocol can read a project on the same
+computer, write a scenario, with a constant, skims or coefficients changed, run it and read the results beside the project's own run. A program that supports MCP Apps shows them as a chart in
+the chat, and &quot;open it in the app&quot; opens the browser app on that run. The chat never changes the project itself, and its answers hold totals only: no household, no person, no zone. It needs <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;choicegraph[mcp]&quot;</span></code>.
+With <code class="docutils literal notranslate"><span class="pre">--name</span> <span class="pre">brisbane</span></code> one chat can use several projects, and every answer and chart says whose it is
+(<a class="reference internal" href="../ai-chat.html"><span class="std std-doc">Ask from an AI chat</span></a>).</p></li>
+</ul>
+</section>
+<section id="results-on-charts-and-maps">
+<h3>Results, on charts and maps<a class="headerlink" href="#results-on-charts-and-maps" title="Link to this heading">¶</a></h3>
+<ul class="simple">
 <li><p><strong>One Results tab in the browser app for one run and for several.</strong> Tick one saved run to see its results, or more to put them side by side; the name of a run shows that run
 only. How long each step took, its memory and its engine stand side by side too, a run of several seeds shows the average of its seeds, and a study stands beside its own run of
 the project (<a class="reference internal" href="../ui-results.html"><span class="std std-doc">Results and Explain</span></a>). The Compare tab is gone, and its addresses <code class="docutils literal notranslate"><span class="pre">#compare</span></code> with it: use <code class="docutils literal notranslate"><span class="pre">#results?base=NAME&amp;runs=NAME,NAME</span></code>.</p></li>
@@ -619,105 +535,6 @@ zones makes (a suburb, a county), in the colour of its change in one option of a
 start or end of a tour or trip. A change that could be chance is pale: the seeds say so, or with one run beside one the households that changed. It follows
 the filters and segments, needs shapes or coordinates of the zones, has the <strong>Streets</strong> button of the map on the Explain tab, and shows a run's own numbers when nothing stands beside it
 (<a class="reference internal" href="../ui-map.html"><span class="std std-doc">Where it changes, on a map</span></a>).</p></li>
-<li><p><strong>The browser app has a Project tab, for the settings that hold for every run.</strong> Its pages are the constants, with the models that read each one; how it runs (the method, the
-seed, the households, what happens to someone with no possible choice, and the options of the project's own code); what a run keeps; this machine (its memory, its cores and its
-folders, in <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code>); and the files themselves, each with the lines that the app changed or that a starter's file has otherwise. <strong>Edit as text</strong> changes one as a whole: a text that
-does not load is refused with its line, and so is one whose file changed since it was opened. A row says whether the value is the starter's, the project's own or the standard one. A change is listed with those of the models, and goes back
-with Undo (<a class="reference internal" href="../ui-project.html"><span class="std std-doc">Project settings in the app</span></a>).</p></li>
-<li><p><strong>Bring your own data files in the browser app.</strong> The Project tab opens on a new page, <strong>Data</strong>: the file of each table, and beside each column that the models need the column
-of the file that fills it, with some of its values. Those that look right are taken with one button, and <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> gets the file with its <code class="docutils literal notranslate"><span class="pre">rename:</span></code> and <code class="docutils literal notranslate"><span class="pre">links:</span></code>. The page also names what is not
-there yet with the command that brings it, and sets the skims (files, stores over one another, <code class="docutils literal notranslate"><span class="pre">times:</span></code>), the files of the maps, a <code class="docutils literal notranslate"><span class="pre">data:</span></code> function and the commands of <code class="docutils literal notranslate"><span class="pre">fetch:</span></code>
-(<a class="reference internal" href="../ui-project.html#data"><span class="std std-ref">Data</span></a>).</p></li>
-<li><p><strong>A file over another project's inputs may name the column of a link under <code class="docutils literal notranslate"><span class="pre">links:</span></code> alone.</strong> <code class="docutils literal notranslate"><span class="pre">lint</span></code> and the run asked to take the <code class="docutils literal notranslate"><span class="pre">rename:</span></code> of the project below for that link out first.</p></li>
-<li><p><strong>The Run tab of the browser app starts several things in one go.</strong> Tick the project as it is, its scenarios and its studies. They go one after the other, the project as it is first,
-and scenarios several at once where they fit. The panel lists them, each with its time and a Stop of its own, and <strong>Compare them</strong> opens Results on them when all are over
-(<a class="reference internal" href="../ui-run.html#start-a-run"><span class="std std-ref">Start a run</span></a>).</p>
-<ul>
-<li><p>The form has the households, the seed, runs with other seeds, the runs and blocks at once, the cores and the places to carry on from. An empty box shows what the project says.</p></li>
-<li><p>Before anything starts it says how many runs that makes, which saved ones they replace, and the commands that do the same. A study says how many of its runs are there already,
-and what changed when they are of an older project.</p></li>
-</ul>
-</li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">--checkpoint</span> <span class="pre">all</span></code> works with several scenarios or seeds at once.</strong> Each run was also given a share of the memory, which it refuses beside <code class="docutils literal notranslate"><span class="pre">--checkpoint</span></code>, so all of them stopped.</p></li>
-<li><p>In the browser app, a project with no saved run had no button to start one on a phone, and a <strong>Start the run</strong> that waits for something could not be read.</p></li>
-<li><p><strong>The Run tab of the browser app fits a phone.</strong> What a run prints takes the place of the graph, where its lines were drawn over the details of the run and could not be closed again. The details
-leave half of the room to the graph, every table of the legend shows, and the time of a step is a line under its name.</p></li>
-<li><p>On a phone, the ranges of Results stay inside their cards, the explanation above the charts scrolls away with the page, and on Explain the hours of a tour are no longer covered by one made
-from it, such as lunch from work.</p></li>
-<li><p><strong>The browser app has one set of text sizes</strong>: one for titles, one for headings, one for text and one for what is said beside it. It had 21. A phone no longer makes the text of a
-wide line larger, or zooms into a box that is typed in and leaves the page too wide.</p></li>
-<li><p>The box of a formula is as tall as the formula, and no browser underlines its names as spelling mistakes. The notes on its columns wrap, where their end was cut off.</p></li>
-<li><p>On a phone, the title and the command at the top of Results use the whole width.</p></li>
-<li><p>In a browser tab, Results warned that a run made there came from an unknown choicegraph. A run records the version of the code that made it now, from any folder.</p></li>
-<li><p>The black bar over the app in a browser tab stays closed once it is closed, also through a run. Only something that went wrong brings it back.</p></li>
-<li><p>On Windows, the browser app no longer shows an empty line after each line that a run prints.</p></li>
-<li><p>On Windows, a page of the browser app no longer shows <code class="docutils literal notranslate"><span class="pre">PermissionError</span></code> when it reads a file in the instant in which an edit replaces it.</p></li>
-<li><p>When a download of the app in a browser tab fails, the bar at its top says so. It said <code class="docutils literal notranslate"><span class="pre">app</span> <span class="pre">is</span> <span class="pre">undefined</span></code>.</p></li>
-<li><p><strong>Every number of a model can be changed in the browser app, also after a calibration.</strong> A model with numbers that <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in project.yaml changes, as
-<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span> <span class="pre">--accept</span></code> leaves it, could only be read there. A number now changes where it stands: as a value in project.yaml, in the CSV of changed rows that it
-names, or in the project's own CSV.</p></li>
-<li><p><strong>The browser app writes a changed number of a starter as a row of <code class="docutils literal notranslate"><span class="pre">coefficients/&lt;model&gt;.csv</span></code></strong>, as <code class="docutils literal notranslate"><span class="pre">--accept</span></code> does, and no longer copies the model's whole CSV into the
-project. So the starter's later changes to its other numbers still arrive. A blank cell that gets a number, or a number made blank, still copies the CSV
-(<a class="reference internal" href="../ui.html#which-file-an-edit-goes-to"><span class="std std-ref">Which file an edit goes to</span></a>).</p></li>
-<li><p>In a model's table, a click on the number that Enter had opened put the caret in it, so typing 5 over 3.5401 gave 35.5401. The first click takes the whole number now.</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> checks a model with the numbers that <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> gives</strong>, of project.yaml or of a scenario, as a run reads them. A nest's scale above that of the nest around it
-passed there, and stopped the run.</p></li>
-<li><p><strong>The browser app has a Scenarios tab</strong>: every scenario side by side in one sheet, a row for each constant, coefficient, skim, table or option that one of them changes. A cell is
-typed in, and emptied to have the project's value again. Scenarios are made, copied, renamed and deleted there, and comments in their files stay. A scenario that a run
-would not read says why (<a class="reference internal" href="../ui-scenarios.html"><span class="std std-doc">Scenarios side by side</span></a>).</p></li>
-<li><p><strong>Every trip in a person's day shows its mode.</strong> On the Explain tab, <strong>How</strong> has a line for each mode that the person uses, with its icon at the left and its name on the
-line, so that a trip of a few minutes is as clear as a long one. The hours of one person's day are wider, by a tenth on a laptop and by a quarter on a phone, as they
-no longer share their width with names (<a class="reference internal" href="../ui-results.html#one-person"><span class="std std-ref">One person</span></a>).</p></li>
-<li><p><strong>The app in a browser tab gives you the project as a zip.</strong> <strong>Download this project</strong>, on the black bar and on the Files page, has every change that you made. Unzip it on a
-computer with choicegraph and open it with <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>: it makes the same choices. Saved runs are not in it
-(<a class="reference internal" href="../in-your-browser.html#take-your-model-home"><span class="std std-ref">Take your model home</span></a>).</p></li>
-<li><p><strong>A taxi has an icon of its own</strong> in the browser app: it had the one of a car.</p></li>
-<li><p>In the browser app, the bar with <strong>Revert all</strong> jumped down as a model opened, so a quick click could miss it, and an answer from before a revert could put the reverted
-changes back on the page until the next edit.</p></li>
-<li><p><strong>A study is made, run and read in the browser app.</strong> It is a column of the Scenarios tab whose cells are ranges, such as <code class="docutils literal notranslate"><span class="pre">-20%</span> <span class="pre">to</span> <span class="pre">+50%</span></code>, <code class="docutils literal notranslate"><span class="pre">15</span> <span class="pre">to</span> <span class="pre">25,</span> <span class="pre">likely</span> <span class="pre">18</span></code> or <code class="docutils literal notranslate"><span class="pre">sd</span> <span class="pre">10%</span></code>, with
-the number of runs and the scenarios that it runs too. The Run tab starts it, says how many runs are done and about how long the others take, stops it, and carries on from the
-runs that are there (<a class="reference internal" href="../ui-studies.html"><span class="std std-doc">Studies in the app</span></a>).</p></li>
-<li><p>In the browser app on a slow machine, the question that <strong>Revert all</strong> asks and the editor of a filter on the Results tab could close by themselves, when they were opened just as
-the page changed.</p></li>
-<li><p><strong>The Results tab keeps still while new numbers are worked out.</strong> A new filter took the line with the command away and pushed the charts down, and the answer brought both back, so
-a click made at that moment could be lost. The line and the old charts now stay in place, dimmed, until the new numbers are there, and the title says at once whom they are for.
-A study that is ticked lists its scenarios at once, not seconds later with its numbers, which moved the runs below it. In the bar at the bottom, <strong>Show changes</strong> no longer
-moves when an edit has been saved.</p></li>
-<li><p><strong>A calibration is set up in the browser app.</strong> <strong>+ New calibration</strong> on the Run tab shows what the model gives now, with a box for the target of each row beside it, suggests
-which numbers may move, and writes the files of <code class="docutils literal notranslate"><span class="pre">calibrations/NAME/</span></code>. The same page changes a calibration that the project has, and comments in its files stay. A target from
-a survey can be set there too (<a class="reference internal" href="../ui-run.html#set-one-up"><span class="std std-ref">Set one up</span></a>).</p></li>
-<li><p><strong>A calibration is accepted in the browser app.</strong> <strong>Accept these numbers</strong> on its report writes what <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span> <span class="pre">NAME</span> <span class="pre">--accept</span></code> writes, and each number is then in the
-changes list, with Undo (<a class="reference internal" href="../ui-results.html#accept-its-numbers"><span class="std std-ref">Accept its numbers</span></a>).</p></li>
-<li><p><strong>An estimation is set up, fitted and accepted in the browser app.</strong> <strong>Estimate it</strong> on the Run tab picks the survey, the models and which of their numbers are fitted, starts
-the fit, and shows what it found: how much better the choices are explained, the share of each option in the survey and in the model before and after, and how sure each number
-is. <strong>Accept these numbers</strong> writes what <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span> <span class="pre">NAME</span> <span class="pre">--accept</span></code> writes, and each number is then in the changes list, with Undo.
-The numbers that stay are listed too, those that an import from ActivitySim holds (<code class="docutils literal notranslate"><span class="pre">constrain</span></code> T) among them, and <strong>Fit it</strong> lets one go
-(<a class="reference internal" href="../ui-estimate.html"><span class="std std-doc">Estimate in the app</span></a>).</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span></code> writes <code class="docutils literal notranslate"><span class="pre">shares.csv</span></code></strong>, the share of each option in the survey, in the model as it was and in the model as fitted (<a class="reference internal" href="../estimation.html"><span class="std std-doc">its files</span></a>).</p></li>
-<li><p><strong>A summary is made in the browser app.</strong> <strong>+ New summary</strong> on the Results tab asks which rows to count and what to show of them, shows the table while you choose, and writes a
-line of <code class="docutils literal notranslate"><span class="pre">models/summaries.yaml</span></code>. <strong>Change</strong> on a summary's table changes it or takes it away
-(<a class="reference internal" href="../ui-summaries.html"><span class="std std-doc">Your own summaries and groups</span></a>).</p></li>
-<li><p><strong>Runs that are already made have a new or a changed summary at once</strong>, in the browser app and in <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code>: it is counted from the tables that the run kept,
-and nothing runs again.</p></li>
-<li><p><strong>A saved segment can be changed, renamed and taken out in the browser app</strong>, and the comments of <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code> stay.</p></li>
-<li><p>A summary's <code class="docutils literal notranslate"><span class="pre">description:</span></code> is shown on its table on the Results tab.</p></li>
-<li><p><strong>The browser app shows any ActivitySim region as it shows the Bay Area</strong>, as the next five lines say. No model chooses otherwise.</p></li>
-<li><p><strong>A project says how each mode is drawn</strong>: <code class="docutils literal notranslate"><span class="pre">looks:</span></code> in its <code class="docutils literal notranslate"><span class="pre">words.yaml</span></code> has <code class="docutils literal notranslate"><span class="pre">walk</span></code>, <code class="docutils literal notranslate"><span class="pre">bike</span></code>, <code class="docutils literal notranslate"><span class="pre">car</span></code>, <code class="docutils literal notranslate"><span class="pre">taxi</span></code> or <code class="docutils literal notranslate"><span class="pre">transit</span></code> for a mode
-(<a class="reference internal" href="../ui-results.html#what-a-project-can-tell-the-page"><span class="std std-ref">What a project can tell the page</span></a>). A mode without words goes by the nest that it is in, and the transit modes of
-ARC and MWCOG have their names, so that a walk to a train is no longer drawn as a walk.</p></li>
-<li><p><strong>A project imported from ActivitySim shows a household's day</strong>: the import gives its trips the hour at which they leave, how long they take and whether they take a car of the
-household (<code class="docutils literal notranslate"><span class="pre">clock</span></code>, <code class="docutils literal notranslate"><span class="pre">minutes</span></code>, <code class="docutils literal notranslate"><span class="pre">uses_car</span></code>), and its report says what they assume. Import a project again to have them.</p></li>
-<li><p><strong>People have their names</strong> (<em>Woman, 43</em>, <em>Full-time worker</em>) where the project has ActivitySim's codes and does not say what they mean.</p></li>
-<li><p><strong>The Results tab shows half hours as times</strong>, <em>7:30 am</em> where it had the number 10, in a project whose trips have a <code class="docutils literal notranslate"><span class="pre">clock</span></code>. The hours in which ARC's trips leave no longer have
-the labels of how long a stop lasts.</p></li>
-<li><p><strong>The SANDAG starter has the summaries of the MTC starter</strong>, among them the distance driven per person, and its trips have their length. Its final tables
-hold every column of the project, so they have new ones: 13 of trips, and one each of tours and persons.</p></li>
-<li><p><strong>The Brisbane example makes its own traffic.</strong> The cars of a run of <code class="docutils literal notranslate"><span class="pre">examples/brisbane/calibrated</span></code> go on the roads, with vans, trucks and cars from the towns around
-the region, and everybody chooses again with the new travel times, until under 1% of the car trips change. The whole region, 3.78 million
-people, takes 33 minutes and 4.0 GB on 4 cores, and a car trip then takes as long as in the travel survey, to about a minute at every distance.
-Its models are calibrated again on those times. <code class="docutils literal notranslate"><span class="pre">--flow</span> <span class="pre">models</span></code> runs them once without the roads
-(<a class="reference internal" href="../brisbane-roads.html"><span class="std std-doc">Its own traffic</span></a>).</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">compare</span></code> no longer says that the skims changed</strong> beside a scenario that only takes them times a number, in a project with several files of skims.</p></li>
 <li><p><strong>See what every road and every transit line carries, on a map.</strong> The Results tab of the browser app has a new part, <strong>Roads and transit</strong>, for runs that assign their
 trips: a road is as wide as its vehicles and as dark as it is full, a transit line as wide as its riders, at each time of day or over the whole day, in one run or as the change from
 the base. Beside the map are the longest full stretches, the busiest lines or the largest changes, and a click on a road or a line gives its numbers in both runs
@@ -733,39 +550,302 @@ no run gets slower for it. An extension's own assignment can do the same (<code 
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">map:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> takes <code class="docutils literal notranslate"><span class="pre">nodes:</span></code></strong>, a CSV or Parquet file with the place of each node of the network, in degrees or in the coordinates of the zones' file. The map of the
 roads needs it, and no run reads it. A column <code class="docutils literal notranslate"><span class="pre">name</span></code> in the files of the links and the transit lines says what the app calls them. The scripts of the Bay Area's
 network write both.</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">skills</span> <span class="pre">install</span></code> and <code class="docutils literal notranslate"><span class="pre">skills</span> <span class="pre">list</span></code> find the project</strong> from a folder inside it, as the other commands do. They took the folder they were given in.</p></li>
-<li><p><strong>Seventeen projects and policies to try on the whole Bay Area</strong>: <code class="docutils literal notranslate"><span class="pre">examples/mtc_region/policies.py</span></code> writes them as scenarios (tolls, fares, a rail line, a closed bridge, more
-and fewer jobs), and <code class="docutils literal notranslate"><span class="pre">check_policies.py</span></code> sets each result beside what a planner would expect (<a class="reference internal" href="../bay-area.html#try-projects-and-policies-on-it"><span class="std std-ref">the cases</span></a>).
-A docs page shows what <a class="reference internal" href="../bay-area-policies.html"><span class="std std-doc">six of them do to all 2.9 million households</span></a>, on charts and maps.</p></li>
+<li><p><strong>The Explain tab of the browser app explains a whole model</strong>, as <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span></code> does: what sets those who took an option apart from those who could have and did not, and
+how many would switch if a part of the utility, such as parking or a fare, counted for more or less, with a slider. Filters keep one group of people. A choice of one person and
+an option under What people could choose link to it (<a class="reference internal" href="../ui-whole-model.html"><span class="std std-doc">Explain a whole model</span></a>).</p></li>
+<li><p><strong>Every trip in a person's day shows its mode.</strong> On the Explain tab, <strong>How</strong> has a line for each mode that the person uses, with its icon at the left and its name on the
+line, so that a trip of a few minutes is as clear as a long one. The hours of one person's day are wider, by a tenth on a laptop and by a quarter on a phone, as they
+no longer share their width with names (<a class="reference internal" href="../ui-results.html#one-person"><span class="std std-ref">One person</span></a>).</p></li>
+<li><p><strong>A summary is made in the browser app.</strong> <strong>+ New summary</strong> on the Results tab asks which rows to count and what to show of them, shows the table while you choose, and writes a
+line of <code class="docutils literal notranslate"><span class="pre">models/summaries.yaml</span></code>. <strong>Change</strong> on a summary's table changes it or takes it away
+(<a class="reference internal" href="../ui-summaries.html"><span class="std std-doc">Your own summaries and groups</span></a>).</p></li>
+<li><p><strong>Runs that are already made have a new or a changed summary at once</strong>, in the browser app and in <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code>: it is counted from the tables that the run kept,
+and nothing runs again.</p></li>
+<li><p>A summary's <code class="docutils literal notranslate"><span class="pre">description:</span></code> is shown on its table on the Results tab.</p></li>
+<li><p><strong>A saved segment can be changed, renamed and taken out in the browser app</strong>, and the comments of <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code> stay.</p></li>
+<li><p><strong>The Results tab keeps still while new numbers are worked out.</strong> A new filter took the line with the command away and pushed the charts down, and the answer brought both back, so
+a click made at that moment could be lost. The line and the old charts now stay in place, dimmed, until the new numbers are there, and the title says at once whom they are for.
+A study that is ticked lists its scenarios at once, not seconds later with its numbers, which moved the runs below it. In the bar at the bottom, <strong>Show changes</strong> no longer
+moves when an edit has been saved.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">compare</span></code> no longer says that the skims changed</strong> beside a scenario that only takes them times a number, in a project with several files of skims.</p></li>
+</ul>
+</section>
+<section id="change-a-model-in-the-browser-app">
+<h3>Change a model in the browser app<a class="headerlink" href="#change-a-model-in-the-browser-app" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>A formula is written in the browser app where it stands, with a list of what fits.</strong> Each name in it is a pill in plain words, with a colour for whose data it is. <code class="docutils literal notranslate"><span class="pre">p.</span></code> lists the
+numbers of the model with their values, <code class="docutils literal notranslate"><span class="pre">hh.</span></code> what is known of the household, and a word every name that has it. A new term gets a number of its own at 0, and a misspelt name is
+underlined, with what it may be. Rules, attributes and prepared columns are written the same way. A project gives its own short words in <code class="docutils literal notranslate"><span class="pre">words.yaml</span></code>, under <code class="docutils literal notranslate"><span class="pre">pills:</span></code> and <code class="docutils literal notranslate"><span class="pre">whose:</span></code>
+(<a class="reference internal" href="../ui-model.html#write-a-formula"><span class="std std-ref">Write a formula</span></a>).</p></li>
+<li><p><strong>Many numbers of a model change at once in the browser app.</strong> They are chosen by dragging, with Shift, or by a row's number or a column's name, and then multiplied, added to, set
+or filled, in the bar under the table or by typing <code class="docutils literal notranslate"><span class="pre">×0.9</span></code>. What is copied goes to a spreadsheet, and comes back to the rows and columns of its names. Ctrl+Z takes back the
+last edit of a page as a whole. A phone has number keys with a minus
+(<a class="reference internal" href="../ui-model.html#change-many-numbers-at-once"><span class="std std-ref">Change many numbers at once</span></a>).</p></li>
+<li><p><strong>A term is moved, copied and switched off in the browser app.</strong> It is dragged by its name, or moved with Alt and the arrow keys. A copy gets coefficients of its own, which start
+with the numbers of the first. A term that is switched off stays in the spec as a comment, and its coefficients in the CSV, until it is switched on again or deleted. One that was
+commented out by hand shows the same way (<a class="reference internal" href="../ui-model.html#move-copy-and-switch-off-terms"><span class="std std-ref">Move, copy and switch off terms</span></a>).</p></li>
+<li><p><strong>Every number of a model can be changed in the browser app, also after a calibration.</strong> A model with numbers that <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in project.yaml changes, as
+<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span> <span class="pre">--accept</span></code> leaves it, could only be read there. A number now changes where it stands: as a value in project.yaml, in the CSV of changed rows that it
+names, or in the project's own CSV.</p></li>
+<li><p><strong>The browser app writes a changed number of a starter as a row of <code class="docutils literal notranslate"><span class="pre">coefficients/&lt;model&gt;.csv</span></code></strong>, as <code class="docutils literal notranslate"><span class="pre">--accept</span></code> does, and no longer copies the model's whole CSV into the
+project. So the starter's later changes to its other numbers still arrive. A blank cell that gets a number, or a number made blank, still copies the CSV
+(<a class="reference internal" href="../ui.html#which-file-an-edit-goes-to"><span class="std std-ref">Which file an edit goes to</span></a>).</p></li>
+<li><p><strong>The formulas, options and nests of a model can be changed in the browser app</strong>, not only its terms and numbers. Availability rules, attributes, prepared columns and who
+makes the choice open in the editor that terms have. An option can be added like another one, with its coefficients, rules and nest, or taken out. Options and nests are dragged
+from nest to nest, and a new nest starts at a scale that changes no choice (<a class="reference internal" href="../ui-model.html"><span class="std std-doc">Build a model in the app</span></a>).</p></li>
+<li><p><strong>A step can be added in the browser app</strong>: one that the starter has ready, one of another starter, whose files are copied into the project, or a new one. A new one is a yes or
+no, one of a list, one of the zones, shares from a table, or a Python function, and starts with a file that runs. The app says what of a ready one would not fit before it is
+added, and Undo takes the files that it made away again (<a class="reference internal" href="../ui-model.html#add-a-step"><span class="std std-ref">Add a step</span></a>).</p></li>
+<li><p><strong>The order of the run is arranged in the browser app.</strong> Its stages are one list, moved by arrows or dragged, and a loop is a box around those it repeats: a stage goes in
+or out over its edge. Loops and flows are added and taken out there too. All of it is written to <code class="docutils literal notranslate"><span class="pre">run:</span></code> in project.yaml, each comment staying with its line
+(<a class="reference internal" href="../ui-model.html#the-order-of-the-run"><span class="std std-ref">The order of the run</span></a>).</p></li>
+<li><p><strong>Every setting of a step has a control in the browser app</strong>, with a sentence on what it does and where its value comes from: how many zones are sampled, how shadow prices
+are found, time windows, blocks and memory of its own, and what each kind of step takes. They were boxes of YAML for <code class="docutils literal notranslate"><span class="pre">with:</span></code> and <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> alone. The bar of changes
+lists <code class="docutils literal notranslate"><span class="pre">blocks:</span></code>, <code class="docutils literal notranslate"><span class="pre">chunk_mb:</span></code> and the other keys of <code class="docutils literal notranslate"><span class="pre">steps:</span></code> too (<a class="reference internal" href="../ui-model.html#settings-of-a-step"><span class="std std-ref">Settings of a step</span></a>).</p></li>
+<li><p><strong>The browser app offers every setting inside <code class="docutils literal notranslate"><span class="pre">pnr:</span></code></strong> of a tour mode choice step, each with what holds without it. It showed only those that the step already gave.</p></li>
+<li><p><strong>What each column of a table holds can be changed in the browser app</strong>, under Tables and columns on the Project tab: its type, limits, codes, unit and meaning, the columns worked
+out by a formula, the links and the checks. A project gets only what differs from its starter (<a class="reference internal" href="../ui-model.html#tables-and-columns"><span class="std std-ref">Tables and columns</span></a>).</p></li>
+<li><p><strong>A project's <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> goes over its starter's key by key</strong>: <code class="docutils literal notranslate"><span class="pre">age:</span> <span class="pre">{max:</span> <span class="pre">130}</span></code> changes that limit and nothing else, <code class="docutils literal notranslate"><span class="pre">null</span></code> takes out what the starter says, and <code class="docutils literal notranslate"><span class="pre">level:</span> <span class="pre">none</span></code>
+ends a check. Two files that said different things of a column stopped the run, so a project could not change one
+(<a class="reference internal" href="../concepts/changing-a-project.html#package-files"><span class="std std-ref">Changing a project</span></a>).</p></li>
+<li><p><strong>What the members of a household gain by doing the same can be added in the browser app</strong>, for two or three people of some types or for the whole household, and the choice that all
+of them make at once has its settings there (<a class="reference internal" href="../ui-model.html#what-a-household-does-together"><span class="std std-ref">What a household does together</span></a>). So does how many versions of the skims a loop
+keeps, and what the loop is for (<a class="reference internal" href="../ui-run.html#the-limits-of-a-loop"><span class="std std-ref">The limits of a loop</span></a>).</p></li>
+<li><p><strong>Save as a page, in the browser app</strong>: the graph of the Run tab, or what every table holds, as one file that opens in any browser without a network. The page of the tables is
+new, for the command too: <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">tables</span> <span class="pre">-o</span> <span class="pre">tables.html</span></code> (<a class="reference internal" href="../ui-model.html#save-as-a-page"><span class="std std-ref">Save as a page</span></a>).</p></li>
+<li><p><strong>What is typed in a number of a model stays whole when its row moves meanwhile</strong>, as when a term above it is deleted: of 12.75 the app could save 1. It is also saved, in every
+browser, when one goes back a page before pressing Enter.</p></li>
+<li><p><strong>The browser app no longer moves the keyboard away from a box that somebody types in</strong>, when an answer arrives: of 12.75 it could save 1.</p></li>
+<li><p><strong>A new name for a term whose formula takes several lines was not saved</strong> in the browser app.</p></li>
+<li><p>In a model's table, a click on the number that Enter had opened put the caret in it, so typing 5 over 3.5401 gave 35.5401. The first click takes the whole number now.</p></li>
+<li><p>In the browser app, a rule or an attribute for an option called <code class="docutils literal notranslate"><span class="pre">yes</span></code> or <code class="docutils literal notranslate"><span class="pre">no</span></code> could not be written.</p></li>
+<li><p>The box of a formula is as tall as the formula, and no browser underlines its names as spelling mistakes. The notes on its columns wrap, where their end was cut off.</p></li>
+<li><p><strong>The browser app asked whether to leave a form that it was saving</strong>, as if that were not saved. It did so each time when a table was added, and on a slow machine for a new option, group, nest, setting,
+constant, column, formula or link, when something else was clicked before the answer came. A form that is refused is still asked about.</p></li>
+</ul>
+</section>
+<section id="set-up-a-project-in-the-browser-app">
+<h3>Set up a project in the browser app<a class="headerlink" href="#set-up-a-project-in-the-browser-app" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>The browser app has a first page that opens and makes projects.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> in a folder without a project opens on it: it lists the projects opened on this computer, makes one
+from a starter or from a project of yours, and imports ActivitySim's configs, naming each row that is left to write by hand. <strong>Projects</strong>, at the top of an open project, leads
+there, and several projects can be open at once (<a class="reference internal" href="../ui-start.html"><span class="std std-doc">Open or make a project</span></a>). The command said <code class="docutils literal notranslate"><span class="pre">no</span> <span class="pre">project</span> <span class="pre">folder</span> <span class="pre">given</span></code> there before.</p></li>
+<li><p><strong>Bring your own data files in the browser app.</strong> The Project tab opens on a new page, <strong>Data</strong>: the file of each table, and beside each column that the models need the column
+of the file that fills it, with some of its values. Those that look right are taken with one button, and <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> gets the file with its <code class="docutils literal notranslate"><span class="pre">rename:</span></code> and <code class="docutils literal notranslate"><span class="pre">links:</span></code>. The page also names what is not
+there yet with the command that brings it, and sets the skims (files, stores over one another, <code class="docutils literal notranslate"><span class="pre">times:</span></code>), the files of the maps, a <code class="docutils literal notranslate"><span class="pre">data:</span></code> function and the commands of <code class="docutils literal notranslate"><span class="pre">fetch:</span></code>
+(<a class="reference internal" href="../ui-project.html#data"><span class="std std-ref">Data</span></a>).</p></li>
+<li><p><strong>A file over another project's inputs may name the column of a link under <code class="docutils literal notranslate"><span class="pre">links:</span></code> alone.</strong> <code class="docutils literal notranslate"><span class="pre">lint</span></code> and the run asked to take the <code class="docutils literal notranslate"><span class="pre">rename:</span></code> of the project below for that link out first.</p></li>
+<li><p><strong>The browser app gets missing input files.</strong> <strong>Get it</strong> beside a command of <code class="docutils literal notranslate"><span class="pre">fetch:</span></code> runs it after one more question, says how much has come, and can be stopped. What a command
+that stopped half way left can be removed, so that no run reads half a file. A command that installs a Python package is only shown
+(<a class="reference internal" href="../ui-run.html#when-the-button-is-grey"><span class="std std-ref">When the button is grey</span></a>).</p></li>
+<li><p><strong>The browser app has a Project tab, for the settings that hold for every run.</strong> Its pages are the constants, with the models that read each one; how it runs (the method, the
+seed, the households, what happens to someone with no possible choice, and the options of the project's own code); what a run keeps; this machine (its memory, its cores and its
+folders, in <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code>); and the files themselves, each with the lines that the app changed or that a starter's file has otherwise. <strong>Edit as text</strong> changes one as a whole: a text that
+does not load is refused with its line, and so is one whose file changed since it was opened. A row says whether the value is the starter's, the project's own or the standard one. A change is listed with those of the models, and goes back
+with Undo (<a class="reference internal" href="../ui-project.html"><span class="std std-doc">Project settings in the app</span></a>).</p></li>
+<li><p><strong>The app in a browser tab gives you the project as a zip.</strong> <strong>Download this project</strong>, on the black bar and on the Files page, has every change that you made. Unzip it on a
+computer with choicegraph and open it with <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>: it makes the same choices. Saved runs are not in it
+(<a class="reference internal" href="../in-your-browser.html#take-your-model-home"><span class="std std-ref">Take your model home</span></a>).</p></li>
+</ul>
+</section>
+<section id="runs">
+<h3>Runs<a class="headerlink" href="#runs" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>A run uses every core with nothing set.</strong> It counts the households, the cores and the free memory, and picks one number of blocks for the whole run: as many at once as
+the cores (up to 8) and the memory allow. 500,000 households of the MTC starter take 139 s on 4 cores, where one piece takes 294 s, and 4.3 GB of memory, where one piece takes 2.9 GB. The choices
+are the same. The first lines of the run say what it picked and why (<a class="reference internal" href="../workers-memory-chunks.html#what-a-run-picks"><span class="std std-ref">What a run picks</span></a>).</p>
+<ul>
+<li><p>It is in one piece when blocks would save little time (under about 33,000 households on 4 cores), and when they could change a result: a mean or a rank that the project's own Python works out
+from every row, rows of an input that link two households, or <code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{checkpoints:</span> <span class="pre">...}</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">--workers</span></code>, <code class="docutils literal notranslate"><span class="pre">--blocks</span></code>, <code class="docutils literal notranslate"><span class="pre">--memory</span></code> and <code class="docutils literal notranslate"><span class="pre">--cores</span></code> still overrule it. <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">1</span></code> runs one block at a time.</p></li>
+</ul>
+</li>
+<li><p><strong>The memory that a run in blocks is expected to take is higher on macOS</strong>, where a process keeps large blocks of memory that it has freed. The whole MTC region took 23% more
+than was expected there.</p></li>
+<li><p><strong>The Run tab of the browser app is the graph of the model, and each step on it has its time</strong>, while a run goes and after it. A step that runs is yellow, one in a
+run in blocks says how many of them have done it (<code class="docutils literal notranslate"><span class="pre">2/4</span></code>), and a failed one is red, with the reason beside it. Each pass of a loop has a button with its time and how much of the
+demand it moved. Several runs at once have a button each, and any saved run can be picked, also from the Results tab. The Graph tab is part of it
+(<a class="reference internal" href="../ui-run.html"><span class="std std-doc">Run in the app</span></a>).</p></li>
+<li><p><strong>The Run tab of the browser app starts several things in one go.</strong> Tick the project as it is, its scenarios and its studies. They go one after the other, the project as it is first,
+and scenarios several at once where they fit. The panel lists them, each with its time and a Stop of its own, and <strong>Compare them</strong> opens Results on them when all are over
+(<a class="reference internal" href="../ui-run.html#start-a-run"><span class="std std-ref">Start a run</span></a>).</p>
+<ul>
+<li><p>The form has the households, the seed, runs with other seeds, the runs and blocks at once, the cores and the places to carry on from. An empty box shows what the project says.</p></li>
+<li><p>Before anything starts it says how many runs that makes, which saved ones they replace, and the commands that do the same. A study says how many of its runs are there already,
+and what changed when they are of an older project.</p></li>
+</ul>
+</li>
+<li><p><strong>The browser app runs only what changed.</strong> Its Run form carries on from a saved run that kept checkpoints, as <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">--from</span></code> does: it says what an edit changed, marks the
+steps that run again on the graph and takes the others from the run. A run that failed is carried on from where it got to. The run.json of such a run says which one it
+carries on from, under <code class="docutils literal notranslate"><span class="pre">carried_on</span></code> (<a class="reference internal" href="../ui-run.html#run-only-what-changed"><span class="std std-ref">Run only what changed</span></a>).</p></li>
+<li><p><strong>The Run form of the browser app has what few runs need, under one fold</strong>: the run that scenarios start from, or a start afresh (<code class="docutils literal notranslate"><span class="pre">--base</span></code>, <code class="docutils literal notranslate"><span class="pre">--cold</span></code>), shares in place of single
+choices (<code class="docutils literal notranslate"><span class="pre">--mode</span> <span class="pre">fractional</span></code>), and other values for the project's own options (<code class="docutils literal notranslate"><span class="pre">--option</span></code>). A calibration takes its cores and options there too, and one that was saved under
+another name can be carried on (<a class="reference internal" href="../ui-run.html#rarely-needed"><span class="std std-ref">Rarely needed</span></a>).</p></li>
+<li><p><strong>A click on Start is no longer lost</strong> in the browser app when a file of the project changed just before. The button was off for a moment then, and now it waits for the check and starts the run. The same holds for Start the calibration and Start the search.
+Nor is a click or a key lost when the graph beside the form is read again after an edit.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">progress.jsonl</span></code> has a line for each pass of a loop that ended</strong>: its seconds, how much demand moved, and whether that settled the loop. The lines of a run in blocks say
+how many blocks there are.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">--checkpoint</span> <span class="pre">all</span></code> works with several scenarios or seeds at once.</strong> Each run was also given a share of the memory, which it refuses beside <code class="docutils literal notranslate"><span class="pre">--checkpoint</span></code>, so all of them stopped.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">run</span> <span class="pre">--scenario</span></code> takes a list of any length.</strong> Names of more than 255 letters in all stopped with <code class="docutils literal notranslate"><span class="pre">File</span> <span class="pre">name</span> <span class="pre">too</span> <span class="pre">long</span></code>.</p></li>
-<li><p><strong>A large run on a Mac no longer stops at its end with &quot;Concurrent access has been detected&quot;.</strong> Every run of the whole Bay Area that we made there did, once its results were written: the figures
-of its dashboard look skims up on several threads at once, in tables of over 200,000 rows, and Numba ended the process. The browser app could stop the same way. Such look-ups wait for each other now.
-Releases 0.3.0 to 0.4.0 have the fault.</p></li>
+<li><p><strong>A run no longer writes <code class="docutils literal notranslate"><span class="pre">graph.html</span></code> into its folder.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">graph</span> <span class="pre">PROJECT</span> <span class="pre">-o</span> <span class="pre">page.html</span></code> makes the same page, and the Run tab of
+<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> has the drawing (<a class="reference internal" href="../cli.html#the-interactive-page"><span class="std std-ref">The interactive page</span></a>).</p></li>
+<li><p><strong>A model's <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> can count and add up related rows</strong>, such as <code class="docutils literal notranslate"><span class="pre">n_adults:</span> <span class="pre">count(members,</span> <span class="pre">age</span> <span class="pre">&gt;=</span> <span class="pre">18)</span></code> for a household. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> passed such a formula, and the run
+then stopped with <code class="docutils literal notranslate"><span class="pre">unable</span> <span class="pre">to</span> <span class="pre">find</span> <span class="pre">column</span> <span class="pre">&quot;count(members,</span> <span class="pre">age</span> <span class="pre">&gt;=</span> <span class="pre">18)&quot;</span></code>. It gives what the same formula gives in <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>, and lint checks the rows and columns it names
+(<a class="reference internal" href="../models/prepare.html#the-prepare-block"><span class="std std-ref">Preparing data for a model</span></a>).</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">probabilities:</span></code> with <code class="docutils literal notranslate"><span class="pre">match:</span> <span class="pre">[]</span></code>, the same shares for every row, stopped the run</strong>, though lint passed it. It draws from the one row of the table now.</p></li>
+<li><p><strong>A warning in a run's output is a note.</strong> It is one line, <code class="docutils literal notranslate"><span class="pre">note:</span> <span class="pre">...</span></code>, as the commands print their other notes, and no longer names the line of choicegraph's code that
+gave it. <code class="docutils literal notranslate"><span class="pre">explain</span> <span class="pre">--shares</span> <span class="pre">--analytic</span></code> printed such a warning twice.</p></li>
+<li><p><strong>A saved run is no longer called stale when its coefficients CSV has the same numbers in another order of rows</strong>, or written another way. A run saved before this is called stale once.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">status</span></code> no longer calls a run stale when a setting says the same in other words</strong>: the patterns of <code class="docutils literal notranslate"><span class="pre">times:</span></code> or the keys of <code class="docutils literal notranslate"><span class="pre">rename:</span></code> in another order, or a skim times 1. A run
+saved before this is called stale once.</p></li>
 <li><p><strong>Ctrl-C twice no longer leaves a calibration's last result half put back.</strong> A calibration that is stopped puts its last result back. A second Ctrl-C at that moment, or a second ask of the
 browser app, left <code class="docutils literal notranslate"><span class="pre">runs/NAME</span></code> half deleted, with the last result in <code class="docutils literal notranslate"><span class="pre">runs/NAME.before</span></code>. It waits until the result is back now. The same holds for a run that stops before its first step.</p></li>
 </ul>
-<section id="a-range-on-every-forecast">
-<h3>A range on every forecast<a class="headerlink" href="#a-range-on-every-forecast" title="Link to this heading">¶</a></h3>
+</section>
+<section id="calibration-and-estimation">
+<h3>Calibration and estimation<a class="headerlink" href="#calibration-and-estimation" title="Link to this heading">¶</a></h3>
 <ul class="simple">
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code> gives every change its range from one run of each side.</strong> Other random numbers, and other households like these, would leave the change in it
-95 times in 100. <code class="docutils literal notranslate"><span class="pre">?</span></code> marks a change that may be chance, and <code class="docutils literal notranslate"><span class="pre">*</span></code> a number that the households alone can't tell, such as traffic: run both sides with <code class="docutils literal notranslate"><span class="pre">--seeds</span> <span class="pre">4</span></code> for its
-range. The range is in the Results tab of the browser app and in the CSVs too, as <code class="docutils literal notranslate"><span class="pre">&lt;value&gt;_low</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;value&gt;_high</span></code>, and <code class="docutils literal notranslate"><span class="pre">compare.json</span></code> says under <code class="docutils literal notranslate"><span class="pre">ranges</span></code> what it is worked out from. On 5,000 households
-93 to 95 of 100 changes lay in it, also with a road loop and with shadow prices (<a class="reference internal" href="../how-sure.html"><span class="std std-doc">How sure is a forecast?</span></a>).</p></li>
-<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span></code> writes <code class="docutils literal notranslate"><span class="pre">covariance.csv</span></code></strong>: how far each coefficient may be from its estimate, and which of them go together. <code class="docutils literal notranslate"><span class="pre">--accept</span></code> keeps it in the project, in
-<code class="docutils literal notranslate"><span class="pre">estimations/NAME/</span></code>.</p></li>
-<li><p><strong>A study can draw the coefficients that an estimation fitted</strong>, all together and by the errors of the fit: <code class="docutils literal notranslate"><span class="pre">vary:</span> <span class="pre">{estimations:</span> <span class="pre">[modes,</span> <span class="pre">destinations]}</span></code>
-(<a class="reference internal" href="../studies.html#coefficients-that-you-estimated"><span class="std std-ref">more</span></a>). Its results have them as one input, <em>estimated coefficients</em>.</p></li>
+<li><p><strong>A calibration is set up in the browser app.</strong> <strong>+ New calibration</strong> on the Run tab shows what the model gives now, with a box for the target of each row beside it, suggests
+which numbers may move, and writes the files of <code class="docutils literal notranslate"><span class="pre">calibrations/NAME/</span></code>. The same page changes a calibration that the project has, and comments in its files stay. A target from
+a survey can be set there too (<a class="reference internal" href="../ui-run.html#set-one-up"><span class="std std-ref">Set one up</span></a>).</p></li>
+<li><p><strong>A calibration is accepted in the browser app.</strong> <strong>Accept these numbers</strong> on its report writes what <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span> <span class="pre">NAME</span> <span class="pre">--accept</span></code> writes, and each number is then in the
+changes list, with Undo (<a class="reference internal" href="../ui-results.html#accept-its-numbers"><span class="std std-ref">Accept its numbers</span></a>).</p></li>
+<li><p><strong>An estimation is set up, fitted and accepted in the browser app.</strong> <strong>Estimate it</strong> on the Run tab picks the survey, the models and which of their numbers are fitted, starts
+the fit, and shows what it found: how much better the choices are explained, the share of each option in the survey and in the model before and after, and how sure each number
+is. <strong>Accept these numbers</strong> writes what <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span> <span class="pre">NAME</span> <span class="pre">--accept</span></code> writes, and each number is then in the changes list, with Undo.
+The numbers that stay are listed too, those that an import from ActivitySim holds (<code class="docutils literal notranslate"><span class="pre">constrain</span></code> T) among them, and <strong>Fit it</strong> lets one go
+(<a class="reference internal" href="../ui-estimate.html"><span class="std std-doc">Estimate in the app</span></a>).</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span></code> writes <code class="docutils literal notranslate"><span class="pre">shares.csv</span></code></strong>, the share of each option in the survey, in the model as it was and in the model as fitted (<a class="reference internal" href="../estimation.html"><span class="std std-doc">its files</span></a>).</p></li>
+<li><p><strong>A calibration of tour modes goes by the cars that the tours got.</strong> Where a home shares its cars, or a park-and-ride lot fills up, the tours that find none choose again. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span></code> counted
+what they would choose with a car for everyone, so the run it saved ended off its targets: 64% of Brisbane's tours to work by people driving alone, where the target is 67%. Now it calibrates the values that the
+run ends with, as it does with shadow prices found by simulation. The kind of a step says who chooses again, with <code class="docutils literal notranslate"><span class="pre">Kind.chooses_again</span></code>
+(<a class="reference internal" href="../calibration-file.html#all-limitations"><span class="std std-ref">All limitations</span></a>).</p></li>
+<li><p><strong>A calibration moves the coefficients of a model that only the code of another step runs</strong> (<code class="docutils literal notranslate"><span class="pre">step.other_step</span></code>). It said that the run has no such model
+(<a class="reference internal" href="../calibration-file.html#all-limitations"><span class="std std-ref">All limitations</span></a>).</p></li>
+</ul>
+</section>
+<section id="cars-of-a-household">
+<h3>Cars of a household<a class="headerlink" href="#cars-of-a-household" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>A household shares its cars, so that none is in two places at once.</strong> <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">{cars:</span> <span class="pre">{modes:</span> <span class="pre">[...]}}</span></code> on the tour mode choice of the ActivitySim extension says which modes take a car. Every
+tour first chooses as if one were there. Where a home has too few, the cars go to the tours that together gain the most by them, error terms included, and the others choose again without one.
+<code class="docutils literal notranslate"><span class="pre">tours.car_available</span></code> and <code class="docutils literal notranslate"><span class="pre">tours.car</span></code> say who had which. It needs <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code>. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span></code> works out whether a car was left for a tour, so the survey need not say it
+(<a class="reference internal" href="../extensions/activitysim/household-cars.html"><span class="std std-doc">Cars of a household</span></a>).</p></li>
+<li><p><strong>A package can take <code class="docutils literal notranslate"><span class="pre">atwork_subtour_mode_choice</span></code> without <code class="docutils literal notranslate"><span class="pre">tour_mode_choice</span></code></strong>, whose spec it shares, when that file has <code class="docutils literal notranslate"><span class="pre">with:</span></code> too. It did not load, as nothing read those settings.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">Kind.fills</span></code> of an extension's kind</strong> names the columns that its <code class="docutils literal notranslate"><span class="pre">on_survey</span></code> works out from what everybody took, and <code class="docutils literal notranslate"><span class="pre">on_survey</span></code> is given the columns that hold it, as a third argument
+(<a class="reference internal" href="../develop/extensions.html#a-kind-kinds"><span class="std std-ref">A kind</span></a>).</p></li>
+<li><p><strong>The day of a household in the browser app draws a car once when one person hands it to another within the hour.</strong> The minutes of a trip are the page's own, and they could put the car in two places.</p></li>
+</ul>
+</section>
+<section id="what-lint-and-the-editor-find">
+<h3>What <code class="docutils literal notranslate"><span class="pre">lint</span></code> and the editor find<a class="headerlink" href="#what-lint-and-the-editor-find" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> names each model that reads the logsum of a later one, where that one reads a column that only its own step fills.</strong> The run stopped at them one by one, as the column is blank until
+then.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> reads the file of every scenario</strong>, also without <code class="docutils literal notranslate"><span class="pre">--scenario</span></code>, and reports one that can't be read or that starts from a scenario that is not there.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> refuses a count of other rows in a summary's <code class="docutils literal notranslate"><span class="pre">where:</span></code> or <code class="docutils literal notranslate"><span class="pre">value:</span></code></strong>, which stopped a run at its end. It says to make it a derived column of the table.</p></li>
+<li><p><strong>A name under a spec's <code class="docutils literal notranslate"><span class="pre">labels:</span></code> that no term reads is a note of <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code>.</strong> It stopped the model from loading, also when the term that read it was only taken out
+(<a class="reference internal" href="../models/spec.html#labels"><span class="std std-ref">Labels</span></a>).</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> checks a model with the numbers that <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> gives</strong>, of project.yaml or of a scenario, as a run reads them. A nest's scale above that of the nest around it
+passed there, and stopped the run.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">schema</span></code> says in plain words what each key of a step and a model does</strong>, for the editor that reads it.</p></li>
+</ul>
+</section>
+<section id="speed-and-memory">
+<h3>Speed and memory<a class="headerlink" href="#speed-and-memory" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>Models of a project with two zone levels run in compiled code.</strong> Those that read skims, such as mode choice and the zones of trips, were computed with NumPy. With 10,000 of PSRC's households the zones of
+trips take 4 s in place of 69, and every choice is the same. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compile</span></code> makes the code for them ahead (<a class="reference internal" href="../develop/skims.html#two-zone-levels"><span class="std std-ref">Two zone levels</span></a>).</p></li>
+<li><p><strong>Accessibility with two zone levels takes a tenth of the time.</strong> What is between large zones is worked out once for each pair of them, not of small zones, with the same numbers. SEMCOG's, with 28,637 small zones, took
+16 minutes and takes 1 (<a class="reference internal" href="../develop/skims.html#two-zone-levels"><span class="std std-ref">Two zone levels</span></a>).</p></li>
+<li><p><strong>Skims larger than the memory wait less for the disk.</strong> Before a compiled model computes a chunk of choosers, choicegraph asks for the parts of the skims that the chunk reads, so that the disk brings them in
+together, and no longer reads whole matrices that cannot stay in memory. On the whole of SANDAG, whose skims are 50 GB, a machine of 17 GB with four blocks at once computes a chunk of the scheduling of work tours in about 5 s in place of 50. The results are the same. Not on Windows
+(<a class="reference internal" href="../develop/skims.html#skims-larger-than-the-memory"><span class="std std-ref">Skims larger than the memory</span></a>).</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">activitysim.disaggregate_accessibility</span></code> divides its work among the processes of a run.</strong> Each of them worked out every origin zone, so four processes took four times the memory, and the whole of SANDAG stopped in this step
+with the default settings. Each takes a share of the origins now, and the nearest origin zone is looked up only for homes in a zone that is none. The results are the same.</p></li>
+<li><p><strong>A large run on a Mac no longer stops at its end with &quot;Concurrent access has been detected&quot;.</strong> Every run of the whole Bay Area that we made there did, once its results were written: the figures
+of its dashboard look skims up on several threads at once, in tables of over 200,000 rows, and Numba ended the process. The browser app could stop the same way. Such look-ups wait for each other now.
+Releases 0.3.0 to 0.4.0 have the fault.</p></li>
+</ul>
+</section>
+<section id="activitysim-s-regions">
+<span id="activitysims-regions"></span><h3>ActivitySim's regions<a class="headerlink" href="#activitysim-s-regions" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>The browser app shows any ActivitySim region as it shows the Bay Area</strong>, as the next five lines say. No model chooses otherwise.</p></li>
+<li><p><strong>A project says how each mode is drawn</strong>: <code class="docutils literal notranslate"><span class="pre">looks:</span></code> in its <code class="docutils literal notranslate"><span class="pre">words.yaml</span></code> has <code class="docutils literal notranslate"><span class="pre">walk</span></code>, <code class="docutils literal notranslate"><span class="pre">bike</span></code>, <code class="docutils literal notranslate"><span class="pre">car</span></code>, <code class="docutils literal notranslate"><span class="pre">taxi</span></code> or <code class="docutils literal notranslate"><span class="pre">transit</span></code> for a mode
+(<a class="reference internal" href="../ui-results.html#what-a-project-can-tell-the-page"><span class="std std-ref">What a project can tell the page</span></a>). A mode without words goes by the nest that it is in, and the transit modes of
+ARC and MWCOG have their names, so that a walk to a train is no longer drawn as a walk.</p></li>
+<li><p><strong>A project imported from ActivitySim shows a household's day</strong>: the import gives its trips the hour at which they leave, how long they take and whether they take a car of the
+household (<code class="docutils literal notranslate"><span class="pre">clock</span></code>, <code class="docutils literal notranslate"><span class="pre">minutes</span></code>, <code class="docutils literal notranslate"><span class="pre">uses_car</span></code>), and its report says what they assume. Import a project again to have them.</p></li>
+<li><p><strong>People have their names</strong> (<em>Woman, 43</em>, <em>Full-time worker</em>) where the project has ActivitySim's codes and does not say what they mean.</p></li>
+<li><p><strong>The Results tab shows half hours as times</strong>, <em>7:30 am</em> where it had the number 10, in a project whose trips have a <code class="docutils literal notranslate"><span class="pre">clock</span></code>. The hours in which ARC's trips leave no longer have
+the labels of how long a stop lasts.</p></li>
+<li><p><strong>The SANDAG starter has the summaries of the MTC starter</strong>, among them the distance driven per person, and its trips have their length. Its final tables
+hold every column of the project, so they have new ones: 13 of trips, and one each of tours and persons.</p></li>
+<li><p><strong>The browser app says whether each model chooses what a finished ActivitySim run chose</strong>, as <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">activitysim</span></code> does. Press <strong>Against ActivitySim</strong> on the Results
+tab and name the run's output folder. A model that differs opens on its first differing choices, with the utilities behind them term by term. The command also writes
+<code class="docutils literal notranslate"><span class="pre">report.json</span></code>, which holds all that it prints, and says on stderr which step it is at
+(<a class="reference internal" href="../import-check.html#in-the-browser-app"><span class="std std-ref">Check that it chooses the same</span></a>).</p></li>
+<li><p><strong>ActivitySim's models of six regions as an example</strong>, <code class="docutils literal notranslate"><span class="pre">examples/activitysim</span></code>: MTC, MTC extended, ARC, MWCOG, PSRC, SEMCOG and SANDAG. One command downloads a model and its
+data from the source and makes a project that runs with no edit (<a class="reference internal" href="../activitysim-models.html"><span class="std std-doc">ActivitySim's models</span></a>, with a page and a scenario to try for each).
+With <code class="docutils literal notranslate"><span class="pre">--larger</span></code>, <code class="docutils literal notranslate"><span class="pre">build.py</span></code> takes the data that ActivitySim publishes for more of the region, for all but SANDAG, and the docs give the time and memory of
+<a class="reference internal" href="../activitysim-models.html#with-100-000-households"><span class="std std-ref">a run of 100,000 households</span></a> of each.</p></li>
+</ul>
+</section>
+<section id="examples">
+<h3>Examples<a class="headerlink" href="#examples" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>The Brisbane example makes its own traffic.</strong> The cars of a run of <code class="docutils literal notranslate"><span class="pre">examples/brisbane/calibrated</span></code> go on the roads, with vans, trucks and cars from the towns around
+the region, and everybody chooses again with the new travel times, until under 1% of the car trips change. The whole region, 3.78 million
+people, takes 33 minutes and 4.0 GB on 4 cores, and a car trip then takes as long as in the travel survey, to about a minute at every distance.
+Its models are calibrated again on those times. <code class="docutils literal notranslate"><span class="pre">--flow</span> <span class="pre">models</span></code> runs them once without the roads
+(<a class="reference internal" href="../brisbane-roads.html"><span class="std std-doc">Its own traffic</span></a>).</p></li>
+<li><p><strong>In the Brisbane example a home shares its cars, and every car comes home.</strong> A passenger has a tour mode of their own, <code class="docutils literal notranslate"><span class="pre">RIDE</span></code>, from what the survey says of who drove. A tour by park and ride leaves
+its car at one station and comes home by it (<code class="docutils literal notranslate"><span class="pre">STATION</span></code> in the travel times). The roads get one car for each trip that somebody drives, to a station too, in place of the people divided by 2 or 3.33.
+Adults without a licence go out less than others. Of 1,000 people, those with a job make 2.7 tours to class a day, and 1.0 to 1.5 in the survey. They made many more, as class was available only to people
+whose school the survey knows, and it knows only those who went.
+The example is estimated and calibrated again, and <code class="docutils literal notranslate"><span class="pre">check.py</span></code> compares who takes the car where a home has too few (<a class="reference internal" href="../brisbane-cars.html"><span class="std std-doc">Whose car is it?</span></a>).</p></li>
 <li><p><strong>Brisbane has a study ready to run</strong>, <code class="docutils literal notranslate"><span class="pre">how_sure</span></code>: how sure is what faster transit changes, with the errors of every model that it fitted and travel times up to 10% off, which is our guess
 (<a class="reference internal" href="../how-sure.html#brisbane-a-forecast-with-its-range"><span class="std std-ref">its forecast with its range</span></a>).</p></li>
-<li><p><strong>A study, or several scenarios or seeds, that was stopped could leave a run behind</strong>: one that was just starting, on Windows or when <code class="docutils literal notranslate"><span class="pre">kill</span></code> reached the command alone, or
-those that took more than 3 s to stop in the browser app. The command that carried on then met that run in its folder, and said that one of its runs had failed.</p></li>
+<li><p><strong>An example of a home that plans its day together</strong>, <code class="docutils literal notranslate"><span class="pre">examples/brisbane/tasha</span></code>: the people of the Brisbane example, modelled the way of TASHA, the model of Toronto. They choose what to do, the
+activities are put into the day one after another, the cars go to the tours for which the utility of the whole home is largest, and who has none may get a lift from someone who really
+drives (<a class="reference internal" href="../brisbane-tasha.html"><span class="std std-doc">Brisbane, the TASHA way</span></a>).</p></li>
+<li><p><strong>Seventeen projects and policies to try on the whole Bay Area</strong>: <code class="docutils literal notranslate"><span class="pre">examples/mtc_region/policies.py</span></code> writes them as scenarios (tolls, fares, a rail line, a closed bridge, more
+and fewer jobs), and <code class="docutils literal notranslate"><span class="pre">check_policies.py</span></code> sets each result beside what a planner would expect (<a class="reference internal" href="../bay-area.html#try-projects-and-policies-on-it"><span class="std std-ref">the cases</span></a>).
+A docs page shows what <a class="reference internal" href="../bay-area-policies.html"><span class="std std-doc">six of them do to all 2.9 million households</span></a>, on charts and maps.</p></li>
+<li><p><strong>An example for fractional runs</strong>, <code class="docutils literal notranslate"><span class="pre">examples/mtc_segments</span></code>: the 5,000 households of prototype_mtc as 1,477 weighted segments, each with the probability
+of every number of cars, and the expected households by zone (<a class="reference internal" href="../concepts/micro-fractional.html#try-it-car-ownership-by-segment"><span class="std std-ref">Micro and fractional runs</span></a>).</p></li>
+</ul>
+</section>
+<section id="the-browser-app-on-a-phone-in-a-browser-tab-and-on-windows">
+<h3>The browser app on a phone, in a browser tab and on Windows<a class="headerlink" href="#the-browser-app-on-a-phone-in-a-browser-tab-and-on-windows" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>The Run tab of the browser app fits a phone.</strong> What a run prints takes the place of the graph, where its lines were drawn over the details of the run and could not be closed again. The details
+leave half of the room to the graph, every table of the legend shows, and the time of a step is a line under its name.</p></li>
+<li><p>On a phone, the ranges of Results stay inside their cards, the explanation above the charts scrolls away with the page, and on Explain the hours of a tour are no longer covered by one made
+from it, such as lunch from work.</p></li>
+<li><p><strong>The browser app has one set of text sizes</strong>: one for titles, one for headings, one for text and one for what is said beside it. It had 21. A phone no longer makes the text of a
+wide line larger, or zooms into a box that is typed in and leaves the page too wide.</p></li>
+<li><p>On a phone, the title and the command at the top of Results use the whole width.</p></li>
+<li><p>In the browser app, a project with no saved run had no button to start one on a phone, and a <strong>Start the run</strong> that waits for something could not be read.</p></li>
+<li><p>In a browser tab, Results warned that a run made there came from an unknown choicegraph. A run records the version of the code that made it now, from any folder.</p></li>
+<li><p>The black bar over the app in a browser tab stays closed once it is closed, also through a run. Only something that went wrong brings it back.</p></li>
+<li><p>When a download of the app in a browser tab fails, the bar at its top says so. It said <code class="docutils literal notranslate"><span class="pre">app</span> <span class="pre">is</span> <span class="pre">undefined</span></code>.</p></li>
+<li><p>On Windows, the browser app no longer shows an empty line after each line that a run prints.</p></li>
+<li><p>On Windows, a page of the browser app no longer shows <code class="docutils literal notranslate"><span class="pre">PermissionError</span></code> when it reads a file in the instant in which an edit replaces it.</p></li>
+<li><p><strong>A taxi has an icon of its own</strong> in the browser app: it had the one of a car.</p></li>
+<li><p>In the browser app, the bar with <strong>Revert all</strong> jumped down as a model opened, so a quick click could miss it, and an answer from before a revert could put the reverted
+changes back on the page until the next edit.</p></li>
+<li><p>In the browser app on a slow machine, the question that <strong>Revert all</strong> asks and the editor of a filter on the Results tab could close by themselves, when they were opened just as
+the page changed.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">skills</span> <span class="pre">install</span></code> and <code class="docutils literal notranslate"><span class="pre">skills</span> <span class="pre">list</span></code> find the project</strong> from a folder inside it, as the other commands do. They took the folder they were given in.</p></li>
 </ul>
 </section>
 </section>
-<section id="id1">
-<span id="040-2026-12-28"></span><h2>0.4.0 (2026-12-28)<a class="headerlink" href="#id1" title="Link to this heading">¶</a></h2>
-<section id="results-that-change">
-<h3>Results that change<a class="headerlink" href="#results-that-change" title="Link to this heading">¶</a></h3>
+<section id="id2">
+<span id="040-2026-12-28"></span><h2>0.4.0 (2026-12-28)<a class="headerlink" href="#id2" title="Link to this heading">¶</a></h2>
+<section id="id3">
+<span id="results-that-change-1"></span><h3>Results that change<a class="headerlink" href="#id3" title="Link to this heading">¶</a></h3>
 <p>No starter and no example but Brisbane chooses otherwise than with 0.3.1. These do:</p>
 <ul class="simple">
 <li><p><strong>A run on a skim store that was copied over an older one</strong>, or on two-zone skims after an edit to <code class="docutils literal notranslate"><span class="pre">pair_skims:</span></code> or <code class="docutils literal notranslate"><span class="pre">ignore_skims:</span></code>: run again.</p></li>
@@ -818,8 +898,8 @@ column with a name such as <code class="docutils literal notranslate"><span clas
 <li><p><strong>Lint says when a GeoJSON file for <code class="docutils literal notranslate"><span class="pre">map:</span></code> is not in degrees</strong>, as its map has no scale then.</p></li>
 </ul>
 </section>
-<section id="runs">
-<h3>Runs<a class="headerlink" href="#runs" title="Link to this heading">¶</a></h3>
+<section id="id4">
+<span id="runs-1"></span><h3>Runs<a class="headerlink" href="#id4" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><strong>A chooser with no round number stops the run.</strong> With <code class="docutils literal notranslate"><span class="pre">sequence:</span> <span class="pre">{rounds:</span> <span class="pre">tour_num}</span></code>, a tour whose <code class="docutils literal notranslate"><span class="pre">tour_num</span></code> was empty made no choice, and nothing said so. The
 message names the column and for how many it is empty. A chooser that the model's <code class="docutils literal notranslate"><span class="pre">filter:</span></code> leaves out may have none.</p></li>
@@ -914,8 +994,8 @@ own to change them there. Before, it showed a Python error.</p></li>
 <li><p><strong>Codes that start with a zero show as they are in the Results tab.</strong> A summary by county showed <code class="docutils literal notranslate"><span class="pre">06075</span></code> as 6,075; the saved CSV was right.</p></li>
 </ul>
 </section>
-<section id="calibration-and-estimation">
-<h3>Calibration and estimation<a class="headerlink" href="#calibration-and-estimation" title="Link to this heading">¶</a></h3>
+<section id="id5">
+<span id="calibration-and-estimation-1"></span><h3>Calibration and estimation<a class="headerlink" href="#id5" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><strong>A target for a code such as <code class="docutils literal notranslate"><span class="pre">01</span></code> finds its row.</strong> A code of text that reads as a number (a county's <code class="docutils literal notranslate"><span class="pre">001</span></code>, a class called <code class="docutils literal notranslate"><span class="pre">1.50</span></code>, <code class="docutils literal notranslate"><span class="pre">True</span></code>) was read
 as that number, so every run set its rows beside a model value of 0, and a calibration left them out as misspelt.</p></li>
@@ -997,16 +1077,16 @@ do not: only the chart adds them. The page now says so.</p></li>
 </ul>
 </section>
 </section>
-<section id="id2">
-<span id="031-2026-12-27"></span><h2>0.3.1 (2026-12-27)<a class="headerlink" href="#id2" title="Link to this heading">¶</a></h2>
+<section id="id6">
+<span id="031-2026-12-27"></span><h2>0.3.1 (2026-12-27)<a class="headerlink" href="#id6" title="Link to this heading">¶</a></h2>
 <ul class="simple">
 <li><p><strong>Compare, &quot;What they could choose&quot;, always shows the numbers of the button that is pressed.</strong> When a click was taken back just as its answer
 arrived, the table could take the answer of the other button and stay faded, until something else on the screen was changed. It was seen in WebKit, the
 engine of Safari, and could happen in any browser on a slow machine.</p></li>
 </ul>
 </section>
-<section id="id3">
-<span id="030-2026-12-27"></span><h2>0.3.0 (2026-12-27)<a class="headerlink" href="#id3" title="Link to this heading">¶</a></h2>
+<section id="id7">
+<span id="030-2026-12-27"></span><h2>0.3.0 (2026-12-27)<a class="headerlink" href="#id7" title="Link to this heading">¶</a></h2>
 <section id="a-new-example-brisbane">
 <h3>A new example: Brisbane<a class="headerlink" href="#a-new-example-brisbane" title="Link to this heading">¶</a></h3>
 <ul class="simple">
@@ -1017,8 +1097,8 @@ and warns and goes on when a file is newer. <a class="reference internal" href="
 cannot do yet.</p></li>
 </ul>
 </section>
-<section id="id4">
-<span id="runs-1"></span><h3>Runs<a class="headerlink" href="#id4" title="Link to this heading">¶</a></h3>
+<section id="id8">
+<span id="runs-2"></span><h3>Runs<a class="headerlink" href="#id8" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><strong>A smaller choice log</strong>, with the same choices: 59% less on the disk for the whole Bay Area under <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code> (3.26 GB, now 1.34 GB), and
 39% less under <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">monte_carlo</span></code> (50,000 households). It keeps seven digits of <code class="docutils literal notranslate"><span class="pre">prob</span></code>, <code class="docutils literal notranslate"><span class="pre">logsum</span></code> and <code class="docutils literal notranslate"><span class="pre">margin</span></code>, and a run in blocks leaves
@@ -1249,8 +1329,8 @@ the first two as you type, a new <code class="docutils literal notranslate"><spa
 stops a run when the file has the table's own name for it, and <code class="docutils literal notranslate"><span class="pre">1e-3</span></code> is a number.</p></li>
 </ul>
 </section>
-<section id="id5">
-<span id="the-browser-app-1"></span><h3>The browser app<a class="headerlink" href="#id5" title="Link to this heading">¶</a></h3>
+<section id="id9">
+<span id="the-browser-app-1"></span><h3>The browser app<a class="headerlink" href="#id9" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><strong>The Households tab follows one household of a saved run through its day</strong>, on a map and a timeline, with the chance of every choice. Open
 a choice to see what else was available, why it was not taken, and what would have changed it. The list of households begins with the least
@@ -1298,8 +1378,8 @@ no line serves were assigned all the same. Such riders now ride a line or are co
 period in which none of a class's lines run. Of two walk links between the same nodes, riders take the shorter, not both.</p></li>
 </ul>
 </section>
-<section id="id6">
-<span id="coming-from-activitysim-1"></span><h3>Coming from ActivitySim<a class="headerlink" href="#id6" title="Link to this heading">¶</a></h3>
+<section id="id10">
+<span id="coming-from-activitysim-1"></span><h3>Coming from ActivitySim<a class="headerlink" href="#id10" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><strong>Park and ride.</strong> The import of ActivitySim configs now takes <code class="docutils literal notranslate"><span class="pre">park_and_ride_lot_choice.yaml</span></code> and all of its settings: who can use a lot, full
 lots, lots for tours from work, and lots in the logsums. On ActivitySim's example with made-up lots all 5,000 households choose
@@ -1428,8 +1508,8 @@ took 18 seconds, now 2. The time went with the square of the rows.</p></li>
 </ul>
 </section>
 </section>
-<section id="id7">
-<span id="020-2026-12-26"></span><h2>0.2.0 (2026-12-26)<a class="headerlink" href="#id7" title="Link to this heading">¶</a></h2>
+<section id="id11">
+<span id="020-2026-12-26"></span><h2>0.2.0 (2026-12-26)<a class="headerlink" href="#id11" title="Link to this heading">¶</a></h2>
 <p>Calibration, estimation, uncertainty studies, a browser app (experimental), <code class="docutils literal notranslate"><span class="pre">explain</span></code> in plain sentences, a comparison with
 ActivitySim choice by choice, Windows, a faster demand and supply loop, and a review of the whole code: bugs put right, faster
 start and lookups, and modules in folders. Models choose as they did in 0.1.0, except where a fix below says otherwise. The
@@ -1736,8 +1816,8 @@ lint. Lint warns when a project writes again a summary that a parent's Python su
 <code class="docutils literal notranslate"><span class="pre">extends:</span> <span class="pre">activitysim/mwcog</span></code> needs its files: make it from the import, or copy the starter from 0.1.0.</p></li>
 </ul>
 </section>
-<section id="id8">
-<span id="results-that-change-1"></span><h3>Results that change<a class="headerlink" href="#id8" title="Link to this heading">¶</a></h3>
+<section id="id12">
+<span id="results-that-change-2"></span><h3>Results that change<a class="headerlink" href="#id12" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>A demand and supply loop ends a little apart from where 0.1.0's did, within what the loop leaves open: each road assignment
 starts from the last one (<a class="reference internal" href="#roads-and-transit-in-a-loop">above</a>). On the Bay Area with 50,000 households 0.2% of the car
@@ -1908,8 +1988,8 @@ runs on.</p></li>
 </ul>
 </section>
 </section>
-<section id="id9">
-<span id="010-2026-12-25"></span><h2>0.1.0 (2026-12-25)<a class="headerlink" href="#id9" title="Link to this heading">¶</a></h2>
+<section id="id13">
+<span id="010-2026-12-25"></span><h2>0.1.0 (2026-12-25)<a class="headerlink" href="#id13" title="Link to this heading">¶</a></h2>
 <p>First release on PyPI. Python 3.11 and newer, tested on 3.11 to 3.14.</p>
 <section id="projects">
 <h3>Projects<a class="headerlink" href="#projects" title="Link to this heading">¶</a></h3>
@@ -1938,8 +2018,8 @@ the trips settle.</p></li>
 <li><p>Your own steps, in Python: a function in the project, or a pip package that imports from <code class="docutils literal notranslate"><span class="pre">choicegraph.extend</span></code>.</p></li>
 </ul>
 </section>
-<section id="id10">
-<span id="runs-2"></span><h3>Runs<a class="headerlink" href="#id10" title="Link to this heading">¶</a></h3>
+<section id="id14">
+<span id="runs-3"></span><h3>Runs<a class="headerlink" href="#id14" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">--memory</span> <span class="pre">16</span></code> keeps a run inside a memory budget by running households in blocks, and <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> runs N blocks at
 once. The choices are the same as in one piece.</p></li>
@@ -2033,41 +2113,56 @@ the steps depend on each other and what an edit made stale.</p></li>
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">Changelog</a><ul>
-<li><a class="reference internal" href="#unreleased">Unreleased</a><ul>
+<li><a class="reference internal" href="#id1">0.5.0 (2026-12-29)</a><ul>
+<li><a class="reference internal" href="#results-that-change">Results that change</a></li>
 <li><a class="reference internal" href="#a-range-on-every-forecast">A range on every forecast</a></li>
+<li><a class="reference internal" href="#scenarios-and-future-years">Scenarios and future years</a></li>
+<li><a class="reference internal" href="#who-gains-what-did-what-and-which-value-meets-a-goal">Who gains, what did what, and which value meets a goal</a></li>
+<li><a class="reference internal" href="#ask-from-an-ai-chat">Ask from an AI chat</a></li>
+<li><a class="reference internal" href="#results-on-charts-and-maps">Results, on charts and maps</a></li>
+<li><a class="reference internal" href="#change-a-model-in-the-browser-app">Change a model in the browser app</a></li>
+<li><a class="reference internal" href="#set-up-a-project-in-the-browser-app">Set up a project in the browser app</a></li>
+<li><a class="reference internal" href="#runs">Runs</a></li>
+<li><a class="reference internal" href="#calibration-and-estimation">Calibration and estimation</a></li>
+<li><a class="reference internal" href="#cars-of-a-household">Cars of a household</a></li>
+<li><a class="reference internal" href="#what-lint-and-the-editor-find">What <code class="docutils literal notranslate"><span class="pre">lint</span></code> and the editor find</a></li>
+<li><a class="reference internal" href="#speed-and-memory">Speed and memory</a></li>
+<li><a class="reference internal" href="#activitysim-s-regions">ActivitySim's regions</a></li>
+<li><a class="reference internal" href="#examples">Examples</a></li>
+<li><a class="reference internal" href="#the-browser-app-on-a-phone-in-a-browser-tab-and-on-windows">The browser app on a phone, in a browser tab and on Windows</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#id1">0.4.0 (2026-12-28)</a><ul>
-<li><a class="reference internal" href="#results-that-change">Results that change</a></li>
+<li><a class="reference internal" href="#id2">0.4.0 (2026-12-28)</a><ul>
+<li><a class="reference internal" href="#id3">Results that change</a></li>
 <li><a class="reference internal" href="#blocks-for-each-step">Blocks for each step</a></li>
 <li><a class="reference internal" href="#a-map-of-your-zones-and-a-model-in-a-browser-tab">A map of your zones, and a model in a browser tab</a></li>
-<li><a class="reference internal" href="#runs">Runs</a></li>
+<li><a class="reference internal" href="#id4">Runs</a></li>
 <li><a class="reference internal" href="#windows-and-speed">Windows, and speed</a></li>
 <li><a class="reference internal" href="#compare-and-studies">Compare and studies</a></li>
 <li><a class="reference internal" href="#the-browser-app">The browser app</a></li>
-<li><a class="reference internal" href="#calibration-and-estimation">Calibration and estimation</a></li>
+<li><a class="reference internal" href="#id5">Calibration and estimation</a></li>
 <li><a class="reference internal" href="#settings-files-and-what-lint-finds">Settings files, and what <code class="docutils literal notranslate"><span class="pre">lint</span></code> finds</a></li>
 <li><a class="reference internal" href="#coming-from-activitysim">Coming from ActivitySim</a></li>
 <li><a class="reference internal" href="#the-brisbane-example">The Brisbane example</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#id2">0.3.1 (2026-12-27)</a></li>
-<li><a class="reference internal" href="#id3">0.3.0 (2026-12-27)</a><ul>
+<li><a class="reference internal" href="#id6">0.3.1 (2026-12-27)</a></li>
+<li><a class="reference internal" href="#id7">0.3.0 (2026-12-27)</a><ul>
 <li><a class="reference internal" href="#a-new-example-brisbane">A new example: Brisbane</a></li>
-<li><a class="reference internal" href="#id4">Runs</a></li>
+<li><a class="reference internal" href="#id8">Runs</a></li>
 <li><a class="reference internal" href="#python-steps">Python steps</a></li>
 <li><a class="reference internal" href="#calibration">Calibration</a></li>
 <li><a class="reference internal" href="#estimation">Estimation</a></li>
 <li><a class="reference internal" href="#settings-files">Settings files</a></li>
-<li><a class="reference internal" href="#id5">The browser app</a></li>
+<li><a class="reference internal" href="#id9">The browser app</a></li>
 <li><a class="reference internal" href="#transit">Transit</a></li>
-<li><a class="reference internal" href="#id6">Coming from ActivitySim</a></li>
+<li><a class="reference internal" href="#id10">Coming from ActivitySim</a></li>
 <li><a class="reference internal" href="#model-specs">Model specs</a></li>
 <li><a class="reference internal" href="#what-lint-finds">What <code class="docutils literal notranslate"><span class="pre">lint</span></code> finds</a></li>
 <li><a class="reference internal" href="#speed">Speed</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#id7">0.2.0 (2026-12-26)</a><ul>
+<li><a class="reference internal" href="#id11">0.2.0 (2026-12-26)</a><ul>
 <li><a class="reference internal" href="#studies-and-scenarios">Studies and scenarios</a></li>
 <li><a class="reference internal" href="#explain">Explain</a></li>
 <li><a class="reference internal" href="#roads-and-transit-in-a-loop">Roads and transit in a loop</a></li>
@@ -2076,17 +2171,17 @@ the steps depend on each other and what an edit made stale.</p></li>
 <li><a class="reference internal" href="#import-from-activitysim">Import from ActivitySim</a></li>
 <li><a class="reference internal" href="#windows">Windows</a></li>
 <li><a class="reference internal" href="#added">Added</a></li>
-<li><a class="reference internal" href="#id8">Results that change</a></li>
+<li><a class="reference internal" href="#id12">Results that change</a></li>
 <li><a class="reference internal" href="#fixed">Fixed</a></li>
 <li><a class="reference internal" href="#checks">Checks</a></li>
 <li><a class="reference internal" href="#faster">Faster</a></li>
 <li><a class="reference internal" href="#python">Python</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#id9">0.1.0 (2026-12-25)</a><ul>
+<li><a class="reference internal" href="#id13">0.1.0 (2026-12-25)</a><ul>
 <li><a class="reference internal" href="#projects">Projects</a></li>
 <li><a class="reference internal" href="#models">Models</a></li>
-<li><a class="reference internal" href="#id10">Runs</a></li>
+<li><a class="reference internal" href="#id14">Runs</a></li>
 <li><a class="reference internal" href="#checks-and-questions">Checks and questions</a></li>
 <li><a class="reference internal" href="#known-limits">Known limits</a></li>
 </ul>
@@ -2102,7 +2197,7 @@ the steps depend on each other and what an edit made stale.</p></li>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=6c02275b"></script>
+</div><script src="../_static/documentation_options.js?v=1dd76d02"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
