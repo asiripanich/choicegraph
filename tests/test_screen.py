@@ -72,7 +72,13 @@ def in_blocks(at_once=2, blocks=16):
     return board
 
 
-def test_the_screen_has_the_phases_the_blocks_done_and_the_step_and_chunk_of_each_that_runs():
+def test_the_screen_has_the_phases_the_blocks_done_and_the_step_and_chunk_of_each_that_runs(monkeypatch):
+    now, tick = (
+        time.time(),
+        time.perf_counter(),
+    )  # both stand still, or a slow machine is a second on by the time it draws
+    monkeypatch.setattr(time, "time", lambda: now)
+    monkeypatch.setattr(time, "perf_counter", lambda: tick)
     board = in_blocks()
     board.phase_now.due = time.perf_counter() + 250
     lines = [line.split() for line in drawn(board).splitlines()]
