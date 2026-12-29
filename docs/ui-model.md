@@ -25,7 +25,7 @@ Click a formula and type. A list shows what fits, what each name is and its valu
 | `hh.`, `person.`, `tour.` | what is known of the household, the person or the tour |
 | `workers`, or `work` | every name with that word, whosever data it is |
 | `ptype ==` | the values it can have, with what each code means |
-| `p.new_name` | a number that is made for you, at 0 |
+| `p.new_name` | a new number with that name, at 0 |
 
 - **Enter** takes the marked line, and saves the formula when there is nothing to take. A click elsewhere saves too, and **Esc** drops what you wrote.
 - **Short names are for typing.** `hh.num_workers` goes into the file by its long name, such as `chooser.num_workers` where a household chooses.

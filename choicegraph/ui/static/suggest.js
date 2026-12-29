@@ -57,7 +57,7 @@ export function suggest(names, { left, draft, right, fresh }, { term = null } = 
   if (/^[-\d.'"]/.test(typed)) return out;  // a number or a text of the person's own
   if (fresh && fresh.k === "num") return out;
   if (fresh && fresh.k === "coef") return terms ? numbers(names, "", [...left, ...right], term, add, fresh.name) : out;
-  if (head === "p" || head === "c" && names.constants.size) return head === "p" ? numbers(names, tail.replace(/^coef_/, ""), [...left, ...right], term, add) : add("Constants of the project", rank(constants(names), tail, [["label", 0], ["code", 0]]));
+  if (head === "p" || head === "c" && names.constants.size) return head === "p" ? numbers(names, tail, [...left, ...right], term, add) : add("Constants of the project", rank(constants(names), tail, [["label", 0], ["code", 0]]));
   if (head) {
     const leg = /^(\w+)\[/.exec(head), place = leg ? null : names.place(head);
     const some = leg ? [...names.each.keys()].map((x) => names.at(`${leg[1]}[alt].${x}`)).filter(Boolean) : place ? names.of(place) : [];
@@ -108,16 +108,16 @@ function beginnings(names) {
   return places;
 }
 
-// p.: the coefficients of the model, and a new one, by the keys that the model reads its coefficients by. now: the one that is opened
-function numbers(names, typed, others, term, add, now = null) {
-  const labels = (names.model.sheet || {}).labels || [];
+// p.: the coefficients of the model, and a new one, by the keys that the model reads its coefficients by. It is called what was typed,
+// letter by letter, as that is what Save writes. now: the one that is opened
+function numbers(names, said, others, term, add, now = null) {
+  const labels = (names.model.sheet || {}).labels || [], typed = said.replace(/^coef(ficient)?_/, "");
   const items = [...names.coefs.values()].map((c) => ({ kind: "number", piece: keyed(names, c.name), insert: `p.${c.name}`, label: bare(c.name), code: c.name, coef: c, look: COEF, lift: c.name === now ? 99 : c.terms.length ? 0 : 8,
     says: c.terms.length ? [...new Set(c.terms.map((i) => labels[i]).filter(Boolean))].join("; ") : "no term reads it" }));
-  const found = rank(items, typed.replace(/\W/g, ""), [["label", 6], ["code", 4], ["says", -6]]);
-  const whole = typed && names.coefs.has(typed) || names.coefs.has(`coef_${typed}`);
-  const name = typed ? fitting(names, typed.replace(/\W/g, "")) : nameFor(names, others);
+  const found = rank(items, typed, [["label", 6], ["code", 4], ["says", -6]]);
+  const name = typed ? names.coef(said) : nameFor(names, others);
   const keys = [names.keyFor(others), names.usualKey, ...[...names.coefs.values()].map((c) => c.key)].filter((k, i, all) => all.findIndex((x) => x.join() === k.join()) === i).slice(0, 4);
-  const made = whole || names.has(name) ? [] : keys.map((key, i) => ({ kind: "number", fresh: true, piece: keyed(names, name, key), insert: `p.${name}`, label: bare(name), code: name, look: COEF, coef: { name, key, terms: [], rows: [] },
+  const made = names.has(name) || names.coefs.has(name) ? [] : keys.map((key, i) => ({ kind: "number", fresh: true, piece: keyed(names, name, key), insert: `p.${name}`, label: bare(name), code: name, look: COEF, coef: { name, key, terms: [], rows: [] },
     says: `${i ? "" : "new, "}${key.length ? `one for each ${key.map((k) => k === "alt" ? "option" : k.replace(/_/g, " ")).join(" and ")}` : "one number"}` }));
   const have = others.some((p) => p.k === "name"), mine = () => add("In this model", found);
   if (typed ? !found.length : have && term === null) { add("A new number", made); return mine(); }  // what the term reads is there: it wants a number of its own
@@ -203,14 +203,12 @@ export function fresh(names, ps) {
 
 // ------------------------------------------------------------------ a name for a new coefficient
 const word = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
-// typed: a name as it is, with what the names of the model begin with (coef_) before it
-function fitting(names, typed) {
-  const count = new Map();
-  for (const name of names.coefs.keys()) { const m = /^[A-Za-z]+_/.exec(name); if (m) count.set(m[0], (count.get(m[0]) || 0) + 1); }
-  const [most, n] = [...count].sort((a, b) => b[1] - a[1])[0] || ["", 0];
-  return names.coefs.size && n * 2 < names.coefs.size || typed.startsWith(most) ? typed : `${most || "coef_"}${typed}`;
+// what half of the model's names or more begin with, if that says nothing of what they are for: coef_ does not, and dist_ and size_ do
+function beginning(names) {
+  const all = [...names.coefs.keys()];
+  return ["coef_", "coefficient_", "beta_", "b_"].find((x) => all.length && all.filter((name) => name.startsWith(x)).length * 2 >= all.length) || "";
 }
-// from what the rest of its term reads: p.x * (hh.num_drivers == 2) is coef_drivers_2
+// from what the rest of its term reads: p.x * (hh.num_drivers == 2) is coef_drivers_2, where the others are called coef_ too
 export function nameFor(names, ps) {
   const bits = [], SAYS = { ">": "above", "<": "below", "!=": "not", "<=": "up_to" };
   ps.forEach((p, i) => {
@@ -221,7 +219,7 @@ export function nameFor(names, ps) {
     if (p.t === "True" || p.t === "False") { if (p.t === "False") bits.push("not"); return; }
     bits.push(SAYS[compare], word((x && x.codes[p.t]) || p.t.replace(".", "_")), compare === ">=" ? "up" : "");
   });
-  const name = fitting(names, bits.filter(Boolean).join("_").slice(0, 40).replace(/_+$/, "") || "new");
+  const says = bits.filter(Boolean).join("_").slice(0, 40).replace(/_+$/, "") || "new", start = beginning(names), name = says.startsWith(start) ? says : `${start}${says}`;
   let free = name;
   for (let i = 2; names.has(free) || names.coefs.has(free); i++) free = `${name}_${i}`;
   return free;
