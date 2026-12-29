@@ -28,7 +28,11 @@ of the [browser app](ui.md), from a real run of the MTC starter. The words are t
 
 Ask about traffic or riders, and the map comes into the chat: *Which roads are full in the morning? Which lines gain riders?*
 
-![MAPALT](_static/chat-map.png)
+```{raw} html
+:file: _generated/showcase/video-chat-map.html
+```
+
+![The map in the chat: how the ridership of the Bay Area's lines changes in the morning peak if every fare is halved. Most lines are blue, which is more riders, and the widest are BART's through San Francisco and Oakland. A few thin ones are orange, which is fewer. Above the map: Roads or Transit, Riders or Change, and the time of day](_static/chat-map.png)
 
 | Do this | To |
 | --- | --- |
@@ -41,7 +45,7 @@ Ask about traffic or riders, and the map comes into the chat: *Which roads are f
 | Press **Open in the app** | go to the same place in the [browser app](ui-roads.md), with who uses it and where they live |
 
 - **The colours are those of the [browser app](ui-roads.md)**: a wider line carries more, and a darker one is fuller. For a change, blue is more and orange is less.
-- **It shows the 5,000 or so roads that carry or change the most**, as a chat has little room. The app has them all.
+- **It shows up to 6,000 roads or pieces of lines, those that carry or change the most**, as a chat has little room. The app has them all.
 - **Your runs must put their trips on roads or lines**, and the project must say where the nodes are. [Roads and transit](ui-roads.md) says how.
 
 ## Connect it

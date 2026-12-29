@@ -854,6 +854,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "chat-map",
+        "Roads and transit lines on a map, in your AI chat",
+        "1:01",
+        "ai-chat",
+        "Ask which lines gain riders if fares are halved, and the map comes into the chat: zoom it, click a line, or go on in the app.",
+        commit="3d117de88a6cb89135235483b8d01c2161761ba3",
+        group="videos-app",
+        section="#roads-and-lines-on-a-map",
+    ),
+    Video(
         "in-your-browser",
         "Run a model in your browser",
         "1:14",
