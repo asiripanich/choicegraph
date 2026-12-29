@@ -162,7 +162,7 @@ function Why({ r, t, shifts }) {
   return html`<div class="vdetail">
     <p>${r.before === null || r.after === null ? null : html`From ${value(r.before, t)} to <b>${value(r.after, t)}</b>. The target is ${value(r.target, t)}, give or take ${apart(r.tolerance, t, false)}.`}
       ${r.drawn !== null ? html` <span class="mut">The run itself drew ${value(r.drawn, t)}: chance moves it a little.</span>` : null}</p>
-    ${r.error !== null ? html`<p class=${r.few || wider ? "" : "mut"}>The target rests on ${ofAll(r) || `a sample of ${group(r.sample, 0)}`}, so it may itself be ${apart(2 * r.error * Math.abs(r.target), t, false)} off, by the chance of who was asked.
+    ${r.error !== null ? html`<p class=${r.few || wider ? "" : "mut"}>${r.sample === null ? html`The count may itself be ${apart(2 * r.error * Math.abs(r.target), t, false)} off.` : html`The target rests on ${ofAll(r) || `a sample of ${group(r.sample, 0)}`}, so it may itself be ${apart(2 * r.error * Math.abs(r.target), t, false)} off, by the chance of who was asked.`}
       ${wider ? ` That is why its tolerance is ${apart(r.tolerance, t, false)}, not the ${apart(r.asked, t, false)} asked for.` : null}
       ${r.few ? html` One standard error is ${group(100 * r.error, 0)}% of the target. To leave the row out, write <span class="mono">no</span> under a <span class="mono">use</span> column of the target's CSV.` : null}</p>` : null}
     ${seen.length ? html`<table class="vmoves"><thead><tr><th>What moved it</th><th></th><th class="r">by about</th></tr></thead><tbody>${seen.map((m) => html`<tr>

@@ -43,6 +43,7 @@ import polars as pl
 
 from ...errors import SpecError
 from ..reporting.colour import mark
+from . import road_counts
 from .summaries import Summary, edges_named
 
 FOLDER = "targets"  # outputs/<package>/targets/<name>.csv
@@ -74,6 +75,8 @@ class Target:
         """The summary's column the target is for."""
         if self.value is not None:
             return self.value
+        if summary.kind == road_counts.KIND:
+            return road_counts.VALUE
         if summary.kind in ("share_of", "bins"):
             return "share"
         if summary.kind == "stat":
@@ -86,13 +89,17 @@ class Target:
             return [*summary.by, str(summary.share_of)]
         if summary.kind == "bins":
             return [*summary.by, "lo", "hi"]
-        if summary.kind == "stat":
+        if summary.kind in ("stat", road_counts.KIND):
             return list(summary.by)
         return [c for c in columns if c not in ("target", *EXTRA, *MADE)]
 
     def rows(self, summary: Summary) -> pl.DataFrame:
         """The target CSV: its group columns, `target`, and `tolerance` as a number in the value's unit on every row;
         `use` as true or false, and `asked` and `error` (MADE), where the CSV has `use` and `n`."""
+        if summary.counts is not None:
+            return road_counts.target(
+                summary.counts, summary.by, self.tolerance, self.relative, self.widen, SURE, self.where
+            )
         try:
             df = _as_written(self.file, lambda columns: self.groups(summary, columns))
         except (pl.exceptions.PolarsError, OSError) as exc:
@@ -334,7 +341,10 @@ def sample_scale(summary: Summary, target: Target, rate: float) -> float:
     """What a target's values and tolerances are multiplied by in a run that has this share of the summary's table
     (a sample of households): a count or a sum is of the whole population and a sample has its share of it; a share,
     a mean or a histogram's share is the same in a sample."""
-    if rate == 1 or summary.kind == "python":
+    if rate == 1 or summary.kind in (
+        "python",
+        road_counts.KIND,
+    ):  # an assignment has the sample's trips scaled up already
         return 1.0
     return rate if target.column(summary) in ("count", "sum") else 1.0
 

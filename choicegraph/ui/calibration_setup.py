@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Any
 import polars as pl
 
 from .._yaml import load_yaml
+from ..core.tables.road_counts import VALUE
 from ..data import key_text
 from ..errors import ChoicegraphError, SpecError
 from .calibration import _bins_of, _cell_said, _key_said, _shift_said
@@ -73,6 +74,8 @@ def as_written(s: "Summary") -> dict:
     if s.kind == "python":
         out: dict[str, Any] = {"python": s.function, "reads": [*s.reads], "summaries": [*s.summaries]}
         return {k: v for k, v in out.items() if v}
+    if s.counts is not None:
+        return {"counts": s.counts.name, "by": [*s.by]}
     by = "within" if s.kind == "share_of" else "by"
     edges = [int(x) if math.isfinite(x) and x == int(x) else x for x in s.bins]
     bins = {"start": edges[0], "width": edges[1]} if s.width else edges
@@ -81,6 +84,8 @@ def as_written(s: "Summary") -> dict:
 
 
 def _value_of(s: "Summary", asked: str | None = None) -> str:
+    if s.counts is not None:
+        return VALUE
     return asked or ("share" if s.kind in ("share_of", "bins") else str(s.stat or ""))
 
 
@@ -544,9 +549,16 @@ def _survey(raw: Mapping) -> dict:
 
 def of_goal(project: "Project", cal: "Calibration", goal: "Goal") -> tuple["Summary", "Path | None", dict]:
     """(the summary a target is for, its CSV, None for one worked out from the survey, what gives its settings)."""
-    from ..core.tables import summaries
+    from ..core.tables import road_counts, summaries
 
-    if goal.summary is not None:
+    if goal.counts is not None:
+        file = cal.file.parent / goal.counts
+        if not file.is_file():
+            raise SpecError(f"{goal.where}: no file {goal.counts} beside {cal.file.name}")
+        s = summaries.Summary(
+            goal.name, road_counts.KIND, by=road_counts.groups(file, goal.by, goal.where), counts=file
+        )
+    elif goal.summary is not None:
         s = summaries._parse(goal.name, goal.summary, f"{goal.where}.summary")
     else:
         its = [project.declarations.packages[p] for p in project.packages]
@@ -601,6 +613,8 @@ def _target(
     out["here"] = goal.file is not None  # its settings are in calibration.yaml, not in summaries.yaml
     out["file"] = None if file is None else ws._shown(file)
     out["locked"] = file is not None and not out["here"] and not ws.owned(file)  # a starter's, for all that extend it
+    if s.counts is not None:
+        return {**out, **_counted(project, loaded, board, run, s, cal, goal)}
     if file is None:
         file = cal.file.parent / "survey" / f"{goal.name}.csv"
     csv = Rows.read(file) if file.is_file() else Rows.empty(_groups(s))
@@ -637,6 +651,46 @@ def _target(
         )
     out["has"] = [c for c in ("tolerance", "n", "count", "use", "note") if c in csv.header]
     return out
+
+
+def _counted(
+    project: "Project", loaded: "_Loaded", board: "Board", run: str, s: "Summary", cal: "Calibration", goal: "Goal"
+) -> dict:
+    """The rows of a target of traffic counts, each sum with the vehicles that the run put there. They are not typed here: the
+    CSV has the places that make each sum."""
+    from ..core.tables import road_counts
+    from ..core.tables.targets import one_target
+    from ..core.world.layout import Layout
+
+    assert s.counts is not None
+    keep = {"tolerance": goal.tolerance, "widen": goal.widen}
+    out: dict = {"here": True, "locked": False, "counts": True, "file": f"{cal.file.parent.name}/{s.counts.name}"}
+    out |= {"columns": [*s.by], "has": []}
+    try:
+        rows = one_target(goal.name, keep, s.counts, goal.where).rows(s)
+    except ChoicegraphError as exc:
+        return {**out, "error": str(exc)}
+    model: list[float | None] = [None] * rows.height
+    roads = project._road_volumes()
+    if roads is None:
+        out["no_model"] = "no step of the run puts traffic on the roads"
+    elif run:
+        try:
+            made = Layout(board.folder(run)).of_package(project.plan.steps[roads[0]][0]) / roads[1].name
+            if not made.is_file():
+                raise SpecError("it saved no traffic on the roads")
+            model = road_counts.modelled(s.counts, s.by, pl.read_parquet(made), goal.where)[VALUE].to_list()
+        except (ChoicegraphError, pl.exceptions.PolarsError, OSError) as exc:
+            out["no_model"] = str(exc)
+    keys = [key_of(r) for r in rows.select(s.by).iter_rows()] if s.by else [[] for _ in range(rows.height)]
+    targets = [f"{v:g}" if v < 1e6 else f"{v:.0f}" for v in rows["target"]]
+    said = _said_rows(s, keys[:MOST], loaded.words, loaded)
+    blank = dict.fromkeys(("tolerance", "n", "count", "use", "note"), "")
+    out["rows"] = [
+        {"key": key, "said": text, "model": value, "target": aim, **blank}
+        for key, text, value, aim in zip(keys, said, model, targets, strict=False)
+    ]
+    return {**out, "more": max(0, len(keys) - MOST)}
 
 
 # ---------------------------------------------------------------------------- what the page asks
