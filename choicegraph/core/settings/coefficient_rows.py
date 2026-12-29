@@ -41,6 +41,7 @@ from ..._near import closest, near
 from ..._yaml import compose, load_yaml
 from ...data import key_text
 from ...errors import SpecError
+from ...machine.files import insist
 from ...spec import ChoiceModel
 from ...spec_files import load_logsum_spec, load_sample_spec
 from ...yaml_lines import at_file, key_lines
@@ -872,7 +873,7 @@ def _prune(home: Path) -> None:
     for file in home.glob("*/*.csv"):
         try:
             if file.stat().st_mtime < old:
-                file.unlink()
+                insist(file.unlink, file.parent)
                 file.parent.rmdir()
         except OSError:
             continue  # another process did, or reads it

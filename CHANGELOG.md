@@ -121,7 +121,9 @@ No starter chooses otherwise than with 0.5.0. This does:
   restart, with the place that the step had ([Settings and run order](docs/ui.md#settings-and-run-order)).
 - **The browser app edits a run order that is one list on one line.** In a package with `steps: [a, b, c]`, taking a step out or moving one stopped with `IndexError`. The step goes, moves and comes back in that line now.
 - **The browser app opens a model whose alternatives are a grid of numbers**, such as `trip_departure_choice` of ActivitySim's model for Atlanta (`alternatives_from: {grid: ...}`). Its page said only `TypeError: unhashable type: 'dict'`.
-- **Results no longer stops for a moment while a segment is saved or deleted.** On Windows the app now and then answered "Internal Server Error", as it read `segments.yaml` in the instant in which it wrote it.
+- **The app no longer answers with an error while a file of the project changes.** On Windows it now and then said "Internal Server Error", as it read a file in the instant in which an edit, an undo or a fit replaced it or took it out. It now looks again.
+- **Roads and transit has its map also where the network is much larger than the model.** `examples/mtc/loop` has 25 zones of downtown San Francisco and the roads of the whole Bay Area, and the browser app said that the nodes
+  "are not where the zones are", as most of them are far from any zone. It now asks whether the zones have nodes near them, so a file in other coordinates is still refused.
 - **Two specifications beside each other on the page of an estimation no longer stop now and then with an error.** The page asks for the list and for a pair at the same moment, and one could read the kept comparison while the other was still
   writing it. It is now written beside its place and put there whole.
 - **A term can be dragged to the top of the table in Firefox.** Held over the head of the table, it found no row to land before, for a head whose height is no whole number of pixels.

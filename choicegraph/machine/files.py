@@ -62,6 +62,12 @@ def insist(act: Callable[[], T], folder: Path) -> T:
     return act()
 
 
+def read_text(path: Path) -> str:
+    """The text of a settings file. Windows refuses to read it in the instant in which another program, or the app, puts a
+    new one in its place."""
+    return insist(partial(path.read_text, encoding="utf-8"), path.parent)
+
+
 def write_whole(path: Path, text: str) -> None:
     """Write the file whole or not at all: a new file beside it takes its place once it is on the disk, so a full disk
     or a stop halfway leaves the old one, and who reads it meanwhile finds the old one or the new one. It keeps the
