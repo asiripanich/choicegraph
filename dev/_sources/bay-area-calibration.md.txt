@@ -131,7 +131,8 @@ second project with `--households 200000`, and run `calibrate tours` there. `cal
 more than 16 GB of memory.
 
 `targets.py` downloads MTC's workbooks, writes a target file for each summary and has the calibrations read the times that the run
-settled on. From then on every run says how many targets it meets:
+settled on. The project has the calibrated constants already, so a calibration can find that nothing has to move. Then it writes no scenario, and
+there is nothing to accept. From then on every run says how many targets it meets:
 
 ```text
 targets: commutes: 25 of 25 target rows inside

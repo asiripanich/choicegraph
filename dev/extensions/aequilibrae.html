@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/2650e786130d6e5b65edf34e950d5be5e35f75eb">2650e78</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/a123d7b5be582a8ed939c05ab9ea7031170e484a">a123d7b</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -751,9 +751,9 @@ ride those lines alone.</p>
 <code class="docutils literal notranslate"><span class="pre">delay</span></code> (the minutes a bus adds to a car's), so buses on streets slow down with the traffic; other pieces keep
 their <code class="docutils literal notranslate"><span class="pre">minutes</span></code>. Each class in each period is a run of optimal strategies to every zone, so the skims cost about
 1 s a class and period on 25 zones and about 9 s on 4 cores on MTC's 1,454 zones (MTC's 1,369 lines): five classes
-in five periods take 4 to 6 minutes on the region, before the loop. A pass then works out only the periods whose buses changed
+in five periods take about 7 minutes on the region, before the loop. A pass then works out only the periods whose buses changed
 (<code class="docutils literal notranslate"><span class="pre">skim_again</span></code>, below). Each class and period is written as soon as it is
-found, so the skims never sit in memory together (the region run peaks at 2.6 GB with 50,000 households).</p>
+found, so the skims never sit in memory together (the region run peaks at 3.6 GB with 50,000 households).</p>
 <p>Only the buses that share roads with cars change from pass to pass, and in quiet periods and later passes they hardly do.
 With <code class="docutils literal notranslate"><span class="pre">skim_again:</span> <span class="pre">1</span></code>, a period keeps the skims it has until some line takes over a minute more or less than when they were
 made, all its pieces' changes added up. Left out it is 0, and every change counts. A period that is never skimmed again
@@ -826,7 +826,7 @@ line by less than this, set it to 0 in both.</p>
 </svg>
 </div>
 <p>The picture is of the Bay Area with 50,000 households: the four passes skim 9 periods between them.</p>
-<p>With both, the start of the roads and the skims kept, the whole loop on that run takes 6 minutes with roads only, and 32 minutes with
+<p>With both, the start of the roads and the skims kept, the whole loop on that run takes 6 minutes with roads only, and 39 minutes with
 transit.</p>
 </section>
 <section id="transit-assignment">

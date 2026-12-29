@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/2650e786130d6e5b65edf34e950d5be5e35f75eb">2650e78</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/a123d7b5be582a8ed939c05ab9ea7031170e484a">a123d7b</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -504,6 +504,7 @@ result can be trusted. <a class="reference internal" href="calibration.html"><sp
 <span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">distance</span>
 </pre></div>
 </div>
+<p>This run is of the MTC starter without its <a class="reference internal" href="models/shadow-pricing.html"><span class="std std-doc">shadow prices</span></a>:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">pass 1: 15 of 26 target rows inside, the furthest gap at 9.64 tolerances (9.9 s)</span>
 <span class="go">  solved in 9.2 s (39 model calls): expects the furthest gap at 0.46 tolerances</span>
 <span class="go">pass 2: 26 of 26 target rows inside, the furthest gap at 0.64 tolerances (9.8 s)</span>
@@ -669,10 +670,10 @@ of its own.</p>
 </pre></div>
 </div>
 <p><strong>Does it help?</strong> We drew eight surveys of 400 work tours from a run with six known shifts, and calibrated to each survey with
-and without <code class="docutils literal notranslate"><span class="pre">n</span></code>. With it, the shifts ended nearer the right ones in seven of the eight, and less than half as far off overall
-(0.40 against 0.91). Without it, the calibration chased the few people who walked.</p>
+and without <code class="docutils literal notranslate"><span class="pre">n</span></code>. With it, the shifts ended nearer the right ones in seven of the eight, and a third as far off overall
+(0.38 against 1.13). Without it, the calibration chased the few people who walked.</p>
 <div class="cg-figure">
-<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 298" role="img" aria-label="The distance of the shifts from the right ones, with n used and without. survey 1: 0.13 against 0.55; survey 2: 0.25 against 0.37; survey 3: 0.35 against 0.99; survey 4: 0.40 against 0.82; survey 5: 0.31 against 0.44; survey 6: 0.53 against 1.84; survey 7: 0.30 against 0.82; survey 8: 0.69 against 0.56">
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 298" role="img" aria-label="The distance of the shifts from the right ones, with n used and without. survey 1: 0.14 against 0.45; survey 2: 0.25 against 0.19; survey 3: 0.36 against 0.86; survey 4: 0.38 against 0.74; survey 5: 0.24 against 0.46; survey 6: 0.40 against 1.05; survey 7: 0.31 against 2.61; survey 8: 0.68 against 0.77">
 <text class="cg-title" x="0.0" y="16.0" text-anchor="start">How far the shifts end from the right ones, in eight small surveys</text>
 <circle class="cg-s1" cx="96" cy="38" r="5.5"/>
 <text class="cg-label" x="107.0" y="42.0" text-anchor="start">held no tighter than the survey can say</text>
@@ -681,53 +682,53 @@ and without <code class="docutils literal notranslate"><span class="pre">n</span
 <line class="cg-axis" x1="90.0" y1="76.0" x2="90.0" y2="292.0"/>
 <text class="cg-tick" x="90.0" y="70.0" text-anchor="start">0: exactly right</text>
 <text class="cg-label" x="0.0" y="100.0" text-anchor="start">survey 1</text>
-<line class="cg-leader" x1="135.8" y1="96.0" x2="279.2" y2="96.0"/>
-<circle class="cg-s1" cx="135.8" cy="96" r="5.5"/>
-<circle class="cg-f-rest" cx="279.2" cy="96" r="5.5"/>
-<text class="cg-value" x="125.8" y="100.0" text-anchor="end">0.13</text>
-<text class="cg-value" x="289.2" y="100.0" text-anchor="start">0.55</text>
+<line class="cg-leader" x1="122.9" y1="96.0" x2="198.6" y2="96.0"/>
+<circle class="cg-s1" cx="122.9" cy="96" r="5.5"/>
+<circle class="cg-f-rest" cx="198.6" cy="96" r="5.5"/>
+<text class="cg-value" x="112.9" y="100.0" text-anchor="end">0.14</text>
+<text class="cg-value" x="208.6" y="100.0" text-anchor="start">0.45</text>
 <text class="cg-label" x="0.0" y="126.0" text-anchor="start">survey 2</text>
-<line class="cg-leader" x1="175.7" y1="122.0" x2="214.8" y2="122.0"/>
-<circle class="cg-s1" cx="175.7" cy="122" r="5.5"/>
-<circle class="cg-f-rest" cx="214.8" cy="122" r="5.5"/>
-<text class="cg-value" x="165.7" y="126.0" text-anchor="end">0.25</text>
-<text class="cg-value" x="224.8" y="126.0" text-anchor="start">0.37</text>
+<line class="cg-leader" x1="136.8" y1="122.0" x2="151.2" y2="122.0"/>
+<circle class="cg-s1" cx="151.2" cy="122" r="5.5"/>
+<circle class="cg-f-rest" cx="136.8" cy="122" r="5.5"/>
+<text class="cg-value" x="161.2" y="126.0" text-anchor="start">0.25</text>
+<text class="cg-value" x="126.8" y="126.0" text-anchor="end">0.19</text>
 <text class="cg-label" x="0.0" y="152.0" text-anchor="start">survey 3</text>
-<line class="cg-leader" x1="209.3" y1="148.0" x2="427.1" y2="148.0"/>
-<circle class="cg-s1" cx="209.3" cy="148" r="5.5"/>
-<circle class="cg-f-rest" cx="427.1" cy="148" r="5.5"/>
-<text class="cg-value" x="199.3" y="152.0" text-anchor="end">0.35</text>
-<text class="cg-value" x="437.1" y="152.0" text-anchor="start">0.99</text>
+<line class="cg-leader" x1="177.0" y1="148.0" x2="297.0" y2="148.0"/>
+<circle class="cg-s1" cx="177.0" cy="148" r="5.5"/>
+<circle class="cg-f-rest" cx="297.0" cy="148" r="5.5"/>
+<text class="cg-value" x="167.0" y="152.0" text-anchor="end">0.36</text>
+<text class="cg-value" x="307.0" y="152.0" text-anchor="start">0.86</text>
 <text class="cg-label" x="0.0" y="178.0" text-anchor="start">survey 4</text>
-<line class="cg-leader" x1="226.4" y1="174.0" x2="370.5" y2="174.0"/>
-<circle class="cg-s1" cx="226.4" cy="174" r="5.5"/>
-<circle class="cg-f-rest" cx="370.5" cy="174" r="5.5"/>
-<text class="cg-value" x="216.4" y="178.0" text-anchor="end">0.40</text>
-<text class="cg-value" x="380.5" y="178.0" text-anchor="start">0.82</text>
+<line class="cg-leader" x1="181.7" y1="174.0" x2="268.8" y2="174.0"/>
+<circle class="cg-s1" cx="181.7" cy="174" r="5.5"/>
+<circle class="cg-f-rest" cx="268.8" cy="174" r="5.5"/>
+<text class="cg-value" x="171.7" y="178.0" text-anchor="end">0.38</text>
+<text class="cg-value" x="278.8" y="178.0" text-anchor="start">0.74</text>
 <text class="cg-label" x="0.0" y="204.0" text-anchor="start">survey 5</text>
-<line class="cg-leader" x1="194.7" y1="200.0" x2="240.7" y2="200.0"/>
-<circle class="cg-s1" cx="194.7" cy="200" r="5.5"/>
-<circle class="cg-f-rest" cx="240.7" cy="200" r="5.5"/>
-<text class="cg-value" x="184.7" y="204.0" text-anchor="end">0.31</text>
-<text class="cg-value" x="250.7" y="204.0" text-anchor="start">0.44</text>
+<line class="cg-leader" x1="147.0" y1="200.0" x2="200.9" y2="200.0"/>
+<circle class="cg-s1" cx="147.0" cy="200" r="5.5"/>
+<circle class="cg-f-rest" cx="200.9" cy="200" r="5.5"/>
+<text class="cg-value" x="137.0" y="204.0" text-anchor="end">0.24</text>
+<text class="cg-value" x="210.9" y="204.0" text-anchor="start">0.46</text>
 <text class="cg-label" x="0.0" y="230.0" text-anchor="start">survey 6</text>
-<line class="cg-leader" x1="269.6" y1="226.0" x2="720.0" y2="226.0"/>
-<circle class="cg-s1" cx="269.6" cy="226" r="5.5"/>
-<circle class="cg-f-rest" cx="720.0" cy="226" r="5.5"/>
-<text class="cg-value" x="259.6" y="230.0" text-anchor="end">0.53</text>
-<text class="cg-value" x="730.0" y="230.0" text-anchor="start">1.84</text>
+<line class="cg-leader" x1="186.9" y1="226.0" x2="344.5" y2="226.0"/>
+<circle class="cg-s1" cx="186.9" cy="226" r="5.5"/>
+<circle class="cg-f-rest" cx="344.5" cy="226" r="5.5"/>
+<text class="cg-value" x="176.9" y="230.0" text-anchor="end">0.40</text>
+<text class="cg-value" x="354.5" y="230.0" text-anchor="start">1.05</text>
 <text class="cg-label" x="0.0" y="256.0" text-anchor="start">survey 7</text>
-<line class="cg-leader" x1="194.2" y1="252.0" x2="371.5" y2="252.0"/>
-<circle class="cg-s1" cx="194.2" cy="252" r="5.5"/>
-<circle class="cg-f-rest" cx="371.5" cy="252" r="5.5"/>
-<text class="cg-value" x="184.2" y="256.0" text-anchor="end">0.30</text>
-<text class="cg-value" x="381.5" y="256.0" text-anchor="start">0.82</text>
+<line class="cg-leader" x1="165.4" y1="252.0" x2="720.0" y2="252.0"/>
+<circle class="cg-s1" cx="165.4" cy="252" r="5.5"/>
+<circle class="cg-f-rest" cx="720.0" cy="252" r="5.5"/>
+<text class="cg-value" x="155.4" y="256.0" text-anchor="end">0.31</text>
+<text class="cg-value" x="730.0" y="256.0" text-anchor="start">2.61</text>
 <text class="cg-label" x="0.0" y="282.0" text-anchor="start">survey 8</text>
-<line class="cg-leader" x1="282.4" y1="278.0" x2="324.1" y2="278.0"/>
-<circle class="cg-s1" cx="324.1" cy="278" r="5.5"/>
-<circle class="cg-f-rest" cx="282.4" cy="278" r="5.5"/>
-<text class="cg-value" x="334.1" y="282.0" text-anchor="start">0.69</text>
-<text class="cg-value" x="272.4" y="282.0" text-anchor="end">0.56</text>
+<line class="cg-leader" x1="254.5" y1="278.0" x2="276.5" y2="278.0"/>
+<circle class="cg-s1" cx="254.5" cy="278" r="5.5"/>
+<circle class="cg-f-rest" cx="276.5" cy="278" r="5.5"/>
+<text class="cg-value" x="244.5" y="282.0" text-anchor="end">0.68</text>
+<text class="cg-value" x="286.5" y="282.0" text-anchor="start">0.77</text>
 </svg>
 </div>
 <details>
@@ -1054,48 +1055,50 @@ with <code class="docutils literal notranslate"><span class="pre">link:</span></
 </pre></div>
 </div>
 <div class="cg-figure">
-<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 316" role="img" aria-label="The share in each pass, for a target of 8%: 4.1%, 7.2%, 9.5%, 8.0%; for a target of 6%: 4.1%, 4.8%, 10.6%, 5.5%; for a target of 2%: 4.1%, 3.6%, 3.3%, 3.3%">
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 316" role="img" aria-label="The share in each pass, for a target of 8%: 4.1%, 7.1%, 9.6%, 8.0%; for a target of 6%: 4.1%, 4.8%, 11.4%, 5.5%; for a target of 2%: 4.1%, 3.6%, 3.3%, 3.3%">
 <text class="cg-title" x="0.0" y="16.0" text-anchor="start">Households where everybody stays at home, pass by pass</text>
 <line class="cg-grid" x1="44.0" y1="290.0" x2="550.0" y2="290.0"/>
 <text class="cg-tick" x="36.0" y="294.0" text-anchor="end">0%</text>
-<line class="cg-grid" x1="44.0" y1="248.2" x2="550.0" y2="248.2"/>
-<text class="cg-tick" x="36.0" y="252.2" text-anchor="end">2%</text>
-<line class="cg-grid" x1="44.0" y1="206.4" x2="550.0" y2="206.4"/>
-<text class="cg-tick" x="36.0" y="210.4" text-anchor="end">4%</text>
-<line class="cg-grid" x1="44.0" y1="164.5" x2="550.0" y2="164.5"/>
-<text class="cg-tick" x="36.0" y="168.5" text-anchor="end">6%</text>
-<line class="cg-grid" x1="44.0" y1="122.7" x2="550.0" y2="122.7"/>
-<text class="cg-tick" x="36.0" y="126.7" text-anchor="end">8%</text>
-<line class="cg-grid" x1="44.0" y1="80.9" x2="550.0" y2="80.9"/>
-<text class="cg-tick" x="36.0" y="84.9" text-anchor="end">10%</text>
+<line class="cg-grid" x1="44.0" y1="251.7" x2="550.0" y2="251.7"/>
+<text class="cg-tick" x="36.0" y="255.7" text-anchor="end">2%</text>
+<line class="cg-grid" x1="44.0" y1="213.3" x2="550.0" y2="213.3"/>
+<text class="cg-tick" x="36.0" y="217.3" text-anchor="end">4%</text>
+<line class="cg-grid" x1="44.0" y1="175.0" x2="550.0" y2="175.0"/>
+<text class="cg-tick" x="36.0" y="179.0" text-anchor="end">6%</text>
+<line class="cg-grid" x1="44.0" y1="136.7" x2="550.0" y2="136.7"/>
+<text class="cg-tick" x="36.0" y="140.7" text-anchor="end">8%</text>
+<line class="cg-grid" x1="44.0" y1="98.3" x2="550.0" y2="98.3"/>
+<text class="cg-tick" x="36.0" y="102.3" text-anchor="end">10%</text>
+<line class="cg-grid" x1="44.0" y1="60.0" x2="550.0" y2="60.0"/>
+<text class="cg-tick" x="36.0" y="64.0" text-anchor="end">12%</text>
 <text class="cg-tick" x="58.0" y="310.0" text-anchor="middle">pass 1</text>
 <text class="cg-tick" x="217.3" y="310.0" text-anchor="middle">pass 2</text>
 <text class="cg-tick" x="376.7" y="310.0" text-anchor="middle">pass 3</text>
 <text class="cg-tick" x="536.0" y="310.0" text-anchor="middle">pass 4</text>
-<line class="cg-rule" x1="44.0" y1="122.7" x2="550.0" y2="122.7"/>
-<polyline class="cg-line cg-s2" points="58.0,204.3 217.3,140.3 376.7,91.4 536.0,123.1"/>
-<circle class="cg-s2" cx="58.0" cy="204.3" r="4.5"/>
-<circle class="cg-s2" cx="217.3" cy="140.3" r="4.5"/>
-<circle class="cg-s2" cx="376.7" cy="91.4" r="4.5"/>
-<circle class="cg-s2" cx="536.0" cy="123.1" r="4.5"/>
-<circle class="cg-s2" cx="564" cy="122.7" r="4.5"/>
-<text class="cg-label" x="574.0" y="126.7" text-anchor="start">target 8%: met</text>
-<line class="cg-rule" x1="44.0" y1="164.5" x2="550.0" y2="164.5"/>
-<polyline class="cg-line cg-s1" points="58.0,204.3 217.3,189.2 376.7,67.9 536.0,174.6"/>
-<circle class="cg-s1" cx="58.0" cy="204.3" r="4.5"/>
-<circle class="cg-s1" cx="217.3" cy="189.2" r="4.5"/>
-<circle class="cg-s1" cx="376.7" cy="67.9" r="4.5"/>
-<circle class="cg-s1" cx="536.0" cy="174.6" r="4.5"/>
-<circle class="cg-s1" cx="564" cy="164.5" r="4.5"/>
-<text class="cg-label" x="574.0" y="168.5" text-anchor="start">target 6%: met</text>
-<line class="cg-rule" x1="44.0" y1="248.2" x2="550.0" y2="248.2"/>
-<polyline class="cg-line cg-s3" points="58.0,204.3 217.3,214.7 376.7,220.2 536.0,220.6"/>
-<circle class="cg-s3" cx="58.0" cy="204.3" r="4.5"/>
-<circle class="cg-s3" cx="217.3" cy="214.7" r="4.5"/>
-<circle class="cg-s3" cx="376.7" cy="220.2" r="4.5"/>
-<circle class="cg-s3" cx="536.0" cy="220.6" r="4.5"/>
-<circle class="cg-s3" cx="564" cy="248.2" r="4.5"/>
-<text class="cg-label" x="574.0" y="252.2" text-anchor="start">target 2%: out of reach</text>
+<line class="cg-rule" x1="44.0" y1="136.7" x2="550.0" y2="136.7"/>
+<polyline class="cg-line cg-s2" points="58.0,211.4 217.3,153.5 376.7,106.8 536.0,136.3"/>
+<circle class="cg-s2" cx="58.0" cy="211.4" r="4.5"/>
+<circle class="cg-s2" cx="217.3" cy="153.5" r="4.5"/>
+<circle class="cg-s2" cx="376.7" cy="106.8" r="4.5"/>
+<circle class="cg-s2" cx="536.0" cy="136.3" r="4.5"/>
+<circle class="cg-s2" cx="564" cy="136.7" r="4.5"/>
+<text class="cg-label" x="574.0" y="140.7" text-anchor="start">target 8%: met</text>
+<line class="cg-rule" x1="44.0" y1="175.0" x2="550.0" y2="175.0"/>
+<polyline class="cg-line cg-s1" points="58.0,211.4 217.3,198.4 376.7,71.1 536.0,184.2"/>
+<circle class="cg-s1" cx="58.0" cy="211.4" r="4.5"/>
+<circle class="cg-s1" cx="217.3" cy="198.4" r="4.5"/>
+<circle class="cg-s1" cx="376.7" cy="71.1" r="4.5"/>
+<circle class="cg-s1" cx="536.0" cy="184.2" r="4.5"/>
+<circle class="cg-s1" cx="564" cy="175.0" r="4.5"/>
+<text class="cg-label" x="574.0" y="179.0" text-anchor="start">target 6%: met</text>
+<line class="cg-rule" x1="44.0" y1="251.7" x2="550.0" y2="251.7"/>
+<polyline class="cg-line cg-s3" points="58.0,211.4 217.3,221.0 376.7,226.0 536.0,226.4"/>
+<circle class="cg-s3" cx="58.0" cy="211.4" r="4.5"/>
+<circle class="cg-s3" cx="217.3" cy="221.0" r="4.5"/>
+<circle class="cg-s3" cx="376.7" cy="226.0" r="4.5"/>
+<circle class="cg-s3" cx="536.0" cy="226.4" r="4.5"/>
+<circle class="cg-s3" cx="564" cy="251.7" r="4.5"/>
+<text class="cg-label" x="574.0" y="255.7" text-anchor="start">target 2%: out of reach</text>
 </svg>
 </div>
 <p>The first step is a guess, and each pass shows what the shift really did. Once two passes have the target between

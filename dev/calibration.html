@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/2650e786130d6e5b65edf34e950d5be5e35f75eb">2650e78</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/a123d7b5be582a8ed939c05ab9ea7031170e484a">a123d7b</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -513,7 +513,7 @@ coefficient does to every target, and moves them all at once. The adjustment by 
 </tbody>
 </table>
 </div>
-<p><a class="reference internal" href="ui-run.html#a-calibration"><span class="std std-ref"><img alt="A calibration running in the browser app: a bar for each pass, with 9, 20 and 20 of 23 target rows met, and pass 4 running" src="_images/ui-calibrate.png" /></span></a></p>
+<p><a class="reference internal" href="ui-run.html#a-calibration"><span class="std std-ref"><img alt="A calibration running in the browser app: a bar for each pass, with 16, 23 and 24 of 27 target rows met, and pass 4 running" src="_images/ui-calibrate.png" /></span></a></p>
 <section id="how-to">
 <h2>How to<a class="headerlink" href="#how-to" title="Link to this heading">¶</a></h2>
 <p>The example is a project made with <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span> <span class="pre">myregion</span></code>, with 5,000 households of the MTC region. Its work tours share
@@ -579,6 +579,7 @@ its targets. Read that file before a long calibration.</p>
 <span class="go">calibrations/work_modes/calibration.yaml: a pass reruns from school_location and stops after atwork_subtour_mode_choice; the pass kept runs on to the end and is saved; 9 steps read a changed file: activitysim.school_location, activitysim.workplace_location, activitysim.mandatory_tour_scheduling_work, activitysim.mandatory_tour_scheduling_school and 5 more</span>
 <span class="go">calibrations/work_modes/calibration.yaml: target work_tour_modes: 20 rows, worked out from the probabilities of tour_mode_choice, atwork_subtour_mode_choice</span>
 <span class="go">calibrations/work_modes/calibration.yaml: note: work_tour_modes: school_escort_tour_modes changes tours.tour_mode after tour_mode_choice. A pass runs past it, what it changed is counted in, and the rows it changed answer no shift</span>
+<span class="go">calibrations/work_modes/calibration.yaml: note: work_tour_modes: atwork_subtour_frequency makes more tours rows after tour_mode_choice; a pass runs past it, and those rows count as the run drew them</span>
 <span class="go">  shared ride: 10 cells of tour_mode_choice, now -1.46997 to -0.338031; may move -5 to +5; targets: work_tour_modes</span>
 <span class="go">  active {WALK}: 3 cells of tour_mode_choice, now 0.0532653 to 5.76722; may move -5 to +5; targets: work_tour_modes</span>
 <span class="go">  active {BIKE}: 3 cells of tour_mode_choice, now -1.58002 to 3.19401; may move -5 to +5; targets: work_tour_modes</span>
@@ -592,8 +593,8 @@ its targets. Read that file before a long calibration.</p>
 starts at school location. The cells change once, for all nine steps that read the file.</p></li>
 <li><p><strong>Where a pass stops.</strong> After at-work subtour mode choice, the last model the target is worked out from. The trip
 models after it run once, at the end.</p></li>
-<li><p><strong>The note</strong> is about <a class="reference internal" href="calibration-file.html#when-a-later-step-changes-the-choice"><span class="std std-ref">a later step that changes the choice</span></a>:
-school escorting.</p></li>
+<li><p><strong>The notes</strong> are about <a class="reference internal" href="calibration-file.html#when-a-later-step-changes-the-choice"><span class="std std-ref">later steps that change the choice</span></a>, here school escorting,
+and that make more tours, here the ones from work.</p></li>
 </ul>
 </details>
 </section>

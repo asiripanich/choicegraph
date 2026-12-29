@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/2650e786130d6e5b65edf34e950d5be5e35f75eb">2650e78</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/a123d7b5be582a8ed939c05ab9ea7031170e484a">a123d7b</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -1177,7 +1177,8 @@ calibrated models at once:</p>
 second project with <code class="docutils literal notranslate"><span class="pre">--households</span> <span class="pre">200000</span></code>, and run <code class="docutils literal notranslate"><span class="pre">calibrate</span> <span class="pre">tours</span></code> there. <code class="docutils literal notranslate"><span class="pre">calibrate</span> <span class="pre">trips</span></code> stays with the 50,000: on 200,000 it needs
 more than 16 GB of memory.</p>
 <p><code class="docutils literal notranslate"><span class="pre">targets.py</span></code> downloads MTC's workbooks, writes a target file for each summary and has the calibrations read the times that the run
-settled on. From then on every run says how many targets it meets:</p>
+settled on. The project has the calibrated constants already, so a calibration can find that nothing has to move. Then it writes no scenario, and
+there is nothing to accept. From then on every run says how many targets it meets:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>targets: commutes: 25 of 25 target rows inside
 targets: distance_to_school: 2 of 2 target rows inside
 targets: kinds_of_transit: 20 of 20 target rows inside

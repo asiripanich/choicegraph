@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/2650e786130d6e5b65edf34e950d5be5e35f75eb">2650e78</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/a123d7b5be582a8ed939c05ab9ea7031170e484a">a123d7b</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -733,6 +733,21 @@ image, <code class="docutils literal notranslate"><span class="pre">![what</span
 them from <code class="docutils literal notranslate"><span class="pre">docs/_look.py</span></code>: <code class="docutils literal notranslate"><span class="pre">token(&quot;focus&quot;)</span></code>. For a picture in the README, which has no style sheet, <code class="docutils literal notranslate"><span class="pre">alone(svg,</span> <span class="pre">dark=True)</span></code> writes the
 colours out.</p>
 <p>Look at it in both themes before you open the pull request, and check that no text runs out of its box.</p>
+</details>
+<details>
+<summary>Take the pictures of the app again</summary>
+<p>When a screen of the browser app changes, its pictures are out of date. One command takes them all: it makes the projects, runs them, opens
+the app and clicks to each screen.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">scripts/data_pack.sh</span> use DATA skims region-5k region-50k region-full
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="na">--group</span> <span class="k">browser</span> <span class="na">--extra</span> mcp <span class="na">--extra</span> aequilibrae <span class="na">--with</span> pillow python docs/capture_app.py DATA WORK
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">DATA</span></code> and <code class="docutils literal notranslate"><span class="pre">WORK</span></code> are folders outside the repository. For some of the pictures, name their groups: <code class="docutils literal notranslate"><span class="pre">docs/capture_app.py</span> <span class="pre">DATA</span> <span class="pre">WORK</span> <span class="pre">calibration</span> <span class="pre">city</span></code>.
+<code class="docutils literal notranslate"><span class="pre">--list</span></code> says which pictures are in each group, and <code class="docutils literal notranslate"><span class="pre">--out</span> <span class="pre">DIR</span></code> puts them somewhere else, so that you can look at them first. Projects that are in
+<code class="docutils literal notranslate"><span class="pre">WORK</span></code> already are not run again.</p>
+<p>What the pages show of a command is kept the same way: each <code class="docutils literal notranslate"><span class="pre">docs/capture_*.py</span></code> says at its top which pages it is for and what it needs.</p>
+<p><strong>Read the page beside a new picture</strong>: its numbers may be in the words. A new picture goes in the list of <code class="docutils literal notranslate"><span class="pre">docs/capture_app.py</span></code>, or
+<code class="docutils literal notranslate"><span class="pre">tests/test_docs_pictures.py</span></code> fails.</p>
 </details>
 <details>
 <summary>Colour code</summary>

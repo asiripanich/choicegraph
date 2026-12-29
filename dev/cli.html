@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/2650e786130d6e5b65edf34e950d5be5e35f75eb">2650e78</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/a123d7b5be582a8ed939c05ab9ea7031170e484a">a123d7b</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -749,7 +749,8 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> WORK/project
 <span class=" -Cg -Cg-Quiet">local.yaml sets inputs_dir=WORK/data, skims_dir=WORK</span>
 <span class=" -Cg -Cg-Quiet">extends examples/mtc_small -&gt; activitysim/mtc</span>
-<span class=" -Cg -Cg-Strong">mtc_region:</span><span class="go"> runs aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → activitysim.outputs</span>
+<span class=" -Cg -Cg-Strong">mtc_region:</span><span class="go"> scenario dearer_driving is not checked (--scenario NAME checks one)</span>
+<span class=" -Cg -Cg-Strong">mtc_region:</span><span class="go"> runs aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → aequilibrae.users → activitysim.outputs</span>
 <span class=" -Cg -Cg-Strong">mtc_region:</span><span class="go"> </span><span class=" -Cg -Cg-Good">no problems</span><span class="go"> in 2 packages and 33 models </span><span class=" -Cg -Cg-Quiet">(names and links checked; data is not loaded)</span>
 </pre></div>
 </div>
@@ -1425,18 +1426,19 @@ and builds the skim store if it is not there yet.</p>
 </pre></div>
 </div>
 <p>On a terminal it draws one screen and keeps it up to date:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> mtc <span class="na">--workers</span> <span class="m">3</span>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span>
 
-<span class=" -Cg -Cg-Strong">activitysim_mtc</span><span class="go">  </span><span class=" -Cg -Cg-Quiet">base, 3 blocks, 3 at once</span><span class="go">                                           </span><span class=" -Cg -Cg-Strong">44s</span>
+<span class=" -Cg -Cg-Strong">bay_area</span><span class="go">  </span><span class=" -Cg -Cg-Quiet">base, 4 blocks, 4 at once</span><span class="go">                                                      </span><span class=" -Cg -Cg-Strong">28s</span>
 
-<span class=" -Cg -Cg-More">✓</span><span class="go">  shared   </span><span class=" -Cg -Cg-Quiet">4 steps, on 3 processes</span><span class="go">                                                  14s</span>
-<span class=" -Cg -Cg-Next">⠋</span><span class="go">  </span><span class=" -Cg -Cg-Strong">blocks</span><span class="go">   0 of 3 done  </span><span class=" -Cg -Cg-Next">━━━━━━━━━━━━━━━━━━━━━</span><span class=" -Cg -Cg-Quiet">╺━━</span><span class="go">                                    29s</span>
-<span class="go">    </span><span class=" -Cg -Cg-Next">b1</span><span class="go">  </span><span class=" -Cg -Cg-Quiet">41/41</span><span class="go">  write_tables                                           0s   0.49 GB</span>
-<span class="go">    </span><span class=" -Cg -Cg-Next">b2</span><span class="go">  </span><span class=" -Cg -Cg-Quiet">36/41</span><span class="go">  trip_mode_choice                  </span><span class=" -Cg -Cg-Quiet">chunk 5 of 7</span><span class="go">         1s   0.48 GB</span>
-<span class="go">    </span><span class=" -Cg -Cg-Next">b3</span><span class="go">  </span><span class=" -Cg -Cg-Quiet">36/41</span><span class="go">  trip_mode_choice                  </span><span class=" -Cg -Cg-Quiet">chunk 4 of 7</span><span class="go">         1s   0.49 GB</span>
-<span class=" -Cg -Cg-Quiet">·  combine</span>
+<span class=" -Cg -Cg-More">✓</span><span class="go">  shared   </span><span class=" -Cg -Cg-Quiet">2 steps, in one process: no step in it has households meet where processes…</span><span class="go">   3s</span>
+<span class=" -Cg -Cg-Next">⠋</span><span class="go">  </span><span class=" -Cg -Cg-Strong">blocks </span><span class="go">  0 of 4 done  </span><span class=" -Cg -Cg-Next">━━━━━━━━━━━━━━━</span><span class=" -Cg -Cg-Quiet">╺━━━━━━━━</span><span class="go">                                        24s</span>
+<span class="go">    </span><span class=" -Cg -Cg-Next">b1</span><span class="go">  </span><span class=" -Cg -Cg-Quiet">29/42</span><span class="go">  atwork_subtour_destination                             0s   0.33 GB</span>
+<span class="go">    </span><span class=" -Cg -Cg-Next">b2</span><span class="go">  </span><span class=" -Cg -Cg-Quiet">25/42</span><span class="go">  vehicle_allocation                                     0s   0.34 GB</span>
+<span class="go">    </span><span class=" -Cg -Cg-Next">b3</span><span class="go">  </span><span class=" -Cg -Cg-Quiet">32/42</span><span class="go">  stop_frequency                                         0s   0.33 GB</span>
+<span class="go">    </span><span class=" -Cg -Cg-Next">b4</span><span class="go">  </span><span class=" -Cg -Cg-Quiet">23/42</span><span class="go">  non_mandatory_tour_destination                         0s   0.32 GB</span>
+<span class=" -Cg -Cg-Quiet">·</span><span class="go">  </span><span class=" -Cg -Cg-Quiet">combine</span>
 
-<span class=" -Cg -Cg-Quiet">memory 1.6 of 14.6 GB   slowest so far: trip_destination 5.7 s</span>
+<span class=" -Cg -Cg-Quiet">memory 1.5 of 11.5 GB   slowest so far: mandatory_tour_scheduling_work 3.6 s</span>
 </pre></div>
 </div>
 <p>In a file or a pipe it prints <a class="reference internal" href="run-output.html#the-time-and-memory-of-each-step"><span class="std std-ref">a row for each step</span></a> instead. Either way those rows are in
