@@ -3,6 +3,7 @@ and the numbers on the screen are checked. The routes behind it have tests of th
 the browser of `--browser NAME` only (tests/conftest.py)."""
 
 import base64
+import gzip
 import json
 import math
 import re
@@ -31,9 +32,13 @@ import filecity
 import network_runs
 import toll_city
 from activitysim_configs import make_configs
+from choicegraph.chat import maps
+from choicegraph.chat.chat import Chat
+from choicegraph.chat.page import page as bundled
 from choicegraph.cli import main
 from choicegraph.core.calibration import calibrate
 from choicegraph.core.dashboard.board import Board
+from choicegraph.core.diary import quiet
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.lint.render import to_html
 from choicegraph.core.project import Project
@@ -4706,7 +4711,16 @@ REDDER = """async (pngs) => {
 }"""
 
 
-def test_the_streets_lie_where_the_zones_are_once_they_are_turned_on(shaped, browser):
+def lies_under(page, name: str) -> None:
+    """Pick the map that lies under the zones."""
+    page.get_by_role("button", name="Base map").click()
+    page.get_by_role("radio", name=name, exact=True).check()
+    page.keyboard.press("Escape")
+    page.get_by_role("radio").first.wait_for(state="detached")
+    page.locator("button:focus", has_text="Base map").wait_for()  # the keyboard goes back to it
+
+
+def test_the_streets_lie_where_the_zones_are_once_somebody_picks_them(shaped, browser):
     """With pictures of our own in place of OpenStreetMap's: white, with a red square where the middle of zone 13 is."""
     west, south, east, north = (side / 111 for side in AREAS[13])
     asked, lost, wrong = [], [], []
@@ -4727,27 +4741,28 @@ def test_the_streets_lie_where_the_zones_are_once_they_are_turned_on(shaped, bro
     page.set_default_timeout(PATIENCE)
     page.on("pageerror", lambda e: None if CUT_OFF.search(str(e)) else wrong.append(e))
     go(page, shaped, address("base", WORKERS, 1, workplace(shaped)["id"]))
-    button, credit = (
-        page.get_by_role("button", name="Streets"),
-        page.get_by_role("link", name="OpenStreetMap contributors"),
-    )
+    credit = page.get_by_role("link", name="OpenStreetMap contributors")
     zone, look = spot(page, "South, zone 13"), lambda: base64.b64encode(page.screenshot()).decode()
     before = look()
     assert not asked and credit.count() == 0  # nobody is asked for anything before that
-    button.click()
+    lies_under(page, "OpenStreetMap")
     credit.wait_for()
-    red = once(page, lambda: page.evaluate(REDDER, [before, look()]))  # the pictures come one by one
-    assert red == pytest.approx([zone["x"], zone["y"]], abs=20)  # a step of spot
+    page.evaluate(
+        "document.activeElement.blur()"
+    )  # the ring of the button that has the keyboard is redder than the page was, too
+    there = pytest.approx([zone["x"], zone["y"]], abs=20)  # a step of spot
+    once(
+        page, lambda: page.evaluate(REDDER, [before, look()]), lambda red: red == there
+    )  # the pictures come one by one
     assert set(asked) == {
         f"http://127.0.0.1:{shaped.port}/"
     }  # no more than that, as the rules of OpenStreetMap want it
 
     lost.append(True)
-    page.reload()  # the browser remembers that they are on
+    page.reload()  # the browser remembers which map it is
     credit.wait_for()
-    assert button.get_attribute("aria-pressed") == "true"
-    sees(page, "No streets: OpenStreetMap does not answer", ".zm-credit")
-    button.click()
+    sees(page, "No map under the zones: OpenStreetMap does not answer", ".zm-credit")
+    lies_under(page, "None")
     credit.wait_for(state="detached")
     window.close()
     assert not wrong
@@ -4784,7 +4799,7 @@ def test_streets_are_dark_on_a_light_zone_and_light_on_a_dark_one(shaped, browse
     look = lambda: base64.b64encode(land.screenshot()).decode()
     page.wait_for_timeout(300)
     before = look()
-    page.get_by_role("button", name="Streets").click()
+    lies_under(page, "OpenStreetMap")
     page.get_by_role("link", name="OpenStreetMap contributors").wait_for()
 
     def changed() -> list:
@@ -4792,6 +4807,117 @@ def test_streets_are_dark_on_a_light_zone_and_light_on_a_dark_one(shaped, browse
         return [page.evaluate(LIGHTER, [[before, after], rgb]) for rgb in ([91, 33, 201], [196, 174, 248])]
 
     once(page, changed, lambda dark_and_light: dark_and_light[0] > 40 and dark_and_light[1] < -40)
+    window.close()
+
+
+# how many pixels of a picture have about this colour
+OF_COLOUR = """async ([png, colour]) => {
+    const image = new Image(), canvas = document.createElement("canvas"), c = canvas.getContext("2d");
+    image.src = `data:image/png;base64,${png}`;
+    await image.decode();
+    [canvas.width, canvas.height] = [image.width, image.height];
+    c.drawImage(image, 0, 0);
+    const all = c.getImageData(0, 0, image.width, image.height).data;
+    let n = 0;
+    for (let i = 0; i < all.length; i += 4) if (colour.every((x, j) => Math.abs(all[i + j] - x) < 4)) n++;
+    return n;
+}"""
+
+
+def test_the_quiet_map_is_fetched_once_and_lies_under_the_zones_light_or_dark(shaped, page, monkeypatch):
+    """A sea all over the region, and one place."""
+    root = shaped.answers.workspace.root
+    asked, may = [], threading.Event()
+
+    def get(box, file, told, stop) -> None:
+        asked.append(box)
+        told(3, 5)
+        assert may.wait(20)
+        west, south, east, north = around = quiet.around(box)
+        wide, tall = round((east - west) * quiet.FINE), round((north - south) * quiet.FINE)
+        sea = [[[0, 0, wide, 0, 0, tall, -wide, 0, 0, -tall]]]
+        layers = {
+            "green": [],
+            "water": sea,
+            "streams": [],
+            "roads": [[], [], [], []],
+            "names": [["Harbour", 0, wide // 2, tall // 2]],
+        }
+        about = {"release": "2026-12-16.0", "box": around, "streets": True, "credit": quiet.CREDIT}
+        file.parent.mkdir(exist_ok=True)
+        file.write_bytes(gzip.compress(f"{json.dumps(about)}\n{json.dumps(layers)}".encode()))
+
+    monkeypatch.setattr(quiet, "get", get)
+    page.emulate_media(reduced_motion="reduce")
+    go(page, shaped, "results?base=base&show=map&area=zones")
+    page.get_by_role("article", name="Map").wait_for()
+    land = page.locator(".zm-items")
+
+    def seen(*colour: int) -> int:
+        return page.evaluate(OF_COLOUR, [base64.b64encode(land.screenshot()).decode(), list(colour)])
+
+    strongest = [91, 33, 201]
+    before = once(page, lambda: seen(*strongest))
+    try:
+        page.get_by_role("button", name="Base map").click()
+        page.get_by_role("radio", name="Quiet", exact=True).check()
+        fetch = page.get_by_role("button", name="Get the map")
+        fetch.wait_for()
+        assert not asked  # only a press asks for it
+        fetch.click()
+        page.get_by_role("progressbar", name="Parts of the map that are here").wait_for()
+        may.set()
+        page.get_by_text("Kept with the project, and works without the internet.").wait_for()
+        page.keyboard.press("Escape")
+        page.get_by_role("link", name="Overture Maps Foundation").wait_for()
+        once(page, lambda: seen(205, 215, 226), lambda n: n > 5000)  # the sea on the grey round the zones
+        light = seen(*strongest)
+        lies_under(page, "Quiet, dark")
+        once(page, lambda: seen(17, 22, 31), lambda n: n > 5000)
+        assert before and light < before and seen(*strongest) < 50  # it shines now, as its key does
+        key = page.locator(".ckeys i").first
+        assert key.evaluate("i => getComputedStyle(i).filter").startswith("invert(1)")
+        page.reload()
+        once(page, lambda: seen(17, 22, 31), lambda n: n > 5000)
+        assert len(asked) == 1
+    finally:
+        may.set()
+        (root / quiet.FILE).unlink(missing_ok=True)
+
+
+def test_a_browser_tab_does_not_say_that_it_gets_the_quiet_map(shaped, page):
+    no = {"here": None, "going": None, "failed": "", "can": False}  # what the app answers inside a tab
+    page.route("**/api/quiet?box=*", lambda route: route.fulfill(json=no))
+    go(page, shaped, "results?base=base&show=map&area=zones")
+    lies_under(page, "Quiet")
+    sees(page, "A browser tab can't fetch the quiet map", ".zm-credit")
+
+
+def test_a_map_from_an_address_of_ones_own(shaped, browser):
+    asked = []
+    window = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+    white = picture((255, 255, 255))
+    window.route(
+        "https://maps.example/**",
+        lambda r: (asked.append(r.request.url), r.fulfill(body=white, content_type="image/png")),
+    )
+    page = window.new_page()
+    page.set_default_timeout(PATIENCE)
+    go(page, shaped, "results?base=base&show=map&area=zones")
+    page.get_by_role("button", name="Base map").click()
+    page.get_by_role("radio", name="Your own address").check()
+    address, whose = page.get_by_label("Address", exact=True), page.get_by_label("Whose map it is")
+    address.fill("https://maps.example/{z}/{y}.png")
+    address.press("Enter")
+    page.get_by_text("The address has no {x}: the zoom and the place of each square.").wait_for()
+    whose.fill("© The Bureau of Maps")
+    whose.press("Enter")
+    assert not asked
+    address.fill("https://maps.example/{z}/{y}/{x}.png?key=mine")
+    address.press("Enter")
+    sees(page, "Map: © The Bureau of Maps", ".zm-credit")
+    once(page, lambda: asked)
+    assert all(re.fullmatch(r"https://maps\.example/\d+/\d+/\d+\.png\?key=mine", url) for url in asked)
     window.close()
 
 
@@ -5309,6 +5435,84 @@ def test_the_chart_in_a_chat_is_drawn_from_what_the_app_hands_it(page):
     )
     inside = page.frame_locator("iframe")
     inside.locator("html[data-theme=dark] h1:text-is('dearer beside base')").wait_for()
+    assert inside.locator("body").evaluate("(e) => getComputedStyle(e).backgroundColor") == "rgb(31, 32, 38)"
     assert inside.locator("tbody tr:not(.axis) td:first-child").all_inner_texts() == ["Bike", "<b>Bus</b>"]
     assert inside.locator("td.track circle").count() == 2
     page.wait_for_function("document.querySelector('iframe').height > 150")
+
+
+def test_the_map_in_a_chat_is_the_one_of_the_app(page, city, tmp_path):
+    """The page has nothing but what the chat app hands it, and asks it for another time of day, for the lines at a place and for the app."""
+    network_runs.assigned(city / "runs" / "base")
+    network_runs.assigned(city / "runs" / "short_walks", 2)
+    network_runs.places(city)
+    chat, asked = Chat(city), []
+
+    def told(show="roads", named="", time="AM", change=False, **_):
+        return chat.network("short_walks", "base", maps.Asked(show, named, time, change)).map
+
+    def tool(call):
+        asked.append((call["name"], given := call["arguments"]))
+        if call["name"] == "network_map":
+            return told(**given)
+        return chat.lines_here(**given) if call["name"] == "lines_here" else {}
+
+    page.expose_function("tool", tool)
+    (tmp_path / "app.html").write_text("<iframe style='width: 700px; height: 600px' sandbox='allow-scripts'></iframe>")
+    page.goto((tmp_path / "app.html").as_uri())
+    page.evaluate(
+        """([html, first]) => {
+          const frame = document.querySelector("iframe"), tell = (m) => frame.contentWindow.postMessage({ jsonrpc: "2.0", ...m }, "*");
+          addEventListener("message", async ({ data: { id, method, params } }) => {
+            if (method === "ui/initialize") tell({ id, result: { hostCapabilities: { serverTools: {} }, hostContext: { theme: "light", availableDisplayModes: ["inline", "fullscreen"] } } });
+            if (method === "ui/notifications/initialized") tell({ method: "ui/notifications/tool-result", params: { structuredContent: first } });
+            if (method === "ui/request-display-mode") tell({ id, result: { mode: params.mode } });
+            if (method === "tools/call") tell({ id, result: { structuredContent: await tool(params) } });
+          });
+          frame.srcdoc = html;
+        }""",
+        [bundled("map.html", ("zone-map.css",)), told(named="2")],
+    )
+    inside = page.frame_locator("iframe")
+    foot, button = inside.locator(".foot"), lambda name: inside.get_by_role("button", name=name, exact=True)
+    foot.get_by_text("400 vehicles, 40% full").wait_for()
+    button("PM").click()
+    foot.get_by_text("1,600 vehicles, 220% full").wait_for()  # the same road
+    button("Change").click()
+    foot.get_by_text("+800 vehicles (+100%), base: 800, short_walks: 1,600").wait_for()
+    button("Open in the app").click()
+    button("Opened in your browser").wait_for()
+    assert asked[-1] == (
+        "open_app",
+        {"run": "short_walks", "show": "roads", "time": "PM", "change": True, "named": "2"},
+    )
+    button("Transit").click()
+    inside.get_by_role("heading", name="How the ridership changes, PM").wait_for()
+    ground = inside.locator(".zm-items").bounding_box()
+    assert ground is not None
+    # the middle of the piece from 12 to 13: 557 m to the east of the middle of a map that is 2 km high
+    east = 557 * (ground["height"] - 48) / 2000
+    page.mouse.click(ground["x"] + ground["width"] / 2 + east, ground["y"] + ground["height"] / 2)
+    foot.locator(".here button").first.click()
+    foot.get_by_text("(+100%) boardings").wait_for()
+    button("Base map").click()
+    inside.get_by_role("radio").first.wait_for()
+    assert inside.locator(".zm-grounds label").all_inner_texts() == [
+        "None",
+        "OpenStreetMap",
+    ]  # what needs no server of the app
+    button("Base map").click()
+    button("Larger").click()
+    button("Back to the chat").wait_for()
+    # its letters stand on a ground of its own, whatever the app has behind the page
+    look = """(root) => [root, root.querySelector("h1")].map((e, i) => getComputedStyle(e)[i ? "color" : "backgroundColor"])"""
+    dressed = """(context) => document.querySelector("iframe").contentWindow.postMessage({ jsonrpc: "2.0", method: "ui/notifications/host-context-changed", params: context }, "*")"""
+    assert inside.locator("html").evaluate(look) == ["rgb(255, 255, 255)", "rgb(23, 23, 28)"]
+    page.evaluate(dressed, {"theme": "dark"})
+    inside.locator("html[data-theme=dark]").wait_for()
+    assert inside.locator("html").evaluate(look) == ["rgb(31, 32, 38)", "rgb(236, 236, 241)"]
+    both = {
+        "--color-background-primary": "light-dark(rgb(250, 249, 245), rgb(38, 38, 36))"
+    }  # as an app may say its own
+    page.evaluate(dressed, {"styles": {"variables": both}})
+    once(page, lambda: inside.locator("html").evaluate(look), lambda now: now[0] == "rgb(38, 38, 36)")

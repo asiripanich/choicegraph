@@ -10,6 +10,7 @@ import sys
 import threading
 from pathlib import Path
 
+from capture_map import lay_under
 from PIL import Image
 from playwright.sync_api import Page, sync_playwright
 
@@ -26,7 +27,7 @@ STREET = "8112"  # a link of a main road in Oakland
 def picture(page: Page, path: Path) -> None:
     """The part of the page from its row of looks down."""
     page.mouse.move(0, 0)
-    page.wait_for_timeout(5000)  # the pictures of the streets
+    page.wait_for_timeout(2000)  # the map is painted
     top, card = page.locator(".rlooks").bounding_box(), page.locator(".cmap").bounding_box()
     assert top is not None and card is not None
     clip = {
@@ -54,14 +55,14 @@ def main(project: Path, out: Path, chromium: str | None = None) -> None:
         page.goto(f"http://127.0.0.1:{server.port}/?token=pictures#{ASKS}")
         side = page.locator(".cnet-side")
         side.get_by_role("listitem").first.wait_for(timeout=120_000)
-        page.get_by_role("button", name="Streets").click()
+        lay_under(page, "Quiet")
         ground = page.locator(".zm-items").bounding_box()
         assert ground is not None
         page.mouse.move(ground["x"] + BAY[0] * ground["width"], ground["y"] + BAY[1] * ground["height"])
         for _ in range(2):
             page.mouse.wheel(0, -300)
         picture(page, out / "ui-roads.png")
-        page.get_by_role("button", name="Streets").click()
+        lay_under(page, "None")
         side.get_by_role("button", name=BRIDGE).click()
         page.locator(".cnet-table").wait_for()
         picture(page, out / "ui-roads-link.png")

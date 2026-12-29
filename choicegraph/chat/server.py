@@ -11,19 +11,21 @@ import inspect
 from collections.abc import Callable
 from importlib.metadata import version
 from pathlib import Path
-from typing import Annotated, ParamSpec, TypeVar, cast
+from typing import Annotated, Literal, ParamSpec, TypeVar, cast
 
 from mcp.server import MCPServer
-from mcp.server.apps import Apps, client_supports_apps
+from mcp.server.apps import Apps, ResourceCsp, client_supports_apps
 from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..errors import ChoicegraphError
+from . import maps
 from .change import Asked
 from .chat import Chat
 from .connect import called
+from .page import page
 
 RULES = """\
 A travel demand model on this computer: households, their tours and trips, and the choices behind them.
@@ -46,8 +48,11 @@ SEVERAL = """\
 - To ask the same of several projects, finish one before the next, as their runs share the memory of this computer. Say whose each
   number is, and compare shares and changes, not counts, as each project has households of its own."""
 
+MAP = "ui://choicegraph/map.html"  # and with the answer of network_map (map.html)
 CHART = "ui://choicegraph/chart.html"  # what an app shows with the answer of results (chart.html)
 SHOWN = "The person's app shows a chart of these numbers with this answer, so do not draw them again unless they ask."
+MAPPED = "The person's app shows the map with this answer. They can zoom it, click a road or a line and pick another time of day there."
+UNMAPPED = "This app can't show the map in the chat. open_app opens it in the person's browser."
 DRAWING = """\
 If you draw a chart of these numbers, draw each change as a dot with its range as a line, beside one line at zero, the largest change
 first and all in one colour. Make those that could be chance hollow and pale. Write under it how many households it is of. Draw no pie,
@@ -92,6 +97,8 @@ def build(chat: Chat, name: str = "") -> MCPServer:
 
     apps = Apps()  # what the SDK calls the extension of the protocol that shows a chart in the chat
     apps.add_html_resource(CHART, (Path(__file__).parent / "chart.html").read_text(encoding="utf-8"), title="Results")
+    tiles = ResourceCsp(resource_domains=["https://tile.openstreetmap.org"])  # the base map, once somebody picks it
+    apps.add_html_resource(MAP, page("map.html", ("zone-map.css",)), title="Map", csp=tiles)
     reads = ToolAnnotations(read_only_hint=True, open_world_hint=False)
     adds = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False)
     opens = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False)
@@ -181,11 +188,35 @@ def build(chat: Chat, name: str = "") -> MCPServer:
         run: Annotated[
             str, Field(description="The run whose results it opens on, as about_project says it; empty: its first page")
         ] = "",
+        show: Annotated[
+            str,
+            Field(
+                description="A map of the run: roads (what each road carries and how full it is), transit (the riders of each line), or a "
+                "table that results lists, by where people live. Empty: no map"
+            ),
+        ] = "",
+        named: Annotated[
+            str,
+            Field(
+                description="What the map goes to, in the person's words: a road or a line by its name or number, or one row of the table. "
+                "Empty: all of it"
+            ),
+        ] = "",
+        time: Annotated[
+            str,
+            Field(
+                description="Of roads and transit: a time of day as the model has it, such as AM; all: the whole day"
+            ),
+        ] = "",
+        change: Annotated[
+            bool, Field(description="Of roads and transit: how the run differs from the one that it is read against")
+        ] = False,
     ) -> str:
         """Open the choicegraph app in the browser of the person's computer, on the results of a run beside the one it is read against.
-        It has what no tool here has: maps, single households, every table. Call it when the person asks to open or see something in
-        the app. You can't see the app, or do anything in it."""
-        return chat.open_app(run)
+        It has what no tool here has: maps by area, who uses a road, single households, every table. Call it when the person asks to
+        open or see something in the app. show opens it on one of its maps: where people live who choose something, a road, a line.
+        Roads and lines without the app: network_map. You can't see the app, or do anything in it."""
+        return chat.open_app(run, show, named, time, change)
 
     @said
     def results(
@@ -209,6 +240,44 @@ def build(chat: Chat, name: str = "") -> MCPServer:
         chart = {**told.chart, "title": f"{name}: {told.chart['title']}"} if name else told.chart
         return CallToolResult(content=[TextContent(text=signed(text))], structured_content=chart if draws else None)
 
+    @said
+    def network_map(
+        ctx: Context,
+        run: Run,
+        show: Annotated[Literal["roads", "transit"], Field(description="The roads, or the transit lines")] = "roads",
+        named: Annotated[
+            str, Field(description="A road or a line that the map goes to, by its name or number; empty: all of it")
+        ] = "",
+        time: Annotated[
+            str,
+            Field(
+                description="A time of day as the model has it, such as AM; all: the whole day; empty: the busiest one"
+            ),
+        ] = "",
+        change: Annotated[
+            bool, Field(description="How the run differs from the one that it is read against, not what it carries")
+        ] = False,
+        against: Annotated[
+            str, Field(description="Another run to read it beside; empty: the run that the scenario starts from")
+        ] = "",
+    ) -> CallToolResult:
+        """The roads or the transit lines of a run on a map in the chat, where the person's app can show one, and those that carry or
+        change most in words. Call it when the person asks which roads are full, which lines gain riders, or what a change does to the
+        traffic. Only runs that put their trips on a network have one."""
+        told = chat.network(run, against, maps.Asked(show, named, time, change))
+        draws = client_supports_apps(ctx)
+        text = "\n\n".join(filter(None, (told.text, MAPPED if draws else UNMAPPED)))
+        return CallToolResult(
+            content=[TextContent(text=signed(text))],
+            structured_content={**told.map, "project": name} if draws else None,
+        )
+
+    @said
+    def lines_here(run: Run, against: str, time: str, piece: int) -> CallToolResult:
+        """For the map alone: the transit lines on one piece of it."""
+        found = chat.lines_here(run, against, time, piece)
+        return CallToolResult(content=[TextContent(text="")], structured_content=found)
+
     def titled(title: str) -> str:
         return f"{name}: {title}" if name else title
 
@@ -219,6 +288,21 @@ def build(chat: Chat, name: str = "") -> MCPServer:
         annotations=reads,
         structured_output=False,
     )(results)
+    apps.tool(
+        resource_uri=MAP,
+        title=titled("The roads and transit lines on a map"),
+        description=whose(network_map),
+        annotations=reads,
+        structured_output=False,
+    )(network_map)
+    apps.tool(
+        resource_uri=MAP,
+        visibility=["app"],
+        title=titled("The transit lines at a place"),
+        description=whose(lines_here),
+        annotations=reads,
+        structured_output=False,
+    )(lines_here)
     server = MCPServer(
         called(name),
         title=called(name),

@@ -259,16 +259,12 @@ has no file of its own at that path. The [MTC starter](../quickstart.md) has a `
 
 </details>
 
-### Streets under the map
+(streets-under-the-map)=
+### A map under the zones
 
-![Where an eleven-year-old goes to school, with the streets on: the map of San Francisco in pale colours, and over it the zones in violet, darker where the chance is higher, with his way from home to school](../ui-household-streets.png)
-
-**Streets** draws the map of OpenStreetMap in pale colours under the zones. It is off until you turn it on, and your browser remembers it.
-
-- **It needs the internet.** While it is on, your browser asks openstreetmap.org for pictures of the place that you look at, and sends nothing of your model.
-  Without a connection the map is as before, and its corner says so.
-- **It needs to know where the zones are**: a file in degrees, or in the coordinates of web maps, says that by itself. For other flat maps, such as UTM or
-  State Plane, install pyproj beside choicegraph: `pip install pyproj`. If the zones can't be placed, the corner of the map says why.
+**Base map**, a button on every map of the app, lays a map of the place under the zones: a quiet one that is kept with the project, light or dark, OpenStreetMap, or one from an
+address of your own ([A map under the results](../ui-base-map.md)). For that the app needs to know where on the earth the zones are. A file in degrees, or in the
+coordinates of web maps, says it by itself. For other flat maps, such as UTM or State Plane, install pyproj beside choicegraph: `pip install pyproj`.
 
 ## Input checks
 

@@ -2,6 +2,7 @@
 // filter's expression taken apart and put together again. Nothing here touches the page or the server.
 import { html } from "./vendor/preact-htm.js";
 import { first } from "./common.js";
+import { group, MINUS, signed, whole } from "./numbers.js";
 
 // ---------------------------------------------------------------------- runs
 // Four colours that a colour-blind reader can tell apart, in this order. The fifth to eighth run have them again with
@@ -26,9 +27,7 @@ export function Mark({ slot, hollow, size = 12 }) {
 }
 
 // ---------------------------------------------------------------------- numbers
-const MINUS = "\u2212";
-const group = (x, d = 0) => x.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
-export const whole = (x) => group(Math.round(x));
+export { signed, whole };
 
 // a value of a panel as people write it: a share in percent, a count whole, any other number to three digits or so
 export function shown(value, panel) {
@@ -38,13 +37,6 @@ export function shown(value, panel) {
   const a = Math.abs(value);
   if (panel.whole || a >= 1000 || value === 0) return whole(value).replace("-", MINUS);
   return group(value, a >= 100 ? 0 : a >= 10 ? 1 : a >= 1 ? 2 : 3).replace("-", MINUS);
-}
-
-export function signed(x, d) {
-  const a = Math.abs(x);
-  const digits = d !== undefined ? d : a >= 100 ? 0 : a >= 0.05 || a < 0.005 ? 1 : 2;
-  const said = group(a, digits);
-  return (Number(said.replace(/,/g, "")) === 0 ? "" : x > 0 ? "+" : MINUS) + said;
 }
 
 export const isShare = (panel) => panel.value === "share";
