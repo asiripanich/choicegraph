@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import polars as pl
 
@@ -30,6 +30,12 @@ class Choice:
     chance: float
     below: float  # the share of the model's choices in the run that had a higher chance (core.diary.rarity)
     now: Option | None = None  # what the run ended with in its place, where a later step changed it (Options.now)
+    by: tuple[str, ...] = ()  # the steps that may have done it, in the order of the run
+
+    @property
+    def ended(self) -> Option:
+        """What the run ended with."""
+        return self.now or self.took
 
     @property
     def kind(self) -> str:
@@ -67,7 +73,20 @@ def of_household(run: OpenRun, part: Project, day: Day, options: Options, rarity
             who, tour, trip = about[info.chooser].get(key, ((), None, None))
             took, now = options.of(model, option), options.now(model, option, ended[info.chooser].get(key, {}))
             out.append(Choice(model, key, who, tour, trip, option, took, prob, rarity.below(model, prob), now))
-    return out
+    return _with_who_changed_them(out, options)
+
+
+def _with_who_changed_them(chosen: Sequence[Choice], options: Options) -> list[Choice]:
+    """The choices, each that a later step changed with the steps that may have done it: most often there is one."""
+    if all(c.now is None for c in chosen):
+        return [*chosen]
+    chose = {(step.label, c.key) for c in chosen if (step := options.step(c.model)) is not None}
+
+    def by(c: Choice) -> tuple[str, ...]:
+        found = options.changers(c.model)
+        return tuple(dict.fromkeys(label for label, own in found if not own or (label, c.key) in chose))
+
+    return [c if c.now is None else replace(c, by=by(c)) for c in chosen]
 
 
 def behind(day: Day, choices: Sequence[Choice]) -> dict[int, Behind]:
@@ -81,9 +100,9 @@ def behind(day: Day, choices: Sequence[Choice]) -> dict[int, Behind]:
             own[c.kind, c.trip] = c
         elif c.tour is not None:
             tours[c.kind, c.tour] = c
-        elif c.took.zone is not None:
-            people.update({(person, c.took.zone): c for person in c.who})
-            anybody.setdefault(c.took.zone, c)
+        elif (zone := c.ended.zone) is not None:
+            people.update({(person, zone): c for person in c.who})
+            anybody.setdefault(zone, c)
 
     def where(trip: Trip) -> Choice | None:
         if trip.destination == day.zone and (trip.purpose is None or trip.home):
@@ -105,18 +124,19 @@ def behind(day: Day, choices: Sequence[Choice]) -> dict[int, Behind]:
         if its is None:
             return tours.get((HOW, trip.tour))
         # one that a later step changed says so itself; without that word it is no reason for another mode
-        return its if trip.mode in (None, (its.now or its.took).value) else None
+        return its if trip.mode in (None, its.ended.value) else None
 
     return {k: Behind(where(trip), when(trip), how(trip)) for k, trip in day.trips.items()}
 
 
 def _holds(c: Choice, trip: Trip) -> bool:
     """Whether the hours that a tour chose are those of its trip."""
-    return trip.clock is None or c.took.hours is None or c.took.hours[0] <= trip.clock <= c.took.hours[-1]
+    hours = c.ended.hours
+    return trip.clock is None or hours is None or hours[0] <= trip.clock <= hours[-1]
 
 
 def _that(zone: int, choices: Iterable[Choice | None]) -> Choice | None:
-    return next((c for c in choices if c is not None and c.took.zone == zone), None)
+    return next((c for c in choices if c is not None and c.ended.zone == zone), None)
 
 
 def _about(

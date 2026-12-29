@@ -73,6 +73,14 @@ steps:
   mandatory_tour_scheduling_univ: Each university tour chooses when to leave and when to get back.
   parking_location_choice: Each car trip to a busy zone chooses the zone it parks in.
 
+# What the Explain screen says of a choice that a step has changed: why, and what comes before the option that was chosen first.
+# A step that is not here has its sentence of `steps:`.
+changes:
+  school_escort_tour_modes: &with_an_adult
+    why: An adult of the home took the child, who goes the way the adult does.
+    first: Alone, the child would have chosen
+  school_escort_trip_modes: *with_an_adult
+
 # The question that each choice of a step answers, for the Explain screen.
 asks:
   workplace_location: Where to work

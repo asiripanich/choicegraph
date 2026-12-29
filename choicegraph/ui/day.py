@@ -218,7 +218,6 @@ class DayInWords:
         label = c.model if step is None else step.label
         self._zone(took.zone)
         said = took_in_words(self.words, self.r.places, took, label)
-        now = None if c.now is None else took_in_words(self.words, self.r.places, c.now, label)
         return {
             "id": id_of(c),
             "kind": c.kind,
@@ -232,7 +231,7 @@ class DayInWords:
             "title": asks(self.words, label, c.model),
             "sentence": self.words.steps.get(label, ""),
             "took": said,
-            "now": None if now == said else now,  # two options may have the same words
+            "now": self._now(c, label, said),
             "zone": took.zone,
             "hours": took.hours,
             "look": look(self.words, self.r.options, took.value, said)
@@ -240,6 +239,23 @@ class DayInWords:
             else None,
             "chance": c.chance,
             "below": round(c.below, 5),
+        }
+
+    def _now(self, c: Choice, label: str, took: str) -> dict | None:
+        """What the run ended with where a later step changed the choice, why, and what leads to the option that was chosen.
+        took: that one, in words, as two options may have the same."""
+        if c.now is None or (says := took_in_words(self.words, self.r.places, c.now, label)) == took:
+            return None
+        self._zone(c.now.zone)
+        by = c.by[0] if len(c.by) == 1 else ""
+        some = f": {' or '.join(c.by)}" if 1 < len(c.by) < 4 else ""
+        why = f"A later step of the run, {by}, changed it." if by else f"A later step of the run changed it{some}."
+        own = self.words.changes.get(by, {})
+        return {
+            "says": says,
+            "zone": c.now.zone,
+            "why": own.get("why") or " ".join(filter(None, (why, self.words.steps.get(by)))),
+            "first": own.get("first") or "Before that, the model chose",
         }
 
 

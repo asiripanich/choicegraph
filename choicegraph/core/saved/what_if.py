@@ -135,7 +135,8 @@ def _each(asked: Asked, change: dict[str, float] | None) -> Explanation:
         far=(pl.col("times") - 1).abs(),
     ).sort("far", maintain_order=True)
     if choices.height == 1:
-        case = Case.of(asked.names, asked.weigh(choices)[0], choices.row(0, named=True))
+        row = choices.row(0, named=True)
+        case = Case.of(asked.names, asked.weigh(choices)[0], row, asked.became(row["key"]))
         said = [case.head(), "", _turns(others, found.labels) if change is None else _instead(others, change)]
     else:
         many = asked.names.many(weight(choices))

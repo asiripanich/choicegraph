@@ -13,6 +13,11 @@ steps:
   school_run_hours: Each tour that is only for the children takes an hour, or more, or less.
   one_stop_a_school: Children who get out at one school get out together.
 
+# On the Explain screen, of a choice that a step has changed
+changes:
+  siblings: {why: The child goes to the school of an older brother or sister., first: "Alone, the child would have chosen"}
+  school_escort_trip_modes: {why: A parent drove the child., first: "Alone, the child would have chosen"}
+
 asks:
   school_ride_there: Who drives the child to school
   school_ride_back: Who drives the child home
