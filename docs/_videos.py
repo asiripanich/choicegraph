@@ -286,7 +286,7 @@ VIDEOS = (
         "1:20",
         "calibration-counts",
         "Move a few constants until the model has as many cars on the roads as were counted, and look at counts that were kept back.",
-        commit="COMMIT_A",
+        commit="41a3e113249c5bee45f53a2967ff2cff201151d6",
     ),
     Video(
         "carry-on-a-calibration",
