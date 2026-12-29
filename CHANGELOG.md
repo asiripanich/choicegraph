@@ -5,6 +5,16 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **In the Brisbane example a parent really drives the child to school.** Each child under 18 goes with a parent on the way to work, with a parent who drives only for it, or with nobody of the home,
+  there and back. Two new models choose it, after the hours of the school and before the hours of work, so work fits around it, brothers and sisters share the car, and the car is out with that parent. For 93 of 100 rides of children to and from school someone of the home is on the road at that hour. It was 37, and the survey has 96.
+  The example is estimated and calibrated again, with a stage of its own for these rides ([Who takes the children to school?](docs/brisbane-lifts.md)).
+- **Two policies for schools to try in Brisbane.** `walk_to_school_km` keeps the pupils who live nearer than that out of the car, and `primary_schools_later` and `high_schools_later` move the school day of these schools by 15 minutes to an hour.
+  A file of zones, `school_times`, moves it for some schools only. `calibrated/scenarios/` has one of each ([What a planner can try](docs/brisbane-lifts.md#what-a-planner-can-try)).
+- **A calibration can count a person's tours without those that an earlier step made**, such as a parent's tours only to take a child to school (`isnull(school_escort_direction)`). It said that no model writes a column that the
+  count reads ([All limitations](docs/calibration-file.md#all-limitations)).
+- **A model of persons can read the logsum of a model of tours for each of its alternatives.** With `logsums:` and an input that differs by alternative it stopped with `KeyError: 'tours'`.
+- **What they could choose opens on the decision with the most rules on who has an option.** A rule that holds for many options counts once. It counted the options, so a model such as `stop_frequency`, with fifteen options
+  under three rules, came before the choice of a mode.
 - **A scenario can change something for one group of people.** `groups:` in its file names a [segment](docs/segments.md) of the project, and the skims times a number and the constants that these
   people read in place of everybody's: free transit from age 65, or cheaper driving for poorer households. It works for every model that reads them for a person, a tour or a trip, with no change
   to a spec and no copy of the skims, and nobody outside the group gets another number. `choicegraph lint` names the steps that go on with everybody's, and `choicegraph config` lists each

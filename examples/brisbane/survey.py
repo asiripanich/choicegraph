@@ -10,18 +10,24 @@ What a tour is, in the order the rules apply:
 
 1. A tour starts at home and ends at home. Someone whose recorded day does not start and end at home has no tours here and no day
    pattern, so their household is left out of the models that need one.
-2. Its main place is work, else school, else where the person stayed longest.
+2. Its main place is work, else school, else the school that they drive a child of their home to or from, else where the person
+   stayed longest.
 3. Trips that leave the workplace and come back to it are a tour of their own, from work.
 4. Household members who make the same trips at the same minutes, for something other than work or school, made one tour together.
 5. A walk or ride that comes back home without a stop is a tour, and has no place, stops or mode.
 6. Who drives and who is driven went by two modes: SHARED2 and SHARED3 take a car with the driver in it, and RIDE is a passenger's.
+7. A tour with a child of the home in the car, on its way to school or home, is a school run. No tour together is one.
 """
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import polars as pl
+
+sys.path.append(str(Path(__file__).resolve().parent / "project/packages/activitysim"))
+import school_runs
 
 # newest first: a household that two files have is taken from the newest
 FILES = (
@@ -79,6 +85,9 @@ ORDER = ["work", "school", "escort", "shopping", "othmaint", "othdiscr", "eatout
 JOINT_ORDER = ["shopping", "othmaint", "eatout", "social", "othdiscr"]
 JOINT_NAMES = {"shopping": "Shop", "othmaint": "Main", "eatout": "Eat", "social": "Visit", "othdiscr": "Disc"}
 STAY = 60  # minutes: a small child at a kindergarten this long goes there, and did not just ride along
+# a pupil who follows the bell is at school by 7:45 to 9:15 and leaves at 14:30 to 15:45, in minutes of the day
+STARTS, ENDS = (465, 555), (870, 945)
+NEAR = 5  # minutes: two people of a home who leave or arrive this close to each other went together
 
 
 def read_file(path: Path) -> dict[str, pl.DataFrame]:
@@ -220,7 +229,7 @@ def persons(raw: pl.DataFrame) -> pl.DataFrame:
 
 def trip_modes(trips: pl.DataFrame, stops: pl.DataFrame) -> pl.DataFrame:
     """trip_mode of each trip: its legs in order say how transit was reached, and the car's fullest leg how many rode. And whether
-    the person drove on it."""
+    the person drove on it, or was driven."""
     legs = trips.select(
         "trip", legs=pl.concat_list([pl.col(f"MODE{i}").cast(pl.String) for i in range(1, 9)]).list.drop_nulls()
     )
@@ -276,7 +285,9 @@ def trip_modes(trips: pl.DataFrame, stops: pl.DataFrame) -> pl.DataFrame:
         .when("walk")
         .then(pl.lit("WALK"))
     )
-    return of.select("trip", trip_mode=mode, drove=pl.col("driver").fill_null(False))
+    return of.select(
+        "trip", trip_mode=mode, drove=pl.col("driver").fill_null(False), rode=pl.col("passenger").fill_null(False)
+    )
 
 
 def roughly_known(stops: pl.DataFrame) -> pl.DataFrame:
@@ -350,8 +361,33 @@ def day_trips(raw: dict[str, pl.DataFrame], people: pl.DataFrame, zone: pl.DataF
     )
 
 
-def build_tours(trips: pl.DataFrame, people: pl.DataFrame) -> dict[str, pl.DataFrame]:
-    """tours, trips and joint_tour_participants, and `days`: which persons' whole day is known."""
+def lifts(trips: pl.DataFrame) -> pl.DataFrame:
+    """The trips on which someone was driven by a member of their home: the one who drove, and who left and arrived the nearest to them
+    (`driver`), and that trip of theirs (`by`)."""
+    in_car = pl.col("trip_mode").is_in(["SHARED2", "SHARED3"])
+    rides = trips.filter(in_car & pl.col("rode") & ~pl.col("drove")).select(
+        "trip", "HHID", "person_id", "leave", "arrive"
+    )
+    drives = trips.filter("drove").select("HHID", by="trip", driver="person_id", d_leave="leave", d_arrive="arrive")
+    pairs = rides.join(drives, on="HHID").filter(pl.col("driver") != pl.col("person_id"))
+    apart = [(pl.col(c) - pl.col(f"d_{c}")).abs() for c in ("leave", "arrive")]
+    pairs = pairs.filter(pl.min_horizontal(apart) <= NEAR).sort("trip", pl.sum_horizontal(apart), "by")
+    return pairs.unique("trip", keep="first", maintain_order=True).select("trip", "driver", "by")
+
+
+def school_lifts(trips: pl.DataFrame) -> pl.DataFrame:
+    """The lifts of those under 18 on their way to school (`there`) and from it."""
+    to_school = pl.col("purpose") == "school"
+    of = trips.with_columns(there=to_school, back=to_school.shift(1).over("person_id").fill_null(False))
+    of = of.filter((pl.col("age") < 18) & (pl.col("there") | pl.col("back"))).select("trip", "there")
+    return lifts(trips).join(of, on="trip")
+
+
+def build_tours(
+    trips: pl.DataFrame, people: pl.DataFrame, lifted: pl.DataFrame | None = None
+) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame]:
+    """`days`, which persons' whole day is known, and the trips of the tours from home and of those from work. With `lifted`, what
+    school_lifts found: a school that someone drives a child to or from is their tour's main place, after work and school of their own."""
     whole = trips.group_by("person_id").agg(whole=pl.col("from_home").first() & pl.col("to_home").last())
     days = people.select("person_id", "household_id", "went_out", "began").join(whole, on="person_id", how="left")
     # a small child was asked nothing: without a trip they stayed at home, when someone of the household began the day there
@@ -364,7 +400,14 @@ def build_tours(trips: pl.DataFrame, people: pl.DataFrame) -> dict[str, pl.DataF
         n=pl.int_range(pl.len()).over("person_id", "tour"), trips=pl.len().over("person_id", "tour").cast(pl.Int64)
     )
     tour = ["person_id", "tour"]
-    # the main place: work, school, then the longest stay
+    # the trips that end at a school where a child of the home gets out, and those that end where one gets in
+    none = pl.Series(dtype=trips.schema["trip"])
+    of = lambda way: none if lifted is None else lifted.filter(way)["by"]
+    t = t.with_columns(
+        drops=pl.col("trip").is_in(of(pl.col("there")).implode()),
+        picks=pl.col("trip").is_in(of(~pl.col("there")).implode()).shift(-1).over(tour).fill_null(False),
+    )
+    # the main place: work, school, a child's school, then the longest stay
     rank = (
         pl.when(pl.col("to_home") & (pl.col("trips") > 1))
         .then(9)
@@ -372,17 +415,25 @@ def build_tours(trips: pl.DataFrame, people: pl.DataFrame) -> dict[str, pl.DataF
         .then(pl.when(pl.col("ptype").is_in([3, 6, 7, 8])).then(2).otherwise(1))
         .when(pl.col("purpose") == "school")
         .then(pl.when(pl.col("ptype").is_in([3, 6, 7, 8])).then(1).otherwise(2))
-        .otherwise(3)
+        .when("drops")
+        .then(3)
+        .when("picks")
+        .then(4)
+        .otherwise(5)
     )
-    t = t.with_columns(rank=rank)
-    main = t.sort([*tour, "rank", "stay", "n"], descending=[False, False, False, True, False], nulls_last=True)
+    # of several schools the last where a child gets out, or the first where one gets in
+    first = pl.when("drops").then(pl.col("n").cast(pl.Int64)).when("picks").then(-pl.col("n").cast(pl.Int64))
+    t = t.with_columns(rank=rank, first=first.otherwise("stay"))
+    main = t.sort([*tour, "rank", "first", "n"], descending=[False, False, False, True, False], nulls_last=True)
     main = (
         main.group_by(tour, maintain_order=True)
         .agg(
             at="n",
             main_sa1=pl.col("DEST_sa1").first(),
             main_place=pl.col("DESTPLACE").first(),
-            main_purpose=pl.col("purpose").first(),
+            main_purpose=pl.when(pl.col("rank").first().is_in([3, 4]))
+            .then(pl.lit("escort"))
+            .otherwise(pl.col("purpose").first()),
             main_zone=pl.col("DEST_zone").first(),
             main_vague=pl.col("vague").first(),
             loop=(pl.col("trips") == 1).first(),
@@ -459,14 +510,14 @@ def assemble(home_based: pl.DataFrame, subs: pl.DataFrame) -> tuple[pl.DataFrame
         .otherwise(pl.lit("non_mandatory"))
     )
     keep = [*key, "trip", "n", "HHID", "tour_type", "tour_category", "main_zone", "main_vague", "loop", "outbound", "leave", "arrive", "purpose",
-            "to_home", "ORIG_zone", "DEST_zone", "DEST_sa1", "vague", "trip_mode", "drove", "CUMDIST"]  # fmt: skip
+            "to_home", "ORIG_zone", "DEST_zone", "DEST_sa1", "vague", "trip_mode", "drove", "drops", "picks", "CUMDIST"]  # fmt: skip
     legs = pl.concat([home_based.select(keep), subs.select(keep)]).sort("trip")
     tours = legs.group_by(key, maintain_order=True).agg(
         pl.col("HHID", "tour_type", "tour_category", "loop").first(),
         destination=pl.col("main_zone").first(), vague=pl.col("main_vague").first(),
         # a run's last trip home leaves in the hour that the tour ends, so that is what `end` is, and not the hour of getting home
         start=hour("leave").first(), end=hour("leave").last(), left=pl.col("leave").first(), back=pl.col("arrive").last(),
-        tour_mode=first_mode(), drove=pl.col("drove").any(), out=pl.col("outbound").sum().cast(pl.Int64) - 1, into=(~pl.col("outbound")).sum().cast(pl.Int64) - 1,
+        tour_mode=first_mode(), drove=pl.col("drove").any(), run=pl.any_horizontal("drops", "picks").any(), out=pl.col("outbound").sum().cast(pl.Int64) - 1, into=(~pl.col("outbound")).sum().cast(pl.Int64) - 1,
         same=pl.format("{}@{}-{}", "DEST_sa1", "leave", "arrive").str.join("|"),
     )  # fmt: skip
     odd = tours.filter((pl.col("into") < 0) & ~pl.col("loop"))  # a way back that isn't there: a handful
@@ -478,9 +529,12 @@ def assemble(home_based: pl.DataFrame, subs: pl.DataFrame) -> tuple[pl.DataFrame
 def together(tours: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
     """The tours household members made as one: joined into the first member's, and who was on each. They are those with the same
     places at the same minutes on every trip, by the same mode: a cyclist is not with who walks, nor one who drove alone with another.
-    (Minutes that may differ by up to ten would add 1% more pairs, nearly half of them two people who each drove alone.)"""
+    (Minutes that may differ by up to ten would add 1% more pairs, nearly half of them two people who each drove alone.) Who drives a
+    child of the home to school does it alone, whoever sits beside them."""
     cycles, alone = pl.col("tour_mode").eq_missing("BIKE"), pl.col("tour_mode").eq_missing("DRIVEALONE")
-    from_home = tours.filter(pl.col("sub") == 0).with_columns(same=pl.format("{} {}", "same", cycles))
+    from_home = tours.filter((pl.col("sub") == 0) & ~pl.col("run")).with_columns(
+        same=pl.format("{} {}", "same", cycles)
+    )
     from_home = from_home.filter(alone.sum().over("HHID", "same") < 2)
     from_home = from_home.with_columns(party=pl.col("person_id").n_unique().over("HHID", "same"))
     group = from_home.filter(pl.col("party") > 1).with_columns(
@@ -520,7 +574,8 @@ def who_rides(tours: pl.DataFrame, people: pl.DataFrame) -> pl.DataFrame:
 
 
 def number(tours: pl.DataFrame) -> pl.DataFrame:
-    """The columns a run makes when it generates tours: ids, and the tour's number among those made with it."""
+    """The columns a run makes when it generates tours: ids, and the tour's number among those made with it. School runs count on from work
+    and school, and what else one does alone from those and from what one leads for several."""
     order = (
         pl.when(pl.col("tour_category") == "joint")
         .then(pl.col("tour_type").replace_strict({t: i for i, t in enumerate(JOINT_ORDER)}, default=99))
@@ -539,11 +594,112 @@ def number(tours: pl.DataFrame) -> pl.DataFrame:
     made = ["tour_category", "_with"]
     count = lambda *by: pl.len().over(*made, *by).cast(pl.Int64)
     nth = lambda *by: (
-        pl.int_range(1, pl.len() + 1).over(*made, *by, order_by=["_order", "left", "tour_id"]).cast(pl.Int64)
+        pl.int_range(1, pl.len() + 1).over(*made, *by, order_by=["_order", "_other", "left", "tour_id"]).cast(pl.Int64)
     )
+    tours = tours.with_columns(_other=~pl.col("run"))
+    of = lambda category: (pl.col("tour_category") == category).sum().over("person_id").cast(pl.Int64)
+    before = of("mandatory") + pl.when("run").then(0).otherwise(of("joint"))
+    alone = pl.col("tour_category") == "non_mandatory"
     return tours.with_columns(
-        tour_num=nth(), tour_count=count(), tour_type_num=nth("tour_type"), tour_type_count=count("tour_type")
+        tour_num=pl.when(alone).then(before).otherwise(0) + nth(),
+        tour_count=pl.when(alone).then(of("mandatory") + of("joint")).otherwise(0) + count(),
+        tour_type_num=nth("tour_type"),
+        tour_type_count=count("tour_type"),
     )
+
+
+def school_rides(
+    lifted: pl.DataFrame, tours: pl.DataFrame, legs: pl.DataFrame, people: pl.DataFrame
+) -> tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame]:
+    """The children who go to school and their two parents (school_runs.may_drive), and of each child, there and back, who drives them: in
+    the words of school_ride_there and school_ride_back (`ride`), and on which tour (`driver_tour`). `ride` is empty where it is somebody
+    else of the home, or a parent on a tour that a run doesn't make, such as one from work. `lifted`: what school_lifts found."""
+    key = ["person_id", "tour", "sub"]
+    kids, parents = school_runs.may_drive(people.select("person_id", "age", "licence", home="household_id"), tours)
+    school = tours.filter((pl.col("tour_type") == "school") & (pl.col("tour_category") == "mandatory"))
+    mine = legs.join(school.select(*key, "tour_id"), on=key).join(kids, on="person_id").with_columns(there="outbound")
+    # the last trip there, and the first one back
+    at_school = pl.when("there").then(pl.col("n").max()).otherwise(pl.col("n").min()).over(*key, "there")
+    mine = mine.filter(pl.col("n") == at_school).select("person_id", "home", "run_rank", "tour_id", "there", "trip")
+    drives = legs.join(tours.select(*key, driver_tour="tour_id", kind="tour_category"), on=key)
+    drives = drives.select("driver_tour", "kind", by="trip", same_way="outbound")
+    rides = mine.join(lifted.drop("there"), on="trip", how="left").join(drives, on="by", how="left")
+    rides = rides.join(parents, on="home", how="left")
+    is_driver = lambda parent: pl.col("driver") == pl.col(parent)
+    parent = pl.when(is_driver("chauf1")).then(pl.lit("P1")).when(is_driver("chauf2")).then(pl.lit("P2"))
+    on_way = (pl.col("kind") == "mandatory") & (pl.col("same_way") == pl.col("there"))
+    how = pl.when(on_way).then(pl.lit("_WAY")).when(pl.col("kind") == "non_mandatory").then(pl.lit("_ONLY"))
+    in_car = pl.when(pl.col("run_rank") <= school_runs.CHILDREN).then(pl.concat_str(parent, how))
+    ride = pl.when(pl.col("driver").is_null()).then(pl.lit("NOBODY")).otherwise(in_car)
+    return kids, parents, rides.select("person_id", "tour_id", "there", "driver_tour", ride=ride)
+
+
+def with_a_run(rides: pl.DataFrame) -> pl.DataFrame:
+    """The tours with a child in the car whom a parent drives, the child's own and the parent's: whether it is on the way out (`out_run`) and
+    back (`back_run`), whether the tour is `only` for it, and how many children the parent drives (`kids`). A tour only for it that takes one
+    child there and brings another one home is the way there."""
+    given = rides.filter(pl.col("ride") != "NOBODY").with_columns(only=pl.col("ride").str.ends_with("_ONLY"))
+    out, back = pl.col("there").any(), (~pl.col("there")).any()
+    kids = lambda way: pl.col("person_id").filter(way).n_unique()
+    parents = given.group_by(tour_id="driver_tour").agg(
+        out_run=out, back_run=back & ~(out & pl.col("only").any()), only=pl.col("only").any(),
+        kids=pl.max_horizontal(kids(pl.col("there")), kids(~pl.col("there"))).cast(pl.Int64),
+    )  # fmt: skip
+    own = given.group_by("tour_id").agg(out_run=out, back_run=back, only=pl.lit(False), kids=pl.lit(0, pl.Int64))
+    return pl.concat([parents, own])
+
+
+def ride_columns(
+    people: pl.DataFrame, homes: pl.DataFrame, tours: pl.DataFrame, kids: pl.DataFrame, rides: pl.DataFrame
+) -> pl.DataFrame:
+    """What the models of the school runs choose and write of each person: the ride of a child, known where everybody's day is, and the
+    hours that a parent's runs take."""
+    known = people.join(homes.filter("day_known"), on="household_id", how="semi")
+    given = rides.join(known, on="person_id", how="semi").pivot("there", index="person_id", values="ride")
+    given = given.select("person_id", ride_there="true", ride_back="false")
+    work, only = (pl.col("tour_category") == "mandatory") & (pl.col("tour_num") == 1), pl.col("only")
+    out, back = pl.col("out_run"), pl.col("back_run")
+    hours = tours.filter(pl.col("kids") > 0).group_by("person_id").agg(
+        drop_off=pl.col("start").filter(work & out).first(), pick_up=pl.col("end").filter(work & back).first(),
+        run_out=pl.col("start").filter(only & out).min(), run_in=pl.col("end").filter(only & back).max(),
+        way_kids=pl.col("kids").filter(work).first(),
+    )  # fmt: skip
+    people = people.join(kids.drop("home"), on="person_id", how="left").join(given, on="person_id", how="left")
+    return people.join(hours, on="person_id", how="left")
+
+
+def one_school(people: pl.DataFrame) -> pl.DataFrame:
+    """How often a child of a home goes to the same school as the next older one, by the kind of school that each goes to: `elder` is
+    that of the older one. The step `siblings` draws from it."""
+    kids = people.filter(pl.col("age") < 18).drop_nulls("school_seen")
+    kids = kids.sort("household_id", "age", "person_id", descending=[False, True, False])
+    before = lambda of: pl.col(of).shift(1).over("household_id")
+    kids = kids.with_columns(elder=before("school_segment"), same=pl.col("school_seen") == before("school_seen"))
+    kinds = ["elder", "school_segment"]
+    return kids.drop_nulls("elder").group_by(kinds).agg(share=pl.col("same").mean().round(5)).sort(kinds)
+
+
+def bell(people: pl.DataFrame, tours: pl.DataFrame, trips: pl.DataFrame) -> pl.DataFrame:
+    """Of the pupils who leave home (`there`) or school (`back`) in an `hour`, the `share` who would leave in another one if their school
+    day moved by so many `minutes`: those who leave late, or early, enough in it. Who is there long before school, or stays, does not
+    follow the bell and leaves as before. The step `school_times` draws from it."""
+    pupils = people.filter(pl.col("school_segment").is_in([1, 2])).select("person_id", "school_segment")
+    school = tours.filter(pl.col("tour_category") == "mandatory", pl.col("tour_type") == "school", ~pl.col("around"))
+    school = school.join(pupils, on="person_id").select("tour_id", "school_segment")
+    legs = trips.join(school, on="tour_id").with_columns(leave=pl.col("depart") * 60 + pl.col("minute"))
+    there_by = legs.filter("outbound").group_by("tour_id").agg(there_by=(pl.col("leave") + pl.col("minutes")).max())
+    legs = legs.filter(pl.col("trip_num") == pl.when("outbound").then(1).otherwise("trip_count"))
+    legs = legs.join(there_by, on="tour_id")
+    follows = pl.when("outbound").then(pl.col("there_by").is_between(*STARTS))
+    follows = follows.otherwise(pl.col("leave").is_between(*ENDS) & (pl.col("trip_count") == 1))
+    way = pl.when("outbound").then(pl.lit("there")).otherwise(pl.lit("back"))
+    moved = lambda by: (follows & ((pl.col("leave") % 60 + by) // 60 != 0)).mean().round(3).alias(str(by))
+    by = [by for by in range(-60, 61, 15) if by]
+    shares = legs.group_by("school_segment", way=way, hour=pl.col("leave") // 60).agg(map(moved, by))
+    keys = ["way", "school_segment", "hour"]
+    shares = shares.unpivot(index=keys, variable_name="minutes", value_name="share").cast({"minutes": pl.Int64})
+    from_five = pl.col("hour") + pl.col("minutes").sign() >= 5  # when a day begins
+    return shares.filter(from_five, pl.col("share") > 0).sort(*keys, "minutes").select(*keys, "minutes", "share")
 
 
 def choices(
@@ -562,7 +718,9 @@ def choices(
         .agg(work=n("work"), school=n("school"))
     )
     own = (
-        tours.filter(pl.col("tour_category") == "non_mandatory")
+        tours.filter(
+            (pl.col("tour_category") == "non_mandatory") & ~pl.col("only")
+        )  # who only drives a child to school is home else
         .group_by("person_id")
         .agg(**{k: n(k) for k in ("escort", "shopping", "othmaint", "othdiscr", "eatout", "social")})
     )
@@ -660,7 +818,10 @@ def write(raw: dict[str, pl.DataFrame], zone: pl.DataFrame, alts: Path) -> dict[
         homes.select("household_id"), on="household_id", how="semi", maintain_order="left"
     )
     trips = day_trips(raw, people, zone)
-    days, home_based, subs = build_tours(trips, people)
+    lifted = school_lifts(trips)
+    children = trips.filter(pl.col("age") < 18).select("trip")
+    driven = lifts(trips).join(children, on="trip").group_by(trip="by").agg(num_escortees=pl.len().cast(pl.Int64))
+    days, home_based, subs = build_tours(trips, people, lifted)
     tours, legs = assemble(home_based, subs)
     tours, party = together(tours)
     tours = number(tours)
@@ -669,8 +830,14 @@ def write(raw: dict[str, pl.DataFrame], zone: pl.DataFrame, alts: Path) -> dict[
     drove = trips.filter(pl.col("trip_mode") == "DRIVEALONE")["person_id"].unique()
     people = people.with_columns(pl.col("licence").fill_null(False) | pl.col("person_id").is_in(drove.implode()))
     tours = who_rides(tours, people)
+    kids, parents, rides = school_rides(lifted, tours, legs, people)
+    tours = tours.join(with_a_run(rides), on="tour_id", how="left", maintain_order="left").with_columns(
+        pl.col("out_run", "back_run", "only").fill_null(False), pl.col("kids").fill_null(0)
+    )
     nmtf = pl.read_csv(alts, comment_prefix="#")
     people, homes = choices(tours, people, homes, party, days, nmtf)
+    people = ride_columns(people, homes, tours, kids, rides)
+    homes = homes.join(parents, left_on="household_id", right_on="home", how="left")
     workers = people.group_by("household_id").agg(num_workers=(pl.col("pemploy") < 3).sum().cast(pl.Int64))
     homes = homes.join(workers, on="household_id", how="left").sort("household_id")
 
@@ -712,23 +879,40 @@ def write(raw: dict[str, pl.DataFrame], zone: pl.DataFrame, alts: Path) -> dict[
     unsure = homes.join(drivers, on="household_id").filter(short & ~pl.col("day_known"))["household_id"]
     unsure = pl.col("HHID").is_in(unsure.implode()) & (pl.col("tour_category") != "atwork")
     works = (pl.col("tour_type") == "work") & (pl.col("tour_category") == "mandatory")
-    kind = pl.format("{}out_{}in", "out", "into")
+    # a child's tour to school where nobody can say whether a parent drove
+    child = pl.any_horizontal(pl.col("ride_there", "ride_back").is_null())
+    child = people.filter((pl.col("age") < 18) & child)["person_id"].implode()
+    open_ride = (pl.col("tour_type") == "school") & pl.col("person_id").is_in(child)
+    # and one with a child in the car, whose driver said that nobody else was
+    alone = (pl.col("kids") > 0) & ~pl.col("tour_mode").is_in(["SHARED2", "SHARED3", "PARK_RIDE"]).fill_null(False)
+    told = placed & ~pl.col("vague") & ~unsure & ~open_ride & ~alone
+    counted = placed & pl.col("tour_mode").is_not_null() & (pl.col("out") <= 3) & (pl.col("into") <= 3)
+    run = lambda way: pl.when(way).then(pl.when("only").then(pl.lit("pure_escort")).otherwise(pl.lit("ride_share")))
+    chosen = lambda way, stops: pl.when(way).then(0).otherwise(stops)  # those of a run are not
     tours = tours.select(
-        "tour_id", "person_id", "parent_tour_id", "tour_category", "tour_type", "tour_num", "tour_count", "tour_type_num", "tour_type_count",
+        "tour_id", "person_id", "parent_tour_id", "tour_category", pl.when("only").then(pl.lit("escort")).otherwise("tour_type").alias("tour_type"),
+        "tour_num", "tour_count", "tour_type_num", "tour_type_count",
         destination=pl.when(placed).then("destination"),
         destination_seen=pl.when(placed & ~pl.col("vague")).then("destination"),   # not where only the suburb is known
         start="start", end="end", duration=pl.col("end") - pl.col("start"),
         tour_mode=pl.when(placed).then("tour_mode"),
-        mode_seen=pl.when(placed & ~pl.col("vague") & ~unsure).then("tour_mode"),
+        mode_seen=pl.when(told).then("tour_mode"),
         number_of_participants=pl.col("party").cast(pl.Int64), composition="composition",
         atwork_subtour_frequency=pl.when(works).then(pl.col("what").fill_null("no_subtours").replace("other", None)),
-        stop_frequency=pl.when(placed & pl.col("tour_mode").is_not_null() & (pl.col("out") <= 3) & (pl.col("into") <= 3)).then(kind),
-        around="loop",
+        stop_frequency=pl.when(counted).then(pl.format("{}out_{}in", "out", "into")),
+        stops_seen=pl.when(counted).then(pl.format("{}out_{}in", chosen("out_run", "out"), chosen("back_run", "into"))),
+        school_esc_outbound=run(pl.col("out_run")), school_esc_inbound=run(pl.col("back_run")), num_escortees="kids",
+        school_escort_direction=pl.when("only").then(pl.when("out_run").then(pl.lit("outbound")).otherwise(pl.lit("inbound"))),
+        around="loop", open_ride=open_ride,
     )  # fmt: skip
     ids = legs.with_columns(tour_id=pl.col("person_id") * 1000 + pl.col("tour") * 10 + pl.col("sub"))
-    ids = ids.join(
-        tours.filter(~pl.col("around")).select("tour_id"), on="tour_id", how="semi", maintain_order="left"
-    ).sort("tour_id", "trip")
+    of_tour = tours.filter(~pl.col("around")).select(
+        "tour_id", "school_esc_outbound", "school_esc_inbound", "open_ride"
+    )
+    ids = ids.join(of_tour, on="tour_id", maintain_order="left").join(driven, on="trip", how="left")
+    ids = ids.sort("tour_id", "trip").with_columns(
+        run=pl.when("outbound").then("school_esc_outbound").otherwise("school_esc_inbound").is_not_null()
+    )  # fmt: skip
     half = ["tour_id", "outbound"]
     ids = ids.with_columns(
         trip_num=pl.int_range(1, pl.len() + 1).over(half).cast(pl.Int64),
@@ -742,12 +926,13 @@ def write(raw: dict[str, pl.DataFrame], zone: pl.DataFrame, alts: Path) -> dict[
         .then(pl.lit("work"))
         .otherwise("purpose")
     )
+    vague = pl.col("vague") | pl.col("vague").shift(1).over("tour_id").fill_null(False)
     trips = ids.select(
         trip_id=pl.col("tour_id") * 100 + pl.col("k"), tour_id="tour_id", person_id="person_id", outbound="outbound", trip_num="trip_num",
         trip_count="trip_count", purpose=why, origin="ORIG_zone", destination="DEST_zone",
         destination_seen=pl.when(~pl.col("vague")).then("DEST_zone"), depart=hour("leave"), trip_mode="trip_mode",
-        mode_seen=pl.when(~pl.col("vague") & ~pl.col("vague").shift(1).over("tour_id").fill_null(False)).then("trip_mode"),
-        minutes=pl.col("arrive") - pl.col("leave"), km="CUMDIST", school_escort=pl.lit(False),
+        mode_seen=pl.when(~vague & ~pl.col("run") & ~pl.col("open_ride")).then("trip_mode"),
+        minute=pl.col("leave") % 60, minutes=pl.col("arrive") - pl.col("leave"), km="CUMDIST", school_escort="run", num_escortees=pl.col("num_escortees").fill_null(0),
     )  # fmt: skip
     party = party.sort("tour_id", "person_id").with_columns(
         participant_num=pl.int_range(1, pl.len() + 1).over("tour_id").cast(pl.Int64)
@@ -756,7 +941,7 @@ def write(raw: dict[str, pl.DataFrame], zone: pl.DataFrame, alts: Path) -> dict[
     return {
         "households": homes,
         "persons": people.sort("person_id"),
-        "tours": tours,
+        "tours": tours.drop("open_ride"),
         "joint_tour_participants": party,
         "trips": trips,
     }

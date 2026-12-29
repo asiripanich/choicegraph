@@ -1,5 +1,0 @@
-python: steps.siblings
-description: children of a home who go to one school
-with: {shares: ../../../inputs}
-reads: [persons.age, persons.school_segment, persons.school_zone_id]
-writes: [persons.school_zone_id]

@@ -42,6 +42,8 @@ attributes:
   # then too, which no_cars says
   a_car: where(chooser.purpose == 'atwork', parent_drove, chooser.car_available or chooser.no_cars)
   drives: a_car and chooser.can_drive
+  alone: chooser.children_in_car == 0 and chooser.ways_driven == 0
+  one_way: chooser.ways_driven == 1
   for alt in car: {ride: car_minutes, driven_km: round_trip}
   WALK: {walk: foot_km * 60 / c.walk_kmh}
   BIKE: {bike: foot_km * 60 / c.bike_kmh}
@@ -79,6 +81,8 @@ utilities:
 - p.age_65_up[alt] * (chooser.age >= 65)
 - p.female[alt] * (chooser.age >= 18 and chooser.female)
 - p.joint[alt] * chooser.joint
+- p.no_parent_drives[alt] * chooser.no_parent_drives   # to school: whoever drives them is of another home
+- p.with_children[alt] * (chooser.children_in_car > 0)   # in the car of a parent, who drives
 - p.to_city[alt] * (dest.in_city or (chooser.purpose == 'atwork' and orig.in_city))
 - p.after_covid[alt] * chooser.after_covid
 - p.cheap_fares * (line * chooser.cheap_fares)   # 50 cents a trip since August 2024
@@ -88,16 +92,21 @@ labels:
   distance: [driven_km, hired_km, short_km]
   cars owned: [no_cars, few_cars]
   age: [age]
-availability:   # a mode that fewer than ten of the survey's tours used for a purpose, or at an age, is left out for it
-  DRIVEALONE: drives and not chooser.joint
-  SHARED2: drives and not (chooser.joint and chooser.party > 2)
-  SHARED3: drives
-  WALK: max(od.WALK_DIST, do.WALK_DIST) < 10
-  BIKE: max(od.WALK_DIST, do.WALK_DIST) < 40 and chooser.purpose != 'atwork'
-  WALK_TRANSIT: od.TRANSIT_BOARDS > 0 and do.TRANSIT_BOARDS > 0 and chooser.purpose != 'atwork'
-  PARK_RIDE: drives and od.PARK_OUT_BOARDS > 0 and do.PARK_BACK_BOARDS > 0 and chooser.age >= 18 and regular and not chooser.no_cars
-  KISS_RIDE: od.PARK_OUT_BOARDS > 0 and do.PARK_BACK_BOARDS > 0 and chooser.age >= 12 and regular
-  SCHOOL_BUS: chooser.purpose == 'school' and chooser.age < 18
-  RIDEHAIL: chooser.age >= 12 and chooser.purpose != 'escort' and chooser.purpose != 'univ'
+# A mode that fewer than ten of the survey's tours used for a purpose, or at an age, is left out for it. A parent with children in the car
+# drives, and a child whom a parent drives both ways is a passenger: `alone` is neither, and `one_way` has the other way to itself
+availability:
+  DRIVEALONE: drives and not chooser.joint and alone
+  SHARED2: drives and not (chooser.joint and chooser.party > 2) and chooser.children_in_car < 2 and chooser.ways_driven == 0
+  SHARED3: drives and chooser.ways_driven == 0
+  RIDE: >-   # the last part is a policy, see constants.yaml
+    chooser.children_in_car == 0 and not (chooser.purpose == 'school' and chooser.age >= 5 and od.WALK_DIST < c.walk_to_school_km)
+  WALK: max(od.WALK_DIST, do.WALK_DIST) < 10 and alone
+  BIKE: max(od.WALK_DIST, do.WALK_DIST) < 40 and chooser.purpose != 'atwork' and alone
+  WALK_TRANSIT: od.TRANSIT_BOARDS > 0 and do.TRANSIT_BOARDS > 0 and chooser.purpose != 'atwork' and (alone or one_way)
+  PARK_RIDE: >-
+    drives and od.PARK_OUT_BOARDS > 0 and do.PARK_BACK_BOARDS > 0 and chooser.age >= 18 and regular and not chooser.no_cars
+  KISS_RIDE: od.PARK_OUT_BOARDS > 0 and do.PARK_BACK_BOARDS > 0 and chooser.age >= 12 and regular and (alone or one_way)
+  SCHOOL_BUS: chooser.purpose == 'school' and chooser.age < 18 and (alone or one_way)
+  RIDEHAIL: chooser.age >= 12 and chooser.purpose != 'escort' and chooser.purpose != 'univ' and alone
 with:   # no car is in two places: where a home has too few, they go to the tours that gain the most by one
   cars: {modes: [DRIVEALONE, SHARED2, SHARED3, PARK_RIDE]}

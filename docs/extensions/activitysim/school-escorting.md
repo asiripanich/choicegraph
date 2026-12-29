@@ -69,3 +69,6 @@ with:
   gender_weight: 10           # times 1 for a man, 2 for a woman
   age_weight: 1               # for one over 25
 ```
+
+**Models of your own can choose instead.** The steps that make the tours and trips read only which `escort_alts` row each household is linked to, on the way there and back. In
+[the Brisbane example](../../brisbane-lifts.md) two models choose for one child after another who drives, before the hours of work, so that a parent's work fits around the school.

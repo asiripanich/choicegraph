@@ -33,6 +33,10 @@ are stand-ins, and no traffic count has tested the roads. [More](../../docs/bris
 **A home shares its cars.** Nobody takes one that is out already, a passenger takes none, and every car comes home.
 [Whose car is it?](../../docs/brisbane-cars.md)
 
+**A parent really drives the child to school**, on the way to work or only for it, so a policy for schools changes the parent's day too. `calibrated/scenarios/` has
+two to try: pupils who live near their school walk or cycle, and high schools start 30 minutes later.
+[Who takes the children to school?](../../docs/brisbane-lifts.md)
+
 ## Make it
 
 From the repository's folder:
@@ -52,6 +56,7 @@ uv run --extra aequilibrae choicegraph run calibrated --name loop --sample 10000
 uv run --extra aequilibrae python check.py calibrated/runs/try            # beside survey, tickets and census that it has not seen
 uv run choicegraph run calibrated --scenario faster_transit --base try --sample 100000 --flow models   # what would faster transit change?
 uv run choicegraph compare faster_transit.models calibrated
+uv run choicegraph run calibrated --scenario high_schools_later --base try --sample 100000 --flow models   # and a later start for high schools?
 uv run choicegraph study how_sure calibrated --sample 20000 --flow models    # and how sure is that? 123 runs
 uv run choicegraph ui calibrated
 ```
@@ -60,17 +65,18 @@ uv run choicegraph ui calibrated
 | --- | --- |
 | `long_term` | cars owned, working from home, days a week worked from home |
 | `days` | who goes to work or school, how many tours, who goes together |
+| `rides` | who drives each child to school, and home |
 | `modes` | mode of tours and trips |
 | `destinations` | school, workplace, and where other tours go |
 | `trips` | where the stops of a tour are |
-| `times`, `work_times` | when tours leave, and leave for home |
+| `times`, `work_times` | when tours leave, and leave for home, and how long a school run takes |
 | `stops` | stops on the way, tours from work |
 
 The fitted values are in `project/coefficients/`, and their errors in `project/estimations/*/covariance.csv`, for
 [the range of a forecast](../../docs/how-sure.md#brisbane-a-forecast-with-its-range). Those in `project/packages/activitysim/models/` are where the fits start.
 
 The models are fitted on 2017 to 2024. `calibrated/` moves some of their constants until a run does what two thirds of the households of
-2025 and 2026 did, in five stages: `homes`, `day`, `hours`, `tours` and `trips`. The other third is for the test.
+2025 and 2026 did, in six stages: `homes`, `rides`, `day`, `hours`, `tours` and `trips`. The other third is for the test.
 [What moved, and how the test went](../../docs/brisbane-calibration.md)
 
 ## Make the same model again
@@ -94,14 +100,14 @@ The models are fitted on 2017 to 2024. `calibrated/` moves some of their constan
 | [skims.py](skims.py) | travel times between zones, with AequilibraE |
 | [loads.py](loads.py) | the roads that a run puts its cars on: fewer links, and the lanes, capacity and toll of each |
 | [traffic.py](traffic.py) | the traffic that no household makes: vans, trucks, and cars from the towns around |
-| [survey.py](survey.py) | the survey as households, people, tours and trips |
+| [survey.py](survey.py) | the survey as households, people, tours and trips, and at which minute pupils leave |
 | [stops.py](stops.py) | what the survey's stops are for and when their trips leave, which a run draws from |
 | [census.py](census.py) | what the census says of each zone, brought to the people of 2025 |
 | [population.py](population.py) | the households and people, who add up to it |
 | [jobs.py](jobs.py) | the number of jobs in each zone |
 | [targets.py](targets.py) | what the survey of 2025 and 2026 says of the region, and the census of its cars, for the calibrations, and the households kept aside for the test |
 | [check.py](check.py) | a run beside the households kept aside, Translink's tickets and the census |
-| [project](project) | the models and their fitted values |
+| [project](project) | the models and their fitted values, and [who may drive whom to school](project/packages/activitysim/school_runs.py) |
 | [calibrated](calibrated) | the same models with the constants that the calibrations moved, in a loop with the roads |
 | [survey](survey) | the survey as a project, which the models are fitted on |
 | [tasha](tasha) | another way to model the same people: a home plans its day together, shares its cars and finds who drives whom |

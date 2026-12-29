@@ -1,0 +1,5 @@
+# Children of a home often go to one school: as often as in the survey.
+python: school_runs.siblings
+reads: [persons.age, persons.school_segment, persons.school_zone_id]
+writes: [persons.school_zone_id]
+with: {shares: ../../../inputs/siblings.csv}   # ../../../../build.py makes it from the survey

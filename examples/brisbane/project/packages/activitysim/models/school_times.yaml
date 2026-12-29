@@ -1,0 +1,6 @@
+# A school day that starts and ends later or earlier than now moves the hours of its pupils. Nothing moves unless a scenario says so.
+python: school_runs.school_times
+reads: [school_times, persons.school_segment, persons.school_later, persons.school_zone_id, tours.tour_type, tours.tour_category,
+        tours.start, tours.end]
+writes: [tours.start, tours.end, tours.duration]
+with: {moves: ../../../inputs/bell.csv}   # ../../../../build.py makes it from the survey

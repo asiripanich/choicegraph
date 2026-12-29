@@ -1,26 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 194" width="720" height="194" role="img" aria-label="Children driven to or from school while someone of the home drives, and tours only to take someone somewhere, in the survey, in the calibrated model, and in this example" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 194" width="720" height="194" role="img" aria-label="Children driven to other places than school while someone of the home drives, and tours only to take someone somewhere, in the survey, in the calibrated model, and in this example" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
 <rect width="720" height="194" rx="6" fill="var(--cg-paper, #ffffff)"/>
 <text class="cg-title" x="16" y="24">Who drives whom</text>
-<text x="16.0" y="52.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">Of 100 children driven to or from school,</text>
-<text x="16.0" y="70.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">those whose driver can be someone of the home</text>
+<text x="16.0" y="52.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">Of 100 rides of children, not to school,</text>
+<text x="16.0" y="70.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">those while someone of the home drives</text>
 <text x="16.0" y="107.0" text-anchor="start">Survey</text>
 <rect x="122" y="92" width="180.0" height="21" rx="3" fill="var(--cg-rest, #9a96a6)"/>
-<text x="309.0" y="107.0" text-anchor="start" fill="var(--cg-ink, #17141f)">98</text>
+<text x="309.0" y="107.0" text-anchor="start" fill="var(--cg-ink, #17141f)">95</text>
 <text x="16.0" y="137.0" text-anchor="start">Calibrated</text>
-<rect x="122" y="122" width="68.7" height="21" rx="3" fill="var(--cg-focus-soft, #bda6f6)"/>
-<text x="197.7" y="137.0" text-anchor="start" fill="var(--cg-ink, #17141f)">37</text>
+<rect x="122" y="122" width="87.1" height="21" rx="3" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="216.1" y="137.0" text-anchor="start" fill="var(--cg-ink, #17141f)">46</text>
 <text x="16.0" y="167.0" text-anchor="start">This example</text>
-<rect x="122" y="152" width="175.4" height="21" rx="3" fill="var(--cg-focus, #6d28e8)"/>
-<text x="304.4" y="167.0" text-anchor="start" fill="var(--cg-ink, #17141f)">95</text>
+<rect x="122" y="152" width="165.2" height="21" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+<text x="294.2" y="167.0" text-anchor="start" fill="var(--cg-ink, #17141f)">87</text>
 <text x="368.0" y="52.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">For every 1,000 people a day, the tours</text>
 <text x="368.0" y="70.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">only to take someone somewhere</text>
 <text x="368.0" y="107.0" text-anchor="start">Survey</text>
-<rect x="474" y="92" width="150.0" height="21" rx="3" fill="var(--cg-rest, #9a96a6)"/>
-<text x="631.0" y="107.0" text-anchor="start" fill="var(--cg-ink, #17141f)">118</text>
+<rect x="474" y="92" width="155.8" height="21" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+<text x="636.8" y="107.0" text-anchor="start" fill="var(--cg-ink, #17141f)">128</text>
 <text x="368.0" y="137.0" text-anchor="start">Calibrated</text>
-<rect x="474" y="122" width="160.1" height="21" rx="3" fill="var(--cg-focus-soft, #bda6f6)"/>
-<text x="641.1" y="137.0" text-anchor="start" fill="var(--cg-ink, #17141f)">126</text>
+<rect x="474" y="122" width="167.0" height="21" rx="3" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="648.0" y="137.0" text-anchor="start" fill="var(--cg-ink, #17141f)">138</text>
 <text x="368.0" y="167.0" text-anchor="start">This example</text>
 <rect x="474" y="152" width="180.0" height="21" rx="3" fill="var(--cg-focus, #6d28e8)"/>
-<text x="661.0" y="167.0" text-anchor="start" fill="var(--cg-ink, #17141f)">142</text>
+<text x="661.0" y="167.0" text-anchor="start" fill="var(--cg-ink, #17141f)">148</text>
 </svg>

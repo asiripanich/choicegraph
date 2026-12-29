@@ -1,0 +1,28 @@
+# How long a parent's tour takes that is only to drive children to school or home. It leaves for school, or gets back home, in the
+# children's hour: only the other end is chosen here.
+type: mnl
+unit: tours
+filter: chooser.only_for_school
+sequence: {rounds: tour_num, timetable: person, previous_by: driver, carry: [end], keep: [start, end, duration]}
+alternatives_from: tdd_alts
+files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
+prepare:
+  derived:
+    driver: person   # a name of its own, so that end_previous is the end of a run and not of work
+    there: where(school_escort_direction == 'outbound', person.run_out, -1)
+    back: where(school_escort_direction == 'inbound', person.run_in, -1)
+    by_then: where(school_escort_direction == 'outbound' and person.run_in >= person.run_out, person.run_in, 99)   # the run home is next
+    minutes: skim('CAR_TIME', 'MD', person.home_zone_id, destination) + skim('CAR_TIME', 'MD', destination, person.home_zone_id)
+keys:
+  way: {from: chooser.school_escort_direction, values: [outbound, inbound]}
+utilities:
+  - p.hours_0[way] * (alt.duration == 0)
+  - p.hours_2[way] * (alt.duration == 2)
+  - p.hours_3_to_4[way] * (3 <= alt.duration < 5)
+  - p.hours_5_up[way] * (alt.duration >= 5)
+  - p.minutes_hours_0[way] * (chooser.minutes * (alt.duration == 0))   # a long way is seldom there and back within the hour
+labels:
+  duration: [duration]
+availability: >-
+  tt.fits and (chooser.there < 0 or alt.start == chooser.there) and (chooser.back < 0 or alt.end == chooser.back)
+  and alt.start >= chooser.end_previous and alt.end <= chooser.by_then

@@ -6,4 +6,7 @@ models:
   trip_mode_choice: {observed: trips.mode_seen}
 parameters:   # each coefficient by itself
 - {rows: {tour_mode_choice: "*"}, group: each}
-- {rows: {trip_mode_choice: "*"}, group: each}
+- {rows: {trip_mode_choice: {re: "^(?!ride$)"}}, group: each}
+- {rows: {trip_mode_choice: ride}, bounds: [-1, -0.001]}    # a minute on the way is a cost, in every draw of a study too
+fixed:
+  tour_mode_choice: ["asc[*/DRIVEALONE]"]   # the base of the others

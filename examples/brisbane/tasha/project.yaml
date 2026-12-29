@@ -5,7 +5,6 @@ extends: ../calibrated
 run:
 - activitysim.accessibility
 - activitysim.long_term
-- tasha.schools
 - activitysim.daily_pattern
 - tasha.bound
 - activitysim.joint_tours

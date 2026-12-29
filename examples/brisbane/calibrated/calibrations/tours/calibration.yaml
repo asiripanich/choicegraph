@@ -4,12 +4,13 @@ description: how far tours go and how people travel, to the survey of 2025 and 2
 run: {flow: models}    # on the times by car that there are: a loop would change them while the constants move
 targets:
   km_of_tours: {file: km_of_tours.csv, tolerance: 0.02}
-  modes: {file: modes.csv, tolerance: 0.01}
+  modes_chosen: {file: modes_chosen.csv, tolerance: 0.01}
 parameters:
   - {name: a km, rows: {non_mandatory_tour_destination: "km_0_2|km_2_10|km_10_25"}, group: [name, index], move: [-0.5, 0.5], bounds: [null, 0]}
   # a mode's constant moves by 2 at most, so that a way of travel which few of the survey chose stays a choice
   - {name: to work, rows: {tour_mode_choice: "asc[work/SHARED2|SHARED3|RIDE|WALK|BIKE|WALK_TRANSIT|PARK_RIDE|KISS_RIDE|RIDEHAIL]"}, group: alt, move: [-2, 2]}
-  - {name: to school, rows: {tour_mode_choice: "asc[school|univ/SHARED2|SHARED3|RIDE|WALK|BIKE|WALK_TRANSIT|KISS_RIDE]"}, group: alt, move: [-2, 2]}
+  # beside walking, which stays. Who drives the children depends on how easily they get there without a parent, and this way that hardly moves
+  - {name: to school, rows: {tour_mode_choice: "asc[school|univ/DRIVEALONE|SHARED2|SHARED3|RIDE|BIKE|WALK_TRANSIT|KISS_RIDE]"}, group: alt, move: [-2, 2]}
   - {name: to school by the school's bus, rows: {tour_mode_choice: "asc[school/SCHOOL_BUS]"}, move: [-2, 2]}
   - {name: escort, rows: {tour_mode_choice: "asc[escort/SHARED2|SHARED3|RIDE|WALK|BIKE|WALK_TRANSIT]"}, group: alt, move: [-2, 2]}
   - name: other

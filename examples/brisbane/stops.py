@@ -56,10 +56,10 @@ def tables(persons: pl.DataFrame, tours: pl.DataFrame, trips: pl.DataFrame) -> d
         child=pl.col("age") < 18,
         early=pl.col("start") < 9,
     )  # fmt: skip
-    rows = trips.select("tour_id", "trip_id", "outbound", "trip_num", "trip_count", "purpose", "depart").join(
-        tours, on="tour_id"
-    )
+    of_trip = ["tour_id", "trip_id", "outbound", "trip_num", "trip_count", "purpose", "depart", "school_escort"]
+    rows = trips.select(of_trip).join(tours, on="tour_id")
     rows = rows.sort("tour_id", "trip_id").with_columns(before=pl.col("depart").shift(1).over("tour_id"))
+    rows = rows.filter(~pl.col("school_escort"))  # a school run says itself where it stops, and when
     to_stop = pl.col("trip_num") < pl.col("trip_count")
     yes_no = [False, True]
 

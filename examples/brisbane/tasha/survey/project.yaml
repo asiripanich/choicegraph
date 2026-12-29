@@ -5,6 +5,7 @@ run: [activitysim, tasha]    # what a lint checks: an estimation runs only what 
 skims: ../../../project/inputs/skims.omx    # from survey/inputs/
 inputs:
   zones: ../../../project/inputs/zones
+  school_times: ../../../project/inputs/school_times
   households: ../../../survey/inputs/households
   persons: persons
   tours: tours

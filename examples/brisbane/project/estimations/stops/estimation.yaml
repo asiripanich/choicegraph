@@ -2,7 +2,7 @@
 survey: ../../../survey
 models:
   atwork_subtour_frequency:
-  stop_frequency:
+  stop_frequency: {observed: tours.stops_seen}
 parameters:   # each coefficient by itself
 - {rows: {atwork_subtour_frequency: "*"}, group: each}
 - {rows: {stop_frequency: "*"}, group: each}

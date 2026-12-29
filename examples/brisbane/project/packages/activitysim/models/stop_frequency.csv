@@ -3,6 +3,7 @@ first_out,work,0
 first_out,school,0
 first_out,univ,0
 first_out,escort,0
+first_out,school_run,0
 first_out,shopping,0
 first_out,eatout,0
 first_out,othmaint,0
@@ -15,6 +16,7 @@ first_back,work,0
 first_back,school,0
 first_back,univ,0
 first_back,escort,0
+first_back,school_run,0
 first_back,shopping,0
 first_back,eatout,0
 first_back,othmaint,0
@@ -27,12 +29,15 @@ both,,0
 hours_out,,0
 hours_back,,0
 hours_more,,0
+hours_school_run,,0
 km_out,,0
 km_back,,0
 joint,,0
 female,,0
 parent_out,,0
 parent_back,,0
+on_the_way_out,,0
+on_the_way_back,,0
 child,,0
 single,,0
 other_tours,,0

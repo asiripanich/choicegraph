@@ -111,21 +111,6 @@ def hours(leaves: str = "leaves", homeward: str = "homeward") -> dict[str, pl.Ex
     return {"start": hour(leaves), "end": hour(homeward), "duration": hour(homeward) - hour(leaves)}
 
 
-def siblings(step) -> None:
-    """Children of a home often go to one school. Whether each goes where the next older one does is drawn from the survey's shares."""
-    people = step.table("persons").filter((pl.col("age") < 18) & (pl.col("school_segment") >= 0))
-    people = people.sort("household", "age", "person_id", descending=[False, True, False])
-    elder = people.with_columns(elder=pl.col("school_segment").shift(1).over("household"))
-    has = elder["elder"].is_not_null().to_numpy()
-    same = np.zeros(len(people), bool)
-    same[has] = (
-        shares(step, "siblings").draw(elder.filter(has), draws(step, "siblings", elder["person_id"].to_numpy()[has]))
-        == 1
-    )
-    lead = np.maximum.accumulate(np.where(same, 0, np.arange(len(people))))  # the oldest of those who go to one school
-    step.world.link("persons.school_zone_id", people["person_id"], people["school_zone_id"].gather(lead))
-
-
 def school_runs(step, tours: pl.DataFrame, who: pl.DataFrame) -> pl.DataFrame:
     """Which of those who drive, go to work and have a child who goes to school leave for work together with a child (`there`), and which
     are back together with one (`back`), by the survey's shares: a tour to work or school each. The mother comes first, and it matters

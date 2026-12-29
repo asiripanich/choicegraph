@@ -16,7 +16,7 @@
 
 The survey asked how long each trip took. That is a free test of the network, and every model after it depends on the answer.
 
-![Minutes of a car trip as people said it and on the network, by distance. They differ by at most two minutes](_static/brisbane/car-times.svg)
+![Minutes of a car trip as people said it and on the network, by distance. They differ by at most three minutes](_static/brisbane/car-times.svg)
 
 **One number for each period came from the survey.** The map knows speed limits and no traffic. So we multiply the time on an empty road by
 what people took over it, 1.14 times at night to 1.37 in the evening peak. The chart adds the 3 minutes that people take to get in and out.

@@ -4,6 +4,7 @@ extends: ../project
 skims: ../../project/inputs/skims.omx    # from survey/inputs/
 inputs:   # households and persons have the names that ../project gives them, in survey/inputs/
   zones: ../../project/inputs/zones
+  school_times: ../../project/inputs/school_times
   tours: tours
   trips: trips
   joint_tour_participants: joint_tour_participants

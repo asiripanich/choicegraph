@@ -47,16 +47,16 @@ from choicegraph.engine import load_coefficients
 
 HERE = Path(__file__).resolve().parent
 SCHOOL_DAY = "20270203"  # the Wednesday whose timetable is used, or a like one when a newer timetable does not have it
-# Which estimations may run side by side. The second round reads how easy each place is to reach, which the fit of `modes` says
+# Which estimations may run side by side. The last round reads how easy each place is to reach, which the fit of `modes` says
 ROUNDS = (
     (("long_term",),),  # alone, as the first to read the travel times packs them
     (("modes",), ("days", "times", "stops")),
-    (("destinations", "work_times"), ("trips",)),
+    (("destinations", "work_times"), ("trips", "rides")),
 )
 # The calibrations, each from what the one before it found, and on how many households. `day` and `hours` try many numbers on models
 # that are slow to choose again, so they take fewer
 LOOP_HOUSEHOLDS = 100_000  # the roads' times barely move with more
-STAGES = {"homes": 100_000, "day": 20_000, "hours": 20_000, "tours": 100_000, "trips": 100_000}
+STAGES = {"homes": 100_000, "rides": 100_000, "day": 20_000, "hours": 20_000, "tours": 100_000, "trips": 100_000}
 
 
 def outlines(rda: Path) -> gpd.GeoDataFrame:
@@ -93,6 +93,7 @@ def data(work: Path, files: dict[str, list[Path]], say) -> None:
     zone, area, outline = zones.make(areas, councils(files["survey"][0]), files["places"][0], files["residents"][0])
     zone = jobs.make(zone, jobs.commutes(files["commutes"][0]), jobs.council(files["jobs"][0]))
     zone.write_parquet(project / "zones.parquet")
+    zone.select("zone_id", "suburb", primary=pl.lit(0), high=pl.lit(0)).write_csv(project / "school_times.csv")
     outline.to_parquet(work / "network/outlines.parquet")
     zones.to_map(outline, project / "zones.geojson")
     say(f"{len(zone):,} zones")
@@ -139,7 +140,9 @@ def data(work: Path, files: dict[str, list[Path]], say) -> None:
         for name, table in part.items():
             table.write_parquet(folder / f"{name}.parquet")
         if folder == answers:
-            for name, table in stops.tables(people, tours, part["trips"]).items():
+            shares = stops.tables(people, tours, part["trips"]) | {"siblings": survey.one_school(people)}
+            shares["bell"] = survey.bell(people, tours, part["trips"])
+            for name, table in shares.items():
                 table.write_csv(project / f"{name}.csv")
             others = areas, files["residents"][0], project / "skims.omx", project / "other_traffic.omx"
             traffic.make(zone, in_each, part, *others)

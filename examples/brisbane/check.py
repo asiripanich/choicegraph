@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import io
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
 
 import census
@@ -34,6 +35,7 @@ TABLES = "households", "persons", "tours", "trips"
 WEEKDAYS = 22  # in October 2025, less the King's Birthday
 WORKERS = pl.col("pemploy") <= 2  # who is asked whether they work at home
 OWN_CAR = "DRIVEALONE", "SHARED2", "SHARED3", "PARK_RIDE"  # the modes of a tour that takes a car of the home
+RIDES = {"NOBODY": "nobody of the home", "WAY": "a parent on the way", "ONLY": "a parent only for it"}
 
 
 class Side:
@@ -100,6 +102,29 @@ class Side:
         tours = tours.join(drivers, on="person_id", how="semi")
         took = pl.col("weight").filter(pl.col("tour_mode").is_in(OWN_CAR)).sum()
         return tours.group_by(group="kind").agg(n=took / pl.col("weight").sum())
+
+    def drives_a_child(self, way: str) -> pl.DataFrame:
+        """Who drives the children who go to school: `ride_there`, or `ride_back`."""
+        ride = pl.col(way).cast(pl.String).str.replace(r"^P\d_", "").replace_strict(RIDES)
+        people = self.persons.filter(pl.col(way).is_not_null()).group_by(group=ride).agg(n=pl.col("weight").sum())
+        return people.with_columns(pl.col("n") / pl.col("n").sum())
+
+    def driver_on_the_road(self) -> pl.DataFrame:
+        """Of the trips by car that children make as passengers, the share in whose hour someone of the home drives."""
+        homes = self.persons.select("person_id", "household_id", "age")
+        drives = pl.col("tour_mode").is_in(OWN_CAR)
+        tours = self.tours.join(homes, on="person_id").select(
+            "tour_id", "household_id", "age", "tour_type", drives=drives
+        )
+        trips = self.trips.with_columns(pl.col("trip_mode", "purpose").cast(pl.String))
+        trips = trips.filter(pl.col("trip_mode").is_in(OWN_CAR[:3])).select("tour_id", "depart", "purpose", "weight")
+        trips = trips.join(tours, on="tour_id")
+        school = (pl.col("tour_type") == "school") & pl.col("purpose").is_in(["school", "home"])
+        where = pl.when(school).then(pl.lit("to and from school")).otherwise(pl.lit("elsewhere"))
+        rides = trips.filter(pl.col("age") < 18, ~pl.col("drives")).with_columns(group=where)
+        hours = trips.filter("drives").select("household_id", "depart", driver=True).unique()
+        rides = rides.join(hours, on=["household_id", "depart"], how="left")
+        return rides.group_by("group").agg(n=pl.col("weight").filter("driver").sum() / pl.col("weight").sum())
 
 
 def made(run: Path, name: str) -> pl.DataFrame:
@@ -268,7 +293,11 @@ def compare(run: Path, work: Path) -> pl.DataFrame:
         "trip mode": lambda s: s.share("trips", "trip_mode"),
         "middle distance of tours, km": lambda s: s.middle(),
         "hour a trip leaves": lambda s: s.share("trips", "depart"),
+        "children's rides while someone of the home drives": lambda s: s.driver_on_the_road(),
     }
+    if "ride_there" in ran["persons"].columns:
+        measures["who drives a child to school"] = lambda s: s.drives_a_child("ride_there")
+        measures["who drives a child home from school"] = lambda s: s.drives_a_child("ride_back")
     tables = []
     shared = "takes a car, where a home has too few"  # in all years together: under 300 homes of the third are such
     for name, count in {**measures, shared: Side.takes_the_car}.items():
@@ -309,15 +338,17 @@ def apart(one: pl.DataFrame, other: pl.DataFrame) -> float:
     return by.select((pl.col("off") * pl.col("size")).sum() / pl.col("size").sum()).item()
 
 
-def gaps(run: Path) -> pl.DataFrame:
+def gaps(run: Path, alike: Callable[[pl.DataFrame], pl.DataFrame] = lambda table: table) -> pl.DataFrame:
     """For every summary of shares that the run has, how far apart the run and the third kept aside are, and that third and the
-    rest of the survey: two samples of the same people are never the same, so no model can be expected to come nearer than that."""
+    rest of the survey: two samples of the same people are never the same, so no model can be expected to come nearer than that.
+    `alike` changes each table before."""
     test, rest = (targets.counted(HERE / "survey", part) for part in ("test", "calibrate"))
     rows = []
     for name, table in test.items():
         file = run / "outputs/activitysim/summaries" / f"{name}.csv"
         if "share" in table.columns and file.exists():
-            rows.append((name, apart(table, rest[name]), apart(table, pl.read_csv(file))))
+            seen, others, model = (alike(t) for t in (table, rest[name], pl.read_csv(file)))
+            rows.append((name, apart(seen, others), apart(seen, model)))
     return pl.DataFrame(rows, schema=["summary", "survey", "model"], orient="row")
 
 
@@ -332,7 +363,7 @@ def main() -> None:
         "measure", maintain_order=True
     ):
         side = "tickets" if name.startswith("boardings") else "survey"
-        print(f"\n{name:32}{side:>10}{'model':>10}")
+        print(f"\n{name:32}{side:>10}{'model':>10}" if len(name) < 32 else f"\n{name}\n{side:>42}{'model':>10}")
         for _, group, seen, model in rows.iter_rows():
             print(
                 f"  {group:30}{seen:10,.3f}{model:10,.3f}"

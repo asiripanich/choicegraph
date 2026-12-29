@@ -171,16 +171,48 @@ def _through_others(decl, s: Summary) -> set[tuple[str, str]]:
     return depends.stored(decl, out)
 
 
-def _reads_made(decl, s: Summary, reads: set[tuple[str, str]], choosers: str, made: tuple) -> bool:
+def _left_blank(project: Any, reads: set[tuple[str, str]], made: tuple, position: int) -> set[str]:
+    """The columns a summary reads that are empty in every row a kind makes from its choice: the kind does not give
+    them, and no step after it fills them (whether a tour is only to take a child to school, which an earlier step
+    says of the tours it made)."""
+    table, _, given, _ = made
+    entity = project.declarations.entities[table]
+    read = {c for t, c in reads if t == table} - given - {entity.key, *entity.derived}
+    after = _changes(project, {(table, c) for c in read}, position + 1) if read else []
+    filled = {what for later in after if not later.adds for what in later.changes.split(", ")}
+    return set() if table in filled else {c for c in read if f"{table}.{c}" not in filled}
+
+
+def _with_read(decl, table: str, rows: pl.DataFrame, blank: set[str], tree: ast.AST) -> pl.DataFrame:
+    """These rows of a table with the columns a filter reads, as far as they follow from those there: one left blank,
+    and a derived one worked out from them."""
+    entity = decl.entities[table]
+    for name in cexpr.names(tree) - set(rows.columns):
+        if name in blank:
+            rows = rows.with_columns(pl.lit(None).alias(name))
+        elif name in entity.derived:
+            source = cexpr.parse(entity.derived[name])
+            rows = _with_read(decl, table, rows, blank, source)
+            others = cexpr.aggregates(source) or cexpr.paths(source) or cexpr.skims_used(source)
+            if not others and cexpr.names(source) <= set(rows.columns):
+                worked_out = cexpr.to_polars(source, schema=rows.schema, constants=decl.constants)
+                rows = rows.with_columns(worked_out.alias(name))
+    return rows
+
+
+def _reads_made(
+    decl, s: Summary, reads: set[tuple[str, str]], choosers: str, made: tuple, blank: Collection[str]
+) -> bool:
     """Whether a summary is worked out from the rows a kind makes from its choice: it is of the choosers or of the
-    rows, reads of the rows only what the kind gives them, and some row the kind can make passes its filter (a
-    count of tours of another category reads none of them)."""
+    rows, reads of the rows only what the kind gives them or what stays blank in them, and some row the kind can make
+    passes its filter (a count of tours of another category reads none of them)."""
     table, link, given, possible = made
-    read = {c for t, c in reads if t == table}
+    derived = decl.entities[table].derived  # `reads` has the columns that those are worked out from, too
+    read = {c for t, c in reads if t == table} - set(derived)
     to = decl.link(table, link)
     if to is None or to.target != choosers:  # each row must tell its chooser
         return False
-    if s.table not in (choosers, table) or not read or not read <= given | {decl.entities[table].key}:
+    if s.table not in (choosers, table) or not read or not read <= given | {*blank, decl.entities[table].key}:
         return False
     if possible is None:
         return True
@@ -211,9 +243,12 @@ def _reads_made(decl, s: Summary, reads: set[tuple[str, str]], choosers: str, ma
     if not conditions:  # it reads them otherwise than by a count of them: it cannot be told
         return True
     for tree in conditions:
-        if tree is None or not cexpr.names(tree) <= set(possible.columns):
-            return True  # every row, or a filter the rows' type cannot settle
-        if possible.select(cexpr.to_polars(tree, schema=possible.schema).alias("ok"))["ok"].any():
+        if tree is None:
+            return True  # every row
+        of_kind = _with_read(decl, table, possible, set(blank), tree)
+        if not cexpr.names(tree) <= set(of_kind.columns):
+            return True  # a filter the rows' type cannot settle
+        if of_kind.select(cexpr.to_polars(tree, schema=of_kind.schema).alias("ok"))["ok"].any():
             return True
     return False
 
@@ -291,7 +326,9 @@ def drivers(project: Any, wanted: dict[str, Summary]) -> tuple[dict[str, list[Dr
             made = hook.made(model, options.get("with") or {})
         for name, s in wanted.items():
             hit = sorted(c for c in written if (model.choosers, c) in reads[name])
-            rows_of = made is not None and _reads_made(decl, s, reads[name], model.choosers, made)
+            rows_of = made is not None and _reads_made(
+                decl, s, reads[name], model.choosers, made, _left_blank(project, reads[name], made, position)
+            )
             if not rows_of and (s.table != model.choosers or not hit):
                 continue
             through = [c for c in hit if (model.choosers, c) in others[name]]

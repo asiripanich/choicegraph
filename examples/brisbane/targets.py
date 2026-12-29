@@ -53,8 +53,9 @@ def counted(survey: Path, part: str) -> dict[str, pl.DataFrame]:
 
 def target(table: pl.DataFrame, per_record: float) -> pl.DataFrame:
     """The target file of a summary. `n` is how many records stand behind each row, if all had the same weight."""
-    if "kind" in table.columns:  # no calibration moves what the tours from work do, and the survey has few of them
-        table = table.filter(pl.col("kind") != "from work")
+    if "kind" in table.columns:
+        # no calibration moves what the tours from work do, and the survey has few of them. A school run goes in the school's hours
+        table = table.filter(~pl.col("kind").is_in(["from work", "school run"]))
     value = table.columns[-1]
     groups = [c for c in table.columns[:-2] if c not in ("lo", "hi")]
     within = groups if "lo" in table.columns else groups[:-1]  # the last column of a share is what is shared

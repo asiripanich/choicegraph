@@ -9,18 +9,18 @@ choice as a column that [`choicegraph estimate`](estimation.md) can read. It is 
 | Table | Rows | What it holds |
 | --- | ---: | --- |
 | `households` | 31,864 | size, cars, home zone, the day of the diary |
-| `persons` | 74,513 | age, work and study, days a week worked from home, how the day went |
-| `tours` | 72,993 | purpose, place, mode, the hours it left home and left for home, stops on the way |
-| `trips` | 169,231 | each leg of a tour |
-| `joint_tour_participants` | 13,969 | who went on a tour together |
+| `persons` | 74,513 | age, work and study, days a week worked from home, how the day went, who drove a child to school |
+| `tours` | 73,246 | purpose, place, mode, the hours it left home and left for home, stops on the way |
+| `trips` | 170,162 | each leg of a tour |
+| `joint_tour_participants` | 13,518 | who went on a tour together |
 
 The years 2025 and 2026 make the same tables, 5,132 households, in a folder of their own.
 They are the base year: two thirds of them are for [calibration](brisbane-calibration.md) and the rest for the test.
 
 ## Trips into tours
 
-A tour starts at home and ends at home. Its main place is work, else school, else where the person stayed longest. Trips that leave the
-workplace and come back to it are a tour of their own.
+A tour starts at home and ends at home. Its main place is work, else school, else the school that they drive a child of the home to, else where the
+person stayed longest. Trips that leave the workplace and come back to it are a tour of their own.
 
 ## Who went together
 
@@ -29,7 +29,7 @@ minute, went to the same places by the same mode and came back at the same minut
 
 ![A parent's and a child's day. Both went to the shops by car at the same times, so it is one joint tour. Work and school stay their own](_static/brisbane/joint-tour.svg)
 
-This finds 6,415 joint tours. Two checks say that the rule is right:
+This finds 6,220 joint tours. Two checks say that the rule is right:
 
 - **The mode agrees by itself.** Of the pairs matched on time and place alone, 99.3% also said the same mode.
 - **A looser rule finds little more.** Allowing 10 minutes of difference adds 1% more pairs, and in 4 of 10 of those both people drove
@@ -41,6 +41,10 @@ The survey asks each person whether they were the driver. A tour in a shared car
 Of those with a known mode, 28% are made by a driver who took somebody along, and 17% as a passenger.
 
 A model that keeps the two apart can say [whose car it is](brisbane-cars.md): a driver takes one of the household's, and a passenger takes none.
+
+**And who drove the child?** The survey doesn't say it either, but the clock does. When a child goes to school as a passenger, and somebody of the home drives at the same
+minutes, give or take five, that is who drove. So each child has an answer for the way there and for the way home: a parent on the way to work, a parent only
+for it, or nobody of the home. [What a model makes of it](brisbane-lifts.md) is a page of its own.
 
 ## What to look out for
 

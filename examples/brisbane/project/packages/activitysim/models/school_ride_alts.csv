@@ -1,0 +1,6 @@
+ride,ride_there,ride_back,parent,way,only,nobody
+0,NOBODY,NOBODY,0,0,0,1
+1,P1_WAY,P1_WAY,1,1,0,0
+2,P1_ONLY,P1_ONLY,1,0,1,0
+3,P2_WAY,P2_WAY,2,1,0,0
+4,P2_ONLY,P2_ONLY,2,0,1,0

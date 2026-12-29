@@ -1,0 +1,3 @@
+description: high schools start and end 30 minutes later
+constants:
+  high_schools_later: 30

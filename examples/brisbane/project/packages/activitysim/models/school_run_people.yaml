@@ -1,0 +1,4 @@
+# The children who go to school today, the youngest first, and the two adults of each home who may drive them.
+python: school_runs.school_run_people
+reads: [persons.age, persons.licence, tours.tour_type, tours.tour_category, tours.tour_count, tours.destination]
+writes: [persons.run_rank, persons.same_school, persons.ride_there, persons.ride_back, persons.younger, households.chauf1, households.chauf2]

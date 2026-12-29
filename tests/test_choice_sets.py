@@ -16,6 +16,7 @@ from choicegraph.core.panels import choice_sets
 from choicegraph.core.panels.choice_sets import Group, grouped
 from choicegraph.core.project import Project
 from choicegraph.errors import SpecError
+from choicegraph.spec import parse_spec
 from citydata import copy_city
 from dashboard_city import OPT, edit_meta, make, seeds_of, tours
 
@@ -153,6 +154,16 @@ def test_the_groups_are_of_what_the_options_differ_by_most(board):
     assert of(got, "drive_alone")["available"][1] == 0
     tables = list(dict.fromkeys(c["table"] for c in got["can_by"]))
     assert tables == ["tours", "persons", "households"]
+
+
+def test_a_model_with_many_rules_comes_before_one_with_many_options():
+    def model(rules: dict[str, str]):
+        spec = {"model": "m", "unit": "tours", "alternatives": list(rules), "coefficients": "m.csv"}
+        return parse_spec({**spec, "utilities": ["p.asc[alt]"], "availability": rules})
+
+    stops = model({f"stops_{n}": "chooser.alone" for n in range(9)})
+    modes = model({"car": "chooser.cars > 0", "bike": "chooser.bikes > 0", "walk": "chooser.km < 3"})
+    assert choice_sets.telling({"stops": stops, "modes": modes}) == "modes"
 
 
 def test_everyone_stands_alone_where_all_can_choose_the_same(day):

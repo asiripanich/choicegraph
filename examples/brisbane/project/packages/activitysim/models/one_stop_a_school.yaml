@@ -1,0 +1,4 @@
+# Children who go to one school get out of the car together, and in.
+python: school_runs.one_stop_a_school
+reads: [trips.outbound, trips.trip_num, trips.purpose, trips.origin, trips.destination, trips.school_escort, trips.num_escortees]
+writes: [trips, tours.stop_frequency]

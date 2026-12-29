@@ -288,21 +288,6 @@ def shares(rows: pl.DataFrame, levels: list[list[str]], bins: int, of: str = "ba
     return grid.select(*keys, of, share=share.fill_nan(1 / bins), answers=answers).sort(*keys, of)
 
 
-def siblings(bound: pl.DataFrame) -> pl.DataFrame:
-    """Of each child who goes to school and has an elder sibling who does, whether both go to the same zone (`same`), and what kind of
-    school each goes to: `elder` is that of the one next to them in age."""
-    first = (
-        bound.filter((pl.col("purpose") == "school") & (pl.col("age") < 18))
-        .drop_nulls("zone")
-        .sort("begins")
-        .unique("person_id", keep="first")
-    )
-    first = first.sort("HHID", "age", "person_id", descending=[False, True, False]).with_columns(
-        elder=pl.col("school_segment").shift(1).over("HHID"), same=(pl.col("zone") == pl.col("zone").shift(1)).over("HHID").cast(pl.Int64)
-    )  # fmt: skip
-    return first.drop_nulls("elder").select("HHID", "weight", "elder", "school_segment", "same")
-
-
 def beside_children(seen: dict[str, pl.DataFrame]) -> pl.DataFrame:
     """The tours from home where there is a car, home after home: whether each leaves together with one of the home's children who go to
     school that day (`there`), and whether it is back together with one (`back`). `child`: it is a child's own, to school."""
@@ -358,9 +343,9 @@ def school_runs(seen: dict[str, pl.DataFrame]) -> tuple[pl.DataFrame, pl.DataFra
 def write_shares(acts: pl.DataFrame, seen: dict[str, pl.DataFrame], folder: Path) -> None:
     """The tables of `inputs/`. Work and school: when they begin, and when they end by when they began, in quarters of an hour. The
     activities of one person or of several: what they are joined to, when they begin when they are an outing of their own, and how
-    long they take. How many are in a car, by what the tour is for and how many of the home are in it. Whether siblings go to the same
-    school, and whether parents leave for work or an errand, and are back, together with a child. All are of the days that the survey gives a weight
-    to: since July 2023, which leaves out the pandemic, when people went out at other hours and less for work."""
+    long they take. How many are in a car, by what the tour is for and how many of the home are in it. Whether parents leave for work or
+    an errand, and are back, together with a child. All are of the days that the survey gives a weight to: since July 2023, which leaves out
+    the pandemic, when people went out at other hours and less for work."""
     people, homes = seen["people"], seen["homes"]
     recent = homes.drop_nulls("weight").select("weight", HHID="household_id")
     who = people.select("person_id", "age", "pemploy", "industry", "mother", "school_segment")
@@ -407,7 +392,6 @@ def write_shares(acts: pl.DataFrame, seen: dict[str, pl.DataFrame], folder: Path
         "joint_more": shares(more, [["purpose"]], 4, "more"),
         "joint_what": shares(what, [["main_purpose"]], len(plan.JOINT), "which"),
         "joint_front": shares(what, [["main_purpose"]], 2, "front"),
-        "siblings": shares(siblings(bound), [["elder", "school_segment"]], 2, "same"),
         "in_the_car": shares(in_the_car(seen["trips"], seen["legs"]).join(recent, on="HHID"), [["kind", "own"], ["own"]], len(plan.IN_CAR), "people"),
     }  # fmt: skip
     folder.mkdir(exist_ok=True)

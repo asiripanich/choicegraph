@@ -1,9 +1,9 @@
 # The estimates
 
 **The survey's people chose, and the fit finds the coefficients that make those choices most likely.** [`choicegraph estimate`](estimation.md)
-fitted 25 models on the years 2017 to 2024: 1,329 coefficients, in eight estimations that take 8 minutes together.
+fitted 28 models on the years 2017 to 2024: 1,410 coefficients, in nine estimations that take 6 minutes together.
 
-![The mode choice models are fitted first, then the models of where people go and when they work, which read how easy each zone is to reach. The others can be fitted at any time](_static/brisbane/order.svg)
+![The mode choice models are fitted first, then the models of where people go, when they work and who drives the children, which read how easy each way is. The others can be fitted at any time](_static/brisbane/order.svg)
 
 The order matters in one place. Where people go depends on how easy a zone is to reach, and the mode choice model works that out. So `modes`
 is fitted and accepted first:
@@ -30,11 +30,11 @@ A coefficient by itself says little. Divided by the one of a minute on board, it
 
 | For a tour to work | feels like | likely between |
 | --- | ---: | ---: |
-| a minute walking to a stop or waiting there | 1.8 minutes on board | 1.4 and 2.5 |
-| a minute walking the whole way | 3.3 minutes | 2.6 and 4.3 |
-| 10 km of driving, beside its time | 12 minutes | 9 and 15 |
-| transit since Covid, to someone who walks to the stop | 32 minutes **more** | 22 and 45 |
-| fares of 50 cents, since August 2024 | 20 minutes **less** | 5 and 37 |
+| a minute walking to a stop or waiting there | 1.9 minutes on board | 1.4 and 2.6 |
+| a minute walking the whole way | 3.4 minutes | 2.7 and 4.5 |
+| 10 km of driving, beside its time | 11 minutes | 9 and 15 |
+| transit since Covid, to someone who walks to the stop | 31 minutes **more** | 21 and 46 |
+| fares of 50 cents, since August 2024 | 22 minutes **less** | 6 and 40 |
 
 - **Some of these are uncertain.** [What that does to a forecast](how-sure.md#brisbane-a-forecast-with-its-range) is worked out too. The 50-cent fare has been there for the last five months of the years we fitted on, so its range is wide. The base
   year, which [the calibration](brisbane-calibration.md) uses, will tell more.
@@ -43,7 +43,7 @@ A coefficient by itself says little. Divided by the one of a minute on board, it
 ## How well each model fits
 
 <details>
-<summary>All 25 models (two rows hold two that share their coefficients)</summary>
+<summary>All 28 models (two rows hold two that share their coefficients)</summary>
 
 Rho-squared is against equal shares: 0 is no better than a throw of the dice, and 1 is a perfect guess. A model with one common answer, such as "no tours from work",
 gets a high one easily, so compare it only between versions of the same model.
@@ -53,26 +53,29 @@ gets a high one easily, so compare it only between versions of the same model.
 | Cars owned | `long_term` | 31,864 | 44 | 0.52 |
 | Always works from home | `long_term` | 16,528 | 26 | 0.60 |
 | Days a week worked from home | `long_term` | 14,969 | 30 | 0.54 |
-| Who goes to work or school, or stays in | `days` | 27,462 | 145 | 0.37 |
+| Who goes to work or school, or stays in | `days` | 27,462 | 144 | 0.35 |
 | Tours to work and school | `days` | 34,148 | 16 | 0.85 |
-| Tours made together | `days` | 15,177 | 21 | 0.64 |
-| Adults, children or both | `days` | 6,415 | 24 | 0.60 |
-| Who comes along | `days` | 6,415 | 10 | 0.28 |
-| Other tours | `days` | 57,339 | 85 | 0.75 |
-| Mode of a tour, also from work | `modes` | 59,930 | 215 | 0.56 |
-| Mode of a trip | `modes` | 143,596 | 54 | 0.24 |
+| Tours made together | `days` | 15,032 | 21 | 0.65 |
+| Adults, children or both | `days` | 6,220 | 25 | 0.55 |
+| Who comes along | `days` | 6,220 | 10 | 0.26 |
+| Other tours | `days` | 55,723 | 88 | 0.77 |
+| Mode of a tour, also from work | `modes` | 58,690 | 216 | 0.58 |
+| Mode of a trip | `modes` | 113,077 | 62 | 0.34 |
+| Who drives a child to school | `rides` | 9,457 | 28 | 0.45 |
+| Who drives a child home | `rides` | 9,408 | 27 | 0.56 |
 | School | `destinations` | 12,264 | 24 | 0.56 |
 | Workplace | `destinations` | 16,183 | 15 | 0.33 |
-| Where other tours go, alone or together | `destinations` | 32,140 | 50 | 0.51 |
-| Where tours from work go | `destinations` | 862 | 16 | 0.58 |
-| Where stops are | `trips` | 22,184 | 41 | 0.43 |
+| Where other tours go, alone or together | `destinations` | 27,070 | 50 | 0.50 |
+| Where tours from work go | `destinations` | 859 | 16 | 0.58 |
+| Where stops are | `trips` | 15,526 | 41 | 0.41 |
 | Hours of school tours | `times` | 12,078 | 100 | 0.57 |
-| Hours of joint tours | `times` | 6,074 | 120 | 0.21 |
-| Hours of other tours | `times` | 29,617 | 154 | 0.26 |
-| Hours of tours from work | `times` | 1,030 | 15 | 0.26 |
-| Hours of work tours | `work_times` | 22,375 | 46 | 0.30 |
+| How long a drive to school and back takes | `times` | 5,357 | 10 | 0.42 |
+| Hours of joint tours | `times` | 5,879 | 119 | 0.21 |
+| Hours of other tours | `times` | 24,628 | 154 | 0.21 |
+| Hours of tours from work | `times` | 1,027 | 15 | 0.26 |
+| Hours of work tours | `work_times` | 22,375 | 46 | 0.29 |
 | Tours from work | `stops` | 22,267 | 35 | 0.89 |
-| Stops on the way | `stops` | 70,593 | 43 | 0.70 |
+| Stops on the way | `stops` | 70,804 | 48 | 0.73 |
 
 </details>
 
@@ -99,6 +102,6 @@ gets a high one easily, so compare it only between versions of the same model.
 ## What was left out
 
 - **What a stop is for and when its trips leave**: shares of the survey, by the kind of tour, in place of models.
-- **Vehicle type** and **children escorted to school**: left out on purpose.
+- **Vehicle type**, and **who drives a child to sport or to a friend**: left out on purpose. [Who drives them to school](brisbane-lifts.md) is in.
 - **Free parking at work and transit passes**: the survey does not ask.
 - **Money**: the survey has no fares and no fuel, so distance stands for them. Income was asked from 2021 only, and half of the people or more did not say.

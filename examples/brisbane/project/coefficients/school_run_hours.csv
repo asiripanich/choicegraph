@@ -1,0 +1,11 @@
+name,index,value
+hours_0,outbound,1.585914228
+hours_0,inbound,0.1811553337
+hours_2,outbound,-1.169823509
+hours_2,inbound,-1.816481955
+hours_3_to_4,outbound,-1.920785032
+hours_3_to_4,inbound,-3.10110778
+hours_5_up,outbound,-3.135203276
+hours_5_up,inbound,-4.396164669
+minutes_hours_0,outbound,-0.03140882213
+minutes_hours_0,inbound,-0.02566802744

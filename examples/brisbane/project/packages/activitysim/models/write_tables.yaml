@@ -2,7 +2,7 @@
 households:
   file: synthetic_households
   only: true
-  columns: [household_id, home_zone_id, hhsize, num_workers, auto_ownership, weekday, joint_tour_frequency]
+  columns: [household_id, home_zone_id, hhsize, num_workers, auto_ownership, weekday, joint_tour_frequency, chauf1, chauf2]
 persons:
   file: synthetic_persons
   only: true
@@ -23,6 +23,9 @@ persons:
     - cdap_activity
     - mandatory_tour_frequency
     - non_mandatory_tour_frequency
+    - run_rank
+    - ride_there
+    - ride_back
 tours:
   file: synthetic_tours
   only: true
@@ -37,6 +40,9 @@ tours:
     - destination
     - start
     - end
+    - school_esc_outbound
+    - school_esc_inbound
+    - num_escortees
     - tour_mode
     - car_available
     - car
@@ -57,3 +63,5 @@ trips:
     - destination
     - depart
     - trip_mode
+    - school_escort
+    - escort_participants

@@ -3,7 +3,7 @@ runs: 60
 scenarios: [faster_transit]
 vary:
   # the errors of the survey: how far each coefficient may be from its estimate, and which of them go together
-  estimations: [long_term, days, modes, destinations, trips, times, work_times, stops]
+  estimations: [long_term, rides, days, modes, destinations, trips, times, work_times, stops]
   # The travel times come from a map and a timetable, and nobody has measured how far off they are. The 10% is our guess
   skims:
     "CAR_TIME|PARK_*_DRIVE": {from: -10%, to: +10%, name: car times}
