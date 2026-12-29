@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/cfd369a72e70d3ecd9c3da30874202601db20724">cfd369a</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/82624dac045b25e060fc8b900156b6b6f61ff673">82624da</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -438,6 +438,8 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>Roads and transit has its map also where the network is much larger than the model.</strong> <code class="docutils literal notranslate"><span class="pre">examples/mtc/loop</span></code> has 25 zones of downtown San Francisco and the roads of the whole Bay Area, and the browser app said that the nodes
+&quot;are not where the zones are&quot;, as most of them are far from any zone. It now asks whether the zones have nodes near them, so a file in other coordinates is still refused.</p></li>
 <li><p><strong>The four MTC examples are in one folder, <code class="docutils literal notranslate"><span class="pre">examples/mtc</span></code>.</strong> <code class="docutils literal notranslate"><span class="pre">mtc_small</span></code> is now <code class="docutils literal notranslate"><span class="pre">examples/mtc/loop</span></code>, <code class="docutils literal notranslate"><span class="pre">mtc_region</span></code> is <code class="docutils literal notranslate"><span class="pre">examples/mtc/loop-region</span></code>, <code class="docutils literal notranslate"><span class="pre">mtc_estimation</span></code> is <code class="docutils literal notranslate"><span class="pre">examples/mtc/estimate</span></code>
 and <code class="docutils literal notranslate"><span class="pre">mtc_segments</span></code> is <code class="docutils literal notranslate"><span class="pre">examples/mtc/shares</span></code>. The new <a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples#readme"><code class="docutils literal notranslate"><span class="pre">examples/README.md</span></code></a> says which example to open for what. A run of the small loop is now of a project named
 <code class="docutils literal notranslate"><span class="pre">loop</span></code>, and of the fractional one <code class="docutils literal notranslate"><span class="pre">shares</span></code>. No choice changes.</p></li>
