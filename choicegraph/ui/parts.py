@@ -264,7 +264,12 @@ class Names:
         if head == "logsum":
             return self._keep(token.text, lambda: self._logsum(rest[0]))
         if head == ALT:
-            says = f"A column of the alternatives table, {self.raw.get('alternatives_from')}."
+            table = self.raw.get("alternatives_from")
+            says = (
+                f"A column of the alternatives table, {table}."
+                if isinstance(table, str)
+                else "A number of the alternative."
+            )
             return self._keep(token.text, lambda: Meaning(token.text, "alternative's column", says))
         if head == "tt":
             says = "How the alternative meets the time the chooser has left in the day."
