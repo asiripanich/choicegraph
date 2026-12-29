@@ -5,6 +5,9 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **The browser app says "Taken out of the run" only of a step that you took out.** A project that looked like the MTC starter, such as Brisbane, had steps of that starter there which it never had. They are under
+  **Add a step**, now also those that need no file, such as `school_escort_tour_modes`. The app keeps a note of what it took out of a package of your own (`.choicegraph/taken_out.json`), so **Put back** is there after a
+  restart, with the place that the step had ([Settings and run order](docs/ui.md#settings-and-run-order)).
 - **An AI chat shows roads and transit lines on a map.** Ask which roads are full or which lines gain riders, and a map comes into the chat of a program that can show one: zoom it, click a road or a line, and pick
   another time of day. It has the look of the browser app's own, and no numbers by zone or of fewer than 20 vehicles or riders ([Roads and lines on a map](docs/ai-chat.md#roads-and-lines-on-a-map)).
 - **An AI chat opens the browser app straight on a map.** Ask it for a road, a transit line or where people change, and the app opens on that map, close to the road or line, in the time of day that you named
