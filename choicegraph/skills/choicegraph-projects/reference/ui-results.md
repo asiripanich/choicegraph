@@ -126,8 +126,8 @@ Working the options out takes a few seconds for each decision.
 
 - Of more than 100,000 households it reads 100,000, evenly picked, and says so.
 - When a later step changed what a choice had read, a line counts the choices that do not fit any more.
-- Two kinds of decision are grey in the list: a choice of a zone, as every zone has its own answer (follow it on [Explain](#explain)), and one with
-  more than 64 options.
+- Some decisions are grey in the list: a choice of a zone, as every zone has its own answer (follow it on [Explain](#explain)), one with more than
+  64 options, and one that chooses several times for the same chooser. Click a grey name, and the page says why.
 - A fractional run, and one saved without its tables, cannot be shown.
 
 </details>
@@ -205,6 +205,7 @@ In a terminal, use [`choicegraph explain`](explain.md).
 <summary>What is only drawn, and why more cars can be out than a household owns</summary>
 
 **What is only drawn.** A run knows the zones of a trip and the hour in which it begins. The minutes inside the hour and the straight lines are the page's.
+A parent and the children in the car leave and arrive at the same minute.
 
 **2 cars out, owns 1** is no mistake of the page: each person chooses how to travel without asking who else has the car, unless the model
 lets a household [share its cars](https://cg.amarin.dev/stable/extensions/activitysim/household-cars.html). The row counts
@@ -255,7 +256,16 @@ works in zone 19, the 22nd likeliest of 25. Click the choice to see why.
 - **What would have changed it** says how much more or less one part must count for another choice.
 - **What the chance is made of** has a small map for each part. Click one to see it on the large map.
 
-A choice of **when** has a table of hours, and one of **how** a bar for each option. When a later step changed what was chosen, the panel says what it became.
+A choice of **when** has a table of hours, and one of **how** a bar for each option.
+
+<details>
+<summary>A choice that a later step changed</summary>
+
+![This boy went to school in a shared car, says the box, as a parent drove the child. Below a line: alone, the child would have chosen the school bus, with a 78% chance](https://cg.amarin.dev/stable/_images/ui-household-changed.png)
+
+The box begins with what it became and why. What was chosen first is below the line, and the rest of the panel explains that.
+
+</details>
 
 ### What a run must have
 
@@ -297,9 +307,11 @@ The page needs none of these, and says more with them:
 | a column of text among the `attrs:` of the zones table | the name of each place; the first such column counts | *zone 614* |
 | `looks:` in a [`words.yaml`](ui.md#plain-names) | how a mode is drawn: `walk`, `bike`, `car`, `taxi` or `transit` | the page goes by its plain name, such as *Walk to bus*, and for a mode without one by the nest that it is in |
 | `asks:` in a [`words.yaml`](ui.md#plain-names) | what a step decides, such as *Where to go to school* | the [plain name](ui.md#plain-names) of the step |
+| `changes:` in a [`words.yaml`](ui.md#plain-names) | why a step changes a choice, such as *A parent drove the child.* | the name of the step |
 | `labels:` in a model | the [parts of its utility](https://cg.amarin.dev/stable/models/spec.html#labels), for the bars and the small maps | a part for each coefficient, with its plain name |
 | `minutes`, a derived column of the trips | how long each trip takes | every trip is drawn ten minutes long |
 | `uses_car`, a derived column of the trips | whether a trip takes a car of the household for certain; `tour.car > 0` where a household [shares its cars](https://cg.amarin.dev/stable/extensions/activitysim/household-cars.html) | no row for the cars |
+| `escort_participants`, a column of the trips | the children in the car, the same on the driver's trip and on theirs. The [school escorting steps](https://cg.amarin.dev/stable/extensions/activitysim/school-escorting.html) write it | driver and children leave at different minutes of the hour |
 | `clock`, a derived column of the trips | the hour at which a period begins, where the periods are not hours | no times and no timeline: the trips are a list, and [a schedule's page](ui.md#reading-a-model) numbers its periods |
 
 The steps and modes of ActivitySim have their words already. For a step or a mode of your own, write them in `packages/activitysim/words.yaml`:
@@ -311,6 +323,10 @@ names:
   WALK_BRT: Rapid line
 looks:
   WALK_BRT: transit
+changes:
+  share_a_bike:
+    why: A friend had a bike to share.
+    first: Alone, they would have chosen
 ```
 
 The three columns stand in `packages/activitysim/entities.yaml`, and no model reads them:

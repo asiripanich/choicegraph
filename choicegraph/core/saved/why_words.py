@@ -70,16 +70,17 @@ class Case:
     parts: dict[str, list[float]]  # label -> its value for the option taken and each rival
     utility: list[float]
     draws: list[float] | None
+    became: tuple[str, str] | None = None  # what the run ended with where a later step changed it, and that step
 
     @classmethod
-    def of(cls, names: Names, found: Weighed, row: dict) -> Case:
+    def of(cls, names: Names, found: Weighed, row: dict, became: tuple[str, str] | None = None) -> Case:
         mine = pl.col("key") == row["key"]
         who = found.choosers.filter(mine)
         at = found.places.filter(mine).sort("place")
         took, logged = names.option(row["option"]), row["prob"]
         total = None if names.labels is None else len(names.labels)
         if not who.height or who["taken"][0] is None:  # it cannot make this choice on the saved tables
-            return cls(names.chooser(row["key"]), took, logged, [], 0, total, None, {}, [], None)
+            return cls(names.chooser(row["key"]), took, logged, [], 0, total, None, {}, [], None, became)
         k = at.height
         parts: dict[str, list[float]] = {}
         for place, label, value in found.parts.filter(mine).select("place", "label", "value").iter_rows():
@@ -96,6 +97,7 @@ class Case:
             parts,
             at["utility"].to_list(),
             at["draw"].to_list() if who["drawn"][0] else None,
+            became,
         )
 
     @property
@@ -104,8 +106,13 @@ class Case:
         return not self.rivals or self.prob >= self.rivals[0][1]
 
     def head(self) -> str:
-        """What was taken, and how likely that was."""
-        said = f"{self.chooser[0].upper()}{self.chooser[1:]} took {mark('taken', self.took)}"
+        """What was taken, and how likely that was; before it what it became, where a later step changed it."""
+        who = f"{self.chooser[0].upper()}{self.chooser[1:]}"
+        said = f"{who} took {mark('taken', self.took)}"
+        if self.became is not None:
+            now, by = self.became
+            step = f"a later step, {by}," if by else "a later step"
+            said = f"{who} ended with {mark('strong', now)}: {step} changed the choice.\nIt first took {mark('taken', self.took)}"
         if self.options == 1:
             return f"{said}, the only option it had."
         if not self.rivals:
@@ -121,6 +128,8 @@ class Case:
 def line(case: Case, top: int, detail: bool) -> str:
     """One of a few choices, on a line."""
     took = f"  {case.chooser} took {mark('taken', case.took)} ({percent(case.prob)})"
+    if case.became is not None:
+        took += f" and ended with {mark('strong', case.became[0])}"
     if not case.rivals:
         return took
     name, p = case.rivals[0]

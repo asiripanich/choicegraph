@@ -41,10 +41,10 @@ def make(root: Path) -> Path:
     copy_city(root)
     toll = "drive_alone: {cost: od.car_cost + c.toll * od.dist + dest.parking_cost,"
     edit(root / MODEL, ("drive_alone: {cost: od.car_cost + dest.parking_cost,", toll), ("\nnests:", f"{BLOCK}\nnests:"))
-    edit(root / "project.yaml", ("seed: 42", "seed: 42\nmethod: eet\nskims: store"))
+    edit(root / "project.yaml", ("seed: 42", "seed: 42\nmethod: eet\nskims: skims"))
     zones, skims = skims_of_the_city()  # in a store, so that a scenario can change them
     write_omx(root / "skims.omx", zones, [(f"{name}__{period}", m) for (name, period), m in skims.items()])
-    convert_omx([root / "skims.omx"], root / "inputs/store")
+    convert_omx([root / "skims.omx"], root / "inputs/skims")
     district = '"zone_id": ZONES, "district": (ZONES - 401) // 5 + 1,'
     edit(root / "data.py", ('    world.use_skims(_skims(dist), "zones")\n', ""), ('"zone_id": ZONES,', district))
     edit(root / "packages/travel/entities.yaml", ("[parking_cost, is_cbd]", "[parking_cost, is_cbd, district]"))

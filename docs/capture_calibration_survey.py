@@ -1,7 +1,7 @@
 """Capture what docs/calibration.md shows of a target worked out from a survey, and of a calibration that is stopped and
 carried on.
 
-    python examples/mtc_estimation/build.py WORK
+    python examples/mtc/estimate/build.py WORK
     python docs/capture_calibration_survey.py WORK OUT_DIR
 
 The project is ActivitySim's models of the Bay Area on the households of its estimation example, 2,000 of San

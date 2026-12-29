@@ -1,5 +1,5 @@
 """Make docs/fractional_output/ again, which the picture of docs/concepts/micro-fractional.md is drawn from
-(docs/_fractional_figures.py): a fractional run of examples/mtc_segments, its data brought as the example's README says.
+(docs/_fractional_figures.py): a fractional run of examples/mtc/shares, its data brought as the example's README says.
 
     uv run python docs/capture_fractional.py
 """
@@ -12,7 +12,7 @@ from pathlib import Path
 import polars as pl
 
 DOCS = Path(__file__).resolve().parent
-EXAMPLE = DOCS.parent / "examples" / "mtc_segments"
+EXAMPLE = DOCS.parent / "examples" / "mtc" / "shares"
 OUT = DOCS / "fractional_output"
 RUN = EXAMPLE / "runs" / "capture"
 ZONE, HOUSEHOLDS, WORKERS = 17, 24, 2  # the segment of the picture, by its zone, size and workers

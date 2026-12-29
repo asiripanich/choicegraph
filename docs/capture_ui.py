@@ -1,12 +1,12 @@
 """Take the pictures of the browser app that docs/ui.md, docs/ui-start.md, docs/ui-model.md, docs/ui-scenarios.md, docs/ui-studies.md, docs/ui-run.md, docs/ui-results.md,
-docs/ui-whole-model.md and docs/import-check.md show (docs/ui*.png but those of the Results tab: docs/capture_compare.py takes most of them).
+docs/ui-whole-model.md, docs/import-check.md and docs/cli.md show. docs/capture_app.py says which these are, and which script takes the others.
 
     uv run --group browser python docs/capture_ui.py DATA OUT_DIR [CHROMIUM]
 
 DATA is the folder of ActivitySim's prototype_mtc data (land_use.csv, households.csv, persons.csv, skims.omx), and CHROMIUM a
 browser to use instead of Playwright's own. It makes a project `my_region` that extends the MTC starter, opens it in the app and
 clicks to each screen, so the pictures can be made again when the app changes. The runs of the Run tab are those of a copy of
-examples/mtc_small, whose inputs must be there (its README): four runs, about 6 minutes on 4 cores. The study is of `my_region`: 43
+examples/mtc/loop, whose inputs must be there (its README): four runs, about 6 minutes on 4 cores. The study is of `my_region`: 43
 runs, about 3 minutes.
 """
 
@@ -31,11 +31,11 @@ from playwright.sync_api import Page, sync_playwright
 from choicegraph.ui.server import App
 from choicegraph.ui.workspace import Workspace
 
-LOOP = Path(__file__).parent.parent / "examples" / "mtc_small"
-MODELS = LOOP.parent.parent / "choicegraph/extensions/activitysim/projects/mtc/packages/activitysim/models"
-CONFIGS = LOOP.parent.parent / "tests/data/asim_configs/prototype_mtc"
-SEGMENTS = LOOP.parent / "mtc_segments"
-SLICE = LOOP.parent.parent / "tests/data/mtc"
+LOOP = Path(__file__).parent.parent / "examples" / "mtc" / "loop"
+MODELS = LOOP.parents[2] / "choicegraph/extensions/activitysim/projects/mtc/packages/activitysim/models"
+CONFIGS = LOOP.parents[2] / "tests/data/asim_configs/prototype_mtc"
+SEGMENTS = LOOP.parent / "shares"
+SLICE = LOOP.parents[2] / "tests/data/mtc"
 SPEC = MODELS / "atwork_subtour_destination.yaml"
 TO_THE_TOP = "e => { e.style.scrollMarginTop = '52px'; e.scrollIntoView({block: 'start'}); }"  # under the table's head
 
@@ -231,7 +231,7 @@ def formulas(camera: Camera) -> None:
     camera.go("activitysim.auto_ownership")
     page.locator('[data-term="3"] .pill').first.click()
     page.keyboard.type("p.")
-    page.get_by_role("option").first.wait_for()
+    page.locator("[role=option]").first.wait_for()
     camera.shoot("ui-formula")
     camera.go("activitysim.tour_mode_choice", height=850)
     page.get_by_role("button", name=re.compile("^Nests")).click()
@@ -298,11 +298,13 @@ def runs(camera: Camera, project: Path) -> None:
     page = camera.page
     shutil.copytree(LOOP, project, ignore=shutil.ignore_patterns("runs", ".choicegraph"))
     text = (project / "project.yaml").read_text(encoding="utf-8")
-    (project / "project.yaml").write_text(text.replace("{here}/../..", str(LOOP.parent.parent)), encoding="utf-8")
+    (project / "project.yaml").write_text(text.replace("{here}/../../..", str(LOOP.parents[2])), encoding="utf-8")
     runner = camera.serve(project).runner
+    saved_graph(camera, project)
     camera.go("run:", height=850)
     page.get_by_label("Most passes of loop demand_supply").wait_for()
     camera.shoot("ui-arrange")
+    the_loop(camera)
     camera.go("add:", height=700)
     page.get_by_role("button", name="Add: Yes or no").click()
     page.get_by_label("Its name").fill("owns_ebike")
@@ -319,10 +321,10 @@ def runs(camera: Camera, project: Path) -> None:
         page.get_by_role("heading", name="1 of 2 done").wait_for()
         camera.shoot("ui-run-asked")
     page.get_by_role("heading", name="All 2 finished").wait_for(timeout=240_000)
-    camera.go("run?of=base", height=850)
+    camera.go("run?of=base", height=910)
     page.get_by_role("heading", name="base finished").wait_for()
     camera.shoot("ui-run-done")
-    camera.go("run/activitysim.tour_mode_choice?of=base", height=850)
+    camera.go("run/activitysim.tour_mode_choice?of=base", height=910)
     page.get_by_role("region", name="Its times").wait_for()
     camera.shoot("ui-graph")
     going = command(project, "run", ".", "--name", "blocks", "--blocks", "4", "--workers", "2")
@@ -386,6 +388,32 @@ def few_need(camera: Camera, project: Path, data: Path) -> None:
     camera.shoot("ui-run-rare")
 
 
+def the_loop(camera: Camera) -> None:
+    """The page of a loop beside the run order, with a limit that was changed."""
+    page = camera.page
+    camera.go("loop:demand_supply", height=560)
+    type_number(page, "Most passes of loop demand_supply", "6")
+    page.evaluate("document.activeElement.blur()")
+    page.get_by_text("under 1%").first.wait_for()
+    page.wait_for_timeout(700)
+    page.screenshot(path=camera.out / "ui-loop.png", clip={"x": 0, "y": 52, "width": 1000, "height": 440})
+    print("ui-loop")
+    page.get_by_role("button", name="Revert all").click()
+    page.get_by_role("button", name="Revert only what changed since").click()  # not what the example itself changes
+    page.get_by_text("at most 10 passes").first.wait_for()
+
+
+def saved_graph(camera: Camera, project: Path) -> None:
+    """The page that Save as a page makes of the graph, with a table picked."""
+    page, file = camera.page, project.parent / "graph.html"
+    command(project, "graph", ".", "-o", str(file)).wait()
+    page.set_viewport_size({"width": 1360, "height": 800})
+    page.goto(file.as_uri())
+    page.get_by_role("button", name="households", exact=True).first.click()
+    page.get_by_role("heading", name="households").wait_for()
+    camera.shoot("ui-graph-table")
+
+
 def saved_tables(camera: Camera, project: Path) -> None:
     """The page that Save as a page makes of the tables, with a word in its search box."""
     page, file = camera.page, project.parent / "tables.html"
@@ -413,9 +441,9 @@ def on_a_phone(camera: Camera, project: Path) -> None:
     camera.go("activitysim.auto_ownership", height=560)
     page.get_by_role("button", name="Add a term").click()
     page.keyboard.type("wor")
-    page.get_by_role("option").first.wait_for()
+    page.locator("[role=option]").first.wait_for()
     screens.append(camera.screen())
-    page.get_by_role("option").first.click()
+    page.locator("[role=option]").first.click()
     page.get_by_role("option", name="is 1 or more").wait_for()
     screens.append(camera.screen())
     page.get_by_role("option", name="is 1 or more").click()
@@ -531,7 +559,7 @@ def scenarios(camera: Camera, project: Path) -> None:
     for name, text in {"faster_transit": FASTER, "faster_and_dearer": DEARER_TOO, "work_on_the_train": PATIENT}.items():
         (project / f"scenarios/{name}.yaml").write_text(text, encoding="utf-8")
     camera.serve(project)
-    camera.go("scenarios", height=640)
+    camera.go("scenarios", height=670)
     type_number(page, "*_TOTIVT in faster_transit", "0.75")
     page.get_by_text("faster_and_dearer and work_on_the_train follow.").wait_for()
     page.get_by_role("heading", name="Scenarios").click()
@@ -637,7 +665,7 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         on_a_phone(Camera(phone, out, width=402), project)
         whole_model(camera, new(folder, "explained", data, "sample: 100%\nmethod: eet\n"))
         scenarios(camera, folder / "bay_area")
-        runs(camera, folder / "mtc_small")
+        runs(camera, folder / "loop")
         study(camera, project)
         browser.close()
 

@@ -1,6 +1,6 @@
 # Car ownership on segments of households
 
-The example for a [fractional run](../../docs/concepts/micro-fractional.md): ActivitySim's prototype_mtc households (5,000 of them in
+The example for a [fractional run](../../../docs/concepts/micro-fractional.md): ActivitySim's prototype_mtc households (5,000 of them in
 25 zones of downtown San Francisco) become 1,477 weighted segments of households that are alike, and each segment gets the
 probability of every number of cars. The run ends with the expected number of households with each number of cars, by zone.
 It `extends: activitysim/mtc`, so the data and the coefficients are the MTC starter's.
@@ -8,9 +8,9 @@ It `extends: activitysim/mtc`, so the data and the coefficients are the MTC star
 From the repository's folder, the data (4 MB, once) and the run:
 
 ```bash
-curl -fsSL --create-dirs --output-dir examples/mtc_segments/inputs --remote-name-all \
+curl -fsSL --create-dirs --output-dir examples/mtc/shares/inputs --remote-name-all \
   "https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"
-uv run choicegraph run examples/mtc_segments --mode fractional --name base
+uv run choicegraph run examples/mtc/shares --mode fractional --name base
 ```
 
 `runs/base/outputs/report/summaries/` then holds `cars.csv` (every zone together) and `cars_by_zone.csv`.

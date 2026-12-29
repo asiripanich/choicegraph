@@ -145,12 +145,12 @@ You need a clone of the repository (`uv sync --extra aequilibrae`). For all hous
 `--households 50000`.
 
 ```console
-$ uv run python examples/mtc_region/build.py WORK --households all --calibrated --shadow-pricing --other-traffic --transit
-$ uv run python examples/mtc_region/policies.py WORK
+$ uv run python examples/mtc/loop-region/build.py WORK --households all --calibrated --shadow-pricing --other-traffic --transit
+$ uv run python examples/mtc/loop-region/policies.py WORK
 $ uv run choicegraph run WORK/project --name base
 $ uv run choicegraph run WORK/project --scenario downtown_charge --option save.state=false
-$ uv run python examples/mtc_region/check_policies.py WORK
+$ uv run python examples/mtc/loop-region/check_policies.py WORK
 ```
 
-[The cases](https://github.com/asiripanich/choicegraph/blob/main/examples/mtc_region/POLICIES.md) has all seventeen with their ranges.
+[The cases](https://github.com/asiripanich/choicegraph/blob/main/examples/mtc/loop-region/POLICIES.md) has all seventeen with their ranges.
 Once the six runs above are there, `benchmarks/aequilibrae/policy_charts.py WORK CHARTS` draws the charts of this page.

@@ -39,19 +39,19 @@ $ choicegraph find costPerMile --between 18.29 73.16 --until 'trip_mode_choice[A
 costPerMile, now 18.29, between 18.29 and 73.16
 until trip_mode_choice[AUTO] (count) is -5%: 332,097, from 349,576 in base; 174.8 more or less will do
 
-3 runs at once (2.3 GB each estimated, in 13.2 GB), 1 of 4 cores each; 3 to go
-   costPerMile-73.16: finished in 74 s
-   costPerMile-36.58: finished in 78 s
-   costPerMile-54.87: finished in 82 s
+3 runs at once (2.3 GB each estimated, in 14.2 GB), 1 of 4 cores each; 3 to go
+   costPerMile-54.87: finished in 65 s
+   costPerMile-36.58: finished in 68 s
+   costPerMile-73.16: finished in 70 s
   costPerMile 36.58: 328,299 ± 597, -6.09%
   costPerMile 54.87: 307,247 ± 893.2, -12.11%
   costPerMile 73.16: 287,211 ± 1,159, -17.84%
-   costPerMile-33.3: finished in 36 s
+   costPerMile-33.3: finished in 39 s
   costPerMile 33.3: 332,079 ± 534.2, -5.01%
 
 costPerMile 33.3 gives 332,079, -5.01%
 by chance alone it could be from 32.83 to 33.74
-4 runs, 129 s, in runs/find-costPerMile
+4 runs, 116 s, in runs/find-costPerMile
 kept as scenarios/fewer_car_trips.yaml: choicegraph run --scenario fewer_car_trips
 ```
 

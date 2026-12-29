@@ -40,7 +40,7 @@ looks, nor how it works on a phone. WebKit is the engine of Safari, not Safari i
 command line only, so no browser is part of its tests. The survey of the estimation test and the estimates it is held to are
 in `tests/data/asim_estimation/`.
 
-The nightly job fits, when code changed, the 24 models of [`examples/mtc_estimation`](../examples.md#mtc_estimation). ActivitySim publishes estimates to
+The nightly job fits, when code changed, the 24 models of [`examples/mtc/estimate`](../examples.md#mtcestimate). ActivitySim publishes estimates to
 compare with for cars, parking and four of the destination models. The log-likelihoods of all 24 must stay as recorded in
 `tests/test_example_mtc_estimation.py`: when a change moves them on purpose, change them there and in the example's README.
 
@@ -56,6 +56,9 @@ It is one job, on Python 3.14, that also clicks through the browser app in WebKi
 To test a branch on macOS first, start the run by hand (Actions > tests > Run workflow). A release needs a green macOS job on its exact commit.
 For a pull request, the tests on Linux and Windows are split over two and four machines, so each job runs a part of them. `uv run pytest --runslow --part 2/4` runs the same part on yours.
 The browser app has jobs of its own on Linux and Windows (`browser.yml`).
+On a pull request the first job that fails stops the others of its workflow: lint and the tests are one workflow, the browsers another. GitHub shows a stopped job
+as cancelled, which is not a pass: repair the one that failed, or press "Re-run failed jobs", which runs the stopped ones again too. On `main` every job goes on to
+the end. A new push to a pull request stops the round of the one before.
 `nightly.yml` fits the estimation example at night. It skips a night when nothing but documentation changed on `main` since the last
 run that passed, so a failed night is run again until it passes. You can also start it by hand (Actions > nightly > Run workflow).
 A pull request that changes only documentation gets the strict docs build, the lint and the tests that read the docs instead.
@@ -166,6 +169,28 @@ them from `docs/_look.py`: `token("focus")`. For a picture in the README, which 
 colours out.
 
 Look at it in both themes before you open the pull request, and check that no text runs out of its box.
+
+</details>
+
+<details>
+<summary>Take the pictures of the app again</summary>
+
+When a screen of the browser app changes, its pictures are out of date. One command takes them all: it makes the projects, runs them, opens
+the app and clicks to each screen.
+
+```console
+$ scripts/data_pack.sh use DATA skims region-5k region-50k region-full
+$ uv run --group browser --extra mcp --extra aequilibrae --with pillow python docs/capture_app.py DATA WORK
+```
+
+`DATA` and `WORK` are folders outside the repository. For some of the pictures, name their groups: `docs/capture_app.py DATA WORK calibration city`.
+`--list` says which pictures are in each group, and `--out DIR` puts them somewhere else, so that you can look at them first. Projects that are in
+`WORK` already are not run again.
+
+What the pages show of a command is kept the same way: each `docs/capture_*.py` says at its top which pages it is for and what it needs.
+
+**Read the page beside a new picture**: its numbers may be in the words. A new picture goes in the list of `docs/capture_app.py`, or
+`tests/test_docs_pictures.py` fails.
 
 </details>
 

@@ -1014,6 +1014,8 @@ class Workspace:
     def _listed_at(self, pkg: "PackageDecl", step: "StepDecl") -> tuple | None:
         """Where package.yaml lists the step: ("steps", i), or ("steps", stage, i) when the list is by stage; None
         when project.yaml's steps: adds it."""
+        from .step_edits import label_of
+
         text = plain(read(self._list_file(pkg)))
         steps = (load_yaml(text) or {}).get("steps") or []
         places = (
@@ -1028,7 +1030,7 @@ class Workspace:
         lines = key_lines(text)
         here = [at for at in places if lines.get(at) == step.line and Path(str(step.file)) == self._list_file(pkg)]
         if len(here) > 1:  # several on one line: `[activitysim.cdap, activitysim.free_parking]`
-            here = [at for at in here if str(_at(raw, at)).rpartition(".")[2] == step.label]
+            here = [at for at in here if label_of(_at(raw, at)) == step.label.rpartition(".")[2]]
         return here[0] if len(here) == 1 else None
 
     def _in_place(self, loaded: _Loaded, package: str) -> bool:
@@ -1157,9 +1159,13 @@ class Workspace:
     def step_edit(self, step_id: str, op: str, args: dict) -> dict:
         """A change of a step's settings or of its place in its package (step_edits.py), written, and the step as
         it now reads (None when it was taken out)."""
+        from .left_out import note
+
         with self._at_once():  # from reading the files to writing them, so two edits at once are both kept
             made = self._put_back(step_id) if op == "put_back_step" else self._plan_step_edit(step_id, op, args)
             lost = self._loses(step_id, made) if made.path.name == "project.yaml" else None
+            if op == "take_out_step" and made.path.name != "project.yaml" and made.before is not None:
+                note(self.root, step_id, plain(made.before))  # first, so that no step goes without its Put back
             self._write_if_it_loads([made], self.session.write)
             if made.path.name == "project.yaml":
                 self.session.nulled.pop(step_id, None)
@@ -1168,8 +1174,6 @@ class Workspace:
                     self.session.lost[step_id] = lost
                 if op == "take_out_step":
                     self.session.nulled[step_id] = made
-            elif op == "take_out_step" and made.before is not None:
-                self.session.taken_out[step_id] = plain(made.before)
         loaded = self.state().loaded
         there = op != "take_out_step" and (loaded is None or step_id in loaded.ids)
         return {"step": self.step(step_id) if there else None, "changes": self.changes()}
@@ -1271,8 +1275,11 @@ class Workspace:
             if op == "take_out_step" and len(pkg.steps) == 1:
                 raise EditError(f"it is the only step of package {package}; take the package out of run: instead")
             if self._in_place(loaded, package):
+                from .step_edits import AS_A_BLOCK
+
                 at = self._listed_at(pkg, step)
-                assert at is not None
+                if at is None:
+                    raise EditError(AS_A_BLOCK)
                 to = None if op == "take_out_step" else int(args.get("to", index))
                 if len(at) == 3:  # by stage: the place in the stage's own list
                     _, stage, k = at

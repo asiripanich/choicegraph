@@ -2,7 +2,7 @@
 
     uv run --group browser --with pillow python docs/capture_roads.py PROJECT OUT_DIR [CHROMIUM]
 
-PROJECT is the whole Bay Area as examples/mtc_region/build.py makes it, with 50,000 households and other traffic, and with its runs `base` and
+PROJECT is the whole Bay Area as examples/mtc/loop-region/build.py makes it, with 50,000 households and other traffic, and with its runs `base` and
 `dearer_driving` (--scenario dearer_driving), and CHROMIUM a browser to use instead of Playwright's own. Nothing in the project changes.
 """
 

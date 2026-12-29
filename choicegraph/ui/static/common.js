@@ -120,10 +120,10 @@ export function usePhone() {
   return is;
 }
 
-// closes a menu when Escape is pressed or something outside it is clicked
+// closes a menu when Escape is pressed or something outside it is clicked: close(whether it was Escape)
 export function useAway(box, close) {
   useEffect(() => {
-    const away = (e) => { if (e.type === "keydown" ? e.key === "Escape" : box.current && !box.current.contains(e.target)) close(); };
+    const away = (e) => { if (e.type === "keydown" ? e.key === "Escape" : box.current && !box.current.contains(e.target)) close(e.type === "keydown"); };
     addEventListener("pointerdown", away);
     addEventListener("keydown", away);
     return () => { removeEventListener("pointerdown", away); removeEventListener("keydown", away); };
@@ -141,8 +141,15 @@ export const giveKeyboard = (find) => {
   const to = find();
   if (to) to.focus();
 };
-// the same once the page shows the last change, for what is not there yet
-export const focusOn = (find) => requestAnimationFrame(() => giveKeyboard(find));
+let taken = 0;  // how often somebody took the keyboard elsewhere. A press says so in every browser: in Safari a button that is pressed has no keyboard
+addEventListener("pointerdown", () => { taken += 1; }, true);
+addEventListener("keydown", (e) => { if (e.key === "Tab") taken += 1; }, true);
+// the same once the page shows the last change, for what is not there yet. Not when somebody went elsewhere since: the form that a
+// button is in may close as the keyboard leaves it, and the click is lost
+export const focusOn = (find) => {
+  const was = taken;
+  requestAnimationFrame(() => { if (taken === was) giveKeyboard(find); });
+};
 
 // the box that has the keyboard when a form opens: ref=${useFirst()}
 export function useFirst() {

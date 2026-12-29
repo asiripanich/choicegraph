@@ -19,10 +19,6 @@ import hashlib
 import json
 import os
 import secrets
-import subprocess
-import sys
-import tempfile
-import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -30,9 +26,8 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from ...errors import ChoicegraphError, SpecError
+from ...errors import SpecError
 from ...machine.files import insist
-from ...machine.spawn import python
 from ..packages.decl import HOUSEHOLDS, Declarations
 from ..packages.depends import to_load
 from ..panels.day_tables import Tables
@@ -43,11 +38,11 @@ from ..steps.steps import MatricesStep, ShippedStep
 from ..tables.matrices import OdMatrices, added_up
 from ..world.layout import Layout
 from ..world.links import link_path
+from . import apart
 
 ZONE, AMOUNT, SAMPLED = "zone", "amount", "sampled"
 LINKS, SEGMENTS = "links", "transit_segments"
 FOLDER = "homes"  # in the run's state/
-WHY = "error: "
 NO_HOME = "nothing says in which zone its households live"
 
 
@@ -98,28 +93,12 @@ def users(run: Results, used: Used, period: str, given_up: Callable[[], bool] = 
         return pl.read_parquet(kept)
     kept.parent.mkdir(parents=True, exist_ok=True)
     new = kept.with_name(f"{key}-{secrets.token_hex(4)}.part")  # two pages may ask for it at once
-    # in a process of its own: it takes a gigabyte for a moment, and AequilibraE works in the main thread of a process only
-    argv = python("-m", "choicegraph.core.dashboard.homes", str(folder), str(new))
-    with tempfile.TemporaryFile("w+", encoding="utf-8") as asks, tempfile.TemporaryFile("w+", encoding="utf-8") as out:
-        json.dump(asked, asks)
-        asks.seek(0)
-        child = subprocess.Popen(argv, stdin=asks, stdout=out, stderr=subprocess.STDOUT)
-        try:
-            while child.poll() is None:
-                if given_up():
-                    return None
-                time.sleep(0.05)
-        finally:
-            if child.poll() is None:
-                child.kill()
-                child.wait()
-            if child.returncode:
-                new.unlink(missing_ok=True)
-        if child.returncode:
-            out.seek(0)
-            why = out.read().strip().splitlines() or [f"it ended with code {child.returncode}"]
-            raise SpecError(why[-1].removeprefix(WHY))
-    insist(lambda: os.replace(new, kept), kept.parent)
+    try:  # apart: it takes a gigabyte for a moment, and AequilibraE works in the main thread of a process only
+        if not apart.work(__name__, [str(folder), str(new), asked], given_up):
+            return None
+        insist(lambda: os.replace(new, kept), kept.parent)
+    finally:
+        new.unlink(missing_ok=True)
     return pl.read_parquet(kept)
 
 
@@ -185,9 +164,11 @@ def _groups(decl: Declarations, table: str) -> dict[str, str]:
     return {name: path for s in steps if s.options["from"] == table for name, path in s.options["by"].items()}
 
 
-if __name__ == "__main__":  # the process that `users` starts
-    try:
-        table, measure, ids, when = json.load(sys.stdin)
-        _worked_out(Path(sys.argv[1]), Used(table, measure, tuple(ids)), when).write_parquet(sys.argv[2])
-    except (ChoicegraphError, OSError) as exc:
-        sys.exit(WHY + " ".join(str(exc).split()))
+def main(folder: str, to: str, asked: list) -> None:
+    """`_worked_out`, into the file that `users` reads."""
+    table, measure, ids, period = asked
+    _worked_out(Path(folder), Used(table, measure, tuple(ids)), period).write_parquet(to)
+
+
+if __name__ == "__main__":
+    apart.answer(main)

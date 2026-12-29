@@ -8,6 +8,9 @@ beside its likeliest rival, is why it was taken (core.choices.weigh); why_words 
     many, of one option     how those that took it differ from those that could have and did not
     many, of every option   which options were taken, and how many the model expected
 
+A later step may have put something else in the place of what was chosen, such as a parent's car (core.saved.ended). The answer
+is about the choice of the model, and says what it became.
+
 The answer says where it is not exact. The tables are as the run ended, so a column that a later step wrote is not what
 the model saw: the probabilities then differ from those the run logged. Shadow prices of the simulation method close
 zones as they fill up, and are kept as they ended, so such a model is explained without them. A choice that is part of a larger
@@ -35,6 +38,7 @@ from .asked import MOST, Asked, even, explanation, labels, sampled, weight
 
 if TYPE_CHECKING:
     from ..project import Project
+    from .ended import Ended
 
 CANNOT = (SpecError, DataError, KeyError, pl.exceptions.PolarsError)  # what a model that cannot be called again raises
 
@@ -68,15 +72,37 @@ def explain(
         raise DataError(f"{model}: {who} took {took}; leave out {_said(of_option)} to see why")
     option = " and ".join(asked.names.filter(k, v) for k, v in of_option.items())
     if what_if:
-        return changes.what_if(asked, what_if if isinstance(what_if, dict) else None, option)
+        answer = changes.what_if(asked, what_if if isinstance(what_if, dict) else None, option)
+        return answer if choices.height == 1 else _with_what_changed(asked, answer)
     try:
-        if asked.inside is not None and choices.height > 1:
-            return _group(asked, option, top)
-        if choices.height > EACH:
-            return _overall(asked)
-        return _each(asked, top)
+        if choices.height == 1:
+            return _each(asked, top)
+        if asked.inside is not None:
+            return _with_what_changed(asked, _group(asked, option, top))
+        return _with_what_changed(asked, _overall(asked) if choices.height > EACH else _each(asked, top))
     except CANNOT as exc:
-        return _kept(query, top, _first_line(exc))
+        return _with_what_changed(asked, _kept(query, top, _first_line(exc)))
+
+
+def shares(project: Project, query: LogQuery) -> str:
+    """Every option that the choosers of a query took, with its share (--shares)."""
+    from .ended import Ended  # it reads the declarations of a project, which has explain
+
+    model = query.filters["model"]
+    names = names_of(project, model)
+    said = why_words.shares(names, query.shares())
+    if project.log.models[model].kind == "fractional":
+        return said
+    return said + _noted(Ended.read(project, model, _of_run(query, project.run_id)), names)
+
+
+def _with_what_changed(asked: Asked, answer: Explanation) -> Explanation:
+    return replace(answer, marked=f"{answer.marked}{_noted(asked.ended, asked.names)}")
+
+
+def _noted(ended: Ended, names: Names) -> str:
+    """The note below an answer where a later step changed some of its choices: it is about those that the model made."""
+    return "".join(f"\n\n{mark('strong', 'Note:')} {note}." for note in ended.notes(names))
 
 
 def _parts_of_each(project: Project, query: LogQuery, top: int) -> Explanation:
@@ -160,7 +186,9 @@ def _each(asked: Asked, top: int) -> Explanation:
     one = choices.height == 1
     found, notes = asked.weigh(choices, rivals=2, draws=asked.detail)
     text = why_words.one if one or asked.detail else why_words.line
-    cases = [why_words.Case.of(asked.names, found, row) for row in choices.iter_rows(named=True)]
+    cases = [
+        why_words.Case.of(asked.names, found, row, asked.became(row["key"])) for row in choices.iter_rows(named=True)
+    ]
     said = [text(case, top, asked.detail) for case in cases]
     terms = found.parts.join(found.places.select("key", "place", "option"), on=["key", "place"])
     terms = terms.select(

@@ -115,11 +115,11 @@ study fares_and_fuel: how far could transit demand be from our forecast?
   coef_ivt     10 numbers of tour_mode_choice  sd 10%
 100 draws, for the project and for free_transit: 203 runs, saved to runs/fares_and_fuel
 base_000, the project as it is; how far it is: runs/fares_and_fuel/runs/base_000/run.log
-base_000: finished in 22 s, 0.5 GB
-4 runs at once (0.5 GB each estimated, in 10.8 GB), 1 of 4 cores each; 202 to go
-1 of 202 runs done, about 34 min left
+base_000: finished in 19 s, 0.5 GB
+4 runs at once (0.5 GB each estimated, in 14.5 GB), 1 of 4 cores each; 202 to go
+1 of 202 runs done, about 19 min left
 ...
-198 of 202 runs done, about 21 s left
+199 of 202 runs done, about 22 s left
 ```
 
 - **Stopped, or a run failed?** Give the same command again, without `--again`. It keeps the runs that finished and makes

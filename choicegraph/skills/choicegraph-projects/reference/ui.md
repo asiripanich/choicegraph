@@ -12,8 +12,8 @@
 ## Open it
 
 ```console
-$ choicegraph ui examples/mtc_small
-choicegraph ui: /home/you/choicegraph/examples/mtc_small
+$ choicegraph ui examples/mtc/loop
+choicegraph ui: /home/you/choicegraph/examples/mtc/loop
 open http://127.0.0.1:52817/?token=...
 ```
 
@@ -208,7 +208,6 @@ hand. In a project that owns its files, it is any difference from what the file 
 
 ## Settings and run order
 
-
 ![school_location with its shadow pricing changed and its menu open; free_parking, moved before the step it needs, has a mark in the run order](https://cg.amarin.dev/stable/_images/ui-steps.png)
 
 - **Settings** has a row for each thing the step can be told, with what it does and where its value comes from ([Settings of a step](ui-model.md#settings-of-a-step)).
@@ -218,7 +217,7 @@ hand. In a project that owns its files, it is any difference from what the file 
 - **Take out**, in the same menu, takes a step out of the run. It is then listed under the run order, with **Put back**, which also brings its
   settings back. A step that `steps:` in project.yaml adds comes back with **Undo**.
 
-In a package of your own, the list of steps to put back also has the starter's steps that you left out, and your own models that `package.yaml` does not name.
+**Put back** is there after a restart too. A step that was never in your run, or that you took out by hand, is under **Add a step**.
 
 ## Which file an edit goes to
 

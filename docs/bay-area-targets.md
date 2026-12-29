@@ -53,5 +53,5 @@ with the 206 of those who have none, up to four.
   share the rest. That is MTC's own rule.
 
 The numbers are in workbooks that MTC publishes on GitHub.
-[`targets.py`](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#calibrated-to-the-regions-surveys) downloads them and
+[`targets.py`](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/loop-region#calibrated-to-the-regions-surveys) downloads them and
 writes a target file for each group. How to write your own is in [Calibration](calibration.md).

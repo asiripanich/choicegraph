@@ -85,6 +85,14 @@ With no change named, it tries each part by itself:
 
 </details>
 
+## When a later step changed the choice
+
+A run may put something else in the place of what a model chose. This boy's own trip took the school bus, and then a parent drove him. The answer
+begins with what the run ended with and the step that did it. The reasons below are those of the first choice:
+
+
+About many choices, a note says how many a later step changed. They are counted as the model made them, as the choice log has them.
+
 ## Choices that hang together
 
 

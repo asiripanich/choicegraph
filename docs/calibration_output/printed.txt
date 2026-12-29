@@ -6,20 +6,21 @@ calibrating survey_1_true
   warning: work_modes: 4 of 19 rows have few observations: an error of 25% to 50% of the target: a car each, bike (7 observations, error 37%); a car each, drive to transit (9 observations, error 33%); fewer cars than workers, bike (6 observations, error 40%); no car, shared ride (4 observations, error 44%). Still used: to leave a row out, write no under a use column of survey.csv
   note: work_modes: school_escort_tour_modes changes tours.tour_mode after tour_mode_choice. A pass runs past it, what it changed is counted in, and the rows it changed answer no shift
   note: work_modes: atwork_subtour_frequency makes more tours rows after tour_mode_choice; a pass runs past it, and those rows count as the run drew them
-pass 1: 12 of 19 target rows inside, the furthest gap at 1.72 tolerances (8.5 s)
-  solved in 1.0 s (14 model calls): expects the furthest gap at 0.90 tolerances
-pass 2: 19 of 19 target rows inside, the furthest gap at 0.64 tolerances (6.9 s)
-pass 2 is kept and run to the end, the run that is saved (5.7 s)
-warning: the shift walk rests on few observations: work_modes fewer cars than workers, walk; work_modes a car each, walk; work_modes no car, walk. It may follow what few people happened to do: give its cells one shift with others, or leave them out of parameters:
-warning: the shift bike rests on few observations: work_modes a car each, bike; work_modes fewer cars than workers, bike; work_modes no car, bike. It may follow what few people happened to do: give its cells one shift with others, or leave them out of parameters:
-warning: the shift drive to transit rests on few observations: work_modes a car each, drive to transit; work_modes fewer cars than workers, drive to transit. It may follow what few people happened to do: give its cells one shift with others, or leave them out of parameters:
-done in 25.3 s after 2 passes: 19 of 19 target rows inside (every calibrated target row is inside its tolerance)
-  shared ride: +0.3983
-  walk: -0.7094
-  bike: +0.8048
-  walk to transit: +0.3108
-  drive to transit: -0.6141
-  ride hail: -0.7713
+pass 1: 12 of 19 target rows inside, the furthest gap at 1.72 tolerances (31.7 s)
+  solved in 1.8 s (12 model calls): expects the furthest gap at 0.90 tolerances
+pass 2: 19 of 19 target rows inside, the furthest gap at 0.61 tolerances (23.5 s)
+  measured how far the targets hold each shift in 1.4 s
+pass 2 is kept and run to the end, the run that is saved (17.0 s)
+warning: the shift walk rests on few observations: work_modes fewer cars than workers, walk; work_modes a car each, walk. It may follow what few people happened to do: give its cells one shift with others, or leave them out of the calibration
+warning: the shift bike rests on few observations: work_modes a car each, bike; work_modes fewer cars than workers, bike; work_modes no car, bike. It may follow what few people happened to do: give its cells one shift with others, or leave them out of the calibration
+warning: the shift drive to transit rests on few observations: work_modes a car each, drive to transit; work_modes fewer cars than workers, drive to transit. It may follow what few people happened to do: give its cells one shift with others, or leave them out of the calibration
+done in 89.2 s after 2 passes: 19 of 19 target rows inside (every calibrated target row is inside its tolerance)
+  shared ride: +0.3984
+  walk: -0.7269
+  bike: +0.7889
+  walk to transit: +0.3024
+  drive to transit: -0.6185
+  ride hail: -0.7774
 saved the calibrated run to small_surveys/runs/survey_1_true; what the calibration did is in small_surveys/runs/survey_1_true/calibration/report.html
 as the saved run drew them (a drawn value differs from its expected one by drawing noise):
   targets: work_modes: 19 of 19 target rows inside
