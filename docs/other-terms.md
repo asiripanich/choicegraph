@@ -32,7 +32,7 @@ Use it to see what another specification does to the results before you put it i
    ```
 
    ```csv
-   # scenarios/car_nest/activitysim/models/tour_mode_choice.csv: one row more, the scale of the nest
+   # .../tour_mode_choice.csv: one row more, the scale of the nest
    mu,by_car,0.73
    ```
 
