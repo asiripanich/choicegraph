@@ -50,6 +50,8 @@ first page, which opens and makes projects, has answers of its own (start.py).
     GET model/apart     what sets those who took an option apart from those who could have
     GET model/what-if   who would take another option if a part of the utility counted for more, or for less
     GET map?run=        where the run's zones are, and what they are called
+    GET quiet?box=      whether the project has the quiet map of a region, west,south,east,north, and how fetching it goes (quiet_map.py)
+    GET quiet/map?box=  what there is to draw of it
     GET network?base=&run=&anyway=   what the roads and the transit lines carry in one run, or in two, by period (network.py)
     GET network/at?what=&of=   one of them: a link, the lines at one place, or a line, and who uses it
     GET network/who?what=&by=&value=   one group of people on all the roads, or on all the lines
@@ -75,6 +77,7 @@ first page, which opens and makes projects, has answers of its own (start.py).
     POST undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true}; open: {step, file}:
                              answers that step again too; {last: true, open}: the last edit of it, again: make that again;
                              {turned: true}: the scenario that was made the project
+    POST quiet          fetch the quiet map of a region: {box}; {box, stop: true} stops it
     POST run            start what the Run form asks for (commands.py): `choicegraph run` and `choicegraph study`, one after the
                              other, `choicegraph calibrate`, or `choicegraph find` ({find: {...}}); replace: the saved runs that they may replace. dry: only say the
                              commands, how many runs they make and which saved runs make way
@@ -89,6 +92,7 @@ from __future__ import annotations
 import gc
 import json
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from http import HTTPStatus
 from typing import Any
 
@@ -109,6 +113,7 @@ from . import (
     own_project,
     pages,
     promotion,
+    quiet_map,
     saved_page,
     scenario_runs,
     scenario_sheet,
@@ -129,7 +134,7 @@ def said(answer: Callable[[str, Any], object], route: str, given: Any) -> tuple[
     """What `answer` gives to a route, or why it can't."""
     try:
         value = answer(route, given)
-        text = json.dumps(value, default=str)
+        text = value.text if isinstance(value, Written) else json.dumps(value, default=str)
     except ChoicegraphError as exc:
         return error(HTTPStatus.CONFLICT, str(exc))
     except Exception as exc:
@@ -139,9 +144,17 @@ def said(answer: Callable[[str, Any], object], route: str, given: Any) -> tuple[
     return HTTPStatus.OK, text
 
 
+@dataclass(frozen=True)
+class Written:
+    """An answer that is JSON already."""
+
+    text: str
+
+
 class Answers:
     def __init__(self, workspace: Workspace) -> None:
         self.workspace = workspace
+        self.quiet = quiet_map.QuietMap(workspace)
         self._read_anew()
 
     def _read_anew(self) -> None:
@@ -226,6 +239,10 @@ class Answers:
                 return against.model(ws, name)
             case "signature":
                 return {"signature": ws.signature()}
+            case "quiet":
+                return self.quiet.status(quiet_map.box_of(query))
+            case "quiet/map":
+                return Written(self.quiet.drawn(quiet_map.box_of(query)))
             case "changes":
                 return {"changes": ws.changes()}
             case "runs":
@@ -275,6 +292,9 @@ class Answers:
                 return specification_terms.do(ws, body)
             case "promote":
                 return self._with_other_names(lambda: promotion.make(ws, body))
+            case "quiet":
+                box = quiet_map.box_of(body)
+                return self.quiet.stop(box) if body.get("stop") else self.quiet.start(box)
             case "own":
                 return own_project.make(ws.root, body)
             case "against":
