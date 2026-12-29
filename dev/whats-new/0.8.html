@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/5235205c1a7e08c375ebeb1c536f076506715c10">5235205</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/cd7986a59673ec28ec89a3f4dd3a8721624e8532">cd7986a</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -305,6 +305,7 @@
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../calibration.html">Match observed targets</a><input aria-label="Toggle navigation of Match observed targets" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="../calibration-targets.html">Targets, and how far to trust them</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../calibration-counts.html">Calibrate to traffic counts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../calibration-file.html">The calibration file</a></li>
 </ul>
 </li>
@@ -432,7 +433,7 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="what-s-new-in-0-8">
 <span id="whats-new-in-08"></span><h1>What's new in 0.8<a class="headerlink" href="#what-s-new-in-0-8" title="Link to this heading">¶</a></h1>
-<p><strong>Try another specification of a model beside the one that you have, and try Brisbane in your browser with nothing to install.</strong> Version 0.8 is not released yet.
+<p><strong>Try another specification of a model beside the one that you have, calibrate to the traffic that was counted on the roads, and try Brisbane in your browser with nothing to install.</strong> Version 0.8 is not released yet.
 <a class="reference internal" href="changelog.html"><span class="std std-doc">Every change</span></a> says which results can differ.</p>
 <section id="compare-specifications">
 <h2>Compare specifications<a class="headerlink" href="#compare-specifications" title="Link to this heading">¶</a></h2>
@@ -506,6 +507,31 @@ parents' mornings, and estimate two sets of models on 5,000 homes of a real trav
 <p>It is a small Brisbane, for learning and not for a forecast: whole suburbs as zones, no traffic on the roads, and too few people who walk.</p>
 <p><strong>Try it:</strong> <a class="reference internal" href="../in-your-browser.html#id1"><span class="std std-ref">Run a model in your browser</span></a>.</p>
 </section>
+<section id="calibrate-to-traffic-counts">
+<h2>Calibrate to traffic counts<a class="headerlink" href="#calibrate-to-traffic-counts" title="Link to this heading">¶</a></h2>
+<p>Give the vehicles counted at some links, and say which constants may move. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span></code> runs the choices and the roads, compares, moves
+the constants, and runs them again, until the model has as many cars there as were counted.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../calibration-counts.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/41a3e113249c5bee45f53a2967ff2cff201151d6/videos/calibrate-to-counts.mp4" aria-label="Play the video: Calibrate to traffic counts, 1:20">
+<img src="../_static/video/calibrate-to-counts.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Calibrate to traffic counts</strong> <span>1:20</span></figcaption></figure>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">targets</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">lines</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">counts</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">lines.csv</span><span class="w">          </span><span class="c1"># link, period, vehicles, and the line that the road crosses</span>
+<span class="w">    </span><span class="nt">by</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">line</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">period</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">tolerance</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5%</span>
+<span class="w">  </span><span class="nt">kept_back</span><span class="p">:</span><span class="w">                   </span><span class="c1"># counts that nothing is moved for: is the model nearer to them too?</span>
+<span class="w">    </span><span class="nt">counts</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">kept_back.csv</span>
+<span class="w">    </span><span class="nt">tolerance</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10%</span>
+<span class="w">    </span><span class="nt">objective</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+</pre></div>
+</div>
+<p>It moves the choice models, not the trip table, so the model still answers what people do when something changes. It has been tried on made-up counts only so far:
+in a trial whose answer is known, 8 of 9 sums came inside their tolerance, and so did all 6 that were kept back.</p>
+<p><strong>Try it:</strong> <a class="reference internal" href="../calibration-counts.html"><span class="std std-doc">Calibrate to traffic counts</span></a> has the files, a trial whose answer is known, and how not to bend a model.</p>
+</section>
 </section>
 
         </article>
@@ -567,6 +593,7 @@ parents' mornings, and estimate two sets of models on 5,000 homes of a real trav
 <li><a class="reference internal" href="#compare-specifications">Compare specifications</a></li>
 <li><a class="reference internal" href="#a-scenario-with-terms-of-its-own">A scenario with terms of its own</a></li>
 <li><a class="reference internal" href="#brisbane-in-your-browser">Brisbane in your browser</a></li>
+<li><a class="reference internal" href="#calibrate-to-traffic-counts">Calibrate to traffic counts</a></li>
 </ul>
 </li>
 </ul>

@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/5235205c1a7e08c375ebeb1c536f076506715c10">5235205</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/cd7986a59673ec28ec89a3f4dd3a8721624e8532">cd7986a</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -305,6 +305,7 @@
 <ul class="current">
 <li class="toctree-l1 current has-children current-page"><a class="current reference internal" href="#">Match observed targets</a><input aria-label="Toggle navigation of Match observed targets" checked="" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="calibration-targets.html">Targets, and how far to trust them</a></li>
+<li class="toctree-l2"><a class="reference internal" href="calibration-counts.html">Calibrate to traffic counts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="calibration-file.html">The calibration file</a></li>
 </ul>
 </li>
@@ -499,10 +500,13 @@ coefficient does to every target, and moves them all at once. The adjustment by 
 <tr class="row-even"><td><p><a class="reference internal" href="calibration-targets.html"><span class="std std-doc">Targets, and how far to trust them</span></a></p></td>
 <td><p>several targets at once, targets from a survey or from any number a run gives, and how sure a result is</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="calibration-file.html"><span class="std std-doc">The calibration file</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="calibration-counts.html"><span class="std std-doc">Calibrate to traffic counts</span></a></p></td>
+<td><p>the vehicles counted on the roads as targets, with a trial</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="calibration-file.html"><span class="std std-doc">The calibration file</span></a></p></td>
 <td><p>every key, row patterns, methods, how it works, all limitations, time and memory</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="ui-run.html#a-calibration"><span class="std std-ref">The browser app</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="ui-run.html#a-calibration"><span class="std std-ref">The browser app</span></a></p></td>
 <td><p>the same with buttons: set it up, follow each pass, read the report and accept its numbers</p></td>
 </tr>
 </tbody>
@@ -840,7 +844,7 @@ name puts the scenario back before it starts.</p>
 <section id="limitations">
 <h2>Limitations<a class="headerlink" href="#limitations" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p><strong>Not to roads.</strong> Road times are held as they are. There is no calibration to counts, vehicle distance or matrices yet.</p></li>
+<li><p><strong>Not to road times, vehicle distance or matrices.</strong> <a class="reference internal" href="calibration-counts.html"><span class="std std-doc">Traffic counts</span></a> can be a target.</p></li>
 <li><p><strong>Not estimation.</strong> The shifts are fitted to aggregate targets, with no standard errors. Many shifts against few target
 rows follow noise: keep shifts fewer than target rows, set limits, and read
 <a class="reference internal" href="calibration-targets.html#does-anything-hold-this-shift"><span class="std std-ref">how far each could be off</span></a>. To fit coefficients to what people chose, see

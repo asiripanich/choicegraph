@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/5235205c1a7e08c375ebeb1c536f076506715c10">5235205</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/cd7986a59673ec28ec89a3f4dd3a8721624e8532">cd7986a</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -305,6 +305,7 @@
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../calibration.html">Match observed targets</a><input aria-label="Toggle navigation of Match observed targets" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="../calibration-targets.html">Targets, and how far to trust them</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../calibration-counts.html">Calibrate to traffic counts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../calibration-file.html">The calibration file</a></li>
 </ul>
 </li>
@@ -484,6 +485,10 @@ which says who has the number of another group and which steps go on with everyb
 people read in place of everybody's: free transit from age 65, or cheaper driving for poorer households. It works for every model that reads them for a person, a tour or a trip, with no change
 to a spec and no copy of the skims, and nobody outside the group gets another number. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> names the steps that go on with everybody's, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">config</span></code> lists each
 number of a group (<a class="reference internal" href="../one-group.html"><span class="std std-doc">For one group of people</span></a>).</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span></code> can aim at traffic counts</strong>: <code class="docutils literal notranslate"><span class="pre">counts:</span> <span class="pre">FILE.csv</span></code> under a target, with a row for each link and period, stands beside the vehicles that the road
+assignment puts there. <code class="docutils literal notranslate"><span class="pre">by:</span></code> adds the rows up, such as over a line across several roads, <code class="docutils literal notranslate"><span class="pre">error</span></code> says how sure a count is, and <code class="docutils literal notranslate"><span class="pre">objective:</span> <span class="pre">false</span></code> keeps some counts back to see whether the
+model came nearer to them too (<a class="reference internal" href="../calibration-counts.html"><span class="std std-doc">Calibrate to traffic counts</span></a>). Tried on made-up counts only so far.</p></li>
+<li><p><strong>A calibration whose passes run a loop</strong> with the calibrated model as its first step stopped after the first pass: &quot;stopped inside a loop before ...&quot;. It runs.</p></li>
 <li><p><strong>A choice among tens of thousands of zones no longer takes more memory with each chunk of choosers.</strong> Each chunk kept a list of every zone until the step ended. The parking location of the
 whole of SANDAG has 24,333 zones and 14,000 chunks, so that came to 2.7 GB for each process, and the run stopped there.</p></li>
 <li><p><strong>Processes that compile the same loop at the same moment no longer mix up what Numba keeps.</strong> The kept machine code of a skim lookup could then stand under the types of another, and every run stopped with

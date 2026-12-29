@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="The calibration file" href="calibration-file.html"><link rel="prev" title="Calibration" href="calibration.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Calibrate to traffic counts" href="calibration-counts.html"><link rel="prev" title="Calibration" href="calibration.html">
         <link rel="canonical" href="https://cg.amarin.dev/dev/calibration-targets.html">
         <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/5235205c1a7e08c375ebeb1c536f076506715c10">5235205</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/cd7986a59673ec28ec89a3f4dd3a8721624e8532">cd7986a</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -305,6 +305,7 @@
 <ul class="current">
 <li class="toctree-l1 current has-children"><a class="reference internal" href="calibration.html">Match observed targets</a><input aria-label="Toggle navigation of Match observed targets" checked="" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Targets, and how far to trust them</a></li>
+<li class="toctree-l2"><a class="reference internal" href="calibration-counts.html">Calibrate to traffic counts</a></li>
 <li class="toctree-l2"><a class="reference internal" href="calibration-file.html">The calibration file</a></li>
 </ul>
 </li>
@@ -459,10 +460,13 @@ result can be trusted. <a class="reference internal" href="calibration.html"><sp
 <tr class="row-even"><td><p>My number is not a share or a mean of a choice</p></td>
 <td><p><a class="reference internal" href="#any-number-a-run-gives">Any number a run gives</a></p></td>
 </tr>
-<tr class="row-odd"><td><p>May I move a distance or time coefficient?</p></td>
+<tr class="row-odd"><td><p>I have traffic counts</p></td>
+<td><p><a class="reference internal" href="calibration-counts.html"><span class="std std-doc">Calibrate to traffic counts</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p>May I move a distance or time coefficient?</p></td>
 <td><p><a class="reference internal" href="#coefficients-other-than-constants">Coefficients other than constants</a></p></td>
 </tr>
-<tr class="row-even"><td><p>The saved run is a little off its targets</p></td>
+<tr class="row-odd"><td><p>The saved run is a little off its targets</p></td>
 <td><p><a class="reference internal" href="#is-a-gap-real-or-chance">Is a gap real, or chance?</a></p></td>
 </tr>
 </tbody>
@@ -1288,7 +1292,8 @@ its gaps before and after, as the full runs drew them. <code class="docutils lit
 </section>
 <section id="a-project-with-a-demand-and-supply-loop">
 <h3>A project with a demand and supply loop<a class="headerlink" href="#a-project-with-a-demand-and-supply-loop" title="Link to this heading">¶</a></h3>
-<p>A model inside a <a class="reference internal" href="models/loops.html"><span class="std std-doc">loop</span></a> cannot be calibrated, and lint says so. Give <code class="docutils literal notranslate"><span class="pre">run:</span></code> a second <a class="reference internal" href="concepts/packages.html"><span class="std std-doc">flow</span></a>
+<p>A model inside a <a class="reference internal" href="models/loops.html"><span class="std std-doc">loop</span></a> cannot be calibrated from its probabilities, and lint says so (a target of
+<a class="reference internal" href="calibration-counts.html"><span class="std std-doc">traffic counts</span></a> runs the loop whole in each pass). Give <code class="docutils literal notranslate"><span class="pre">run:</span></code> a second <a class="reference internal" href="concepts/packages.html"><span class="std std-doc">flow</span></a>
 that runs the demand once on the project's skims, and name it in the calibration:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># project.yaml</span>
 <span class="nt">run</span><span class="p">:</span>
@@ -1327,12 +1332,12 @@ walked to BART as with the skims that came with the data.</p>
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="calibration-file.html">
+          <a class="next-page" href="calibration-counts.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">The calibration file</div>
+                <div class="title">Calibrate to traffic counts</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>

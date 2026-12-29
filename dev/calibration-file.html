@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Scenarios" href="scenarios.html"><link rel="prev" title="Targets, and how far to trust them" href="calibration-targets.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Scenarios" href="scenarios.html"><link rel="prev" title="Calibrate to traffic counts" href="calibration-counts.html">
         <link rel="canonical" href="https://cg.amarin.dev/dev/calibration-file.html">
         <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/5235205c1a7e08c375ebeb1c536f076506715c10">5235205</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/cd7986a59673ec28ec89a3f4dd3a8721624e8532">cd7986a</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -305,6 +305,7 @@
 <ul class="current">
 <li class="toctree-l1 current has-children"><a class="reference internal" href="calibration.html">Match observed targets</a><input aria-label="Toggle navigation of Match observed targets" checked="" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
 <li class="toctree-l2"><a class="reference internal" href="calibration-targets.html">Targets, and how far to trust them</a></li>
+<li class="toctree-l2"><a class="reference internal" href="calibration-counts.html">Calibrate to traffic counts</a></li>
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">The calibration file</a></li>
 </ul>
 </li>
@@ -506,7 +507,11 @@ makes VS Code check it as you type.</p>
 <td><p>as in the two rows above</p></td>
 <td><p>worked out from the <a class="reference internal" href="calibration-targets.html#targets-from-a-survey"><span class="std std-ref">survey</span></a> named under <code class="docutils literal notranslate"><span class="pre">survey:</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">NAME:</span></code> (nothing more, or only <code class="docutils literal notranslate"><span class="pre">weight:</span></code>, <code class="docutils literal notranslate"><span class="pre">loss:</span></code>, <code class="docutils literal notranslate"><span class="pre">objective:</span></code>)</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">NAME:</span> <span class="pre">{counts:</span> <span class="pre">X.csv,</span> <span class="pre">tolerance:</span> <span class="pre">10%}</span></code></p></td>
+<td><p>the vehicles that the road assignment puts there</p></td>
+<td><p><a class="reference internal" href="calibration-counts.html"><span class="std std-doc">traffic counts</span></a> beside <code class="docutils literal notranslate"><span class="pre">calibration.yaml</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">NAME:</span></code> (nothing more, or only <code class="docutils literal notranslate"><span class="pre">weight:</span></code>, <code class="docutils literal notranslate"><span class="pre">loss:</span></code>, <code class="docutils literal notranslate"><span class="pre">objective:</span></code>)</p></td>
 <td><p>the summary <code class="docutils literal notranslate"><span class="pre">NAME</span></code> of <code class="docutils literal notranslate"><span class="pre">summaries.yaml</span></code></p></td>
 <td><p>the one <code class="docutils literal notranslate"><span class="pre">summaries.yaml</span></code> gives it under <a class="reference internal" href="models/summaries.html#targets"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">targets:</span></code></span></a></p></td>
 </tr>
@@ -529,25 +534,28 @@ makes VS Code check it as you type.</p>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">file:</span></code></p></td>
 <td><p>the target CSV: the summary's group columns, then <code class="docutils literal notranslate"><span class="pre">target</span></code>, and optionally <code class="docutils literal notranslate"><span class="pre">tolerance</span></code>, <a class="reference internal" href="calibration-targets.html#how-sure-is-a-target"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">n</span></code>, <code class="docutils literal notranslate"><span class="pre">count</span></code>, <code class="docutils literal notranslate"><span class="pre">use</span></code></span></a> and <code class="docutils literal notranslate"><span class="pre">note</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tolerance:</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">counts:</span></code>, <code class="docutils literal notranslate"><span class="pre">by:</span></code></p></td>
+<td><p>a CSV of <a class="reference internal" href="calibration-counts.html#write-it"><span class="std std-ref">traffic counts</span></a>, and the columns whose rows are added up</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">tolerance:</span></code></p></td>
 <td><p>how far the model may be from the target: a number in the value's unit, or a share of the target (<code class="docutils literal notranslate"><span class="pre">5%</span></code>)</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">widen:</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">widen:</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">true</span></code> unless given: a row with <code class="docutils literal notranslate"><span class="pre">n</span></code> is held no tighter than twice its sampling error. <code class="docutils literal notranslate"><span class="pre">false</span></code>: always to <code class="docutils literal notranslate"><span class="pre">tolerance:</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">warn:</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">warn:</span></code></p></td>
 <td><p>the sampling errors to warn of and to warn of strongly, <code class="docutils literal notranslate"><span class="pre">[25%,</span> <span class="pre">50%]</span></code> unless given</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">loss:</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">loss:</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">squared</span></code> unless given: a row far from its target pulls much harder than a near one. <code class="docutils literal notranslate"><span class="pre">absolute</span></code> lets a row that cannot be met stay far without dragging the others off their targets</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">objective:</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">objective:</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">true</span></code> unless given. <code class="docutils literal notranslate"><span class="pre">false</span></code>: <a class="reference internal" href="calibration-targets.html#a-target-that-is-reported-and-not-calibrated"><span class="std std-ref">only reported</span></a> against its target, before and after</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">weight:</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">weight:</span></code></p></td>
 <td><p>how much its rows count <a class="reference internal" href="calibration-targets.html#several-targets-several-models"><span class="std std-ref">beside the other targets' rows</span></a>, 1 unless given</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">value:</span></code>, <code class="docutils literal notranslate"><span class="pre">source:</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">value:</span></code>, <code class="docutils literal notranslate"><span class="pre">source:</span></code></p></td>
 <td><p>as for a target of <a class="reference internal" href="models/summaries.html#targets"><span class="std std-ref">summaries.yaml</span></a></p></td>
 </tr>
 </tbody>
@@ -559,7 +567,7 @@ model can choose, with the nearest names (<code class="docutils literal notransl
 printed, and kept in <code class="docutils literal notranslate"><span class="pre">targets.csv</span></code> with <code class="docutils literal notranslate"><span class="pre">objective</span></code> false.</p>
 <p><strong>Write the targets for the whole population.</strong> With <code class="docutils literal notranslate"><span class="pre">--sample</span> <span class="pre">50%</span></code>, a count or a sum is held to half its target, with half the
 tolerance, and the run says so. Shares and means are not scaled. A count that a Python summary gives is not scaled either: write
-that target for the sample.</p>
+that target for the sample. <a class="reference internal" href="calibration-counts.html"><span class="std std-doc">Traffic counts</span></a> are not scaled, as the assignment has everybody's trips.</p>
 </section>
 <section id="parameters">
 <h2>Parameters<a class="headerlink" href="#parameters" title="Link to this heading">¶</a></h2>
@@ -950,6 +958,7 @@ reported, with <code class="docutils literal notranslate"><span class="pre">obje
 <ul class="simple">
 <li><p>trips by the mode of their tour, and any other summary of a table that is not the choosers' (the tours and stops that a frequency model makes are the exception, see the table below)</p></li>
 <li><p>Python summaries, and <code class="docutils literal notranslate"><span class="pre">min</span></code> and <code class="docutils literal notranslate"><span class="pre">max</span></code></p></li>
+<li><p><a class="reference internal" href="calibration-counts.html"><span class="std std-doc">traffic counts</span></a></p></li>
 <li><p>a target of a model that only <a class="reference internal" href="models/steps.html#steps-that-use-other-models"><span class="std std-ref">the code of another step</span></a> runs. Its coefficients move like those of any other</p></li>
 <li><p>a target of nothing but models a call cannot stand in for: destination models over every zone without <code class="docutils literal notranslate"><span class="pre">sample:</span></code>, models of an
 extension kind that is not a plain model step, and models that choose in rounds but keep none of their alternatives' columns.
@@ -957,8 +966,10 @@ Beside other models, these count as the run drew them</p></li>
 </ul>
 <p><strong>What cannot be calibrated.</strong></p>
 <ul class="simple">
-<li><p><strong>Models inside a loop</strong>, either way. Use <a class="reference internal" href="calibration-targets.html#a-project-with-a-demand-and-supply-loop"><span class="std std-ref">a flow without the loop</span></a>.</p></li>
-<li><p><strong>Road times, traffic counts, vehicle distance and matrices.</strong> Road times are held as they are.</p></li>
+<li><p><strong>Models inside a loop</strong>, from their probabilities. A target <a class="reference internal" href="calibration-targets.html#any-number-a-run-gives"><span class="std std-ref">counted from each rerun</span></a> runs the loop in
+each pass. For others use <a class="reference internal" href="calibration-targets.html#a-project-with-a-demand-and-supply-loop"><span class="std std-ref">a flow without the loop</span></a>.</p></li>
+<li><p><strong>Road times, vehicle distance and matrices.</strong> Road times are held as they are, unless a target of
+<a class="reference internal" href="calibration-counts.html"><span class="std std-doc">traffic counts</span></a> runs the roads in each pass.</p></li>
 <li><p><strong><a class="reference internal" href="models/inputs.html"><span class="std std-doc">Constants</span></a> (<code class="docutils literal notranslate"><span class="pre">c.name</span></code>)</strong>, entity choices, and rows that extension kinds read from their own files. Make a number a
 coefficient to calibrate it.</p></li>
 </ul>
@@ -1055,14 +1066,14 @@ One pass is held at a time, so more passes take no more memory.</p></li>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="calibration-targets.html">
+          <a class="prev-page" href="calibration-counts.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">Targets, and how far to trust them</div>
+                <div class="title">Calibrate to traffic counts</div>
                 
               </div>
             </a>
