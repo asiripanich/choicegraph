@@ -57,7 +57,7 @@ it, so it is a test of what people do, and not of who they are.)
 
 ![Share of tours by mode, and tours for each 100 people by what they are for, in the survey of 2025 and 2026 and in the run](_static/brisbane/first-run.svg)
 
-![Share of trips that leave in each hour, in the survey and in the run](_static/brisbane/through-the-day.svg)
+![Share of trips that leave in each half hour, in the survey and in the run](_static/brisbane/through-the-day.svg)
 
 The model has the number of tours right to within 3%, and most modes to within a point. It is not right yet in these, which is what a calibration
 is for:

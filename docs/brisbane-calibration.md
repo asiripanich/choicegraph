@@ -19,7 +19,7 @@ line is how far the *survey's own* other households are from the ones kept aside
 no model can be expected to get far left of it. (Some of the households of the run were copied from
 the ones kept aside, so this tests what people do, and not who they are.)
 
-![Share of trips by hour of departure, in the survey kept aside and in the run before and after the calibration](_static/brisbane/calibrated-hours.svg)
+![Share of trips by the half hour in which they leave, in the survey kept aside and in the run before and after the calibration](_static/brisbane/calibrated-hours.svg)
 
 ### On tickets, which are no survey at all
 

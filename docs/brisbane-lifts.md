@@ -53,7 +53,7 @@ someone else. Each row below is [a scenario](scenarios.md) of one or two lines. 
 | **High schools start and end 30 minutes later** | `high_schools_later: 30` | 73 of 100 pupils of 12 to 17 leave home from 8 on, where it was 53. So 9% fewer cars set out from 7 to 8, and 7% more from 8 to 9, which is the busiest hour already |
 | **Buses, trains and ferries a fifth faster** | [`faster_transit`](brisbane-reproduce.md) | A fifth more children go to school by transit, and a fifth more people to work. But few parents are freed by it: nobody of the home drives 28 of 100 children, where it was 27. The kilometres driven fall by 1.6% |
 
-![Cars that set out in each hour of a school day, today and with each of two policies: pupils near their school walk or cycle, and high schools that start 30 minutes later](_static/brisbane/school-policies.svg)
+![Cars that set out in each half hour of a school day, today and with each of two policies: pupils near their school walk or cycle, and high schools that start 30 minutes later](_static/brisbane/school-policies.svg)
 
 **In the home in Wilston, the whole day changes when the children walk.** The school is 1.4 km away. Now Ben has the car. Ann takes the bus, and with nobody
 to drop or to fetch she works a longer day.
