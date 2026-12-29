@@ -177,13 +177,13 @@ export function AddRow({ add, names, page, post, shown }) {
   const [form, setForm] = useState(null);  // {name, value, note}, or null while it is closed
   const box = useRef(null), open = form !== null;
   useLayoutEffect(() => { if (open) { box.current.scrollIntoView({ block: "nearest" }); box.current.querySelector("input").focus(); } }, [open]);
-  useDraft(form && (form.name || form.value).trim() ? form.name + form.value : null, add.what);
+  const sent = useDraft(form && (form.name || form.value).trim() ? form.name + form.value : null, add.what);
   const name = form ? form.name.trim() : "";
   const bad = !name ? "" : !/^[A-Za-z_]\w*$/.test(name) ? "A name has letters, digits and _ only." : names.includes(name) ? `There is a ${add.what} ${name} already.` : "";
   const ready = form && name && form.value.trim() && !bad;
   const save = async () => {
     if (!ready) return;
-    const out = await post({ op: "set_key", file: add.file, path: [...add.path, name], value: form.value, was: null, page, ...(form.note.trim() ? { note: form.note } : {}) });
+    const out = await sent(post({ op: "set_key", file: add.file, path: [...add.path, name], value: form.value, was: null, page, ...(form.note.trim() ? { note: form.note } : {}) }));
     if (out) { setForm(null); shown(out.page); }
   };
   if (!form) return html`<div class="sadd"><button class="btn" onClick=${() => setForm({ name: "", value: "", note: "" })}>Add ${add.what === "option" ? "an" : "a"} ${add.what}</button></div>`;
