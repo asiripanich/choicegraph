@@ -222,7 +222,7 @@ def format_runs(rows: list[dict]) -> str:
                 (m.get("started") or "")[:16].replace("T", " ") or "-",
                 "-" if m.get("seconds") is None else f"{m['seconds']:g}",
                 "-" if m.get("peak_gb") is None else f"{m['peak_gb']:g}",
-                str(opts.get(SAMPLE_OPTION, "all")),
+                str(opts.get(SAMPLE_OPTION, "all")) if "options" in m else "-",
                 str(m.get("scenario") or "-"),
                 str(m.get("seed", "-")),
                 size(r["bytes"]),

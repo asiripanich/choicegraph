@@ -8,7 +8,7 @@ your computer to the Claude desktop app, Claude Code, an editor or any other pro
 :file: _generated/showcase/video-ask-from-an-ai-chat.html
 ```
 
-![You ask in a chat what happens if transit costs half as much. The command choicegraph mcp checks each change, runs the model and answers with totals and a chart. In your project it only adds files to scenarios/ and runs/. All of it is on your computer, and only the text of the answers goes to the AI](_static/chat-flow.svg)
+![You ask in a chat what happens if transit costs half as much. The command choicegraph mcp checks each change, runs the model and answers with totals and a chart. In your project it adds files to scenarios/ and runs/. All of it is on your computer, and only the text of the answers goes to the AI](_static/chat-flow.svg)
 
 ## What you get
 
@@ -81,6 +81,7 @@ $ choicegraph mcp models/bay-area --name bay-area
 | What can I change in this model? | lists the constants, the skims and the models with their coefficients |
 | What if driving cost 50% more a mile? | writes a scenario with one [constant](models/inputs.md#constants) changed, runs it and compares |
 | What if buses were 10% faster? | the same with the [skims](scenarios.md) of bus times, for every pair of zones at once |
+| What if transit were free from age 65? | names [the group](one-group.md), and writes a scenario with a number for these people alone |
 | What if time and cost weighed 20% more when people choose how to travel? | the same with a coefficient, **in the scenario only** |
 | How does that differ by income? | reads another table of the same run |
 | How far is it? Stop it. | follows a long run, or stops one that the chat started |
@@ -115,7 +116,7 @@ it how, with a dot and a range for each change, so it means the same everywhere.
 ## What it can't do
 
 - **It never changes your project.** Every change, a coefficient's too, goes into a new file of `scenarios/`. To make one the project's own,
-  use the [browser app](ui.md) or edit the file.
+  use the [browser app](ui.md) or edit the file. It can add a group of people to `segments.yaml`, which changes no result by itself.
 - **It never overwrites or deletes** a scenario or a finished run, and it stops only the runs that it started.
 - **It can't open the app on another computer.** The app opens where the project is.
 - **It can't change what belongs to one zone, road or person**, such as a parking price, or a model's formulas.

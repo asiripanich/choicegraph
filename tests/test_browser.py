@@ -295,6 +295,27 @@ def test_the_graph_of_a_starter_lights_what_is_linked(starter, page):
     assert ("g-in" in lit("auto ownership"), "g-off" in lit("tour mode choice")) == (True, True)
 
 
+def test_a_scrollbar_that_comes_with_the_columns_of_the_graph_is_no_error(starter, page):
+    """In a narrower graph the steps stand in fewer columns, which may be too high for it: the scrollbar then changes its width
+    once more. The browser gives an error for a size that changes while it tells of one."""
+    go(page, starter, "run")
+    page.get_by_role("button", name=re.compile("^tour mode choice,")).wait_for()
+    seen = page.evaluate("""async () => {
+      const seen = [], graph = document.querySelector(".g-draw"), bar = document.createElement("style");
+      const frames = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done))));
+      const sized = async (width, height) => { Object.assign(graph.style, { width: `${width}px`, height: `${height}px` }); await frames(); };
+      addEventListener("error", (e) => seen.push(e.message));
+      bar.textContent = ".g-draw::-webkit-scrollbar { width: 15px; }";  // one that takes room, also where they lie over the page
+      document.head.append(bar);
+      Object.assign(graph.style, { flex: "none", alignSelf: "flex-start" });
+      await sized(955, 100);
+      const high = graph.scrollHeight;  // of three columns
+      for (const less of [10, 30, 50]) for (const width of [1395, 955, 1395]) await sized(width, high - less);
+      return seen;
+    }""")
+    assert seen == []
+
+
 def test_a_number_that_is_typed_is_in_the_file_until_it_is_undone(app, page, city):
     csv = city / CSV
     was = csv.read_bytes()

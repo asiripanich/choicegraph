@@ -56,6 +56,9 @@ class Chat:
         said = change.write(self.workspace, name, description, changes)
         return "\n".join([f"Wrote the scenario {name}. It changes, and nothing else:", *said, "It has not run yet."])
 
+    def name_group(self, name: str, description: str, persons: str = "", households: str = "") -> str:
+        return change.name_group(self.dashboard, name, description, persons, households)
+
     def run_scenario(self, scenario: str = "", sample: str = "") -> str:
         """Run a scenario, or the project as it is, with the households and the seed of the run that it is read against."""
         ws, runner = self.workspace, self.workspace.runner

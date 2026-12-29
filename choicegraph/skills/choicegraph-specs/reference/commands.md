@@ -247,8 +247,9 @@ options:
   --benefits           who gains and who loses, in money and minutes a day: for everyone and for
                        each group of --by. The runs need method: eet, and the project a model that
                        says what a dollar is worth (benefits: in its spec)
-  --by TABLE.COLUMN    with --benefits, what the groups are of, such as persons.age (default: the
-                       income of the households)
+  --by TABLE.COLUMN    with --benefits, what the groups are of, such as persons.age, or groups for
+                       those that the scenario changes something for alone (default: these where
+                       it has some, else the income of the households)
   --parts              of one scenario that changes several things: how much of its change each of
                        them did. This runs the scenario with some of its changes and without the
                        others, as often as it takes to tell them apart (4 runs of 2 changes, 8 of
