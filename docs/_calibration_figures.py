@@ -8,7 +8,8 @@ import csv
 import re
 from pathlib import Path
 
-from _svg import WIDE, bar, figure, rule, svg, text  # beside this file
+from _look import over  # both beside this file
+from _svg import WIDE, bar, figure, rule, svg, text
 
 LEVELS = (0.25, 0.5)  # the errors calibrate warns of, and warns of strongly
 MODES = {
@@ -67,9 +68,9 @@ def _sure(rows: list[dict[str, str]]) -> str:
                 error = float(r["error"])
                 kind = "f-rest" if error < LEVELS[0] else "f-soft" if error <= LEVELS[1] else "f1"
                 body.append(bar(left, x(error), y + 2, f"cg-{kind}", 13))
-                body.append(text(x(error) + 7, y + 13, f"{100 * error:.0f}%", "cg-value cg-halo"))
+                body.append(over(text(x(error) + 7, y + 13, f"{100 * error:.0f}%", "cg-value")))
             else:
-                body.append(text(left, y + 13, "nobody seen: not known", "cg-value cg-halo"))
+                body.append(over(text(left, y + 13, "nobody seen: not known", "cg-value")))
             y += line
         y += 0.2 * line
     few = sum(float(r["error"] or 0) >= LEVELS[0] for r in rows)

@@ -5,12 +5,12 @@ repository (`git clone`, then `uv sync`), because the example folders are not in
 
 | example | what it is | goes deeper |
 |---|---|---|
-| [`mtc/loop-region`](#mtcloop-region) | the MTC models with a road assignment loop on the whole Bay Area, 50,000 households | [Run the MTC loop example](mtc-loop.md) |
-| [`mtc/loop`](#mtcloop) | the same loop, small: 25 zones of San Francisco, 5,000 households | [The small version](mtc-loop.md#the-small-version) |
-| [`activitysim`](#activitysim) | ActivitySim's own examples, from San Francisco to Washington, each from its source to a run | [ActivitySim's models](activitysim-models.md) |
-| [`mtc/shares`](#mtcshares) | car ownership on weighted segments of households, in a fractional run | [Micro and fractional runs](concepts/micro-fractional.md) |
+| [`mtc/loop`](#mtcloop) | the MTC models with a road assignment loop, small: 25 zones of San Francisco, 5,000 households | [The small version](mtc-loop.md#the-small-version) |
+| [`mtc/loop-region`](#mtcloop-region) | the same loop on the whole Bay Area, 50,000 households | [Run the MTC loop example](mtc-loop.md) |
 | [`mtc/estimate`](#mtcestimate) | the coefficients of the MTC models fitted to a survey, ActivitySim's own estimation example | [Estimation](estimation.md) |
+| [`mtc/shares`](#mtcshares) | car ownership on weighted segments of households, in a fractional run | [Micro and fractional runs](concepts/micro-fractional.md) |
 | [`brisbane`](#brisbane) | a new city from open data: survey, map and timetable to fitted and calibrated models and a run of the whole region | [Brisbane, step by step](brisbane.md) |
+| [`activitysim`](#activitysim) | ActivitySim's own examples, from San Francisco to Washington, each from its source to a run | [ActivitySim's models](activitysim-models.md) |
 | [`own_code`](#own_code) | the MTC models plus a Python step, a summary and an extension kind of the project's own | [Write your own step](models/write-your-own-step.md), [Writing an extension](develop/extensions.md) |
 
 To start a project of your own, not run an example, use a starter:
@@ -65,42 +65,6 @@ $ uv run choicegraph run WORK/project --out WORK/run
 transit in every pass, shadow prices, the traffic that households don't make, and
 [the whole region](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/loop-region#the-whole-region).
 
-## activitysim
-
-**What it shows.** The models of MTC, ARC, MWCOG, PSRC, SEMCOG and SANDAG, each on the small sample of its region that ActivitySim ships.
-[ActivitySim's models](activitysim-models.md) shows them side by side.
-
-**What to look at.** `WORK/NAME`, the project that `build.py` makes: its `import_report.md`, and the specs in `packages/activitysim/models/`. The same
-files, without the data, are in the repository as `examples/activitysim/NAME/model/` ([read them on GitHub](activitysim-models.md#read-a-model-without-building-it)).
-
-**How to run it.** `NAME` is `mtc`, `mtc-extended`, `arc`, `mwcog`, `psrc`, `semcog` or `sandag`:
-
-```console
-$ uv run python examples/activitysim/build.py arc WORK
-$ uv run choicegraph run WORK/arc --sample 2000
-```
-
-**Expected output.** 4 to 35 seconds on 4 cores and under 1 GB, once the kernels are compiled. ARC's 2,000 households make 17,729 trips.
-
-## mtc/shares
-
-**What it shows.** A [fractional run](concepts/micro-fractional.md): each row is a segment of households that are alike, and
-gets the probability of every number of cars. The models are accessibility and car ownership of the MTC starter, on the
-5,000 households of prototype_mtc, which become 1,477 segments.
-
-**What to look at.** `adapters.py`, which makes the segments, and `packages/report/`, which adds up the expected households
-by zone.
-
-**How to run it.** [Its README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/shares#readme) downloads the data (4 MB) to the
-project's `inputs/`, then:
-
-```console
-$ uv run choicegraph run examples/mtc/shares --mode fractional --name base
-```
-
-**Expected output.** A second or two once the skim store is built. `runs/base/outputs/report/summaries/cars.csv` has 3,206
-households with no car, 1,723 with one and 72 with two or more.
-
 ## mtc/estimate
 
 **What it shows.** [Estimation](estimation.md) from a survey's own files: 2,000 households of San Francisco with 5,778 tours and
@@ -128,6 +92,25 @@ trip_mode_choice: 67 of 264 coefficients fitted to 14,194 choosers
 `WORK/project/runs/modes/estimation/report.md` has each coefficient and the share of each mode before and after.
 [Its README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/estimate#readme) puts the results beside ActivitySim's.
 
+## mtc/shares
+
+**What it shows.** A [fractional run](concepts/micro-fractional.md): each row is a segment of households that are alike, and
+gets the probability of every number of cars. The models are accessibility and car ownership of the MTC starter, on the
+5,000 households of prototype_mtc, which become 1,477 segments.
+
+**What to look at.** `adapters.py`, which makes the segments, and `packages/report/`, which adds up the expected households
+by zone.
+
+**How to run it.** [Its README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/shares#readme) downloads the data (4 MB) to the
+project's `inputs/`, then:
+
+```console
+$ uv run choicegraph run examples/mtc/shares --mode fractional --name base
+```
+
+**Expected output.** A second or two once the skim store is built. `runs/base/outputs/report/summaries/cars.csv` has 3,206
+households with no car, 1,723 with one and 72 with two or more.
+
 ## brisbane
 
 **What it shows.** How a city that has no model gets one, from files that anyone can download: a household travel survey, the
@@ -151,6 +134,23 @@ $ uv run --extra aequilibrae choicegraph run examples/brisbane/calibrated --samp
 **Expected output.** The build downloads 430 MB and takes about 10 minutes on 4 cores, the estimation a minute and a half and the run a
 minute. [Brisbane, step by step](brisbane.md) explains each part, and [this page](brisbane-calibration.md) sets the region beside
 households, tickets and a census it has not seen.
+
+## activitysim
+
+**What it shows.** The models of MTC, ARC, MWCOG, PSRC, SEMCOG and SANDAG, each on the small sample of its region that ActivitySim ships.
+[ActivitySim's models](activitysim-models.md) shows them side by side.
+
+**What to look at.** `WORK/NAME`, the project that `build.py` makes: its `import_report.md`, and the specs in `packages/activitysim/models/`. The same
+files, without the data, are in the repository as `examples/activitysim/NAME/model/` ([read them on GitHub](activitysim-models.md#read-a-model-without-building-it)).
+
+**How to run it.** `NAME` is `mtc`, `mtc-extended`, `arc`, `mwcog`, `psrc`, `semcog` or `sandag`:
+
+```console
+$ uv run python examples/activitysim/build.py arc WORK
+$ uv run choicegraph run WORK/arc --sample 2000
+```
+
+**Expected output.** 4 to 35 seconds on 4 cores and under 1 GB, once the kernels are compiled. ARC's 2,000 households make 17,729 trips.
 
 ## own_code
 

@@ -561,12 +561,12 @@
 <circle cx="145.3" cy="178.1" r="0.9" fill="var(--cg-low, #d4520e)" opacity="0.65"/>
 <circle cx="273.8" cy="212.8" r="0.9" fill="var(--cg-low, #d4520e)" opacity="0.65"/>
 <circle cx="31.0" cy="141.4" r="0.9" fill="var(--cg-low, #d4520e)" opacity="0.65"/>
-<text x="60.2" y="216.4" text-anchor="middle" fill="var(--cg-ink, #17141f)" stroke="var(--cg-paper, #ffffff)" stroke-width="3" paint-order="stroke">San Francisco</text>
-<text x="176.4" y="166.6" text-anchor="middle" fill="var(--cg-ink, #17141f)" stroke="var(--cg-paper, #ffffff)" stroke-width="3" paint-order="stroke">Oakland</text>
-<text x="332.1" y="440.9" text-anchor="middle" fill="var(--cg-ink, #17141f)" stroke="var(--cg-paper, #ffffff)" stroke-width="3" paint-order="stroke">San Jose</text>
-<text x="122.9" y="106.2" text-anchor="middle" fill="var(--cg-ink, #17141f)" stroke="var(--cg-paper, #ffffff)" stroke-width="3" paint-order="stroke">Richmond</text>
-<text x="255.4" y="241.0" text-anchor="middle" fill="var(--cg-ink, #17141f)" stroke="var(--cg-paper, #ffffff)" stroke-width="3" paint-order="stroke">Hayward</text>
-<text x="153.1" y="375.8" text-anchor="middle" fill="var(--cg-ink, #17141f)" stroke="var(--cg-paper, #ffffff)" stroke-width="3" paint-order="stroke">Palo Alto</text>
+<text aria-hidden="true" style="fill: var(--cg-paper, #ffffff); stroke: var(--cg-paper, #ffffff); stroke-width: 3px; stroke-linejoin: round" x="60.2" y="216.4" text-anchor="middle" fill="var(--cg-ink, #17141f)">San Francisco</text><text x="60.2" y="216.4" text-anchor="middle" fill="var(--cg-ink, #17141f)">San Francisco</text>
+<text aria-hidden="true" style="fill: var(--cg-paper, #ffffff); stroke: var(--cg-paper, #ffffff); stroke-width: 3px; stroke-linejoin: round" x="176.4" y="166.6" text-anchor="middle" fill="var(--cg-ink, #17141f)">Oakland</text><text x="176.4" y="166.6" text-anchor="middle" fill="var(--cg-ink, #17141f)">Oakland</text>
+<text aria-hidden="true" style="fill: var(--cg-paper, #ffffff); stroke: var(--cg-paper, #ffffff); stroke-width: 3px; stroke-linejoin: round" x="332.1" y="440.9" text-anchor="middle" fill="var(--cg-ink, #17141f)">San Jose</text><text x="332.1" y="440.9" text-anchor="middle" fill="var(--cg-ink, #17141f)">San Jose</text>
+<text aria-hidden="true" style="fill: var(--cg-paper, #ffffff); stroke: var(--cg-paper, #ffffff); stroke-width: 3px; stroke-linejoin: round" x="122.9" y="106.2" text-anchor="middle" fill="var(--cg-ink, #17141f)">Richmond</text><text x="122.9" y="106.2" text-anchor="middle" fill="var(--cg-ink, #17141f)">Richmond</text>
+<text aria-hidden="true" style="fill: var(--cg-paper, #ffffff); stroke: var(--cg-paper, #ffffff); stroke-width: 3px; stroke-linejoin: round" x="255.4" y="241.0" text-anchor="middle" fill="var(--cg-ink, #17141f)">Hayward</text><text x="255.4" y="241.0" text-anchor="middle" fill="var(--cg-ink, #17141f)">Hayward</text>
+<text aria-hidden="true" style="fill: var(--cg-paper, #ffffff); stroke: var(--cg-paper, #ffffff); stroke-width: 3px; stroke-linejoin: round" x="153.1" y="375.8" text-anchor="middle" fill="var(--cg-ink, #17141f)">Palo Alto</text><text x="153.1" y="375.8" text-anchor="middle" fill="var(--cg-ink, #17141f)">Palo Alto</text>
 </g>
 <g transform="translate(360,0)">
 <text x="16.0" y="56.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">A quarter fewer</text>
@@ -1151,12 +1151,12 @@
 <circle cx="130.5" cy="141.3" r="0.9" fill="var(--cg-high, #6d28e8)" opacity="0.65"/>
 <circle cx="132.7" cy="87.9" r="0.9" fill="var(--cg-high, #6d28e8)" opacity="0.65"/>
 <circle cx="244.1" cy="106.4" r="0.9" fill="var(--cg-high, #6d28e8)" opacity="0.65"/>
-<text x="60.2" y="216.4" text-anchor="middle" fill="var(--cg-ink, #17141f)" stroke="var(--cg-paper, #ffffff)" stroke-width="3" paint-order="stroke">San Francisco</text>
-<text x="176.4" y="166.6" text-anchor="middle" fill="var(--cg-ink, #17141f)" stroke="var(--cg-paper, #ffffff)" stroke-width="3" paint-order="stroke">Oakland</text>
-<text x="332.1" y="440.9" text-anchor="middle" fill="var(--cg-ink, #17141f)" stroke="var(--cg-paper, #ffffff)" stroke-width="3" paint-order="stroke">San Jose</text>
-<text x="122.9" y="106.2" text-anchor="middle" fill="var(--cg-ink, #17141f)" stroke="var(--cg-paper, #ffffff)" stroke-width="3" paint-order="stroke">Richmond</text>
-<text x="255.4" y="241.0" text-anchor="middle" fill="var(--cg-ink, #17141f)" stroke="var(--cg-paper, #ffffff)" stroke-width="3" paint-order="stroke">Hayward</text>
-<text x="153.1" y="375.8" text-anchor="middle" fill="var(--cg-ink, #17141f)" stroke="var(--cg-paper, #ffffff)" stroke-width="3" paint-order="stroke">Palo Alto</text>
+<text aria-hidden="true" style="fill: var(--cg-paper, #ffffff); stroke: var(--cg-paper, #ffffff); stroke-width: 3px; stroke-linejoin: round" x="60.2" y="216.4" text-anchor="middle" fill="var(--cg-ink, #17141f)">San Francisco</text><text x="60.2" y="216.4" text-anchor="middle" fill="var(--cg-ink, #17141f)">San Francisco</text>
+<text aria-hidden="true" style="fill: var(--cg-paper, #ffffff); stroke: var(--cg-paper, #ffffff); stroke-width: 3px; stroke-linejoin: round" x="176.4" y="166.6" text-anchor="middle" fill="var(--cg-ink, #17141f)">Oakland</text><text x="176.4" y="166.6" text-anchor="middle" fill="var(--cg-ink, #17141f)">Oakland</text>
+<text aria-hidden="true" style="fill: var(--cg-paper, #ffffff); stroke: var(--cg-paper, #ffffff); stroke-width: 3px; stroke-linejoin: round" x="332.1" y="440.9" text-anchor="middle" fill="var(--cg-ink, #17141f)">San Jose</text><text x="332.1" y="440.9" text-anchor="middle" fill="var(--cg-ink, #17141f)">San Jose</text>
+<text aria-hidden="true" style="fill: var(--cg-paper, #ffffff); stroke: var(--cg-paper, #ffffff); stroke-width: 3px; stroke-linejoin: round" x="122.9" y="106.2" text-anchor="middle" fill="var(--cg-ink, #17141f)">Richmond</text><text x="122.9" y="106.2" text-anchor="middle" fill="var(--cg-ink, #17141f)">Richmond</text>
+<text aria-hidden="true" style="fill: var(--cg-paper, #ffffff); stroke: var(--cg-paper, #ffffff); stroke-width: 3px; stroke-linejoin: round" x="255.4" y="241.0" text-anchor="middle" fill="var(--cg-ink, #17141f)">Hayward</text><text x="255.4" y="241.0" text-anchor="middle" fill="var(--cg-ink, #17141f)">Hayward</text>
+<text aria-hidden="true" style="fill: var(--cg-paper, #ffffff); stroke: var(--cg-paper, #ffffff); stroke-width: 3px; stroke-linejoin: round" x="153.1" y="375.8" text-anchor="middle" fill="var(--cg-ink, #17141f)">Palo Alto</text><text x="153.1" y="375.8" text-anchor="middle" fill="var(--cg-ink, #17141f)">Palo Alto</text>
 </g>
 <circle cx="22" cy="477.1891891891892" r="6.0" fill="var(--cg-high, #6d28e8)" opacity="0.65"/>
 <text x="36.0" y="481.2" text-anchor="start" fill="var(--cg-mid, #5e596b)">1,000 more people work there</text>
