@@ -13,13 +13,15 @@ const PATHS = {
   arrow: "M2.5 8h11M9.5 4l4 4-4 4",
   car: "M2.5 11.5V8.3L4.3 4.5h7.4l1.8 3.8v3.2h-11ZM2.5 8.3h11M5 11.5V13M11 11.5V13",
   pin: "M8 14.5S3.2 10 3.2 6.4a4.8 4.8 0 0 1 9.6 0C12.8 10 8 14.5 8 14.5ZM8 8a1.7 1.7 0 1 0 0-3.4A1.7 1.7 0 0 0 8 8Z",
+  pins: "M4.7 14.4S.9 10.9.9 8a3.8 3.8 0 0 1 7.6 0c0 2.9-3.8 6.4-3.8 6.4ZM15.9 8.6S13 5.9 13 3.7a2.9 2.9 0 0 1 5.8 0c0 2.2-2.9 4.9-2.9 4.9ZM8 14.7h1.1M11.6 14.5l1.1-.3M15 12.9c.4-.4.7-.9.8-1.5",
   clock: "M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12ZM8 4.8V8l2.3 1.5",
   lock: "M4 7.5h8V13H4V7.5ZM5.5 7.5V5.3a2.5 2.5 0 0 1 5 0v2.2",
   spark: "M8 2.2 9.5 6.5 13.8 8 9.5 9.5 8 13.8 6.5 9.5 2.2 8l4.3-1.5L8 2.2Z",
   table: "M2.5 3.5h11v9h-11v-9ZM2.5 7h11M6.5 7v5.5",
 };
+const WIDE = "pins";  // from one zone to another: two pins and the way between them need more room
 export const Icon = ({ is }) => is === "beta" ? html`<span class="beta" aria-hidden="true">β</span>` :
-  html`<svg class="pic" viewBox="0 0 16 16" aria-hidden="true"><path d=${PATHS[is] || PATHS.table} /></svg>`;
+  html`<svg class=${is === WIDE ? "pic wide" : "pic"} viewBox=${is === WIDE ? "0 1.15 20 13.7" : "0 0 16 16"} aria-hidden="true"><path d=${PATHS[is] || PATHS.table} /></svg>`;
 export const Pill = ({ look, children, more = "", ...rest }) => html`<span class=${`pill w-${look.tint} ${more}`} ...${rest}><${Icon} is=${look.icon} />${children && html`<span>${children}</span>`}</span>`;
 
 export const GLYPH = { "*": "×", "==": "=", "!=": "≠", ">=": "≥", "<=": "≤", "-": "−" };

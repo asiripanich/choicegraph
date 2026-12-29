@@ -144,7 +144,7 @@ data:
 ```
 
 `pills:` has the word or two that a name shows in inside a formula, and `whose:` what one row of a table is called there, a short form that may be typed for it, and
-its picture (`house`, `person`, `route`, `arrow`, `car`, `pin`, `clock` or `table`):
+its picture (`house`, `person`, `route`, `arrow`, `car`, `pin`, `pins`, `clock` or `table`):
 
 ```yaml
 pills:
