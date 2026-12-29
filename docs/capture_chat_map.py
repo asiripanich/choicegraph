@@ -21,6 +21,7 @@ from choicegraph.chat.page import page as whole_page
 
 HALF = "half_fares"
 SAYS = "Transit costs half of what it does today; nothing else changes"
+BAY = (0.46, 0.45)  # where the map goes nearer, as shares of its width and height
 
 
 def main(project: Path, out: Path, chromium: str | None = None) -> None:
@@ -33,13 +34,19 @@ def main(project: Path, out: Path, chromium: str | None = None) -> None:
     print(told.text)
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=chromium)
-        page = browser.new_page(viewport={"width": 750, "height": 900}, device_scale_factor=2)
+        page = browser.new_page(viewport={"width": 1000, "height": 900}, device_scale_factor=1.5)
         page.set_content(FRAME)
         page.evaluate(PROGRAM, [whole_page("map.html", ("zone-map.css",)), told.map])
         chart = page.frame_locator("iframe")
         chart.get_by_role("button", name="Base map").click()
         chart.get_by_role("radio", name="OpenStreetMap").check()
         page.keyboard.press("Escape")
+        chart.locator(":focus").evaluate("e => e.blur()")
+        ground = chart.locator("canvas").first.bounding_box()
+        assert ground is not None
+        page.mouse.move(ground["x"] + BAY[0] * ground["width"], ground["y"] + BAY[1] * ground["height"])
+        page.mouse.wheel(0, -600)
+        page.mouse.move(0, 0)
         page.wait_for_load_state("networkidle")
         page.wait_for_timeout(2000)  # the map is painted
         page.locator("iframe").screenshot(path=out / "_static/chat-map.png")
