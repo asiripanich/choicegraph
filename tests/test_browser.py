@@ -4672,6 +4672,28 @@ def tab_to(page, wanted, back: bool = False) -> None:
     raise AssertionError(f"the Tab key does not get to {wanted}")
 
 
+def test_a_time_set_as_a_panel_opens_is_the_time_that_the_panel_says(days, page):
+    """What a panel says of the time of day follows the clock once the panel listens, a frame after it is drawn. A time
+    set in between was not heard: the clock said 4:00, and the panel where the person is at 8:44."""
+    person = told(days, "household", id=WORKERS)["people"][0]
+    go(page, days, address("base", WORKERS))
+    panel(page, "The household").wait_for()
+    page.evaluate(
+        """(name) => new Promise((done) => {
+            new MutationObserver((_, watch) => {  // called as soon as the panel is drawn, before a frame goes by
+                if (!document.querySelector(".hh-one")) return;
+                watch.disconnect();
+                const key = new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true });
+                done(document.querySelector("[role=slider]").dispatchEvent(key));
+            }).observe(document.body, { childList: true, subtree: true });
+            const people = document.querySelector('[aria-label="Whose day"]');
+            [...people.querySelectorAll("button")].find((b) => b.textContent.includes(name)).click();
+        })""",
+        person["name"],
+    )
+    sees(page, "4:00 At home", ".hh-one")
+
+
 def test_the_keyboard_alone_moves_the_clock_and_gets_to_a_choice(days, page):
     its, choice = told(days, "household", id=WORKERS), workplace(days)
     person = its["people"][choice["who"][0] - 1]
