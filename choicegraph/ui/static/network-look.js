@@ -25,8 +25,10 @@ export function topOf(values) {
 export function kindsOf(types, type, load, long) {
   const far = new Map(Object.keys(types).map((t) => [t, 0]));
   type.forEach((t, i) => far.set(t, far.get(t) + load[i] * long[i]));
-  return [...far].sort((a, b) => b[1] - a[1]).map(([t], k) => [t, types[t], KINDS[k] || OTHER]);
+  return coloured([...far].sort((a, b) => b[1] - a[1]).map(([t]) => [t, types[t]]));
 }
+// types that are in their order already: [[type, name]]
+export const coloured = (types) => types.map(([t, name], k) => [t, name, KINDS[k] || OTHER]);
 
 // The look of each road or piece (`look` of network-map.js) and how much the widest carries. now, was: what each carries, was: null where
 // nothing is compared; full: percent; kinds, type: of transit

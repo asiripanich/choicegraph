@@ -398,6 +398,17 @@ def test_a_line_that_is_asked_for_has_no_gap_where_few_ride(mapped, monkeypatch)
     assert set(found["pick"]["pieces"]) <= set(carried) and 0 in carried.values()
 
 
+def test_a_type_of_line_keeps_its_colour_all_day():
+    """The colours go by the whole day in the base: how far each type carries how many."""
+    its = {"from": [0, 1], "to": [1, 2], "type": ["bus", "rail"], "types": {"bus": "Bus", "rail": "Rail"}}
+    its["runs"] = {
+        "base": {"load": [[90, 10], [10, 40]]},
+        "other": {"load": [[900, 0], [0, 0]]},
+    }  # rail goes four times as far
+    view = {"nodes": {"x": [0, 1, 5], "y": [0, 0, 0]}, "periods": [{"name": "AM"}, {"name": "PM"}]}
+    assert network._types(view, its, "base") == ["rail", "bus"]
+
+
 def test_a_page_of_the_chat_holds_the_parts_of_the_app_that_it_needs():
     text = page("map.html", ("zone-map.css",))
     assert ".zm-zoom" in text and "function ZoneMap" in text and "THE PARTS" not in text and "THE SHEETS" not in text

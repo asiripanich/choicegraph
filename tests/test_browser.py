@@ -4950,6 +4950,7 @@ def test_the_chart_in_a_chat_is_drawn_from_what_the_app_hands_it(page):
     )
     inside = page.frame_locator("iframe")
     inside.locator("html[data-theme=dark] h1:text-is('dearer beside base')").wait_for()
+    assert inside.locator("body").evaluate("(e) => getComputedStyle(e).backgroundColor") == "rgb(31, 32, 38)"
     assert inside.locator("tbody tr:not(.axis) td:first-child").all_inner_texts() == ["Bike", "<b>Bus</b>"]
     assert inside.locator("td.track circle").count() == 2
     page.wait_for_function("document.querySelector('iframe').height > 150")
@@ -5011,3 +5012,15 @@ def test_the_map_in_a_chat_is_the_one_of_the_app(page, city, tmp_path):
     foot.get_by_text("(+100%) boardings").wait_for()
     button("Larger").click()
     button("Back to the chat").wait_for()
+    # its letters stand on a ground of its own, whatever the app has behind the page
+    look = """(root) => [root, root.querySelector("h1")].map((e, i) => getComputedStyle(e)[i ? "color" : "backgroundColor"])"""
+    dressed = """(context) => document.querySelector("iframe").contentWindow.postMessage({ jsonrpc: "2.0", method: "ui/notifications/host-context-changed", params: context }, "*")"""
+    assert inside.locator("html").evaluate(look) == ["rgb(255, 255, 255)", "rgb(23, 23, 28)"]
+    page.evaluate(dressed, {"theme": "dark"})
+    inside.locator("html[data-theme=dark]").wait_for()
+    assert inside.locator("html").evaluate(look) == ["rgb(31, 32, 38)", "rgb(236, 236, 241)"]
+    both = {
+        "--color-background-primary": "light-dark(rgb(250, 249, 245), rgb(38, 38, 36))"
+    }  # as an app may say its own
+    page.evaluate(dressed, {"styles": {"variables": both}})
+    once(page, lambda: inside.locator("html").evaluate(look), lambda now: now[0] == "rgb(38, 38, 36)")

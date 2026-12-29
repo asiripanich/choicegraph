@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>choicegraph</title>
 <style>
-:root { --ink: #17171c; --mut: #5d5f6b; --line: #e3e3e9; --thin: #ededf2; --zero: #8d8f9d; --run: #1c5fb5; --bg: transparent;
+:root { --ink: #17171c; --mut: #5d5f6b; --line: #e3e3e9; --thin: #ededf2; --zero: #8d8f9d; --run: #1c5fb5; --hollow: #fff;
   --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color-scheme: light; }
-:root[data-theme=dark] { --ink: #ececf1; --mut: #a5a7b4; --line: #3a3b44; --thin: #2b2c34; --zero: #7d7f8d; --run: #7db0ff; color-scheme: dark; }
+:root[data-theme=dark] { --ink: #ececf1; --mut: #a5a7b4; --line: #3a3b44; --thin: #2b2c34; --zero: #7d7f8d; --run: #7db0ff; --hollow: #1f2026; color-scheme: dark; }
 * { box-sizing: border-box; }
-body { margin: 0; padding: 14px 16px 12px; font: 14px/1.4 var(--sans); color: var(--ink); background: var(--bg); }
+body { margin: 0; padding: 14px 16px 12px; font: 14px/1.4 var(--sans); color: var(--ink); background: var(--hollow); }
 h1 { font-size: 15px; font-weight: 600; margin: 0; }
 h2 { font-size: 13px; font-weight: 600; margin: 16px 0 0; }
 p { margin: 2px 0 0; color: var(--mut); font-size: 12.5px; }
@@ -127,7 +127,7 @@ function dress(given) {
   const root = document.documentElement, vars = context.styles?.variables || {};
   root.dataset.theme = dark ? "dark" : "light";
   if (vars["--font-sans"]) root.style.setProperty("--sans", vars["--font-sans"]);
-  root.style.setProperty("--hollow", vars["--color-background-primary"] || (dark ? "#1f2026" : "#ffffff"));
+  if (vars["--color-background-primary"]) root.style.setProperty("--hollow", vars["--color-background-primary"]);
 }
 
 let told = 0;

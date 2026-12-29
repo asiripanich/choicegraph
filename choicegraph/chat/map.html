@@ -6,10 +6,10 @@
 <title>choicegraph map</title>
 <style>
 :root { --t-small: 12px; --t-body: 14px; --ink: #17171c; --mut: #5d5f6b; --line: #e3e3e9; --edge: #cfd0d9; --edge-strong: #8d8f9d; --soft: #f6f6f8; --acc: #6420d8;
-  --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; --out: #17171c; --out-mut: #5d5f6b; --out-line: #d9d9e0; --out-on: #17171c; --out-on-text: #fff; color-scheme: light; }
-:root[data-theme=dark] { --out: #ececf1; --out-mut: #a5a7b4; --out-line: #44454f; --out-on: #ececf1; --out-on-text: #17171c; }
+  --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; --out: #17171c; --out-mut: #5d5f6b; --out-line: #d9d9e0; --out-on: #17171c; --out-on-text: #fff; --ground: #fff; color-scheme: light; }
+:root[data-theme=dark] { --out: #ececf1; --out-mut: #a5a7b4; --out-line: #44454f; --out-on: #ececf1; --out-on-text: #17171c; --ground: #1f2026; color-scheme: dark; }
 * { box-sizing: border-box; }
-html, body { margin: 0; background: transparent; }
+html, body { margin: 0; background: var(--ground); }  /* its own, as what an app has behind the page need not suit its letters */
 body { font: 14px/1.4 var(--sans); color: var(--out); }
 button { font: inherit; color: inherit; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
@@ -24,7 +24,7 @@ p { margin: 0; color: var(--out-mut); font-size: 12.5px; }
 .asks button + button { border-left: 1px solid var(--out-line); }
 .asks button[aria-pressed=true] { background: var(--out-on); color: var(--out-on-text); }
 .act { flex: none; border: 1px solid var(--out-line); border-radius: 8px; color: var(--out); white-space: nowrap; }
-.box { position: relative; height: 420px; border: 1px solid var(--out-line); border-radius: 10px; overflow: hidden; color: var(--ink); }
+.box { position: relative; height: 420px; border: 1px solid var(--out-line); border-radius: 10px; overflow: hidden; color: var(--ink); color-scheme: light; }
 .full .box { flex: 1; height: auto; min-height: 0; }
 .wait .box { opacity: .55; }
 .foot { display: flex; gap: 10px; align-items: center; justify-content: space-between; min-height: 40px; }
@@ -58,7 +58,7 @@ p { margin: 0; color: var(--out-mut); font-size: 12.5px; }
 "use strict";
 // THE PARTS OF THE APP
 import { html, render, useEffect, useMemo, useState } from "./vendor/preact-htm.js";
-import { change, Key, kindsOf, looks, OTHER, percent } from "./network-look.js";
+import { change, coloured, Key, looks, OTHER, percent } from "./network-look.js";
 import { drawing, network } from "./network-map.js";
 import { signed, whole } from "./numbers.js";
 import { ZoneMap } from "./zone-map.js";
@@ -90,10 +90,10 @@ function unpack(text) {
 
 function read(d) {
   const from = unpack(d.from), more = unpack(d.to), now = unpack(d.now), was = d.was ? unpack(d.was).map((v, i) => v + now[i]) : null;
-  const its = network({ x: unpack(d.x), y: unpack(d.y) }, from, from.map((v, i) => v + more[i])), types = Object.keys(d.types || {}), type = d.type ? unpack(d.type).map((k) => types[k]) : null;
+  const its = network({ x: unpack(d.x), y: unpack(d.y) }, from, from.map((v, i) => v + more[i])), kinds = coloured(d.types || []), type = d.type ? unpack(d.type).map((k) => kinds[k][0]) : null, kind = new Map(kinds);
   const named = d.name ? unpack(d.name) : null, id = d.id ? unpack(d.id) : null;
-  const name = (i) => type ? d.types[type[i]] : named && d.names[named[i]] || `Road ${id[i]}`;
-  const kinds = type ? kindsOf(d.types, type, was || now, its.long) : [], full = d.full ? unpack(d.full) : null;
+  const name = (i) => type ? kind.get(type[i]) : named && d.names[named[i]] || `Road ${id[i]}`;
+  const full = d.full ? unpack(d.full) : null;
   const size = (i) => was ? Math.abs(now[i] - was[i]) : now[i], largest = [], [, low, , high] = its.box, near = (a, b) => Math.hypot(its.ax[a] - its.ax[b], its.ay[a] - its.ay[b]) < (high - low) / 8;
   if (!type) for (const i of now.map((_, k) => k).sort((a, b) => size(b) - size(a)).slice(0, 400)) if (largest.length < NAMED && !largest.some((k) => name(k) === name(i) || near(k, i))) largest.push(i);
   return { d, its, now, was, full, id, type, kinds, name, largest, ...looks({ now, was, full, kinds, type }) };
@@ -171,7 +171,9 @@ function draw() {
 function got(given) {
   context = { ...context, ...given };
   const dark = context.theme ? context.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  const root = document.documentElement, ground = context.styles?.variables?.["--color-background-primary"];
+  root.dataset.theme = dark ? "dark" : "light";
+  if (ground) root.style.setProperty("--ground", ground);
   draw();
 }
 

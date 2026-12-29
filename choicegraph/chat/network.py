@@ -70,10 +70,11 @@ def drawn(roads: "Roads", run: str, base: str, asked: maps.Asked) -> Drawn:
             out["pick"] = line_at(roads, run, base, maps.line_of(its["lines"], asked.named, pair)[0], time)
             always = np.array(out["pick"]["pieces"], dtype=np.int64)
     full = _most(its["runs"].get(shown), "full", at, len(now)) if onto == ROADS else None
+    types = [] if onto == ROADS else _types(view, its, base)
     most = MOST
     while True:
         keep = _keep(now, was if asked.change else None, most, always)
-        links = _links(view["nodes"], its, keep, now, was if asked.change else None, full)
+        links = _links(view["nodes"], its, keep, now, was if asked.change else None, full, types)
         letters = len(json.dumps(links))
         if letters <= ROOM or most < 100:
             break
@@ -166,9 +167,33 @@ def _busiest(view: Mapping, base: str, onto: str) -> str:
     return max((p["name"] for p in view["periods"]), key=lambda p: by.get(p, 0.0))
 
 
+def _types(view: Mapping, its: Mapping, base: str) -> list[str]:
+    """The types of line in the order of their colours, that of the app: how far they carry how many, all day long in the base. So a type
+    keeps its colour at every time of day."""
+    x, y = (np.array(view["nodes"][k], dtype=np.float64) for k in "xy")
+    long = np.hypot(*(p[np.array(its["from"])] - p[np.array(its["to"])] for p in (x, y)))
+    far = (
+        _sum(
+            its["runs"].get(base) or next(iter(its["runs"].values()), None),
+            "load",
+            range(len(view["periods"])),
+            len(long),
+        )
+        * long
+    )
+    kinds = np.array(its["type"])
+    return sorted(its["types"], key=lambda t: -far[kinds == t].sum())
+
+
 # --------------------------------------------------------------------------- what the page draws
 def _links(
-    nodes: Mapping, its: Mapping, keep: np.ndarray, now: np.ndarray, was: np.ndarray | None, full: np.ndarray | None
+    nodes: Mapping,
+    its: Mapping,
+    keep: np.ndarray,
+    now: np.ndarray,
+    was: np.ndarray | None,
+    full: np.ndarray | None,
+    types: Sequence[str],
 ) -> dict:
     """The links from node to node, with the points of the nodes in the order in which the links use them. What fewer than FEW use has 0."""
     many = (now if was is None else np.maximum(now, was)) >= FEW
@@ -188,10 +213,9 @@ def _links(
     if was is not None:
         out["was"] = pack(((was - now) * many)[keep])
     if full is None:
-        types = list(its["types"])
         kinds = np.array([types.index(t) for t in its["type"]], dtype=np.int64)
         # id: the place of a piece among all of them, as lines_at takes it
-        return {**out, "types": its["types"], "type": pack(kinds[keep]), "id": pack(keep)}
+        return {**out, "types": [[t, its["types"][t]] for t in types], "type": pack(kinds[keep]), "id": pack(keep)}
     out |= {
         "full": pack(np.rint((full * many)[keep])),
         "names": [],
