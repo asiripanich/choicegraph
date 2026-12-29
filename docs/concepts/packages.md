@@ -51,6 +51,7 @@ The other keys are there when you need them. `choicegraph new` writes the most c
 | another skim file | `skims:` ([the skims catalog](../skims.md)) |
 | to say where a missing input file comes from | [`fetch:`](../models/inputs.md#say-where-the-files-come-from) |
 | another name for the project than its folder's | `name:` |
+| to say what the project is, over its column of [the Scenarios tab](../ui-scenarios.md) | `description: 2023, as counted` |
 | this machine's folders, memory and cores | [local.yaml](../cli.md#local-yaml), not project.yaml |
 
 (what-a-run-keeps)=

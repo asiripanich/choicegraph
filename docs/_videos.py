@@ -518,6 +518,15 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "new-base",
+        "Make a scenario the project",
+        "1:10",
+        "new-base",
+        "When 2050 is what you work from: the tree turns, every number and every saved run stays, and one Undo takes it back. Or 2050 goes into a folder of its own.",
+        "Recorded with the development version, December 2026, with a made-up 2050",
+        commit="37345c138980b7a841c381df3404ffd0237fa8d5",
+    ),
+    Video(
         "how-sure-is-your-forecast",
         "How sure is your forecast?",
         "0:54",

@@ -3,15 +3,15 @@
 # Build a model in the app
 
 **Change the rules, formulas and nests of a model, every setting of a step, what the columns hold and what runs when, and add steps, without opening a file.**
-This page is about the models of [the browser app](ui.md), whose first page shows how to read one, and change its numbers and terms.
+This page is about the models of [the browser app](ui.md), whose first page shows how to read one, and change a number.
 
 
 ## Write a formula
 
 
-![A term of auto_ownership open in its row, with p. typed: the numbers of the model in a list, each with a colour for every option, and beside it the values of the first](https://cg.amarin.dev/stable/_images/ui-formula.png)
+![A term of auto_ownership open in its row, with p. typed: the numbers of the model in a list, and beside it the values of the first](https://cg.amarin.dev/stable/_images/ui-formula.png)
 
-Click a formula and type. A list shows what fits, with what each name is and the values it can have, and a name that is done turns into a pill. Terms, rules of
+Click a formula and type. A list shows what fits, what each name is and its values, and a name that is done turns into a pill. Terms, rules of
 **Availability**, **Prepared columns** and **Attributes** are all written this way.
 
 | Type | The list has |
@@ -24,8 +24,8 @@ Click a formula and type. A list shows what fits, with what each name is and the
 
 - **Enter** takes the marked line, and saves the formula when there is nothing to take. A click elsewhere saves too, and **Esc** drops what you wrote.
 - **Short names are for typing.** `hh.num_workers` goes into the file by its long name, such as `chooser.num_workers` where a household chooses.
-- **A term without a number gets one of its own** in front: at 0, so nothing changes until you give it a value, and for each option when the rest of
-  the term is the same for all of them.
+- **A term without a number gets one of its own** in front, at 0, so nothing changes yet: one for each option when the rest of the term
+  is the same for all.
 - **A slip of the pen** is underlined, and the line below says what it may be: *There is no hh.num_wrkers. Did you mean workers?*
 - **The name of a term** stands over its formula. Type in it, or put a `#` and the name after the formula.
 
@@ -49,7 +49,7 @@ Click a formula and type. A list shows what fits, with what each name is and the
 
 On a phone, a formula has a page of its own, with keys for `p.`, `hh.`, `×` and brackets over the keyboard.
 
-![Three phone screens: the list while a name is typed, what can come after it, and the new term in the table with its number at 0](https://cg.amarin.dev/stable/_images/ui-formula-phone.png)
+![Three phone screens: the list while a name is typed, what can come after it, and the new term in the table](https://cg.amarin.dev/stable/_images/ui-formula-phone.png)
 
 ### Rules, attributes and prepared columns
 
@@ -60,25 +60,28 @@ On a phone, a formula has a page of its own, with keys for `p.`, `hh.`, `×` and
 ## Change many numbers at once
 
 
-![Nine numbers of auto_ownership with one frame around them, and the bar under the table: multiply by 0.9 gives 2.395 to 8.623, and the button Change all 9](https://cg.amarin.dev/stable/_images/ui-many-numbers.png)
+![Nine numbers of auto_ownership in one frame, and the bar under the table: multiply by 0.9 gives 2.395 to 8.623](https://cg.amarin.dev/stable/_images/ui-many-numbers.png)
 
-Drag over the numbers, as in a spreadsheet. The bar under the table says how many they are, from what to what, and what they would become.
+Drag over the numbers, as in a spreadsheet. The bar under the table says what they are, and what they would become.
 
 | To | Do |
 |---|---|
-| choose a block | drag, or hold Shift and click, or Shift and an arrow key |
+| choose a block | drag, or hold Shift and click |
 | choose a row, or a column | click its number at the left, or its name at the top |
-| multiply all of them, or add to them | use the bar, or type `×0.9` or `x0.9` and press Enter |
+| multiply all of them, or add to them | use the bar, or type `×0.9` and press Enter |
 | give all of them the same number | type it, and press Ctrl+Enter |
 | fill down, or to the right | Ctrl+D or Ctrl+R |
 | take back your last edit, whole | Ctrl+Z, or **Undo** at the bottom |
 
-### Copy to a spreadsheet, and paste back
+<details>
+<summary>Copy to a spreadsheet, and paste back</summary>
 
 - **Whole rows take their names with them**, and those of the columns. Pasted back, each number goes to the row and the column of its name, in any order.
 - **Numbers alone** go in from the number that you clicked. One number, pasted on many, goes to all of them.
 - **All of it is pasted, or nothing.** A name that the table does not have, or a word where a number should be, is said, and no number changes.
 - **Numbers are read as your spreadsheet shows them**, such as `1,234.5`, `0,5` or `(0.5)` for less than 0. A blank cell is pasted as a blank.
+
+</details>
 
 <details>
 <summary>All the keys</summary>
@@ -90,7 +93,7 @@ On a Mac, press ⌘ for Ctrl.
 | Shift+arrow | choose one more, or one less. With Ctrl too, up to the end |
 | Shift+Space, or Ctrl+Space | choose the whole row, or the whole column |
 | Ctrl+A | choose the whole table, also the rows that it does not show yet |
-| `×0.9` or `/2`, then Enter | multiply or divide what is chosen, or the one number that you are in |
+| `×0.9`, `x0.9` or `/2`, then Enter | multiply or divide what is chosen, or the one number that you are in |
 | a number, then Enter | change this one alone, and go to the one below |
 | a number, then Ctrl+Enter | change all that are chosen |
 | Delete | make them blank |
@@ -102,12 +105,12 @@ On a Mac, press ⌘ for Ctrl.
 
 On a phone, a number has keys of its own, with a ±. Tap the number of a row, or drag the round corner, to choose more.
 
-![Three phone screens: a number with the keys under the table, a row that is chosen with ×0.9 typed, and the row after it](https://cg.amarin.dev/stable/_images/ui-many-numbers-phone.png)
+![Three phone screens: a number with its keys under the table, a chosen row with ×0.9 typed, and the row after it](https://cg.amarin.dev/stable/_images/ui-many-numbers-phone.png)
 
 ## Move, copy and switch off terms
 
 
-![The table of auto_ownership: the term 2 drivers switched off, in grey, the term 3 drivers open with its tools, and a copy of it being written for 5 drivers, which gets a number of its own](https://cg.amarin.dev/stable/_images/ui-term-lines.png)
+![The table of auto_ownership: the term 2 drivers switched off, in grey, and a copy of 3 drivers being written for 5 drivers](https://cg.amarin.dev/stable/_images/ui-term-lines.png)
 
 Click the name of a term to open it.
 

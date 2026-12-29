@@ -1,5 +1,5 @@
 """Make what docs/future-years.md shows of a real model: docs/compare_output/future.txt, from which its chart is drawn, docs/ui-future-years.png and
-docs/ui-future-folder.png.
+docs/ui-future-folder.png. And what docs/new-base.md does: docs/ui-new-base.png and docs/ui-own-project.png.
 
     uv run --group browser python docs/capture_future.py DATA PROJECT [CHROMIUM]
 
@@ -49,6 +49,11 @@ extends: 2050
 skims:
   times: {"*_TOTIVT|*_KEYIVT": 0.8}
 """,
+}
+TODAY = "description: driving costs 30 cents a mile\nconstants:\n  costPerMile: 30\n"  # a scenario beside 2050, for the questions
+ASKED = {  # the picture -> the menu item, and the question that it opens
+    "ui-new-base": ("Make it the project…", "Make 2050 the project"),
+    "ui-own-project": ("Save as a project of its own…", "Save 2050 as a project of its own"),
 }
 PROJECT = """\
 extends: activitysim/mtc
@@ -132,7 +137,22 @@ def main(data: Path, project: Path, chromium: str | None = None) -> None:
         form = page.locator(".scn-more").bounding_box()
         assert form is not None
         page.screenshot(path=DOCS / "ui-future-folder.png", clip={**form, "width": 860, "height": form["height"] - 4})
+        (project / "scenarios/dearer_driving.yaml").write_text(TODAY, encoding="utf-8")
+        page.reload()
+        page.add_style_tag(
+            content=".ask::backdrop { background: #fff }"
+        )  # what is behind a question shows at its round corners
+        for picture, (item, question) in ASKED.items():
+            page.get_by_role("button", name="What to do with 2050", exact=True).click()
+            page.get_by_role("menuitem", name=item).click()
+            asked = page.get_by_role("dialog", name=question)
+            asked.wait_for()
+            page.wait_for_timeout(1500)  # the input files are counted
+            page.evaluate("document.activeElement.blur()")
+            asked.screenshot(path=DOCS / f"{picture}.png")
+            asked.get_by_role("button", name="Cancel").click()
         browser.close()
+    (project / "scenarios/dearer_driving.yaml").unlink()
 
 
 if __name__ == "__main__":

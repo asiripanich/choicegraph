@@ -136,6 +136,10 @@ class StepDecl:
         named = [find(f"{self.folder}{name}") for name in file_names(self.options)]
         return [f.resolve() for f in (self.module(models, self.options.get("then")), own, *named) if f]
 
+    def coefficients(self, models: Models) -> set[Path]:
+        """The coefficients CSVs among its `files`: what makes them what they are is their numbers."""
+        return set()
+
     def functions(self) -> list[tuple[str, str]]:
         """The Python functions its file names that are given rows, as module.function, each with the table whose rows its
         second argument holds ('' for one that takes tables by their names, or the step)."""

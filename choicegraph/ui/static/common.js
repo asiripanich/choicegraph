@@ -175,8 +175,8 @@ export const keyOf = ({ key, code, ctrlKey, metaKey }) => key.length > 1 ? key :
 export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 // words or pieces of the page as a sentence lists them: a, b and c
 export const and = (its) => its.flatMap((x, k) => k ? [k === its.length - 1 ? " and " : ", ", x] : [x]);
-// a long name may break after an underscore
-export const soft = (s) => String(s).replace(/([_.])/g, "$1\u200b");
+// a long name may break after an underscore, a dot or a slash
+export const soft = (s) => String(s).replace(/([_./])/g, "$1\u200b");
 export const first = (s) => s ? s[0].toUpperCase() + s.slice(1) : s;
 
 // what the server says, as a sentence; a name of a run or of a file at its start stays as it is

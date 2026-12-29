@@ -130,8 +130,8 @@ def resolve(folder: str | Path) -> Resolved:
     rows: coefficient_rows.Rows = []
     for layer, raw in zip(reversed(layers), reversed(raws)):
         for key, value in raw.items():
-            if key == KEY or (key == "name" and layer is not layers[0]):
-                continue  # a project's name is its own
+            if key == KEY or (key in ("name", "description") and layer is not layers[0]):
+                continue  # what a project is called, and is, is its own
             if key == coefficient_rows.KEY:
                 rows = coefficient_rows.combine(rows, value, layer)
                 origins.update({f"{key}.{'.'.join(at)}": layer.label for at in _changed(value)})

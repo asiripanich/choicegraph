@@ -10,7 +10,6 @@ made by hand or by an agent shows on the next request.
 from __future__ import annotations
 
 import hashlib
-import os
 import re
 import threading
 from collections.abc import Callable, Iterator
@@ -28,7 +27,7 @@ from ..errors import ChoicegraphError, SpecError
 from ..spec_files import named_file
 from ..yaml_lines import key_lines, shown
 from .edits import Change, EditError, NotRead, Session, change
-from .files import plain, read
+from .files import plain, read, settings_files
 from .settings import GONE
 from .step_settings import settings_of, starter_value
 from .words import Words, plain_name, words_for
@@ -48,10 +47,8 @@ if TYPE_CHECKING:
     from .given import Given
     from .model import ModelView
     from .parts import Meaning, Part
+    from .promotion import Turned
 
-SKIP = frozenset(
-    {"runs", "inputs", "compare-activitysim", ".git", "__pycache__", ".choicegraph", ".venv", "node_modules"}
-)
 # the edits of what is no step's -> the module of this folder that has a function of that name: (workspace, step, file,
 # args) -> what the page gets back
 OPS = {
@@ -75,7 +72,6 @@ OPS = {
     ),
     "keep_found": "find",
 }
-WATCHED = frozenset({".yaml", ".yml", ".csv", ".py"})
 
 
 @dataclass
@@ -205,6 +201,7 @@ class Workspace:
         self._lock = threading.RLock()  # held while the files are read, and from reading to writing in an edit
         self._checking = threading.Lock()  # held while lint checks the project after an edit; never inside _lock
         self.session = Session()  # what the app has written, to show as lines and to undo
+        self.turned: Turned | None = None  # a scenario that the app made the project, until it is another's turn
         from .against import Against
         from .estimating import Estimating
         from .getting import Getting
@@ -255,16 +252,11 @@ class Workspace:
         from ..core.saved.runs import run_folder
 
         try:  # runs_dir: of local.yaml may name another folder of the project, whose runs hold copies of the config
-            runs = run_folder(self.root, None).parent.resolve()
+            runs = [run_folder(self.root, None).parent]
         except (SpecError, OSError):  # local.yaml does not read; loading the project says so
-            runs = None
+            runs = []
         for folder in self._folders:
-            for dirpath, dirnames, filenames in os.walk(folder):
-                here = Path(dirpath)
-                dirnames[:] = sorted(
-                    d for d in dirnames if d not in SKIP and not d.startswith(".") and (here / d).resolve() != runs
-                )
-                yield from (Path(dirpath) / name for name in sorted(filenames) if Path(name).suffix in WATCHED)
+            yield from settings_files(folder, runs)
 
     def state(self) -> _State:
         """The project as its files are now. After an edit, lint checks it again here; an edit meanwhile doesn't wait."""
@@ -1466,10 +1458,12 @@ class Workspace:
             return out
 
     def changes(self) -> dict:
-        """What the project changes in its models and steps, one change at a time (history.py)."""
+        """What the project changes in its models and steps, one change at a time (history.py). turned: the scenario that was
+        made the project just now, which one Undo takes back (promotion.py)."""
         from .history import listing
+        from .promotion import said
 
-        return listing(self)
+        return {**listing(self), "turned": said(self)}
 
 
 def _at(raw: Any, path: tuple) -> Any:

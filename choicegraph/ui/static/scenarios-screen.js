@@ -7,6 +7,8 @@ import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { and, api, Box, focusOn, kept, sentence, soft, useAway, useKept } from "./common.js";
 import { SomethingElse } from "./scenarios-add.js";
 import { DeleteIt, Menu, Name, NewScenario, Runs, StartFrom } from "./scenarios-forms.js";
+import { OwnProject, ownProject } from "./scenarios-own.js";
+import { MakeProject, NotNow, promotion } from "./scenarios-promote.js";
 import { begun, isStudy, LIKE, pathIn, RANGE, Saved, StudyHead, StudySettings, Ways } from "./scenarios-study.js";
 import { bandOf, edited, Legend, Lines, ownerOf, Tip } from "./scenarios-tree.js";
 
@@ -22,10 +24,10 @@ const signOf = (changes) => JSON.stringify(changes.groups.flatMap((g) => g.items
 const changesOf = (changes, file, path) => changes.groups.flatMap((g) => g.items).filter((c) =>
   c.key && c.file === file && path.every((k, i) => String(c.key[i]) === String(k)));
 
-// post: sends an edit; undo: takes changes back; run(column): the run form with the scenario, or the study; report(run): that run's results;
+// post: sends an edit; promote: makes a scenario the project; undo: takes changes back; run(column): the run form with the scenario, or the study; report(run): that run's results;
 // bar(says): the bar at the bottom, with what the last edit did; find(name): to the page that finds the value a scenario needs, or to one
 // that was
-export function ScenariosScreen({ changes, post, undo, reads, open, run, find, report, notices, bar }) {
+export function ScenariosScreen({ changes, post, promote, undo, reads, open, run, find, report, notices, bar }) {
   const [sheet, setSheet] = useState(null);  // as it was last read
   const [why, setWhy] = useState({});  // a scenario that a run would not read -> the reason
   const [error, setError] = useState(null);
@@ -34,8 +36,12 @@ export function ScenariosScreen({ changes, post, undo, reads, open, run, find, r
   // {kind, like}: a scenario or a study being added; {start}: a scenario that is to start from another; "row"; or {settings}: the study whose settings are open
   const [form, setForm] = useState(null);
   const [gone, setGone] = useState(null);  // the column that is to be deleted, which is asked first
+  const [turning, setTurning] = useState(null);  // {c, asked}: the scenario that is to be the project, and what that would do
+  const [saving, setSaving] = useState(null);  // {c, asked}: the scenario that is to be a project of its own
   const [said, setSaid] = useState(null);  // what the last edit did: {words, its: the scenarios whose numbers it changed, row, at, sign}
   const [runs, setRuns] = useState({});  // a scenario -> {its: {a saved run: what changed since, "" for nothing}, at: the edits before it was asked}
+  const latest = useRef(changes);
+  latest.current = changes;
   const edits = useRef(0), going = useRef(new Map()), at = useRef(null), newest = useRef(null);
   const lately = useRef(null);  // the column that was made or typed in last: a new row is for it
   const show = (s) => { newest.current = s; setSheet(s); setError(null); };
@@ -128,6 +134,21 @@ export function ScenariosScreen({ changes, post, undo, reads, open, run, find, r
     const at = sheet.columns.findIndex((x) => x.id === c.id), next = out.sheet.columns[Math.min(at, out.sheet.columns.length - 1)];
     if (next) focusOn(() => headOf(next.id));
   };
+  const turned = (out) => {  // the runs of a scenario are others now
+    edits.current++;
+    setTurning(null);
+    setSaid(null);
+    setRuns({});
+    show(out.sheet);
+    focusOn(() => headOf("project"));
+    requestAnimationFrame(() => { if (at.current) at.current.closest(".sheet").scrollTo(0, 0); });
+  };
+  const saved = (c, { as, shown, address }) => {
+    setSaving((now) => now && now.c === c ? null : now);  // the question may be closed by then, and another one open
+    setSaid({ row: "", its: [], at: edits.current, sign: signOf(latest.current), words: html`<b>${soft(as)}</b> is a project of its own now${window.inTab ? `: ${as}.zip has it` : html`, in <span class="mono">${soft(shown)}</span>`}. Nothing changed here.${address ? html` <a class="link" href=${address}>Open it</a>` : ""}` });
+    back(c);
+  };
+  const back = (c) => focusOn(() => at.current && at.current.querySelector(`[data-dots="${CSS.escape(c.id)}"]`));
   const rows = sheet ? [...sheet.rows, ...more.filter((r) => !sheet.rows.some((x) => x.id === r.id))] : [];
   const parts = new Map();
   const order = Object.keys(PARTS);
@@ -151,9 +172,10 @@ export function ScenariosScreen({ changes, post, undo, reads, open, run, find, r
     ${sheet ? html`<div class="sheet scn" onScroll=${(e) => e.currentTarget.classList.toggle("scrolled", e.currentTarget.scrollTop > 0)}>
       ${columns.length ? html`<div class="scn-table" role="table" aria-label="Scenarios" style=${`--n:${columns.length}`} ref=${at}>
         <div class="scn-row scn-heads" role="row" style=${grid}><span class="scn-what" role="columnheader"><b>What changes</b></span>
-          <div class="scn-head base" role="columnheader" style="--d:0"><div class="scn-name"><b class="project">Project</b>${depths.length ? html`<i class="scn-line"></i>` : null}</div><small>as it is</small></div>
-          ${columns.map((c, k) => html`<${Head} key=${c.id} c=${c} k=${k} depths=${depths} first=${c === first} send=${send} copy=${() => setForm({ kind: c.kind, like: c })} from=${() => setForm({ kind: c.kind, extends: c.name })} start=${() => setForm({ start: c })} remove=${() => setGone(c)} forget=${() => setDraft(null)} />`)}</div>
-        <div class="scn-row scn-abouts" role="row" style=${grid}><span class="scn-what" role="cell"></span><span class="scn-about" role="cell"></span>
+          <div class="scn-head base" role="columnheader" style="--d:0"><div class="scn-name"><b class="project" tabindex="-1" data-head="project">Project</b>${depths.length ? html`<i class="scn-line"></i>` : null}</div><small>as it is</small></div>
+          ${columns.map((c, k) => html`<${Head} key=${c.id} c=${c} k=${k} depths=${depths} first=${c === first} send=${send} copy=${() => setForm({ kind: c.kind, like: c })} from=${() => setForm({ kind: c.kind, extends: c.name })} start=${() => setForm({ start: c })} make=${() => promotion(c.name).then((asked) => setTurning({ c, asked }))} apart=${() => ownProject(c.name).then((asked) => setSaving({ c, asked }))} remove=${() => setGone(c)} forget=${() => setDraft(null)} />`)}</div>
+        <div class="scn-row scn-abouts" role="row" style=${grid}><span class="scn-what" role="cell"></span><div class="scn-about base" role="cell">
+            <${Box} tag="textarea" rows="2" data-words class="scn-says" aria-label="What the project is" placeholder="What is it?" value=${sheet.says} save=${(value) => send({ op: "describe_scenario", column: "project", value })} /></div>
           ${columns.map((c) => html`<${About} key=${c.id} c=${c} first=${c === first} why=${why[c.id]} runs=${(runs[c.name] || {}).its} send=${send} run=${run} find=${find} report=${report}>
             ${isStudy(c) ? html`<${StudyHead} c=${c} set=${setting(c)} opened=${opened === c} more=${() => setForm(opened === c ? null : { settings: c.id })} />` : null}<//>`)}</div>
         ${[...parts].map(([id, its]) => html`<${Part} key=${id} rows=${its} columns=${columns} grid=${grid} folded=${isFolded(id, its)} fold=${() => fold(id)} step=${its[0].step} open=${open}>
@@ -170,7 +192,9 @@ export function ScenariosScreen({ changes, post, undo, reads, open, run, find, r
       ${opened ? html`<${StudySettings} c=${opened} set=${setting(opened)} changes=${changes} undo=${undo} close=${() => setForm(null)} />` : null}
       ${form === "row" ? html`<${SomethingElse} ranges=${columns.every(isStudy)} offers=${sheet.offers} there=${rows.map((r) => r.id)} add=${add} close=${() => setForm(null)} />` : null}
     </div>` : error ? null : html`<p class="loading">Reading the scenarios…</p>`}
-    ${gone ? html`<${DeleteIt} c=${gone} go=${(more) => { setGone(null); remove(gone, more); }} close=${() => { setGone(null); focusOn(() => at.current && at.current.querySelector(`[data-dots="${CSS.escape(gone.id)}"]`)); }} />` : null}
+    ${gone ? html`<${DeleteIt} c=${gone} go=${(more) => { setGone(null); remove(gone, more); }} close=${() => { setGone(null); back(gone); }} />` : null}
+    ${turning ? html`<${turning.asked.refused ? NotNow : MakeProject} key=${turning.c.id} ...${turning} why=${turning.asked.refused} sheet=${sheet} post=${promote} done=${turned} close=${() => { setTurning(null); back(turning.c); }} />` : null}
+    ${saving ? html`<${saving.asked.refused ? NotNow : OwnProject} key=${`${saving.c.id} apart`} ...${saving} what="saved as a project of its own" why=${saving.asked.refused} done=${(out) => saved(saving.c, out)} close=${() => { setSaving(null); back(saving.c); }} />` : null}
     ${bar(says)}
   </main></div>`;
 }
@@ -214,7 +238,7 @@ function Row({ r, columns, first, grid, fresh, changes, put, undo, drop }) {
     <div class="scn-what" role="rowheader"><span class="mono">${soft(r.name)}</span>${r.says ? html`<small>${r.says}</small>` : null}
       ${r.there ? null : html`<small class="warn">The project has no such ${r.part === "constants" ? "constant" : r.part === "coefficients" ? "coefficient" : r.part === "inputs" ? "table" : "option"}.</small>`}
       ${Object.keys(r.cells).length ? null : html`<button class="link sm" onClick=${drop}>Take out the row</button>`}</div>
-    <div class="scn-base" role="cell"><span class=${files ? "mono" : ""} title=${r.base}>${r.unit === "times" ? "times " : ""}${r.base}</span>${r.unit && r.unit !== "times" ? html`<small>${r.unit}</small>` : null}${r.holds ? html`<small>${r.holds}</small>` : null}</div>
+    <div class="scn-base" role="cell"><span class=${files ? "mono" : ""} title=${r.base}>${r.unit === "times" ? "times " : ""}${files ? soft(r.base) : r.base}</span>${r.unit && r.unit !== "times" ? html`<small>${r.unit}</small>` : null}${r.holds ? html`<small>${r.holds}</small>` : null}</div>
     ${columns.map((c, k) => html`<${Cell} key=${c.id} r=${r} c=${c} k=${k} columns=${columns} first=${c === first} hot=${hot} fresh=${fresh.includes(c.name)} at=${at === c.id} changes=${changes} put=${put} undo=${undo} />`)}</div>`;
 }
 
@@ -245,16 +269,16 @@ function Cell({ r, c, k, columns, first, hot, fresh, at, changes, put, undo }) {
 const ofAnother = (c) => !c.owned ? "It is of a project that this one extends." : "";
 
 // A scenario over its column, which stays there: its place in the tree, its name, and what can be done with it
-function Head({ c, k, depths, first, send, copy, from, start, remove, forget }) {
+function Head({ c, k, depths, first, send, copy, from, start, make, apart, remove, forget }) {
   const [doing, setDoing] = useState("");  // "", menu or name
   const box = useRef(null), study = isStudy(c);
   useAway(box, () => setDoing((d) => d === "menu" ? "" : d));
   const back = () => { setDoing(""); focusOn(() => box.current && box.current.querySelector(".scn-dots")); };
   const rename = async (name) => { if (await send({ op: "rename_scenario", column: c.id, name })) setDoing(""); };
-  const own = ofAnother(c), held = c.from ? "It holds what was found in the project: copy it" : "";
+  const own = ofAnother(c), held = c.from && c.from.kind !== "search" ? "It holds what was found in the project: copy it" : "";
   const then = (act) => () => { setDoing(""); act(); };
   const items = [...(study ? [] : [["New scenario from it", then(from)]]), [study ? "Copy it" : "Copy it, also under another", then(copy)],
-    ...(study ? [] : [["Let it start from another", then(start), held || (c.starts.length ? "" : "There is no other")]]), null,
+    ...(study ? [] : [["Let it start from another", then(start), held || (c.starts.length ? "" : "There is no other")], null, ["Make it the project…", then(make), own || held], ["Save as a project of its own…", then(apart)]]), null,
     ["Rename it", () => setDoing("name"), own || (c.from ? "It is called as what made it" : "")], ["Delete it…", then(remove), own]];
   return html`<div class=${`scn-head${first ? " first" : ""}`} role="columnheader" style=${`--d:${study ? 1 : c.depth}`} ref=${box} onKeyDown=${(e) => { if (e.key === "Escape" && doing) back(); }}>
     ${study ? html`<em class="scn-kind">Study</em>` : html`<${Lines} depths=${depths} k=${k} />`}

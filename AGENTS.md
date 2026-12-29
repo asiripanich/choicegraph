@@ -33,6 +33,7 @@ uv run choicegraph compare activitysim OUTPUT PROJECT              # whether eac
 uv run choicegraph calibrate CALIBRATION PROJECT                   # move coefficients until summaries meet their targets: calibrate NAME reads calibrations/NAME/calibration.yaml
 uv run choicegraph new NAME                                        # make a project folder with every file of a starter, yours to edit (--extends: only your changes)
 uv run choicegraph copy STEPS                                      # copy one step's files (its spec, coefficients) from the project's parent into it, to edit them
+uv run choicegraph promote SCENARIO                                # make a scenario the project, and keep what the project is now as a scenario: every one keeps its numbers
 uv run choicegraph import TOOL                                     # turn another tool's configs into a project: import activitysim CONFIGS OUT
 uv run choicegraph trace COLUMN PROJECT                            # where a column comes from and which steps use it: trace tours.cars
 uv run choicegraph status RUN PROJECT                              # which steps of a saved run an edit made stale; no data is loaded
