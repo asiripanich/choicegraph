@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/baf622dd2b555d6c62cc9c470be40f3a7ce9563c">baf622d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/cdfc28028436818e6087240790ea2883bd11ec68">cdfc280</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -294,6 +294,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../ui-summaries.html">Your own summaries and groups</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-map.html">Where it changes, on a map</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-roads.html">The roads and the transit lines, on a map</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-base-map.html">A map under the results</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="../run-output.html">What a run writes</a></li>
@@ -433,7 +434,7 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="what-s-new-in-0-8">
 <span id="whats-new-in-08"></span><h1>What's new in 0.8<a class="headerlink" href="#what-s-new-in-0-8" title="Link to this heading">¶</a></h1>
-<p><strong>Try another specification of a model beside the one that you have, calibrate to the traffic that was counted on the roads, and try Brisbane in your browser with nothing to install.</strong> Version 0.8 is not released yet.
+<p><strong>Try another specification of a model beside the one that you have, calibrate to the traffic that was counted on the roads, see your results on a quiet map of the place, and try Brisbane in your browser with nothing to install.</strong> Version 0.8 is not released yet.
 <a class="reference internal" href="changelog.html"><span class="std std-doc">Every change</span></a> says which results can differ.</p>
 <section id="compare-specifications">
 <h2>Compare specifications<a class="headerlink" href="#compare-specifications" title="Link to this heading">¶</a></h2>
@@ -532,6 +533,20 @@ the constants, and runs them again, until the model has as many cars there as we
 in a trial whose answer is known, 8 of 9 sums came inside their tolerance, and so did all 6 that were kept back.</p>
 <p><strong>Try it:</strong> <a class="reference internal" href="../calibration-counts.html"><span class="std std-doc">Calibrate to traffic counts</span></a> has the files, a trial whose answer is known, and how not to bend a model.</p>
 </section>
+<section id="a-quiet-map-under-the-results">
+<h2>A quiet map under the results<a class="headerlink" href="#a-quiet-map-under-the-results" title="Link to this heading">¶</a></h2>
+<p>A map of the place helps to read a result, but its own colours change how yours look. choicegraph draws one of its own, with water, parks, roads and names in a few pale colours.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-base-map.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/b83df30d15f4e0f41e9cd5bc6d39dfa8a4a928b3/videos/base-map.mp4" aria-label="Play the video: A quiet map under your results, 0:56">
+<img src="../_static/video/base-map.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>A quiet map under your results</strong> <span>0:56</span></figcaption></figure>
+</div>
+<p><img alt="The Results tab on its map of Brisbane at night: suburbs with a larger change shine in a lighter blue on a dark city, and so does the key" src="../_images/ui-base-map-dark.png" /></p>
+<p>It is cut from open data once, in about half a minute for a whole region, and kept with the project. From then on nobody is asked for anything. OpenStreetMap's own map is still
+there, and so is a box for the address of a map that your office has.</p>
+<p><strong>Try it:</strong> open a map in the app, press <strong>Base map</strong>, pick <strong>Quiet</strong>, and press <strong>Get the map</strong> (<a class="reference internal" href="../ui-base-map.html"><span class="std std-doc">more</span></a>).</p>
+</section>
 </section>
 
         </article>
@@ -594,6 +609,7 @@ in a trial whose answer is known, 8 of 9 sums came inside their tolerance, and s
 <li><a class="reference internal" href="#a-scenario-with-terms-of-its-own">A scenario with terms of its own</a></li>
 <li><a class="reference internal" href="#brisbane-in-your-browser">Brisbane in your browser</a></li>
 <li><a class="reference internal" href="#calibrate-to-traffic-counts">Calibrate to traffic counts</a></li>
+<li><a class="reference internal" href="#a-quiet-map-under-the-results">A quiet map under the results</a></li>
 </ul>
 </li>
 </ul>

@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/baf622dd2b555d6c62cc9c470be40f3a7ce9563c">baf622d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/cdfc28028436818e6087240790ea2883bd11ec68">cdfc280</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -294,6 +294,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../ui-summaries.html">Your own summaries and groups</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-map.html">Where it changes, on a map</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-roads.html">The roads and the transit lines, on a map</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-base-map.html">A map under the results</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="../run-output.html">What a run writes</a></li>
@@ -761,15 +762,10 @@ has no file of its own at that path. The <a class="reference internal" href="../
 </details>
 </section>
 <section id="streets-under-the-map">
-<h3>Streets under the map<a class="headerlink" href="#streets-under-the-map" title="Link to this heading">¶</a></h3>
-<p><img alt="Where an eleven-year-old goes to school, with the streets on: the map of San Francisco in pale colours, and over it the zones in violet, darker where the chance is higher, with his way from home to school" src="../_images/ui-household-streets.png" /></p>
-<p><strong>Streets</strong> draws the map of OpenStreetMap in pale colours under the zones. It is off until you turn it on, and your browser remembers it.</p>
-<ul class="simple">
-<li><p><strong>It needs the internet.</strong> While it is on, your browser asks openstreetmap.org for pictures of the place that you look at, and sends nothing of your model.
-Without a connection the map is as before, and its corner says so.</p></li>
-<li><p><strong>It needs to know where the zones are</strong>: a file in degrees, or in the coordinates of web maps, says that by itself. For other flat maps, such as UTM or
-State Plane, install pyproj beside choicegraph: <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">pyproj</span></code>. If the zones can't be placed, the corner of the map says why.</p></li>
-</ul>
+<span id="a-map-under-the-zones"></span><h3>A map under the zones<a class="headerlink" href="#streets-under-the-map" title="Link to this heading">¶</a></h3>
+<p><strong>Base map</strong>, a button on every map of the app, lays a map of the place under the zones: a quiet one that is kept with the project, light or dark, OpenStreetMap, or one from an
+address of your own (<a class="reference internal" href="../ui-base-map.html"><span class="std std-doc">A map under the results</span></a>). For that the app needs to know where on the earth the zones are. A file in degrees, or in the
+coordinates of web maps, says it by itself. For other flat maps, such as UTM or State Plane, install pyproj beside choicegraph: <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">pyproj</span></code>.</p>
 </section>
 </section>
 <section id="input-checks">
@@ -908,7 +904,7 @@ has the whole page.</p>
 <li><a class="reference internal" href="#run-on-a-sample">Run on a sample</a></li>
 <li><a class="reference internal" href="#the-shapes-of-the-zones">The shapes of the zones</a></li>
 <li><a class="reference internal" href="#the-places-of-the-roads">The places of the roads</a></li>
-<li><a class="reference internal" href="#streets-under-the-map">Streets under the map</a></li>
+<li><a class="reference internal" href="#streets-under-the-map">A map under the zones</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#input-checks">Input checks</a></li>

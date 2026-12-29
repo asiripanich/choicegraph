@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/baf622dd2b555d6c62cc9c470be40f3a7ce9563c">baf622d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/cdfc28028436818e6087240790ea2883bd11ec68">cdfc280</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -294,6 +294,7 @@
 <li class="toctree-l2"><a class="reference internal" href="ui-summaries.html">Your own summaries and groups</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-map.html">Where it changes, on a map</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-roads.html">The roads and the transit lines, on a map</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-base-map.html">A map under the results</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="run-output.html">What a run writes</a></li>
@@ -881,7 +882,7 @@ the line of another step is refused, and says which step to move instead.</p></l
 </section>
 <section id="safety">
 <h2>Safety<a class="headerlink" href="#safety" title="Link to this heading">¶</a></h2>
-<p>Nothing goes to the internet, unless you turn on <a class="reference internal" href="models/inputs.html#streets-under-the-map"><span class="std std-ref">Streets</span></a> on a map.</p>
+<p>Nothing goes to the internet, unless you pick a <a class="reference internal" href="ui-base-map.html#what-is-sent"><span class="std std-ref">base map</span></a> on a map.</p>
 <p>The server listens on 127.0.0.1 only, and every request carries the token in the address it prints, so other pages in your browser and other people on
 your network cannot reach it. To use it on another machine, run it there and forward the port over SSH:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">ssh</span> <span class="na">-L</span> 8765:127.0.0.1:8765 big-machine choicegraph ui project <span class="na">--port</span> <span class="m">8765</span> <span class="na">--no-open</span>

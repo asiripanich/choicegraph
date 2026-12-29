@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/baf622dd2b555d6c62cc9c470be40f3a7ce9563c">baf622d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/cdfc28028436818e6087240790ea2883bd11ec68">cdfc280</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -294,6 +294,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../ui-summaries.html">Your own summaries and groups</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-map.html">Where it changes, on a map</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-roads.html">The roads and the transit lines, on a map</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-base-map.html">A map under the results</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="../run-output.html">What a run writes</a></li>
@@ -438,6 +439,9 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>A quiet map under every map of the browser app.</strong> <strong>Base map</strong> takes the place of <strong>Streets</strong> and offers five: none, a quiet map in light or dark, OpenStreetMap, or the address of a map
+of your own. The quiet one is cut once from the open files of Overture Maps and kept in the project's folder (<code class="docutils literal notranslate"><span class="pre">.choicegraph/quiet_map.json.gz</span></code>), so it works without the internet after that.
+No result changes (<a class="reference internal" href="../ui-base-map.html"><span class="std std-doc">A map under the results</span></a>).</p></li>
 <li><p><strong>The page that runs in your browser has a second example, Brisbane.</strong> The list <strong>Example</strong> on the black bar picks it: 327 suburbs and 5,000 homes, with the calibrated models of <code class="docutils literal notranslate"><span class="pre">examples/brisbane</span></code>, three policies to
 try, and two estimations on 5,000 homes of the travel survey. It leaves out the traffic on the roads, and too few people walk there (<a class="reference internal" href="../in-your-browser.html#id1"><span class="std std-ref">Two examples</span></a>).
 <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">examples/brisbane/small.py</span></code> cuts its data from the whole example.</p></li>
