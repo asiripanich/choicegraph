@@ -40,7 +40,14 @@ about.then((said) => {
   if (chosen(said).says) ready = `${chosen(said).says} ${ready}`;
   if (said.examples.length < 2) return;
   const list = bar.querySelector(".examples"), select = list.querySelector("select"), now = chosen(said).id;
-  select.append(...said.examples.map(({ id, name }) => new Option(name, id, false, id === now)));
+  const groups = new Map([["", select]]);
+  for (const { id, name, group = "" } of said.examples) {
+    if (!groups.has(group)) {
+      groups.set(group, Object.assign(document.createElement("optgroup"), { label: group }));
+      select.append(groups.get(group));
+    }
+    groups.get(group).append(new Option(name, id, false, id === now));
+  }
   select.onchange = () => {
     if (did && !confirm("Another example starts afresh. What you changed and ran here is forgotten, unless you downloaded this project. Go on?")) {
       select.value = now;
