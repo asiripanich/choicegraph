@@ -86,6 +86,7 @@ entities:
       adult: age >= 18
       male: sex == 1
       female: sex == 2
+      can_drive: licence and age >= 16
       is_worker: pemploy <= 2
       is_student: (ptype == 3) or (ptype == 6) or (ptype == 7)
       is_university: ptype == 3
@@ -122,7 +123,12 @@ entities:
         where(is_atwork, 'from work', where(is_joint, 'together', where(tour_type == 'work' or tour_type == 'school' or tour_type == 'escort',
         tour_type, 'other')))
       km: where(destination >= 0 and tour_origin >= 0, skim('CAR_DIST', 'MD', tour_origin, destination), 0)
-      by_car: tour_mode == 'DRIVEALONE' or tour_mode == 'SHARED2' or tour_mode == 'SHARED3'
+      # where a tour by park and ride leaves its car, and finds it again: the best station between its two ends. Blank for other tours
+      station: >-
+        where(tour_mode == 'PARK_RIDE' and skim('STATION', 'MD', tour_origin, destination) > 0,
+        skim('STATION', 'MD', tour_origin, destination), None)
+      drives: tour_mode == 'DRIVEALONE' or tour_mode == 'SHARED2' or tour_mode == 'SHARED3' or tour_mode == 'PARK_RIDE'
+      by_car: tour_mode == 'DRIVEALONE' or tour_mode == 'SHARED2' or tour_mode == 'SHARED3' or tour_mode == 'RIDE'
       by_transit: tour_mode == 'WALK_TRANSIT' or tour_mode == 'PARK_RIDE' or tour_mode == 'KISS_RIDE'
       on_foot_or_bike: tour_mode == 'WALK' or tour_mode == 'BIKE'
   trips:
@@ -131,32 +137,45 @@ entities:
     derived:
       primary_purpose: tour.primary_purpose
       age: person.age
-      licence: person.licence
       tour_mode: tour.tour_mode
+      station: tour.station
       is_joint: tour.is_joint
       number_of_participants: tour.number_of_participants
       tour_origin: tour.tour_origin
       tour_leg_dest: where(outbound, tour.destination, tour.tour_origin)
+      first: trip_num == 1   # of its half of the tour
+      last: trip_num == trip_count
       depart_period: where(depart < 6, 'EA', where(depart < 9, 'AM', where(depart < 15, 'MD', where(depart < 19, 'PM', 'EV'))))
       # for the Explain screen of `choicegraph ui`, which no model reads: how long the trip takes in the middle of the day,
-      # and whether it takes one of the household's cars for certain (a shared one may be a friend's)
+      # and whether it takes one of the household's cars
       walk_minutes: skim('WALK_DIST', 'MD', origin, destination) * 60 / c.walk_kmh
       bike_minutes: skim('WALK_DIST', 'MD', origin, destination) * 60 / c.bike_kmh
       transit_minutes: >-
         skim('TRANSIT_RIDE', 'MD', origin, destination) + skim('TRANSIT_WAIT', 'MD', origin, destination)
         + skim('TRANSIT_WALK', 'MD', origin, destination)
-      park_out_minutes: >-
-        skim('PARK_OUT_DRIVE', 'MD', origin, destination) + skim('PARK_OUT_RIDE', 'MD', origin, destination)
-        + skim('PARK_OUT_WAIT', 'MD', origin, destination) + skim('PARK_OUT_WALK', 'MD', origin, destination)
-      park_back_minutes: >-
+      # by the tour's own station, where its car is
+      park_minutes: >-
+        where(outbound, skim('CAR_TIME', 'MD', origin, station) + skim('TRANSIT_RIDE', 'MD', station, destination)
+        + skim('TRANSIT_WAIT', 'MD', station, destination) + skim('TRANSIT_WALK', 'MD', station, destination),
+        skim('TRANSIT_RIDE', 'MD', origin, station) + skim('TRANSIT_WAIT', 'MD', origin, station)
+        + skim('TRANSIT_WALK', 'MD', origin, station) + skim('CAR_TIME', 'MD', station, destination))
+      dropped_minutes: >-
+        where(outbound, skim('PARK_OUT_DRIVE', 'MD', origin, destination) + skim('PARK_OUT_RIDE', 'MD', origin, destination)
+        + skim('PARK_OUT_WAIT', 'MD', origin, destination) + skim('PARK_OUT_WALK', 'MD', origin, destination),
         skim('PARK_BACK_DRIVE', 'MD', origin, destination) + skim('PARK_BACK_RIDE', 'MD', origin, destination)
-        + skim('PARK_BACK_WAIT', 'MD', origin, destination) + skim('PARK_BACK_WALK', 'MD', origin, destination)
+        + skim('PARK_BACK_WAIT', 'MD', origin, destination) + skim('PARK_BACK_WALK', 'MD', origin, destination))
       minutes: >-
         where(trip_mode == 'WALK', walk_minutes, where(trip_mode == 'BIKE', bike_minutes,
-        where(trip_mode == 'WALK_TRANSIT', transit_minutes, where(trip_mode == 'PARK_RIDE' or trip_mode == 'KISS_RIDE',
-        where(outbound, park_out_minutes, park_back_minutes), skim('CAR_TIME', 'MD', origin, destination)))))
-      uses_car: >-
-        trip_mode == 'DRIVEALONE' or trip_mode == 'PARK_RIDE' or (is_joint and (trip_mode == 'SHARED2' or trip_mode == 'SHARED3'))
+        where(trip_mode == 'WALK_TRANSIT', transit_minutes, where(trip_mode == 'PARK_RIDE', park_minutes,
+        where(trip_mode == 'KISS_RIDE', dropped_minutes, skim('CAR_TIME', 'MD', origin, destination))))))
+      uses_car: tour.car > 0
+      # what the trip puts on the roads (../../../calibrated's road_trips.yaml): a car for whoever drives, as their passengers are in it, and everybody
+      # in a taxi. By park and ride it goes to the station, or from there
+      cars: >-
+        where(trip_mode == 'RIDEHAIL', number_of_participants, where(tour.drives and (trip_mode == 'DRIVEALONE' or trip_mode == 'SHARED2'
+        or trip_mode == 'SHARED3' or trip_mode == 'PARK_RIDE'), 1, 0))
+      car_from: where(trip_mode == 'PARK_RIDE' and not outbound, station, origin)
+      car_to: where(trip_mode == 'PARK_RIDE' and outbound, station, destination)
   tdd_alts:
     key: tdd
     attrs: [start, end]

@@ -13,6 +13,7 @@ prepare:
     parent: adult and household.num_school_children > 0
     parent_of_young: adult and household.num_young_children > 0
     child: ptype > 5
+    no_licence: adult and not licence
     no_cars: household.no_cars
     few_cars: household.few_cars
     friday: household.weekday == 5
@@ -46,6 +47,8 @@ utilities:
   - p.female_discr * ((chooser.adult and chooser.female) * alt.othdiscr)
   - p.home_worker * (chooser.home_worker * alt.tot_tours)
   - p.home_days * (where(chooser.home_worker, 0, chooser.home_days) * alt.tot_tours)
+  - p.no_licence_escort * (chooser.no_licence * alt.escort)
+  - p.no_licence_other * (chooser.no_licence * (alt.tot_tours - alt.escort))
   - p.no_cars_escort * (chooser.no_cars * alt.escort)
   - p.no_cars_other * (chooser.no_cars * (alt.tot_tours - alt.escort))
   - p.few_cars * (chooser.few_cars * alt.tot_tours)

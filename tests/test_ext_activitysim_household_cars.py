@@ -11,6 +11,7 @@ from polars.testing import assert_frame_equal
 
 import choicegraph
 from blockdata import assert_same_choices, check_same_run, in_blocks, whole_run
+from choicegraph.cli import main
 from choicegraph.core.estimation import estimation
 from choicegraph.core.lint.graph import describe
 from choicegraph.errors import DataError, SpecError
@@ -226,3 +227,24 @@ def test_a_later_model_of_an_estimation_reads_whether_a_car_was_left(ran, tmp_pa
     assert re.search("car_available.*tour_mode_choice makes.* in a run,? and the survey must hold", said[0]), said
     there = cars_there(tmp_path / "after")
     assert there == cars_there(tmp_path / "after", "again") and set(there.values()) == {True, False}
+
+
+# --------------------------------------------------------------------------- calibrating it
+def test_a_calibration_goes_by_the_cars_that_the_tours_got(tmp_path, capsys):
+    """Those that find none choose again, which the chances of what they wished for don't know."""
+    likes = MODE.replace("  - drives * p.sure * chooser.worth", "  - drives * (p.sure * chooser.worth + p.car)")
+    root = make(tmp_path, mode=likes, homes=some_homes(1500))
+    models, asked = root / "packages/travel/models", root / "calibrations/modes"
+    (models / "modes.csv").write_text("name,index,value\nsure,,1\ncar,,0\n", encoding="utf-8")
+    summary = "summaries:\n  modes: {from: tours, share_of: tour_mode}\n"
+    (models / "summaries.yaml").write_text(summary, encoding="utf-8")
+    asked.mkdir(parents=True)
+    (asked / "modes.csv").write_text("tour_mode,target\nBUS,0.65\n", encoding="utf-8")
+    parameters = "[{rows: {tour_mode_choice: car}, move: [-3, 3]}]"
+    text = f"targets: {{modes: {{file: modes.csv, tolerance: 0.002}}}}\nparameters: {parameters}\n"
+    (asked / "calibration.yaml").write_text(text, encoding="utf-8")
+    assert main(["calibrate", "modes", str(root)]) == 0
+    said = "modes follows the run: tour_mode_choice has the tours that find no car at home choose again"
+    assert said in " ".join(capsys.readouterr().out.split())
+    row = pl.read_csv(root / "runs/modes/calibration/targets.csv").row(0, named=True)
+    assert abs(row["saved_run"] - 0.65) <= 0.002 and row["after"] == pytest.approx(row["saved_run"])

@@ -3,7 +3,7 @@
     uv run --group browser --with pillow python docs/capture_could.py PROJECT RUN OUT_DIR [CHROMIUM]
 
 RUN is a finished run of PROJECT, and CHROMIUM a browser to use instead of Playwright's own. The page shows the decision tour_mode_choice
-of examples/brisbane/calibrated, run with `--option sample=100000`. Nothing in the project changes.
+of examples/brisbane/calibrated, run with `--flow models --option sample=100000`. Nothing in the project changes.
 """
 
 import sys

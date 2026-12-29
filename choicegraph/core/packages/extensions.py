@@ -140,7 +140,7 @@ _BUILTIN = Path(__file__).resolve().parents[2] / "extensions"
 
 
 Touches = Callable[[Any, dict[str, Any]], list[str]]
-WhyMeet = Callable[[Any, dict[str, Any]], str | None]
+Why = Callable[[Any, dict[str, Any]], str | None]
 
 
 def never(model: Any, options: dict[str, Any]) -> None:
@@ -226,6 +226,10 @@ class Kind:
     (or None), and `remake(step, model, choosers, options, labels)` adds the rows the step makes for these chooser
     rows at these choices (as `run` logs them), random extras drawn as the run draws them, and returns their keys.
 
+    `chooses_again(model, options)` is for a plain kind that has some of its choosers choose again once all have chosen:
+    it says which ("the tours that find no car at home"), or None. The run then ends with other choices than the
+    probabilities of its model give, so a calibration goes by what the run ends with.
+
     A kind whose choosers choose together (the members of a household) may give each chooser's own probabilities,
     so that a calibration can work out a summary of the choosers' own choices: `marginals(step, model, compiled)`
     returns (the choosers' keys, their probability of each alternative, the alternatives). Its compiled model then
@@ -247,11 +251,12 @@ class Kind:
     before: Callable[..., list[str]] | None = None
     logged: Callable[..., dict[str, dict[str, Any]]] | None = None
     again: Callable[..., Any] | None = None
-    meets: WhyMeet | None = None
+    meets: Why | None = None
     summed: bool = False
     micro: str | Callable[[Any, dict[str, Any]], str] = ""
     made: Callable[..., tuple[str, str, set[str], Any]] | None = None
     remake: Callable[..., Any] | None = None
+    chooses_again: Why | None = None
     marginals: Callable[..., tuple[Any, Any, list[str]]] | None = None
 
     def __post_init__(self) -> None:
@@ -288,12 +293,18 @@ class Kind:
 
     def why_meet(self, model: Any, options: dict[str, Any]) -> str:
         """Why households meet inside the step with this model and these settings ("" when they do not)."""
-        why = self._ask("meets", model, options)
-        if why is not None and not isinstance(why, str):
-            raise SpecError(
-                f"meets() of kind {self._name!r} returned {why!r}; it returns the reason households meet, or None"
-            )
-        return why or ""
+        return self._said("meets", "the reason households meet", model, options)
+
+    def who_again(self, model: Any, options: dict[str, Any]) -> str:
+        """Which of the choosers choose again once all have, with this model and these settings ("" when none do)."""
+        return self._said("chooses_again", "which choosers choose again", model, options) if self.chooses_again else ""
+
+    def _said(self, hook: str, what: str, model: Any, options: dict[str, Any]) -> str:
+        """The words that a function of the kind answers with, "" for None."""
+        said = self._ask(hook, model, options)
+        if said is not None and not isinstance(said, str):
+            raise SpecError(f"{hook}() of kind {self._name!r} returned {said!r}; it returns {what}, or None")
+        return said or ""
 
     def why_micro(self, model: Any, options: dict[str, Any]) -> str:
         """Why the kind needs one choice for each chooser with this model and these settings ("" when it doesn't)."""

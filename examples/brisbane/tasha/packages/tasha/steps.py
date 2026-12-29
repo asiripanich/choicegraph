@@ -907,6 +907,9 @@ def write_travel(step, d, members, homes, tours, acts, ways, cost) -> None:
         pl.col("person", "leaves").first(), destination=pl.col("destination").first(), returns=pl.col("arrives").last(), homeward=pl.col("leaves").last(),
         tour_mode=rank.replace_strict(dict(enumerate(plan.MODES)), return_dtype=pl.String),
     ).with_columns(**hours(), takes=pl.Series(np.asarray(["NOTHING", "CAR", "PARK_RIDE", "BIKE"])[d.way[s[first]]]))  # fmt: skip
+    # whoever is driven all the way goes by RIDE, as in ../activitysim: SHARED2 and SHARED3 are the driver's
+    driven = pl.col("tour_mode").is_in(plan.IN_CAR) & (pl.col("takes") != "CAR")
+    by = by.with_columns(tour_mode=pl.when(driven).then(pl.lit("RIDE")).otherwise("tour_mode"))
     lone = by[added].select(
         tour_id="tour",
         tour_category=pl.lit("non_mandatory"),
@@ -952,12 +955,13 @@ def in_the_car(step, d, tours, ids, first, many, nth, car, ride, riders) -> np.n
 
 
 def trips_from_work(step) -> None:
-    """The two trips of each tour from work. ../calibrated's models say only in which hours they are made."""
+    """The two trips of each tour from work. ../calibrated's models say only in which hours they are made. Whoever rides along has one
+    driver."""
     tours = step.table("tours").filter(pl.col("tour_category") == "atwork")
     for k, out in enumerate((True, False)):
         trips = tours.select(
             outbound=pl.lit(out), trip_num=pl.lit(1), trip_count=pl.lit(1), purpose="tour_type" if out else pl.lit("work"),
-            depart="start" if out else "end", way=pl.col("tour_mode").replace(dict.fromkeys(plan.IN_CAR, "CAR")), trip_mode="tour_mode",
+            depart="start" if out else "end", way=pl.col("tour_mode").replace(dict.fromkeys(plan.IN_CAR, "CAR")), trip_mode=pl.col("tour_mode").replace("RIDE", "SHARED2"),
         )  # fmt: skip
         ends = tours["tour_origin"], tours["destination"]
         keys = step.new_keys("trips", tours["tour_id"], np.full(len(tours), k + 1))

@@ -1,9 +1,9 @@
-# The cars of a run, from zone to zone in each period of the day. Everybody of a joint tour is in one row, so the row counts for all of them.
+# The cars of a run, from zone to zone in each period of the day: one for each trip that somebody drives.
 od_matrices:
   from: trips
   mode_column: trip_mode
-  weight: number_of_participants
-  origin: origin
-  destination: destination
+  weight: cars
+  origin: car_from
+  destination: car_to
   period: depart_period
   classes: classes.yaml#classes
