@@ -10,15 +10,15 @@ import { levelName, whole } from "./compare-numbers.js";
 const MINUS = "\u2212", GUIDE = "https://cg.amarin.dev/dev/who-gains.html";
 
 // ---------------------------------------------------------------------- the question
-// asks: what the address says: {by, on ("map"), area}
-export function useGains({ on, page, base, runs, run, made, filters, anyway, asks }) {
-  const { by, area } = asks, map = asks.on === "map";
-  const question = on && run ? JSON.stringify([base, runs, run, made, filters, anyway, map ? area : by, map]) : null;
+// own: the runs that stand beside another than the base; asks: what the address says: {by, on ("map"), area}
+export function useGains({ on, page, base, own, runs, run, made, filters, anyway, asks }) {
+  const { by, area } = asks, map = asks.on === "map", under = own[run] || base;
+  const question = on && run ? JSON.stringify([base, own, runs, run, made, filters, anyway, map ? area : by, map]) : null;
   const found = useAsked("dashboard/gains", question, {
-    base, runs: runs.join(","), run, filters: JSON.stringify(filters), anyway: anyway.join(","), page,
+    base, bases: JSON.stringify(own), runs: runs.join(","), run, filters: JSON.stringify(filters), anyway: anyway.join(","), page,
     ...(!map ? { by } : area === ZONES ? { map: "1", zones: "1" } : { map: "1", area }),
   });
-  const ground = useAsked("map", on && run && map ? JSON.stringify([base, made]) : null, { run: base });
+  const ground = useAsked("map", on && run && map ? JSON.stringify([under, made]) : null, { run: under });
   return { ...found, ground };
 }
 
@@ -38,7 +38,7 @@ const people = (view) => view.unit === "persons" ? "people" : view.unit;
 const ofIncome = (share) => share === null ? "" : `${share < 0 ? MINUS : "+"}${Math.abs(100 * share).toFixed(1)}%`;
 
 // ---------------------------------------------------------------------- the screen
-// runs: those that can be shown beside the base; run: the one that is; command: what prints the same
+// base: what the run stands beside; runs: those that can be shown so; run: the one that is; command: what prints the same
 export function Gains({ base, runs, run, asks, found, go, some, clear }) {
   const { view, fresh, error, ground } = found, map = asks.on === "map";
   if (!run) return html`<section class="ccard cstate"><h2>Nothing to compare</h2><p class="mut">Who gains is told of a change. Tick a scenario in the list, so that it stands beside ${base}.</p></section>`;
@@ -46,7 +46,7 @@ export function Gains({ base, runs, run, asks, found, go, some, clear }) {
   const told = view && !view.why && view.run === run;
   return html`
     <div class="cask">
-      ${runs.length > 1 ? html`<div class="cviews" role="group" aria-label="Which run">${runs.map((r) => html`<button key=${r} class="mono" aria-pressed=${r === run} onClick=${() => go({ of: r === runs[0] ? "" : r })}>${r}</button>`)}</div>` : null}
+      ${runs.length > 1 ? html`<div class="cviews" role="group" aria-label="Which run">${runs.map((r) => html`<button key=${r} class="mono" aria-pressed=${r === run} onClick=${() => go({ of: r })}>${r}</button>`)}</div>` : null}
       <div class="cviews" role="group" aria-label="How it is told"><button aria-pressed=${!map} onClick=${() => go({ on: "" })}>By group</button><button aria-pressed=${map} onClick=${() => go({ on: "map" })}>On a map</button></div>
       ${told && !map && view.can_by.length ? html`<${GroupBy} view=${view} pick=${(by) => go({ by })} />` : null}
       ${told && map && view.map && view.map.areas.length ? html`<label class="cask-one"><span>Show</span><select value=${view.map.by || ZONES} onChange=${(e) => go({ area: e.target.value })}>
@@ -130,7 +130,7 @@ function Note({ view, main, per }) {
       ${same ? ` Of the ${amount(view, main, Math.abs(all))}${per}, ${amount(view, main, Math.abs(kept))} is what ${all < 0 ? "the trips they still make got worse by" : "the trips they made anyway got better by"}. The rest is from trips that they changed.` : ""}</p>
     ${view.in_money ? html`<p class="mut">A dollar is worth less to those who have more of them. A minute counts the same for everybody.${vot ? ` Here an hour is ${view.currency}${vot.value} for everyone: ${vot.source}.` : ""}</p>` : null}
     ${asked < there ? html`<p class="mut">Worked out for ${whole(asked)} of the ${whole(there)} households, evenly spread.</p>` : null}
-    ${view.notes.map((n) => html`<p class="mut" key=${n}>${sentence(n)}.</p>`)}
+    ${view.notes.map((n) => html`<p class="mut" key=${n}>${sentence(n)}</p>`)}
     <p class="mut">Not in here: what the scenario costs to build and run, what tolls, fares and fuel tax bring in, crashes and emissions. <a class="link" href=${GUIDE} target="_blank" rel="noreferrer">How it is worked out</a></p>
   </div>`;
 }

@@ -1,9 +1,9 @@
 """How far each result of a study can move, and which input moves it most.
 
 A study runs a project as it is (run 0) and N times more with drawn inputs (runs 1 to N). `numbers` reads what one
-finished run left, `ranges` puts the runs together, and `changes` takes a scenario's runs beside the base's runs of the
-same draws first. core.study_results writes and says them, and core.dashboard.studies works out the same of the dashboard's
-tables.
+finished run left, `ranges` puts the runs together, and `changes` takes a scenario's runs beside those of the same draws of
+the project first, or of the scenario that it starts from (core.saved.study_runs.base_of). core.study_results writes and says
+them, and core.dashboard.studies works out the same of the dashboard's tables.
 
 **The range.** low, middle and high are the 5th, 50th and 95th percentile of the drawn runs: 90 in 100 runs lie
 between low and high. With fewer than 20 drawn runs they are the lowest, the median and the highest, and all runs lie
@@ -76,17 +76,25 @@ class Found:
     """What a set of runs says. ranges: a row for each table, row and value, with the columns ORDER (`runs`: the drawn
     runs that have the row), and `up` and `down`, the drawn runs over 0 and under it. effects: table, row, value,
     input, effect, share, and `chance`, the share that an input which does nothing gets in 1 of 20 studies; empty when
-    there are too few runs. runs: the drawn runs. needed: the drawn runs it takes to say what moves a result."""
+    there are too few runs. runs: the drawn runs. needed: the drawn runs it takes to say what moves a result. note: what to know
+    of a scenario's changes, as that it has other households."""
 
     ranges: pl.DataFrame
     effects: pl.DataFrame
     runs: int
     needed: int = 0
+    note: str = ""
 
 
-def beside(scenario: str) -> str:
+def beside(scenario: str, base: str = BASE) -> str:
     """The name of a scenario's changes among the results: `free_transit beside base`."""
-    return f"{scenario} beside {BASE}"
+    return f"{scenario} beside {base}"
+
+
+def parted(name: str) -> tuple[str, str | None]:
+    """The scenario that a name among the results is of, and what its changes are from; None for its own numbers."""
+    scenario, _, base = name.partition(beside("", ""))
+    return scenario, base or None
 
 
 # --------------------------------------------------------------------------- the numbers of the runs

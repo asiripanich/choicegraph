@@ -47,7 +47,8 @@ export function Decisions({ panels, columns, rank, order, current, open, faded, 
 }
 
 // ---------------------------------------------------------------------- the numbers
-export function Numbers({ view, ask, columns, rank, base, state, go, open, charts, runs, clear, summary }) {
+// groups: the runs that others stand beside, with their columns (compare-state.js)
+export function Numbers({ view, ask, groups, columns, rank, base, state, go, open, charts, runs, clear, summary }) {
   const alone = !columns.length;
   const top = view.levels.find((l) => !l.parent);
   const nobody = view.levels.length > 0 && view.levels.every((l) => l.kept === 0) || top && top.kept === 0;
@@ -59,17 +60,17 @@ export function Numbers({ view, ask, columns, rank, base, state, go, open, chart
   const plain = view.panels.filter((p) => !p.by_zone);
   const zones = view.panels.filter((p) => p.by_zone);
   const panels = one ? [one] : state.order === "moved" ? byChange(plain, rank) : plain;
-  const panel = (p) => html`<${Panel} key=${p.name + (one ? "|open" : "")} panel=${p} columns=${columns} base=${base} view=${shows} open=${!!one} onOpen=${() => open(p.name)} ask=${ask} row=${state.row} onRow=${(row) => go({ row })} summary=${summary} />`;
+  const panel = (p) => html`<${Panel} key=${p.name + (one ? "|open" : "")} panel=${p} groups=${groups} columns=${columns} base=${base} view=${shows} open=${!!one} onOpen=${() => open(p.name)} ask=${ask} row=${state.row} onRow=${(row) => go({ row })} summary=${summary} />`;
   const left = Object.entries(view.left_out);
   return html`${alone && (runs.filter((r) => !r.study).length < 2 || refused) ? html`<section class="ccard cstate"><${Alone} base=${base} runs=${runs} refused=${refused} /></section>` : null}
     <${Uncertain} studies=${view.studies} columns=${columns} />
-    <${Heads} heads=${view.heads} columns=${columns} base=${base} levels=${view.levels} summary=${summary} />
+    <${Heads} heads=${view.heads} groups=${groups} levels=${view.levels} summary=${summary} />
     <div ref=${charts}></div>
     <div class="cbarrow">
       <div class="cviews" role="group" aria-label="What the charts show">${Object.entries(VIEWS).filter(([k]) => !alone || k !== "change").map(([k, name]) => html`<button aria-pressed=${shows === k} onClick=${() => go({ view: k })}>${name}</button>`)}</div>
       ${one ? html`<button class="btn cevery" onClick=${() => go({ open: "" })}>Every decision</button>` : alone ? null : html`<label class="mut sm">Order <select value=${state.order} onChange=${(e) => go({ order: e.target.value })}>
         <option value="run">Run order</option><option value="moved">${rank.title}</option></select></label>`}
-      <${Legend} columns=${columns} base=${base} view=${shows} open=${!!one} own=${view.panels.some((p) => (p.alternatives || []).some((r) => r.spans[""]))} />
+      <${Legend} groups=${groups} columns=${columns} base=${base} view=${shows} open=${!!one} own=${view.panels.some((p) => (p.alternatives || []).some((r) => r.spans[""]))} />
     </div>
     <section class=${one ? "cpanels one" : "cpanels"} aria-label="Decisions">${panels.map(panel)}</section>
     ${!one && zones.length ? html`<${ByZone} zones=${zones} panel=${panel} />` : null}
@@ -138,14 +139,15 @@ export function Waiting() {
 // ---------------------------------------------------------------------- what no filter reaches: roads, transit, trips in the matrices, time and memory
 const TABLES = { roads: "Roads", transit: "Transit", trips: "Trips in the matrices" };  // `runs`, time and memory, is under How it ran
 
-export function Beside({ base, made, columns, anyway, filtered }) {
+// baseOf(run): what it stands beside
+export function Beside({ baseOf, made, columns, anyway, filtered }) {
   const runs = [...new Set(columns.filter((c) => c.kind !== "study").map((c) => c.run))];
   const [open, setOpen] = useState(false);
   const [pick, setPick] = useState("");
   const [got, setGot] = useState({});  // run -> its tables, or {error}
-  const run = runs.includes(pick) ? pick : runs[0];
+  const run = runs.includes(pick) ? pick : runs[0], base = baseOf(run);
   const forced = anyway.includes(run);
-  const key = `${run}|${forced}|${made}`;
+  const key = `${run}|${base}|${forced}|${made}`;
   useEffect(() => {
     if (!open || !run || got[key]) return;
     api(`dashboard/beside?base=${encodeURIComponent(base)}&run=${encodeURIComponent(run)}${forced ? "&anyway=1" : ""}`).then(

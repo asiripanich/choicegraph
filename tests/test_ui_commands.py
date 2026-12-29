@@ -83,6 +83,7 @@ def test_one_alone_takes_a_name_and_several_have_their_own(city):
         "way": ["base", "dearer"],
         "free": "",
         "no_base": False,
+        "lone": {},
         "studies": {},
     }
 
@@ -101,16 +102,22 @@ def test_a_scenario_that_starts_from_another_is_read_against_that_ones_run(city)
     (city / "scenarios" / "2050_toll.yaml").write_text("extends: 2050\ncoefficients: {tour_mode: {b_cost: -0.9}}\n")
     (city / "scenarios" / "a_ferry.yaml").write_text("extends: 2050_toll\n")
     things = ["scenario/a_ferry", "scenario/2050_toll"]
-    assert plan(city, *things)["no_base"]
-    assert plan(city, *things)["commands"] == ["choicegraph run . --scenario 2050_toll,a_ferry"]  # that one goes first
+    got = plan(city, *things)
+    assert got["no_base"] and got["lone"] == {"2050_toll": "2050"}  # what it starts from was not run and is not ticked
+    assert got["commands"] == ["choicegraph run . --scenario 2050_toll,a_ferry"]  # that one goes first
     (one,) = asked(city, {"things": things})
-    assert one.bases == {"2050_toll": "base", "a_ferry": "2050_toll"}
+    assert one.bases == {"2050_toll": ["base"], "a_ferry": ["2050_toll"]}
     finished(city, "2050")
-    assert not plan(city, *things)["no_base"]
+    got = plan(city, *things)
+    assert not got["no_base"] and not got["lone"]
+    finished(city, "base")
     (one,) = asked(city, {"things": things})
-    assert one.bases == {"2050_toll": "2050", "a_ferry": "2050_toll"}
+    assert one.bases == {"2050_toll": ["2050", "base"], "a_ferry": ["2050_toll", "2050", "base"]}
+    assert plan(city, "scenario/a_ferry")["lone"] == {"a_ferry": "2050_toll"}
     finished(city, "other")
-    for start, bases in (("other", {"2050_toll": "other", "a_ferry": "other"}), (commands.COLD, one.bases)):
+    picked = {"things": ["scenario/a_ferry"], "start": "other"}  # the run that all start from is what they stand beside
+    assert asked(city, picked)[0].bases == {"a_ferry": ["other"]} and not commands.plan(city, picked)["lone"]
+    for start, bases in (("other", {"2050_toll": ["other"], "a_ferry": ["other"]}), (commands.COLD, one.bases)):
         assert asked(city, {"things": things, "start": start})[0].bases == bases
     below = {thing["id"] for thing in commands.things(ProjectDecl.load(city)) if thing.get("below")}
     assert below == set(things)
@@ -180,7 +187,7 @@ def test_what_few_runs_need_goes_to_the_commands_that_take_it(city):
     assert not got["no_base"]
     (it,) = asked(city, {"things": ["scenario/dearer"], "start": commands.COLD, "options": {"households": "a b"}})
     assert it.typed == "choicegraph run . --scenario dearer --cold --option 'households=a b'"
-    assert it.argv[-2:] == ("--option", "households=a b") and it.bases == {"dearer": "base"}
+    assert it.argv[-2:] == ("--option", "households=a b") and it.bases == {"dearer": ["base"]}
     (it,) = asked(city, {"calibration": "modes", "cores": "2", "options": {"households": "50"}})
     assert it.typed == "choicegraph calibrate modes --cores 2 --option households=50"
     for bad, said in (

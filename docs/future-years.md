@@ -89,14 +89,14 @@ $ choicegraph run .
 $ choicegraph run . --scenario 2050,2050_dearer_driving
 ```
 
-2050 goes first, because its policies [start from its road times and shadow prices](scenarios.md#starting-from-another-run), which saves passes.
+2050 goes first, because its policies [start from its road times and shadow prices](scenarios.md#starting-from-another-run), which saves passes. For a trial on fewer households give
+a percent, `--sample 10%`: 5,000 households would be another share of 2050's than of today's, and `compare` refuses such a pair.
 
-`compare` puts a run beside that of the scenario that it starts from. `--base` names another:
+**`compare` puts each run beside that of the scenario it starts from**, so the change is what this one file does. `--base` puts them all beside one run, for another question:
 
 | The question | The command |
 | --- | --- |
-| What does the policy do, in 2050? | `choicegraph compare 2050_dearer_driving` |
-| What do the years bring? | `choicegraph compare 2050` |
+| What do the years bring, and what does the policy do in 2050? | `choicegraph compare 2050,2050_dearer_driving` |
 | What do the years and the policy bring together? | `choicegraph compare 2050_dearer_driving --base base` |
 
 ```{raw} html
@@ -104,6 +104,16 @@ $ choicegraph run . --scenario 2050,2050_dearer_driving
 ```
 
 This is 50,000 households of the Bay Area beside a made-up 2050 with 30% more households and jobs. Beside today, dearer driving seems to bring more traffic, because of all who live there in 2050.
+
+The first command prints both, each beside its own:
+
+```{literalinclude} compare_output/years.txt
+:language: console
+:class: cg-wide
+```
+
+**2050 has other households, and the note says so.** Totals hold that difference: more people drive more miles. Shares, and numbers per household or person, do not: each person
+drives 12.7% less (`vmt_per_capita`).
 
 **Between two years the range is wider.** Two scenarios of 2050 have the same people, so most of what chance does is the same in both and drops out of the change. Today and
 2050 have different people, so the range holds the chance of both: here the miles change by 11.0% to 13.7% from today to 2050, and by 7.5% to 7.9% with the policy.
@@ -122,6 +132,14 @@ scenario that sets it over all that take it:
 
 Change the cost per mile of 2050, and 2050_fast_transit follows, while 2050_dearer_driving keeps its own 30. The bar at the bottom says so, and how many saved runs are
 out of date. [More about the sheet](ui-scenarios.md).
+
+On the Results tab, tick the year and its policies, and each stands beside the one that it starts from. **Compared with** puts them all beside one instead:
+
+```{raw} html
+:file: _generated/showcase/video-policy-beside-its-year.html
+```
+
+![Three runs, each beside the one it starts from. 2050 has other households than base, 65,000 instead of 50,000. Vehicle miles: 2,444,653 in base, 12.4% more in 2050; 2,747,142 in 2050, 7.7% fewer with dearer driving there and 1.0% fewer with fast transit](ui-future-results.png)
 
 ## When 2050 is what you work from
 

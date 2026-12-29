@@ -3,7 +3,7 @@
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, coded, focusNow, sentence, soft } from "./common.js";
 import { Mark } from "./compare-numbers.js";
-import { bases, called } from "./compare-state.js";
+import { bases, called, ownBases } from "./compare-state.js";
 import { chipOf, fmtSeconds } from "./runs.js";
 
 const nameIn = (runs, name) => runs.some((r) => r.name === name);
@@ -40,8 +40,9 @@ export const boxOf = (name) => [...document.querySelectorAll(".crun input")].fin
 
 const NOT_WHOLE = "It did not finish, so there are no numbers to show. Click its name to see how far it got.";
 
-// ticked: the names of the runs that are shown; toggle(name): its box; only(name): that run and no other; rebase(name): another base
-export function Runs({ runs, saved, ticked, state, view, columns, gone, toggle, only, rebase, anyway }) {
+// ticked: the names of the runs that are shown; each: whether some stand beside another than the base; toggle(name): its box; only(name): that
+// run and no other; rebase(name): another base for all, "" for each its own
+export function Runs({ runs, saved, ticked, state, each, view, columns, gone, toggle, only, rebase, anyway }) {
   const known = new Map(runs.map((r) => [r.name, r]));
   const folder = new Map(saved.map((r) => [r.name, r]));
   const slotOf = (name) => {
@@ -82,12 +83,14 @@ export function Runs({ runs, saved, ticked, state, view, columns, gone, toggle, 
   const count = ticked.filter((n) => names.includes(n)).length;
   // the base is one of those that are ticked: of a study, its own run of the project as it is
   const choices = bases(runs.filter((r) => ticked.includes(r.name) || ticked.includes(r.study)));
+  // whether some could stand beside another than the base that they would have
+  const can = each || choices.length > 2 && Object.keys(ownBases(runs, { base: choices[0].name, places: ticked })).length > 0;
   const hint = count > 1 ? "Click a name to see that run only." : !count ? "Tick a run to see its results." : known.has(ticked[0]) ? "Tick another run to compare it with this one." : "";
   return html`<section class="cruns" aria-label="Saved runs">
     <h2>Saved runs</h2>
     ${hint ? html`<p class="mut csmall">${hint}</p>` : null}
-    ${choices.length > 1 ? html`<label class="cbase-pick"><span>Compared with</span><select class="mono" value=${state.base} onChange=${(e) => rebase(e.target.value)}>
-      ${choices.map((r) => html`<option value=${r.name}>${called(r)}</option>`)}</select></label>` : null}
+    ${choices.length > 1 ? html`<label class=${`cbase-pick${can ? " can" : ""}`}><span>Compared with</span><select class=${each ? "" : "mono"} value=${each ? "" : state.base} onChange=${(e) => rebase(e.target.value)}>
+      ${can ? html`<option value="">the one each starts from</option>` : null}${choices.map((r) => html`<option value=${r.name}>${called(r)}</option>`)}</select></label>` : null}
     <div class="crunlist">${names.map(row)}</div>
     ${gone.map((n) => html`<div class="ccannot" role="note"><p><span class="mono">${n}</span> is gone: there is no saved run of this name any more.</p><button class="btn" onClick=${() => toggle(n)}>Take it off the list</button></div>`)}
   </section>`;

@@ -29,10 +29,11 @@ This page shows how to read these two tabs of [the browser app](ui.md).
 | Ticked | What you see |
 |---|---|
 | one run | its own results |
-| two or more | the runs beside a base, each in its own colour |
+| two or more | what each changes, in its own colour |
 
 - **Click the name of a run** to see that run and no other.
-- **Compared with** picks the base from the runs that are ticked. The project as it is comes first, if it is one of them.
+- **Each scenario stands beside the one it starts from**, if that is ticked too: [a policy of 2050](future-years.md#in-the-browser-app) beside 2050. The others stand
+  beside the project. **Compared with** puts them all beside one.
 - **A run that failed or was stopped has no box to tick.** Click its name to see its message and the steps it got through.
 - **A run of several seeds** is one run in the list. Click its name to have its seeds under it.
 
@@ -77,8 +78,8 @@ A study can show everyone, and the segments saved before its runs.
 - **+ New summary** at the left [adds a table of your own](ui-summaries.md).
 
 At the foot are the roads, transit and the matrices, and the summary tables with every column. They are for
-everyone: no filter reaches them. Only [several seeds](how-sure.md#when-to-run-several-seeds) give the first three a range. A run of other households or another seed than the
-base is shown only after you press **Compare anyway**, with a warning.
+everyone: no filter reaches them. Only [several seeds](how-sure.md#when-to-run-several-seeds) give the first three a range. A run of another sample or another seed than the
+base is shown only after you press **Compare anyway**.
 
 ### How sure the numbers are
 
@@ -89,7 +90,7 @@ project's own value. A study that varies less has narrower ranges, and is no sur
 ![two studies side by side: one varies the cost of driving, the fares and the weight of travel time, the other only the cost of driving](https://cg.amarin.dev/stable/_images/ui-compare-uncertain.png)
 
 In the panels, the line of a study is how far the uncertain inputs move a number, with the input that moves it most under it. It says nothing about
-chance, as all runs of a study have the same households and random draws. A filled dot goes the same way in every draw (in nearly every
+chance, as every draw has the same households and random numbers. A filled dot goes the same way in every draw (in nearly every
 one, where there are 20 or more), and a hollow one up in some and down in others.
 
 ![tour_mode_choice, open, with two studies: the range of the project as it is and of free transit in each, and the input that moves each mode most](https://cg.amarin.dev/stable/_images/ui-compare-study.png)
