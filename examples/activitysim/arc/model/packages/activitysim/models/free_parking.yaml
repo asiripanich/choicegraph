@@ -1,0 +1,14 @@
+# from ActivitySim's free_parking.csv
+type: mnl
+unit: persons
+filter: chooser.workplace_zone_id >= 0
+alternatives:
+- free
+- pay
+utilities:
+- p.constant[alt]
+- p.b[alt] * where(chooser.hh_income >= 100000, 1, 0)
+- p.b_2[alt] * (where(chooser.hh_income >= 50000, 1, 0) * where(chooser.hh_income < 100000, 1, 0))
+- p.b_3[alt] * (chooser.hhsize > 3)
+- p.b_4[alt] * (household.auto_ownership > chooser.num_workers)
+- p.b_5[alt] * (household.auto_ownership < chooser.num_workers)

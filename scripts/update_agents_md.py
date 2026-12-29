@@ -36,6 +36,7 @@ ROOT = Path(__file__).resolve().parent.parent
 AGENTS = ROOT / "AGENTS.md"
 PLACEHOLDER = "(describe this folder)"
 CODE_FOLDERS = ("choicegraph/core", "choicegraph/kernels", "choicegraph/machine")
+MODELS_TO_READ = re.compile(r"examples/activitysim/[^/]+/model/")  # written by model_files.py: one line says them all
 BLOCK = re.compile(r"(<!-- BEGIN GENERATED: (\w+) -->\n)(.*?)(<!-- END GENERATED: \2 -->)", re.S)
 CLASS_NAME = re.compile(r"(?<![\w./])([A-Z][a-z]\w*)\.(\w+)")  # World.load, but not AGENTS.md or a path's Name.ext
 
@@ -121,7 +122,8 @@ def _required_folders() -> list[str]:
     ).stdout.split()
     folders = {f.split("/")[0] + "/" for f in files if "/" in f and not f.startswith(".")}
     folders |= {f.rsplit("/", 1)[0] + "/" for f in files if f.startswith("choicegraph/") and f.endswith("/__init__.py")}
-    folders |= {f.rsplit("/", 1)[0] + "/" for f in files if f.endswith("/project.yaml")}
+    projects = {f.rsplit("/", 1)[0] + "/" for f in files if f.endswith("/project.yaml")}
+    folders |= {p for p in projects if not MODELS_TO_READ.fullmatch(p)}
     return sorted(folders)
 
 

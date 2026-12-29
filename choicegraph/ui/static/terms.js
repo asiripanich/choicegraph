@@ -169,7 +169,11 @@ export function TermEditor({ model, section = "terms", held, term = null, what =
   held.leave = async () => submit("left");
   useDraft(changed && !idle && (!held.saving || held.go) ? now || held.called : null, what, () => say.may === "yes" && ready && !unsure && (submit("left"), true));
   useEffect(() => {  // the keyboard or a click went to something else: not to what belongs to the writing, such as how the names show
-    const away = ({ target }) => { if (target.isConnected && own.current && !own.current.contains(target) && !(target.closest && target.closest("[data-writes]"))) held.leave(); };
+    const away = ({ type, target }) => {
+      if (!target.isConnected || !own.current || own.current.contains(target) || target.closest && target.closest("[data-writes]")) return;
+      if (type === "focusin" && target.contains(own.current)) return;  // the table around it: in Safari a button that is clicked leaves the keyboard to that
+      held.leave();
+    };
     for (const what of ["click", "focusin"]) document.addEventListener(what, away);
     return () => { for (const what of ["click", "focusin"]) document.removeEventListener(what, away); };
   }, [held]);

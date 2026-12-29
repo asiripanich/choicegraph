@@ -1,0 +1,60 @@
+# from ActivitySim's non_mandatory_tour_destination.csv
+type: mnl
+unit: tours
+alternatives_from: zones
+od:
+  orig: chooser.origin
+  period: MD
+filter: chooser.tour_category == 'joint'
+prepare:
+  derived:
+    tour_purpose: tour_type
+    origin: person.home_zone_id
+    out_period: '''MD'''
+    in_period: '''MD'''
+    auto_ownership: person.household.auto_ownership
+    hhsize: person.household.hhsize
+    num_workers: person.household.num_workers
+    age: person.age
+    value_of_time: person.value_of_time
+    density_index: person.household.home_zone_id.density_index
+    parent_tour_mode: ''''''
+    is_mandatory: 'False'
+    is_joint: 'False'
+    is_atwork_subtour: 'False'
+    is_escort: 'False'
+    free_parking_available: 'False'
+    sov_auto_op_cost: c.costPerMile
+    sr2_auto_op_cost: c.costPerMile
+    sr3p_auto_op_cost: c.costPerMile
+logsums:
+  tour_mode_choice: tour_mode_choice.yaml
+logsum_inputs:
+  tour_mode_choice:
+    number_of_participants: 1
+    num_escortees: 0
+    duration: 0
+sample:
+  size: 30
+  cap_at_available: true
+utilities:
+- p.Distance_piecewise_linear_from_0_to_1_miles[tour_type] * min(max(od.DIST, 0), 1)
+- p.Distance_piecewise_linear_from_1_to_2_miles[tour_type] * min(max(od.DIST - 1, 0), 1)
+- p.Distance_piecewise_linear_from_2_to_5_miles[tour_type] * min(max(od.DIST - 2, 0), 3)
+- p.Distance_piecewise_linear_from_5_to_15_miles[tour_type] * min(max(od.DIST - 5, 0), 10)
+- p.Distance_piecewise_linear_for_15_miles[tour_type] * max(od.DIST - 15.0, 0)
+- |-
+  log(1 + p.size_AGE0519[tour_type] * dest.AGE0519 + p.size_HEREMPN[tour_type] * dest.HEREMPN + p.size_HSENROLL[tour_type] * dest.HSENROLL + p.size_OTHEMPN[tour_type] * dest.OTHEMPN + p.size_RETEMPN[tour_type] * dest.RETEMPN + p.size_TOTHH[tour_type] * dest.TOTHH)
+- p.coef_mode_logsum * logsum.tour_mode_choice
+availability: |-
+  where(chooser.tour_type == 'escort', dest.AGE0519 + dest.HEREMPN + dest.HSENROLL + dest.RETEMPN, where(chooser.tour_type == 'shopping', dest.RETEMPN, where(chooser.tour_type == 'eatout' or chooser.tour_type == 'othmaint' or chooser.tour_type == 'social', dest.HEREMPN + dest.RETEMPN, dest.HEREMPN + dest.HSENROLL + dest.OTHEMPN + dest.RETEMPN + dest.TOTHH))) > 0
+keys:
+  tour_type:
+    from: chooser.tour_type
+    values:
+    - escort
+    - shopping
+    - eatout
+    - othmaint
+    - social
+    - othdiscr

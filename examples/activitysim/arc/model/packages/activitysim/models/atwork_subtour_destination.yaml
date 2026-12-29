@@ -1,0 +1,110 @@
+# from ActivitySim's atwork_subtour_destination.csv
+type: mnl
+unit: tours
+alternatives_from: zones
+od:
+  orig: chooser.origin
+  period: MD
+filter: chooser.tour_category == 'atwork'
+prepare:
+  derived:
+    tour_purpose: '''atwork'''
+    origin: person.workplace_zone_id
+    out_period: '''PM'''
+    in_period: '''PM'''
+    auto_ownership: person.household.auto_ownership
+    hhsize: person.household.hhsize
+    num_workers: person.household.num_workers
+    age: person.age
+    density_index: person.household.home_zone_id.density_index
+    parent_tour_mode: ''''''
+    is_mandatory: 'False'
+    is_joint: 'False'
+    is_atwork_subtour: 'False'
+    is_escort: 'False'
+    free_parking_available: 'False'
+    I_PCT10TO20: person.household.I_PCT10TO20
+    I_PCT20TO40: person.household.I_PCT20TO40
+    I_PCTLT10K: person.household.I_PCTLT10K
+    PARKRATE: person.household.PARKRATE
+    home_zone_id: person.household.home_zone_id
+    is_adult: person.is_adult
+    is_age1617: person.is_age1617
+    is_age1622: person.is_age1622
+    is_age4059: person.is_age4059
+    is_age6079: person.is_age6079
+    is_age60plus: person.is_age60plus
+    is_ageless40: person.is_ageless40
+    is_driving_age: person.is_driving_age
+    is_female: person.is_female
+    is_hh_with_child_16plus: person.is_hh_with_child_16plus
+    is_hh_with_child_less16: person.is_hh_with_child_less16
+    is_hhsize1: person.is_hhsize1
+    is_high_income: person.household.is_high_income
+    is_income_10K_20K: person.is_income_10K_20K
+    is_income_20K_40K: person.is_income_20K_40K
+    is_income_less10K: person.is_income_less10K
+    is_income_less50K: person.is_income_less50K
+    is_k12: person.is_k12
+    is_low_income: person.household.is_low_income
+    is_male: person.is_male
+    is_medium_income: person.household.is_medium_income
+    is_no_income: person.is_no_income
+    is_nonworker_adult: person.is_nonworker_adult
+    is_predrive: person.is_predrive
+    is_rural_or_exurban: person.is_rural_or_exurban
+    is_very_high_income: person.household.is_very_high_income
+    is_worker: person.is_worker
+logsums:
+  tour_mode_choice: tour_mode_choice.yaml
+logsum_inputs:
+  tour_mode_choice:
+    tour_type: ''
+    is_tour: false
+    has_hours: false
+    number_of_participants: 1
+    start: 28
+    end: 28
+sample:
+  size: 30
+  spec: atwork_subtour_destination_sample.yaml
+  cap_at_available: true
+utilities:
+- |-
+  -0.03445 * where(chooser.tour_type == 'business' and person.ptype == 1, min(od.SOV_FREE_DISTANCE__MD, 20), 0)
+- |-
+  -0.1864 * where(chooser.tour_type == 'business' and person.ptype != 1, min(od.SOV_FREE_DISTANCE__MD, 20), 0)
+- |-
+  -0.2266 * where(chooser.tour_type == 'eat' and person.ptype == 1, min(od.SOV_FREE_DISTANCE__MD, 20), 0)
+- |-
+  -0.3905 * where(chooser.tour_type == 'eat' and person.ptype != 1, min(od.SOV_FREE_DISTANCE__MD, 20), 0)
+- |-
+  -0.1468 * where(chooser.tour_type == 'maint' and person.ptype == 1, min(od.SOV_FREE_DISTANCE__MD, 20), 0)
+- |-
+  -0.3176 * where(chooser.tour_type == 'maint' and person.ptype != 1, min(od.SOV_FREE_DISTANCE__MD, 20), 0)
+- 1.0 * where(chooser.tour_type == 'business', logsum.tour_mode_choice, 0)
+- 1.0 * where(chooser.tour_type == 'eat', logsum.tour_mode_choice, 0)
+- 1.0 * where(chooser.tour_type == 'maint', logsum.tour_mode_choice, 0)
+- |-
+  0.461 * where(chooser.tour_type == 'business', log(1 + p.size_N4445 * dest.N4445 + p.size_N54 * dest.N54 + p.size_N62 * dest.N62 + p.size_N72 * dest.N72 + p.size_N81 * dest.N81), 0)
+- |-
+  0.6904 * where(chooser.tour_type == 'eat', log(1 + p.size_N4445 * dest.N4445 + p.size_N54 * dest.N54 + p.size_N62 * dest.N62 + p.size_N72 * dest.N72 + p.size_N81 * dest.N81), 0)
+- |-
+  0.6166 * where(chooser.tour_type == 'maint', log(1 + p.size_N4445 * dest.N4445 + p.size_N54 * dest.N54 + p.size_N62 * dest.N62 + p.size_N72 * dest.N72 + p.size_N81 * dest.N81), 0)
+- 2.485 * (not (chooser.tour_mode == 'DRIVEALONEFREE' or chooser.tour_mode == 'DRIVEALONEPAY'))
+- 0.135698 * min(od.SOV_FREE_DISTANCE__MD, 20)
+- -0.0123613 * min(od.SOV_FREE_DISTANCE__MD, 20) ** 2
+- 0.0001337 * min(od.SOV_FREE_DISTANCE__MD, 20) ** 3
+- -2.0841846 * log(min(od.SOV_FREE_DISTANCE__MD, 20))
+- |-
+  -0.266162371 * where(min(od.SOV_FREE_DISTANCE__MD, 20) >= 0 and min(od.SOV_FREE_DISTANCE__MD, 20) < 1, 1, 0)
+- |-
+  0.74301575 * where(min(od.SOV_FREE_DISTANCE__MD, 20) >= 1 and min(od.SOV_FREE_DISTANCE__MD, 20) < 2, 1, 0)
+- |-
+  0.665152441 * where(min(od.SOV_FREE_DISTANCE__MD, 20) >= 2 and min(od.SOV_FREE_DISTANCE__MD, 20) < 3, 1, 0)
+- |-
+  0.630118975 * where(min(od.SOV_FREE_DISTANCE__MD, 20) >= 3 and min(od.SOV_FREE_DISTANCE__MD, 20) < 4, 1, 0)
+- |-
+  0.226398117 * where(min(od.SOV_FREE_DISTANCE__MD, 20) >= 4 and min(od.SOV_FREE_DISTANCE__MD, 20) < 5, 1, 0)
+- 0.015 * min(od.SOV_FREE_DISTANCE__MD, 20)
+availability: dest.N4445 + dest.N54 + dest.N62 + dest.N72 + dest.N81 > 0

@@ -6,6 +6,7 @@ import { MovesEntry, Pattern } from "./calibrate-moves.js";
 import { numeric, useAsked } from "./calibrate-setup.js";
 import { api, Box, first, kept, Pick, plural, Tick, useKept, useSent } from "./common.js";
 import { Found } from "./estimate-report.js";
+import { Specifications } from "./estimate-specifications.js";
 
 const EMPTY = { name: "", description: "", survey: "", models: [] };  // models: [{name, written: {observed, weight, sample}}]
 const FEW = 8;  // held numbers that are shown at first
@@ -16,9 +17,9 @@ const single = (list) => list.length ? list.length === 1 ? list[0] : list : null
 const unused = (name, taken) => { let out = name, k = 2; while (taken.includes(out)) out = `${name}_${k++}`; return out; };
 
 // name: the estimation of the address, "" for a new one; signature: changes with the project's files; go(name): to another's page,
-// null: to the list; saved(changes): an edit was written; runs(scenario): to the Run screen, to run it
-export function EstimationPage({ name, signature, go, saved, runs }) {
-  return name ? html`<${Made} key=${name} name=${name} signature=${signature} go=${go} saved=${saved} runs=${runs} />` : html`<${New} signature=${signature} go=${go} saved=${saved} />`;
+// null: to the list; saved(changes): an edit was written; runs(scenario): to the Run screen, to run it; terms(one, step), toRun, compare: estimate-specifications.js
+export function EstimationPage({ name, signature, go, saved, runs, terms, toRun, compare }) {
+  return name ? html`<${Made} key=${name} ...${{ name, signature, go, saved, runs, terms, toRun, compare }} />` : html`<${New} signature=${signature} go=${go} saved=${saved} />`;
 }
 
 // ---------------------------------------------------------------------- the list, on the Run screen
@@ -79,19 +80,20 @@ function New({ signature, go, saved }) {
 }
 
 // ---------------------------------------------------------------------- one of the project's
-function Made({ name, signature, go, saved, runs }) {
+function Made({ name, signature, go, saved, runs, terms, toRun, compare }) {
   const [error, setError] = useState(null);
   const [times, setTimes] = useState(0);  // the edits made here: each is read again
   const [going, setGoing] = useState(false);  // whether it is asked to be taken away
   const [tab, setTab] = useKept(`estimation|${name}|tab`, null);
   const [fit, setFit] = useState(null);  // the one that the app started
-  const key = `${signature} ${times}`, ended = fit && fit.name === name && fit.status !== "running" ? fit.status : "";
+  const key = `${signature} ${times}`, ended = fit && fit.name === name && fit.status !== "running" ? `${fit.status} ${fit.specification} ${fit.seconds}` : "";
   const got = useAsked(key, () => ask("setup", { name }));
-  const start = useAsked(key, () => ask("start"));
+  const others = tab === "specifications";  // that page asks for what it shows, and doesn't wait for what the others ask
+  const start = useAsked(others ? null : key, () => ask("start"));
   const it = got.said;
-  const plan = useAsked(it && !it.error ? key : null, () => ask("plan", { name }));
+  const plan = useAsked(it && !it.error && !others ? key : null, () => ask("plan", { name }));
   const report = useAsked(`${key} ${ended}`, () => ask("report", { name }));
-  const survey = useAsked(it && it.survey ? `${signature} ${it.survey}` : null, () => ask("survey", { path: it.survey }));
+  const survey = useAsked(it && it.survey && !others ? `${signature} ${it.survey}` : null, () => ask("survey", { path: it.survey }));
   const goes = Boolean(fit) && fit.status === "running";
   useEffect(() => {  // a fit started here, or before the page was opened
     let stop = false, timer = null;
@@ -112,24 +114,29 @@ function Made({ name, signature, go, saved, runs }) {
     if (done) { setTimes((n) => n + 1); await got.next(); }
     return done;
   };
-  const run = async (body) => { try { setError(null); setFit(await api("estimate", body)); setTab("result"); } catch (e) { setError(String(e.message || e)); } };
+  const run = async (body) => { try { setError(null); setFit(await api("estimate", body)); if (!body.stop) setTab(others ? "specifications" : "result"); } catch (e) { setError(String(e.message || e)); } };
   if (!it) return html`<main class="page csetup"><p class="loading">${got.error || "Reading the estimation…"}</p></main>`;
-  const mine = fit && fit.name === name && fit.status !== "none", has = Boolean(report.said && report.said.fit);
-  const on = tab || (has ? "result" : "setup"), ready = plan.said && !plan.said.problems.length;
+  const order = async (body) => {  // what is written to the project from the list of the specifications
+    try { const out = await api("estimation", { ...body, name }); setError(null); saved(out.changes); setTimes((n) => n + 1); return out; } catch (e) { setError(String(e.message || e)); return null; }
+  };
+  const its = fit && fit.name === name && fit.status !== "none", mine = its && !fit.specification, has = Boolean(report.said && report.said.fit);
+  const on = tab || (has ? "result" : "setup"), ready = others || plan.said && !plan.said.problems.length;
   const pick = (id, says) => html`<button class="sht" aria-current=${on === id ? "true" : "false"} onClick=${() => setTab(id)}>${says}</button>`;
   return html`<main class="page csetup"><div class="cs-in">
     <div class="cs-head"><h1 class="mono">${name}</h1>
       <span class="right row-gap"><button class="btn" onClick=${() => setGoing(!going)}>Delete</button>
-        ${goes && mine ? html`<button class="btn" onClick=${() => run({ stop: true })}>Stop</button>` : html`<button class="btn strong" disabled=${!ready || goes} title=${goes ? `The estimation ${fit.name} is going` : ""} onClick=${() => run({ name })}>${has ? "Fit it again" : "Start the fit"}</button>`}</span></div>
+        ${goes && its ? html`<button class="btn" onClick=${() => run({ stop: true })}>Stop</button>` : html`<button class="btn strong" disabled=${!ready || goes} title=${goes ? `The estimation ${fit.name} is going` : ""} onClick=${() => run({ name })}>${has ? "Fit it again" : "Start the fit"}</button>`}</span></div>
     ${going ? html`<div class="notice" role="alert"><span>The files of <span class="mono">estimations/${name}</span> are deleted. What it found stays in <span class="mono">runs/${name}</span>, and so do values that were accepted.</span>
       <button class="btn" onClick=${async () => { if (await write("delete")) go(null); }}>Delete it</button><button class="btn" onClick=${() => setGoing(false)}>Keep it</button></div>` : null}
     ${it.error ? html`<div class="fit bad" role="alert"><b>The file does not read.</b> ${it.error}</div>` : html`
       <${Box} data-words class="cs-say" aria-label="What it is for" placeholder="What it is for, in one line" value=${it.description} save=${(v) => send("key", { path: ["description"], value: v })} />
-      <nav class="vtabs" aria-label="Parts">${pick("setup", "Set-up")}${pick("result", "Result")}</nav>
+      <nav class="vtabs" aria-label="Parts">${pick("setup", "Set-up")}${pick("specifications", "Specifications")}${pick("result", "Result")}</nav>
       ${error ? html`<div class="fit bad" role="alert"><b>${on === "setup" ? "Not written." : "Not done."}</b> ${error} <button class="slink" onClick=${() => setError(null)}>Close</button></div>` : null}
       ${on === "setup" ? html`<${Ready} what=${plan.said} error=${plan.error} late=${plan.late} />
           ${!start.said ? html`<p class="loading">Reading the project…</p>` : html`<${Parts} it=${it} start=${start.said} survey=${survey.said} send=${send} />`}
-          <p class="mut sm">Written in <span class="mono">${it.file}</span>, each edit at once.${it.owned ? "" : " It is an estimation of the project that this one extends: your first edit copies it here."}</p>` : html`
+          <p class="mut sm">Written in <span class="mono">${it.file}</span>, each edit at once.${it.owned ? "" : " It is an estimation of the project that this one extends: your first edit copies it here."}</p>` : on === "specifications" ? html`
+        ${its && !mine ? html`<${Progress} fit=${fit} settled=${false} />` : null}
+        <${Specifications} ...${{ name, signature: `${key} ${ended}`, fit: goes ? fit : null, run, send, order, terms, toRun, compare }} />` : html`
         ${mine ? html`<${Progress} fit=${fit} settled=${has && report.said.fit.settled} />` : null}
         ${has && !(goes && mine) ? html`<${Found} it=${report.said} name=${name} late=${report.late} start=${start.said} runs=${runs}
             accepted=${(changes) => { saved(changes); setTimes((n) => n + 1); }} />` :
@@ -150,7 +157,7 @@ function Ready({ what, error, late }) {
 
 function Progress({ fit, settled }) {
   const lines = fit.lines.filter((l) => l.trim());
-  if (fit.status === "running") return html`<section class="cs-card es-going" aria-label="How it goes" role="status"><b>Fitting…</b> <span class="mut">${Math.round(fit.seconds)} s</span>
+  if (fit.status === "running") return html`<section class="cs-card es-going" aria-label="How it goes" role="status"><b>Fitting${fit.specification ? html` <span class="mono">${fit.specification}</span>` : ""}…</b> <span class="mut">${Math.round(fit.seconds)} s</span>
     <pre>${lines.slice(-10).join("\n") || "Reading the project and the survey"}</pre></section>`;
   if (fit.status === "stopped") return html`<div class="fit plain">You stopped it after ${Math.round(fit.seconds)} s. ${settled ? "What the fit before it found is below." : "Nothing was kept."}</div>`;
   if (fit.status === "failed") return html`<div class="fit bad" role="alert"><b>It did not finish as it should.</b><pre class="es-why">${lines.slice(-8).join("\n")}</pre></div>`;

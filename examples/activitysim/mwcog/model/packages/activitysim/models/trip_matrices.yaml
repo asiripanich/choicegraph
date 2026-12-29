@@ -1,0 +1,69 @@
+# One class a matrix, as write_trip_matrices.yaml and its preprocessor make them: counting people, or vehicles where
+# occupancy (people per vehicle) is given.
+od_matrices: {from: trips, mode_column: trip_mode, weight: number_of_participants, origin: origin, destination: destination,
+  period: depart_period}
+classes:
+  DRIVEALONE:
+    modes: [DRIVEALONE]
+  SHARED2:
+    modes: [SHARED2, TAXI, TNC_SINGLE]
+    occupancy: {SHARED2: 2.0, TAXI: 2.0, TNC_SINGLE: 2.0}
+  SHARED3:
+    modes: [SHARED3, TNC_SHARED]
+    occupancy: {SHARED3: 3.33, TNC_SHARED: 3.33}
+  WALK:
+    modes: [WALK]
+  BIKE:
+    modes: [BIKE]
+  WALK_AB:
+    modes: [WALK_AB]
+  WALK_BM:
+    modes: [WALK_BM]
+  WALK_MR:
+    modes: [WALK_MR]
+  WALK_CR:
+    modes: [WALK_CR]
+  PNR_AB:
+    modes: [PNR_AB]
+    where: outbound
+  PNR_BM:
+    modes: [PNR_BM]
+    where: outbound
+  PNR_MR:
+    modes: [PNR_MR]
+    where: outbound
+  PNR_CR:
+    modes: [PNR_CR, KNR_CR]
+    where: outbound
+  KNR_AB:
+    modes: [KNR_AB]
+    where: outbound
+  KNR_BM:
+    modes: [KNR_BM]
+    where: outbound
+  KNR_MR:
+    modes: [KNR_MR]
+    where: outbound
+  PNRE_AB:
+    modes: [PNR_AB]
+    where: inbound
+  PNRE_BM:
+    modes: [PNR_BM]
+    where: inbound
+  PNRE_MR:
+    modes: [PNR_MR]
+    where: inbound
+  PNRE_CR:
+    modes: [PNR_CR, KNR_CR]
+    where: inbound
+  KNRE_AB:
+    modes: [KNR_AB]
+    where: inbound
+  KNRE_BM:
+    modes: [KNR_BM]
+    where: inbound
+  KNRE_MR:
+    modes: [KNR_MR]
+    where: inbound
+  SCHOOLBUS:
+    modes: [SCHOOLBUS]

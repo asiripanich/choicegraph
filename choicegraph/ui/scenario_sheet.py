@@ -15,10 +15,13 @@ A row's id is its part of the files and its name there:
 
     inputs/land_use (the file of a table)            skim files/skims
     skims/*_FAR (read times a number)                constants/costPerMile, constants/fares[bus]
-    options/parking_cost                             coefficients/tour_mode/coef_ivt[work]
+    options/parking_cost                             coefficients/tour_mode/coef_cost
 
 A skim or a constant that changes for one group of people alone has a row of its own under that for everybody, whose id ends in the
 segment's name: skims/*_FAR@over_65, constants/costPerMile@over_65 (`groups:` of a scenario, core/settings/groups.py).
+
+A coefficient with several numbers is one row, coefficients/tour_mode/coef_ivt, whatever the files name of it: `numbers` of the row holds
+each of them, and what every scenario says of it (scenario_numbers.py, which has the edit set_numbers).
 
 The edits (workspace.OPS) are set_cell, and new_scenario, describe_scenario, rename_scenario and delete_scenario, which take a
 study's column too, start_scenario for what a scenario starts from, name_parts for the parts of one, and set_study for what a study says
@@ -33,7 +36,7 @@ import re
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from functools import cached_property
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any
 
 from ..core.find import MARK as FOUND
@@ -41,16 +44,18 @@ from ..core.packages.decl import HOUSEHOLDS, PERSONS
 from ..core.saved import runs
 from ..core.settings import coefficient_rows, extends, groups, parts as apart, scenarios, segments
 from ..core.settings.coefficient_rows import FILE
+from ..core.settings.scenario_specs import KEY as SPECS
 from ..core.world.catalog import inputs_folder, stands_for
 from ..errors import ChoicegraphError, SpecError
 from ..yaml_lines import key_lines
-from . import scenario_files, scenario_runs, settings, study_cells
+from . import scenario_files, scenario_numbers, scenario_runs, settings, study_cells
 from .edits import Change, EditError
 from .files import as_was, plain, read
 from .settings import change_of, held, note_at, text_of, typed, value_at, with_key, without_key
 
 if TYPE_CHECKING:
     from ..core.settings.project_decl import ProjectDecl
+    from ..spec_tree import ParamRead
     from .workspace import Workspace, _Loaded
 
 FOLDER = scenarios.FOLDER
@@ -108,6 +113,21 @@ class Column:
             if isinstance(file, str):
                 out[str(model)] = file
         return out
+
+    @property
+    def specs(self) -> str:
+        """The folder of its own specs, beside it; "" without one."""
+        return str(self.raw.get(SPECS) or "").strip("/ ")
+
+    def specs_files(self) -> dict[str, Path]:
+        """The files there, by their paths in that folder."""
+        home = self.path.parent / self.specs
+        found = sorted(home.rglob("*")) if self.specs else []
+        return {p.relative_to(home).as_posix(): p for p in found if p.is_file() and p.suffix in (".yaml", ".csv")}
+
+    def beside(self) -> list[str]:
+        """The CSVs that it names and its own specs, by their paths from its folder."""
+        return [*dict.fromkeys(self.csvs().values()), *(f"{self.specs}/{rel}" for rel in self.specs_files())]
 
     def cells(self) -> dict[str, Cell]:
         """What it says, by row."""
@@ -328,6 +348,40 @@ class Project:
     def _numbers(self) -> dict[str, list[coefficient_rows.Cell]]:
         return {}
 
+    def whole(self, model: str, name: str) -> scenario_numbers.Whole | None:
+        """A coefficient of a model that has several numbers, which are one row of the sheet; None for another one."""
+        if (model, name) not in self._wholes:
+            its = [c for c in self.numbers(model) if c.name == name]
+            several = len(its) > 1 and len({c.shown for c in its}) == len(its)
+            self._wholes[model, name] = scenario_numbers.Whole(model, name, its) if several else None
+        return self._wholes[model, name]
+
+    @cached_property
+    def _wholes(self) -> dict[tuple[str, str], scenario_numbers.Whole | None]:
+        return {}
+
+    def brought(self, model: str, column: Column, columns: list[Column]) -> str:
+        """Why a scenario has no cell for a number of a model: it, or one that it starts from, has its own copy; "" otherwise."""
+        if model not in self.models:
+            return ""
+        package, sid = self.models[model]
+        pkg = self.loaded.declarations.packages[package]
+        file = f"{package}/{pkg.relative(Path(pkg.steps[self.loaded.ids[sid][1]].target)).as_posix()}"
+        its = {file, str(PurePosixPath(file).with_suffix(".csv"))}
+        for one in (column, *_starts_from(column, columns)):
+            if there := sorted(its & one.specs_files().keys()):
+                return (
+                    f"{one.name} has its own copy of this model: change the number in {FOLDER}/{one.specs}/{there[0]}"
+                )
+        return ""
+
+    def reads(self, model: str) -> list[ParamRead]:
+        """How the formulas of a model read its coefficients."""
+        package = self.loaded.declarations.packages[self.models[model][0]]
+        loaded = next(s for s in package.models if s.label == model).load()
+        specs = loaded.specs() if hasattr(loaded, "specs") else [loaded]
+        return [read for spec in specs for read in getattr(spec, "param_reads", ())]
+
     def row(self, row: str) -> dict:
         """What the page shows of a row besides its cells: its words, its box and what the project has."""
         part, model, name = parts_of(row)
@@ -355,8 +409,14 @@ class Project:
                 "base": _span([c.value for c in its]),
                 "step": self.models.get(model, ("", ""))[1],
             }
+            words = self.loaded.words
+            bare = _split(name)[0]
+            out["says"] = words.terms.get(f"{model}.{bare}") or words.terms.get(bare) or words.parts.get(bare) or ""
             if len(its) > 1:
                 out["unit"] = f"{len(its)} numbers"
+            if (whole := self.whole(model, name)) is not None:
+                out["base"] = _span([whole.cells[k].value for k in whole.live])
+                out["numbers"] = scenario_numbers.shown(whole, self)
         elif part == SKIMS:
             factors = self.decl.scaling.factors if self.decl.scaling is not None else {}
             factor = factors.get(name, next((f for p, f in factors.items() if stands_for([p], name)), None))
@@ -522,30 +582,44 @@ def sheet(ws: "Workspace") -> dict:
     tree = _as_a_tree(_columns(ws))
     columns = [c for c, _ in tree]
     of = {c.name: c for c in columns}
+    states = {c.name: scenario_numbers.said(project.whole, c.cells()) for c in columns}
+    apart = {name: {e.row for s in its.values() for e in s.entries} for name, its in states.items()}
     found = {
         f"scenario/{c.name}": {
-            row: {**_said(x), "holds": project.holds(row, x.text, c)} for row, x in c.cells().items()
+            row: {**_said(x), "holds": project.holds(row, x.text, c)}
+            for row, x in c.cells().items()
+            if row not in apart[c.name]
         }
         for c in columns
     }
     varied = [study_cells.column(ws, name) for name in study_cells.names(ws)]
+    ranges: dict[str, dict[str, dict]] = {}  # of the coefficients with several numbers: a study -> a row -> its ranges
     for study in varied:
-        found[study["id"]] = {
+        its = {
             row: {**x, "file": study["file"], "path": list(study_cells.path_of(row))}
             for row, x in study.pop("cells").items()
         }
+        found[study["id"]], ranges[study["id"]] = scenario_numbers.ranges(project.whole, its)
     there = runs.list_runs(ws.root)
     saved = scenario_runs.of_each(there)
-    ids = dict.fromkeys(row for cells in found.values() for row in cells)
-    models, tables = list(project.models), list(loaded.decl.inputs)
-    rows = []
     below = {
         f"scenario/{c.name}": {
             row: {**x, "holds": project.holds(row, x["text"], of[x["from"]])}
             for row, x in project.below(c, columns).items()
+            if row not in apart[x["from"]]
         }
         for c in columns
     }
+    numbers = {
+        f"scenario/{c.name}": scenario_numbers.of_each(
+            project.whole, states[c.name], [(b.name, states[b.name]) for b in _starts_from(c, columns)]
+        )
+        for c in columns
+    } | ranges
+    files = {f"scenario/{c.name}": c.rel for c in columns} | {s["id"]: s["file"] for s in varied}
+    ids = dict.fromkeys(row for its in (*found.values(), *numbers.values()) for row in its)
+    models, tables = list(project.models), list(loaded.decl.inputs)
+    rows = []
 
     things: dict[tuple[str, str], int] = {}  # a row for a group stands under that for everybody
 
@@ -559,7 +633,17 @@ def sheet(ws: "Workspace") -> dict:
     for row in sorted(ids, key=place):
         cells = {column: its[row] for column, its in found.items() if row in its}
         theirs = {column: its[row] for column, its in below.items() if row in its}
-        rows.append({**project.row(row), "cells": cells, "below": theirs})
+        out = {**project.row(row), "cells": cells, "below": theirs}
+        if out["part"] == COEFFICIENTS:
+            whys = {f"scenario/{c.name}": project.brought(out["model"], c, columns) for c in columns}
+            out["not"] |= {column: why for column, why in whys.items() if why}
+        if "numbers" in out and (whole := project.whole(*parts_of(row)[1:])) is not None:
+            its = {column: numbers[column][row] for column in numbers if row in numbers[column]}
+            out["numbers"]["said"] = its
+            for column, said in its.items():
+                for part, cell in scenario_numbers.in_a_row(whole, said, files[column]).items():
+                    out[part][column] = cell
+        rows.append(out)
     offers = project.offers()
     return {
         "columns": [
@@ -596,7 +680,8 @@ def _head(ws: "Workspace", loaded: "_Loaded", column: Column, columns: list[Colu
         "kind": "scenario",
         "name": column.name,
         "file": column.rel,
-        "files": [column.rel, *(f"{FOLDER}/{f}" for f in _own_csvs(columns, column))],
+        "files": [column.rel, *(f"{FOLDER}/{f}" for f in _own_files(columns, column))],
+        "specs": list(column.specs_files()),
         "owned": (ws.root / column.rel).is_file(),
         "says": str(said) if isinstance(said, (str, int)) else "",
         "extends": column.extends,
@@ -777,14 +862,14 @@ def _done(ws: "Workspace", changes: list[Change], **more: object) -> dict:
 
 
 def _copied(ws: "Workspace", column: Column) -> list[Change]:
-    """What copies a scenario of a project that this one extends into this project, with its CSVs."""
+    """What copies a scenario of a project that this one extends into this project, with its CSVs and specs."""
     if (ws.root / column.rel).exists():
         return []
-    files = [column.path, *(column.path.parent / f for f in dict.fromkeys(column.csvs().values()))]
+    files = {name: column.path.parent / name for name in (column.path.name, *column.beside())}
     return [
-        Change(ws.root / FOLDER / f.name, None, read(f))
-        for f in files
-        if f.is_file() and not (ws.root / FOLDER / f.name).exists()
+        Change(ws.root / FOLDER / name, None, read(f))
+        for name, f in files.items()
+        if f.is_file() and not (ws.root / FOLDER / name).exists()
     ]
 
 
@@ -961,7 +1046,7 @@ def start_scenario(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
 
 
 def _as(ws: "Workspace", column: Column, name: str) -> list[Change]:
-    """A scenario's files under another name: the CSVs that are called as it is, called as the new one."""
+    """A scenario's files under another name: the CSVs and the folder that are called as it is, called as the new one."""
     text = column.text
     out: list[Change] = []
     for model, file in column.csvs().items():
@@ -970,11 +1055,15 @@ def _as(ws: "Workspace", column: Column, name: str) -> list[Change]:
         text = with_key(text, (COEFFICIENTS, model, FILE) if isinstance(given, dict) else (COEFFICIENTS, model), called)
         if its.is_file() and all(c.path.name != called for c in out):
             out.append(Change(settings.file_in(ws, f"{FOLDER}/{called}"), None, read(its)))
+    if specs := column.specs_files():
+        called = _called(column, name, column.specs)
+        text = with_key(text, (SPECS,), called)
+        out += [Change(settings.file_in(ws, f"{FOLDER}/{called}/{rel}"), None, read(f)) for rel, f in specs.items()]
     return [Change(settings.file_in(ws, f"{FOLDER}/{name}.yaml"), None, "".join(_without_mark(text))), *out]
 
 
 def _called(column: Column, name: str, file: str) -> str:
-    """What a CSV of a scenario is called for another one of this name."""
+    """What a CSV of a scenario, or its folder of specs, is called for another one of this name."""
     bare = Path(file).name
     return f"{name}{bare.removeprefix(column.name)}" if bare.startswith(column.name) else f"{name}_{bare}"
 
@@ -1106,7 +1195,7 @@ def _names_it(text: str, old: str, new: str) -> str:
 
 
 def delete_scenario(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
-    """Take a scenario of the project's own away, with the CSVs that no other one names, or a study: {column}. others, for the
+    """Take a scenario of the project's own away, with the CSVs and specs that no other one names, or a study: {column}. others, for the
     scenarios that start from it: keep, and what it changes is written into each, so that their numbers stay; or too, and all of
     them go."""
     with ws._at_once():
@@ -1135,16 +1224,16 @@ def delete_scenario(ws: "Workspace", _step: str, _file: str, args: dict) -> dict
 
 
 def _files(ws: "Workspace", *its: Column) -> list[Path]:
-    """The files of these scenarios, and the CSVs that no other one names."""
-    csvs = [ws.root / FOLDER / f for f in _own_csvs(_columns(ws), *its)]
-    return [*(ws.root / c.rel for c in its), *(p for p in csvs if p.is_file())]
+    """The files of these scenarios, with the CSVs and specs that no other one names."""
+    more = [ws.root / FOLDER / f for f in _own_files(_columns(ws), *its)]
+    return [*(ws.root / c.rel for c in its), *(p for p in more if p.is_file())]
 
 
-def _own_csvs(columns: list[Column], *its: Column) -> list[str]:
-    """The CSVs that these scenarios name and no other one."""
+def _own_files(columns: list[Column], *its: Column) -> list[str]:
+    """The CSVs and specs that these scenarios name and no other one."""
     names = {c.name for c in its}
-    others = {f for c in columns if c.name not in names for f in c.csvs().values()}
-    return [f for f in dict.fromkeys(f for c in its for f in c.csvs().values()) if f not in others]
+    others = {f for c in columns if c.name not in names for f in c.beside()}
+    return [f for f in dict.fromkeys(f for c in its for f in c.beside()) if f not in others]
 
 
 def _mine(ws: "Workspace", column: Column, what: str) -> None:

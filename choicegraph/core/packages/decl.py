@@ -280,6 +280,9 @@ class PackageDecl:
     redefined: frozenset[str] = frozenset()
     # a coefficients file, by its path in the package -> the file read in its place (core.settings.coefficient_rows)
     changed: dict[Path, Path] = field(default_factory=dict)
+    # a coefficients file that a scenario brings -> the settings files whose changed rows still go over it (its own and those
+    # of the scenarios that start from it): the others' were for the file that it stands for
+    whole: dict[Path, frozenset[str]] = field(default_factory=dict)
     modules: dict[str, ModuleType] = field(default_factory=dict, repr=False)  # its Python files read so far, by name
 
     def without(self, names) -> PackageDecl:

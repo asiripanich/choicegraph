@@ -70,14 +70,19 @@ export function edited(before, after, row, c, value) {
   return { row: row.id, its: [c.name, ...takers], words: html`${words}${takers.length ? html` ${and(takers.map(soft))} ${takers.length > 1 ? "follow" : "follows"}.` : ""}` };
 }
 
-// Under the cell that has the keyboard, or over it where the sheet ends. heal: takes out what the scenario says itself
-export function Tip({ r, c, columns, heal }) {
+// Under the cell that has the keyboard, or over it where the sheet ends
+export function Under({ children }) {
   const own = useRef(null);
   useLayoutEffect(() => {
     if (!own.current) return;
     own.current.classList.remove("over");
     own.current.classList.toggle("over", own.current.getBoundingClientRect().bottom > own.current.closest(".sheet").getBoundingClientRect().bottom);
   });
+  return html`<div class="scn-tip" ref=${own} onMouseDown=${(e) => e.preventDefault()}>${children}</div>`;
+}
+
+// What is said there of a cell. heal: takes out what the scenario says itself
+export function Tip({ r, c, columns, heal }) {
   const from = ownerOf(r, c.id), parent = columns.find((x) => x.kind === "scenario" && x.name === c.extends);
   const its = (names) => names.map((n) => html`<b>${soft(n)}</b>`);
   let words;
@@ -88,5 +93,5 @@ export function Tip({ r, c, columns, heal }) {
   } else if (from) words = html`From <b>${soft(from)}</b>. Type to give ${soft(c.name)} its own; then it no longer follows.`;
   else if (r.group) words = html`As everybody in <b>${soft(c.name)}</b>. Type to change it for <b>${soft(r.group)}</b> alone.`;
   else if ((c.children || []).length) words = html`As the project has it. Type to change it in ${soft(c.name)} and in what starts from it.`;
-  return words ? html`<div class="scn-tip" ref=${own} onMouseDown=${(e) => e.preventDefault()}>${words}</div>` : null;
+  return words ? html`<${Under}>${words}<//>` : null;
 }

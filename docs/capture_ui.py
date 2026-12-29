@@ -525,7 +525,7 @@ coefficients:
 
 
 def scenarios(camera: Camera, project: Path) -> None:
-    """The Scenarios tab: the tree of four, one of which was just changed, and what a new row can be of."""
+    """The Scenarios tab: the tree of four, one of which was just changed, what a new row can be of, and each number of a coefficient."""
     page = camera.page
     shutil.copytree(LOOP, project, ignore=shutil.ignore_patterns("runs", "studies", ".choicegraph"))
     for name, text in {"faster_transit": FASTER, "faster_and_dearer": DEARER_TOO, "work_on_the_train": PATIENT}.items():
@@ -540,11 +540,29 @@ def scenarios(camera: Camera, project: Path) -> None:
     page.get_by_role("button", name="Change something else").click()
     page.get_by_role("button", name="A coefficient").click()
     page.get_by_label("The model").select_option("tour_mode_choice")
-    page.get_by_label("Find", exact=True).fill("ivt")
-    page.get_by_role("button", name=re.compile("^coef_ivt")).click()
-    page.set_viewport_size({"width": 1360, "height": 880})
+    page.get_by_label("Find", exact=True).fill("auto_")
+    page.set_viewport_size({"width": 1360, "height": 860})
     page.mouse.move(0, 0)
     camera.shoot("ui-scenarios-add")
+    page.get_by_role("button", name=re.compile("^ASC_auto_deficient")).click()
+    page.get_by_role("button", name="Show the 192 numbers").click()
+    table = page.get_by_role("region", name="The numbers of ASC_auto_deficient")
+    table.get_by_role("button", name="work_on_the_train").click()
+    type_number(page, "ASC_auto_deficient for Work, Walk in work_on_the_train", "2.6")
+    type_number(page, "ASC_auto_deficient for School, Bike in work_on_the_train", "0.4")
+    table.get_by_role("button", name="School", exact=True).click()
+    table.get_by_label("A value for all of them").fill("×0.9")
+    page.set_viewport_size({"width": 1360, "height": 1800})  # all of the table
+    page.wait_for_timeout(1700)
+    table.screenshot(path=camera.out / "ui-scenarios-table.png")
+    page.get_by_role("button", name="Close the 192 numbers").click()
+    page.get_by_role("button", name="Show the 10 numbers").click()
+    type_number(page, "coef_ivt for School in work_on_the_train", "-0.018")
+    page.get_by_role("heading", name="Scenarios").click()
+    page.set_viewport_size({"width": 1360, "height": 1000})
+    page.wait_for_timeout(1700)
+    page.locator(".num-of").evaluate("e => window.scrollBy(0, e.getBoundingClientRect().top - 330)")
+    camera.shoot("ui-scenarios-numbers")
 
 
 DEARER = "description: driving costs 25 cents a mile\nconstants:\n  costPerMile: 25\n"

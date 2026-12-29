@@ -10,7 +10,8 @@ region) come from ActivitySim's own files, downloaded once into WORK/cache: 55 M
 sandag. SANDAG's model ships with choicegraph as a starter, so only its data is downloaded; the others go through
 `choicegraph import activitysim`. --larger takes the data of more of the region, from hundreds of thousands of households, which
 ActivitySim keeps apart (larger.yaml says where); SANDAG's is too large to be here. A folder of this example named after the model, such as arc/, goes over the project: the
-scenarios that the docs try.
+scenarios that the docs try. Its model/ is not copied: that is the model to read, which model_files.py writes from the same
+import.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ import os
 import shutil
 import sys
 import tarfile
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -110,7 +112,25 @@ def make_project(name: str, project: Path, examples: Path, larger: dict[str, Pat
             examples / model.data, project / "inputs", dirs_exist_ok=True, ignore=shutil.ignore_patterns(".*")
         )
     if (HERE / name).is_dir():
-        shutil.copytree(HERE / name, project, dirs_exist_ok=True)
+        shutil.copytree(HERE / name, project, dirs_exist_ok=True, ignore=_model_folder)
+
+
+def _model_folder(folder: str, names: list[str]) -> list[str]:
+    """What copytree leaves out of a model's folder here: its model/, to read."""
+    return ["model"] if Path(folder).parent == HERE else []
+
+
+def activitysim_examples(cache: Path, to: Path, names: Iterable[str]) -> Path:
+    """The examples folder of ActivitySim's source package, downloaded into `cache`, with what the models `names` need of it
+    unpacked into `to`."""
+    sys.path.insert(0, str(BENCH))
+    from network import fetch
+
+    archive = fetch(cache, SOURCE, ARCHIVE_SHA256)[ARCHIVE]
+    wanted = tuple(f"{EXAMPLES}/{f}/" for name in names for f in (*MODELS[name].configs, MODELS[name].data))
+    with tarfile.open(archive) as tar:
+        tar.extractall(to, [m for m in tar if m.name.startswith(wanted)], filter="data")
+    return to / EXAMPLES
 
 
 def _use_larger(project: Path, wants: dict[str, Any], files: dict[str, Path]) -> None:
@@ -190,10 +210,7 @@ def main() -> None:
     from network import fetch
 
     if model.configs:
-        archive = fetch(cache, SOURCE, ARCHIVE_SHA256)[ARCHIVE]
-        wanted = tuple(f"{EXAMPLES}/{folder}/" for folder in (*model.configs, model.data))
-        with tarfile.open(archive) as tar:
-            tar.extractall(cache, [m for m in tar if m.name.startswith(wanted)], filter="data")
+        examples = activitysim_examples(cache, cache, [args.name])
         larger = None
         if args.larger:
             wants = LARGER[args.name]
@@ -202,7 +219,7 @@ def main() -> None:
                 larger["skims.omx"] = _mwcog_skims(cache / wants["called"], larger)
             if args.name == "semcog":
                 larger["skims_added.omx"] = _semcog_skims(cache / wants["called"], larger)
-        make_project(args.name, project, cache / EXAMPLES, larger)
+        make_project(args.name, project, examples, larger)
     else:
         files = fetch(cache / args.name, SANDAG, SANDAG_SHA256)
         make_project(args.name, project, cache)

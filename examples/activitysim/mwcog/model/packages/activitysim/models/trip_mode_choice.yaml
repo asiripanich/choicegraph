@@ -1,0 +1,761 @@
+# from ActivitySim's trip_mode_choice.csv
+type: nested_logit
+unit: trips
+od:
+  orig: chooser.origin
+  dest: chooser.destination
+  period: chooser.trip_period
+  back_period: chooser.trip_period
+prepare:
+  derived:
+    hhsize: person.household.hhsize
+    auto_ownership: person.household.auto_ownership
+    origin_TOTPOP: origin.TOTPOP
+    origin_TOTEMP: origin.TOTEMP
+    origin_LANDAREA: origin.LANDAREA
+    is_atwork_subtour: tour.tour_category == 'atwork'
+    parent_tour_mode: where(tour.tour_category == 'atwork', tour.parent_tour.tour_mode, '')
+    trip_period: |-
+      where(depart <= 6, 'NT', where(depart <= 12, 'AM', where(depart <= 24, 'MD', where(depart <= 32, 'PM', 'NT'))))
+    age: person.age
+    duration: tour.duration
+    free_parking_at_work: person.free_parking_at_work
+    number_of_participants: tour.number_of_participants
+    tour_mode: tour.tour_mode
+    tour_type: tour.tour_type
+    value_of_time: person.value_of_time
+keys:
+  primary_purpose:
+    from: chooser.primary_purpose
+    values:
+    - atwork
+    - eatout
+    - escort
+    - othdiscr
+    - othmaint
+    - school
+    - shopping
+    - social
+    - univ
+    - work
+attributes:
+  is_joint: chooser.number_of_participants > 1
+  is_indiv: chooser.number_of_participants == 1
+  is_school: chooser.primary_purpose == 'school' and (chooser.purpose == 'school' or chooser.purpose == 'Home')
+  ivot: 1.0 / chooser.value_of_time
+  work_tour_is_SOV: chooser.parent_tour_mode == 'DRIVEALONE'
+  work_tour_is_bike: chooser.parent_tour_mode == 'BIKE'
+  i_tour_mode: |-
+    where(chooser.tour_mode == 'DRIVEALONE', 1, where(chooser.tour_mode == 'SHARED2', 2, where(chooser.tour_mode == 'SHARED3', 3, where(chooser.tour_mode == 'WALK', 4, where(chooser.tour_mode == 'BIKE', 5, where(chooser.tour_mode == 'WALK_AB', 6, where(chooser.tour_mode == 'WALK_BM', 7, where(chooser.tour_mode == 'WALK_MR', 8, where(chooser.tour_mode == 'WALK_CR', 9, where(chooser.tour_mode == 'PNR_AB', 10, where(chooser.tour_mode == 'PNR_BM', 11, where(chooser.tour_mode == 'PNR_MR', 12, where(chooser.tour_mode == 'PNR_CR', 13, where(chooser.tour_mode == 'KNR_AB', 14, where(chooser.tour_mode == 'KNR_BM', 15, where(chooser.tour_mode == 'KNR_MR', 16, where(chooser.tour_mode == 'KNR_CR', 17, where(chooser.tour_mode == 'SCHOOLBUS', 18, where(chooser.tour_mode == 'TAXI', 19, where(chooser.tour_mode == 'TNC_SINGLE', 20, where(chooser.tour_mode == 'TNC_SHARED', 21, 0 / 0)))))))))))))))))))))
+  tour_mode_is_SOV: i_tour_mode == 1
+  tour_mode_is_sr2: i_tour_mode == 2
+  tour_mode_is_sr3p: i_tour_mode == 3
+  tour_mode_is_auto: i_tour_mode == 1 or i_tour_mode == 2 or i_tour_mode == 3
+  tour_mode_is_walk: i_tour_mode == c.I_WALK_MODE
+  tour_mode_is_bike: i_tour_mode == c.I_BIKE_MODE
+  tour_mode_is_walk_transit: i_tour_mode == 6 or i_tour_mode == 7 or i_tour_mode == 8 or (i_tour_mode == 9)
+  tour_mode_is_drive_transit: |-
+    i_tour_mode == 10 or i_tour_mode == 11 or i_tour_mode == 12 or (i_tour_mode == 13) or (i_tour_mode == 14) or (i_tour_mode == 15) or (i_tour_mode == 16) or (i_tour_mode == 17)
+  tour_mode_not_drive_transit: not tour_mode_is_drive_transit
+  tour_mode_is_pnr_transit: i_tour_mode == 10 or i_tour_mode == 11 or i_tour_mode == 12 or (i_tour_mode == 13)
+  tour_mode_is_knr_transit: i_tour_mode == 14 or i_tour_mode == 15 or i_tour_mode == 16 or (i_tour_mode == 17)
+  tour_mode_is_ab: i_tour_mode == 6 or i_tour_mode == 10 or i_tour_mode == 14
+  tour_mode_is_bm: i_tour_mode == 7 or i_tour_mode == 11 or i_tour_mode == 15
+  tour_mode_is_mr: i_tour_mode == 8 or i_tour_mode == 12 or i_tour_mode == 16
+  tour_mode_is_cr: i_tour_mode == 9 or i_tour_mode == 13 or i_tour_mode == 17
+  tour_mode_is_school_bus: i_tour_mode == 18
+  tour_mode_is_ride_hail: i_tour_mode == 19 or i_tour_mode == 20 or i_tour_mode == 21
+  inbound: not chooser.outbound
+  first_trip: chooser.trip_num == 1
+  last_trip: chooser.trip_num == chooser.trip_count
+  _origin_terminal_time: where(chooser.outbound and first_trip, 0, orig.TERMINAL)
+  _dest_terminal_time: where(inbound and last_trip, 0, dest.TERMINAL)
+  total_terminal_time: _origin_terminal_time + _dest_terminal_time
+  free_parking_available: chooser.tour_type == 'work' and chooser.free_parking_at_work == True
+  dest_hourly_peak_parking_cost: dest.PRKCST
+  origin_hourly_peak_parking_cost: orig.PRKCST
+  origin_duration: where(first_trip, where(inbound, chooser.duration / 2 * (not free_parking_available), 0), 1)
+  dest_duration: where(last_trip, where(inbound, chooser.duration / 2 * (not free_parking_available), 0), 1)
+  origin_parking_cost: origin_duration * origin_hourly_peak_parking_cost
+  dest_parking_cost: dest_duration * dest_hourly_peak_parking_cost
+  total_parking_cost: (origin_parking_cost + dest_parking_cost) / 2.0
+  trip_topology: where(chooser.outbound, dest.TOPOLOGY, orig.TOPOLOGY)
+  density_index: where(chooser.outbound, dest.density_index, orig.density_index)
+  origin_density_index: where(chooser.outbound, orig.density_index, dest.density_index)
+  _walk_transit_origin: 'True'
+  _walk_transit_destination: 'True'
+  walk_transit_available: (_walk_transit_origin and _walk_transit_destination) and tour_mode_not_drive_transit
+  pnr_transit_available: tour_mode_is_pnr_transit
+  knr_transit_available: tour_mode_is_knr_transit
+  origin_walk_time: 0.333 * 60 / 3.0
+  destination_walk_time: 0.333 * 60 / 3.0
+  origin_density_measure: (chooser.origin_TOTPOP + chooser.origin_TOTEMP) / (chooser.origin_LANDAREA * 640 / 640)
+  origin_density: |-
+    where(origin_density_measure <= 500, 5, where(origin_density_measure <= 2000, 4, where(origin_density_measure <= 5000, 3, where(origin_density_measure <= 15000, 2, 1))))
+  origin_zone_taxi_wait_time_mean: |-
+    where(origin_density == 1, 5.5, where(origin_density == 2, 9.5, where(origin_density == 3, 13.3, where(origin_density == 4, 17.3, where(origin_density == 5, 26.5, 0 / 0)))))
+  origTaxiWaitTime: min(max(origin_zone_taxi_wait_time_mean, 0), 50)
+  origin_zone_singleTNC_wait_time_mean: |-
+    where(origin_density == 1, 3.0, where(origin_density == 2, 6.3, where(origin_density == 3, 8.4, where(origin_density == 4, 8.5, where(origin_density == 5, 10.3, 0 / 0)))))
+  origSingleTNCWaitTime: min(max(origin_zone_singleTNC_wait_time_mean, 0), 50)
+  origin_zone_sharedTNC_wait_time_mean: |-
+    where(origin_density == 1, 5.0, where(origin_density == 2, 8.0, where(origin_density == 3, 11.0, where(origin_density == 4, 15.0, where(origin_density == 5, 15.0, 0 / 0)))))
+  origSharedTNCWaitTime: min(max(origin_zone_sharedTNC_wait_time_mean, 0), 50)
+  sov_available: od.SOV_TIME > 0 and tour_mode_not_drive_transit
+  hov2_available: od.HOV2_TIME > 0 and tour_mode_not_drive_transit
+  hov3_available: od.HOV3_TIME > 0 and tour_mode_not_drive_transit
+  walk_ab_available: (walk_transit_available and od.WK_AB_WK_IVTLB > 0) and tour_mode_is_ab
+  walk_bm_available: (walk_transit_available and od.WK_BM_WK_IVTMR > 0) and tour_mode_is_bm
+  walk_mr_available: (walk_transit_available and od.WK_MR_WK_IVTMR > 0) and tour_mode_is_mr
+  walk_cr_available: (walk_transit_available and od.WK_CR_WK_IVTCR > 0) and tour_mode_is_cr
+  pnr_ab_available_outbound: ((pnr_transit_available and chooser.outbound) and od.DR_AB_WK_IVTLB > 0) and tour_mode_is_ab
+  pnr_ab_available_inbound: ((pnr_transit_available and (not chooser.outbound)) and od.WK_AB_DR_IVTLB > 0) and tour_mode_is_ab
+  pnr_bm_available_outbound: ((pnr_transit_available and chooser.outbound) and od.DR_BM_WK_IVTMR > 0) and tour_mode_is_bm
+  pnr_bm_available_inbound: ((pnr_transit_available and (not chooser.outbound)) and od.WK_BM_DR_IVTMR > 0) and tour_mode_is_bm
+  pnr_mr_available_outbound: ((pnr_transit_available and chooser.outbound) and od.DR_MR_WK_IVTMR > 0) and tour_mode_is_mr
+  pnr_mr_available_inbound: ((pnr_transit_available and (not chooser.outbound)) and od.WK_MR_DR_IVTMR > 0) and tour_mode_is_mr
+  pnr_cr_available_outbound: ((pnr_transit_available and chooser.outbound) and od.DR_CR_WK_IVTCR > 0) and tour_mode_is_cr
+  pnr_cr_available_inbound: ((pnr_transit_available and (not chooser.outbound)) and od.WK_CR_DR_IVTCR > 0) and tour_mode_is_cr
+  knr_ab_available_outbound: ((knr_transit_available and chooser.outbound) and od.KR_AB_WK_IVTLB > 0) and tour_mode_is_ab
+  knr_ab_available_inbound: ((knr_transit_available and (not chooser.outbound)) and od.WK_AB_KR_IVTLB > 0) and tour_mode_is_ab
+  knr_bm_available_outbound: ((knr_transit_available and chooser.outbound) and od.KR_BM_WK_IVTMR > 0) and tour_mode_is_bm
+  knr_bm_available_inbound: ((knr_transit_available and (not chooser.outbound)) and od.WK_BM_KR_IVTMR > 0) and tour_mode_is_bm
+  knr_mr_available_outbound: ((knr_transit_available and chooser.outbound) and od.KR_MR_WK_IVTMR > 0) and tour_mode_is_mr
+  knr_mr_available_inbound: ((knr_transit_available and (not chooser.outbound)) and od.WK_MR_KR_IVTMR > 0) and tour_mode_is_mr
+  knr_cr_available_outbound: ((knr_transit_available and chooser.outbound) and od.KR_CR_WK_IVTCR > 0) and tour_mode_is_cr
+  knr_cr_available_inbound: ((knr_transit_available and (not chooser.outbound)) and od.WK_CR_KR_IVTCR > 0) and tour_mode_is_cr
+alternatives:
+- DRIVEALONE
+- SHARED2
+- SHARED3
+- WALK
+- BIKE
+- WALK_AB
+- WALK_BM
+- WALK_MR
+- WALK_CR
+- PNR_AB
+- PNR_BM
+- PNR_MR
+- PNR_CR
+- KNR_AB
+- KNR_BM
+- KNR_MR
+- KNR_CR
+- SCHOOLBUS
+- TAXI
+- TNC_SINGLE
+- TNC_SHARED
+utilities:
+- p.coef_ivt[primary_purpose, alt] * od.SOV_TIME
+- |-
+  p.coef_ivt[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * total_terminal_time)
+- p.coef_ivt[primary_purpose, alt] * (0.6 * ivot * 19.26 * od.SOV_DIST)
+- p.coef_ivt[primary_purpose, alt] * (0.6 * ivot * total_parking_cost)
+- p.coef_ivt_2[primary_purpose, alt] * od.HOV2_TIME
+- |-
+  p.coef_ivt_2[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * total_terminal_time)
+- p.coef_ivt_2[primary_purpose, alt] * (0.6 * ivot * 19.26 * od.HOV2_DIST)
+- p.coef_ivt_2[primary_purpose, alt] * (0.6 * ivot * total_parking_cost / 1.75)
+- p.coef_hhsize1_sr[alt] * (chooser.hhsize == 1)
+- p.coef_hhsize2_sr[alt] * (chooser.hhsize == 2)
+- p.coef_ivt_3[primary_purpose, alt] * od.HOV3_TIME
+- |-
+  p.coef_ivt_3[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * total_terminal_time)
+- p.coef_ivt_3[primary_purpose, alt] * (0.6 * ivot * 19.26 * od.HOV3_DIST)
+- p.coef_ivt_3[primary_purpose, alt] * (0.6 * ivot * total_parking_cost / 2.5)
+- p.coef_hhsize1_sr_2[alt] * (chooser.hhsize == 1)
+- p.coef_hhsize2_sr_2[alt] * (chooser.hhsize == 2)
+- p.coef_age16p_sr[alt] * (chooser.age >= 16)
+- |-
+  p.coef_ivt_4[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.DISTWALK, c.walkThresh_trip_mode_choice) * 60 / 3.0)
+- |-
+  p.coef_ivt_4[primary_purpose, alt] * (c.walktimelong_multiplier * max(od.DISTWALK - c.walkThresh_trip_mode_choice, 0) * 60 / 3.0)
+- p.coef_ivt_4[primary_purpose, alt] * (c.density_index_multiplier * density_index)
+- p.coef_ivt_4[primary_purpose, alt] * (15 * trip_topology)
+- |-
+  p.coef_ivt_5[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 2.7, 4.0) * min(od.DISTBIKE, 6.0) * 60 / 12.0)
+- |-
+  p.coef_ivt_5[primary_purpose, alt] * (c.biketimelong_multiplier * max(od.DISTBIKE - 6.0, 0) * 60 / 12.0)
+- p.coef_ivt_5[primary_purpose, alt] * (c.density_index_multiplier * density_index)
+- p.coef_ivt_5[primary_purpose, alt] * (20 * trip_topology)
+- p.coef_ivt_6[primary_purpose, alt] * od.WK_AB_WK_TOTIVT
+- p.coef_ivt_6[primary_purpose, alt] * ((1.0 - 1) * od.WK_AB_WK_IVTXB)
+- |-
+  p.coef_ivt_6[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.WK_AB_WK_IWAIT, 10.0))
+- |-
+  p.coef_ivt_6[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.WK_AB_WK_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_6[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_AB_WK_XWAIT)
+- p.coef_ivt_6[primary_purpose, alt] * (c.xfers_wlk_multiplier * max(od.WK_AB_WK_XFERS, 0))
+- |-
+  p.coef_ivt_6[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * origin_walk_time)
+- |-
+  p.coef_ivt_6[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * destination_walk_time)
+- |-
+  p.coef_ivt_6[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_AB_WK_WAUX)
+- p.coef_ivt_6[primary_purpose, alt] * (0.6 * ivot * od.WK_AB_WK_FARE)
+- p.coef_ivt_6[primary_purpose, alt] * (c.density_index_multiplier * density_index)
+- p.coef_ivt_6[primary_purpose, alt] * (2.2 * trip_topology)
+- p.coef_age010_trn[alt] * (chooser.age <= 10)
+- p.coef_ivt_7[primary_purpose, alt] * od.WK_BM_WK_TOTIVT
+- p.coef_ivt_7[primary_purpose, alt] * ((1.0 - 1) * od.WK_BM_WK_IVTXB)
+- p.coef_ivt_7[primary_purpose, alt] * ((0.9 - 1) * od.WK_BM_WK_IVTMR)
+- p.coef_ivt_7[primary_purpose, alt] * ((0.8 - 1) * od.WK_BM_WK_IVTLR)
+- |-
+  p.coef_ivt_7[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.WK_BM_WK_IWAIT, 10.0))
+- |-
+  p.coef_ivt_7[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.WK_BM_WK_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_7[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_BM_WK_XWAIT)
+- p.coef_ivt_7[primary_purpose, alt] * (c.xfers_wlk_multiplier * max(od.WK_BM_WK_XFERS, 0))
+- |-
+  p.coef_ivt_7[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * origin_walk_time)
+- |-
+  p.coef_ivt_7[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * destination_walk_time)
+- |-
+  p.coef_ivt_7[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_BM_WK_WAUX)
+- p.coef_ivt_7[primary_purpose, alt] * (0.6 * ivot * od.WK_BM_WK_FARE)
+- p.coef_ivt_7[primary_purpose, alt] * (c.density_index_multiplier * density_index)
+- p.coef_ivt_7[primary_purpose, alt] * (2.2 * trip_topology)
+- p.coef_age010_trn_2[alt] * (chooser.age <= 10)
+- p.coef_ivt_8[primary_purpose, alt] * od.WK_MR_WK_TOTIVT
+- p.coef_ivt_8[primary_purpose, alt] * ((0.9 - 1) * od.WK_MR_WK_IVTMR)
+- p.coef_ivt_8[primary_purpose, alt] * ((0.8 - 1) * od.WK_MR_WK_IVTLR)
+- |-
+  p.coef_ivt_8[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.WK_MR_WK_IWAIT, 10.0))
+- |-
+  p.coef_ivt_8[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.WK_MR_WK_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_8[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_MR_WK_XWAIT)
+- p.coef_ivt_8[primary_purpose, alt] * (c.xfers_wlk_multiplier * max(od.WK_MR_WK_XFERS, 0))
+- |-
+  p.coef_ivt_8[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * origin_walk_time)
+- |-
+  p.coef_ivt_8[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * destination_walk_time)
+- |-
+  p.coef_ivt_8[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_MR_WK_WAUX)
+- p.coef_ivt_8[primary_purpose, alt] * (0.6 * ivot * od.WK_MR_WK_FARE)
+- p.coef_ivt_8[primary_purpose, alt] * (c.density_index_multiplier * density_index)
+- p.coef_ivt_8[primary_purpose, alt] * (2.2 * trip_topology)
+- p.coef_age010_trn_3[alt] * (chooser.age <= 10)
+- p.coef_ivt_9[primary_purpose, alt] * od.WK_CR_WK_TOTIVT
+- p.coef_ivt_9[primary_purpose, alt] * ((1.0 - 1) * od.WK_CR_WK_IVTXB)
+- p.coef_ivt_9[primary_purpose, alt] * ((0.9 - 1) * od.WK_CR_WK_IVTMR)
+- p.coef_ivt_9[primary_purpose, alt] * ((0.9 - 1) * od.WK_CR_WK_IVTBR)
+- p.coef_ivt_9[primary_purpose, alt] * ((0.8 - 1) * od.WK_CR_WK_IVTLR)
+- p.coef_ivt_9[primary_purpose, alt] * ((0.7 - 1) * od.WK_CR_WK_IVTCR)
+- |-
+  p.coef_ivt_9[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.WK_CR_WK_IWAIT, 10.0))
+- |-
+  p.coef_ivt_9[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.WK_CR_WK_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_9[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_CR_WK_XWAIT)
+- p.coef_ivt_9[primary_purpose, alt] * (c.xfers_wlk_multiplier * max(od.WK_CR_WK_XFERS, 0))
+- |-
+  p.coef_ivt_9[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * origin_walk_time)
+- |-
+  p.coef_ivt_9[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * destination_walk_time)
+- |-
+  p.coef_ivt_9[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_CR_WK_WAUX)
+- p.coef_ivt_9[primary_purpose, alt] * (0.6 * ivot * od.WK_CR_WK_FARE)
+- p.coef_ivt_9[primary_purpose, alt] * (c.density_index_multiplier * density_index)
+- p.coef_ivt_9[primary_purpose, alt] * (2.2 * trip_topology)
+- p.coef_age010_trn_4[alt] * (chooser.age <= 10)
+- p.coef_ivt_10[primary_purpose, alt] * (c.density_index_multiplier * density_index)
+- p.coef_ivt_10[primary_purpose, alt] * (2.2 * trip_topology)
+- p.coef_ivt_10[primary_purpose, alt] * (chooser.age < 10)
+- p.coef_ivt_10[primary_purpose, alt] * (chooser.outbound * od.DR_AB_WK_TOTIVT)
+- p.coef_ivt_10[primary_purpose, alt] * (chooser.outbound * (1.0 - 1) * od.DR_AB_WK_IVTXB)
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.DR_AB_WK_IWAIT, 10.0))
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.DR_AB_WK_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.DR_AB_WK_XWAIT)
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (chooser.outbound * c.xfers_wlk_multiplier * max(od.DR_AB_WK_XFERS, 0))
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.DR_AB_WK_DTIME)
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * destination_walk_time)
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.DR_AB_WK_WAUX)
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (chooser.outbound * 0.6 * ivot * (od.DR_AB_WK_FARE + 19.26 * od.DR_AB_WK_DDIST))
+- p.coef_ivt_10[primary_purpose, alt] * (chooser.outbound * 0 * od.DR_AB_WK_DDIST / od.DIST)
+- p.coef_ivt_10[primary_purpose, alt] * (inbound * od.WK_AB_DR_TOTIVT)
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.WK_AB_DR_IWAIT, 10.0))
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.WK_AB_DR_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_AB_DR_XWAIT)
+- p.coef_ivt_10[primary_purpose, alt] * (inbound * c.xfers_wlk_multiplier * max(od.WK_AB_DR_XFERS, 0))
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_AB_DR_DTIME)
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * origin_walk_time)
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_AB_DR_WAUX)
+- |-
+  p.coef_ivt_10[primary_purpose, alt] * (inbound * 0.6 * ivot * (od.WK_AB_DR_FARE + 19.26 * od.WK_AB_DR_DDIST))
+- p.coef_ivt_10[primary_purpose, alt] * (chooser.outbound * 0 * od.WK_AB_DR_DDIST / od.DIST)
+- p.coef_ivt_11[primary_purpose, alt] * (c.density_index_multiplier * density_index)
+- p.coef_ivt_11[primary_purpose, alt] * (2.2 * trip_topology)
+- p.coef_ivt_11[primary_purpose, alt] * (chooser.age < 10)
+- p.coef_ivt_11[primary_purpose, alt] * (chooser.outbound * od.DR_BM_WK_TOTIVT)
+- p.coef_ivt_11[primary_purpose, alt] * (chooser.outbound * (1.0 - 1) * od.DR_BM_WK_IVTXB)
+- p.coef_ivt_11[primary_purpose, alt] * (chooser.outbound * (0.9 - 1) * od.DR_BM_WK_IVTMR)
+- p.coef_ivt_11[primary_purpose, alt] * (chooser.outbound * (0.8 - 1) * od.DR_BM_WK_IVTLR)
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.DR_BM_WK_IWAIT, 10.0))
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.DR_BM_WK_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.DR_BM_WK_XWAIT)
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (chooser.outbound * c.xfers_drv_multiplier * max(od.DR_BM_WK_XFERS, 0))
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.DR_BM_WK_DTIME)
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * destination_walk_time)
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.DR_BM_WK_WAUX)
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (chooser.outbound * 0.6 * ivot * (od.DR_BM_WK_FARE + 19.26 * od.DR_BM_WK_DDIST))
+- p.coef_ivt_11[primary_purpose, alt] * (chooser.outbound * 0 * od.DR_BM_WK_DDIST / od.DIST)
+- p.coef_ivt_11[primary_purpose, alt] * (inbound * od.WK_BM_DR_TOTIVT)
+- p.coef_ivt_11[primary_purpose, alt] * (inbound * (1.0 - 1) * od.WK_BM_DR_IVTXB)
+- p.coef_ivt_11[primary_purpose, alt] * (inbound * (0.9 - 1) * od.WK_BM_DR_IVTMR)
+- p.coef_ivt_11[primary_purpose, alt] * (inbound * (0.8 - 1) * od.WK_BM_DR_IVTLR)
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.WK_BM_DR_IWAIT, 10.0))
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.WK_BM_DR_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_BM_DR_XWAIT)
+- p.coef_ivt_11[primary_purpose, alt] * (inbound * c.xfers_drv_multiplier * max(od.WK_BM_DR_XFERS, 0))
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_BM_DR_DTIME)
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * origin_walk_time)
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_BM_DR_WAUX)
+- |-
+  p.coef_ivt_11[primary_purpose, alt] * (inbound * 0.6 * ivot * (od.WK_BM_DR_FARE + 19.26 * od.WK_BM_DR_DDIST))
+- p.coef_ivt_11[primary_purpose, alt] * (inbound * 0 * od.WK_BM_DR_DDIST / od.DIST)
+- p.coef_ivt_12[primary_purpose, alt] * (c.density_index_multiplier * density_index)
+- p.coef_ivt_12[primary_purpose, alt] * (2.2 * trip_topology)
+- p.coef_ivt_12[primary_purpose, alt] * (chooser.age < 10)
+- p.coef_ivt_12[primary_purpose, alt] * (chooser.outbound * od.DR_MR_WK_TOTIVT)
+- p.coef_ivt_12[primary_purpose, alt] * (chooser.outbound * (0.9 - 1) * od.DR_MR_WK_IVTMR)
+- p.coef_ivt_12[primary_purpose, alt] * (chooser.outbound * (0.8 - 1) * od.DR_MR_WK_IVTLR)
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.DR_MR_WK_IWAIT, 10.0))
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.DR_MR_WK_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.DR_MR_WK_XWAIT)
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (chooser.outbound * c.xfers_drv_multiplier * max(od.DR_MR_WK_XFERS, 0))
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.DR_MR_WK_DTIME)
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * destination_walk_time)
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.DR_MR_WK_WAUX)
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (chooser.outbound * 0.6 * ivot * (od.DR_MR_WK_FARE + 19.26 * od.DR_MR_WK_DDIST))
+- p.coef_ivt_12[primary_purpose, alt] * (chooser.outbound * 0 * od.DR_MR_WK_DDIST / od.DIST)
+- p.coef_ivt_12[primary_purpose, alt] * (inbound * od.WK_MR_DR_TOTIVT)
+- p.coef_ivt_12[primary_purpose, alt] * (inbound * (0.9 - 1) * od.WK_MR_DR_IVTMR)
+- p.coef_ivt_12[primary_purpose, alt] * (inbound * (0.8 - 1) * od.WK_MR_DR_IVTLR)
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.WK_MR_DR_IWAIT, 10.0))
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.WK_MR_DR_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_MR_DR_XWAIT)
+- p.coef_ivt_12[primary_purpose, alt] * (inbound * c.xfers_drv_multiplier * max(od.WK_MR_DR_XFERS, 0))
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_MR_DR_DTIME)
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * origin_walk_time)
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_MR_DR_WAUX)
+- |-
+  p.coef_ivt_12[primary_purpose, alt] * (inbound * 0.6 * ivot * (od.WK_MR_DR_FARE + 19.26 * od.WK_MR_DR_DDIST))
+- p.coef_ivt_12[primary_purpose, alt] * (inbound * 0 * od.WK_MR_DR_DDIST / od.DIST)
+- p.coef_ivt_13[primary_purpose, alt] * (c.density_index_multiplier * density_index)
+- p.coef_ivt_13[primary_purpose, alt] * (2.2 * trip_topology)
+- p.coef_ivt_13[primary_purpose, alt] * (chooser.age < 10)
+- p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * od.DR_CR_WK_TOTIVT)
+- p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * (1.0 - 1) * od.DR_CR_WK_IVTXB)
+- p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * (0.9 - 1) * od.DR_CR_WK_IVTMR)
+- p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * (0.9 - 1) * od.DR_CR_WK_IVTBR)
+- p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * (0.7 - 1) * od.DR_CR_WK_IVTCR)
+- p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * (0.8 - 1) * od.DR_CR_WK_IVTLR)
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.DR_CR_WK_IWAIT, 10.0))
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.DR_CR_WK_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.DR_CR_WK_XWAIT)
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * c.xfers_drv_multiplier * max(od.DR_CR_WK_XFERS, 0))
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.DR_CR_WK_DTIME)
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * destination_walk_time)
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.DR_CR_WK_WAUX)
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * 0.6 * ivot * (od.DR_CR_WK_FARE + 19.26 * od.DR_CR_WK_DDIST))
+- p.coef_ivt_13[primary_purpose, alt] * (chooser.outbound * 0 * od.DR_CR_WK_DDIST / od.DIST)
+- p.coef_ivt_13[primary_purpose, alt] * (inbound * od.WK_CR_DR_TOTIVT)
+- p.coef_ivt_13[primary_purpose, alt] * (inbound * (1.0 - 1) * od.WK_CR_DR_IVTXB)
+- p.coef_ivt_13[primary_purpose, alt] * (inbound * (0.9 - 1) * od.WK_CR_DR_IVTMR)
+- p.coef_ivt_13[primary_purpose, alt] * (inbound * (0.9 - 1) * od.WK_CR_DR_IVTBR)
+- p.coef_ivt_13[primary_purpose, alt] * (inbound * (0.7 - 1) * od.WK_CR_DR_IVTCR)
+- p.coef_ivt_13[primary_purpose, alt] * (inbound * (0.8 - 1) * od.WK_CR_DR_IVTLR)
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.WK_CR_DR_IWAIT, 10.0))
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.WK_CR_DR_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_CR_DR_XWAIT)
+- p.coef_ivt_13[primary_purpose, alt] * (inbound * c.xfers_drv_multiplier * max(od.WK_CR_DR_XFERS, 0))
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_CR_DR_DTIME)
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * origin_walk_time)
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_CR_DR_WAUX)
+- |-
+  p.coef_ivt_13[primary_purpose, alt] * (inbound * 0.6 * ivot * (od.WK_CR_DR_FARE + 19.26 * od.WK_CR_DR_DDIST))
+- p.coef_ivt_13[primary_purpose, alt] * (inbound * 0 * od.WK_CR_DR_DDIST / od.DIST)
+- p.coef_ivt_14[primary_purpose, alt] * (c.density_index_multiplier * density_index)
+- p.coef_ivt_14[primary_purpose, alt] * (2.2 * trip_topology)
+- p.coef_ivt_14[primary_purpose, alt] * (chooser.age < 10)
+- p.coef_ivt_14[primary_purpose, alt] * (chooser.outbound * od.KR_AB_WK_TOTIVT)
+- p.coef_ivt_14[primary_purpose, alt] * (chooser.outbound * (1.0 - 1) * od.KR_AB_WK_IVTXB)
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.KR_AB_WK_IWAIT, 10.0))
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.KR_AB_WK_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.KR_AB_WK_XWAIT)
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (chooser.outbound * c.xfers_wlk_multiplier * max(od.KR_AB_WK_XFERS, 0))
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.KR_AB_WK_DTIME)
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * destination_walk_time)
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.KR_AB_WK_WAUX)
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (chooser.outbound * 0.6 * ivot * (od.KR_AB_WK_FARE + 19.26 * od.KR_AB_WK_DDIST))
+- p.coef_ivt_14[primary_purpose, alt] * (chooser.outbound * 0 * od.KR_AB_WK_DDIST / od.DIST)
+- p.coef_ivt_14[primary_purpose, alt] * (inbound * od.WK_AB_KR_TOTIVT)
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.WK_AB_KR_IWAIT, 10.0))
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.WK_AB_KR_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_AB_KR_XWAIT)
+- p.coef_ivt_14[primary_purpose, alt] * (inbound * c.xfers_wlk_multiplier * max(od.WK_AB_KR_XFERS, 0))
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_AB_KR_DTIME)
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * origin_walk_time)
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_AB_KR_WAUX)
+- |-
+  p.coef_ivt_14[primary_purpose, alt] * (inbound * 0.6 * ivot * (od.WK_AB_KR_FARE + 19.26 * od.WK_AB_KR_DDIST))
+- p.coef_ivt_14[primary_purpose, alt] * (chooser.outbound * 0 * od.WK_AB_KR_DDIST / od.DIST)
+- p.coef_ivt_15[primary_purpose, alt] * (c.density_index_multiplier * density_index)
+- p.coef_ivt_15[primary_purpose, alt] * (2.2 * trip_topology)
+- p.coef_ivt_15[primary_purpose, alt] * (chooser.age < 10)
+- p.coef_ivt_15[primary_purpose, alt] * (chooser.outbound * od.KR_BM_WK_TOTIVT)
+- p.coef_ivt_15[primary_purpose, alt] * (chooser.outbound * (1.0 - 1) * od.KR_BM_WK_IVTXB)
+- p.coef_ivt_15[primary_purpose, alt] * (chooser.outbound * (0.9 - 1) * od.KR_BM_WK_IVTMR)
+- p.coef_ivt_15[primary_purpose, alt] * (chooser.outbound * (0.8 - 1) * od.KR_BM_WK_IVTLR)
+- |-
+  p.coef_ivt_15[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.KR_BM_WK_IWAIT, 10.0))
+- |-
+  p.coef_ivt_15[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.KR_BM_WK_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_15[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.KR_BM_WK_XWAIT)
+- |-
+  p.coef_ivt_15[primary_purpose, alt] * (chooser.outbound * c.xfers_drv_multiplier * max(od.KR_BM_WK_XFERS, 0))
+- |-
+  p.coef_ivt_15[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.KR_BM_WK_DTIME)
+- |-
+  p.coef_ivt_15[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * destination_walk_time)
+- |-
+  p.coef_ivt_15[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.KR_BM_WK_WAUX)
+- |-
+  p.coef_ivt_15[primary_purpose, alt] * (chooser.outbound * 0.6 * ivot * (od.KR_BM_WK_FARE + 19.26 * od.KR_BM_WK_DDIST))
+- p.coef_ivt_15[primary_purpose, alt] * (chooser.outbound * 0 * od.KR_BM_WK_DDIST / od.DIST)
+- p.coef_ivt_15[primary_purpose, alt] * (inbound * od.WK_BM_KR_TOTIVT)
+- p.coef_ivt_15[primary_purpose, alt] * (inbound * (1.0 - 1) * od.WK_BM_KR_IVTXB)
+- p.coef_ivt_15[primary_purpose, alt] * (inbound * (0.9 - 1) * od.WK_BM_KR_IVTMR)
+- p.coef_ivt_15[primary_purpose, alt] * (inbound * (0.8 - 1) * od.WK_BM_KR_IVTLR)
+- |-
+  p.coef_ivt_15[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.WK_BM_KR_IWAIT, 10.0))
+- |-
+  p.coef_ivt_15[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.WK_BM_KR_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_15[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_BM_KR_XWAIT)
+- p.coef_ivt_15[primary_purpose, alt] * (inbound * c.xfers_drv_multiplier * max(od.WK_BM_KR_XFERS, 0))
+- |-
+  p.coef_ivt_15[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_BM_KR_DTIME)
+- |-
+  p.coef_ivt_15[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * origin_walk_time)
+- |-
+  p.coef_ivt_15[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_BM_KR_WAUX)
+- |-
+  p.coef_ivt_15[primary_purpose, alt] * (inbound * 0.6 * ivot * (od.WK_BM_KR_FARE + 19.26 * od.WK_BM_KR_DDIST))
+- p.coef_ivt_15[primary_purpose, alt] * (inbound * 0 * od.WK_BM_KR_DDIST / od.DIST)
+- p.coef_ivt_16[primary_purpose, alt] * (c.density_index_multiplier * density_index)
+- p.coef_ivt_16[primary_purpose, alt] * (2.2 * trip_topology)
+- p.coef_ivt_16[primary_purpose, alt] * (chooser.age < 10)
+- p.coef_ivt_16[primary_purpose, alt] * (chooser.outbound * od.KR_MR_WK_TOTIVT)
+- p.coef_ivt_16[primary_purpose, alt] * (chooser.outbound * (0.9 - 1) * od.KR_MR_WK_IVTMR)
+- p.coef_ivt_16[primary_purpose, alt] * (chooser.outbound * (0.8 - 1) * od.KR_MR_WK_IVTLR)
+- |-
+  p.coef_ivt_16[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.KR_MR_WK_IWAIT, 10.0))
+- |-
+  p.coef_ivt_16[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.KR_MR_WK_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_16[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.KR_MR_WK_XWAIT)
+- |-
+  p.coef_ivt_16[primary_purpose, alt] * (chooser.outbound * c.xfers_drv_multiplier * max(od.KR_MR_WK_XFERS, 0))
+- |-
+  p.coef_ivt_16[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.KR_MR_WK_DTIME)
+- |-
+  p.coef_ivt_16[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * destination_walk_time)
+- |-
+  p.coef_ivt_16[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.KR_MR_WK_WAUX)
+- |-
+  p.coef_ivt_16[primary_purpose, alt] * (chooser.outbound * 0.6 * ivot * (od.KR_MR_WK_FARE + 19.26 * od.KR_MR_WK_DDIST))
+- p.coef_ivt_16[primary_purpose, alt] * (chooser.outbound * 0 * od.KR_MR_WK_DDIST / od.DIST)
+- p.coef_ivt_16[primary_purpose, alt] * (inbound * od.WK_MR_KR_TOTIVT)
+- p.coef_ivt_16[primary_purpose, alt] * (inbound * (0.9 - 1) * od.WK_MR_KR_IVTMR)
+- p.coef_ivt_16[primary_purpose, alt] * (inbound * (0.8 - 1) * od.WK_MR_KR_IVTLR)
+- |-
+  p.coef_ivt_16[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.WK_MR_KR_IWAIT, 10.0))
+- |-
+  p.coef_ivt_16[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.WK_MR_KR_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_16[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_MR_KR_XWAIT)
+- p.coef_ivt_16[primary_purpose, alt] * (inbound * c.xfers_drv_multiplier * max(od.WK_MR_KR_XFERS, 0))
+- |-
+  p.coef_ivt_16[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_MR_KR_DTIME)
+- |-
+  p.coef_ivt_16[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * origin_walk_time)
+- |-
+  p.coef_ivt_16[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_MR_KR_WAUX)
+- |-
+  p.coef_ivt_16[primary_purpose, alt] * (inbound * 0.6 * ivot * (od.WK_MR_KR_FARE + 19.26 * od.WK_MR_KR_DDIST))
+- p.coef_ivt_16[primary_purpose, alt] * (inbound * 0 * od.WK_MR_KR_DDIST / od.DIST)
+- p.coef_ivt_17[primary_purpose, alt] * (c.density_index_multiplier * density_index)
+- p.coef_ivt_17[primary_purpose, alt] * (2.2 * trip_topology)
+- p.coef_ivt_17[primary_purpose, alt] * (chooser.age < 10)
+- p.coef_ivt_17[primary_purpose, alt] * (chooser.outbound * od.DR_CR_WK_TOTIVT)
+- p.coef_ivt_17[primary_purpose, alt] * (chooser.outbound * (1.0 - 1) * od.DR_CR_WK_IVTXB)
+- p.coef_ivt_17[primary_purpose, alt] * (chooser.outbound * (0.9 - 1) * od.DR_CR_WK_IVTMR)
+- p.coef_ivt_17[primary_purpose, alt] * (chooser.outbound * (0.9 - 1) * od.DR_CR_WK_IVTBR)
+- p.coef_ivt_17[primary_purpose, alt] * (chooser.outbound * (0.8 - 1) * od.DR_CR_WK_IVTLR)
+- p.coef_ivt_17[primary_purpose, alt] * (chooser.outbound * (0.7 - 1) * od.DR_CR_WK_IVTCR)
+- |-
+  p.coef_ivt_17[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.DR_CR_WK_IWAIT, 10.0))
+- |-
+  p.coef_ivt_17[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.DR_CR_WK_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_17[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.DR_CR_WK_XWAIT)
+- |-
+  p.coef_ivt_17[primary_purpose, alt] * (chooser.outbound * c.xfers_drv_multiplier * max(od.DR_CR_WK_XFERS, 0))
+- |-
+  p.coef_ivt_17[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.DR_CR_WK_DTIME)
+- |-
+  p.coef_ivt_17[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * destination_walk_time)
+- |-
+  p.coef_ivt_17[primary_purpose, alt] * (chooser.outbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.DR_CR_WK_WAUX)
+- |-
+  p.coef_ivt_17[primary_purpose, alt] * (chooser.outbound * 0.6 * ivot * (od.DR_CR_WK_FARE + 19.26 * od.DR_CR_WK_DDIST))
+- p.coef_ivt_17[primary_purpose, alt] * (chooser.outbound * 0 * od.DR_CR_WK_DDIST / od.DIST)
+- p.coef_ivt_17[primary_purpose, alt] * (inbound * od.WK_CR_DR_TOTIVT)
+- p.coef_ivt_17[primary_purpose, alt] * (inbound * (1.0 - 1) * od.WK_CR_DR_IVTXB)
+- p.coef_ivt_17[primary_purpose, alt] * (inbound * (0.9 - 1) * od.WK_CR_DR_IVTCR)
+- p.coef_ivt_17[primary_purpose, alt] * (inbound * (0.9 - 1) * od.WK_CR_DR_IVTBR)
+- p.coef_ivt_17[primary_purpose, alt] * (inbound * (0.8 - 1) * od.WK_CR_DR_IVTLR)
+- p.coef_ivt_17[primary_purpose, alt] * (inbound * (0.7 - 1) * od.WK_CR_DR_IVTCR)
+- |-
+  p.coef_ivt_17[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * min(od.WK_CR_DR_IWAIT, 10.0))
+- |-
+  p.coef_ivt_17[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 0.67, 1.0) * max(od.WK_CR_DR_IWAIT - 10.0, 0))
+- |-
+  p.coef_ivt_17[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_CR_DR_XWAIT)
+- p.coef_ivt_17[primary_purpose, alt] * (inbound * c.xfers_drv_multiplier * max(od.WK_CR_DR_XFERS, 0))
+- |-
+  p.coef_ivt_17[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_CR_DR_DTIME)
+- |-
+  p.coef_ivt_17[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * origin_walk_time)
+- |-
+  p.coef_ivt_17[primary_purpose, alt] * (inbound * where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * od.WK_CR_DR_WAUX)
+- |-
+  p.coef_ivt_17[primary_purpose, alt] * (inbound * 0.6 * ivot * (od.WK_CR_DR_FARE + 19.26 * od.WK_CR_DR_DDIST))
+- p.coef_ivt_17[primary_purpose, alt] * (inbound * 0 * od.WK_CR_DR_DDIST / od.DIST)
+- p.coef_ivt_18[primary_purpose, alt] * od.HOV2_TIME
+- p.coef_ivt_18[primary_purpose, alt] * (1.5 * origTaxiWaitTime)
+- |-
+  p.coef_ivt_18[primary_purpose, alt] * (0.6 * ivot * (2.2 + od.HOV2_DIST * 2.3 + od.HOV2_TIME * 0.1) * 100)
+- p.coef_ivt_19[primary_purpose, alt] * od.HOV2_TIME
+- p.coef_ivt_19[primary_purpose, alt] * (1.5 * origSingleTNCWaitTime)
+- |-
+  p.coef_ivt_19[primary_purpose, alt] * (0.6 * ivot * max(2.2 + od.HOV2_DIST * 1.33 + od.HOV2_TIME * 0.24, 7.2) * 100)
+- p.coef_ivt_20[primary_purpose, alt] * (od.HOV2_TIME * 1.5)
+- p.coef_ivt_20[primary_purpose, alt] * (1.5 * origSharedTNCWaitTime)
+- |-
+  p.coef_ivt_20[primary_purpose, alt] * (0.6 * ivot * max(2.2 + od.HOV2_DIST * 0.53 + od.HOV2_TIME * 0.1, 3.0) * 100)
+- p.sov_ASC_sr2[primary_purpose, alt] * (is_indiv and i_tour_mode == 1)
+- p.sov_ASC_sr3p[primary_purpose, alt] * (is_indiv and i_tour_mode == 1)
+- p.sov_ASC_walk[primary_purpose, alt] * (is_indiv and i_tour_mode == 1)
+- p.sov_ASC_rh[primary_purpose, alt] * (is_indiv and i_tour_mode == 1)
+- p.sr2_ASC_sov[primary_purpose, alt] * (is_indiv and i_tour_mode == 2)
+- p.sr2_ASC_walk[primary_purpose, alt] * (is_indiv and i_tour_mode == 2)
+- p.sr2_ASC_rh[primary_purpose, alt] * (is_indiv and i_tour_mode == 2)
+- p.sr3p_ASC_sr2[primary_purpose, alt] * (is_indiv and i_tour_mode == 3)
+- p.sr3p_ASC_sr2_2[primary_purpose, alt] * (is_indiv and i_tour_mode == 3)
+- p.sr3p_ASC_walk[primary_purpose, alt] * (is_indiv and i_tour_mode == 3)
+- p.sr3p_ASC_rh[primary_purpose, alt] * (is_indiv and i_tour_mode == 3)
+- p.walk_ASC_rh[primary_purpose, alt] * (is_indiv and i_tour_mode == 4)
+- p.bike_ASC_walk[primary_purpose, alt] * (is_indiv and i_tour_mode == 5)
+- p.bike_ASC_rh[primary_purpose, alt] * (is_indiv and i_tour_mode == 5)
+- |-
+  p.walk_transit_ASC_sr2[primary_purpose, alt] * (is_indiv and (i_tour_mode == 6 or i_tour_mode == 7 or i_tour_mode == 8 or (i_tour_mode == 9)))
+- |-
+  p.walk_transit_ASC_sr3p[primary_purpose, alt] * (is_indiv and (i_tour_mode == 6 or i_tour_mode == 7 or i_tour_mode == 8 or (i_tour_mode == 9)))
+- |-
+  p.walk_transit_ASC_walk[primary_purpose, alt] * (is_indiv and (i_tour_mode == 6 or i_tour_mode == 7 or i_tour_mode == 8 or (i_tour_mode == 9)))
+- p.walk_transit_ASC_rh[primary_purpose, alt] * (is_indiv and tour_mode_is_walk_transit)
+- p.drive_transit_ASC_rh[primary_purpose, alt] * (is_indiv and tour_mode_is_drive_transit)
+- |-
+  p.ride_hail_ASC_taxi[primary_purpose, alt] * (is_indiv and (i_tour_mode == 19 or i_tour_mode == 20 or i_tour_mode == 21))
+- |-
+  p.ride_hail_ASC_tnc_single[primary_purpose, alt] * (is_indiv and (i_tour_mode == 19 or i_tour_mode == 20 or i_tour_mode == 21))
+- |-
+  p.ride_hail_ASC_tnc_shared[primary_purpose, alt] * (is_indiv and (i_tour_mode == 19 or i_tour_mode == 20 or i_tour_mode == 21))
+- |-
+  p.joint_auto_ASC_sr2[primary_purpose, alt] * (is_joint and (i_tour_mode == 1 or i_tour_mode == 2 or i_tour_mode == 3))
+- |-
+  p.joint_auto_ASC_sr3p[primary_purpose, alt] * (is_joint and (i_tour_mode == 1 or i_tour_mode == 2 or i_tour_mode == 3))
+- |-
+  p.joint_auto_ASC_walk[primary_purpose, alt] * (is_joint and (i_tour_mode == 1 or i_tour_mode == 2 or i_tour_mode == 3))
+- |-
+  p.joint_auto_ASC_rh[primary_purpose, alt] * (is_joint and (i_tour_mode == 1 or i_tour_mode == 2 or i_tour_mode == 3))
+- p.joint_bike_ASC_walk[primary_purpose, alt] * (is_joint and i_tour_mode == 5)
+- p.joint_bike_ASC_rh[primary_purpose, alt] * (is_joint and i_tour_mode == 5)
+- |-
+  p.joint_walk_transit_ASC_sr2[primary_purpose, alt] * (is_joint and (i_tour_mode == 6 or i_tour_mode == 7 or i_tour_mode == 8 or (i_tour_mode == 9)))
+- |-
+  p.joint_walk_transit_ASC_sr3p[primary_purpose, alt] * (is_joint and (i_tour_mode == 6 or i_tour_mode == 7 or i_tour_mode == 8 or (i_tour_mode == 9)))
+- |-
+  p.joint_walk_transit_ASC_walk[primary_purpose, alt] * (is_joint and (i_tour_mode == 6 or i_tour_mode == 7 or i_tour_mode == 8 or (i_tour_mode == 9)))
+- |-
+  p.joint_walk_transit_ASC_rh[primary_purpose, alt] * (is_joint and (i_tour_mode == 6 or i_tour_mode == 7 or i_tour_mode == 8 or (i_tour_mode == 9)))
+- p.joint_drive_transit_ASC_rh[primary_purpose, alt] * (is_joint and tour_mode_is_drive_transit)
+- |-
+  p.joint_ride_hail_ASC_taxi[primary_purpose, alt] * (is_joint and (i_tour_mode == 19 or i_tour_mode == 20 or i_tour_mode == 21))
+- |-
+  p.joint_ride_hail_ASC_tnc_single[primary_purpose, alt] * (is_joint and (i_tour_mode == 19 or i_tour_mode == 20 or i_tour_mode == 21))
+- |-
+  p.joint_ride_hail_ASC_tnc_shared[primary_purpose, alt] * (is_joint and (i_tour_mode == 19 or i_tour_mode == 20 or i_tour_mode == 21))
+- p.School_Bus_In_vehicle_time__20_miles_per_hour[alt] * (od.HOV3_DIST * 3)
+- p.School_Bus_Walk_Time[alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * 10)
+- p.School_Bus_Wait_Time[alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * 10)
+- p.schoolbus_ASC_sr2[primary_purpose, alt] * (i_tour_mode == 18)
+- p.schoolbus_ASC_sr3p[primary_purpose, alt] * (i_tour_mode == 18)
+- p.schoolbus_ASC_walk[primary_purpose, alt] * (i_tour_mode == 18)
+- p.schoolbus_ASC_rh[primary_purpose, alt] * (i_tour_mode == 18)
+- |-
+  p.coef_ivt_21[primary_purpose, alt] * where(where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school', 0.0, 1.0), max(where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school', 0.0, 1.0) * origin_density_index, -15), 0)
+- p.coef_ivt_20[primary_purpose, alt] * 30.0
+availability:
+  DRIVEALONE: |-
+    not (sov_available == False) and not (chooser.age < 16) and not (is_joint == True) and not (chooser.is_atwork_subtour and (not work_tour_is_SOV)) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_walk_transit) and not (tour_mode_is_drive_transit) and not (tour_mode_is_school_bus) and not (tour_mode_is_ride_hail)
+  SHARED2: |-
+    not (hov2_available == False) and not (is_joint and chooser.number_of_participants > 2) and not (tour_mode_is_SOV) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit) and not ((is_indiv and i_tour_mode == 1) and (chooser.primary_purpose == 'atwork' or chooser.primary_purpose == 'eatout' or chooser.primary_purpose == 'othdiscr' or (chooser.primary_purpose == 'othmaint') or (chooser.primary_purpose == 'school') or (chooser.primary_purpose == 'shopping') or (chooser.primary_purpose == 'social') or (chooser.primary_purpose == 'univ') or (chooser.primary_purpose == 'work')))
+  SHARED3: |-
+    not (hov3_available == False) and not (is_joint and i_tour_mode == 2) and not (i_tour_mode == 2) and not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit) and not ((is_indiv and i_tour_mode == 1) and (chooser.primary_purpose == 'atwork' or chooser.primary_purpose == 'eatout' or chooser.primary_purpose == 'othdiscr' or (chooser.primary_purpose == 'othmaint') or (chooser.primary_purpose == 'school') or (chooser.primary_purpose == 'shopping') or (chooser.primary_purpose == 'social') or (chooser.primary_purpose == 'univ') or (chooser.primary_purpose == 'work')))
+  WALK: |-
+    not (tour_mode_is_bike) and not (tour_mode_is_drive_transit) and not (tour_mode_is_walk and od.DISTWALK > 3)
+  BIKE: |-
+    not (not tour_mode_is_bike) and not (chooser.is_atwork_subtour and (not work_tour_is_bike)) and not (tour_mode_is_auto) and not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_walk_transit) and not (tour_mode_is_drive_transit) and not (tour_mode_is_school_bus) and not (tour_mode_is_ride_hail) and not (tour_mode_is_walk and od.DISTBIKE > 8)
+  WALK_AB: |-
+    not (walk_ab_available == False) and not (tour_mode_is_auto) and not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit) and not (tour_mode_is_school_bus) and not (tour_mode_is_ride_hail)
+  WALK_BM: |-
+    not (walk_bm_available == False) and not (tour_mode_is_auto) and not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit) and not (tour_mode_is_school_bus) and not (tour_mode_is_ride_hail)
+  WALK_MR: |-
+    not (walk_mr_available == False) and not (tour_mode_is_auto) and not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit) and not (tour_mode_is_school_bus) and not (tour_mode_is_ride_hail)
+  WALK_CR: |-
+    not (walk_cr_available == False) and not (tour_mode_is_auto) and not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit) and not (tour_mode_is_school_bus) and not (tour_mode_is_ride_hail)
+  PNR_AB: |-
+    not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (chooser.outbound and (not pnr_ab_available_outbound)) and not (inbound and (not pnr_ab_available_inbound)) and not (tour_mode_is_auto) and not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_walk_transit) and not (tour_mode_is_school_bus) and not (tour_mode_is_ride_hail)
+  PNR_BM: |-
+    not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (chooser.outbound and (not pnr_bm_available_outbound)) and not (inbound and (not pnr_bm_available_inbound)) and not (tour_mode_is_auto) and not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_walk_transit) and not (tour_mode_is_school_bus) and not (tour_mode_is_ride_hail)
+  PNR_MR: |-
+    not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (chooser.outbound and (not pnr_mr_available_outbound)) and not (inbound and (not pnr_mr_available_inbound)) and not (tour_mode_is_auto) and not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_walk_transit) and not (tour_mode_is_school_bus) and not (tour_mode_is_ride_hail)
+  PNR_CR: |-
+    not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (chooser.outbound and (not pnr_cr_available_outbound)) and not (inbound and (not pnr_cr_available_inbound)) and not (tour_mode_is_auto) and not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_walk_transit) and not (tour_mode_is_school_bus) and not (tour_mode_is_ride_hail)
+  KNR_AB: |-
+    not (chooser.age < 16) and not (chooser.outbound and (not knr_ab_available_outbound)) and not (inbound and (not knr_ab_available_inbound)) and not (tour_mode_is_auto) and not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_walk_transit) and not (tour_mode_is_school_bus) and not (tour_mode_is_ride_hail)
+  KNR_BM: |-
+    not (chooser.age < 16) and not (chooser.outbound and (not knr_bm_available_outbound)) and not (inbound and (not knr_bm_available_inbound)) and not (tour_mode_is_auto) and not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_walk_transit) and not (tour_mode_is_school_bus) and not (tour_mode_is_ride_hail)
+  KNR_MR: |-
+    not (chooser.age < 16) and not (chooser.outbound and (not knr_mr_available_outbound)) and not (inbound and (not knr_mr_available_inbound)) and not (tour_mode_is_auto) and not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_walk_transit) and not (tour_mode_is_school_bus) and not (tour_mode_is_ride_hail)
+  KNR_CR: |-
+    not (chooser.age < 16) and not (chooser.outbound and (not knr_cr_available_outbound)) and not (inbound and (not knr_cr_available_inbound)) and not (tour_mode_is_auto) and not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_walk_transit) and not (tour_mode_is_school_bus) and not (tour_mode_is_ride_hail)
+  SCHOOLBUS: |-
+    not (tour_mode_is_auto) and not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_walk_transit) and not (tour_mode_is_drive_transit) and not (tour_mode_is_ride_hail) and not (not is_school) and not (tour_mode_is_SOV) and not (tour_mode_is_drive_transit)
+  TAXI: |-
+    not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_school_bus)
+  TNC_SINGLE: |-
+    not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_school_bus)
+  TNC_SHARED: |-
+    not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_sr3p) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_school_bus)
+nests:
+  AUTO:
+  - DRIVEALONE
+  - SHARED2
+  - SHARED3
+  NONMOTORIZED:
+  - WALK
+  - BIKE
+  WALKACCESS:
+  - WALK_AB
+  - WALK_BM
+  - WALK_MR
+  - WALK_CR
+  PNRACCESS:
+  - PNR_AB
+  - PNR_BM
+  - PNR_MR
+  - PNR_CR
+  KNRACCESS:
+  - KNR_AB
+  - KNR_BM
+  - KNR_MR
+  - KNR_CR
+  TRANSIT:
+  - WALKACCESS
+  - PNRACCESS
+  - KNRACCESS
+  SCHOOL_BUS:
+  - SCHOOLBUS
+  RIDEHAIL:
+  - TAXI
+  - TNC_SINGLE
+  - TNC_SHARED

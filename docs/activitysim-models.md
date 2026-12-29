@@ -32,6 +32,33 @@ $ uv run choicegraph run WORK/NAME --sample 2000
 
 Leave `--sample 2000` out to run every household. `choicegraph ui WORK/NAME` opens the project in [the browser app](ui.md).
 
+## Read a model without building it
+
+The converted specs, coefficients and settings are in the repository, without any data, so you can read a model on GitHub:
+[MTC](https://github.com/asiripanich/choicegraph/tree/main/examples/activitysim/mtc/model),
+[MTC extended](https://github.com/asiripanich/choicegraph/tree/main/examples/activitysim/mtc-extended/model),
+[ARC](https://github.com/asiripanich/choicegraph/tree/main/examples/activitysim/arc/model),
+[MWCOG](https://github.com/asiripanich/choicegraph/tree/main/examples/activitysim/mwcog/model),
+[PSRC](https://github.com/asiripanich/choicegraph/tree/main/examples/activitysim/psrc/model),
+[SEMCOG](https://github.com/asiripanich/choicegraph/tree/main/examples/activitysim/semcog/model) and
+[SANDAG](https://github.com/asiripanich/choicegraph/tree/main/choicegraph/extensions/activitysim/projects/sandag).
+
+```text
+examples/activitysim/arc/model/
+├── project.yaml                 what runs, and the input files
+├── constants.yaml               the numbers that the specs name
+├── import_report.md             what became of each ActivitySim model
+└── packages/activitysim/
+    ├── package.yaml             the steps, in order
+    ├── entities.yaml            the columns of households, persons, tours and trips
+    └── models/
+        ├── auto_ownership.yaml  a model: its terms and alternatives
+        └── auto_ownership.csv   its coefficients
+```
+
+To run a model, build it as above: that also gets the data. The files are under
+[ActivitySim's licence](https://github.com/asiripanich/choicegraph/blob/main/examples/activitysim/LICENSE-ActivitySim.txt).
+
 ## With 100,000 households
 
 ActivitySim also publishes larger data for all of these models. `--larger` gets it for six of them, and makes a project of its own,

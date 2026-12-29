@@ -473,6 +473,25 @@ def test_options_and_nests_are_moved_added_and_taken_out(app, page, city):
     sees(page, "Every step fits", "header")
 
 
+def test_what_an_edit_wrote_shows_with_its_answer_and_not_before(app, page):
+    """Else the options of a new nest are still picked while it shows, and the next move takes them along."""
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("navigation", name="Parts of the model").get_by_role("button", name="Nests").click()
+    for name in ("Walk", "Bike"):
+        page.locator(".lf", has_text=name).click()
+    page.get_by_label("New nest").fill("active")
+    answers = []
+    page.route("**/api/edit", lambda route: answers.append((route, route.fetch())))
+    with page.expect_response("**/api/step?*"):  # the page sees that the files changed, and reads the step again
+        page.get_by_role("button", name="Make a nest of them").click()
+    page.evaluate("() => new Promise((go) => setTimeout(go, 100))")
+    assert not page.locator('[data-nest="active"]').count()
+    ((route, answer),) = answers
+    route.fulfill(response=answer)
+    page.get_by_label("active, nest scale").wait_for()
+    assert not page.locator(".lf.on").count()
+
+
 def questions(page) -> list[str]:
     """What the page asks before it lets something go, from now on. The answer is always to stay."""
     asked: list[str] = []
@@ -935,6 +954,7 @@ def test_the_names_of_a_formula_show_in_words_as_names_or_as_the_text_of_the_fil
     how = page.get_by_role("group", name="How the names show")
     assert term.inner_text().split() == ["β", "b", "pass", "×", "transit", "pass"]
     term.locator(".pill").first.click()
+    page.locator(".sheet").focus()  # where Safari on a Mac puts the keyboard when a button is clicked
     how.get_by_role("button", name="Names").click()  # while it is written: that goes on
     page.locator(".fline .pill.mono", has_text="transit_pass").wait_for()
     how.get_by_role("button", name="Text").click()
@@ -1967,6 +1987,30 @@ def test_on_a_phone_the_form_of_a_run_opens_over_the_graph(app, page):
     page.get_by_role("region", name="Its times").wait_for()
 
 
+def test_the_graph_draws_again_for_another_width_and_minds_no_height(app, page):
+    """A height that changes again in the same frame is an error of the page, if something there watches it."""
+    page.set_viewport_size({"width": 390, "height": 800})
+    go(page, app, "run")
+    page.get_by_role("button", name=re.compile("^tour mode,")).locator(".g-time").wait_for()
+    twice = """() => new Promise((done) => {
+        const said = [], graph = document.querySelector(".g-draw"), under = document.createElement("div");
+        const eye = new ResizeObserver(() => {
+            if (!under.style.height) return;  // the first word, of the size as it is
+            eye.disconnect();
+            under.style.height = "80px";
+            setTimeout(() => done(said), 100);
+        });
+        addEventListener("error", (e) => said.push(e.message));
+        graph.parentElement.after(under);
+        eye.observe(graph);
+        setTimeout(() => { under.style.height = "40px"; }, 100);
+    })"""
+    assert page.evaluate(twice) == []
+    page.evaluate("() => { document.querySelector('.g-cards').id = 'narrow'; }")
+    page.set_viewport_size({"width": 1440, "height": 800})
+    page.wait_for_function("() => document.querySelector('.g-cards:not(#narrow)')")
+
+
 def test_on_a_phone_what_a_run_prints_takes_the_place_of_the_graph(app, page):
     page.set_viewport_size({"width": 402, "height": 620})  # an iPhone, less the bars of Safari
     go(page, app, "run/travel.tour_mode?of=base")
@@ -2589,6 +2633,21 @@ def test_who_gains_is_told_by_group_and_by_where_they_live(tolled, page, width):
     page.reload()  # the address has it all
     card.get_by_role("listitem").filter(has_text="District").first.wait_for()
     assert page.evaluate("document.documentElement.scrollWidth") == width
+
+
+def test_who_gains_says_so_where_money_and_minutes_go_different_ways(tolled, page):
+    def turned(route):
+        said = route.fetch().json()
+        if "total" in said:
+            said["total"]["minutes"]["value"] = 1.164
+        route.fulfill(json=said)
+
+    page.route(re.compile("/gains"), turned)
+    go(page, tolled, "results?base=base&runs=toll&show=gains")
+    card = page.get_by_role("article", name="Who gains")
+    card.get_by_role("heading", name=re.compile(r"^Households lose \$")).wait_for()
+    assert "+1.2" in card.inner_text().split()
+    card.get_by_text("So all of them together lose money here, but gain time.").wait_for()
 
 
 def test_who_gains_needs_a_scenario_beside_the_base(tolled, page):
@@ -3317,6 +3376,122 @@ def test_a_calibration_is_a_scenario_that_leads_to_its_report(calibrated, page):
     page.get_by_role("button", name="Accept these numbers").wait_for()
 
 
+def test_a_coefficient_has_one_value_for_all_its_numbers_or_each_its_own(app, page, city):
+    """In a scenario: wtp_ivt has a number for each of three options."""
+    file = city / "scenarios/short_walks.yaml"
+    given = lambda: yaml.safe_load(file.read_text(encoding="utf-8")).get("coefficients")
+    go(page, app, "scenarios")
+    page.get_by_role("button", name="Change something else").click()
+    page.get_by_role("button", name="A coefficient").click()
+    page.get_by_label("Find", exact=True).fill("wtp_ivt")
+    page.get_by_role("button", name=re.compile("^wtp_ivt")).click()
+    every = cell(page, "All 3 numbers of wtp_ivt", "short_walks")
+    every.wait_for()
+    here = "(at) => document.activeElement && document.activeElement.getAttribute('aria-label') === at"
+    page.wait_for_function(here, arg="All 3 numbers of wtp_ivt in short_walks")
+    sees(page, "A value here is for all 3 numbers.", ".scn-tip")
+    types(page, every, "0.1")
+    sees(page, "all 3 numbers are 0.1 now.", ".savebar")
+    once(page, given, lambda got: got == {"tour_mode": {"wtp_ivt[*]": 0.1}})
+
+    every.click()
+    page.get_by_role("button", name="Give each its own value").click()
+    page.wait_for_function(here, arg="wtp_ivt for Train in short_walks")
+    page.keyboard.type("0.3")
+    page.keyboard.press("Enter")  # to the next one
+    page.wait_for_function(here, arg="wtp_ivt for Bus in short_walks")
+    sees(page, "wtp_ivt in short_walks, Train: 0.3 now. It was 0.1. The other numbers stay as they are.", ".savebar")
+    once(page, given, lambda got: got == {"tour_mode": {"wtp_ivt[*]": 0.1, "wtp_ivt[train]": 0.3}})
+    sees(page, "all 3 changed", ".num-mixed")
+    page.keyboard.type("x0.5")
+    page.keyboard.press("ArrowDown")
+    sees(page, "Bus: 0.05 now.", ".savebar")
+    cell(page, "wtp_ivt for Ferry", "short_walks").focus()
+    clipped(page, "paste", "0.7\n0.8\n")
+    sees(page, "there are not so many from here on. Nothing changed.", ".savebar")
+    types(page, cell(page, "wtp_ivt for Ferry", "short_walks"), "")
+    sees(page, "Ferry: as in the project again, 0.12.", ".savebar")
+    once(page, given, lambda got: got == {"tour_mode": {"wtp_ivt[train]": 0.3, "wtp_ivt[bus]": 0.05}})
+
+    page.get_by_role("button", name="Close the 3 numbers").click()
+    sees(page, "Train: 0.3; Bus: 0.05", ".num-mixed")
+    page.get_by_role("button", name=re.compile("^2 of 3 changed")).click()
+    page.wait_for_function(here, arg="wtp_ivt for Train in short_walks")
+    page.get_by_role("button", name="One value for all").click()
+    page.wait_for_function(here, arg="All 3 numbers of wtp_ivt in short_walks")
+    page.keyboard.type("0.2")
+    page.keyboard.press("Enter")
+    once(page, given, lambda got: got == {"tour_mode": {"wtp_ivt[*]": 0.2}})
+    sees(page, "all 3 numbers are 0.2 now.", ".savebar")
+    page.get_by_role("button", name="Undo All 3 numbers of wtp_ivt in short_walks").click()
+    once(page, given, lambda got: got is None)
+
+
+def test_the_numbers_of_two_keys_are_a_table_of_one_scenario_at_a_time(app, page, city):
+    file, rows = city / "scenarios/short_walks.yaml", city / "scenarios/short_walks_tour_mode.csv"
+    file.write_text("coefficients: {tour_mode: {'asc[low/bus]': 3}}\n", encoding="utf-8")
+    (city / "scenarios/shorter.yaml").write_text("extends: short_walks\n", encoding="utf-8")
+    go(page, app, "scenarios")
+    page.get_by_role("button", name="1 of 10 changed of asc in short_walks").click()
+    table = page.get_by_role("region", name="The numbers of asc")
+    bus = cell(table, "asc for Low, Bus", "short_walks")
+    page.wait_for_function("() => document.activeElement.value === '3'")
+    assert [h.strip() for h in table.locator("thead th").all_inner_texts()] == ["Low", "High", "Any other"]
+    page.keyboard.press("Escape")
+    bus.click()
+    page.keyboard.type("4")  # over the 3, not after it
+    page.keyboard.press("Enter")
+    once(page, lambda: "asc[low/bus]: 4" in file.read_text(encoding="utf-8").replace("'", ""))
+
+    table.get_by_role("button", name="Low", exact=True).click()  # the whole column
+    sees(page, "3 numbers", ".num-bar")
+    table.get_by_label("A value for all of them").fill("x2")
+    table.get_by_role("button", name="Change all 3").click()
+    sees(page, "3 numbers are changed.", ".savebar")
+    for option, now in {"Shared ride": "-3", "Train": "0.2", "Bus": "8"}.items():
+        assert cell(table, f"asc for Low, {option}", "short_walks").input_value() == now
+    train, high = cell(table, "asc for any other, Train", "short_walks"), page.locator(".num-table td.none").first
+    assert high.is_visible()  # there is no number for high incomes and trains
+    walk = cell(table, "asc for any other, Walk", "short_walks")
+    a, b = train.bounding_box(), walk.bounding_box()
+    page.mouse.move(a["x"] + 9, a["y"] + 9)
+    page.mouse.down()
+    page.mouse.move(b["x"] + 9, b["y"] - 9)
+    page.mouse.move(b["x"] + 9, b["y"] + 9)
+    page.mouse.up()
+    sees(page, "4 numbers", ".num-bar")
+    table.get_by_label("A value for all of them").fill("0")
+    page.keyboard.press("Enter")
+    once(
+        page, lambda: rows.exists() and "asc,*/train,0\n" in rows.read_text(encoding="utf-8")
+    )  # its name is of several
+    sees(page, "4 numbers are changed.", ".savebar")
+    table.get_by_role("button", name="shorter").click()
+    theirs = cell(table, "asc for Low, Bus", "shorter")
+    assert (theirs.input_value(), theirs.get_attribute("title")) == ("", "8, from short_walks")
+    table.get_by_role("button", name="short_walks").click()
+    table.get_by_label("Only what is changed").check()
+    assert table.locator("tbody tr").count() == 5 and table.locator("thead th").count() == 2
+    table.get_by_role("button", name="Low", exact=True).click()
+    table.get_by_role("button", name="As in the project again").click()
+    sees(page, "3 numbers are as in the project again.", ".savebar")
+    page.get_by_role("button", name="Revert all").click()
+
+
+def test_the_numbers_of_a_coefficient_on_a_phone(app, page, city):
+    (city / "scenarios/short_walks.yaml").write_text(
+        "coefficients: {tour_mode: {'asc[low/bus]': 3, 'wtp_ivt[*]': 1}}\n", encoding="utf-8"
+    )
+    page.set_viewport_size({"width": 390, "height": 800})
+    go(page, app, "scenarios")
+    page.get_by_role("button", name="1 of 10 changed of asc in short_walks").click()
+    page.get_by_role("region", name="The numbers of asc").wait_for()
+    page.get_by_role("button", name="Show the 3 numbers").click()
+    types(page, cell(page, "wtp_ivt for Bus", "short_walks"), "0.5")
+    once(page, lambda: "wtp_ivt[bus]" in (city / "scenarios/short_walks.yaml").read_text(encoding="utf-8"))
+    assert page.evaluate("() => document.documentElement.scrollWidth") == 390
+
+
 def test_scenarios_on_a_phone_keep_the_names_in_sight(app, page, city):
     page.set_viewport_size({"width": 390, "height": 800})
     go(page, app, "scenarios")
@@ -3732,6 +3907,48 @@ def test_the_numbers_that_an_import_holds_are_seen_and_fitted_after_all(surveyed
     page.get_by_role("button", name="Revert all").click()
     page.get_by_text("Everything is back as it was").wait_for()
     assert beside.read_text() == text
+
+
+def test_a_specification_is_made_fitted_compared_and_written_with_no_file_opened(surveyed, page):
+    city = surveyed.answers.workspace.root
+    home = city / "estimations/modes"
+    home.mkdir(parents=True)
+    (home / "estimation.yaml").write_text(
+        "survey: ../../../survey\nmodels:\n  tour_mode: {observed: tours.said}\n"
+        "parameters:\n- {rows: {tour_mode: [b_cost, mu]}, group: each}\n"
+    )
+    before = (city / CSV).read_text()
+    go(page, surveyed, "estimation/modes")
+    page.get_by_role("button", name="Specifications").click()
+    page.get_by_role("button", name="+ Another specification").click()
+    page.get_by_role("textbox", name="Name").fill("active_nest")
+    page.get_by_role("button", name="Make it").click()
+    page.get_by_role("button", name="Change its terms").click()
+    page.get_by_role("navigation", name="Parts of the model").get_by_role("button", name="Nests").click()
+    for name in ("Walk", "Bike"):
+        page.locator(".lf", has_text=name).click()
+    page.get_by_label("New nest").fill("active")
+    page.get_by_role("button", name="Make a nest of them").click()
+    page.get_by_label("active, nest scale").wait_for()
+    page.get_by_role("button", name="Done").click()
+    page.get_by_text("nests.active").wait_for()  # what differs
+    assert (city / CSV).read_text() == before
+
+    page.get_by_role("button", name="Fit it", exact=True).click()
+    page.get_by_role("heading", name="The project's model beside active_nest").wait_for(timeout=60 * SECONDS)
+    page.get_by_role("button", name="Fit it", exact=True).click()
+    page.get_by_text("The two say the same of every choice").wait_for(timeout=60 * SECONDS)
+    page.get_by_text("stays: too few choices tell").wait_for()  # the scale of the new nest
+    page.get_by_role("button", name="Write it to the project").click()
+    page.get_by_role("radio", name="Keep it as a scenario").click()
+    page.get_by_text("Compare a policy only with a run on the same model").wait_for()
+    page.get_by_role("radio", name="Replace the project's model").click()
+    page.get_by_role("button", name="Replace the model").click()
+    page.get_by_text("active_nest is the project's model now").wait_for()
+    assert "mu,active," in (city / CSV).read_text()
+    page.get_by_role("status", name="Written").get_by_role("button", name="Undo").click()
+    page.get_by_role("status", name="Written").wait_for(state="detached")
+    assert (city / CSV).read_text() == before
 
 
 def painted(box, change):

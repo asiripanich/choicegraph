@@ -1,0 +1,72 @@
+# from ActivitySim's trip_departure_choice.csv
+type: mnl
+unit: trips
+filter: chooser.trip_num > 1 and chooser.trip_num < chooser.trip_count
+alternatives_from:
+  grid:
+    stop_time_duration: 0..47
+prepare:
+  derived:
+    leg_duration: where(outbound, tour.outbound_duration, tour.inbound_duration)
+    direction: where(outbound, 'out', 'in')
+    tripFFT: skim('SOV_FREE_TIME', 'MD', origin, destination)
+    is_work: purpose == 'work'
+    is_school: purpose == 'school'
+    is_eatout: purpose == 'eatout'
+    is_other_maintenance: purpose == 'othmaint'
+    is_shopping: purpose == 'shopping'
+    is_social: purpose == 'social'
+    is_othdisc: purpose == 'othdiscr'
+    is_escort: purpose == 'escort'
+alternatives:
+- stop
+keys:
+  direction:
+    from: chooser.direction
+    values:
+    - out
+    - in
+utilities:
+- |-
+  p.coef_trip_time_and_duration_interaction_effect[direction] * (alt.stop_time_duration * chooser.tripFFT)
+- |-
+  p.coef_traveltimegt30stoptime0[direction] * where(alt.stop_time_duration == 0, max(chooser.tripFFT - 30, 0), 0)
+- p.coef_stoptimework[direction] * (chooser.is_work * alt.stop_time_duration)
+- p.coef_stoptimeschool[direction] * (chooser.is_school * alt.stop_time_duration)
+- p.coef_stoptimeeatout[direction] * (chooser.is_eatout * alt.stop_time_duration)
+- p.coef_stoptimemainen[direction] * (chooser.is_other_maintenance * alt.stop_time_duration)
+- p.coef_stoptimeshop[direction] * (chooser.is_shopping * alt.stop_time_duration)
+- p.coef_stoptimesocial[direction] * (chooser.is_social * alt.stop_time_duration)
+- p.coef_stoptimediscre[direction] * (chooser.is_othdisc * alt.stop_time_duration)
+- p.coef_stoptimegt2work[direction] * (chooser.is_work * max(alt.stop_time_duration - 2, 0))
+- p.coef_stoptimegt2school[direction] * (chooser.is_school * max(alt.stop_time_duration - 2, 0))
+- p.coef_stoptimegt2escort[direction] * (chooser.is_escort * max(alt.stop_time_duration - 2, 0))
+- p.coef_stoptimegt2eatout[direction] * (chooser.is_eatout * max(alt.stop_time_duration - 2, 0))
+- |-
+  p.coef_stoptimegt2mainen[direction] * (chooser.is_other_maintenance * max(alt.stop_time_duration - 2, 0))
+- p.coef_stoptimegt2shop[direction] * (chooser.is_shopping * max(alt.stop_time_duration - 2, 0))
+- p.coef_stoptimegt2social[direction] * (chooser.is_social * max(alt.stop_time_duration - 2, 0))
+- p.coef_stoptimegt2discre[direction] * (chooser.is_othdisc * max(alt.stop_time_duration - 2, 0))
+- p.coef_calibration[direction] * where(chooser.is_work and alt.stop_time_duration == 0, 1, 0)
+- p.coef_calibration_2[direction] * where(chooser.is_work and alt.stop_time_duration == 1, 1, 0)
+- p.coef_calibration_3[direction] * where(chooser.is_work and alt.stop_time_duration == 2, 1, 0)
+- p.coef_calibration_4[direction] * where(chooser.is_work and alt.stop_time_duration == 3, 1, 0)
+- p.coef_calibration_5[direction] * where(chooser.is_escort and alt.stop_time_duration == 0, 1, 0)
+- p.coef_calibration_6[direction] * where(chooser.is_escort and alt.stop_time_duration == 1, 1, 0)
+- |-
+  p.coef_calibration_7[direction] * where(chooser.is_other_maintenance and alt.stop_time_duration == 0, 1, 0)
+- |-
+  p.coef_calibration_8[direction] * where(chooser.is_other_maintenance and alt.stop_time_duration == 1, 1, 0)
+- p.coef_calibration_9[direction] * where(chooser.is_shopping and alt.stop_time_duration == 0, 1, 0)
+- p.coef_calibration_10[direction] * where(chooser.is_shopping and alt.stop_time_duration == 1, 1, 0)
+- p.coef_calibration_11[direction] * where(chooser.is_shopping and alt.stop_time_duration == 2, 1, 0)
+- p.coef_calibration_12[direction] * where(chooser.is_eatout and alt.stop_time_duration == 0, 1, 0)
+- p.coef_calibration_13[direction] * where(chooser.is_eatout and alt.stop_time_duration == 1, 1, 0)
+- p.coef_calibration_14[direction] * where(chooser.is_eatout and alt.stop_time_duration == 2, 1, 0)
+- p.coef_calibration_15[direction] * where(chooser.is_eatout and alt.stop_time_duration == 3, 1, 0)
+- p.coef_calibration_16[direction] * where(chooser.is_social and alt.stop_time_duration == 0, 1, 0)
+- p.coef_calibration_17[direction] * where(chooser.is_social and alt.stop_time_duration == 1, 1, 0)
+- p.coef_calibration_18[direction] * where(chooser.is_social and alt.stop_time_duration == 2, 1, 0)
+availability:
+  stop: |-
+    alt.stop_time_duration <= chooser.leg_duration and not (where(alt.stop_time_duration > tour.outbound_duration, 1, 0))

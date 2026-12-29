@@ -40,7 +40,7 @@ from ...yaml_lines import key_lines
 from ..packages.depends import ALL
 from ..tables.constants import Constants
 from ..world.catalog import Scaling, by_name, parse_catalog
-from . import coefficient_rows, groups, options
+from . import coefficient_rows, groups, options, scenario_specs
 from .coefficient_rows import OFF, Cell, Given, Named
 from .covariance import Covariance
 from .project_decl import ProjectDecl
@@ -97,7 +97,9 @@ class Changes:
         packages = _packages(study, decl)
         cells = _cells(study, decl, packages)
         base = replace(decl, scenario=None)
-        before = _cells(study, base, _packages(study, base)) if decl.scenario and decl.scenario.rows else cells
+        before = (
+            _cells(study, base, _packages(study, base)) if decl.scenario and decl.scenario.changes_models else cells
+        )
         rows = decl.scenario_rows(packages)
         for entry in study.varied:
             if entry.heading == CONSTANTS:
@@ -207,7 +209,7 @@ class Changes:
         return out
 
     def files(self, draws: Draws | None, name: str, description: str) -> tuple[dict[str, str], str]:
-        """The scenario file of the run that drew `draws`, <name>.yaml, and the coefficient CSVs beside it, by file name;
+        """The scenario file of the run that drew `draws`, <name>.yaml, and the coefficient CSVs and specs beside it, by file name;
         and a digest of all they say but the description. None: nothing is drawn, so the file is the scenario's."""
         scenario = self.decl.scenario
         constants: dict = {n: _by_code(v) for n, v in scenario.constants.items()} if scenario is not None else {}
@@ -238,6 +240,9 @@ class Changes:
                 }
             ).write_csv()
             out.setdefault("coefficients", {})[model] = f"{name}.{model}.csv"
+        if scenario is not None and (specs := scenario_specs.files_of(scenario)):
+            out[scenario_specs.KEY] = name
+            texts |= {f"{name}/{rel}": path.read_text(encoding="utf-8") for rel, path in specs.items()}
         out["inputs"] = dict(scenario.inputs) if scenario is not None else {}
         out["skims"] = self._skims(draws)
         out["options"] = given
@@ -401,7 +406,7 @@ def _set_by(entry: Varied, decl: ProjectDecl, key: tuple[str, ...], what: str, n
 def _packages(study: Study, decl: ProjectDecl) -> list[PackageDecl]:
     """The project's packages, where the study or the scenario changes a coefficient."""
     varies = study.estimations or any(e.heading == COEFFICIENTS for e in study.varied)
-    if varies or (decl.scenario is not None and decl.scenario.rows):
+    if varies or (decl.scenario is not None and decl.scenario.changes_models):
         return [decl.load_package(name) for name in decl.packages]
     return []
 
@@ -433,7 +438,14 @@ def _coefficients(
     if not (entry.range.percent or entry.range.around):
         given = next((c for c in found if c not in before), None)
         if given is not None:
-            raise _set_by(entry, decl, (COEFFICIENTS,), given.shown, _giver(given, rows))
+            giver = _giver(given, rows)
+            if giver is None:
+                assert decl.scenario is not None
+                raise SpecError(
+                    f"{entry.where}: the scenario {decl.scenario.name} has specs of its own, with another number for "
+                    f"{given.shown}, and a plain value would undo it: vary it by a percent"
+                )
+            raise _set_by(entry, decl, (COEFFICIENTS,), given.shown, giver)
     on = [
         Number(entry, c.name, c.value, cell=c)
         for c in found
@@ -444,11 +456,12 @@ def _coefficients(
     return _checked(entry, on, decl)
 
 
-def _giver(cell: Cell, rows: list[tuple[str, Given]]) -> Named:
-    """What gives a number that the scenario changes: the last of the rows that is one of its."""
+def _giver(cell: Cell, rows: list[tuple[str, Given]]) -> Named | None:
+    """What gives a number that the scenario changes: the last of the rows that is one of its. None: the CSV of its specs."""
     place = (cell.package, cell.file, cell.name.rpartition(".")[2])
     keys = {k for r in cell.rows for k in index_patterns(r)}
-    return next(g.named for pkg, g in reversed(rows) if (pkg, g.file, g.row[0]) == place and keys & g.row[1])
+    mine = (g.named for pkg, g in reversed(rows) if (pkg, g.file, g.row[0]) == place and keys & g.row[1])
+    return next(mine, None)
 
 
 def _fitted(

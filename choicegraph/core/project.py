@@ -402,6 +402,7 @@ class Project:
         more = [coefficient_rows.Named(m, path, why, 1) for m, path in rows.items()]
         self.decl = replace(self.decl, changed_rows=[*self.decl.changed_rows, *more])
         for package in self.declarations.packages.values():
+            package.whole = {rel: by | {why} for rel, by in package.whole.items()}  # over a file of a scenario's too
             package.changed = self.decl.changed_files(package)
         self._models = Models(self.decl, self.declarations)
 
