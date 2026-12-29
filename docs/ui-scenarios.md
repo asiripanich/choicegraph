@@ -44,6 +44,10 @@ A value that a run would not read is refused with the reason, and nothing is wri
 
 ## The numbers of one coefficient
 
+```{raw} html
+:file: _generated/showcase/video-numbers-of-a-coefficient.html
+```
+
 Many coefficients have more than one number: the weight of a minute for each purpose, or a constant for each purpose and mode. Such a coefficient is one row, and you choose:
 
 - **One value for all.** Type it in the cell of the row. It says *for all 10 numbers* under it.
