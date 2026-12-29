@@ -233,6 +233,77 @@ def test_a_step_that_was_taken_out_can_be_put_back_after_a_restart(tmp_path, ste
     assert Workspace(root).steps()["taken_out"] == []
 
 
+@pytest.mark.parametrize(
+    "steps", ["[make_tours, tour_mode, accessibility]", "[make_tours,\n  tour_mode, accessibility]"]
+)
+def test_steps_that_are_one_list_on_a_line_are_moved_taken_out_added_and_undone(tmp_path, steps):
+    root = copy_city(tmp_path / "city")
+    package, project = root / "packages" / "travel" / "package.yaml", root / "project.yaml"
+    for name, reads, writes in (("make_tours", "persons", "tours"), ("accessibility", "log", "travel.logsum")):
+        (package.parent / "models" / f"{name}.yaml").write_text(
+            f"python: steps.{name}\nreads: [{reads}]\nwrites: [{writes}]\n"
+        )
+    top = package.read_text().partition("steps:")[0]
+    was, before = f"{top}steps: {steps}   # ours\n", project.read_text()
+    package.write_text(was)
+    ws = Workspace(root)
+
+    def listed() -> list[str]:
+        held = package.read_text()
+        assert held.startswith(f"{top}steps: [") and held.endswith("]   # ours\n")  # written as it was
+        return load_yaml(held)["steps"]
+
+    ws.edit("travel.accessibility", None, "move_step", {"index": 2, "to": 0})
+    assert listed() == labels(ws) == ["accessibility", "make_tours", "tour_mode"]
+    ws.undo({"all": True})
+    assert package.read_text() == was
+    for k, name in enumerate(["make_tours", "tour_mode", "accessibility"]):
+        ws.edit(f"travel.{name}", None, "take_out_step", {})
+        assert name not in listed() and len(listed()) == 2
+        ws.edit(f"travel.{name}", None, "put_back_step", {})
+        assert listed().index(name) == k and labels(ws) == listed()
+        ws.edit(f"travel.{name}", None, "take_out_step", {})
+        ws.undo({"all": True})
+        assert listed() == labels(ws) == ["make_tours", "tour_mode", "accessibility"]
+    again = Workspace(root)
+    args = {"from": "blank", "kind": "yes_or_no", "name": "owns_ebike", "who": "persons", "after": "travel.make_tours"}
+    again.edit("", None, "add_step", args)
+    assert labels(again) == ["make_tours", "owns_ebike", "tour_mode", "accessibility"]
+    again.edit("travel.owns_ebike", None, "move_step", {"index": 1, "to": 2})
+    assert labels(again) == ["make_tours", "tour_mode", "owns_ebike", "accessibility"]
+    again.undo({"all": True})
+    assert project.read_text() == before and len(listed()) == 3
+    for name in ("make_tours", "tour_mode"):
+        again.edit(f"travel.{name}", None, "take_out_step", {})
+    with pytest.raises(EditError, match="only step"):
+        again.edit("travel.accessibility", None, "take_out_step", {})
+
+
+WRITTEN_OUT = (
+    "[{%spython: steps.make_tours, reads: [persons], writes: [tours]}, {model: models/tour_mode.yaml},"
+    " {python: steps.accessibility, reads: [log], writes: [travel.logsum]}]"
+)
+
+
+def test_steps_written_out_on_one_line_go_and_come_back_and_what_cannot_be_edited_says_why(tmp_path):
+    root = copy_city(tmp_path / "city")
+    package = root / "packages" / "travel" / "package.yaml"
+    top = package.read_text().partition("steps:")[0]
+    was = f"{top}steps: {WRITTEN_OUT % ''}\n"
+    package.write_text(was)
+    ws, setting = Workspace(root), {"key": "q", "value": "1"}
+    ws.edit("travel.accessibility", None, "take_out_step", {})
+    assert labels(ws) == ["make_tours", "tour_mode"]
+    ws.edit("travel.accessibility", None, "put_back_step", {})
+    assert package.read_text() == was
+    with pytest.raises(EditError, match="as a block, one step to a line"):
+        ws.edit("travel.accessibility", None, "set_setting", setting)
+    package.write_text(f"{top}steps: {WRITTEN_OUT % 'stage: day, '}\n")
+    for op, args in (("take_out_step", {}), ("move_step", {"index": 2, "to": 1}), ("set_setting", setting)):
+        with pytest.raises(EditError, match="as a block, one step to a line"):
+            ws.edit("travel.accessibility", None, op, args)
+
+
 @pytest.mark.parametrize("said", ["", "{", "[1]", '{"travel.tour_mode": 1}'])
 def test_a_note_of_the_steps_taken_out_that_cannot_be_read_is_none(tmp_path, said):
     root = copy_city(tmp_path / "city")
