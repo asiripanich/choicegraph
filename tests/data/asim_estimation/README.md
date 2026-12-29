@@ -1,6 +1,6 @@
 # ActivitySim's estimation example, for two models
 
-What `examples/mtc_estimation` downloads, cut to what the models of car ownership and free parking read, so that CI fits
+What `examples/mtc/estimate` downloads, cut to what the models of car ownership and free parking read, so that CI fits
 them with no download and holds the result to the estimates that ActivitySim publishes
 (`tests/test_example_mtc_estimation.py`).
 

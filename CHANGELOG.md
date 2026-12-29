@@ -5,6 +5,9 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **The four MTC examples are in one folder, `examples/mtc`.** `mtc_small` is now `examples/mtc/loop`, `mtc_region` is `examples/mtc/loop-region`, `mtc_estimation` is `examples/mtc/estimate`
+  and `mtc_segments` is `examples/mtc/shares`. The new [`examples/README.md`](https://github.com/asiripanich/choicegraph/tree/main/examples#readme) says which example to open for what. A run of the small loop is now of a project named
+  `loop`, and of the fractional one `shares`. No choice changes.
 - **The Explain tab of the browser app begins with what a choice became, where a later step changed it.** A child whom a parent drives to school stood under the heading **School bus**, the mode that the child's own trip had chosen,
   while the timeline showed a car. The heading is now **Shared car, 2**, with why it changed, and below it stands what the child would have chosen alone, with its chance. It is the same for a place, an hour or a number of stops,
   and a trip leads to the choice of its place also where that was changed. A project says why its own step changes a choice under `changes:` of its `words.yaml` ([One choice](docs/ui-results.md#one-choice)).
@@ -19,8 +22,10 @@ can change between releases, and no compatibility shims are kept.
 - **A quiet map under every map of the browser app.** **Base map** takes the place of **Streets** and offers five: none, a quiet map in light or dark, OpenStreetMap, or the address of a map
   of your own. The quiet one is cut once from the open files of Overture Maps and kept in the project's folder (`.choicegraph/quiet_map.json.gz`), so it works without the internet after that.
   No result changes ([A map under the results](docs/ui-base-map.md)).
+- **The page that runs in your browser has five of ActivitySim's own examples.** The list **Example** on the black bar has San Francisco with vehicles, Atlanta, Washington, Seattle and Southeast Michigan, each with 2,000 or 5,000 homes and
+  a policy to try. Each is a small part of its region and says nothing about the whole ([ActivitySim's examples](docs/in-your-browser.md#activitysims-examples)).
 - **The page that runs in your browser has a second example, Brisbane.** The list **Example** on the black bar picks it: 327 suburbs and 5,000 homes, with the calibrated models of `examples/brisbane`, three policies to
-  try, and two estimations on 5,000 homes of the travel survey. It leaves out the traffic on the roads, and too few people walk there ([Two examples](docs/in-your-browser.md#two-examples)).
+  try, and two estimations on 5,000 homes of the travel survey. It leaves out the traffic on the roads, and too few people walk there ([Seven examples](docs/in-your-browser.md#two-examples)).
   `python examples/brisbane/small.py` cuts its data from the whole example.
 - **Estimate it works in that page.** An estimation could not start inside a browser tab, where no program starts another. It now runs beside the app, as a run does. A CSV file of 1 MB or more stopped the app there, and is read.
 - **Who gains names what its amounts don't count.** They come from the mode choice of trips, so a policy that acts on another choice alone, such as Brisbane's `walk_to_school` (who may be driven) and `high_schools_later` (when school

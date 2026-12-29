@@ -6,7 +6,7 @@ docs/ui-whole-model.md, docs/import-check.md and docs/cli.md show. docs/capture_
 DATA is the folder of ActivitySim's prototype_mtc data (land_use.csv, households.csv, persons.csv, skims.omx), and CHROMIUM a
 browser to use instead of Playwright's own. It makes a project `my_region` that extends the MTC starter, opens it in the app and
 clicks to each screen, so the pictures can be made again when the app changes. The runs of the Run tab are those of a copy of
-examples/mtc_small, whose inputs must be there (its README): four runs, about 6 minutes on 4 cores. The study is of `my_region`: 43
+examples/mtc/loop, whose inputs must be there (its README): four runs, about 6 minutes on 4 cores. The study is of `my_region`: 43
 runs, about 3 minutes.
 """
 
@@ -31,11 +31,11 @@ from playwright.sync_api import Page, sync_playwright
 from choicegraph.ui.server import App
 from choicegraph.ui.workspace import Workspace
 
-LOOP = Path(__file__).parent.parent / "examples" / "mtc_small"
-MODELS = LOOP.parent.parent / "choicegraph/extensions/activitysim/projects/mtc/packages/activitysim/models"
-CONFIGS = LOOP.parent.parent / "tests/data/asim_configs/prototype_mtc"
-SEGMENTS = LOOP.parent / "mtc_segments"
-SLICE = LOOP.parent.parent / "tests/data/mtc"
+LOOP = Path(__file__).parent.parent / "examples" / "mtc" / "loop"
+MODELS = LOOP.parents[2] / "choicegraph/extensions/activitysim/projects/mtc/packages/activitysim/models"
+CONFIGS = LOOP.parents[2] / "tests/data/asim_configs/prototype_mtc"
+SEGMENTS = LOOP.parent / "shares"
+SLICE = LOOP.parents[2] / "tests/data/mtc"
 SPEC = MODELS / "atwork_subtour_destination.yaml"
 TO_THE_TOP = "e => { e.style.scrollMarginTop = '52px'; e.scrollIntoView({block: 'start'}); }"  # under the table's head
 
@@ -298,7 +298,7 @@ def runs(camera: Camera, project: Path) -> None:
     page = camera.page
     shutil.copytree(LOOP, project, ignore=shutil.ignore_patterns("runs", ".choicegraph"))
     text = (project / "project.yaml").read_text(encoding="utf-8")
-    (project / "project.yaml").write_text(text.replace("{here}/../..", str(LOOP.parent.parent)), encoding="utf-8")
+    (project / "project.yaml").write_text(text.replace("{here}/../../..", str(LOOP.parents[2])), encoding="utf-8")
     runner = camera.serve(project).runner
     saved_graph(camera, project)
     camera.go("run:", height=850)
@@ -321,10 +321,10 @@ def runs(camera: Camera, project: Path) -> None:
         page.get_by_role("heading", name="1 of 2 done").wait_for()
         camera.shoot("ui-run-asked")
     page.get_by_role("heading", name="All 2 finished").wait_for(timeout=240_000)
-    camera.go("run?of=base", height=850)
+    camera.go("run?of=base", height=910)
     page.get_by_role("heading", name="base finished").wait_for()
     camera.shoot("ui-run-done")
-    camera.go("run/activitysim.tour_mode_choice?of=base", height=850)
+    camera.go("run/activitysim.tour_mode_choice?of=base", height=910)
     page.get_by_role("region", name="Its times").wait_for()
     camera.shoot("ui-graph")
     going = command(project, "run", ".", "--name", "blocks", "--blocks", "4", "--workers", "2")
@@ -665,7 +665,7 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         on_a_phone(Camera(phone, out, width=402), project)
         whole_model(camera, new(folder, "explained", data, "sample: 100%\nmethod: eet\n"))
         scenarios(camera, folder / "bay_area")
-        runs(camera, folder / "mtc_small")
+        runs(camera, folder / "loop")
         study(camera, project)
         browser.close()
 

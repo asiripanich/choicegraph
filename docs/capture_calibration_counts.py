@@ -2,7 +2,7 @@
 
     python docs/capture_calibration_counts.py PROJECT OUT_DIR
 
-PROJECT is a copy of examples/mtc_small with its data (see its README): the people of 25 zones of San Francisco on the roads of the Bay
+PROJECT is a copy of examples/mtc/loop with its data (see its README): the people of 25 zones of San Francisco on the roads of the Bay
 Area. In the run `truth`, going without a car is better liked than in the project. The cars it puts across five lines are the
 counts, each off by 5% at random. The calibration sees three of the lines and is to find the two numbers again; the other two lines are
 only looked at. Each household is there four times, as the 5,000 of the example make too few car trips for a steady count. About ten

@@ -17,7 +17,7 @@ here can be judged against what people really did.
 
 | Step | What happens | Read more |
 | --- | --- | --- |
-| **1. Build** | ActivitySim's models of the region, with MTC's roads and transit lines. Trucks, traffic from outside the region and ride hail join the roads. | [The example](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region) |
+| **1. Build** | ActivitySim's models of the region, with MTC's roads and transit lines. Trucks, traffic from outside the region and ride hail join the roads. | [The example](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/loop-region) |
 | **2. Run** | The models choose, [AequilibraE](extensions/aequilibrae.md) puts the trips on the roads, and the new times go back to the models, until the trips settle. | [Run the loop](mtc-loop.md) |
 | **3. Compare** | Set the run beside 953 counted roads, the riders of each transit operator, and the surveys. The roads come out well, and transit and ride hail don't. | [Beside its traffic counts](bay-area-counts.md) |
 | **4. Calibrate** | Write MTC's surveys as 182 targets, and let [`calibrate`](calibration.md) move the constants until the models meet them. | [The 182 targets](bay-area-targets.md), [the calibration](bay-area-calibration.md) |
@@ -45,7 +45,7 @@ You need a clone of the repository (`uv sync --extra aequilibrae`), about 10 GB 
 for 50,000 of the households:
 
 ```console
-$ uv run python examples/mtc_region/build.py WORK --calibrated --shadow-pricing --other-traffic --transit
+$ uv run python examples/mtc/loop-region/build.py WORK --calibrated --shadow-pricing --other-traffic --transit
 $ uv run choicegraph run WORK/project --name calibrated
 ```
 

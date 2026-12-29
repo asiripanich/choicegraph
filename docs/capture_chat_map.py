@@ -3,7 +3,7 @@
 
     uv run --extra mcp --extra aequilibrae --group browser python docs/capture_chat_map.py PROJECT OUT_DIR [CHROMIUM]
 
-PROJECT is the whole Bay Area as examples/mtc_region/build.py makes it, with 50,000 households, its riders put on the lines and its run `base`
+PROJECT is the whole Bay Area as examples/mtc/loop-region/build.py makes it, with 50,000 households, its riders put on the lines and its run `base`
 (docs/capture_app.py makes one), and CHROMIUM a browser to use instead of Playwright's own. The scenario is written and run, unless the project has
 that run already. The map under it comes from OpenStreetMap.
 """

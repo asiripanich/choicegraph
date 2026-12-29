@@ -17,9 +17,10 @@ It is [the browser app](ui.md) as you would have it on your computer, with an ex
 ```
 
 (two-examples)=
-## Two examples
+## Seven examples
 
-Pick one from the list **Example** on the black bar. The page fetches the data of that one alone.
+Pick one from the list **Example** on the black bar. The page fetches the data of that one alone. Two are there to start with, and
+[five more are ActivitySim's](#activitysims-examples).
 
 | | San Francisco Bay Area | Brisbane |
 | --- | --- | --- |
@@ -37,6 +38,31 @@ every other mode stays within about 1 of 100.
 
 To estimate there, open **Run**, **Estimate it**, pick `long_term` or `rides`, and press **Start the fit**. Each takes about 15 seconds. The example's other seven estimations are left
 out: that of the modes had not ended after two and a half minutes in a browser.
+
+(activitysims-examples)=
+### ActivitySim's examples
+
+**Open the model that is most like your region's.** Each is one of [ActivitySim's own examples](activitysim-models.md), turned into a choicegraph project as
+[`choicegraph import activitysim`](import-activitysim.md) does it, with a policy to try.
+
+```{raw} html
+:file: _generated/showcase/video-agencies-tab.html
+```
+
+| | Homes | One run | Maps | Look here for |
+| --- | --- | --- | --- | --- |
+| <a href="in-your-browser/index.html?example=mtc-extended">San Francisco, with vehicles</a> | 5,000 | 27 s | yes | [a type for every car, and the school run](activitysim-models/mtc-extended.md) |
+| <a href="in-your-browser/index.html?example=arc">Atlanta</a> | 2,000 | 1 min 3 s | no | [a day in half hours](activitysim-models/arc.md) |
+| <a href="in-your-browser/index.html?example=mwcog">Washington, DC</a> | 2,000 | 18 s | yes | [working from home, and transit passes](activitysim-models/mwcog.md) |
+| <a href="in-your-browser/index.html?example=psrc">Seattle</a> | 2,000 | 29 s | no | [small zones within large ones](activitysim-models/psrc.md) |
+| <a href="in-your-browser/index.html?example=semcog">Southeast Michigan</a> | 2,000 | 35 s | no | [small zones and half hours together](activitysim-models/semcog.md) |
+
+![Washington in the browser tab: a map with a dot for each zone, larger and darker where more people work at home than in the saved run, 173 more in all](_static/in-your-browser-washington.png)
+
+**They say nothing about the region.** ActivitySim cut its data to a small part of each, to try the model, and we keep some of those homes. Three have no maps, because their data don't
+say where the zones are. In Seattle nobody takes transit until you run `boardings_as_count`, as the data count boardings in hundredths.
+
+[SANDAG's model](activitysim-models/sandag.md) is not here: its travel times alone are a download of 180 MB. It runs on a computer.
 
 <details>
 <summary>Whose data Brisbane is made from</summary>
@@ -85,7 +111,7 @@ Each opens in a new tab, with the example as that version has it. Your changes s
 ![In the browser tab you change the model. Download this project gives myregion.zip, with the project and all your changes. Unzipped on your
 computer it is the same project, and makes the same choices](_static/in-your-browser-download.svg)
 
-**Download this project** is on the black bar, and under **Project**, **Files**. The zip has every file of the project as you left it, about 2.4 MB in all, or 6 MB for Brisbane. On a computer with
+**Download this project** is on the black bar, and under **Project**, **Files**. The zip has every file of the project as you left it, 1 to 6 MB in all. On a computer with
 [choicegraph installed](install.md):
 
 ```bash
@@ -123,13 +149,14 @@ worker, which does the run and sends its progress and results back. Stopping the
 
 - **The choices are the same** as those of an installed choicegraph: a test holds every share of all 45 steps to them.
 - **What is left out:** a run uses one core, so the form has no **Memory, cores, checkpoints**, and there is no road assignment. What makes many runs needs choicegraph on a computer: studies, other
-  seeds, [the value that meets a goal](find-a-value.md), and which change of a scenario did what. The project is one of the two examples; you can't bring your own files yet.
+  seeds, [the value that meets a goal](find-a-value.md), and which change of a scenario did what. The project is one of the seven examples; you can't bring your own files yet.
 
 <details>
 <summary>How it is made</summary>
 
 Python, NumPy and Polars are those of [Pyodide](https://pyodide.org), which the page fetches from the network of jsDelivr. A browser has no Numba, no threads and no Parquet
 there, so NumPy works out the utilities and tables are kept as Arrow. `python scripts/ui_tab/build.py` makes the page, and the docs site makes it again at every build, with the models as they are then. Brisbane's
-data come from one small file, whose checksum the build compares.
+data come from one small file, and the models and data of ActivitySim's examples from its source package on PyPI, whose checksums the build compares. If a file can't be
+fetched then, the build stops and the page stays as it was. If your browser can't fetch the file of an example, the black bar says so.
 
 </details>

@@ -3,7 +3,7 @@ and the cars and trucks that pass the region's 21 gateways. By zone pair and per
 
     python benchmarks/aequilibrae/other_traffic.py CACHE_DIR LAND_USE SKIMS.omx other_traffic.omx
 
-LAND_USE is the example's land use (.parquet) and SKIMS.omx its skims (times to the gateways too). `examples/mtc_region/build.py
+LAND_USE is the example's land use (.parquet) and SKIMS.omx its skims (times to the gateways too). `examples/mtc/loop-region/build.py
 --other-traffic` calls it and puts the file's matrices, NAME__PERIOD, on the roads (`trips:` of a road class).
 
 The method and most numbers are those of MTC's Travel Model One, read in its scripts at a fixed commit of

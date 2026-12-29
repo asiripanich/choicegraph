@@ -1,20 +1,20 @@
 """Build the full-region MTC example: its data, its road network and its project folder.
 
-    python examples/mtc_region/build.py WORK [--households 50000] [--transit] [--shadow-pricing [METHOD]]
+    python examples/mtc/loop-region/build.py WORK [--households 50000] [--transit] [--shadow-pricing [METHOD]]
                                              [--other-traffic] [--calibrated] [--cache DIR]
     choicegraph run WORK/project --out WORK/run
 
 The data are ActivitySim's prototype_mtc_full example (1,454 zones, 2.8 million households,
 1.0 GB, downloaded once into the cache, which defaults to WORK/cache) and MTC's 2015 road
 and transit networks (14 MB), and the shapes of its zones (3 MB) for the maps of `choicegraph ui`. The households are a
-random sample of that example, or all of them with --households all. The project extends examples/mtc_small (`extends:` in its project.yaml) with four changes
+random sample of that example, or all of them with --households all. The project extends examples/mtc/loop (`extends:` in its project.yaml) with four changes
 (README.md): the data and network folders, the scale that stands the sample for every household,
 one sampled household to explain, and a limit on the loop's passes. Its run: is the loop's with the limit set
 (a project's run: replaces its parent's whole), and its one package file is the loop's aequilibrae package with the scale set,
-so that the models and the loop stay the ones mtc_small has. Transit is opt-in (--transit): without it the
+so that the models and the loop stay the ones mtc/loop has. Transit is opt-in (--transit): without it the
 road assignments skim no transit lines (the models read the input transit skims) and no riders are put on the lines.
 Shadow pricing is opt-in too (--shadow-pricing, or --shadow-pricing METHOD): without it school and work place location
-send people to zones whatever their school places and jobs, as mtc_small does. --other-traffic adds the traffic that the
+send people to zones whatever their school places and jobs, as mtc/loop does. --other-traffic adds the traffic that the
 households' own cars leave out: trucks, cars from outside the region, and ride hail and taxis. --calibrated takes the
 coefficients that were calibrated to MTC's 2015 targets (calibrated/), and sets the project up to be calibrated again (targets.py).
 """
@@ -30,8 +30,8 @@ import polars as pl
 import yaml
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
-LOOP = ROOT / "examples" / "mtc_small"
+ROOT = HERE.parents[2]
+LOOP = ROOT / "examples" / "mtc" / "loop"
 BENCH = ROOT / "benchmarks" / "aequilibrae"
 MODELS = ROOT / "choicegraph/extensions/activitysim/projects/mtc/packages/activitysim/models"  # the starter's
 CALIBRATED = HERE / "calibrated"

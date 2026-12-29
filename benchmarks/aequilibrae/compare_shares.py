@@ -6,7 +6,7 @@ RUN is a run's folder. `--charts` also draws each table, as OUT_DIR/trips-by-mod
 commuters.svg, with a bar for each run. The first table has the trips by mode (outputs/activitysim/final_trips.parquet) beside the
 targets that MTC calibrated Travel Model One to, made from the 2012 California Household Travel Survey and the operators' on-board
 surveys. The last has where people work beside the American Community Survey of 2011 to 2015, from MTC's workbook. For a run that
-put riders on the lines (`examples/mtc_region/build.py --transit`) there are two more: the transit trips of a weekday beside the
+put riders on the lines (`examples/mtc/loop-region/build.py --transit`) there are two more: the transit trips of a weekday beside the
 on-board surveys, and the boardings by operator beside the operators' own counts of 2015, as MTC gathered them to weigh its surveys.
 The run's boardings leave out the riders who drive to a station, whom it doesn't put on the lines yet; the transit trips have them
 in a row of their own. The files are downloaded from fixed commits and checked. Those repositories state no licence, so nothing of

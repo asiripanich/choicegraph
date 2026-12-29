@@ -27,7 +27,7 @@ steps:
   my_tour_purpose: {after: mandatory_tour_frequency}   # not in package.yaml: this adds it
 ```
 
-`examples/mtc_small` takes shadow pricing out of the starter's two location models this way.
+`examples/mtc/loop` takes shadow pricing out of the starter's two location models this way.
 
 - **Change a setting:** write only that setting. The step's other settings, which are in [its file](packages.md#packages), stay. A mapping
   merges key by key, a list or a value replaces, and `null` takes the key out. A `null` for a setting that the step does not have is an

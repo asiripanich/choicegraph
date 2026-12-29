@@ -1,6 +1,6 @@
 """Capture the chart that docs/estimation.md shows of ActivitySim's estimation example: its published estimates and ours.
 
-    python examples/mtc_estimation/build.py WORK
+    python examples/mtc/estimate/build.py WORK
     choicegraph estimate frequencies WORK/project
     choicegraph estimate destinations WORK/project
     python docs/capture_estimation_example.py WORK OUT_DIR
@@ -18,7 +18,7 @@ from pathlib import Path
 
 import polars as pl
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples" / "mtc_estimation"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "examples" / "mtc" / "estimate"))
 from build import COMMIT
 
 PUBLISHED = f"activitysim-{COMMIT}/activitysim/estimation/test/test_larch_estimation"

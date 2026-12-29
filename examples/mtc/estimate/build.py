@@ -1,6 +1,6 @@
 """Build the estimation example: ActivitySim's models of the Bay Area, and the survey of its estimation example.
 
-    python examples/mtc_estimation/build.py WORK [--cache DIR]
+    python examples/mtc/estimate/build.py WORK [--cache DIR]
     choicegraph estimate modes WORK/project
 
 Downloads ActivitySim's source (57 MB) and the travel times of San Francisco's 190 zones (40 MB) once, into the cache
@@ -21,7 +21,7 @@ from pathlib import Path
 from choicegraph.cli import main as choicegraph
 
 HERE = Path(__file__).resolve().parent
-BENCH = HERE.parents[1] / "benchmarks" / "aequilibrae"
+BENCH = HERE.parents[2] / "benchmarks" / "aequilibrae"
 COMMIT = "7a1b2a4751cf527971922d8ca315c9eb89c667d5"
 SOURCE = "https://codeload.github.com/ActivitySim/activitysim/tar.gz"
 SKIMS = "https://media.githubusercontent.com/media/activitysim/activitysim_resources/master/mtc_data_sf"

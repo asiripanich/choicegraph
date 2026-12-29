@@ -1,7 +1,7 @@
 """Give a project the targets its models are calibrated to: MTC's for 2015, scaled to one of its runs.
 
     choicegraph run WORK/project --name before
-    uv run --with openpyxl python examples/mtc_region/targets.py WORK/project before --cache WORK/cache
+    uv run --with openpyxl python examples/mtc/loop-region/targets.py WORK/project before --cache WORK/cache
     choicegraph calibrate places WORK/project
 
 The project is one that build.py made with --calibrated. This writes a CSV file for each target, and names it in the project's
@@ -32,7 +32,7 @@ import polars as pl
 import yaml
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[1] / "benchmarks" / "aequilibrae"))
+sys.path.insert(0, str(HERE.parents[2] / "benchmarks" / "aequilibrae"))
 from compare_shares import MTC, read_sheet, workers_by_county
 from network import fetch
 

@@ -46,7 +46,7 @@ inputs:
 A run on some of a network's zones adds an adapter that calls `clip_links(table, zones=,
 centroids=)`: `zones` are the ones it has and `centroids` the first and last node number the
 network keeps for zones. Links to the other zones are then left out, so no path cuts
-through a zone (`examples/mtc_small/adapters.py`).
+through a zone (`examples/mtc/loop/adapters.py`).
 
 ## The assignment step
 
@@ -384,4 +384,4 @@ with: {matrices: drivers}
 - `paths.npz` holds the times that the paths of the last assignment were found at, which `road_users` reads.
 
 `benchmarks/aequilibrae` runs ActivitySim's MTC example this way on MTC's 2015 roads, and
-`examples/mtc_small` adds MTC's 2015 transit lines.
+`examples/mtc/loop` adds MTC's 2015 transit lines.
