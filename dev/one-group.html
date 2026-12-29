@@ -499,6 +499,21 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </pre></div>
 </div>
 </section>
+<section id="in-the-browser-app">
+<h2>In the browser app<a class="headerlink" href="#in-the-browser-app" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/pick-a-group.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/3851cf085fef89b20d2eae0709a12e669d66d469/videos/pick-a-group.mp4" aria-label="Video: Choose who a change is for, 0:53"></video>
+<figcaption><strong>Video, 0:53.</strong> On the Scenarios tab, click For everybody and pick a group: it gets a number of its own. Results then counts these people alone. Recorded with the development version, December 2026, with ActivitySim&#x27;s example data; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p>On the <a class="reference internal" href="ui-scenarios.html"><span class="std std-doc">Scenarios tab</span></a>, a skim that is read times a number and a constant have a line <strong>For everybody</strong>. Click it and pick a group: it gets a row of its own, and you type its
+number there. The list has the groups of <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code> that a scenario can use. For the others it says why not.</p>
+<p><img alt="The Scenarios tab. Under the row of the fares for everybody, 1.2 in fair_fares, are a row for over_65 with 0 and one for low_income with 0.5, with the line: who is also in over_65 has the number of over_65" src="_images/ui-scenarios-group.png" /></p>
+<p>The row also says who has the number of another group, and which steps of the run go on with everybody's.</p>
+<p>Once the scenario has run, the <a class="reference internal" href="ui-results.html"><span class="std std-doc">Results tab</span></a> names the group. <strong>See these people</strong> counts them alone:</p>
+<p><img alt="The Results tab: under Who and what to count, the line free_over_65 changes something for over_65 alone, with the link See these people" src="_images/ui-results-group.png" /></p>
+</section>
 <section id="what-can-change">
 <h2>What can change<a class="headerlink" href="#what-can-change" title="Link to this heading">¶</a></h2>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -626,6 +641,7 @@ picture, with 50,000 households of the Bay Area:</p>
             <ul>
 <li><a class="reference internal" href="#">For one group of people</a><ul>
 <li><a class="reference internal" href="#write-it">Write it</a></li>
+<li><a class="reference internal" href="#in-the-browser-app">In the browser app</a></li>
 <li><a class="reference internal" href="#what-can-change">What can change</a></li>
 <li><a class="reference internal" href="#who-changes-and-who-does-not">Who changes, and who does not</a></li>
 </ul>
