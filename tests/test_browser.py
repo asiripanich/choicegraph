@@ -403,6 +403,30 @@ def test_a_term_that_does_not_fit_is_a_problem_until_it_is_undone(app, page, cit
     assert spec.read_bytes() == was
 
 
+def test_the_keyboard_that_an_edit_gives_back_late_takes_no_click(app, page):
+    """After an edit the keyboard goes to what was made, in the next frame. On a slow machine a button elsewhere may be pressed by then:
+    the keyboard leaves it no more, or the form around it closes between its press and its click."""
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("navigation", name="Parts of the model").get_by_role("button", name="Attributes").click()
+    page.get_by_role("button", name="Add an attribute").click()
+    page.get_by_label("Name", exact=True).fill("late")
+    page.get_by_role("combobox", name="Formula").click()
+    page.keyboard.type("od.dist + 1")
+    page.evaluate("""() => {
+        window.held = [];
+        window.requestAnimationFrame = (f) => held.push(f);
+        window.cancelAnimationFrame = () => {};
+    }""")
+    page.keyboard.press("Enter")
+    sees(page, "1 thing changed", ".savebar")
+    page.get_by_role("button", name="Edit: late").click()
+    page.get_by_role("button", name="Delete", exact=True).hover()
+    page.mouse.down()
+    page.evaluate("() => { for (const f of held.splice(0)) f(performance.now()); }")
+    page.mouse.up()
+    page.locator(".savebar:not(.dirty)").wait_for()
+
+
 def test_formulas_are_edited_added_and_taken_out_with_the_names_that_fit(app, page, city):
     spec = city / "packages/travel/models/tour_mode.yaml"
     was = spec.read_text(encoding="utf-8")
