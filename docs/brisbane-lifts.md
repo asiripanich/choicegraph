@@ -50,7 +50,7 @@ someone else. Each row below is [a scenario](scenarios.md) of one or two lines. 
 | Policy | In the scenario | What follows, in the whole region |
 | --- | --- | --- |
 | **Pupils who live near their school walk, cycle or take the bus** | `walk_to_school_km: 2` | Nobody of the home drives 42 of 100 children to school, where it was 27. From 8 to 9, one car in ten fewer sets out, and 3% fewer in the whole day. 6 of 10 parents who no longer take a child leave for work earlier. The kilometres driven hardly change (0.2% fewer), as a drive to a school so near is only 1.3 km long |
-| **High schools start and end 30 minutes later** | `high_schools_later: 30` | 73 of 100 pupils of 12 to 17 leave home from 8 on, where it was 53. So 9% fewer cars set out from 7 to 8, and 7% more from 8 to 9, which is the busiest hour already |
+| **High schools start and end 30 minutes later** | `high_schools_later: 30` | 71 of 100 pupils of 12 to 17 leave home from 8 on, where it was 53. So 29% more cars set out between 8:30 and 9:00. The three half hours before lose 4% to 10%, the busiest one, from 8:00, among them |
 | **Buses, trains and ferries a fifth faster** | [`faster_transit`](brisbane-reproduce.md) | A fifth more children go to school by transit, and a fifth more people to work. But few parents are freed by it: nobody of the home drives 28 of 100 children, where it was 27. The kilometres driven fall by 1.6% |
 
 ![Cars that set out in each half hour of a school day, today and with each of two policies: pupils near their school walk or cycle, and high schools that start 30 minutes later](_static/brisbane/school-policies.svg)
@@ -84,8 +84,8 @@ What to keep in mind:
 - **[Who gains](who-gains.md#what-only-another-choice-reads) can't weigh the two policies for schools.** It counts what changes for a trip as it picks its mode, and they change who drives and when school starts.
 - **A school day moves in steps of 15 minutes, up to an hour, start and end together.** The model counts in half hours, so 30 minutes move everybody who starts with the bell by one, and 15 minutes move those who leave late in theirs. At which minute pupils leave today is from the survey. A whole hour rests
   on little evidence: hardly any pupil leaves at nine today, so how homes manage then is barely known.
-- **The roads are worked out for the whole morning at once, 6 to 9.** So the run says how many more cars set out from 8 to 9, but not how much slower the roads
-  are in that hour.
+- **The roads are worked out for the whole morning at once, 6 to 9.** So the run says how many more cars set out in a half hour, but not how much slower the roads
+  are in it.
 - **The kilometres are told beside a run in which nothing changes.** A scenario goes on from where the [loop with the roads](brisbane-roads.md) of the base ended, and two
   more rounds with nothing changed already add 0.2% to the kilometres.
 
