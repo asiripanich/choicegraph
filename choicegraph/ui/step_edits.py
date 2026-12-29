@@ -62,6 +62,9 @@ class _Dumper(yaml.SafeDumper):
 _Dumper.add_implicit_resolver(*EXPONENT)
 
 
+AS_A_BLOCK = "write steps: in package.yaml as a block, one step to a line, to change it here"
+
+
 def flow(value: object) -> str:
     """A value as one line of YAML, the way package.yaml writes settings: `10`, `[1, 2]`, `{a: 1}`."""
     out = yaml.dump(
@@ -275,7 +278,8 @@ class StepList:
     things: dict[str, Any]
     at: dict[str, tuple[int, int]]  # the lines of each, from 0 to before the second, with the comments that go with it
     line: dict[str, int]  # where each starts, below those comments
-    one_line: dict[str, dict[str, tuple[int, int]]]  # the start of a stage written `day: [a, b]` -> where each step is
+    # the start of a stage written `day: [a, b]`, or "" for a list without stages written so -> where each step is
+    one_line: dict[str, dict[str, tuple[int, int]]]
     in_place: bool  # a package.yaml, where a step runs where it stands
 
 
@@ -289,10 +293,15 @@ def read_steps(text: str) -> StepList:
         return StepList({}, {}, {}, {}, False)
     node: Any = next(v for k, v in root.value if k.value == "steps")
     lists = [v for _, v in node.value if isinstance(v, yaml.SequenceNode)] if isinstance(raw, dict) else []
-    if not isinstance(raw, (dict, list)) or node.flow_style and len(lists) < len(node.value):
+    if not isinstance(raw, (dict, list)) or isinstance(raw, dict) and node.flow_style and len(lists) < len(node.value):
         raise EditError("write steps: as a block, one step to a line, to change it here")
     things = listed(raw)
     names, line, one_line = iter(things), {}, {}
+    if isinstance(raw, list) and node.flow_style:
+        if any(name.endswith(":") for name in things):
+            raise EditError(AS_A_BLOCK)
+        one_line[""] = {name: (n.start_mark.index, n.end_mark.index) for name, n in zip(things, node.value)}
+        return StepList(things, {}, {}, one_line, True)
     for part in node.value:
         if isinstance(raw, list):
             said = [k.value for k, _ in part.value] if isinstance(part, yaml.MappingNode) else []
@@ -367,7 +376,7 @@ def in_order(text: str, order: list[str], out: Collection[str] = ()) -> str:
     left = [x for x in order if x not in out]
     done = "".join([*said, *lines[at:]]) if order != list(held.things) or out else text
     for stage, steps in held.one_line.items():
-        if stage in left:
+        if stage in left or not stage:
             done = _on_one_line(done, stage, [x for x in left if x in steps])
     return _as_meant(done, text, {x: held.things[x] for x in left})
 
@@ -398,11 +407,13 @@ def put_in(text: str, name: str, value: object, before: list[str], source: str |
     order = [*there]
     order.insert(there.index(above) + 1 if above else 0, name)
     want = {x: held.things.get(x, value) for x in order}
-    stage = next((s for s, steps in held.one_line.items() if above == s or above in steps), None)
-    if stage:
-        steps = [x for x in order if x == name or x in held.one_line[stage]]
-        return _as_meant(_on_one_line(text, stage, steps, flow(value)), text, want)
+    stage = next((s for s, steps in held.one_line.items() if not s or above == s or above in steps), None)
     theirs = read_steps(source) if source else None
+    if stage is not None:
+        spans = {x: at for steps in theirs.one_line.values() for x, at in steps.items()} if theirs else {}
+        said = source[slice(*spans[name])] if source and name in spans else flow(value)
+        steps = [x for x in order if x == name or x in held.one_line[stage]]
+        return _as_meant(_on_one_line(text, stage, steps, said), text, want)
     at = held.at[above][1] if above else key_lines(text)[("steps",)]
     if source and theirs and name in theirs.at:
         block, was = _ended(source), theirs.at
@@ -589,6 +600,8 @@ def set_step_with(text: str, index: int, new: dict | None) -> str:
     lines = _ended(text)
     first, last = spans[index]
     head = lines[first - 1]
+    if not head.lstrip().startswith("- "):
+        raise EditError(AS_A_BLOCK)
     ind = _indent(head)
     want_item = dict(item) if isinstance(item, dict) else {"use": item}
     if new:
@@ -664,7 +677,7 @@ def apart(text: str) -> str:
     """A package.yaml's text with each `- stage: day` line of a list an item of its own, and the comments under it above
     the step: then a step moves, goes and comes there as in any list. Any other text is as it was."""
     steps = (load_yaml(text) or {}).get("steps")
-    if not isinstance(steps, list):
+    if not isinstance(steps, list) or read_steps(text).one_line:
         return text
     lines = _ended(text)
     for first, last in reversed(_term_spans(text, "steps", len(steps))):
