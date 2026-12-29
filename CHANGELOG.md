@@ -5,6 +5,8 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **The mandatory tour steps have a group of their own.** In the Brisbane example and the MTC and SANDAG starters, how many work and school tours a person makes, and when, moved from the stage `daily_pattern` to
+  `mandatory_tours`; `daily_pattern` holds the day pattern (`cdap`) alone, so a `run:` that names `activitysim.daily_pattern` by itself runs only that. No result changes.
 - **An AI chat shows roads and transit lines on a map.** Ask which roads are full or which lines gain riders, and a map comes into the chat of a program that can show one: zoom it, click a road or a line, and pick
   another time of day. It has the look of the browser app's own, and no numbers by zone or of fewer than 20 vehicles or riders ([Roads and lines on a map](docs/ai-chat.md#roads-and-lines-on-a-map)).
 - **An AI chat opens the browser app straight on a map.** Ask it for a road, a transit line or where people change, and the app opens on that map, close to the road or line, in the time of day that you named
@@ -27,6 +29,9 @@ can change between releases, and no compatibility shims are kept.
   same model. The steps stay the project's ([With terms of its own](docs/other-terms.md)).
 - **`choicegraph compare NAME --benefits` says which way the money goes and which way the minutes.** Where some gain and others lose, all together can lose money and gain time, as money is worth less to those
   who have more of it. It said "lose $0.01 a day on average, worth 1.2 minutes" where they gain 1.2 minutes. The page **Who gains** of the browser app had the sign right, and now says it in words too.
+- **The browser app says "Taken out of the run" only of a step that you took out.** A project that looked like the MTC starter, such as Brisbane, had steps of that starter there which it never had. They are under
+  **Add a step**, now also those that need no file, such as `school_escort_tour_modes`. The app keeps a note of what it took out of a package of your own (`.choicegraph/taken_out.json`), so **Put back** is there after a
+  restart, with the place that the step had ([Settings and run order](docs/ui.md#settings-and-run-order)).
 - **The browser app says which version it is, and the app in your browser opens the others.** Beside its name stands the number of a release, or `dev` and the commit, linked to it on GitHub. In the app in your browser a click on it
   lists the releases that have that page. Each opens in a new tab, so what you changed stays ([Which version you are on](docs/in-your-browser.md#which-version-you-are-on)).
 - **The Scenarios tab of the browser app changes each number of a coefficient.** A coefficient with several numbers, such as one for each purpose, is one row: type one value for all of them, or open the row and
@@ -77,6 +82,10 @@ can change between releases, and no compatibility shims are kept.
   wrote `same_county`. A name that the app makes up begins with `coef_` where the others do, and no longer with `dist_` or `size_`.
 - **A skim has a picture of its own in a formula:** two pins and the way between them, as it says something of the way from one zone to another. It had a clock, also where it is a distance or a cost.
 - **The small buttons under a formula that is being written show all of their word.** Under **Go on with**, ×, +, − and / were cut off on the right, and `and` and `or` read `a..` and `o`.
+- **The panel of a person on Explain always says the time that the clock shows.** A time set in the instant that the panel opened was missed: the clock said 4:00, and the panel where the person is at 8:44, until the clock moved
+  again.
+- **A calibration stopped with Ctrl-C at an unlucky moment can always be carried on.** Stopped in the instant that it wrote the scenario of a pass, it left an empty `scenarios/NAME.yaml`. Every later calibration of that name,
+  and `--resume`, then said that the project has a scenario of its own there, until the file was deleted.
 - **`choicegraph list` shows the sample of the runs behind a question**, such as `choicegraph compare NAME --parts`. It said `all` also where they had 1,000 households.
 
 ## 0.5.0 (2026-12-29)

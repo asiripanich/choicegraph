@@ -51,7 +51,8 @@ store: when the project is not where `run.json` says, name its folder, `choicegr
 
 ## The time and memory of each step
 
-`run.log` has a row for each step. `choicegraph run --verbose` prints the same rows, and so does a run in one piece in a file or a pipe:
+`run.log` has a row for each step. A run small enough to go [in one piece](workers-memory-chunks.md) prints the same rows to a file or a pipe. A run in blocks
+prints them, one for each step of every block, with `--verbose`:
 
 ```{literalinclude} mtc_loop_output/run-table.txt
 :language: console

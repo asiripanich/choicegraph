@@ -39,18 +39,18 @@ the same machine, reads from disk without copying it into memory.
 
 ## What was measured
 
-2026-12-25, a cloud machine with 4 cores and 16 GB, 50,000 households (131,787 people), the loop's limit of 10 passes, which it
-did not reach:
+2026-12-29, a cloud machine with 4 cores and 16 GB, 50,000 households (131,787 people) in 4 blocks at once, as a run picks by itself,
+and the loop's limit of 10 passes, which it did not reach:
 
 | | without transit (default) | with `--transit` |
 | --- | --- | --- |
-| run time, warm kernels and skim store | 405 s | 1,925 s |
-| before the loop | 18 s | 417 s, the empty roads and every period's transit skims |
-| a pass | 93, 110, 93 and 86 s | 355, 401, 279 and 184 s |
-| after the loop | 4 s | 289 s, 284 of them to put the riders on the lines |
-| car trips moved after passes 2, 3 and 4 | 4.49%, 1.13% and 0.66% | 4.17%, 1.00% and 0.60% |
-| iterations of the busiest period in each pass | 20, 45, 17 and 8 | 18, 47, 9 and 7 |
-| peak memory by the run's own count | 1.5 GB | 2.6 GB |
+| run time, warm kernels and skim store | 379 s | 2,315 s |
+| before the loop | 19 s | 456 s, the empty roads and every period's transit skims |
+| a pass | 64, 83, 81 and 77 s | 380, 385, 274 and 184 s |
+| after the loop | 55 s, 44 of them for who uses each road | 637 s, 580 of them to put the riders on the lines, by income and purpose |
+| car trips moved after passes 2, 3 and 4 | 4.50%, 1.13% and 0.65% | 4.20%, 1.01% and 0.61% |
+| iterations of the busiest period in each pass | 20, 45, 19 and 8 | 17, 43, 11 and 10 |
+| peak memory by the run's own count, all its processes together | 2.1 GB | 3.6 GB |
 
 Each pass [goes on from the last one's roads](../../docs/extensions/aequilibrae.md#in-a-loop), and works out the transit skims only of
 the periods in which a line has become more than a minute slower or faster. The first run on a machine also compiles the kernels

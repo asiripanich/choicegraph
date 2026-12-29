@@ -1,5 +1,5 @@
 """Take the pictures of the browser app that docs/ui.md, docs/ui-start.md, docs/ui-model.md, docs/ui-scenarios.md, docs/ui-studies.md, docs/ui-run.md, docs/ui-results.md,
-docs/ui-whole-model.md and docs/import-check.md show (docs/ui*.png but those of the Results tab: docs/capture_compare.py takes most of them).
+docs/ui-whole-model.md, docs/import-check.md and docs/cli.md show. docs/capture_app.py says which these are, and which script takes the others.
 
     uv run --group browser python docs/capture_ui.py DATA OUT_DIR [CHROMIUM]
 
@@ -231,7 +231,7 @@ def formulas(camera: Camera) -> None:
     camera.go("activitysim.auto_ownership")
     page.locator('[data-term="3"] .pill').first.click()
     page.keyboard.type("p.")
-    page.get_by_role("option").first.wait_for()
+    page.locator("[role=option]").first.wait_for()
     camera.shoot("ui-formula")
     camera.go("activitysim.tour_mode_choice", height=850)
     page.get_by_role("button", name=re.compile("^Nests")).click()
@@ -300,9 +300,11 @@ def runs(camera: Camera, project: Path) -> None:
     text = (project / "project.yaml").read_text(encoding="utf-8")
     (project / "project.yaml").write_text(text.replace("{here}/../..", str(LOOP.parent.parent)), encoding="utf-8")
     runner = camera.serve(project).runner
+    saved_graph(camera, project)
     camera.go("run:", height=850)
     page.get_by_label("Most passes of loop demand_supply").wait_for()
     camera.shoot("ui-arrange")
+    the_loop(camera)
     camera.go("add:", height=700)
     page.get_by_role("button", name="Add: Yes or no").click()
     page.get_by_label("Its name").fill("owns_ebike")
@@ -386,6 +388,32 @@ def few_need(camera: Camera, project: Path, data: Path) -> None:
     camera.shoot("ui-run-rare")
 
 
+def the_loop(camera: Camera) -> None:
+    """The page of a loop beside the run order, with a limit that was changed."""
+    page = camera.page
+    camera.go("loop:demand_supply", height=560)
+    type_number(page, "Most passes of loop demand_supply", "6")
+    page.evaluate("document.activeElement.blur()")
+    page.get_by_text("under 1%").first.wait_for()
+    page.wait_for_timeout(700)
+    page.screenshot(path=camera.out / "ui-loop.png", clip={"x": 0, "y": 52, "width": 1000, "height": 440})
+    print("ui-loop")
+    page.get_by_role("button", name="Revert all").click()
+    page.get_by_role("button", name="Revert only what changed since").click()  # not what the example itself changes
+    page.get_by_text("at most 10 passes").first.wait_for()
+
+
+def saved_graph(camera: Camera, project: Path) -> None:
+    """The page that Save as a page makes of the graph, with a table picked."""
+    page, file = camera.page, project.parent / "graph.html"
+    command(project, "graph", ".", "-o", str(file)).wait()
+    page.set_viewport_size({"width": 1360, "height": 800})
+    page.goto(file.as_uri())
+    page.get_by_role("button", name="households", exact=True).first.click()
+    page.get_by_role("heading", name="households").wait_for()
+    camera.shoot("ui-graph-table")
+
+
 def saved_tables(camera: Camera, project: Path) -> None:
     """The page that Save as a page makes of the tables, with a word in its search box."""
     page, file = camera.page, project.parent / "tables.html"
@@ -413,9 +441,9 @@ def on_a_phone(camera: Camera, project: Path) -> None:
     camera.go("activitysim.auto_ownership", height=560)
     page.get_by_role("button", name="Add a term").click()
     page.keyboard.type("wor")
-    page.get_by_role("option").first.wait_for()
+    page.locator("[role=option]").first.wait_for()
     screens.append(camera.screen())
-    page.get_by_role("option").first.click()
+    page.locator("[role=option]").first.click()
     page.get_by_role("option", name="is 1 or more").wait_for()
     screens.append(camera.screen())
     page.get_by_role("option", name="is 1 or more").click()
@@ -531,7 +559,7 @@ def scenarios(camera: Camera, project: Path) -> None:
     for name, text in {"faster_transit": FASTER, "faster_and_dearer": DEARER_TOO, "work_on_the_train": PATIENT}.items():
         (project / f"scenarios/{name}.yaml").write_text(text, encoding="utf-8")
     camera.serve(project)
-    camera.go("scenarios", height=640)
+    camera.go("scenarios", height=670)
     type_number(page, "*_TOTIVT in faster_transit", "0.75")
     page.get_by_text("faster_and_dearer and work_on_the_train follow.").wait_for()
     page.get_by_role("heading", name="Scenarios").click()

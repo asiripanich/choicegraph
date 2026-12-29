@@ -6,6 +6,7 @@ run:
 - activitysim.accessibility
 - activitysim.long_term
 - activitysim.daily_pattern
+- activitysim.mandatory_tours
 - tasha.bound
 - activitysim.joint_tours
 - tasha.together

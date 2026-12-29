@@ -29,7 +29,7 @@ $ choicegraph calibrate work_modes --accept      # make the result the project's
 | [The calibration file](calibration-file.md) | every key, row patterns, methods, how it works, all limitations, time and memory |
 | [The browser app](ui-run.md#a-calibration) | the same with buttons: set it up, follow each pass, read the report and accept its numbers |
 
-[![A calibration running in the browser app: a bar for each pass, with 9, 20 and 20 of 23 target rows met, and pass 4 running](https://cg.amarin.dev/stable/_images/ui-calibrate.png)](ui-run.md#a-calibration)
+[![A calibration running in the browser app: a bar for each pass, with 16, 23 and 24 of 27 target rows met, and pass 4 running](https://cg.amarin.dev/stable/_images/ui-calibrate.png)](ui-run.md#a-calibration)
 
 ## How to
 
@@ -104,6 +104,7 @@ calibrations/work_modes/calibration.yaml: 5 shifts on 41 cells of tour_mode_choi
 calibrations/work_modes/calibration.yaml: a pass reruns from school_location and stops after atwork_subtour_mode_choice; the pass kept runs on to the end and is saved; 9 steps read a changed file: activitysim.school_location, activitysim.workplace_location, activitysim.mandatory_tour_scheduling_work, activitysim.mandatory_tour_scheduling_school and 5 more
 calibrations/work_modes/calibration.yaml: target work_tour_modes: 20 rows, worked out from the probabilities of tour_mode_choice, atwork_subtour_mode_choice
 calibrations/work_modes/calibration.yaml: note: work_tour_modes: school_escort_tour_modes changes tours.tour_mode after tour_mode_choice. A pass runs past it, what it changed is counted in, and the rows it changed answer no shift
+calibrations/work_modes/calibration.yaml: note: work_tour_modes: atwork_subtour_frequency makes more tours rows after tour_mode_choice; a pass runs past it, and those rows count as the run drew them
   shared ride: 10 cells of tour_mode_choice, now -1.46997 to -0.338031; may move -5 to +5; targets: work_tour_modes
   active {WALK}: 3 cells of tour_mode_choice, now 0.0532653 to 5.76722; may move -5 to +5; targets: work_tour_modes
   active {BIKE}: 3 cells of tour_mode_choice, now -1.58002 to 3.19401; may move -5 to +5; targets: work_tour_modes
@@ -116,8 +117,8 @@ calibrations/work_modes/calibration.yaml: the 41 cells that may move are listed 
   starts at school location. The cells change once, for all nine steps that read the file.
 - **Where a pass stops.** After at-work subtour mode choice, the last model the target is worked out from. The trip
   models after it run once, at the end.
-- **The note** is about [a later step that changes the choice](calibration-file.md#when-a-later-step-changes-the-choice):
-  school escorting.
+- **The notes** are about [later steps that change the choice](calibration-file.md#when-a-later-step-changes-the-choice), here school escorting,
+  and that make more tours, here the ones from work.
 
 </details>
 

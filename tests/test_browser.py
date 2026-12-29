@@ -4093,7 +4093,7 @@ def test_what_is_picked_or_typed_in_an_estimation_stays_in_sight_while_it_is_sav
     assert painted(chose, lambda box: box.select_option("tours.said")) == ["", "tours.said"]
     page.get_by_role("region", name="What is fitted").get_by_role("button", name="More settings").click()
     assert painted(page.get_by_label("Highest").first, entered("2")) == ["", "2"]
-    raw = yaml.safe_load(mine.read_text())
+    raw = once(page, lambda: yaml.safe_load(mine.read_text()), lambda got: "move" in got["parameters"][0])
     assert raw["models"] == {"tour_mode": {"observed": "tours.said"}} and raw["parameters"][0]["move"][1] == 2
 
 
@@ -5009,6 +5009,28 @@ def tab_to(page, wanted, back: bool = False) -> None:
         if wanted.evaluate("e => e === document.activeElement"):
             return
     raise AssertionError(f"the Tab key does not get to {wanted}")
+
+
+def test_a_time_set_as_a_panel_opens_is_the_time_that_the_panel_says(days, page):
+    """What a panel says of the time of day follows the clock once the panel listens, a frame after it is drawn. A time
+    set in between was not heard: the clock said 4:00, and the panel where the person is at 8:44."""
+    person = told(days, "household", id=WORKERS)["people"][0]
+    go(page, days, address("base", WORKERS))
+    panel(page, "The household").wait_for()
+    page.evaluate(
+        """(name) => new Promise((done) => {
+            new MutationObserver((_, watch) => {  // called as soon as the panel is drawn, before a frame goes by
+                if (!document.querySelector(".hh-one")) return;
+                watch.disconnect();
+                const key = new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true });
+                done(document.querySelector("[role=slider]").dispatchEvent(key));
+            }).observe(document.body, { childList: true, subtree: true });
+            const people = document.querySelector('[aria-label="Whose day"]');
+            [...people.querySelectorAll("button")].find((b) => b.textContent.includes(name)).click();
+        })""",
+        person["name"],
+    )
+    sees(page, "4:00 At home", ".hh-one")
 
 
 def test_the_keyboard_alone_moves_the_clock_and_gets_to_a_choice(days, page):

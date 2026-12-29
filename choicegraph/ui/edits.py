@@ -116,7 +116,6 @@ class Session:
     files: dict[Path, _File] = field(default_factory=dict)
     reverted: list[tuple[Path, str | None, str | None]] = field(default_factory=list)  # (file, before, after)
     known_then: dict[Path, _File] = field(default_factory=dict)  # what was known of the files before that revert
-    taken_out: dict[str, str] = field(default_factory=dict)  # a step -> its package.yaml just before it was taken out
     nulled: dict[str, Change] = field(default_factory=dict)  # a step -> the edit of project.yaml that took it out
     # a step whose entry in steps: lost a comment -> (the entry's key, project.yaml with the comment, and without)
     lost: dict[str, tuple[str, str, str]] = field(default_factory=dict)
