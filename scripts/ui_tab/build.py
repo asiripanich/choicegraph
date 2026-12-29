@@ -1,17 +1,20 @@
-"""Make the page that runs the browser app in a tab, with no server: Python, choicegraph and an example project.
+"""Make the page that runs the browser app in a tab, with no server: Python, choicegraph and two example projects.
 
     python scripts/ui_tab/build.py                       into docs/_generated/in-your-browser, served at in-your-browser/ of the docs
     python scripts/ui_tab/build.py OUT --inputs FOLDER   with the input files that this folder has, and the others fetched
+    python scripts/ui_tab/build.py OUT --brisbane FILE   with Brisbane's data from this file, not fetched
     python scripts/ui_tab/build.py OUT --pyodide ADDRESS with Pyodide from there, such as a copy beside the page
 
-The project is project/ beside this file: the MTC starter with ActivitySim's 25 zones and 5,000 households. It comes with
-one saved run, `base`, made here, so that there are results to look at before a visitor runs anything.
+The page opens with myregion, which is project/ beside this file: the MTC starter with ActivitySim's 25 zones and 5,000 households.
+In its bar a visitor picks the other one, brisbane: the models of examples/brisbane/calibrated as they are now, with the files of
+brisbane/ beside this one and the small data that examples/brisbane/small.py cuts. Those data are fetched, as main holds none.
+Each comes with one saved run, `base`, made here, so that there are results to look at before a visitor runs anything.
 
     index.html, static/   the app's own page, as its server gives it
     page.js, page.css     the page's side: they take its questions to a worker
     worker.js             a Python in a worker, which is the app or a run
     code.zip              choicegraph, and tab.py and lacks.py, which run it there
-    project.tar.gz        the project, its skims made ready, and the saved run
+    NAME.tar.gz           a project, its skims made ready, and the saved run. The page fetches that of the example it shows alone
     tab.json              where these are, and Pyodide
 
 Python, NumPy and Polars come from Pyodide's own address, not from here. tests/test_browser_tab.py runs the page.
@@ -20,6 +23,7 @@ Python, NumPy and Polars come from Pyodide's own address, not from here. tests/t
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import shutil
@@ -58,7 +62,22 @@ SHAPES = (
     "utilities/geographies/"
 )
 SHAPEFILE = tuple(f"bayarea_rtaz1454_rev1_WGS84.{part}" for part in ("shp", "dbf", "prj"))
-SAID_AS = "/home/you/myregion"  # in place of the folder this ran in
+CITY = ROOT / "examples" / "brisbane"
+# What examples/brisbane/small.py made. A commit that is not in main holds it, as those of the videos (docs/_videos.py)
+SMALL_BRISBANE = "https://raw.githubusercontent.com/asiripanich/choicegraph/4f6a53e78efec14a1e142e59b1810f26d197d4af/data/brisbane-small.tar.gz"
+SMALL_BRISBANE_SHA256 = "75f2b83f26092de29218acbf602cc97325ec2e3fc2d8da000f535c2666ec798e"
+ESTIMATIONS = {  # those that end in a tab in some 15 seconds, and what the app says of them
+    "long_term": "Cars owned, working from home, and days a week worked at home",
+    "rides": "Who drives each child to school, and home",
+}
+# The examples by their folder: the name in the list, and what the bar says of one before anything else
+EXAMPLES = {
+    "myregion": ("San Francisco Bay Area", ""),
+    "brisbane": (
+        "Brisbane",
+        "A small Brisbane: 327 suburbs, 5,000 homes, no road traffic and too few walks.",
+    ),
+}
 TOKEN = "tab"
 
 
@@ -77,9 +96,14 @@ def served(project: Path) -> Iterator[str]:
         server.server_close()
 
 
+def said_as(project: Path) -> str:
+    """The folder that a project is in there, in place of the one this ran in."""
+    return f"/home/you/{project.name}"
+
+
 def without_folders(text: str, project: Path) -> str:
     """JSON with plain folders in place of this machine's; JSON writes each \\ of a Windows path twice."""
-    for folder, said in ((project, SAID_AS), (ROOT, "/home/you/choicegraph")):
+    for folder, said in ((project, said_as(project)), (ROOT, "/home/you/choicegraph")):
         text = text.replace(json.dumps(str(folder), ensure_ascii=False)[1:-1], said)
     return text
 
@@ -142,6 +166,42 @@ def fetch(address: str, file: Path) -> None:
             time.sleep(wait)
 
 
+def small_brisbane(file: Path) -> None:
+    """Fetch Brisbane's data, and stop with what is wrong when they are not there or are others."""
+    otherwise = "Make the file with examples/brisbane/small.py and give it with --brisbane FILE."
+    try:
+        fetch(SMALL_BRISBANE, file)
+    except OSError as exc:
+        raise SystemExit(f"Brisbane's data can't be fetched from {SMALL_BRISBANE}: {exc}. {otherwise}") from exc
+    if (found := hashlib.sha256(file.read_bytes()).hexdigest()) != SMALL_BRISBANE_SHA256:
+        said = f"has the SHA-256 checksum {found}, and {SMALL_BRISBANE_SHA256} was expected"
+        raise SystemExit(
+            f"Brisbane's data are not those that this page was made for: {SMALL_BRISBANE} {said}. {otherwise}"
+        )
+
+
+def make_brisbane(folder: Path, data: Path) -> None:
+    """The calibrated models of examples/brisbane as a project of one folder, with these data and two estimations on the survey."""
+    new = ["new", str(folder), "--from", str(CITY / "calibrated")]
+    subprocess.run([sys.executable, "-m", "choicegraph", *new], check=True, stdout=subprocess.DEVNULL)
+    # the roads, and what a tab has no time for
+    for gone in ("packages/aequilibrae", "calibrations", "estimations", "studies"):
+        shutil.rmtree(folder / gone)
+    shutil.copytree(CITY / "survey" / "packages", folder / "survey" / "packages")
+    shutil.copytree(HERE / "brisbane", folder, dirs_exist_ok=True)
+    for name, says in ESTIMATIONS.items():
+        text = (CITY / "project" / "estimations" / name / "estimation.yaml").read_text(encoding="utf-8")
+        into = folder / "estimations" / name
+        into.mkdir(parents=True)
+        text = text.replace("survey: ../../../survey\n", f"description: {says}\nsurvey: ../../survey\n")
+        (into / "estimation.yaml").write_text(text, encoding="utf-8")
+    with tarfile.open(data) as tar:
+        for part in tar.getmembers():
+            top, _, rest = part.name.partition("/")
+            part.name = {"inputs": f"inputs/{rest}", "survey": f"survey/inputs/{rest}"}.get(top, f"inputs/{part.name}")
+            tar.extract(part, folder, filter="data")
+
+
 def pack_code(file: Path) -> None:
     """choicegraph as it is here, with what an installed one says of itself, and the tab's own two modules."""
     package = Path(choicegraph.__file__).parent
@@ -178,21 +238,26 @@ def as_in_a_tab(project: Path) -> None:
             path.write_bytes(as_here(pl.read_parquet(body), said))
         elif path.suffix in (".json", ".jsonl", ".log", ".yaml") and "skims" not in path.parts:
             text = path.read_text(encoding="utf-8")
-            if (now := without_folders(text, project).replace(str(project), SAID_AS)) != text:
+            if (now := without_folders(text, project).replace(str(project), said_as(project))) != text:
                 path.write_text(now, encoding="utf-8")
 
 
-def build(out: Path, project: Path, pyodide: str = PYODIDE) -> None:
-    """The page for a project that has its inputs and its saved run."""
+def build(out: Path, *projects: Path, pyodide: str = PYODIDE) -> None:
+    """The page for projects that have their inputs and their saved run: the first is the one that it opens with."""
     out.mkdir(parents=True, exist_ok=True)
-    with served(project) as app:
+    with served(projects[0]) as app:
         copy_pages(app, out, "choicegraph in this tab", (HERE / "page.css", HERE / "page.js"))
     (out / "worker.js").write_bytes((HERE / "worker.js").read_bytes())
     pack_code(out / "code.zip")
-    as_in_a_tab(project)
-    with tarfile.open(out / "project.tar.gz", "w:gz") as tar:  # it keeps when a file was written, to a part of a second
-        tar.add(project, ".")
-    about = {"pyodide": pyodide, "code": "code.zip", "stored": "project.tar.gz", "project": SAID_AS}
+    examples = []
+    for project in projects:
+        as_in_a_tab(project)
+        stored = f"{project.name}.tar.gz"
+        with tarfile.open(out / stored, "w:gz") as tar:  # it keeps when a file was written, to a part of a second
+            tar.add(project, ".")
+        name, says = EXAMPLES.get(project.name, (project.name, ""))
+        examples.append({"id": project.name, "name": name, "says": says, "stored": stored, "project": said_as(project)})
+    about = {"pyodide": pyodide, "code": "code.zip", "examples": examples}
     (out / "tab.json").write_text(json.dumps(about), encoding="utf-8")
 
 
@@ -201,15 +266,24 @@ if __name__ == "__main__":
     ap.add_argument(
         "out", type=Path, nargs="?", default=OUT, help="the folder to make (default: docs/_generated/in-your-browser)"
     )
-    ap.add_argument("--inputs", type=Path, help="a folder that has some of the project's input files already")
+    ap.add_argument("--inputs", type=Path, help="a folder that has some of the Bay Area's input files already")
+    ap.add_argument("--brisbane", type=Path, metavar="FILE", help="what examples/brisbane/small.py made")
     ap.add_argument(
         "--pyodide", default=PYODIDE, help="the folder of Pyodide's files, on the web or relative to the page"
     )
     args = ap.parse_args()
     with tempfile.TemporaryDirectory(prefix="choicegraph-tab-") as folder:
-        made = Path(folder).resolve() / "myregion"
-        make_project(made, args.inputs)
-        run(made)
-        build(args.out.resolve(), made, args.pyodide)
+        within = Path(folder).resolve()
+        bay_area, brisbane = within / "myregion", within / "brisbane"
+        make_project(bay_area, args.inputs)
+        run(bay_area)
+        if (data := args.brisbane) is None:
+            small_brisbane(data := within / "brisbane-small.tar.gz")
+        make_brisbane(brisbane, data)
+        run(brisbane)
+        (
+            brisbane / "inputs" / "skims.omx"
+        ).unlink()  # the store that the run made has the same numbers, and is the smaller
+        build(args.out.resolve(), bay_area, brisbane, pyodide=args.pyodide)
     size = sum(p.stat().st_size for p in args.out.rglob("*") if p.is_file())
     print(f"the page is in {args.out}: {size / 1e6:.0f} MB")

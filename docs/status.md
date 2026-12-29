@@ -47,8 +47,8 @@ know of. This page lists what works today, what is experimental and what is miss
 - **[The value that meets a goal](find-a-value.md)**: the cost per mile at which there are 5% fewer car trips, found by running the model a few times.
 - **[Why a choice was made](explain.md)**, in plain sentences, and what would have changed it. A few kinds of step
   [can't be explained in full](explain.md#what-explain-cannot-say).
-- **[Calibration](calibration.md)** of several models together to targets, with how sure each target is. Not to counts or vehicle
-  distance yet.
+- **[Calibration](calibration.md)** of several models together to targets, with how sure each target is. [Traffic counts](calibration-counts.md) can be targets (tried on made-up counts only so far),
+  vehicle distance and road times not yet.
 
 **Where it runs.** Linux, macOS and Windows: every change is tested on Linux and Windows before it is merged and on macOS right after. The
 whole Bay Area, 2.9 million households, was run on Windows with 4 cores and 16 GB: 25 minutes and 4.4 GB for the models, 93 minutes and

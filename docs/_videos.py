@@ -281,6 +281,14 @@ VIDEOS = (
         section="#any-number-a-run-gives",
     ),
     Video(
+        "calibrate-to-counts",
+        "Calibrate to traffic counts",
+        "1:20",
+        "calibration-counts",
+        "Move a few constants until the model has as many cars on the roads as were counted, and look at counts that were kept back.",
+        commit="41a3e113249c5bee45f53a2967ff2cff201151d6",
+    ),
+    Video(
         "carry-on-a-calibration",
         "Carry on a calibration that stopped",
         "1:05",
@@ -887,6 +895,16 @@ VIDEOS = (
         "in-your-browser",
         "One page holds the app, a project and Python: change a number, run the 45 steps and compare, with nothing to install.",
         commit="fe367e586fdb5038b45c4389e983153175f28774",
+        group="videos-app",
+    ),
+    Video(
+        "brisbane-tab",
+        "Try Brisbane in your browser",
+        "1:10",
+        "in-your-browser",
+        "Pick Brisbane on the page that runs in your browser: follow a home's day, try a later start for high schools, and estimate on a travel survey.",
+        commit="e1e06004548799ef74d69aaa9560e93864812d67",
+        section="#two-examples",
         group="videos-app",
     ),
     Video(

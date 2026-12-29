@@ -26,6 +26,7 @@ function WhoFor({ r, groups, pick }) {
 
 // drop: takes out a row that no scenario has a cell in; fresh: the scenarios whose value the last edit changed; addFor(row, group): a row
 // for the same thing and other people; every: of a row for a group, that for everybody; note: what goes on with everybody's number;
+// not beside the button that takes out a row, which would move under a click as the next answer takes the note away
 // head: what stands at its left in place of its name, and more: under its words; kind: a class more; cell(c, its): what stands in a column in place of a Cell
 export function Row({ r, columns, first, grid, fresh, changes, put, undo, drop, groups, addFor, every, note, head, more, kind = "", cell }) {
   const [hot, setHot] = useState("");  // the scenario whose band the pointer or the keyboard is on
@@ -36,8 +37,7 @@ export function Row({ r, columns, first, grid, fresh, changes, put, undo, drop, 
     <div class="scn-what" role="rowheader">${head || html`<span class="mono">${soft(r.name)}</span>`}${r.says ? html`<small>${r.says}</small>` : null}${more || null}
       ${r.there ? null : html`<small class="warn">The project has no such ${r.part === "constants" ? "constant" : r.part === "coefficients" ? "coefficient" : r.part === "inputs" ? "table" : "option"}.</small>`}
       ${r.whose ? html`<${WhoFor} r=${r} groups=${groups} pick=${(group) => addFor(r, group)} />` : null}
-      ${note ? html`<small class="scn-note">${sentence(note)}</small>` : null}
-      ${Object.keys(r.cells).length || !drop ? null : html`<button class="link sm" onClick=${drop}>Take out the row</button>`}</div>
+      ${!Object.keys(r.cells).length && drop ? html`<button class="link sm" onClick=${drop}>Take out the row</button>` : note ? html`<small class="scn-note">${sentence(note)}</small>` : null}</div>
     ${r.group ? html`<div class="scn-base" role="cell">${every ? html`<small>as everybody</small>` : html`<span>${r.unit === "times" ? "times " : ""}${r.base}</span><small>for everybody</small>`}</div>` : html`<div class="scn-base" role="cell"><span class=${files ? "mono" : ""} title=${r.base}>${r.unit === "times" ? "times " : ""}${files ? soft(r.base) : r.base}</span>${r.unit && r.unit !== "times" ? html`<small>${r.unit}</small>` : null}${r.holds ? html`<small>${r.holds}</small>` : null}</div>`}
     ${columns.map((c, k) => {
       const its = { r, every, c, k, columns, first: c === first, hot, fresh: fresh.includes(c.name), at: at === c.id, changes, put, undo };

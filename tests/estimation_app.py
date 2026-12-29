@@ -1,11 +1,17 @@
 """The estimations of `choicegraph ui`, asked and told as the page does."""
 
 import json
+import shutil
+import sys
+from pathlib import Path
 
 import pytest
 
 from choicegraph.ui.answers import Answers
 from choicegraph.ui.workspace import Workspace
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "ui_tab"))
+import tab  # found on the path set above
 
 
 class App:
@@ -30,3 +36,26 @@ class App:
         json.loads(text, parse_constant=pytest.fail)  # no NaN, which a browser can't read
         said = json.loads(text)
         return said if status == 200 else said["error"]
+
+
+class Tab(App):
+    """The app inside a browser tab, and the workers that do its runs and fits. Each begins with the project and its survey as the
+    page came with them, but for the saved runs."""
+
+    def __init__(self, root, worker, monkeypatch):
+        self.first, self.worker, self.asked = worker / "first", worker / "now" / root.name, []
+        shutil.copytree(root.parent, self.first, ignore=shutil.ignore_patterns(worker.name, "runs"))
+        self.app = tab.App(str(root), lambda **more: self.asked.append(more))
+        self.root, self.answers = root, self.app.answers
+        for name in ("stdout", "stderr"):
+            monkeypatch.setattr(sys, name, getattr(sys, name))  # which a command changes, as it does the folder
+        monkeypatch.chdir(root)
+
+    def work(self):
+        """Do what the app asked for last, as the page has the worker do it."""
+        order, here = self.asked[-1], str(self.app.runner.root)
+        shutil.rmtree(self.worker.parent, ignore_errors=True)
+        shutil.copytree(self.first, self.worker.parent)
+        argv = [a.replace(here, str(self.worker)) for a in order["argv"]]
+        heard = lambda **said: self.app.runner.heard(order["run"], said)
+        tab.run(str(self.worker), argv, order["files"], order["gone"], heard)

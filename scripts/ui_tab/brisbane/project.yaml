@@ -1,0 +1,14 @@
+# A small Brisbane for the app in a browser tab: the calibrated models of examples/brisbane, on 327 suburbs and 5,000 homes.
+# README.md says what it leaves out, and inputs/README.md whose data these are.
+run: [activitysim]
+method: eet                       # keeps the random draw of each option, so that a choice shows what would have changed it
+skims: skims.omx                  # its store alone is there, inputs/skims/
+inputs:
+  zones: {file: zones}
+  school_times: {file: school_times}
+  households: {file: households}
+  persons: {file: persons, links: {household: household_id}}
+map:
+  zones: inputs/zones.geojson
+  id: zone_id
+  credit: "Zones: Australian Bureau of Statistics, CC BY 4.0"
