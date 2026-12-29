@@ -16,7 +16,7 @@ Read a reference page when you need its rules, not all of them first:
   `steps:` for one step, `coefficients:` for a few values, `extends:` for another project's files.
 - `reference/run-output.md`: what is in a run's folder, what `save:` keeps, a run that failed; `reference/commands.md`: every command with its options.
 - `reference/inputs.md`: `inputs:`, adapters, random draws, runs on a sample, constants, input checks.
-- `reference/scenarios.md`: write a scenario, compare it, warm starts; `reference/future-years.md`: a year with its own people and roads, and its policies; `reference/one-group.md`: a change for some people alone;
+- `reference/scenarios.md`: write a scenario, compare it, warm starts; `reference/future-years.md`: a year with its own people and roads, and its policies; `reference/one-group.md`: a change for some people alone; `reference/other-terms.md`: a model with other terms;
   `reference/new-base.md`: make a scenario the project; `reference/segments.md`: compare runs for a part of the population; `reference/who-gains.md`: what a scenario is worth to people; `reference/how-sure.md`: the range of a change; `reference/studies.md`: many runs with uncertain numbers drawn.
 - `reference/loops.md`: the run order in `project.yaml`, and demand and supply loops.
 - `reference/workers-memory-chunks.md`: `--memory`, `--workers`, `--cores`, `--blocks`, `chunk_mb`: which one when.
@@ -142,7 +142,7 @@ coefficients:
 ```
 
 It may also hold `inputs:`, `skims:` and `options:`, and start from another scenario with `extends: 2050`: write a future year once, with its own `inputs:` and
-`skims:`, and each policy of that year as a scenario that starts from it (`reference/future-years.md`). A policy for some people alone, such as free fares from age 65, goes under `groups:`: the name of a segment of `segments.yaml`, and its own `skims: {times: }` and `constants:` (`reference/one-group.md`). It cannot change the seed, method, steps, specs or household
+`skims:`, and each policy of that year as a scenario that starts from it (`reference/future-years.md`). A policy for some people alone, such as free fares from age 65, goes under `groups:`: the name of a segment of `segments.yaml`, and its own `skims: {times: }` and `constants:` (`reference/one-group.md`). To try other terms in a model, copy its spec and CSV into `scenarios/NAME/PACKAGE/models/`, change the copy, and name the folder with `specs: NAME` (`reference/other-terms.md`); compare a policy only with a run on the same model, so start the policy from that scenario. A scenario cannot change the seed, method, steps or household
 sample: that is another project, which `extends:` the base. `--scenario` also takes the path of a scenario file kept elsewhere, which ends in `.yaml`. When the user works from 2050 from now on, `choicegraph promote 2050 --keep-as today` makes it the project: every scenario keeps its numbers and the saved runs stay good. To give it away, or to change its model alone, `choicegraph new ../bay_2050 --from . --scenario 2050 --with-inputs` saves it as a project of its own (`reference/new-base.md`).
 
 1. `choicegraph lint . --scenario NAME`.

@@ -44,6 +44,7 @@ from ..core.packages.decl import HOUSEHOLDS, PERSONS
 from ..core.saved import runs
 from ..core.settings import coefficient_rows, extends, groups, parts as apart, scenarios, segments
 from ..core.settings.coefficient_rows import FILE
+from ..core.settings.scenario_specs import KEY as SPECS
 from ..core.world.catalog import inputs_folder, stands_for
 from ..errors import ChoicegraphError, SpecError
 from ..yaml_lines import key_lines
@@ -112,6 +113,21 @@ class Column:
             if isinstance(file, str):
                 out[str(model)] = file
         return out
+
+    @property
+    def specs(self) -> str:
+        """The folder of its own specs, beside it; "" without one."""
+        return str(self.raw.get(SPECS) or "").strip("/ ")
+
+    def specs_files(self) -> dict[str, Path]:
+        """The files there, by their paths in that folder."""
+        home = self.path.parent / self.specs
+        found = sorted(home.rglob("*")) if self.specs else []
+        return {p.relative_to(home).as_posix(): p for p in found if p.is_file() and p.suffix in (".yaml", ".csv")}
+
+    def beside(self) -> list[str]:
+        """The CSVs that it names and its own specs, by their paths from its folder."""
+        return [*dict.fromkeys(self.csvs().values()), *(f"{self.specs}/{rel}" for rel in self.specs_files())]
 
     def cells(self) -> dict[str, Cell]:
         """What it says, by row."""
@@ -646,7 +662,8 @@ def _head(ws: "Workspace", loaded: "_Loaded", column: Column, columns: list[Colu
         "kind": "scenario",
         "name": column.name,
         "file": column.rel,
-        "files": [column.rel, *(f"{FOLDER}/{f}" for f in _own_csvs(columns, column))],
+        "files": [column.rel, *(f"{FOLDER}/{f}" for f in _own_files(columns, column))],
+        "specs": list(column.specs_files()),
         "owned": (ws.root / column.rel).is_file(),
         "says": str(said) if isinstance(said, (str, int)) else "",
         "extends": column.extends,
@@ -827,14 +844,14 @@ def _done(ws: "Workspace", changes: list[Change], **more: object) -> dict:
 
 
 def _copied(ws: "Workspace", column: Column) -> list[Change]:
-    """What copies a scenario of a project that this one extends into this project, with its CSVs."""
+    """What copies a scenario of a project that this one extends into this project, with its CSVs and specs."""
     if (ws.root / column.rel).exists():
         return []
-    files = [column.path, *(column.path.parent / f for f in dict.fromkeys(column.csvs().values()))]
+    files = {name: column.path.parent / name for name in (column.path.name, *column.beside())}
     return [
-        Change(ws.root / FOLDER / f.name, None, read(f))
-        for f in files
-        if f.is_file() and not (ws.root / FOLDER / f.name).exists()
+        Change(ws.root / FOLDER / name, None, read(f))
+        for name, f in files.items()
+        if f.is_file() and not (ws.root / FOLDER / name).exists()
     ]
 
 
@@ -1011,7 +1028,7 @@ def start_scenario(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
 
 
 def _as(ws: "Workspace", column: Column, name: str) -> list[Change]:
-    """A scenario's files under another name: the CSVs that are called as it is, called as the new one."""
+    """A scenario's files under another name: the CSVs and the folder that are called as it is, called as the new one."""
     text = column.text
     out: list[Change] = []
     for model, file in column.csvs().items():
@@ -1020,11 +1037,15 @@ def _as(ws: "Workspace", column: Column, name: str) -> list[Change]:
         text = with_key(text, (COEFFICIENTS, model, FILE) if isinstance(given, dict) else (COEFFICIENTS, model), called)
         if its.is_file() and all(c.path.name != called for c in out):
             out.append(Change(settings.file_in(ws, f"{FOLDER}/{called}"), None, read(its)))
+    if specs := column.specs_files():
+        called = _called(column, name, column.specs)
+        text = with_key(text, (SPECS,), called)
+        out += [Change(settings.file_in(ws, f"{FOLDER}/{called}/{rel}"), None, read(f)) for rel, f in specs.items()]
     return [Change(settings.file_in(ws, f"{FOLDER}/{name}.yaml"), None, "".join(_without_mark(text))), *out]
 
 
 def _called(column: Column, name: str, file: str) -> str:
-    """What a CSV of a scenario is called for another one of this name."""
+    """What a CSV of a scenario, or its folder of specs, is called for another one of this name."""
     bare = Path(file).name
     return f"{name}{bare.removeprefix(column.name)}" if bare.startswith(column.name) else f"{name}_{bare}"
 
@@ -1156,7 +1177,7 @@ def _names_it(text: str, old: str, new: str) -> str:
 
 
 def delete_scenario(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
-    """Take a scenario of the project's own away, with the CSVs that no other one names, or a study: {column}. others, for the
+    """Take a scenario of the project's own away, with the CSVs and specs that no other one names, or a study: {column}. others, for the
     scenarios that start from it: keep, and what it changes is written into each, so that their numbers stay; or too, and all of
     them go."""
     with ws._at_once():
@@ -1185,16 +1206,16 @@ def delete_scenario(ws: "Workspace", _step: str, _file: str, args: dict) -> dict
 
 
 def _files(ws: "Workspace", *its: Column) -> list[Path]:
-    """The files of these scenarios, and the CSVs that no other one names."""
-    csvs = [ws.root / FOLDER / f for f in _own_csvs(_columns(ws), *its)]
-    return [*(ws.root / c.rel for c in its), *(p for p in csvs if p.is_file())]
+    """The files of these scenarios, with the CSVs and specs that no other one names."""
+    more = [ws.root / FOLDER / f for f in _own_files(_columns(ws), *its)]
+    return [*(ws.root / c.rel for c in its), *(p for p in more if p.is_file())]
 
 
-def _own_csvs(columns: list[Column], *its: Column) -> list[str]:
-    """The CSVs that these scenarios name and no other one."""
+def _own_files(columns: list[Column], *its: Column) -> list[str]:
+    """The CSVs and specs that these scenarios name and no other one."""
     names = {c.name for c in its}
-    others = {f for c in columns if c.name not in names for f in c.csvs().values()}
-    return [f for f in dict.fromkeys(f for c in its for f in c.csvs().values()) if f not in others]
+    others = {f for c in columns if c.name not in names for f in c.beside()}
+    return [f for f in dict.fromkeys(f for c in its for f in c.beside()) if f not in others]
 
 
 def _mine(ws: "Workspace", column: Column, what: str) -> None:

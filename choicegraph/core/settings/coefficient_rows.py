@@ -178,25 +178,40 @@ def _each(
     tables: dict[Path, pl.DataFrame],
     said: Mapping[Path, str] = {},
     only_rows: bool = False,
+    left: Rows | None = None,
 ) -> Iterator[_Part]:
     """The changes of the package's coefficients files in the order they apply. tables: the files changed so far, by
     their paths in the package; a change is made in them once what asks for it has seen it. said: the texts of CSVs of
     changed rows that are not as they are on the disk. only_rows: nothing reads the tables after this, so a change is
-    made only when a value comes after it, which goes over the numbers there are."""
+    made only when a value comes after it, which goes over the numbers there are. left: gets the changes that are not made, or
+    not all of them, as a scenario brings the coefficients file whole (`PackageDecl.whole`)."""
     from ...engine import load_coefficients
 
     each = [(n, s) for n in rows for s in pkg.models if s.label == n.model]
     last = max((i for i, (n, _) in enumerate(each) if n.value is not None), default=0) if only_rows else len(each)
     for i, (named, step) in enumerate(each):
         model = step.load()
+        gone = {path for path, by in pkg.whole.items() if named.by not in by}
         if named.value is None:
             was, changes = [], read(named.file, named.where, said.get(named.file))
         else:
-            there = cells(pkg, named.model, tables)
-            was = _over(named, there, _more_exactly(named, rows, there, said))
+            have = cells(pkg, named.model, tables)
+            mine = [c for c in have if c.file not in gone]
+            try:
+                was = _over(named, mine, _more_exactly(named, rows, mine, said))
+            except SpecError:
+                if len(mine) == len(have):
+                    raise
+                was = []  # it was one of the file that a scenario's stands for
+                if left is not None:
+                    left.append(named)
             changes = _as_rows(was, named.value[1])
         for prefix, some in _by_prefix(changes).items():
-            for spec, path, part in _parts(model, prefix, some, pkg, named.where):
+            for spec, path, part in _parts(model, prefix, some, pkg, named.where, gone):
+                if path in gone:
+                    if left is not None:
+                        left.append(named)
+                    continue
                 yield _Part(named, prefix, spec, path, part, was)
                 if i < last:
                     base = tables.get(path)
@@ -300,7 +315,10 @@ def _more_exactly(named: Named, rows: Rows, cells: list[Cell], said: Mapping[Pat
         return out
     for other in beside:
         if other.value is not None:
-            theirs = set(_stands_for(other, cells))
+            try:
+                theirs = set(_stands_for(other, cells))
+            except SpecError:  # said when it is that one's turn
+                continue
             out |= theirs if theirs < mine else set()
         else:
             table = read(other.file, other.where, said.get(other.file))
@@ -574,6 +592,21 @@ def notes(rows: Rows, pkg: PackageDecl) -> list[str]:
     return out
 
 
+def left_out(rows: Rows, pkg: PackageDecl) -> list[str]:
+    """A note for the changes of each model that a scenario leaves out, as it brings the coefficients file whole."""
+    left: Rows = []
+    for _ in _each(rows, pkg, {}, left=left) if pkg.whole else ():
+        pass
+    out: dict[tuple[str, str], Rows] = {}
+    for named in dict.fromkeys(left):
+        out.setdefault((named.by, named.model), []).append(named)
+    return [
+        f"{mine[0].at}: {KEY}.{model}: does not go over the coefficients that the scenario brings for {model} (specs:), which "
+        "are read as they are"
+        for (_, model), mine in out.items()
+    ]
+
+
 def _in(folder: Path, file: Path) -> str:
     """A file as project.yaml names it."""
     return file.relative_to(folder).as_posix() if file.is_relative_to(folder) else file.name
@@ -605,9 +638,10 @@ def _by_prefix(changes: pl.DataFrame) -> dict[str, pl.DataFrame]:
     return {k: pl.DataFrame(v, schema=changes.schema) for k, v in out.items()}
 
 
-def _parts(model, prefix: str, changes: pl.DataFrame, pkg: PackageDecl, where: str):
+def _parts(model, prefix: str, changes: pl.DataFrame, pkg: PackageDecl, where: str, gone: Collection[Path] = ()):
     """(spec, its coefficients file in the package, its rows) for the rows given under one prefix. An extension's own
-    kind of model may read several files: a row goes to the one that has its name."""
+    kind of model may read several files: a row goes to the one that has its name. gone: the files that a scenario brings and
+    these rows are not for; one whose name is in none goes with them."""
     from ...engine import load_coefficients
 
     if prefix:
@@ -622,7 +656,7 @@ def _parts(model, prefix: str, changes: pl.DataFrame, pkg: PackageDecl, where: s
     specs = _files(model, pkg)
     names = {path: set(load_coefficients(_found(pkg, path))["name"]) for path in specs}
     for name in changes["name"].unique(maintain_order=True):
-        path = next((p for p in specs if name in names[p]), None)
+        path = next((p for p in specs if name in names[p]), next((p for p in specs if p in gone), None))
         if path is None:
             raise SpecError(f"{where}: no coefficient {name!r}{near(name, set().union(*names.values()))}")
         yield specs[path], path, changes.filter(pl.col("name") == name)

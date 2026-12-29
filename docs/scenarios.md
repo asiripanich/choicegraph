@@ -46,6 +46,7 @@ A scenario file holds any of these keys, and only what it changes:
 | `extends:` | what this scenario starts from: another one, and not the project | its name, as [`extends: 2050`](future-years.md). The file then holds only what differs from that one |
 | `constants:` | a constant of `constants.yaml` (`c.costPerMile`) | the new value; a table may give only the keys it changes, as `fare_factor: {bus: 0.0}` |
 | `coefficients:` | coefficients of a model | a few values, as `workplace_location: {mode_logsum: 0.4}`, or `model: file.csv`: a CSV beside the scenario file with only the changed rows |
+| `specs:` | terms, nests and attributes of a model | a folder beside the scenario file with [the scenario's own copy of the spec](other-terms.md) |
 | `inputs:` | an input file | `table: file`, or [the keys of the entry that change](models/inputs.md#over-another-project), as `persons: {args: {above: 21}}` |
 | `skims:` | the skims | a `skims:` block, which replaces the base's whole; or `times:` alone, which [scales some of the base's](#scale-skims) |
 | `options:` | an option the project has (any other name is an error; what a run keeps, as `save.state`, goes on [the command](cli.md#the-projects-own-options)) | the new value |
@@ -103,9 +104,14 @@ skims:
 - Nothing is written to disk, and most skims cost no memory. One that the store keeps as float32 and not as
   [codes](skims.md#design-rules) is copied by each process that reads it: 9 MB a matrix for the MTC region.
 
+<details>
+<summary><code>times:</code> beside stores, and in both files</summary>
+
 `times:` beside `store:` scales the store named there. Beside a list of stores it is the last entry, for the skims of them all:
 `skims: [skims.omx, new_line.omx, {times: {"*_FAR": 1.2}}]`. `project.yaml` may hold `times:` too, beside its `store:`. A skim that both
 scale takes the scenario's number, and a scenario that names its own skims leaves the project's `times:` out. `run.json` and the choice log record the numbers.
+
+</details>
 
 ## Run it
 
@@ -122,7 +128,7 @@ In [the browser app](ui-run.md#start-a-run), tick the project as it is and your 
 it came from. `status` says which steps an edit to the scenario made stale.
 
 The run is saved to `runs/dearer_driving/`, unless `--name` gives another name. [Its `config/`](run-output.md#the-folder) keeps a copy of the
-scenario file and its CSVs, so you can edit the scenario and still read the old run.
+scenario file, its CSVs and its specs, so you can edit the scenario and still read the old run.
 
 In Python, `choicegraph.run(folder, scenario="dearer_driving")` runs it the same way, and
 `choicegraph.open(folder, scenario="dearer_driving")` opens the project with the scenario applied, whose `save()` writes to the same folder.
@@ -238,7 +244,7 @@ doing.
 So a scenario can't change these keys (`choicegraph lint` names the one it finds):
 
 - `seed:` and `method:`, which set the draws.
-- `run:`, steps and specs, which set what is drawn.
+- `run:` and steps, which set what is drawn.
 - `sample:`, the households a run uses.
 
 ## Memory and time
@@ -310,4 +316,5 @@ when it cannot, because the base was run again since or is gone.
 | --- | --- |
 | a scenario | the same model with other numbers or other data: a cost, a fare, a coefficient, a skim set, a [future year](future-years.md) |
 | [the scenario made the project](new-base.md) | the new base for all others: a later year, or a better calibration |
-| a project that `extends:` the base | another model: other steps, specs or packages |
+| [a scenario with `specs:`](other-terms.md) | the same steps with other terms in a model or two |
+| a project that `extends:` the base | another model: other steps or packages |

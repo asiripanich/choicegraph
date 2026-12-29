@@ -573,6 +573,14 @@ VIDEOS = (
         commit="480e89cbbfcb46ea77e2213131b9abead5b36f6e",
     ),
     Video(
+        "other-terms",
+        "A scenario with terms of its own",
+        "1:02",
+        "other-terms",
+        "Put a changed copy of a model beside a scenario, run it without touching the project, and compare a policy on one model: faster transit in the Brisbane example.",
+        commit="8976c068f08cbcaa1c38a56a658fbfd82aea5642",
+    ),
+    Video(
         "pick-a-group",
         "Choose who a change is for",
         "0:53",

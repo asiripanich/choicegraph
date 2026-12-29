@@ -8,6 +8,8 @@
     coefficients:
       tour_mode_choice: {coef_ivt: -0.02}   # a few values, or a CSV of the changed rows (name, index, value) beside
                                             # this file, tour_mode_choice: dearer_driving.csv
+    specs: cars_in_a_nest                   # a folder beside this file with its own copy of some models' specs and their
+                                            # coefficients, as packages/ has them (core.settings.scenario_specs)
     inputs:
       land_use: land_use_2030.csv           # another file; its rename:, links: and python: stay the project's
     skims: skims_2030.omx                   # the skims:, replaced whole; or a list, each file laid over the ones before it:
@@ -26,7 +28,7 @@ to `runs/dearer_driving/`. A scenario holds only what changes; everything else i
 scenario is then called dearer_07, its coefficient CSVs are beside the file, and the files that `inputs:` and `skims:`
 name are found as the project's are.
 
-A scenario never changes how the run is made: its seed, method, run order, packages, steps, specs or the
+A scenario never changes how the run is made: its seed, method, run order, packages, steps or the
 household sample. The seed and the sample stay the base's, so the scenario's households draw the same random
 numbers as the base run's and the two runs differ only by what the scenario changes. A change of structure is
 a project of its own with `extends:` (core.settings.extends).
@@ -56,7 +58,7 @@ from ..._yaml import load_yaml, read_yaml, to_yaml
 from ...errors import SpecError
 from ...yaml_lines import key_lines
 from ..world.catalog import Scaling, take_scaling
-from . import coefficient_rows, extends, groups, parts
+from . import coefficient_rows, extends, groups, parts, scenario_specs
 from .groups import Group
 from .options import refuse_settings
 
@@ -67,7 +69,7 @@ if TYPE_CHECKING:
 FOLDER = "scenarios"
 SUFFIX = ".yaml"
 EXTENDS = "extends"  # the key that names the scenario one starts from
-KEYS = ("description", EXTENDS, "constants", "coefficients", "inputs", "skims", "options", "groups", "parts")
+KEYS = ("description", EXTENDS, "constants", "coefficients", "specs", "inputs", "skims", "options", "groups", "parts")
 _NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*$")
 _STRUCTURE = "a change of structure is a project of its own that extends: this one"
 # keys of project.yaml a scenario may not hold, and why
@@ -77,7 +79,6 @@ FIXED = {
     "method": "a scenario draws its choices the way its base does, so that the two runs can be compared",
     "run": f"a scenario runs its base's steps; {_STRUCTURE}",
     "steps": f"a scenario runs its base's steps; {_STRUCTURE}",
-    "specs": f"a scenario reads its base's specs and changes coefficients: or constants:; {_STRUCTURE}",
     "sample": "a scenario runs its base's households; the household sample is the base's sample:",
     "name": "a scenario's name is its file's name",
 }
@@ -93,6 +94,7 @@ class Scenario:
     description: str | None = None
     constants: dict = field(default_factory=dict)
     rows: coefficient_rows.Rows = field(default_factory=list)  # what coefficients: changes, in the order they apply
+    specs: scenario_specs.Specs | None = None  # its own folder of specs; `layers` have those of the ones below
     # table -> what changes in its entry (core.world.inputs.changed); ProjectDecl.load has those of several files as one
     inputs: dict = field(default_factory=dict)
     skims: object = None  # the skims: block but its times:, replacing the base's whole (None: the base's)
@@ -114,13 +116,20 @@ class Scenario:
         return str(self.file) if is_path(self.given) else self.name
 
     @property
+    def changes_models(self) -> bool:
+        """Whether it changes a coefficient or a spec, or one that it starts from does."""
+        return bool(self.rows) or any(layer.specs is not None for layer in self.layers)
+
+    @property
     def below(self) -> list[str]:
         """The names of the scenarios that it starts from, the nearest first."""
         return [layer.name for layer in reversed(self.layers[:-1])]
 
     def files(self) -> Iterator[tuple[Path, str]]:
-        """Its own file and the CSVs of coefficients that this names, each with its name from the file's folder."""
+        """Its own file, the CSVs of coefficients that this names and its specs, each with its name from the file's folder."""
         yield self.file, self.file.name
+        if self.specs is not None:
+            yield from ((file, f"{self.specs.name}/{rel}") for rel, file in self.specs.files.items())
         for csv in dict.fromkeys(named.file for named in self.rows if named.value is None and named.by == self.label):
             yield csv, csv.relative_to(self.file.parent.resolve()).as_posix()  # read keeps them there
 
@@ -254,6 +263,9 @@ def _read(path: Path, given: str) -> Scenario:
 
     rows = coefficient_rows.parse(raw.get(coefficient_rows.KEY) or {}, path.absolute(), where, csv)
     lines = key_lines(path.read_text(encoding="utf-8"))
+    own_specs = None
+    if scenario_specs.KEY in raw:
+        own_specs = scenario_specs.read(raw[scenario_specs.KEY], path, where, lines[(scenario_specs.KEY,)])
     skims, scaling = take_scaling(raw.get("skims"), f"{where}:{lines.get(('skims', 'times'), 1)}")
     return Scenario(
         name,
@@ -262,6 +274,7 @@ def _read(path: Path, given: str) -> Scenario:
         None if description is None else str(description),
         dict(raw.get("constants") or {}),
         rows,
+        own_specs,
         dict(raw.get("inputs") or {}),
         skims,
         scaling,

@@ -226,7 +226,7 @@ def _leave_behind(files: Files, path: tuple[str, ...], along: bool) -> list[str]
         and c.name not in path
         and not (along and name in (b.name for b in sheet._starts_from(c, columns)))
     ]
-    for rel in (*(c.rel for c in gone), *(f"{FOLDER}/{csv}" for csv in sheet._own_csvs(columns, *gone))):
+    for rel in (*(c.rel for c in gone), *(f"{FOLDER}/{csv}" for csv in sheet._own_files(columns, *gone))):
         files.put(rel, None)
     return [c.name for c in gone]
 
