@@ -397,8 +397,9 @@ def test_formulas_are_edited_added_and_taken_out_with_the_names_that_fit(app, pa
     page.get_by_label("Holds for").select_option(label="Train (train)")
     page.get_by_role("combobox", name="Formula").click()
     page.keyboard.type("distance + 1")
+    # late frames, each with its own number: the app gives one up by it, and a timer's could be that of a frame a click waits for
     page.evaluate(
-        "() => { const ask = requestAnimationFrame; window.requestAnimationFrame = (f) => setTimeout(ask, 300, f); }"
+        "() => { const ask = requestAnimationFrame; window.requestAnimationFrame = (f) => ask((at) => setTimeout(f, 300, at)); }"
     )
     page.get_by_role("button", name="Add anyway").click()
     sees(page, "nothing was written", "main .notice")  # and what was typed is still there to be mended, at once
