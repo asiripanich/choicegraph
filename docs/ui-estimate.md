@@ -16,6 +16,8 @@ found, and makes the new numbers your model's own. No file to write, but for the
 | a survey: who chose what, one row for each choice | an estimation, on this page |
 | totals: how many should drive, or work in each county | [a calibration](ui-run.md#a-calibration) |
 
+**No survey at hand?** [Brisbane in your browser](in-your-browser.md#two-examples) has one, and two estimations to press **Start the fit** on.
+
 You need [a project of the survey](estimation.md#1-make-a-project-of-the-survey) beside yours: a folder with the survey's tables and a short `project.yaml` that
 `extends:` your project. The app finds it.
 
@@ -55,6 +57,11 @@ That list is in the `.parameters.yaml` beside the model, so it counts in every e
 this one**: the page then starts from a copy of the list, and nothing that was held is lost.
 
 The box at the top says whether it is ready to start, and what is wrong if not. Each edit is written at once, and comments in the file stay.
+
+## Try other terms
+
+**Specifications**, beside **Set-up**, has copies of the model with other terms or nests. Each is fitted to the same survey, to see which one explains best what people
+chose, and one of them can become your project's model: [Compare specifications](compare-specifications.md).
 
 ## Read what it found
 

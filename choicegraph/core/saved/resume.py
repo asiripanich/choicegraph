@@ -68,6 +68,7 @@ from ..packages import runplan
 from ..packages.decl import StepDecl
 from ..packages.depends import ALL, Touched, node_id, stored
 from ..reporting.words import and_
+from ..settings import scenario_specs
 from ..settings.options import KERNELS_OPTION, MARGIN_OPTION, REASONS_OPTION, STATE_OPTION
 from ..steps.steps import ModelStep, models_run
 from ..tables import expr as cexpr
@@ -434,16 +435,19 @@ def _settings(project: Project) -> dict[str, str | None]:
 
 
 def changed_by_scenario(decl: ProjectDecl, packages: Mapping[str, PackageDecl]) -> list[str]:
-    """The coefficients files whose rows the scenario changes, one of another model too when it changes its logsum: state.changed
-    of a run of it."""
-    if decl.scenario is None or not decl.scenario.rows:
+    """The coefficients files whose rows the scenario changes, one of another model too when it changes its logsum, and the specs
+    and CSVs that it has of its own: state.changed of a run of it."""
+    if decl.scenario is None or not decl.scenario.changes_models:
         return []
+    its = [Path(rel) for rel in scenario_specs.files_of(decl.scenario)]
     out = []
     for name, pkg in packages.items():
         own = replace(decl, scenario=None).load_package(name)
-        for rel, file in pkg.changed.items():
-            before = own.changed.get(rel) or own.find(rel)
-            if before is None or digest_of(before, numbers=True) != digest_of(file, numbers=True):
+        mine = [f.relative_to(name) for f in its if f.parts[0] == name]
+        for rel in dict.fromkeys([*pkg.changed, *mine]):
+            before, now = (p.changed.get(rel) or p.find(rel) for p in (own, pkg))
+            numbers = rel.suffix == ".csv"
+            if before is None or now is None or digest_of(before, numbers) != digest_of(now, numbers):
                 out.append(f"{name}/{rel.as_posix()}")
     return out
 

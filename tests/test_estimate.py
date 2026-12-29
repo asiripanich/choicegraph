@@ -19,22 +19,9 @@ from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.engine import _normalise_coefs
 from choicegraph.errors import SpecError
 from projects import rewrite
-from surveydata import ask, make_city, make_survey
+from surveydata import BODY, CSV, HEAD, SPEC, ask, make_city, make_survey
 
-SPEC = "packages/travel/models/tour_mode.yaml"
 HOUSEHOLDS = 1200
-CSV = "packages/travel/models/tour_mode.csv"
-HEAD = "survey: ../../../survey\nmodels:\n  tour_mode: {observed: tours.said}\n"
-BODY = (
-    HEAD
-    + """parameters:
-  - {rows: {tour_mode: asc}, group: each, name: asc}
-  - {rows: {tour_mode: b_cost}, keep_sign: true}
-  - {rows: {tour_mode: ["wtp_ivt", "wtp_wait"]}, name: wtp_time}
-  - {rows: {tour_mode: [wtp_xfer, b_pass, lambda_walk, mu]}, group: each}
-fixed: {tour_mode: "asc[*/ferry]"}
-"""
-)
 
 
 @pytest.fixture(scope="module")

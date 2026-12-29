@@ -67,6 +67,10 @@ def _candidates(spec_path: Path, name: str, folders: tuple[Path, ...]) -> Iterat
     inside = next((beside.relative_to(r) for r in roots if beside.is_relative_to(r)), None)
     if inside is not None:
         yield from (r / inside for r in roots)
+    elif not beside.exists() and (at := next((r for r in roots if spec_path.resolve().is_relative_to(r)), None)):
+        # a file outside the package: a copy of the spec in another place names it as the one it stands for does
+        its = spec_path.resolve().relative_to(at).parent
+        yield from ((r / its / name).resolve() for r in roots if r != at)
     yield beside
 
 

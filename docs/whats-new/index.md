@@ -6,12 +6,13 @@ play it.
 ![The last three releases in order. 0.4, 28 December 2026, easier to
 try, safer to trust: a model in a browser tab, a map from your zone file, a whole region on Windows, silent faults repaired, blocks
 for each step. 0.5, 29 December 2026, the whole job in the browser: change any part of a model, a range on every forecast, who gains
-from a policy, future years beside today, answers in an AI chat. 0.6, 29 December 2026, policies for some people: a change for one group
-alone, typed in the browser app, who gains, group by group, a parent drives the child to school, schools that start later](../_static/whats-new.svg)
+from a policy, future years beside today, answers in an AI chat. 0.6, 29 December 2026, finer scenarios, more
+maps: a change for one group alone, several ways to write a model compared, calibration to traffic counts, a parent drives the child to school,
+maps in the app and in a chat](../_static/whats-new.svg)
 
 | Release | In one line |
 | --- | --- |
-| [**0.6**](0.6.md), 29 December 2026 | A policy can be for some people alone. In the Brisbane example a parent really drives the child to school, and a policy for schools changes the parents' day and the traffic. |
+| [**0.6**](0.6.md), 29 December 2026 | A change can be for one group of people, one number of a coefficient or one model alone. Compare several ways to write a model, and calibrate to counted traffic. In the Brisbane example a parent really drives the child to school. |
 | [**0.5**](0.5.md), 29 December 2026 | Change the whole model in the browser app, see who gains from a scenario, and get a range on every forecast. Ask it from an AI chat. |
 | [**0.4**](0.4.md), 28 December 2026 | A map from the zone file that you have, with the streets under it, a model that runs inside a browser tab, blocks for each step, and repairs. |
 | [**0.3**](0.3.md), 27 December 2026 | A model of Brisbane from open data, a household's day on a map, and calibrations that say how far to trust them. |

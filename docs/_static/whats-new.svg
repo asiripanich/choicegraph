@@ -23,10 +23,10 @@
   <rect class="cg-cmd" x="590" y="10" width="264" height="230" rx="10"/>
   <text class="cg-title" x="610" y="44" style="fill: var(--cg-focus, #6d28e8)">0.6</text>
   <text class="cg-sub" x="834" y="44" text-anchor="end">29 December 2026</text>
-  <text class="cg-name" x="610" y="76">Policies for some people</text>
+  <text class="cg-name" x="610" y="76">Finer scenarios, more maps</text>
   <text class="cg-label" x="610" y="112">A change for one group alone</text>
-  <text class="cg-label" x="610" y="138">Typed in the browser app</text>
-  <text class="cg-label" x="610" y="164">Who gains, group by group</text>
+  <text class="cg-label" x="610" y="138">Compare ways to write a model</text>
+  <text class="cg-label" x="610" y="164">Calibrate to traffic counts</text>
   <text class="cg-label" x="610" y="190">A parent drives to school</text>
-  <text class="cg-label" x="610" y="216">Schools that start later</text>
+  <text class="cg-label" x="610" y="216">Maps in the app and in a chat</text>
 </svg>

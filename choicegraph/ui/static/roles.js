@@ -15,7 +15,7 @@ function mark(page) {
     put(row, "role", "row");
     put(table, "role", "table");
     const title = row.querySelector(".bt") || (row.classList.contains("sgh") ? row.lastElementChild : null);
-    if (top && title) put(table, "aria-label", title.textContent.trim());
+    if (top && title) put(table, "aria-label", (title.querySelector(".bname") || title).textContent.trim());
     for (const cell of row.children) {
       const is = (names) => names.some((n) => cell.classList.contains(n));
       put(cell, "role", top && (is(HEADS) || cell.textContent.trim()) ? "columnheader" : !top && is(NAMES) ? "rowheader" : "cell");

@@ -125,11 +125,12 @@ function OnGround({ view, ground, main, go }) {
 function Note({ view, main, per }) {
   const { total, homes, value_of_time: vot } = view, unit = people(view), [asked, there] = homes, all = total[main].value;
   // what they have of the trips that are made in both: the rest is from the trips that they changed
+  const way = (m) => /[1-9]/.test(amount(view, m, total[m].value)) ? Math.sign(total[m].value) : 0, does = (m) => way(m) < 0 ? "lose" : "gain";
   const kept = all < 0 ? total.as_now.value : total.as_before.value, same = kept !== null && all && kept / all > 0 && kept / all < 1;
   return html`<div class="cgain-note">
     <p>${first(ofPeople(total.lose))} of the ${whole(total.rows)} ${unit} lose, and ${ofPeople(total.gain)} gain.
       ${same ? ` Of the ${amount(view, main, Math.abs(all))}${per}, ${amount(view, main, Math.abs(kept))} is what ${all < 0 ? "the trips they still make got worse by" : "the trips they made anyway got better by"}. The rest is from trips that they changed.` : ""}</p>
-    ${view.in_money ? html`<p class="mut">A dollar is worth less to those who have more of them. A minute counts the same for everybody.${vot ? ` Here an hour is ${view.currency}${vot.value} for everyone: ${vot.source}.` : ""}</p>` : null}
+    ${view.in_money ? html`<p class="mut">A dollar is worth less to those who have more of them. A minute counts the same for everybody.${way("money") * way("minutes") < 0 ? ` So all of them together ${does("money")} money here, but ${does("minutes")} time.` : ""}${vot ? ` Here an hour is ${view.currency}${vot.value} for everyone: ${vot.source}.` : ""}</p>` : null}
     ${asked < there ? html`<p class="mut">Worked out for ${whole(asked)} of the ${whole(there)} households, evenly spread.</p>` : null}
     ${view.notes.map((n) => html`<p class="mut" key=${n}>${sentence(n)}</p>`)}
     <p class="mut">Not in here: what the scenario costs to build and run, what tolls, fares and fuel tax bring in, crashes and emissions. <a class="link" href=${GUIDE} target="_blank" rel="noreferrer">How it is worked out</a></p>

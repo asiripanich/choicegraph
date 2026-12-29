@@ -248,6 +248,10 @@ It refuses, and writes nothing, when:
 
 </details>
 
+### 7. Try another way to write the model
+
+[Compare specifications](compare-specifications.md): copies of the model with other terms or nests, fitted to the same survey, and the best one written to your project.
+
 ## Several models, in order
 
 A destination model reads the logsum of tour mode choice: how easy each zone is to reach by all the modes together. So
@@ -360,7 +364,10 @@ entities:
 
 ## The files
 
-`runs/modes/estimation/` holds the result, with a folder for each model:
+`runs/modes/estimation/` holds the result, with a folder for each model, and `runs/modes/specifications/NAME/` that of a specification.
+
+<details>
+<summary>What each file holds</summary>
 
 | File | A row per | Holds |
 | --- | --- | --- |
@@ -370,7 +377,9 @@ entities:
 | `shares.csv` | alternative of a model | how many chose it, and its share as observed, by the present values and by the fitted ones |
 | `covariance.csv` | number with a standard error | how it goes with the others of its fit, for a [study](studies.md#coefficients-that-you-estimated) |
 | `fit.json` | | log-likelihoods, steps, whether each fit settled, and what the models were, for `--accept` |
-| `<model>/` | | the bundle it was fitted to |
+| `<model>/` | | the bundle it was fitted to, and `likelihood.parquet`: how likely each choice is by the fit |
+
+</details>
 
 <details>
 <summary>The files of a bundle, and how to use one in a fit of your own</summary>

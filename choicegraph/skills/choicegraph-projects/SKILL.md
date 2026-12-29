@@ -16,14 +16,14 @@ Read a reference page when you need its rules, not all of them first:
   `steps:` for one step, `coefficients:` for a few values, `extends:` for another project's files.
 - `reference/run-output.md`: what is in a run's folder, what `save:` keeps, a run that failed; `reference/commands.md`: every command with its options.
 - `reference/inputs.md`: `inputs:`, adapters, random draws, runs on a sample, constants, input checks.
-- `reference/scenarios.md`: write a scenario, compare it, warm starts; `reference/future-years.md`: a year with its own people and roads, and its policies; `reference/one-group.md`: a change for some people alone;
+- `reference/scenarios.md`: write a scenario, compare it, warm starts; `reference/future-years.md`: a year with its own people and roads, and its policies; `reference/one-group.md`: a change for some people alone; `reference/other-terms.md`: a model with other terms;
   `reference/new-base.md`: make a scenario the project; `reference/segments.md`: compare runs for a part of the population; `reference/who-gains.md`: what a scenario is worth to people; `reference/how-sure.md`: the range of a change; `reference/studies.md`: many runs with uncertain numbers drawn.
 - `reference/loops.md`: the run order in `project.yaml`, and demand and supply loops.
 - `reference/workers-memory-chunks.md`: `--memory`, `--workers`, `--cores`, `--blocks`, `chunk_mb`: which one when.
 - `reference/calibration.md`: `choicegraph calibrate` step by step; `reference/calibration-targets.md`: targets from a survey or any number,
   how sure one is, several models, a loop; `reference/calibration-file.md`: every key of `calibration.yaml`, and how it works.
 - `reference/estimation.md`: fit coefficients to a survey's choices with `choicegraph estimate` (experimental);
-  `reference/estimation-models.md`: destinations, tour schedules, day patterns, joint tours, stops and vehicles.
+  `reference/estimation-models.md`: destinations, tour schedules, day patterns, joint tours, stops and vehicles; `reference/compare-specifications.md`: a model written in several ways, which one fits best, and making it the project's.
 - `reference/explain.md`: ask why choosers chose what they chose, what would change it, and what cannot be explained.
 - `reference/ui.md`: the browser app, `choicegraph ui` (experimental), and what it writes; `reference/ui-project.md`, `reference/ui-model.md`, `reference/ui-run.md`, `reference/ui-results.md`, `reference/ui-map.md`: its tabs, and a change on a map.
 
@@ -142,7 +142,7 @@ coefficients:
 ```
 
 It may also hold `inputs:`, `skims:` and `options:`, and start from another scenario with `extends: 2050`: write a future year once, with its own `inputs:` and
-`skims:`, and each policy of that year as a scenario that starts from it (`reference/future-years.md`). A policy for some people alone, such as free fares from age 65, goes under `groups:`: the name of a segment of `segments.yaml`, and its own `skims: {times: }` and `constants:` (`reference/one-group.md`). It cannot change the seed, method, steps, specs or household
+`skims:`, and each policy of that year as a scenario that starts from it (`reference/future-years.md`). A policy for some people alone, such as free fares from age 65, goes under `groups:`: the name of a segment of `segments.yaml`, and its own `skims: {times: }` and `constants:` (`reference/one-group.md`). To try other terms in a model, copy its spec and CSV into `scenarios/NAME/PACKAGE/models/`, change the copy, and name the folder with `specs: NAME` (`reference/other-terms.md`); compare a policy only with a run on the same model, so start the policy from that scenario. A scenario cannot change the seed, method, steps or household
 sample: that is another project, which `extends:` the base. `--scenario` also takes the path of a scenario file kept elsewhere, which ends in `.yaml`. When the user works from 2050 from now on, `choicegraph promote 2050 --keep-as today` makes it the project: every scenario keeps its numbers and the saved runs stay good. To give it away, or to change its model alone, `choicegraph new ../bay_2050 --from . --scenario 2050 --with-inputs` saves it as a project of its own (`reference/new-base.md`).
 
 1. `choicegraph lint . --scenario NAME`.
@@ -189,38 +189,38 @@ To see it, the Results tab of `choicegraph ui` puts several studies side by side
 
 ## A calibration
 
-A calibration is one folder, `calibrations/NAME/`, with `calibration.yaml` and its target CSVs. `targets:` holds each target: a `summary:` written
-there with `file:` (a CSV beside it with the summary's group columns and `target`) and `tolerance:`, or the name of a summary that has a target in
+A calibration is one folder, `calibrations/NAME/`, with `calibration.yaml` and its target CSVs. `targets:` holds each target: a `summary:` written there with
+`file:` (a CSV beside it with the summary's group columns and `target`) and `tolerance:`, or the name of a summary that has a target in
 `models/summaries.yaml` (every run then prints `targets: NAME: N of M target rows inside`). With a survey project (the one an estimation reads), write
 `survey: ../../../survey` at the top and leave `file:` out: each target with a `tolerance:` is then worked out from the survey, `n` included (`survey:
-{project: ..., weights: {tours: COLUMN}}` with expansion weights, which a count or a sum needs). When you have only numbers from a survey, give the
-CSV an `n` column: all the observations of the row's group (every work tour of the car group, not the ones by bike). The row is then held no tighter
-than twice its sampling error, and lint warns where that error is 25% of the target or more. **Tell the user about those rows and let them choose**:
-keep them, leave a row out with `no` in a `use` column, or take small groups together. A target that no probabilities give (a Python summary, a `min`
-or `max`, trips by the mode of their tour) needs `link: TARGET` on the entry of `parameters:` that moves it (`link: {target: TARGET, direction: down}`
-when a higher coefficient lowers it): each pass then reruns the models and counts it, with drawing noise, so keep its tolerance above that noise. Name
-columns under the summary's `reads:`, not whole tables, or a pass runs too far. `parameters:` names the coefficient cells to move (`rows: {model:
-"name[index/alt]"}` patterns with `*` and `a|b`, or `{re: "..."}`), with `group:`, `move:`, `bounds:` and `keep_sign:` (and `link:`, the target rows a
-parameter follows, for such a target and for `method: log_ratio`; else `newton`, the default, needs none). `run: {through: MODEL}` says where a pass
-stops; left out, it stops after the last model a target needs. Check it with `choicegraph lint . --calibration NAME` (it writes
-`calibrations/NAME/parameters.csv`, every parameter with its file, value, limits and linked targets), run `choicegraph calibrate NAME`, read
-`runs/NAME/calibration/report.html`. The result is the scenario `NAME`; nothing in the project changes until `choicegraph calibrate NAME --accept`,
-which writes the project's own coefficients CSV, or, for a parent's or an extension's CSV, `coefficients/<model>.csv` with the moved rows, named under
-`coefficients:` in project.yaml. Try one on a few households with `--sample 10%`; write counts for the whole population, as a sample's are held to its
-share. One that was stopped, or used up its passes, goes on with `choicegraph calibrate NAME --resume` (`--passes N` counts the ones done too), also
-after a target was changed. At the end it says how far each shift could be off before the targets showed it (`could_be_off` in `shifts.csv`), and
-warns of those the targets barely hold: **tell the user of these, even when every target is met**, as another value would meet them too. Add a target
-that tells the shift from the others, group its cells with others, or leave it out. Set `move:` and `bounds:` for a coefficient that is no constant
-(the default range, 5 either way, is made for constants; a nest's scale `mu[NEST]` keeps its valid range by itself), and leave time and cost as they
-were estimated. Lint names a target value no model can choose; fix it, as the row is left out. Day pattern (`cdap`) is calibrated from each member's
-own probabilities, the scheduling models round by round, and tours per person or by purpose from their frequency model. A target of two models'
-choices on the same rows (hours by mode) is worked out from the last, the earlier ones counted as drawn and weighted by their chance. Trips per tour are
-calibrated from stop frequency. `--accept` takes the scenario's values as they are. A calibrated summary must be of the model's own chooser table, and a
-model inside a loop needs `run: {flow: NAME}` naming a flow without the loop (`reference/calibration-targets.md`).
+{project: ..., weights: {tours: COLUMN}}` with expansion weights, which a count or a sum needs). When you have only numbers from a survey, give the CSV an `n`
+column: all the observations of the row's group (every work tour of the car group, not the ones by bike). The row is then held no tighter than twice its
+sampling error, and lint warns where that error is 25% of the target or more. **Tell the user about those rows and let them choose**: keep them, leave a row
+out with `no` in a `use` column, or take small groups together. A target that no probabilities give (a Python summary, a `min` or `max`, trips by the mode of
+their tour) needs `link: TARGET` on the entry of `parameters:` that moves it (`link: {target: TARGET, direction: down}` when a higher coefficient lowers it):
+each pass then reruns the models and counts it, with drawing noise, so keep its tolerance above that noise. Name columns under the summary's `reads:`, not
+whole tables, or a pass runs too far. `parameters:` names the coefficient cells to move (`rows: {model: "name[index/alt]"}` patterns with `*` and `a|b`, or
+`{re: "..."}`), with `group:`, `move:`, `bounds:` and `keep_sign:` (and `link:`, the target rows a parameter follows, for such a target and for `method:
+log_ratio`; else `newton`, the default, needs none). `run: {through: MODEL}` says where a pass stops; left out, it stops after the last model a target needs.
+Check it with `choicegraph lint . --calibration NAME` (it writes every parameter to `calibrations/NAME/parameters.csv`), run `choicegraph calibrate NAME`,
+read `runs/NAME/calibration/report.html`. The result is the scenario `NAME`; nothing in the project changes until `choicegraph calibrate NAME --accept`, which
+writes the project's own coefficients CSV, or, for a parent's or an extension's CSV, `coefficients/<model>.csv` with the moved rows, named under
+`coefficients:` in project.yaml. Try one on a few households with `--sample 10%`; write counts for the whole population, as a sample's are held to its share.
+One that was stopped, or used up its passes, goes on with `choicegraph calibrate NAME --resume` (`--passes N` counts the ones done too), also after a target
+was changed. At the end it says how far each shift could be off before the targets showed it (`could_be_off` in `shifts.csv`), and warns of those the targets
+barely hold: **tell the user of these, even when every target is met**, as another value would meet them too. Add a target that tells them apart, or leave one
+out. Set `move:` and `bounds:` for a coefficient that is no constant (the default range, 5 either way, is made for constants; a nest's scale `mu[NEST]` keeps
+its valid range by itself), and leave time and cost as they were estimated. What each kind of model can be calibrated to is in
+`reference/calibration-targets.md`.
 
-In a project with a demand and supply loop, a pass holds the road and transit times fixed. Run the loop first and lay its newest skims over the
-project's (`skims: [skims.omx, ../runs/NAME/state/skims/iter_NN]`, a path from the folder of the skims), then calibrate with `run: {flow: NAME}`, a
-flow without the loop, and run the loop with the scenario.
+**Traffic counts** are a target too, in a project with a road assignment: `counts: FILE.csv` in place of `summary:`, with `link_id`, `count` (vehicles in the
+whole period), optional `period`, `error` (`5%`) and your own columns, and `by: [line, period]` to add rows up. It needs `link: {target: TARGET, where:
+{period: AM}, direction: down}` on the constants that move it (each pass runs the loop whole). Move a few constants, never the trip matrix. Keep some counts
+back in a second target with `objective: false`, and **tell the user if the gap there shrank too** (`reference/calibration-counts.md`).
+
+In a project with a demand and supply loop, any other target's pass holds the road and transit times fixed. Run the loop first and lay its newest skims over
+the project's (`skims: [skims.omx, ../runs/NAME/state/skims/iter_NN]`, a path from the folder of the skims), then calibrate with `run: {flow: NAME}`, a flow
+without the loop, and run the loop with the scenario.
 
 ## An estimation
 
@@ -235,10 +235,10 @@ and for tours "Tours in rounds" and for vehicles "Vehicles" in `reference/estima
    that read their logsum), and `parameters:` for the coefficients to fit unless a model has a `<spec>.parameters.yaml`
    beside it, as an imported one does.
 3. `choicegraph lint . --estimation NAME` loads no data and says what the survey lacks. Do what it says.
-4. `choicegraph estimate NAME`, then read `runs/NAME/estimation/report.md`: what was fitted, what was held and why, and the
-   choosers left out. Tell the user all three.
-5. Try the new values as the scenario `NAME_estimated` (`choicegraph run . --scenario NAME_estimated`).
-   `choicegraph estimate NAME --accept` makes them the project's own, and leaves their errors for a study: only when the user asks.
+4. `choicegraph estimate NAME`, then read `runs/NAME/estimation/report.md`: what was fitted, what was held and why, and the choosers left out. Tell the user all three.
+5. Try the new values as the scenario `NAME_estimated` (`choicegraph run . --scenario NAME_estimated`). `choicegraph estimate NAME --accept` makes them the project's own, and leaves their errors for a study: only when the user asks.
+6. To try another term, nest or attribute, `choicegraph estimate NAME --new SPEC` copies the model to `estimations/NAME/specifications/SPEC/`. Edit it there, fit it with `--specification SPEC`, and read `--compare SPEC`: log-likelihood, BIC and a test beside the project's model. Look at the signs too.
+   Only when the user asks: `--specification SPEC --accept` puts it in place of the project's model and lists what to fit, calibrate and run again, or `--keep-as SCENARIO` makes it a scenario (compare a policy only with a run of the same model).
 
 ## The browser app
 

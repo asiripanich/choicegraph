@@ -1,6 +1,5 @@
 """`choicegraph ui`: an estimation, from what it can be fitted to until its values are the project's own."""
 
-import json
 import time
 
 import polars as pl
@@ -10,8 +9,7 @@ import choicegraph as cg
 from choicegraph._yaml import load_yaml
 from choicegraph.cli import main
 from choicegraph.core.settings.project_decl import ProjectDecl
-from choicegraph.ui.answers import Answers
-from choicegraph.ui.workspace import Workspace
+from estimation_app import App, Tab
 from surveydata import make_city, make_survey
 
 HOUSEHOLDS = 400
@@ -32,30 +30,6 @@ def tours(tmp_path_factory):
 def city(tours, tmp_path):
     make_survey(tmp_path / "survey", *tours, ", said, size")
     return make_city(tmp_path / "city", HOUSEHOLDS)
-
-
-class App:
-    """The app's answers, as the page gets them."""
-
-    def __init__(self, root):
-        self.root, self.answers = root, Answers(Workspace(root))
-
-    def ask(self, route, **query):
-        said = {k: v if isinstance(v, str) else json.dumps(v) for k, v in query.items()}
-        return self._read(self.answers.to_question(f"estimation/{route}", said))
-
-    def do(self, op, name="modes", **body):
-        return self._read(self.answers.to_order("estimation", {"op": op, "name": name, **body}))
-
-    def send(self, route, **body):
-        return self._read(self.answers.to_order(route, body))
-
-    @staticmethod
-    def _read(answer):
-        status, text = answer
-        json.loads(text, parse_constant=pytest.fail)  # no NaN, which a browser can't read
-        said = json.loads(text)
-        return said if status == 200 else said["error"]
 
 
 @pytest.fixture
@@ -231,3 +205,22 @@ def test_it_runs_in_a_process_of_its_own_and_can_be_stopped(app):
         time.sleep(0.1)
     assert now["status"] == "stopped"
     assert not (app.root / "runs/modes/estimation/fit.json").exists()
+
+
+def test_in_a_browser_tab_the_worker_of_a_run_does_the_fit(app, city, tmp_path, monkeypatch):
+    """scripts/ui_tab/tab.py: no process is started there. The page takes the order to a worker, and what it says back."""
+    new(app)
+    there = Tab(city, tmp_path / "worker", monkeypatch)
+    assert there.send("estimate", name="modes")["status"] == "running"
+    assert "still going" in there.send("run", name="beside") and len(there.asked) == 1
+    assert there.send("estimate", stop=True)["status"] == "stopped" and there.asked[1] == {"stop": 1}
+    there.app.runner.heard(1, {"text": "late", "code": 0})
+    assert "late" not in there.ask("going")["lines"]
+
+    assert there.send("estimate", name="modes")["status"] == "running"
+    there.work()
+    now = there.ask("going")
+    assert now["status"] == "finished", now["lines"]
+    assert "coefficients fitted" in "\n".join(now["lines"])
+    assert (city / "runs/modes/estimation/report.md").is_file()
+    assert (city / "scenarios/modes_estimated.yaml").is_file()

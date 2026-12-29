@@ -33,6 +33,9 @@ def draw(kept: Path, out: Path) -> None:
     with (kept / "from_survey.csv").open(encoding="utf-8", newline="") as f:
         figure(out, "calibration-from-survey", _from_survey(list(csv.DictReader(f))))
     figure(out, "calibration-counted", _counted((kept / "counted.txt").read_text(encoding="utf-8")))
+    figure(out, "calibration-roads-how", _roads_how())
+    with (kept / "roads.csv").open(encoding="utf-8", newline="") as f:
+        figure(out, "calibration-roads", _roads(list(csv.DictReader(f))))
     whole, resumed = ((kept / f"{name}.txt").read_text(encoding="utf-8") for name in ("from_survey", "resumed"))
     figure(out, "calibration-resume", _resumed(whole, *resumed.split("$ choicegraph calibrate work_modes --resume\n")))
 
@@ -184,6 +187,90 @@ def _counted(printed: str) -> str:
         shown = ", ".join(f"{100 * v:.1f}%" for v in values)
         said.append(f"for a target of {100 * target:.0f}%: {shown}")
     return svg(bottom + 26, f"The share in each pass, {'; '.join(said)}", body)
+
+
+def _roads_how() -> str:
+    """What a pass of a calibration to traffic counts does, from the constants to the counts and back."""
+    boxes = [
+        ("Constants", "the few that may move", "cg-cmd"),
+        ("Choices", "how, where and when", "cg-box"),
+        ("Roads", "AequilibraE assigns", "cg-box"),
+        ("Counts", "the gap at each line", "cg-cmd"),
+    ]
+    wide, gap, top, high = 152.0, (WIDE - 4 * 152.0) / 3, 14.0, 62.0
+    body = []
+    for k, (name, about, style) in enumerate(boxes):
+        x = k * (wide + gap)
+        body += [
+            f'<rect class="{style}" x="{x + 1:.1f}" y="{top}" width="{wide - 2:.1f}" height="{high}" rx="8"/>',
+            text(x + wide / 2, top + 27, name, "cg-name", "middle"),
+            text(x + wide / 2, top + 46, about, "cg-sub", "middle"),
+        ]
+        if k:
+            body.append(_arrow(x - gap + 5, top + high / 2, x - 5))
+    x0, x1, y = wide / 2, WIDE - wide / 2, top + high + 34
+    body += [
+        f'<path class="cg-arrow" d="M{x1:.1f} {top + high + 4} V{y - 8:.1f} Q{x1:.1f} {y:.1f} {x1 - 8:.1f} {y:.1f} H{x0 + 8:.1f} '
+        f'Q{x0:.1f} {y:.1f} {x0:.1f} {y - 8:.1f} V{top + high + 11}"/>',
+        f'<path class="cg-head" d="M{x0 - 5:.1f} {top + high + 12} h10 l-5 -8 z"/>',
+        text(WIDE / 2, y + 20, "again, until each gap is inside its tolerance", "cg-sub", "middle"),
+    ]
+    said = "The constants that may move change the choices, these the traffic on the roads, and that the gap to the counts, which moves the constants again"
+    return svg(y + 30, said, body).replace("cg-chart", "cg-flow")
+
+
+def _arrow(x0: float, y: float, x1: float) -> str:
+    return (
+        f'<path class="cg-arrow" d="M{x0:.1f} {y:.1f} H{x1 - 7:.1f}"/>'
+        f'<path class="cg-head" d="M{x1 - 8:.1f} {y - 5:.1f} v10 l8 -5 z"/>'
+    )
+
+
+HOURS = {"AM": "morning", "MD": "midday", "PM": "evening"}
+
+
+def _roads(rows: list[dict[str, str]]) -> str:
+    """How far the model's cars are from the counts at each line and period, before and after, for the counts that it was calibrated to and
+    for those kept back."""
+    off = lambda r, c: float(r[c]) / float(r["target"]) - 1
+    left, right, top, line = 190, WIDE - 30, 84, 26
+    low = min(0.0, *(off(r, c) for r in rows for c in ("before", "after"))) - 0.08
+    most = max(off(r, c) for r in rows for c in ("before", "after")) + 0.05
+    x = lambda v: left + (right - left) * (v - low) / (most - low)
+    kinds = {"lines": "Counts that it was calibrated to", "kept_back": "Counts that were kept back"}
+    bottom = top + line * len(rows) + 34 * len(kinds)
+    body = [
+        text(0, 16, "Cars across each line, against the counts", "cg-title"),
+        bar(0, 26, 32, "cg-within", 14),
+        text(34, 43, "as counted, give or take the tolerance"),
+        '<circle class="cg-hollow" cx="312" cy="39" r="5"/>',
+        text(323, 43, "before"),
+        '<circle class="cg-s1" cx="396" cy="39" r="5.5"/>',
+        text(407, 43, "after"),
+    ]
+    for tick in range(int(100 * low) // 20 * 20 + 20, int(100 * most) + 1, 20):
+        said = f"{tick:+d}%".replace("-", "\u2212") if tick else "as counted"
+        body += [
+            rule(x(tick / 100), top - 6, x(tick / 100), bottom),
+            text(x(tick / 100), top - 12, said, "cg-tick", "middle"),
+        ]
+    y, told = float(top), []
+    for kind, title in kinds.items():
+        body.append(text(0, y + 20, title, "cg-name"))
+        y += 34
+        for r in (r for r in rows if r["summary"] == kind):
+            name, period = r["row"].split(", ")
+            within, before, after = float(r["tolerance"]) / float(r["target"]), off(r, "before"), off(r, "after")
+            body += [
+                text(12, y + 13, f"{name} line, {HOURS[period]}"),
+                bar(x(-within), x(within), y, "cg-within", 18),
+                rule(x(before), y + 9, x(after), y + 9, "cg-leader"),
+                f'<circle class="cg-hollow" cx="{x(before):.1f}" cy="{y + 9:.1f}" r="5"/>',
+                f'<circle class="cg-s1" cx="{x(after):.1f}" cy="{y + 9:.1f}" r="5.5"/>',
+            ]
+            told.append(f"{name} line, {HOURS[period]}: {100 * before:+.0f}% before, {100 * after:+.0f}% after")
+            y += line
+    return svg(bottom + 6, "; ".join(told), body)
 
 
 def _resumed(whole: str, stopped: str, resumed: str) -> str:

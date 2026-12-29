@@ -51,7 +51,8 @@ from .saved import batches, runs, seeds, study_runs, warm
 from .saved.batches import AGAIN, START
 from .saved.beside import other_people, scenario_ran, told_differently
 from .saved.results import Results
-from .settings import groups, segments
+from .saved.resume import sha256_of
+from .settings import groups, scenario_specs, segments
 from .settings.options import STATE_OPTION
 from .settings.project_decl import ProjectDecl
 from .settings.scenarios import SUFFIX, Scenario
@@ -299,6 +300,7 @@ class _Run:
     def write(self, folder: Path) -> None:
         folder.mkdir(parents=True, exist_ok=True)
         for name, text in self.files.items():
+            (folder / name).parent.mkdir(parents=True, exist_ok=True)
             (folder / name).write_text(text, encoding="utf-8")
 
 
@@ -552,5 +554,15 @@ def _said(scenario: Scenario) -> str:
             inputs.setdefault(table_name, []).append(number({"file": entry} if isinstance(entry, str) else entry))
     times = None if scenario.scaling is None else scenario.scaling.patterns
     own = list(groups.written(scenario.groups, None).items())  # in their order: of two, the first counts
-    parts = [scenario.constants, rows, inputs, scenario.skims, times, scenario.options, own]
+    specs = {rel: sha256_of(path) for rel, path in scenario_specs.files_of(scenario).items()}
+    parts = [
+        scenario.constants,
+        rows,
+        inputs,
+        scenario.skims,
+        times,
+        scenario.options,
+        own,
+        *([specs] if specs else []),
+    ]
     return json.dumps([number(p) if isinstance(p, dict) else p for p in parts], sort_keys=True, default=str)

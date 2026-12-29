@@ -1,0 +1,72 @@
+# from ActivitySim's school_location.csv
+type: mnl
+unit: persons
+filter: chooser.is_student
+alternatives_from: zones
+od:
+  orig: chooser.home_zone_id
+  period: MD
+prepare:
+  derived:
+    tour_purpose: where(school_segment == 1 or school_segment == 2, 'school', 'univ')
+    origin: home_zone_id
+    destination: home_zone_id
+    out_period: '''MD'''
+    in_period: '''PM'''
+    duration: 12
+    start: 16
+    end: 28
+    auto_ownership: household.auto_ownership_input
+    hhsize: household.hhsize
+    num_workers: household.num_workers
+    density_index: household.home_zone_id.density_index
+    number_of_participants: 1
+    parent_tour_mode: ''''''
+    is_mandatory: 'False'
+    is_joint: 'False'
+    is_atwork_subtour: 'False'
+    is_escort: 'False'
+    escortees_in_car: 0
+    free_parking_available: 'False'
+    I_PCT10TO20: household.I_PCT10TO20
+    I_PCT20TO40: household.I_PCT20TO40
+logsums:
+  tour_mode_choice: tour_mode_choice.yaml
+logsum_inputs:
+  tour_mode_choice:
+    tour_type: ''
+    is_tour: false
+    has_hours: false
+    number_of_participants: 1
+sample:
+  size: 30
+  spec: school_location_sample.yaml
+  cap_at_available: true
+  correction: false
+utilities:
+- p.Mode_choice_logsum[school_segment] * logsum.tour_mode_choice
+- p.Intrazonal_origin_dest[school_segment] * (household.home_zone_id == alt.zone_id)
+- p.Distance[school_segment] * od.SOV_FREE_DISTANCE__MD
+- p.CBD_Area_Type[school_segment] * (household.areatype == 1)
+- |-
+  p.Urban_Area_Type[school_segment] * (household.areatype == 2 or household.areatype == 3 or household.areatype == 4)
+- p.Distance_Squared[school_segment] * od.SOV_FREE_DISTANCE__MD ** 2
+- p.Distance_Cubed[school_segment] * od.SOV_FREE_DISTANCE__MD ** 3
+- p.Natural_Log_of_Distance[school_segment] * log(od.SOV_FREE_DISTANCE__MD)
+- p.Distance_low_income[school_segment] * (chooser.is_low_income * od.SOV_FREE_DISTANCE__MD)
+- |-
+  p.Distance_very_high_income[school_segment] * (chooser.is_very_high_income * od.SOV_FREE_DISTANCE__MD)
+- p.Distance_drive_age_student[school_segment] * od.SOV_FREE_DISTANCE__MD
+- |-
+  log(1 + p.size_EnrollDS[school_segment] * dest.EnrollDS + p.size_EnrollPD[school_segment] * dest.EnrollPD + p.size_N61[school_segment] * dest.N61 + p.size_univ[school_segment] * dest.univ)
+- p.Y17_Calib_Distance[school_segment] * od.SOV_FREE_DISTANCE__MD
+- p.Distance_Less_Than_10_Miles[school_segment] * min(od.SOV_FREE_DISTANCE__MD, 10) ** 2
+availability: |-
+  where(chooser.school_segment == 3, dest.N61 + dest.univ, where(chooser.school_segment == 2, dest.EnrollDS, dest.EnrollPD)) > 0
+keys:
+  school_segment:
+    from: chooser.school_segment
+    values:
+    - 3
+    - 2
+    - 1

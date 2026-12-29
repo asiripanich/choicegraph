@@ -1043,6 +1043,12 @@ SCENARIO = obj(
             "this file with only the changed rows",
             "Coefficients",
         ),
+        "specs": described(
+            YEAR,
+            "a folder beside this file with its own copy of some models' specs and their coefficients, laid out as packages/: "
+            "FOLDER/PACKAGE/models/STEP.yaml; read in place of the project's",
+            "Specs of its own",
+        ),
         "inputs": described(
             {"type": "object", "additionalProperties": _INPUT},
             "what changes in inputs:, by table: another file, or only the keys that change",
@@ -1295,6 +1301,16 @@ _GOAL = obj(
         ),
         "file": described(
             STR, "a CSV beside calibration.yaml: the summary's group columns, then target", "File of the target"
+        ),
+        "counts": described(
+            STR,
+            "a CSV of traffic counts beside calibration.yaml: link_id, period, count. The road assignment's vehicles stand beside them",
+            "File of traffic counts",
+        ),
+        "by": described(
+            NAMES,
+            "columns of the file of counts: the rows of one name are added up (each row alone)",
+            "Add counts up by",
         ),
         **{k: TARGET["properties"][k] for k in ("tolerance", "value", "source", "widen", "warn")},
         "loss": described({"enum": ["squared", "absolute"]}, "how a gap counts (squared)", "How a gap counts"),

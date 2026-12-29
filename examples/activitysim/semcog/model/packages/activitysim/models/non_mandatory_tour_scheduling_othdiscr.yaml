@@ -1,0 +1,128 @@
+use: non_mandatory_tour_scheduling
+
+# from ActivitySim's tour_scheduling_nonmandatory_othdiscr.csv
+type: mnl
+unit: tours
+filter: (chooser.tour_category == 'non_mandatory') and chooser.tour_type == 'othdiscr'
+alternatives_from: tdd_alts
+files:
+  tdd_alts: tour_departure_and_duration_alternatives.csv
+sequence:
+  rounds: tour_num
+  timetable: person
+  carry:
+  - start
+  - end
+  keep:
+  - start
+  - end
+  - duration
+prepare:
+  derived:
+    num_adults: person.household.num_adults
+    retired_adults_only_hh: person.household.retired_adults_only_hh
+    tour_purpose: tour_type
+    origin: person.home_zone_id
+    auto_ownership: person.household.auto_ownership
+    hhsize: person.household.hhsize
+    num_workers: person.household.num_workers
+    value_of_time: person.value_of_time
+    density_index: person.household.home_zone_id.density_index
+    parent_tour_mode: ''''''
+    is_mandatory: 'False'
+    is_joint: 'False'
+    is_atwork_subtour: 'False'
+    is_escort: tour_type == 'escort'
+    free_parking_available: 'False'
+    num_person_joint_tours: person.n_joint
+    origin_to_destination_distance: skim('SOV_DIST', 'MD', person.home_zone_id, destination)
+    age: person.age
+    income: person.household.income
+    is_tour: 'True'
+    is_university: person.is_university
+    ptype: person.ptype
+    transit_pass_ownership: person.transit_pass_ownership
+    transit_pass_subsidy: person.transit_pass_subsidy
+    umich_student: person.umich_student
+    umich_worker: person.umich_worker
+utilities:
+- p.coef_mode_choice_logsum * logsum.tour_mode_choice
+- |-
+  p.coef_discretionary_person_less_than_18_years_old_duration_less_than_reference_linear * where(alt.duration < 4 and chooser.age < 18, (4 - alt.duration) * (alt.duration <= 4) + (alt.duration - 4) * (alt.duration > 4), 0)
+- |-
+  p.coef_discretionary_person_less_than_18_years_old_duration_greater_than_reference_linear * where(alt.duration > 4 and chooser.age < 18, (4 - alt.duration) * (alt.duration <= 4) + (alt.duration - 4) * (alt.duration > 4), 0)
+- |-
+  p.coef_discretionary_non_working_senior_retiree_duration_less_than_reference_linear * where(alt.duration < 4 and person.ptype == 5, (4 - alt.duration) * (alt.duration <= 4) + (alt.duration - 4) * (alt.duration > 4), 0)
+- |-
+  p.coef_discretionary_retiree_non_working_senior_only_HH_duration_reference_linear * where(chooser.retired_adults_only_hh and alt.duration < 4, (4 - alt.duration) * (alt.duration <= 4) + (alt.duration - 4) * (alt.duration > 4), 0)
+- |-
+  p.coef_discretionary_zero_auto_households_duration_less_than_reference_linear * where(chooser.auto_ownership == 0 and alt.duration < 4, (4 - alt.duration) * (alt.duration <= 4) + (alt.duration - 4) * (alt.duration > 4), 0)
+- |-
+  p.coef_discretionary_zero_auto_households_duration_greater_than_reference_linear * where(chooser.auto_ownership == 0 and alt.duration > 4, (4 - alt.duration) * (alt.duration <= 4) + (alt.duration - 4) * (alt.duration > 4), 0)
+- |-
+  p.coef_discretionary_number_of_auto_more_than_number_of_adults_duration_less_than_reference_linear * where((chooser.auto_ownership > 0 and chooser.auto_ownership > chooser.num_adults) and alt.duration < 4, (4 - alt.duration) * (alt.duration <= 4) + (alt.duration - 4) * (alt.duration > 4), 0)
+- |-
+  p.coef_discretionary_number_of_auto_more_than_number_of_adults_duration_greater_than_reference_linear * where((chooser.auto_ownership > 0 and chooser.auto_ownership > chooser.num_adults) and alt.duration > 4, (4 - alt.duration) * (alt.duration <= 4) + (alt.duration - 4) * (alt.duration > 4), 0)
+- |-
+  p.coef_discretionary_auto_distance_duration_less_than_reference_linear * where(alt.duration < 4, ((4 - alt.duration) * (alt.duration <= 4) + (alt.duration - 4) * (alt.duration > 4)) * chooser.origin_to_destination_distance, 0)
+- |-
+  p.coef_discretionary_auto_distance_duration_greater_than_reference_linear * where(alt.duration > 4, ((4 - alt.duration) * (alt.duration <= 4) + (alt.duration - 4) * (alt.duration > 4)) * chooser.origin_to_destination_distance, 0)
+- |-
+  p.coef_discretionary_time_pressure_duration_less_reference * where(alt.duration < 4, ((4 - alt.duration) * (alt.duration <= 4) + (alt.duration - 4) * (alt.duration > 4)) * (log(30 * (tt.longest_free / (1.0 + chooser.tour_count - chooser.tour_num))) / 2.302585092994046), 0)
+- |-
+  p.coef_discretionary_time_pressure_duration_greater_reference * where(alt.duration > 4, ((4 - alt.duration) * (alt.duration <= 4) + (alt.duration - 4) * (alt.duration > 4)) * (log(30 * (tt.longest_free / (1.0 + chooser.tour_count - chooser.tour_num))) / 2.302585092994046), 0)
+- |-
+  p.coef_discretionary_number_of_additional_individual_social_and_dicretionary_tours_duration_less_reference * where(alt.duration < 4, ((4 - alt.duration) * (alt.duration <= 4) + (alt.duration - 4) * (alt.duration > 4)) * person.num_add_soc_discr_tours, 0)
+- |-
+  p.coef_discretionary_departure_constant_shift_for_every_30_minutes_before_7_30_pm_linear * where(alt.start < 9, (9 - alt.start) * (alt.start <= 9) + (alt.start - 9) * (alt.start > 9), 0)
+- p.coef_discretionary_departure_constant_before_7_30_am * (alt.start < 10)
+- p.coef_discretionary_departure_constant_7_30_am_to_8_am * (alt.start == 10)
+- p.coef_discretionary_departure_constant_8_am_to_8_30_am * (alt.start == 11)
+- p.coef_discretionary_departure_constant_8_30_am_to_9_am * (alt.start == 12)
+- p.coef_discretionary_departure_constant_9_am_to_9_30_am * (alt.start == 13)
+- p.coef_discretionary_departure_constant_9_30_am_to_10_am * (alt.start == 14)
+- p.coef_discretionary_departure_constant_10_am_to_10_30_am * (alt.start == 15)
+- |-
+  p.coef_discretionary_departure_constant_shift_for_every_30_minutes_before_4_30_pm_linear * where(alt.start < 28, (28 - alt.start) * (alt.start <= 28) + (alt.start - 28) * (alt.start > 28), 0)
+- p.coef_discretionary_departure_constant_before_5_pm * (alt.start < 29)
+- p.coef_discretionary_departure_constant_5_pm_to_5_30_pm * (alt.start == 29)
+- p.coef_discretionary_departure_constant_5_30_pm_to_6_pm * (alt.start == 30)
+- p.coef_discretionary_departure_constant_6_pm_to_6_30_pm * (alt.start == 31)
+- p.coef_discretionary_departure_constant_6_30_pm_to_7_pm * (alt.start == 32)
+- p.coef_discretionary_departure_constant_after_7_pm * (alt.start > 32)
+- |-
+  p.coef_discretionary_departure_constant_shift_for_every_30_minutes_after_7_30_pm_linear * where(alt.start > 33, (33 - alt.start) * (alt.start <= 33) + (alt.start - 33) * (alt.start > 33), 0)
+- |-
+  p.coef_discretionary_arrival_constant_shift_for_every_30_minutes_before_6_pm_linear * where(alt.end < 31, (31 - alt.end) * (alt.end <= 31) + (alt.end - 31) * (alt.end > 31), 0)
+- p.coef_discretionary_arrival_constant_before_6_30_pm * (alt.end < 32)
+- p.coef_discretionary_arrival_constant_6_30_pm_to_7_pm * (alt.end == 32)
+- p.coef_discretionary_arrival_constant_7_pm_to_7_30_pm * (alt.end == 33)
+- p.coef_discretionary_arrival_constant_7_30_pm_to_8_pm * (alt.end == 34)
+- p.coef_discretionary_arrival_constant_8_pm_to_8_30_pm * (alt.end == 35)
+- p.coef_discretionary_arrival_constant_8_30_pm_to_9_pm * (alt.end == 36)
+- p.coef_discretionary_arrival_constant_after_9_pm * (alt.end > 36)
+- |-
+  p.coef_discretionary_arrival_constant_shift_for_every_30_minutes_after_9_30_pm_linear * where(alt.end > 37, (37 - alt.end) * (alt.end <= 37) + (alt.end - 37) * (alt.end > 37), 0)
+- p.coef_discretionary_duration_constant_0_hour * (alt.duration == 0)
+- p.coef_discretionary_duration_constant_30_minutes * (alt.duration == 1)
+- p.coef_discretionary_duration_constant_1_hour * (alt.duration == 2)
+- p.coef_discretionary_duration_constant_1_hr_30_minutes * (alt.duration == 3)
+- p.coef_discretionary_duration_constant_2_hours * (alt.duration == 4)
+- p.coef_discretionary_duration_constant_2_hr_30_minutes * (alt.duration == 5)
+- p.coef_discretionary_duration_constant_3_hours_or_more * (alt.duration > 5)
+- |-
+  p.coef_discretionary_duration_constant_shift_for_every_30_minutes_more_than_3_hrs_linear * where(alt.duration > 6, (6 - alt.duration) * (alt.duration <= 6) + (alt.duration - 6) * (alt.duration > 6), 0)
+- p.coef_discretionary_calibration_constant_duration_4 * (alt.duration == 3)
+- p.coef_discretionary_calibration_constant_duration_5 * (alt.duration == 4)
+- p.coef_discretionary_calibration_constant_departure_29 * (alt.start == 29)
+- p.coef_discretionary_calibration_constant_departure_30 * (alt.start == 30)
+- p.coef_discretionary_calibration_constant_departure_31 * (alt.start == 31)
+- p.coef_discretionary_calibration_constant_departure_32 * (alt.start == 32)
+logsums:
+  tour_mode_choice: tour_mode_choice.yaml
+logsum_inputs:
+  tour_mode_choice:
+    out_period: alt.out_period
+    in_period: alt.in_period
+    duration: alt.ls_duration_othdiscr
+availability: tt.fits

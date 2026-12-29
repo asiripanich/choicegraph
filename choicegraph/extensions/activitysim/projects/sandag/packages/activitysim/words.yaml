@@ -91,3 +91,4 @@ pills:
   external_nonwork: other trips outside the region
   DIST: miles
   DISTWALK: miles on foot
+  tour_by: mode of the tour

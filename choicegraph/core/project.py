@@ -84,7 +84,7 @@ from .settings.save import parse_checkpoints
 from .steps.loop import LoopState
 from .steps.step_checks import known
 from .steps.step_context import StepContext, handed
-from .steps.steps import ModelStep, PythonStep
+from .steps.steps import ModelStep, PythonStep, ShippedStep
 from .steps.team import ALONE, Carried, Team
 from .tables.matrices import OdMatrices
 from .tables.summaries import Summary, compute_all
@@ -402,6 +402,7 @@ class Project:
         more = [coefficient_rows.Named(m, path, why, 1) for m, path in rows.items()]
         self.decl = replace(self.decl, changed_rows=[*self.decl.changed_rows, *more])
         for package in self.declarations.packages.values():
+            package.whole = {rel: by | {why} for rel, by in package.whole.items()}  # over a file of a scenario's too
             package.changed = self.decl.changed_files(package)
         self._models = Models(self.decl, self.declarations)
 
@@ -1097,9 +1098,26 @@ class Project:
 
     def _summary_table(self, s: Summary, name: str) -> pl.DataFrame:
         """Table `name` as summary `s` is given it: the columns it names, and of the derived ones only those. A python
-        summary that names a table alone gets every column."""
+        summary that names a table alone gets every column. One of traffic counts gets what the road assignment wrote."""
+        if s.counts is not None:
+            found = self._road_volumes()
+            assert found is not None  # a calibration asks for it when it reads its file (calibrate.declare)
+            position, file = found
+            if not file.exists():
+                raise DataError(f"{s.name}: {self._label_at(position)} has not put the traffic on the roads yet")
+            return pl.read_parquet(file)
         wanted = s.wanted(name) if s.kind == "python" else set(s.columns())
         return self.view(name) if wanted is None else self._following(name, wanted)
+
+    def _road_volumes(self) -> tuple[int, Path] | None:
+        """The last step of the run that puts traffic on the roads, as its place in the run, and the file it writes the
+        volumes to (`ExtensionStep.volumes`)."""
+        for position in reversed(range(len(self.plan.steps))):
+            package, i = self.plan.steps[position]
+            step = self.declarations.packages[package].steps[i]
+            if isinstance(step, ShippedStep) and step.shipped.volumes:
+                return position, Layout(self.run_dir).of_package(package) / step.shipped.volumes
+        return None
 
     def _following(self, entity: str, names: set[str], wide: bool = True) -> pl.DataFrame:
         """The entity with these columns, of which some are at the end of links (person.home_zone_id). wide: as `view`."""

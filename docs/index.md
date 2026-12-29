@@ -13,7 +13,7 @@ files. [Import one](import-activitysim.md) from ActivitySim, change it in the [b
 ```
 
 :::{note}
-choicegraph v0.6.0 is an **early release**: names and file formats may still change, with no backward
+choicegraph is an **early release**: names and file formats may still change, with no backward
 compatibility. Much of the code and these docs were written with Claude, an AI model, and not all of it has
 been reviewed by a person. Check results against a model you trust before relying on them
 ([more](status.md#about-this-project)). [Status](status.md) says what works today.
@@ -110,6 +110,7 @@ models/index
 :caption: Estimation
 
 Fit a model to a survey <estimation>
+Compare specifications <compare-specifications>
 ```
 
 ```{toctree}
@@ -137,6 +138,7 @@ Match observed targets <calibration>
 Scenarios: what if? <scenarios>
 Future years: what if, in 2050? <future-years>
 For one group of people <one-group>
+With terms of its own <other-terms>
 A new base: make a scenario the project <new-base>
 Segments: who is affected? <segments>
 What did what? <what-did-what>

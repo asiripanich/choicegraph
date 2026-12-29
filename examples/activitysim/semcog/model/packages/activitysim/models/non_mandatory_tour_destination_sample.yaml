@@ -1,0 +1,38 @@
+# from ActivitySim's non_mandatory_tour_destination_sample.csv
+type: mnl
+unit: tours
+alternatives_from: zones
+od:
+  orig: chooser.origin
+  period: MD
+utilities:
+- p.dist[tour_type] * od.DIST
+- p.dist_squared[tour_type] * min(max(od.DIST, 0), 20) ** 2
+- p.dist_cubed[tour_type] * min(max(od.DIST, 0), 20) ** 3
+- p.dist_logged[tour_type] * log(1 + od.DIST)
+- p.dist_med[tour_type] * ((person.income_segment == 2) * od.DIST)
+- p.coef_dist_high_inc_othmaint[tour_type] * ((person.income_segment == 3) * od.DIST)
+- p.dist_part_time[tour_type] * ((person.pemploy == 2) * od.DIST)
+- p.dist_full_time[tour_type] * ((person.pemploy == 1) * od.DIST)
+- p.coef_dist_student_othmaint[tour_type] * ((person.is_student == True) * od.DIST)
+- p.dist_hh_child[tour_type] * ((person.hh_child > 0) * od.DIST)
+- |-
+  log(1 + p.size_G9_12[tour_type] * dest.G9_12 + p.size_K_8[tour_type] * dest.K_8 + p.size_e04_whole[tour_type] * dest.e04_whole + p.size_e05_retail[tour_type] * dest.e05_retail + p.size_e09_finan[tour_type] * dest.e09_finan + p.size_e12_admsvc[tour_type] * dest.e12_admsvc + p.size_e13_edusvc[tour_type] * dest.e13_edusvc + p.size_e14_medfac[tour_type] * dest.e14_medfac + p.size_e15_hospit[tour_type] * dest.e15_hospit + p.size_e16_leisure[tour_type] * dest.e16_leisure + p.size_e17_othsvc[tour_type] * dest.e17_othsvc + p.size_e18_pubadm[tour_type] * dest.e18_pubadm + p.size_tot_hhs[tour_type] * dest.tot_hhs)
+- -5.0 * where(person.home_county == 2 and od.COUNTY == 5, 1, 0)
+- -5.0 * where(person.home_county == 5 and od.COUNTY == 2, 1, 0)
+- -4.0 * where(person.home_county == 1 and od.COUNTY == 4, 1, 0)
+- -4.0 * where(person.home_county == 4 and od.COUNTY == 1, 1, 0)
+- -4.0 * where(person.home_county == 1 and od.COUNTY == 3, 1, 0)
+- -4.0 * where(person.home_county == 3 and od.COUNTY == 1, 1, 0)
+availability: |-
+  where(chooser.tour_type == 'escort', dest.G9_12 + dest.K_8 + dest.e05_retail + dest.e14_medfac + dest.e15_hospit + dest.e16_leisure + dest.tot_hhs, where(chooser.tour_type == 'shopping', dest.e05_retail + dest.e16_leisure + dest.e17_othsvc, where(chooser.tour_type == 'eatout', dest.e05_retail + dest.e16_leisure + dest.tot_hhs, where(chooser.tour_type == 'othmaint', dest.e04_whole + dest.e05_retail + dest.e09_finan + dest.e12_admsvc + dest.e13_edusvc + dest.e14_medfac + dest.e15_hospit + dest.e16_leisure + dest.e17_othsvc + dest.e18_pubadm + dest.tot_hhs, where(chooser.tour_type == 'social', dest.e13_edusvc + dest.e15_hospit + dest.e16_leisure + dest.tot_hhs, dest.e05_retail + dest.e13_edusvc + dest.e14_medfac + dest.e15_hospit + dest.e16_leisure + dest.e17_othsvc + dest.tot_hhs))))) > 0
+keys:
+  tour_type:
+    from: chooser.tour_type
+    values:
+    - escort
+    - shopping
+    - eatout
+    - othmaint
+    - social
+    - othdiscr

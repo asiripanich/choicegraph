@@ -1,4 +1,5 @@
 // The page of one step: its name and what it does, whether it fits, what it reads, and its tabs.
+// apart: a model as a specification of an estimation has it (estimate-terms.js): the step itself, its place and its settings are the project's.
 import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 import { focusOn, kept, labelOf, leave, plural, useAway, useKept } from "./common.js";
 import { Flow } from "./flow.js";
@@ -6,17 +7,18 @@ import { countPart, Formulas, Options, PARTS } from "./formulas.js";
 import { badNests, countNests, Nests } from "./nests.js";
 import { Views } from "./pills.js";
 import { tableRoles } from "./roles.js";
-import { Fixed, Legend, Sheet, Together } from "./sheet.js";
+import { Segments } from "./segments.js";
+import { Fixed, Sheet, Together } from "./sheet.js";
 import { Shares, sharesWarning } from "./shares.js";
 import { countSettings, StepSettings } from "./step-settings.js";
 import { Spec } from "./vocab.js";
 
-export function StepPage({ step, open, edit, stepEdit, undo, turn, changes, showing, seeGraph }) {
+export function StepPage({ step, open, edit, stepEdit, undo, turn, changes, showing, seeGraph, apart = false }) {
   const model = step.model;
   const file = ((step.files || []).find((f) => f.open) || {}).file || null;
   const here = `${step.id}|${file || ""}`;
   const [view, setView] = useKept("view", "words");  // how the names of every formula show
-  const spec = useMemo(() => ({ id: step.id, file, view }), [step.id, file, view]);
+  const spec = useMemo(() => ({ id: step.id, file, view, pick: setView }), [step.id, file, view]);
   const [tab, setTab] = useKept(`${here}|tab`, "table");
   const [find, setFind] = useKept(`${here}|find`, "");
   const [picked, setPicked] = useKept(`${here}|picked`, []);
@@ -46,7 +48,7 @@ export function StepPage({ step, open, edit, stepEdit, undo, turn, changes, show
     ...own.map((f) => [f.open ? "table" : `file:${f.file}`, f.name && !f.borrowed ? f.name : sheet && sheet.shape === "shares" ? "Shares" : "Utility", f.open ? size : f.count, f]),
     ...Object.entries(PARTS).map(([k, p]) => [k, p.title, countPart(model, k), null, !!model.key && (k !== "alternatives" || !model.alternatives_from)]),
     ["nests", "Nests", model.tree ? countNests(model.tree) : 0, null, !!model.key && !!model.options.length],
-    ["settings", "Settings", now.borrowed ? 0 : countSettings(step.settings)],
+    ["settings", "Settings", now.borrowed || apart ? 0 : countSettings(step.settings)],
   ].filter(([k, , n, , always]) => n || always || k === "table" && (sheet || model.key) || k === tab);
   const at = tabs.some(([k]) => k === tab) ? tab : tabs.length ? tabs[0][0] : "table";
   const show = (k, f) => {
@@ -79,7 +81,7 @@ export function StepPage({ step, open, edit, stepEdit, undo, turn, changes, show
           step.reads_unfit.length ? html`<button class="nofit" aria-expanded=${pop === "fits" ? "true" : "false"} onClick=${() => menu("fits")}>Reads a step that does not fit</button>` : html`<span class="fits" title="Lint finds nothing wrong with this step">✓ Fits</span>`}
         ${model ? null : html`<span class="mut sm">${step.kind === "own code" ? "Your code" : step.kind === "code" ? "Python step" : "Matrix step"} <span class="mono">${step.uses}</span></span>`}
         ${model ? html`<button class="link" aria-expanded=${pop === "links" ? "true" : "false"} onClick=${() => menu("links")}>${reads.length ? `Reads ${plural(reads.length, "step")}` : "Reads the inputs"}, read by ${step.read_by.length}</button>` : null}
-        <button class="dots" aria-label="More about this step" aria-expanded=${pop === "more" ? "true" : "false"} onClick=${() => menu("more")}>⋯</button>
+        ${apart ? null : html`<button class="dots" aria-label="More about this step" aria-expanded=${pop === "more" ? "true" : "false"} onClick=${() => menu("more")}>⋯</button>`}
         ${pop === "fits" && (problems.length || step.reads_unfit.length) ? html`<div class="pop">${problems.map((p) => html`<p class="bad">${p}</p>`)}
           ${step.reads_unfit.length ? html`<p>This step reads the spec of ${step.reads_unfit.map((s, i) => html`${i ? " and " : ""}<button class="slink" onClick=${() => go(s)}>${labelOf(s)}</button>`)}, which does not fit. Mend it there.</p>` : null}</div>` : null}
         ${pop === "links" ? html`<div class="pop"><h3>Reads what these steps write</h3>
@@ -101,12 +103,10 @@ export function StepPage({ step, open, edit, stepEdit, undo, turn, changes, show
       ${borrowed.length && !now.borrowed ? html`<span class="right also">Also reads ${borrowed.map((f, i) => html`${i ? ", " : ""}<button class="slink" title=${f.shown} onClick=${() => show(f.file, f)}>${f.file}</button>`)}</span>` : null}
     </nav>
     ${model.problem ? html`<div class="sheet"><p class="error pad20">${model.problem}</p></div>` : html`
-      ${table && !["fixed", "shares"].includes(sheet.shape) || PARTS[at] ? html`<div class="toolbar">${finder}
-        ${table ? (sheet.picks || []).map((p, i) => p.options.length < 2 ? null : p.options.length > 12 ? html`<label class="sm">${p.name} <select value=${picked[i] || 0} onChange=${(e) => { const x = [...picked]; x[i] = Number(e.target.value); setPicked(x); }}>${p.options.map((o, k) => html`<option value=${k}>${o.name}</option>`)}</select></label>` :
-          html`<div class="segs" role="group" aria-label=${p.name}>${p.options.map((o, k) => html`<button class=${`seg${k === (picked[i] || 0) ? " on" : ""}`} aria-pressed=${k === (picked[i] || 0) ? "true" : "false"} title=${o.id} onClick=${() => { const x = [...picked]; x[i] = k; setPicked(x); }}>${o.name}</button>`)}</div>`) : null}
-        ${table && !["fixed", "shares", "together"].includes(sheet.shape) || PARTS[at] && at !== "alternatives" ? html`<${Views} view=${view} pick=${setView} />` : null}
-        ${table ? html`<${Legend} model=${model} />` : null}
-        ${PARTS[at] ? html`<span class="mut sm">${PARTS[at].about}</span>` : null}</div>` : null}
+      ${table && !["fixed", "shares"].includes(sheet.shape) || PARTS[at] ? html`<div class="toolbar"><div class="picks">
+        ${table ? (sheet.picks || []).map((p, i) => p.options.length < 2 ? null : html`<${Segments} key=${p.key} name=${p.name} options=${p.options.map((o, k) => ({ id: k, name: o.name, says: o.id }))} on=${picked[i] || 0} pick=${(k) => { const x = [...picked]; x[i] = k; setPicked(x); }} />`) : null}
+        ${PARTS[at] && at !== "alternatives" ? html`<span class="pickby"><span class="pname">Show formulas as</span><${Views} /></span>` : null}
+        ${PARTS[at] ? html`<span class="mut sm">${PARTS[at].about}</span>` : null}</div>${finder}</div>` : null}
       ${at === "nests" ? html`<${Nests} step=${step} edit=${edit} changes=${changes} />` :
         at === "settings" ? html`<div class="sheet"><${StepSettings} step=${step} edit=${edit} undo=${undo} changes=${changes} open=${open} /></div>` :
         at === "alternatives" ? html`<${Options} model=${model} find=${find} edit=${edit} />` :

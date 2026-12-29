@@ -40,6 +40,7 @@ A target is a summary with the CSV of what it should be. Each of the two can be 
 | `NAME: {summary: {...}, file: X.csv, tolerance: 0.01}` | written here, as `summaries.yaml` writes one | beside `calibration.yaml` |
 | `NAME: {file: X.csv, tolerance: 0.01}` | the summary `NAME` of `summaries.yaml` | beside `calibration.yaml` |
 | `NAME: {summary: {...}, tolerance: 0.01}`, or without `summary:` | as in the two rows above | worked out from the [survey](calibration-targets.md#targets-from-a-survey) named under `survey:` |
+| `NAME: {counts: X.csv, tolerance: 10%}` | the vehicles that the road assignment puts there | [traffic counts](calibration-counts.md) beside `calibration.yaml` |
 | `NAME:` (nothing more, or only `weight:`, `loss:`, `objective:`) | the summary `NAME` of `summaries.yaml` | the one `summaries.yaml` gives it under [`targets:`](https://cg.amarin.dev/stable/models/summaries.html#targets) |
 
 `targets: [work_tour_modes, work_distance]` is short for the last form. Every run of the project reports a target of
@@ -49,6 +50,7 @@ A target is a summary with the CSV of what it should be. Each of the two can be 
 | --- | --- |
 | `summary:` | the summary: `from:`, `where:`, and `share_of:`, `bins:` or `stat:`, as in [summaries](https://cg.amarin.dev/stable/models/summaries.html) |
 | `file:` | the target CSV: the summary's group columns, then `target`, and optionally `tolerance`, [`n`, `count`, `use`](calibration-targets.md#how-sure-is-a-target) and `note` |
+| `counts:`, `by:` | a CSV of [traffic counts](calibration-counts.md#write-it), and the columns whose rows are added up |
 | `tolerance:` | how far the model may be from the target: a number in the value's unit, or a share of the target (`5%`) |
 | `widen:` | `true` unless given: a row with `n` is held no tighter than twice its sampling error. `false`: always to `tolerance:` |
 | `warn:` | the sampling errors to warn of and to warn of strongly, `[25%, 50%]` unless given |
@@ -64,7 +66,7 @@ printed, and kept in `targets.csv` with `objective` false.
 
 **Write the targets for the whole population.** With `--sample 50%`, a count or a sum is held to half its target, with half the
 tolerance, and the run says so. Shares and means are not scaled. A count that a Python summary gives is not scaled either: write
-that target for the sample.
+that target for the sample. [Traffic counts](calibration-counts.md) are not scaled, as the assignment has everybody's trips.
 
 ## Parameters
 
@@ -270,6 +272,7 @@ reported, with `objective: false`. Lint names such a target. Counted this way ar
 
 - trips by the mode of their tour, and any other summary of a table that is not the choosers' (the tours and stops that a frequency model makes are the exception, see the table below)
 - Python summaries, and `min` and `max`
+- [traffic counts](calibration-counts.md)
 - a target of a model that only [the code of another step](https://cg.amarin.dev/stable/models/steps.html#steps-that-use-other-models) runs. Its coefficients move like those of any other
 - a target of nothing but models a call cannot stand in for: destination models over every zone without `sample:`, models of an
   extension kind that is not a plain model step, and models that choose in rounds but keep none of their alternatives' columns.
@@ -277,8 +280,10 @@ reported, with `objective: false`. Lint names such a target. Counted this way ar
 
 **What cannot be calibrated.**
 
-- **Models inside a loop**, either way. Use [a flow without the loop](calibration-targets.md#a-project-with-a-demand-and-supply-loop).
-- **Road times, traffic counts, vehicle distance and matrices.** Road times are held as they are.
+- **Models inside a loop**, from their probabilities. A target [counted from each rerun](calibration-targets.md#any-number-a-run-gives) runs the loop in
+  each pass. For others use [a flow without the loop](calibration-targets.md#a-project-with-a-demand-and-supply-loop).
+- **Road times, vehicle distance and matrices.** Road times are held as they are, unless a target of
+  [traffic counts](calibration-counts.md) runs the roads in each pass.
 - **[Constants](inputs.md) (`c.name`)**, entity choices, and rows that extension kinds read from their own files. Make a number a
   coefficient to calibrate it.
 

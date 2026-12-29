@@ -24,6 +24,10 @@ may move, the targets to meet and the method that finds the moves. Its target CS
         summary: {from: tours, where: tour_type == 'school', share_of: tour_mode}
         tolerance: 0.01
       work_distance:                         # or the name of a summary with a target in models/summaries.yaml
+      traffic:                               # or traffic counts, beside what the road assignment puts on those links
+        counts: traffic.csv                  # link_id, period, count (core.tables.road_counts)
+        by: [screenline, period]             # the rows of one name are added up. Left out: each row alone
+        tolerance: 10%
     watch: [tour_modes]                      # reported before and after, with no target
     passes: 6                                # reruns at most
     method: {use: newton}                    # or spsa or log_ratio, each with its options under its own name
@@ -36,7 +40,7 @@ to, so under it an entry of parameters: says which rows with `link:`:
         link: work_tour_modes                # the rows of that target that hold the shift's alternatives
         # link: {target: work_tour_modes, where: {car_group: none}, direction: down, damping: 0.5}
 
-Under any method, a target that no model's probabilities give (a Python summary) needs a link: to it, from the entry
+Under any method, a target that no model's probabilities give (a Python summary, traffic counts) needs a link: to it, from the entry
 whose shift moves it: it is then counted again in each pass (core.calibration.calibrate.Replies).
 
 `choicegraph calibrate work_modes` finds one number for each shift, adds it to every cell the shift holds, and
@@ -76,7 +80,20 @@ SURVEY_KEYS = ("project", "weights")
 RUN_KEYS = ("flow", "through")
 LINK_KEYS = ("target", "where", "direction", "damping")
 DIRECTIONS = ("up", "down")  # of a link: up when a higher parameter raises the linked value
-TARGET_KEYS = ("summary", "file", "tolerance", "value", "source", "widen", "warn", "loss", "objective", "weight")
+TARGET_KEYS = (
+    "summary",
+    "file",
+    "counts",
+    "by",
+    "tolerance",
+    "value",
+    "source",
+    "widen",
+    "warn",
+    "loss",
+    "objective",
+    "weight",
+)
 OF_FILE = ("tolerance", "value", "source", "widen", "warn")  # the ones that go with file: or a survey
 LOSSES = ("squared", "absolute")
 PASSES = 6
@@ -109,7 +126,7 @@ _NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*$")
 class Goal:
     """One entry of targets:. With `summary`, the summary is written here; with `file`, the target is the CSV beside
     calibration.yaml; with `surveyed`, it is worked out from the survey; else the name is a summary that has its target
-    in models/summaries.yaml."""
+    in models/summaries.yaml. With `counts`, it is traffic counts, the CSV of that name beside calibration.yaml."""
 
     name: str
     summary: dict | None = None  # the summary as summaries.yaml would write it
@@ -124,6 +141,8 @@ class Goal:
     widen: object = None  # as written, like tolerance
     warn: object = None
     surveyed: bool = False  # the target is worked out from the calibration's survey (core.calibration.observed)
+    counts: str | None = None  # the file of traffic counts
+    by: tuple[str, ...] | None = None  # the columns of it that name a sum (None: each row alone)
 
 
 @dataclass(frozen=True)
@@ -329,22 +348,23 @@ def _targets(raw, where: str, survey: bool = False) -> list[Goal]:
                 + f". A target takes {', '.join(TARGET_KEYS)}"
             )
         summary, file = body.get("summary"), body.get("file")
+        counts, by = _counts(body, at)
         if summary is not None and (not isinstance(summary, dict) or not summary):
             raise SpecError(f"{at}: summary: is a summary as summaries.yaml writes one, such as {{from: tours, ...}}")
         if file is not None and (not isinstance(file, str) or not file.strip()):
             raise SpecError(f"{at}: file: is a CSV beside {FILE}, such as file: {name}.csv")
-        surveyed = survey and file is None and (summary is not None or "tolerance" in body)
+        surveyed = survey and counts is None and file is None and (summary is not None or "tolerance" in body)
         if summary is not None and file is None and not surveyed:
             raise SpecError(
                 f"{at}: a summary written here needs file:, its target CSV beside {FILE}, or survey: at the top of the "
                 f"file, the survey project to work it out from"
             )
-        if (file is not None or surveyed) and "tolerance" not in body:
+        if (file is not None or counts is not None or surveyed) and "tolerance" not in body:
             raise SpecError(
                 f"{at}: needs tolerance:, how far the model may be from the target: a number in the value's unit "
                 f"(0.01 of a share is one percentage point) or a share of the target (5%)"
             )
-        if file is None and not surveyed and any(k in body for k in OF_FILE):
+        if file is None and counts is None and not surveyed and any(k in body for k in OF_FILE):
             given = next(k for k in OF_FILE if k in body)
             raise SpecError(
                 f"{at}: {given}: goes with file:"
@@ -375,9 +395,28 @@ def _targets(raw, where: str, survey: bool = False) -> list[Goal]:
                 body.get("widen"),
                 body.get("warn"),
                 surveyed,
+                counts,
+                by,
             )
         )
     return out
+
+
+def _counts(body: dict, at: str) -> tuple[str | None, tuple[str, ...] | None]:
+    """counts: and by: of a target: the file of traffic counts, and the columns that its rows are added up by."""
+    counts, by = body.get("counts"), body.get("by")
+    if counts is None:
+        if by is not None:
+            raise SpecError(f"{at}: by: goes with counts:; the groups of a summary are in its own by: or within:")
+        return None, None
+    if not isinstance(counts, str) or not counts.strip():
+        raise SpecError(f"{at}: counts: is a CSV of traffic counts beside {FILE}, such as counts: traffic.csv")
+    other = next((k for k in ("summary", "file", "value", "warn") if body.get(k) is not None), None)
+    if other:
+        raise SpecError(f"{at}: {other}: does not go with counts:, whose file has both the places and their target")
+    if by is not None and not all(isinstance(c, str) and c.strip() for c in _listed(by)):
+        raise SpecError(f"{at}: by: lists columns of {counts}, such as by: [screenline, period]")
+    return counts, None if by is None else tuple(dict.fromkeys(c.strip() for c in _listed(by)))
 
 
 def _method(raw, where: str) -> Method:

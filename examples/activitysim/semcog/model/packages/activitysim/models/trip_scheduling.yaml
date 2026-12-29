@@ -1,0 +1,16 @@
+with:
+  first_hour: 1
+  max_iterations: 50
+
+# from ActivitySim's trip_scheduling_probs.csv
+unit: trips
+prepare:
+  derived:
+    tour_hour: where(outbound, tour.start, tour.end)
+probabilities:
+  table: trip_scheduling_probs.csv
+  match:
+  - primary_purpose
+  - outbound
+  - tour_hour
+  - trip_num

@@ -85,15 +85,13 @@ def test_a_row_for_each_thing_that_some_scenario_changes_with_what_the_project_h
     assert cells(sheet) == {
         "constants/fuel": {"dearer": "25"},
         "coefficients/tour_mode/b_cost": {"dearer": "-0.5"},
-        "coefficients/tour_mode/asc[low/train]": {"trains": "-1"},
-        "coefficients/tour_mode/asc[*/train]": {"trains": "-1.2"},
+        "coefficients/tour_mode/asc": {"trains": ""},  # some of its numbers: tests/test_ui_scenario_numbers.py
     }
-    fuel, cost, low, every = sheet["rows"]
+    fuel, cost, asc = sheet["rows"]
     assert (fuel["base"], fuel["says"], fuel["there"]) == ("18.29", "cents a kilometre", True)
     assert fuel["cells"]["scenario/dearer"]["note"] == "as in 2008"
-    assert (cost["base"], low["base"]) == ("-0.35", "0.1")
-    assert (every["base"], every["unit"]) == ("-0.2 to 0.1", "2 numbers")
-    assert low["cells"]["scenario/trains"]["file"] == "scenarios/trains.csv"
+    assert cost["base"] == "-0.35" and "numbers" not in cost
+    assert (asc["name"], asc["base"], asc["unit"]) == ("asc", "-3 to 0.9", "10 numbers")
     dearer, trains = sheet["columns"]
     assert (dearer["name"], dearer["says"], dearer["owned"], dearer["from"]) == ("dearer", "dearer fuel", True, None)
     assert trains["says"] == ""
@@ -289,8 +287,7 @@ def test_a_scenario_has_what_the_ones_that_it_starts_from_say_with_the_name_of_t
     sheet = scenario_sheet.sheet(Workspace(tree))
     waits, cost = ("constants/wait_by_area[1]", ("4", "2050")), ("coefficients/tour_mode/b_cost", ("-0.3", "2050"))
     assert below(sheet, "2050") == below(sheet, "dearer") == {}
-    assert below(sheet, "toll") == dict([waits, cost, ("coefficients/tour_mode/asc[low/train]", ("0.4", "2050"))])
-    # its own asc[*/train] leaves nothing of asc[low/train]
+    assert below(sheet, "toll") == dict([waits, cost, ("coefficients/tour_mode/asc", ("", "2050"))])
     assert below(sheet, "liked") == dict([waits, cost, ("constants/fuel", ("30", "toll"))])
     heads = {c["name"]: (c["extends"], c["starts"], c["children"]) for c in sheet["columns"]}
     assert heads["2050"] == ("", ["dearer", "trains"], ["toll"])
@@ -604,3 +601,16 @@ def test_the_sheet_is_read_while_an_edit_makes_its_answer(city, monkeypatch):
     for thread in (reads, writes):
         thread.join(5)
         assert not thread.is_alive()
+
+
+def test_a_scenario_with_its_own_copy_of_a_model_has_no_cell_for_the_projects_numbers(city):
+    models = city / "scenarios" / "own" / "travel" / "models"
+    models.mkdir(parents=True)
+    for file in ("tour_mode.yaml", "tour_mode.csv"):
+        (models / file).write_text((city / "packages/travel/models" / file).read_text(encoding="utf-8"), "utf-8")
+    (city / "scenarios/own.yaml").write_text("specs: own\n", encoding="utf-8")
+    (city / "scenarios/onward.yaml").write_text("extends: own\n", encoding="utf-8")
+    rows = scenario_sheet.sheet(Workspace(city))["rows"]
+    row = next(r for r in rows if r["id"] == "coefficients/tour_mode/b_cost")
+    why = "own has its own copy of this model: change the number in scenarios/own/travel/models/tour_mode.csv"
+    assert {c: w for c, w in row["not"].items() if w} == {"scenario/own": why, "scenario/onward": why}

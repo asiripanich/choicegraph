@@ -7,6 +7,8 @@
     setup      an estimation of the project, as its file says it
     plan       whether it can start, from the files alone, and what it would do: as `choicegraph lint --estimation`
     report     what its last fit found, from the files in runs/NAME/estimation/
+    specifications, pair, ahead    its specifications, two of them, and what writing one would do (specifications.py)
+    terms      a model as a specification has it (specification_terms.py)
 
 What is written is estimation_edit.py's, and what starts one is estimating.py.
 """
@@ -20,7 +22,7 @@ from typing import TYPE_CHECKING
 
 from .._yaml import load_yaml
 from ..errors import ChoicegraphError, SpecError
-from . import beside_model
+from . import beside_model, specification_terms, specifications
 from .calibration import _cell_said, _number, _rows, _shift_said
 from .calibration_setup import for_page, from_page, light, numbers, picked
 from .files import plain, read
@@ -336,4 +338,13 @@ def _asked(ws: "Workspace", route: str, query: Mapping[str, str]) -> object:
             return {"estimations": listed(ws, loaded)}
         case "going":
             return ws.estimating.status()
+        case "specifications":
+            return specifications.listed(ws, loaded, name, query.get("with", ""))
+        case "pair":
+            return specifications.pair(ws, loaded, name, query.get("first", ""), query.get("second", ""))
+        case "ahead":
+            return specifications.ahead(ws, loaded, name, query.get("specification", ""))
+        case "terms":
+            of = specification_terms.of(ws, name, query.get("specification", ""))
+            return of.shown(query.get("id", ""), query.get("file") or None)
     return None

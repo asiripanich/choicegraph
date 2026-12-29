@@ -1,0 +1,46 @@
+# from ActivitySim's trip_destination_sample.csv
+type: mnl
+unit: trips
+alternatives_from: zones
+od:
+  orig: chooser.origin
+  primary: chooser.destination
+  period: chooser.trip_period
+utilities:
+- |-
+  log(1 + p.size_COLLEGE[purpose] * dest.COLLEGE + p.size_G9_12[purpose] * dest.G9_12 + p.size_HH[purpose] * dest.HH + p.size_INDEMP[purpose] * dest.INDEMP + p.size_K_8[purpose] * dest.K_8 + p.size_OFFEMP[purpose] * dest.OFFEMP + p.size_OTHEMP[purpose] * dest.OTHEMP + p.size_RETEMP[purpose] * dest.RETEMP + p.size_TOTEMP[purpose] * dest.TOTEMP)
+- |-
+  p.distance_calibration_adjustment_individual_inbound[primary_purpose] * ((not chooser.is_joint and (not chooser.outbound)) * (od.DIST + dp.DIST))
+- |-
+  p.distance_calibration_adjustment_individual_outbound[primary_purpose] * ((not chooser.is_joint and chooser.outbound) * (od.DIST + dp.DIST))
+- p.distance_calibration_adjustment_joint[primary_purpose] * (chooser.is_joint * (od.DIST + dp.DIST))
+- p.stop_proximity_to_home_outbound[primary_purpose] * (chooser.outbound * od.DIST)
+- p.stop_proximity_to_home_inbound[primary_purpose] * ((not chooser.outbound) * od.DIST)
+- p.stop_proximity_to_main_destination_outbound[primary_purpose] * (chooser.outbound * dp.DIST)
+availability: |-
+  where(chooser.purpose == 'work', dest.INDEMP + dest.OFFEMP + dest.OTHEMP + dest.RETEMP + dest.TOTEMP, where(chooser.purpose == 'escort', dest.G9_12 + dest.HH + dest.K_8 + dest.RETEMP, where(chooser.purpose == 'shopping' or chooser.purpose == 'othmaint' or chooser.purpose == 'social', dest.HH + dest.RETEMP, where(chooser.purpose == 'eatout', dest.RETEMP, where(chooser.purpose == 'othdiscr', dest.G9_12 + dest.HH + dest.OFFEMP + dest.OTHEMP + dest.RETEMP, dest.COLLEGE))))) > 0 and not (chooser.tour_mode == 'WALK' and od.DISTWALK > c.max_walk_distance) and not (chooser.tour_mode == 'WALK' and dp.DISTWALK > c.max_walk_distance) and not (chooser.tour_mode == 'BIKE' and od.DISTBIKE > c.max_bike_distance) and not (chooser.tour_mode == 'BIKE' and dp.DISTBIKE > c.max_bike_distance)
+keys:
+  primary_purpose:
+    from: chooser.primary_purpose
+    values:
+    - work
+    - univ
+    - school
+    - escort
+    - shopping
+    - eatout
+    - othmaint
+    - social
+    - othdiscr
+    - atwork
+  purpose:
+    from: chooser.purpose
+    values:
+    - work
+    - escort
+    - shopping
+    - eatout
+    - othmaint
+    - social
+    - othdiscr
+    - univ

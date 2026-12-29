@@ -255,12 +255,24 @@ class Zones(Choosers):
                     H[np.searchsorted(some, s)] += those.T @ those
             return self._by_parameter(file.first, logp, g, H, None, reads)
 
-        out = Point(0.0, np.zeros(N), np.zeros((N, N)), np.zeros((N, N)) if second else None, [], [np.empty(0)])
+        out = Point(
+            0.0,
+            np.zeros(N),
+            np.zeros((N, N)),
+            np.zeros((N, N)) if second else None,
+            [],
+            [np.empty(0)],
+            [np.empty(self.n)],
+        )
         residual = np.zeros((len(self.names), len(self.patterns)))
-        for value, gradient, information, bends, by_pattern, scores in self._over(
+        done = 0
+        for logp, gradient, information, bends, by_pattern, scores in self._over(
             many if len(fitted) > MANY and not (second and self.sizes) else one
         ):
-            out.value += value
+            who = slice(done, done + len(logp))
+            done = who.stop
+            out.logs[0][who] = logp
+            out.value += float(self.weight[who] @ logp)
             out.gradient += gradient
             out.information += information
             if (
@@ -278,7 +290,7 @@ class Zones(Choosers):
     def _by_parameter(
         self, first: int, logp: np.ndarray, g: np.ndarray, H: np.ndarray, bends: np.ndarray | None, reads: list
     ):
-        """What a file adds: the log-likelihood, its gradient, the expected information and `bends` by the parameters,
+        """What a file adds: the log-likelihood of each chooser, its gradient, the expected information and `bends` by the parameters,
         the derivative by each coefficient a pattern at a time, and the scores. H and bends: the sums over the choosers
         of each pattern of the file, in the order of the patterns."""
         N, who = self.n_parameters, slice(first, first + len(logp))
@@ -310,7 +322,7 @@ class Zones(Choosers):
         for k in range(K):
             residual[k] = np.bincount(pattern, w * g[:, k], len(self.patterns))
         bent = None if bends is None else by_parameter(bends)
-        return float(w @ logp), gradient, by_parameter(H), bent, residual, (self.households[who], here, score)
+        return logp, gradient, by_parameter(H), bent, residual, (self.households[who], here, score)
 
     def equal_shares(self) -> float:
         if self.sampled is None:

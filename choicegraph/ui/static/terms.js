@@ -3,7 +3,7 @@
 // is whole, as with a number of the table; Escape drops it. On a phone it is a page of its own.
 import { html, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 import * as caret from "./caret.js";
-import { giveKeyboard, leave, useDraft, useTall } from "./common.js";
+import { giveKeyboard, leave, useDraft, useTall, usePhone } from "./common.js";
 import { calledAs } from "./lines.js";
 import { Icon } from "./pills.js";
 import { faults, fresh, nameFor, suggest } from "./suggest.js";
@@ -57,17 +57,6 @@ export function useWriting() {
     setHeld({ text: null, name: "", at: null, ed: null, typed: null, here: -1, called: null, naming: false, saving: null, tried: false, ...more });
   };
   return [held, open, shut];
-}
-
-const phone = matchMedia("(max-width: 760px)");
-function usePhone() {
-  const [is, set] = useState(phone.matches);
-  useEffect(() => {
-    const on = () => set(phone.matches);
-    phone.addEventListener("change", on);
-    return () => phone.removeEventListener("change", on);
-  }, []);
-  return is;
 }
 
 // What the line under a formula says: {how: "wait" while more is to come, "no" for a fault, "new" for a number that is made, or
@@ -180,7 +169,11 @@ export function TermEditor({ model, section = "terms", held, term = null, what =
   held.leave = async () => submit("left");
   useDraft(changed && !idle && (!held.saving || held.go) ? now || held.called : null, what, () => say.may === "yes" && ready && !unsure && (submit("left"), true));
   useEffect(() => {  // the keyboard or a click went to something else: not to what belongs to the writing, such as how the names show
-    const away = ({ target }) => { if (target.isConnected && own.current && !own.current.contains(target) && !(target.closest && target.closest("[data-writes]"))) held.leave(); };
+    const away = ({ type, target }) => {
+      if (!target.isConnected || !own.current || own.current.contains(target) || target.closest && target.closest("[data-writes]")) return;
+      if (type === "focusin" && target.contains(own.current)) return;  // the table around it: in Safari a button that is clicked leaves the keyboard to that
+      held.leave();
+    };
     for (const what of ["click", "focusin"]) document.addEventListener(what, away);
     return () => { for (const what of ["click", "focusin"]) document.removeEventListener(what, away); };
   }, [held]);
