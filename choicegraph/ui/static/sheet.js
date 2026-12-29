@@ -6,8 +6,9 @@ import { readNumber } from "./clipboard.js";
 import { copyOf, lined, MoveTools, OffLink, OffRow, placeOf, TermTools, useLines } from "./lines.js";
 import { Briefs, marked, pieceAt, useAsked } from "./names.js";
 import { onPhone, Pad } from "./pad.js";
-import { formulaOf } from "./pills.js";
+import { formulaOf, Views } from "./pills.js";
 import { boxOf, Chosen, Grip, RangeBar, ranged, timesIn, timesOf, useRange } from "./range.js";
+import { Segments } from "./segments.js";
 import { newRows, oneLine, TermEditor, useWriting } from "./terms.js";
 import { Names, Spec } from "./vocab.js";
 
@@ -45,14 +46,17 @@ export function fitHeads(names, wide) {
   return { wide: width, text: longest.map((w) => w + PADS > width ? `font-size: ${Math.max(LEAST, HEAD * (width - PADS) / w).toFixed(2)}px` : "") };
 }
 
-// What the colours mean; nothing for a table where no number makes an option more or less likely
+// The head of the names of a table's rows. The first table of the page has the switch of how names show beside it
+const Title = ({ name, top }) => html`<span class="bt"><span class="bname">${name}</span>${top ? html`<${Views} />` : null}</span>`;
+
+// What the colours mean, in the bar under the table; nothing for a table where no number makes an option more or less likely
 export function Legend({ model }) {
   const refs = (model.sheet.refs || []).flat();
-  if (model.sheet.refs && !refs.some((r) => r.sign)) return null;
+  if (["fixed", "shares"].includes(model.sheet.shape) || model.sheet.refs && !refs.some((r) => r.sign)) return null;
   const scale = scaleOf(model);
   const steps = [-1, -0.6, -0.3, -0.1, -0.02, 0, 0.02, 0.1, 0.3, 0.6, 1].map((k) => tint(k * scale, scale));
   const cap = fmt(scale, 1);
-  return html`<span class="legend"><span class="lgd" title=${`The colour stops growing at ${cap}: a number further from 0 looks the same`}>less likely, -${cap} or less<i class="ramp" style=${`background: linear-gradient(90deg, ${steps.join(", ")})`}></i>${cap} or more, more likely</span>
+  return html`<span class="legend"><span class="lgd" title=${`The colour stops growing at ${cap}: a number further from 0 looks the same`}><span>less likely<span class="far">, -${cap} or less</span></span><i class="ramp" style=${`background: linear-gradient(90deg, ${steps.join(", ")}) #fff`}></i><span><span class="far">${cap} or more, </span>more likely</span></span>
     ${refs.some((r) => r.sign && r.amounts.length) ? html`<span class="lgd" title="This number multiplies an amount, such as minutes, dollars or people. The colour says which way more of it works, not how much it matters"><i class="less"></i><i class="moreso"></i>pale: times an amount</span>` : null}</span>`;
 }
 
@@ -433,7 +437,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
       ${lineOf(r, `${label}, ${r.label}`)}</div>`);
     return rowOf(some, { body: html`<${Empty} span=${n} />` }, null, subs);
   };
-  const head = (title) => html`<div class="tr th" style=${`grid-template-columns: ${cols}`} data-h=${range.count}><span></span><span class="bt">${title}</span>
+  const head = (title, top) => html`<div class="tr th" style=${`grid-template-columns: ${cols}`} data-h=${range.count}><span></span><${Title} name=${title} top=${top} />
     ${heads.map((h, i) => html`<span class="hc" title=${`${h.code}. Click beside the name to choose the column`} style=${headText[i]}>${h.flip ? html`<button class="hb" onClick=${h.flip} aria-expanded=${h.open ? "true" : "false"}>${h.name}${NBSP}<span aria-hidden="true">${h.open ? "▾" : "▸"}</span></button>` : h.name}</span>`)}</div>`;
 
   let tables;
@@ -454,20 +458,17 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
     // the rows, {some} of terms and {off} of one that is switched off, which stands where the file has it
     const under = (t) => offs.filter((x) => x.after === t).map((x) => ({ off: x.index }));
     const kept = [...under(-1), ...sheet.rows.flatMap((some) => [...(every || shown.has(some) ? [{ some }] : []), ...some.flatMap(under)])];
-    const section = (key, title, mine, drawn = mine) => {
+    const section = (key, title, mine, top, drawn = mine) => {
       lines.table(mine.filter((x) => x.some).map((x) => x.some));
-      return html`<section key=${key}>${head(title)}${drawn.map((x) => x.some ? body(x.some) : offRow(x.off))}</section>`;
+      return html`<section key=${key}>${head(title, top)}${drawn.map((x) => x.some ? body(x.some) : offRow(x.off))}</section>`;
     };
     if (sheet.blocks) {
       const all = sheet.blocks;
       const pickBlock = (id) => { if (id === block || !leave()) return; if (editing) shut(editing); setBlock(id); };
-      tables = html`<div class="segs inner" role="group" aria-label="Show"><button class=${`seg${block ? "" : " on"}`} aria-pressed=${block ? "false" : "true"} onClick=${() => pickBlock("")}>Everyone</button>
-          ${all.options.map((o) => html`<button class=${`seg${o.id === block ? " on" : ""}`} aria-pressed=${o.id === block ? "true" : "false"} onClick=${() => pickBlock(o.id)}>${o.name}</button>`)}</div>
-        ${all.options.filter((o) => !block || o.id === block).map((o) => {
-          const mine = kept.filter((x) => (x.some ? all.of[x.some[0]] : all.off[x.off]) === o.id);
-          return mine.length ? section(o.id, o.name, mine) : null;
-        })}`;
-    } else tables = section("terms", "Term", kept, limit(kept));
+      const shows = all.options.filter((o) => !block || o.id === block).map((o) => [o, kept.filter((x) => (x.some ? all.of[x.some[0]] : all.off[x.off]) === o.id)]).filter(([, mine]) => mine.length);
+      tables = html`<${Segments} inner name=${all.name} options=${[{ id: "", name: "Everyone" }, ...all.options]} on=${block || ""} pick=${pickBlock} />
+        ${shows.map(([o, mine], i) => section(o.id, o.name, mine, !i))}`;
+    } else tables = section("terms", "Term", kept, true, limit(kept));
     if (words && !kept.length) tables = html`${tables}<p class="mut none">Nothing matches.</p>`;
   }
   range.showAll = left ? () => setEverything(true) : null;
@@ -485,6 +486,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
       ${model.key && !isNew ? html`<button class="link addterm" onClick=${() => start(null)}>Add a term</button>` : null}
       ${unused.length ? html`<button class="link" aria-expanded=${extra ? "true" : "false"} onClick=${() => setExtra(!extra)}>${extra ? "Hide" : "Show"} ${plural(unused.length, "number")} no term uses</button>` : null}
     </div>
+    <${Legend} model=${model} />
     ${extra ? html`<${Unused} model=${model} rows=${unused.map((i) => model.rows[i])} edit=${edit} />` : null}
     <${Files} model=${model} />
     <${Grip} range=${range} />
@@ -550,18 +552,19 @@ function Hours({ sheet, hours, picked, cellsOf, numbers, number, rowOf, matches,
   let some = 0;
   const lineAt = (label, name, heads, term, places, ids) => range.line({ names: [label, name], heads, ids, term, places, keep: () => null });
   const nameOf = (t) => (sheet.refs[t][0] || { name: "" }).name, placeOf = (cells, wide = false) => cells.length ? { cells: cells.map(numbers.at), wide } : null;
+  const fits = (r) => matches(r.terms, r.label), drawn = (p) => p.rows.some(fits);
   const tables = parts.map((p) => {
     const m = p.hours.length;
     const cols = `34px minmax(${nameWidth(240)}, 1fr) repeat(${m}, minmax(${m > 20 ? 48 : 43}px, 48px))`;
     const word = PARTS[p.by];
-    const rows = p.rows.filter((r) => matches(r.terms, r.label));
+    const rows = p.rows.filter(fits);
     if (!rows.length) return null;
     some += rows.length;
     const top = chance ? Math.max(...Object.values(chance[p.by])) : 1;
     const hour = p.by !== "duration" && clock, name = (h) => hour ? hourName(h) : String(h);
     const heads = p.hours.map((h) => hour && h % 12 ? `${h % 12} ${h % 24 < 12 ? "am" : "pm"}` : name(h));  // each its own, where 6 is in the table twice
     return html`<section key=${p.by}>
-      <div class="tr th" style=${`grid-template-columns: ${cols}`} data-h=${range.count}><span></span><span class="bt">${clock ? word.title : word.title.replace(" at", ", period").replace("Hours away", "Periods away")}</span>
+      <div class="tr th" style=${`grid-template-columns: ${cols}`} data-h=${range.count}><span></span><${Title} name=${clock ? word.title : word.title.replace(" at", ", period").replace("Hours away", "Periods away")} top=${p === parts.find(drawn)} />
         ${p.hours.map((h) => html`<span class="hc mid">${name(h)}</span>`)}</div>
       ${chance && !words ? html`<div class="tr cbars" style=${`grid-template-columns: ${cols}`}><span></span><span class="sm mut barsay">Chance, from the terms that hold for ${common}</span>
         ${p.hours.map((h) => { const c = chance[p.by][h] || 0; return html`<span class="bar" title=${`${name(h)}: ${(c * 100).toFixed(1)}%`}><span style=${`height: ${Math.max(1, 30 * c / top).toFixed(1)}px`}></span></span>`; })}</div>` : null}
@@ -607,7 +610,7 @@ function Hours({ sheet, hours, picked, cellsOf, numbers, number, rowOf, matches,
   const without = [apart.some((r) => !timesAmount(r)) && "the terms of some travellers only", apart.some(timesAmount) && `${apart.every(timesAmount) ? "the terms" : "those"} that multiply an amount`,
     rest.length && `${rest.length === 1 ? "the one" : `the ${rest.length}`} at the end that no single ${clock ? "hour" : "period"} decides, such as travel time`].filter(Boolean);
   const cols = `34px minmax(${nameWidth(280)}, 1fr) 120px`, heads = ["Value"];
-  const loose = (title, terms) => terms.length ? html`<section><div class="tr th" style=${`grid-template-columns: ${cols}`} data-h=${range.count}><span></span><span class="bt">${title}</span><span class="hc">Value</span></div>
+  const loose = (title, terms, top) => terms.length ? html`<section><div class="tr th" style=${`grid-template-columns: ${cols}`} data-h=${range.count}><span></span><${Title} name=${title} top=${top} /><span class="hc">Value</span></div>
       ${terms.map((t) => {
         const refs = sheet.refs[t];
         const cellFor = (r) => { const c = cellsOf(r).filter((x) => x !== NO_CELL).slice(0, 1); return c.length ? html`<span class="td" style=${`background: ${off.includes(t) ? "transparent" : shade(numbers.at(c[0]).value, r, numbers.scale)}`}>${number(c, `${sheet.labels[t]}, ${r.label}`)}</span>` : html`<${Empty} />`; };
@@ -615,13 +618,13 @@ function Hours({ sheet, hours, picked, cellsOf, numbers, number, rowOf, matches,
         return refs.length < 2 ? rowOf([t], { cols, line: line(refs[0], sheet.labels[t]), body: refs.length ? cellFor(refs[0]) : html`<${Empty} />` }) :
           rowOf([t], { cols, body: html`<${Empty} />` }, null, refs.map((r) => html`<div class="tr sub" style=${`grid-template-columns: ${cols}`} data-l=${line(r, `${sheet.labels[t]}, ${r.label}`)}><span></span><span class="subname" title=${r.name}>${r.label}</span>${cellFor(r)}</div>`));
       })}</section>` : null;
-  const others = [...rest, ...off].filter((t) => matches([t]));
+  const others = [...rest, ...off].filter((t) => matches([t])), loosely = others.filter((t) => rest.includes(t));
   const chosen = hours.picks.map((i) => sheet.picks[i].options[picked[i] || 0].name).join(", ");
   return html`${chance && !words ? html`<p class="note"><span>The bars show how likely each ${clock ? "hour" : "period"} would be if only the terms that hold for ${common} counted.${without.length ? ` They leave out ${without.length > 1 ? `${without.slice(0, -1).join(", ")}, and ${without[without.length - 1]}` : without[0]}.` : ""}</span></p>` : null}
     ${tables}
-    ${loose(`Not tied to ${clock ? "an hour" : "a period"}`, others.filter((t) => rest.includes(t)))}
-    ${loose(`Always 0 for ${chosen}`, others.filter((t) => off.includes(t)))}
-    ${switched.length ? html`<section><div class="tr th" style=${`grid-template-columns: ${cols}`}><span></span><span class="bt">Switched off</span><span class="hc">Value</span></div>${switched}</section>` : null}
+    ${loose(`Not tied to ${clock ? "an hour" : "a period"}`, loosely, !some)}
+    ${loose(`Always 0 for ${chosen}`, others.filter((t) => off.includes(t)), !some && !loosely.length)}
+    ${switched.length ? html`<section><div class="tr th" style=${`grid-template-columns: ${cols}`}><span></span><${Title} name="Switched off" top=${!some && !others.length} /><span class="hc">Value</span></div>${switched}</section>` : null}
     ${words && !some && !others.length && !switched.length ? html`<p class="mut none">Nothing matches.</p>` : null}`;
 }
 
@@ -686,7 +689,7 @@ export function Together({ step, edit, find, changes, turn }) {
   const dayName = alternatives.find((a) => a.id === day).name;
   const fits = (label) => !words || label.toLowerCase().includes(words);
   return html`<${Chosen.Provider} value=${range}><div class="sheet" tabindex="-1" ...${ranged(range)}><div ref=${body} style=${`min-width: calc(${nameWidth(270)} + ${34 + sheet.types.length * 88}px)`}>
-    ${pairs.size ? html`<section><div class="segs inner" role="group" aria-label="Kind of day">${alternatives.map((a) => html`<button class=${`seg${a.id === day ? " on" : ""}`} aria-pressed=${a.id === day ? "true" : "false"} onClick=${() => setDay(a.id)}>${a.name}</button>`)}</div>
+    ${pairs.size ? html`<section><${Segments} inner name="Kind of day" options=${alternatives} on=${day} pick=${setDay} />
       ${head("Two people do the same", who, wide)}
       <p class="note">Added when both have this kind of day. The table reads the same both ways.</p>
       ${sheet.types.filter((t) => fits(t.name)).map((t) => row(t.name, who, sheet.types.map((u) => [pairOf(t.id, u.id)[day], `${t.name} and ${u.name}, ${dayName}`]), wide))}</section>` : null}
@@ -699,6 +702,7 @@ export function Together({ step, edit, find, changes, turn }) {
       ${sheet.everyone.map((s) => { const label = `${s.count} people${s.count === sheet.most ? " who choose together" : ""}`; return row(label, days, alternatives.map((a) => [s.cells[a.id], `${label}, ${a.name}`]), three); })}</section>` : null}
     <${Grip} range=${range} /></div>
     ${words ? null : html`<${NewGain} sheet=${sheet} edit=${edit} done=${(alt, who, count) => { setDay(alt); added.current = { alt, who, count }; }} />`}
+    <${Legend} model=${model} />
     <${Files} model=${model} /></div><${RangeBar} range=${range} /><${Pad} range=${range} turns=${{ undo: step.undo, turn }} /><//>`;
 }
 
