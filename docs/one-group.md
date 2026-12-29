@@ -2,6 +2,10 @@
 
 **A scenario can change something for some people alone: free transit from age 65, or cheaper driving for poorer households. Everybody else goes on as before.**
 
+```{raw} html
+:file: _generated/showcase/video-scenario-groups.html
+```
+
 ![A fare of $2.50 in the skims. Ana, aged 70, reads it times 0 and pays nothing. Ben, aged 40, reads it as it is. Below, the share of trips by transit: people aged 65 or over go from 6.5% to 10.2%, and everybody else stays at 8.4%](_static/one-group.svg)
 
 ## Write it

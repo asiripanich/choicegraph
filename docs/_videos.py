@@ -545,6 +545,14 @@ VIDEOS = (
         section="#in-the-browser-app",
     ),
     Video(
+        "scenario-groups",
+        "A scenario for one group of people",
+        "1:19",
+        "one-group",
+        "Free transit from age 65: name the group, say what changes for it, and see who changes and who does not among 50,000 households of the Bay Area.",
+        commit="480e89cbbfcb46ea77e2213131b9abead5b36f6e",
+    ),
+    Video(
         "how-sure-is-your-forecast",
         "How sure is your forecast?",
         "0:54",
