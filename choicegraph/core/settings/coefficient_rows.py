@@ -28,7 +28,7 @@ import io
 import os
 import re
 import time
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
@@ -389,6 +389,19 @@ def edited(text: str, values: dict[tuple[Row, str], float], more: list[tuple[str
         have = {"name": name, "index": index, "value": format(value, ".10g")}
         lines.append(line([have.get(c, "") for c in columns]))
     return "".join(lines)
+
+
+def without(text: str, rows: Collection[Row]) -> str | None:
+    """The text of a CSV of changed rows without some of them; None when no row is left."""
+    lines = csv_lines(text)
+    head, *body = [i for i, x in enumerate(lines) if x.strip() and not x.lstrip().startswith("#")]
+    columns = [c.strip() for c in next(csv.reader([lines[head]]))]
+    gone = set()
+    for i in body:
+        have = dict(zip(columns, next(csv.reader([lines[i]]))))
+        if row(have.get("name", "").strip(), have.get("index", "").strip()) in rows:
+            gone.add(i)
+    return None if gone == set(body) else "".join(x for i, x in enumerate(lines) if i not in gone)
 
 
 def named(text: str, model: str, file: str) -> str:

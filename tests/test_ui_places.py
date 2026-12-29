@@ -25,6 +25,7 @@ IN_THE_APP = [
     ("project", r"(data|inputs|fetch|map|skims)(\..*)?", "#project/data"),
     ("scenario", r"parts.*", "Results, What did what"),
     ("scenario", r"(?!parts).*", "#scenarios"),
+    ("project", r"description", "#scenarios"),
     ("project", r"method|seed|sample|skip_failed_households|options", "#project/run"),
     ("project", r"save.*", "#project/keep"),
     ("local", r".*", "#project/machine"),

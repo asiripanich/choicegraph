@@ -43,7 +43,7 @@ FOLDERS = {"calibrations": "calibration.yaml", "estimations": "estimation.yaml"}
 
 # a key of project.yaml -> the page of the Project tab that has it
 PAGES = {
-    **dict.fromkeys(("name", "extends"), "files"),
+    **dict.fromkeys(("name", "description", "extends"), "files"),
     **dict.fromkeys(("method", "seed", "sample", "skip_failed_households", "options"), "run"),
     "save": "keep",
     **dict.fromkeys(("inputs", "fetch", "skims", "map", "data"), "data"),

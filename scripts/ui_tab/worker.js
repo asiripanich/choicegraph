@@ -81,8 +81,8 @@ const work = {
     answer.destroy();
     postMessage({ id, status, text });
   },
-  zip({ id }) {
-    const file = app.zip();
+  zip({ id, folder }) {
+    const file = app.zip(folder);
     const [name, body] = file.toJs();
     file.destroy();
     postMessage({ id, name, body }, [body.buffer]);

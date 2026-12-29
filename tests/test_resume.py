@@ -414,7 +414,10 @@ def checkpoint(city, tmp_path, before):
 def test_a_changed_file_a_saved_step_read_is_refused_naming_the_file_and_the_step(city, tmp_path):
     ck = checkpoint(city, tmp_path, "accessibility")  # make_tours and tour_mode ran
     coefficients = city / "packages" / "travel" / "models" / "tour_mode.csv"
-    coefficients.write_text(coefficients.read_text() + "\n")
+    name, *rows = coefficients.read_text().splitlines()
+    coefficients.write_text("\n".join([name, *reversed(rows)]) + "\n\n")
+    choicegraph.resume(ck, into=tmp_path / "same")  # the same numbers, in other rows
+    coefficients.write_text(coefficients.read_text().replace("b_cost,,-0.35", "b_cost,,-0.55"))
     with pytest.raises(SpecError) as err:
         choicegraph.resume(ck, into=tmp_path / "rest")
     text = str(err.value)

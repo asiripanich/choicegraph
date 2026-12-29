@@ -290,10 +290,12 @@ class Edits:
         self.texts[path] = mark + new.encode("utf-8")
 
     def let_go(self, held: Held) -> None:
-        """Let the scenarios that start from the one that held the values, which goes, start from the project: it has them."""
+        """Let the scenarios that start from the one that held the values, which goes, start from what that one started from:
+        the project has the values now."""
+        below = str((read_yaml(held.path) or {}).get(scenarios.EXTENDS) or "")
         for path in scenarios.children(held.path.parent, held.path.stem):
-            self.texts[path] = scenarios.from_the_project(self.text(path).decode("utf-8")).encode("utf-8")
-            self.lines.append(f"{self.shown(path)}: starts from the project, not from {held.path.stem}")
+            self.texts[path] = scenarios.starting_from(self.text(path).decode("utf-8"), below).encode("utf-8")
+            self.lines.append(f"{self.shown(path)}: starts from {below or 'the project'}, not from {held.path.stem}")
 
     def write(self, right: Callable[[], None]) -> None:
         """Write every file. right: raises when the project does not read as it should with them; they are then put back,

@@ -42,7 +42,8 @@ unzip myregion.zip          # or double-click it
 choicegraph ui myregion
 ```
 
-The saved runs are not in it, so run the project again: it makes the same choices as in the tab. On an iPhone or iPad, Safari asks first and then puts the zip in **Files**, under
+The saved runs are not in it, so run the project again: it makes the same choices as in the tab. One scenario can leave as a
+[project of its own](new-base.md#save-it-as-a-project-of-its-own), also as a zip. On an iPhone or iPad, Safari asks first and then puts the zip in **Files**, under
 Downloads. Send it to your computer from there.
 
 ## What runs where

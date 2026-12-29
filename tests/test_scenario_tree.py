@@ -21,34 +21,7 @@ from choicegraph.errors import SpecError
 from choicegraph.machine.files import delete
 from citydata import copy_city, copy_loop
 from dashboard_city import edit_meta
-
-OPT = ["--option", "households=30", "-q", "--no-compile"]
-FILES = {
-    "2050.yaml": """description: the city in 2050
-constants: {walk_limit: 2, fares: {bus: 1.5}}
-coefficients: {tour_mode: {b_cost: -0.5, 'asc[low/train]': 0.4}}
-options: {firms: 1500}
-""",
-    "toll.yaml": "extends: 2050\nconstants: {fares: {train: 2}}\ncoefficients: {tour_mode: toll.csv}\n",
-    "toll.csv": "name,index,value\nb_cost,,-0.7\n",
-    "rail.yaml": "extends: toll\ncoefficients: {tour_mode: {'asc[*/train]': 0.9}}\noptions: {firms: 1000}\n",
-}
-# what the three say together
-FLAT = """constants: {walk_limit: 2, fares: {train: 2, bus: 1.5}}
-coefficients: {tour_mode: {b_cost: -0.7, 'asc[*/train]': 0.9}}
-options: {firms: 1000}
-"""
-
-
-def grown(root: Path) -> Path:
-    """The project with a toll in 2050, and trains that people like on top of that toll."""
-    spec = root / "packages" / "travel" / "models" / "tour_mode.yaml"
-    spec.write_text(spec.read_text().replace("od.dist <= 3", "od.dist <= c.walk_limit"))
-    (root / "constants.yaml").write_text("walk_limit: 3\nfares: {train: 1.0, bus: 0.8}\n")
-    (root / "scenarios").mkdir()
-    for name, text in FILES.items():
-        (root / "scenarios" / name).write_text(text)
-    return root
+from scenarios_city import FILES, FLAT, grown, ran as with_runs
 
 
 @pytest.fixture()
@@ -134,7 +107,7 @@ def test_two_files_of_one_name_cannot_be_kept_in_the_folder_of_one_run(tree, mon
         ProjectDecl.load(tree, scenario="toll.yaml")
 
 
-def test_a_scenario_that_is_let_go_starts_from_the_project_and_keeps_its_lines(tree):
+def test_a_scenario_that_is_let_go_keeps_its_lines_and_starts_from_another_one(tree):
     toll = tree / "scenarios" / "toll.yaml"
     assert [p.name for p in scenarios.children(tree / "scenarios", "2050")] == ["toll.yaml"]
     for text, free in {
@@ -143,17 +116,20 @@ def test_a_scenario_that_is_let_go_starts_from_the_project_and_keeps_its_lines(t
         "extends: 2050\n": "constants: {}\n",  # a file that says nothing is none
     }.items():
         toll.write_text(text)
-        assert scenarios.from_the_project(toll.read_text()) == free
+        assert scenarios.starting_from(text, "") == free
+    text = "# a toll\nextends: 2050   # as it was\nconstants:\n  fuel: 3  # dollars\n"
+    for name, line in {"today": "extends: today", "2035": "extends: 2035", "007": "extends: '007'"}.items():
+        now = scenarios.starting_from(text, name)
+        assert now == f"# a toll\n{line}\nconstants:\n  fuel: 3  # dollars\n"
+        toll.write_text(now)
+        assert scenarios.children(tree / "scenarios", name) == [toll]
 
 
 # ------------------------------------------------------------------ its run
 @pytest.fixture(scope="module")
 def made(tmp_path_factory):
     """The tree in the city whose cars slow the roads, and its runs base, 2050 and rail."""
-    root = grown(copy_loop(tmp_path_factory.mktemp("tree") / "loop", passes=1))
-    for scenario in ([], ["--scenario", "2050"], ["--scenario", "rail"]):
-        assert main(["run", str(root), *scenario, *OPT]) == 0
-    return root
+    return with_runs(tmp_path_factory.mktemp("tree") / "loop")
 
 
 @pytest.fixture()

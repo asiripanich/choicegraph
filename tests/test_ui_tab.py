@@ -127,6 +127,18 @@ def ask(app: tab.App, route: str, body: dict | None = None, **query: str) -> dic
     return json.loads(text)
 
 
+def test_a_project_made_from_a_scenario_leaves_the_tab_as_a_zip(two_sides):
+    app, _, _ = two_sides
+    root = app.runner.root
+    (root / "scenarios").mkdir(exist_ok=True)
+    (root / "scenarios" / "2050.yaml").write_text("description: a later year\n")
+    made = ask(app, "own", {"name": "2050", "as": "app_2050", "along": True, "inputs": True})
+    name, body = app.zip(made["folder"])
+    with zipfile.ZipFile(io.BytesIO(body)) as whole:
+        assert b"description: a later year" in whole.read("app_2050/project.yaml")
+    assert name == "app_2050.zip" and not Path(made["folder"]).exists() and app.zip()[0] == "app.zip"
+
+
 def test_a_run_from_the_tab_ends_as_one_of_the_app_does(two_sides):
     app, asked, go = two_sides
     began = ask(app, "run", {"name": "again"})

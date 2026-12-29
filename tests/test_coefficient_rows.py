@@ -7,6 +7,7 @@ import pytest
 import yaml
 
 import choicegraph
+from choicegraph import coef_edit
 from choicegraph.cli import main
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.saved import resume
@@ -54,6 +55,18 @@ def add_a_second_model(parent: Path) -> None:
     package = parent / "packages/travel/package.yaml"
     step = "  - model: models/tour_mode.yaml\n"
     package.write_text(package.read_text().replace(step, step + "  - model: models/mode_again.yaml\n"))
+
+
+def test_csvs_that_give_the_same_numbers_have_one_digest(tmp_path):
+    def digest(rows: str) -> str:
+        (tmp_path / "some.csv").write_text(f"name,index,value,bus,note\n{rows}")
+        return coef_edit.digest(tmp_path / "some.csv")
+
+    one = digest("cost,low|high,-0.5,,\nasc,*,,1,for anybody\nasc,low,,2,\n")
+    other = "asc,low,,2,\nasc,high,,1,as * has it\ncost,high,-0.5,,\ncost,low,-0.5,,\nasc,*,,1,\n"
+    assert digest(other) == one
+    assert digest(other.replace("asc,low,,2", "asc,low,,1")) != one
+    assert digest(other + "asc,mid,,3,\n") != one
 
 
 def test_a_run_with_changed_rows_is_the_run_of_a_project_with_the_whole_csv(tmp_path, parent, capsys):
@@ -225,6 +238,15 @@ def test_a_csv_is_edited_line_by_line():
     noted = 'name,value,note\na,1.5,"two\nlines"\nb,2.5,\n'  # Alt+Enter in a cell of Excel: one row
     new = coefficient_rows.edited(noted, {(row("a", ""), "value"): 3.0}, [("c", "x", 4.0)])
     assert new == 'name,value,note,index\na,3,"two\nlines",\nb,2.5,,\nc,4,,x\n'
+
+
+def test_rows_are_taken_out_of_a_csv_and_its_notes_stay():
+    row = coefficient_rows.row
+    text = 'value,name,index\r\n# kept\r\n1.50,a,\r\n2.50,"a",x|y/bus\r\n3,b,\r\n'
+    assert coefficient_rows.without(text, {row("a", "y|x/bus"), row("c", "")}) == text.replace(
+        '2.50,"a",x|y/bus\r\n', ""
+    )
+    assert coefficient_rows.without(text, {row("a", ""), row("a", "x|y/bus"), row("b", "")}) is None
 
 
 def test_a_file_that_is_not_there_is_an_error(tmp_path, parent):

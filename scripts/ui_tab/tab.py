@@ -21,6 +21,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import shutil
 import sys
 import tarfile
 import time
@@ -213,10 +214,14 @@ class App:
             return self.answers.to_question(route, query)
         return self.answers.to_order(route, json.loads(body))
 
-    def zip(self) -> tuple[str, bytes]:
-        """The name of a file to download, and what is in it."""
-        root = self.runner.root
-        return f"{root.name}.zip", zipped(root)
+    def zip(self, folder: str | None = None) -> tuple[str, bytes]:
+        """The name of a file to download, and what is in it: the project, or one that the app saved from a scenario in this folder,
+        which leaves with it."""
+        root = Path(folder) if folder else self.runner.root
+        body = zipped(root)
+        if folder:
+            shutil.rmtree(root)
+        return f"{root.name}.zip", body
 
 
 class _Told:
