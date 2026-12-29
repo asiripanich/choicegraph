@@ -97,11 +97,10 @@ class Choosers:
         about = bundle.about
         self.names = list(about["coefficients"])
         texts = [c for c in bundle.parameters.columns if c != bundle.key]
-        rows = bundle.parameters.select(texts).to_numpy().reshape(bundle.choosers.height, len(texts))
         # choosers that read the same values share their coefficients (and derivatives): a pattern
-        self.patterns, pattern = np.unique(rows, axis=0, return_inverse=True)
-        self.order = np.argsort(pattern.ravel(), kind="stable") if order is None else order
-        self.n, self.pattern = len(self.order), pattern.ravel()[self.order]
+        self.patterns, pattern = _alike(bundle.parameters.select(texts), bundle.choosers.height)
+        self.order = np.argsort(pattern, kind="stable") if order is None else order
+        self.n, self.pattern = len(self.order), pattern[self.order]
         self._column = {t: j for j, t in enumerate(texts)}
         self._trees = [ast.parse(t, mode="eval").body for t in about["coefficients"].values()]
         texts_of = (
@@ -382,7 +381,7 @@ class Data(Choosers):
 
     def evaluate(self, x: np.ndarray, second: bool = False, straight: np.ndarray | None = None) -> Point:
         N, plain, linear = self.n_parameters, len(self.nests) == 1, self._linear()
-        out = Point(0.0, np.zeros(N), np.zeros((N, N)), None, [], [np.zeros(self.J)])
+        out = Point(0.0, np.zeros(N), np.zeros((N, N)), None, [], [np.zeros(self.J)], [np.empty(self.n)])
         if second and not plain:
             out.curvature = np.zeros((N, N))
         residual = np.zeros((len(self.names), len(self.patterns)))  # d log-likelihood / d coefficient
@@ -448,6 +447,7 @@ class Data(Choosers):
                     seen = -w * step[q] / mu[q]
                     out.curvature[here2] += flat.T @ (flat * (seen[:, None] * p[q]).ravel()[:, None])
             out.value += float(w @ logp)
+            out.logs[0][first:last] = logp
             score *= w[:, None]
             out.gradient[here] += score.sum(axis=0)
             out.scores.append((self.households[first:last], here, score))
@@ -513,6 +513,15 @@ def _factors(tree: ast.AST, texts: dict[int, str]) -> list[str]:
     return out
 
 
+def _alike(rows: pl.DataFrame, n: int) -> tuple[np.ndarray, np.ndarray]:
+    """The different rows of a table in their order, and which of them each of its n rows is."""
+    if not rows.width:
+        return np.empty((min(n, 1), 0)), np.zeros(n, np.int64)
+    each = rows.unique().sort(rows.columns)
+    which = rows.join(each.with_row_index("_which"), on=rows.columns, how="left", maintain_order="left")["_which"]
+    return each.to_numpy(), which.to_numpy().astype(np.int64)
+
+
 def _codes(households: pl.Series) -> np.ndarray:
     """A number per household; a chooser with none is one of its own."""
     ids = households.to_numpy().astype(float) if households.null_count() else households.to_numpy()
@@ -533,6 +542,7 @@ class Point:
     scores: list[tuple[np.ndarray, np.ndarray, np.ndarray]]  # (household, parameters, score) of each chunk
     # by bundle, the sum over its choosers of weight x the chance of each of Data.alternatives; none for Zones
     shares: list[np.ndarray] = field(default_factory=list)
+    logs: list[np.ndarray] = field(default_factory=list)  # by bundle, of each chooser: the log of their choice's chance
 
     def grouped(self) -> tuple[np.ndarray, int]:
         """(the sum over households of s s', how many households): s is the sum of a household's scores."""
@@ -584,6 +594,7 @@ def evaluate(
         below = min((int(h.min()) for h, _, _ in out.scores), default=0)
         out.scores += [(np.where(h < 0, h + min(below, 0), h), here, score) for h, here, score in p.scores]
         out.shares += p.shares
+        out.logs += p.logs
     return out
 
 
@@ -626,6 +637,7 @@ class Fitted:
     loose: list[int] = field(default_factory=list)  # parameters the solution says next to nothing of: they run away
     beyond: list[int] = field(default_factory=list)  # those the choices want past their limit of 0: it did not settle
     shares: list[np.ndarray] = field(default_factory=list)  # Point.shares at the solution
+    logs: list[np.ndarray] = field(default_factory=list)  # and Point.logs
 
 
 class ScaleOrder(ValueError):
@@ -888,7 +900,7 @@ def fit(
             stands[stands == inner] = stands[outer]
     stuck = np.isin(stands, stands[limit])
     out = Fitted(value(x), end.value, start, converged, steps, np.full(N, np.nan), stuck, beyond=beyond)
-    out.shares = end.shares
+    out.shares, out.logs = end.shares, end.logs
     out.cov = np.zeros((N, N))
     out.at_limit = stuck | (stands != np.arange(N))
     alone = np.unique(stands[free & ~stuck])

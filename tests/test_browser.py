@@ -3909,6 +3909,48 @@ def test_the_numbers_that_an_import_holds_are_seen_and_fitted_after_all(surveyed
     assert beside.read_text() == text
 
 
+def test_a_specification_is_made_fitted_compared_and_written_with_no_file_opened(surveyed, page):
+    city = surveyed.answers.workspace.root
+    home = city / "estimations/modes"
+    home.mkdir(parents=True)
+    (home / "estimation.yaml").write_text(
+        "survey: ../../../survey\nmodels:\n  tour_mode: {observed: tours.said}\n"
+        "parameters:\n- {rows: {tour_mode: [b_cost, mu]}, group: each}\n"
+    )
+    before = (city / CSV).read_text()
+    go(page, surveyed, "estimation/modes")
+    page.get_by_role("button", name="Specifications").click()
+    page.get_by_role("button", name="+ Another specification").click()
+    page.get_by_role("textbox", name="Name").fill("active_nest")
+    page.get_by_role("button", name="Make it").click()
+    page.get_by_role("button", name="Change its terms").click()
+    page.get_by_role("navigation", name="Parts of the model").get_by_role("button", name="Nests").click()
+    for name in ("Walk", "Bike"):
+        page.locator(".lf", has_text=name).click()
+    page.get_by_label("New nest").fill("active")
+    page.get_by_role("button", name="Make a nest of them").click()
+    page.get_by_label("active, nest scale").wait_for()
+    page.get_by_role("button", name="Done").click()
+    page.get_by_text("nests.active").wait_for()  # what differs
+    assert (city / CSV).read_text() == before
+
+    page.get_by_role("button", name="Fit it", exact=True).click()
+    page.get_by_role("heading", name="The project's model beside active_nest").wait_for(timeout=60 * SECONDS)
+    page.get_by_role("button", name="Fit it", exact=True).click()
+    page.get_by_text("The two say the same of every choice").wait_for(timeout=60 * SECONDS)
+    page.get_by_text("stays: too few choices tell").wait_for()  # the scale of the new nest
+    page.get_by_role("button", name="Write it to the project").click()
+    page.get_by_role("radio", name="Keep it as a scenario").click()
+    page.get_by_text("Compare a policy only with a run on the same model").wait_for()
+    page.get_by_role("radio", name="Replace the project's model").click()
+    page.get_by_role("button", name="Replace the model").click()
+    page.get_by_text("active_nest is the project's model now").wait_for()
+    assert "mu,active," in (city / CSV).read_text()
+    page.get_by_role("status", name="Written").get_by_role("button", name="Undo").click()
+    page.get_by_role("status", name="Written").wait_for(state="detached")
+    assert (city / CSV).read_text() == before
+
+
 def painted(box, change):
     """Every value that a control showed from the change until half a second after it."""
     box.evaluate("""(el) => { const seen = window.seen = []; const look = () => {

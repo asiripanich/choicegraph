@@ -38,7 +38,7 @@ import polars as pl
 import yaml
 
 from ..._near import closest, near
-from ..._yaml import load_yaml
+from ..._yaml import compose, load_yaml
 from ...data import key_text
 from ...errors import SpecError
 from ...spec import ChoiceModel
@@ -502,6 +502,47 @@ def with_values(text: str, values: Mapping[tuple[str, str], float]) -> str:
             lines[i] = lines[i][: old.start(1)] + number + lines[i][old.end(1) :]
     shown = ", ".join(f"{model}: {what} {value:g}" for (model, what), value in values.items())
     return _reads_as(lines, {**have, KEY: want}, f"write the new values yourself, under {KEY}: ({shown})")
+
+
+def let_go(text: str, models: Collection[str], null: Collection[str] = ()) -> str:
+    """project.yaml's text without what `coefficients:` says of these models, and every other line as it is. null: those
+    of them that get a null, which drops what the projects that this one extends change."""
+    have = load_yaml(text) or {}
+    given = have.get(KEY) or {}
+    want = {m: v for m, v in given.items() if m not in models} | dict.fromkeys(null)
+    body = {k: v for k, v in have.items() if k != KEY}
+    root = compose(text)
+    at = next((v for k, v in root.value if k.value == KEY), None) if isinstance(root, yaml.MappingNode) else None
+    lines = text.splitlines()
+    if given and isinstance(at, yaml.MappingNode) and not at.flow_style:
+        keys = key_lines(text)
+        first = keys[(KEY,)]  # the line after the key's own, from 0
+        margin = " " * at.start_mark.column
+        entries = [(k.value, k.start_mark.line, v.end_mark.line) for k, v in at.value]
+        for i, (model, start, _) in reversed(list(enumerate(entries))):
+            if model in models:
+                end = entries[i + 1][1] if i + 1 < len(entries) else _last(lines, start, at.start_mark.column) + 1
+                while end - 1 > start and not lines[end - 1].strip():
+                    end -= 1
+                del lines[start:end]
+        lines[first:first] = [f"{margin}{m}: null" for m in sorted(null)]
+        if not want:
+            del lines[first - 1]
+    elif null and KEY not in have:
+        lines += ["", f"{KEY}:", *(f"  {m}: null" for m in sorted(null))]
+    shown = ", ".join(sorted(models))
+    return _reads_as(lines, {**body, **({KEY: want} if want else {})}, f"take {shown} out under {KEY}: yourself")
+
+
+def _last(lines: list[str], start: int, margin: int) -> int:
+    """The last line of an entry that starts at `start` and is indented by `margin`."""
+    end = start
+    for i in range(start + 1, len(lines)):
+        if lines[i].strip() and len(lines[i]) - len(lines[i].lstrip()) <= margin:
+            break
+        if lines[i].strip():
+            end = i
+    return end
 
 
 def _reads_as(lines: list[str], want: dict, otherwise: str) -> str:

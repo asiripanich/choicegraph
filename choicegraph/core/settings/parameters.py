@@ -309,6 +309,11 @@ class Cells:
             for name in {cell.name, *(n.strip() for n in cell.name.split("|"))}:
                 self._by_name.setdefault(name, []).append(cell)
 
+    @property
+    def names(self) -> set[str]:
+        """The names of its coefficients."""
+        return {cell.name for cell in self.all}
+
     def pick(self, pattern: Pattern, where: str) -> list[Cell]:
         """The cells of a pattern; an error that starts with `where` when it picks none."""
         m = None if pattern.regex else _PATTERN.match(pattern.text)

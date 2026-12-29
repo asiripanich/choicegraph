@@ -724,7 +724,7 @@ def _fixed(view: ModelView, words: Words, names: "Names") -> dict | None:
     }
 
 
-def nests_of(view: ModelView, words: Words) -> dict | None:
+def nests_of(view: ModelView, words: Words, model: str) -> dict | None:
     """The tree of nests with each one's scale: {name, code, cell, children}; an alternative has no cell."""
     if view.nests is None:
         return None
@@ -734,7 +734,7 @@ def nests_of(view: ModelView, words: Words) -> dict | None:
     def grow(node: dict, top: bool = False) -> dict:
         code = node["name"]
         inner = bool(node["children"])
-        name = "Every alternative" if top else words.name(code)
+        name = "Every alternative" if top else words.name(code, model)
         if inner and not top and code in sets and code not in words.names:
             name = plain_name(code)
         return {

@@ -18,7 +18,7 @@ and those of the scenarios that start from it.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -32,11 +32,12 @@ if TYPE_CHECKING:
     from .scenarios import Scenario
 
 KEY = "specs"
+SCENARIO = "a scenario"  # what the folder of specs is of
 _READ = (".yaml", ".csv")
 _FIXED = {
-    "package.yaml": "a scenario runs its base's steps",
-    "entities.yaml": "a scenario has its base's tables and columns",
-    "summaries.yaml": "a scenario has its base's summaries, so that the runs can be compared",
+    "package.yaml": "runs its base's steps",
+    "entities.yaml": "has its base's tables and columns",
+    "summaries.yaml": "has its base's summaries, so that the runs can be compared",
 }
 
 
@@ -48,6 +49,7 @@ class Specs:
     name: str  # as the scenario's file has it
     at: str  # how a message about it starts: scenarios/cars_in_a_nest.yaml:3: specs
     files: Mapping[str, Path]  # by the path in the folder: activitysim/models/tour_mode_choice.yaml
+    what: str = SCENARIO  # that it is the folder of: a specification of an estimation has one too
 
     @property
     def packages(self) -> list[str]:
@@ -84,21 +86,27 @@ def read(given: object, file: Path, where: str, line: int) -> Specs:
     if not folder.is_dir():
         others = [p.name for p in beside.iterdir() if p.is_dir()]
         raise SpecError(f"{at}: there is no folder {name} beside {where}{closest(name, others)}")
+    return of_folder(folder, name, at)
+
+
+def of_folder(folder: Path, name: str, at: str, what: str = SCENARIO, but: Collection[str] = ()) -> Specs:
+    """The specs of a folder that is laid out as packages/ is. but: files at its top that are none of them."""
     files = {
         p.relative_to(folder).as_posix(): p
         for p in sorted(folder.rglob("*"))
         if p.is_file() and not any(part.startswith((".", "__pycache__")) for part in p.relative_to(folder).parts)
     }
+    files = {rel: path for rel, path in files.items() if rel not in but}
     if not files:
         raise SpecError(f"{at}: {name} has no files: copy the spec to change into {name}/<package>/models/")
     for rel, path in files.items():
         if why := _FIXED.get(path.name):
-            raise SpecError(f"{at}: {name}/{rel}: cannot change in a scenario: {why}")
+            raise SpecError(f"{at}: {name}/{rel}: cannot change in {what}: {what} {why}")
         if path.suffix not in _READ:
             raise SpecError(f"{at}: {name}/{rel}: holds specs (.yaml) and the CSVs that they name, and nothing else")
         if rel.count("/") < 2:
             raise SpecError(f"{at}: {name}/{rel}: is laid out as packages/ is: {name}/<package>/models/{path.name}")
-    return Specs(folder, name, at, files)
+    return Specs(folder, name, at, files, what)
 
 
 def files_of(scenario: Scenario) -> dict[str, Path]:
@@ -146,7 +154,7 @@ def _check(specs: Specs, package: str, mine: dict[Path, Path], roots: Sequence[P
             one, other = ({**s, **t}.get(key) for s, t in ((now, solve), (before, solved)))
             if key != "description" and one != other:
                 raise SpecError(
-                    f"{said}: {key}: is a setting of the step, and a scenario runs its base's steps: leave it as the "
+                    f"{said}: {key}: is a setting of the step, and {specs.what} runs its base's steps: leave it as the "
                     f"project has it ({'without it' if other is None else other})"
                 )
 
