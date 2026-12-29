@@ -567,6 +567,20 @@ def held_back(page, address: str):
     page.unroute(url)
 
 
+def first_late(page, address: str) -> list:
+    """[(the first request of this address from here on, its answer)] once that is there, for the test to hand over when it
+    likes. The later ones get no answer: one that is still being fetched when the test ends would be an error."""
+    url, asked, late = re.compile(address), [], []
+
+    def on(route) -> None:
+        asked.append(route)
+        if len(asked) == 1:
+            late.append((route, route.fetch()))
+
+    page.route(url, on)
+    return late
+
+
 def edits_of(app, monkeypatch) -> SimpleNamespace:
     """The values that the page has had written, in order. They wait for `go_on`, as they do for a busy machine."""
     out, edit = SimpleNamespace(go_on=threading.Event(), values=[]), app.answers.workspace.edit
@@ -3456,14 +3470,13 @@ def test_what_was_read_before_an_edit_does_not_hide_the_edit(app, page, city):
         file.write_text("constants: {walk_limit: 8}\n", encoding="utf-8")
     go(page, app, "scenarios")
     sees(page, "Every step fits", ".top")
-    late: list = []
-    page.route(re.compile("/api/changes"), lambda route: late.append((route, route.fetch())))
+    late = first_late(page, "/api/changes")
     types(page, cell(page, "walk_limit", "short_walks"), "7")
     while not late:
         page.wait_for_timeout(50)
     types(page, cell(page, "walk_limit", "shorter"), "6")
     sees(page, "walk_limit in shorter was 8, and is 6.", ".savebar")
-    route, answer = late[0]  # nothing that is read later comes and puts it right
+    route, answer = late[0]  # what is read later gets no answer, which would put it right
     with page.expect_response(re.compile("/api/changes")):
         route.fulfill(response=answer)
     page.wait_for_timeout(100)
@@ -3855,8 +3868,7 @@ def test_a_step_that_was_read_before_an_edit_does_not_hide_the_edit(app, page):
     ride, train = page.get_by_label("Constant, Shared ride").first, page.get_by_label("Constant, Train").first
     ride.wait_for()
     sees(page, "Every step fits", ".top")
-    late: list = []
-    page.route(re.compile("/api/step[?]"), lambda route: late.append((route, route.fetch())))
+    late = first_late(page, "/api/step[?]")
     ride.fill("-1.25")
     page.keyboard.press("Enter")
     while not late:
