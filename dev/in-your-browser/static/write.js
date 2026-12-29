@@ -197,7 +197,7 @@ function About({ x, names, term, numbersOf }) {
   if (x.kind === "number") {
     const { heads } = x.fresh ? { heads: [] } : numbersOf(x.code), some = heads.filter((h) => h.low !== null);
     return html`<div class="wabout"><p><${Pill} look=${COEF}>${x.label}<//></p>
-      ${x.fresh ? html`<p>${first(x.says.replace(/^new, /, ""))}. All start at 0, so nothing changes until you give it values.</p>` :
+      ${x.fresh ? html`<p>${first(x.says.replace(/^new, /, ""))}. ${x.coef.key.length ? "All start at 0, so nothing changes until you give it values" : "It starts at 0, so nothing changes until you give it a value"}.</p>` :
         html`${some.length ? html`<div class="wvals">${some.slice(0, 12).map((h) => html`<span>${h.name || "Its number"}</span><b>${range(h.low, h.high)}</b>`)}</div>` : null}<p class="mut">${readBy(x.coef, term)}</p>`}
       <p class="mono mut">${x.piece.t}</p></div>`;
   }
