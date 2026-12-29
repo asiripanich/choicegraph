@@ -317,7 +317,7 @@ The page needs none of these, and says more with them:
 | `labels:` in a model | the [parts of its utility](models/spec.md#labels), for the bars and the small maps | a part for each coefficient, with its plain name |
 | `minutes`, a derived column of the trips | how long each trip takes | every trip is drawn ten minutes long |
 | `uses_car`, a derived column of the trips | whether a trip takes a car of the household for certain; `tour.car > 0` where a household [shares its cars](extensions/activitysim/household-cars.md) | no row for the cars |
-| `clock`, a derived column of the trips | the hour at which a period begins, where the periods are not hours | no times and no timeline: the trips are a list |
+| `clock`, a derived column of the trips | the hour at which a period begins, where the periods are not hours | no times and no timeline: the trips are a list, and [a schedule's page](ui.md#reading-a-model) numbers its periods |
 
 The steps and modes of ActivitySim have their words already. For a step or a mode of your own, write them in `packages/activitysim/words.yaml`:
 

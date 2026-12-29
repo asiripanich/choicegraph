@@ -28,6 +28,7 @@ CITY = ROOT / "examples/brisbane"
 OUT = ROOT / "docs/_static/brisbane"
 SEEN, MODEL = token("rest"), token("focus")  # what the survey says, and what the model does
 NEAR = token("focus-soft")
+ALTERNATIVES = CITY / "project/packages/activitysim/models/tour_departure_and_duration_alternatives.csv"
 WIDE = 720
 CAR = "DRIVEALONE", "SHARED2", "SHARED3"
 TRANSIT = "WALK_TRANSIT", "PARK_RIDE", "KISS_RIDE"
@@ -406,6 +407,39 @@ def nest(work: Path) -> None:
         f"{v:.0f} {name}" for name, (v,) in rows.items()
     )
     picture("by-car-nest", 246, "Driving alone gets a little worse, and 100 tours stop: how do they go now?", said, out)
+
+
+def half_hours(work: Path) -> None:
+    """When workers leave home and when children leave school, by the half hour: the survey and the model."""
+    out = legend({"Survey, 2017 to 2024": SEEN, "Model": MODEL})
+    top, base, wide = 104, 224, 336
+    for k, (title, estimation, model, end, halves) in enumerate(
+        (
+            ("Workers leave home", "work_times", "mandatory_tour_scheduling_work", "start", range(10, 20)),
+            ("Pupils leave school", "times", "mandatory_tour_scheduling_school", "end", range(28, 38)),
+        )
+    ):
+        bundle, values = fitted(work, estimation, model)
+        at = pl.read_csv(ALTERNATIVES).select(pl.int_range(pl.len()).alias("alternative"), half=end)
+        made = shares(bundle, values).with_columns(pl.col("alternative").cast(pl.Int64)).join(at, on="alternative")
+        if model.endswith("school"):  # up to 17: who studies later comes and goes at any time
+            made = made.join(bundle.choosers.filter(pl.col("segment") < 3), on=bundle.key, how="semi")
+        found = made.group_by("half").agg(pl.col("chosen").cast(pl.Float64).sum(), pl.col("share").sum())
+        rows = {half: (chosen, share) for half, chosen, share in found.iter_rows()}
+        total = sum(chosen for chosen, _ in rows.values())
+        most, x0, step = max(max(rows[h]) for h in halves), 16 + 352 * k, wide / len(halves)
+        out.append(text(x0, 78, title, more=f' fill="{token("ink")}" font-weight="600"'))
+        out.append(f'<path d="M{x0},{base}h{wide}" stroke="{token("edge")}"/>')
+        for i, half in enumerate(halves):
+            x, (seen, said) = x0 + step * i, (base - (base - top) * v / most for v in rows[half])
+            out += [bar(x + 2, seen, step - 4, base, SEEN), bar(x + 9, said, step - 18, base, MODEL)]
+            share = f"{100 * rows[half][0] / total:.0f}%"
+            out.append(text(x + step / 2, min(seen, said) - 5, share, "middle", ' font-size="11"'))
+            out.append(text(x + step / 2, base + 16, clock(half / 2), "middle", ' font-size="11"'))
+    said = (
+        "Share of workers who leave home, and of pupils who leave school, in each half hour: the survey and the model"
+    )
+    picture("half-hours", 252, "Two half hours of the same hour can be very different", said, out)
 
 
 GROUPS = {
@@ -968,6 +1002,7 @@ def main(work: Path) -> None:
     to_work(work, zones, skims)
     modes(work, zones, skims)
     nest(work)
+    half_hours(work)
     check = pl.read_csv(CITY / "project/runs/base/check.csv", schema_overrides={"group": pl.String})
     first_run(check)
     through_the_day(check)

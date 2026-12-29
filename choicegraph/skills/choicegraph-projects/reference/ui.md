@@ -65,7 +65,7 @@ The columns depend on the model:
 |---|---|
 | a choice between a few options (mode, cars owned) | the options |
 | a choice of a zone | the groups the coefficients differ by, such as income or purpose |
-| a schedule | the hours, in three parts: when it leaves, when it gets back, how long it is away |
+| a schedule | the hours or [half hours](ui-results.md#what-a-project-can-tell-the-page), in three parts: when it leaves, when it gets back, how long it is away |
 | a household's joint day pattern | the options, with a tab each for a person alone, the people together, and the sixth person on |
 | a table of shares | the options, after the keys a row is matched by |
 

@@ -81,6 +81,24 @@ utilities:
 
 Four more groups, one for each purpose, explain little more for the numbers that they add. By bus and train the purpose says too little, so it is not there.
 
+## The day counts in half hours
+
+**Of 100 pupils, one leaves school between 14:00 and 14:30, and 18 in the half hour after that.** To the hour they would look the same. So a tour leaves home in one of 40 half hours, from 4:00 in
+the morning to 23:30, and leaves for home in the same one or a later one.
+
+![Share of workers who leave home, and of pupils who leave school, in each half hour: the survey and the model](_static/brisbane/half-hours.svg)
+
+The models number them by twice the clock, so 17 is 8:30. One line tells the app, which then shows times:
+
+```yaml
+# entities.yaml, the derived columns of the trips
+clock: depart / 2
+```
+
+- **More numbers are fitted, and the survey carries them.** Where fewer than 10 people left in a half hour, it shares its number with the next ones.
+- **A run takes no longer.** 100,000 homes choose their whole day in about 40 seconds, on four cores.
+- **Minutes would be too fine.** People round when they answer: 46 of 100 trips are said to leave at a full or a half hour, and 91 at a multiple of five minutes.
+
 ## How well each model fits
 
 <details>
