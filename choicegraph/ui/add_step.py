@@ -19,12 +19,14 @@ from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from .._yaml import load_yaml
+import yaml
+
+from .._yaml import load_yaml, with_names
 from ..spec_files import named_file
 from .edits import Change, EditError, change
 from .files import plain, read
 from .history import _named, _raw
-from .left_out import _loads, _says_step
+from .left_out import _loads
 from .step_edits import add_to_stage, flow, set_step_change
 
 if TYPE_CHECKING:
@@ -59,7 +61,10 @@ def ready(ws: "Workspace") -> dict:
             continue
         for label, file in _spare(ws, pkg).items():
             if label not in labels and f"{name}.{label}" not in shown and file.resolve() not in known:
-                own.append(_row(ws, loaded, name, label, file, labels))
+                own.append(_row(ws, loaded, name, label, _says(file), labels))
+        for label, says in _whole(ws, pkg).items():
+            if label not in labels and f"{name}.{label}" not in shown:
+                own.append(_row(ws, loaded, name, label, says, labels))
     for starter, folder in _others(ws):
         theirs, rows = _read_project(folder), []
         for name, pkg in decl.packages.items() if theirs else ():
@@ -67,7 +72,7 @@ def ready(ws: "Workspace") -> dict:
             for step in _steps_in(folder, name) if labels else ():
                 found = _file_of(folder, name, step.label) if step.folder else None
                 if theirs and found and step.label not in labels and pkg.find(f"models/{step.label}.yaml") is None:
-                    rows.append(_row(ws, theirs, name, step.label, found, labels))
+                    rows.append(_row(ws, theirs, name, step.label, _says(found), labels))
         if rows:
             others.append({"starter": starter, "rows": rows})
     return {
@@ -80,8 +85,8 @@ def ready(ws: "Workspace") -> dict:
     }
 
 
-def _row(ws: "Workspace", of: "_Loaded", package: str, label: str, file: Path, labels: list[str]) -> dict:
-    says = of.words.steps.get(label) or _says(file)
+def _row(ws: "Workspace", of: "_Loaded", package: str, label: str, says: str, labels: list[str]) -> dict:
+    says = of.words.steps.get(label) or says
     return {"name": label, "package": package, "says": says, "after": _beside(ws, package, label, labels, says)}
 
 
@@ -101,6 +106,32 @@ def _spare(ws: "Workspace", pkg: Any) -> dict[str, Path]:
             ):
                 out[path.stem] = path
     return out
+
+
+def _whole(ws: "Workspace", pkg: Any) -> dict[str, str]:
+    """The steps that a starter lists and that need no file, as the package's extension ships them whole, with what each does."""
+    from ..core.packages.extensions import find_step
+
+    out: dict[str, str] = {}
+    for _, folder in _others(ws):
+        for step in _steps_in(folder, pkg.name):
+            ships = find_step(f"{pkg.name}.{step.label}")
+            if (
+                ships
+                and _file_of(folder, pkg.name, step.label) is None
+                and pkg.find(f"models/{step.label}.yaml") is None
+            ):
+                out[step.label] = f"{ships.description[:1].upper()}{ships.description[1:]}."
+    return out
+
+
+def _says_step(path: Path) -> bool:
+    """Whether a file of models/ holds a step: a model's spec, or what the step runs."""
+    try:
+        raw = load_yaml(plain(read(path)))
+    except (yaml.YAMLError, OSError, ValueError):
+        return False
+    return isinstance(raw, dict) and any(k in with_names(raw, path) for k in ("model", "use", "python", "od_matrices"))
 
 
 def _says(file: Path) -> str:
@@ -200,8 +231,8 @@ def added(ws: "Workspace", loaded: "_Loaded", args: Mapping[str, Any]) -> tuple[
             raise EditError(f"{package} has a file {there} already; give the step another name")
         made = [Change(folder / rel, None, text, start=text) for rel, text in files.items()]
     elif source == "own":
-        if pkg.find(f"models/{name}.yaml") is None:
-            raise EditError(f"{package} has no file models/{name}.yaml")
+        if not _loads(pkg, name):
+            raise EditError(f"{package} has no file models/{name}.yaml that holds a step")
         made = []
     else:
         made = _copies(ws, package, name, source, folder)

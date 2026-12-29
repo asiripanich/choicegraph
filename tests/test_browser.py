@@ -2585,6 +2585,40 @@ def test_a_summary_that_is_open_makes_way_for_a_decision(app, page):
     page.get_by_role("article", name="tour_mode").wait_for()
 
 
+@pytest.fixture(scope="module")
+def greys(tmp_path_factory):
+    """A project with a decision that What they could choose cannot show, and a table that a map cannot."""
+    models = dict(day_project.MODELS)
+    models["workplace_location.yaml"] = models["workplace_location.yaml"].replace("od.MINUTES", "od.DIST")
+    models["summaries.yaml"] = "summaries:\n  each_age: {python: steps.each_age, reads: [persons.age]}\n"
+    code = 'def each_age(persons):\n    return persons.group_by("age").len().sort("age")\n'
+    root = day_project.make(tmp_path_factory.mktemp("greys") / "project", models=models, code=code)
+    day_project.skims(root, also="DIST")
+    day_project.run(root)
+    yield from served(root)
+
+
+@pytest.mark.parametrize(
+    ("look", "name", "why"),
+    [
+        ("could", "workplace_location", "it chooses among the zones"),
+        ("map", "each_age", "it is worked out by Python code"),
+    ],
+)
+def test_a_click_on_a_grey_name_says_why_it_cannot_be_shown(greys, page, look, name, why):
+    go(page, greys, f"results?base=base&show={look}")
+    decisions = page.get_by_role("navigation", name="Decisions")
+    decisions.get_by_text("or says why not").wait_for()  # with the first answer
+    grey = decisions.locator("button.cant")
+    assert grey.count() == 1 and grey.get_attribute("title").startswith(f"{name}: {why}")
+    grey.click()
+    said = page.locator("section.cstate").filter(has_text=why)
+    said.wait_for()
+    assert decisions.locator("[aria-current=true]").get_attribute("title").startswith(name) and name in page.url
+    decisions.locator("button:not(.cant)").first.click()
+    said.wait_for(state="detached")
+
+
 def test_where_a_run_differs_from_its_base_on_a_map(app, page, city):
     """The numbers are those of the server, which tests/test_dashboard_where.py counts; here: that they are in the right places."""
     go(page, app, "results?base=base&runs=short_walks")

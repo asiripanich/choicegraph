@@ -84,6 +84,7 @@ def test_a_zip_has_the_project_without_what_a_run_makes_again(tmp_path):
     root = tmp_path / "myregion"
     files = {"project.yaml", "scenarios/a.yaml", "inputs/skims.omx", "inputs/zones.csv", "inputs/own/manifest.json"}
     again = {"runs/base/run.json", "inputs/skims/manifest.json", "inputs/skims/skims.bin", ".choicegraph/kept"}
+    files.add(".choicegraph/taken_out.json")  # which steps the app took out, so that they can be put back there
     for name in files | again:
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text(name)
