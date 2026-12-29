@@ -299,17 +299,19 @@ name puts the scenario back before it starts.
 [where a pass stops](calibration-file.md#where-a-pass-stops), the [methods](calibration-file.md#methods) and
 [how it works](calibration-file.md#how-it-works).
 
-## Limitations
+## What it can't do, and what to do instead
 
-- **Not to road times, vehicle distance or matrices.** [Traffic counts](calibration-counts.md) can be a target.
-- **Not estimation.** The shifts are fitted to aggregate targets, with no standard errors. Many shifts against few target
-  rows follow noise: keep shifts fewer than target rows, set limits, and read
-  [how far each could be off](calibration-targets.md#does-anything-hold-this-shift). To fit coefficients to what people chose, see
-  [Estimation](estimation.md).
-- **Not inside a loop.** Give the calibration [a flow without the loop](calibration-targets.md#a-project-with-a-demand-and-supply-loop).
-- **Coefficients only.** [Constants](inputs.md) (`c.name`) do not move. Make a number a coefficient to calibrate it.
-- **One process.** The passes do not run in [blocks](workers-memory-chunks.md) or on several workers, so a pass needs
-  [the memory](calibration-file.md#time-and-memory) of a run in one piece and of its choice log.
+- **It can't aim at road times, distances driven or trip matrices.** Aim at [traffic counts](calibration-counts.md), or at how far from
+  home people work (a [summary](calibration-targets.md#several-targets-several-models) of persons by distance).
+- **It doesn't say why people choose.** It moves numbers until the totals fit, and many wrong numbers can give the right total. With 20 numbers to
+  move and 5 targets, it only copies noise. Move fewer numbers than you have target rows, limit how far each may go, and read
+  [how far each could be off](calibration-targets.md#does-anything-hold-this-shift). To learn from what each person chose, use
+  [estimation](estimation.md).
+- **It can't look inside a demand and supply loop**, where travel times change with every pass. Calibrate
+  [the demand alone](calibration-targets.md#a-project-with-a-demand-and-supply-loop), on the times that the loop settled on.
+- **It moves coefficients, not [constants](inputs.md)** (`c.name`), such as the price of fuel. To calibrate such a number, write it as a coefficient.
+- **It needs more memory than a run**, as it can't work in [blocks](workers-memory-chunks.md) or on several workers. Each pass holds all households and
+  [their choice log](calibration-file.md#time-and-memory) at once. If they don't fit, calibrate on a sample of the households.
 
 [All limitations](calibration-file.md#all-limitations) says which summaries of which models can be calibrated.
 

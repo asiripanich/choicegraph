@@ -67,11 +67,11 @@ whole Bay Area, 2.9 million households, was run on Windows with 4 cores and 16 G
 
 ## Limits
 
-- **A link to a person of another household, in blocks.** Rows of an input that link two households, such as a friend or a
-  driver, can't be used when several blocks run at once, and with `--blocks` what a step reads through the link can be empty.
-  Use `--blocks 1` for a project whose models read through one ([more](workers-memory-chunks.md#blocks-blocks)).
-- **One model at a time from Python.** `cg.model(name)` can't yet call origin-destination choices or leg departures
-  ([what it covers](models/call.md#which-models)).
+- **People linked across households need one block.** Say that your persons file names a friend of each person, and a model reads the friend's
+  workplace. A large run divides the households into [blocks](workers-memory-chunks.md#blocks-blocks), and the friend may be in another one, where it can't
+  be seen. The run then stops, or finds an empty value. Use `--blocks 1` for such a project.
+- **From Python, a few kinds of model can't be called by themselves.** `cg.model(name)` covers all but origin-destination choices and leg departures
+  ([what it covers](models/call.md#which-models)). Run the project, and read what they chose in its tables.
 - **ActivitySim.** The [coverage page](extensions/activitysim/coverage.md#gaps) lists every known difference.
 
 ## Not yet
