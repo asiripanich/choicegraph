@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "choicegraph"
 version = "0.4.0"
-description = "Fast, low-memory choice simulation for strategic transport models, with ActivitySim-style specs"
+description = "Fast, low-memory travel demand simulation: many scenarios, a range on every forecast, and import from ActivitySim."
 readme = "README.md"
 license = "BSD-3-Clause"
 license-files = ["LICENSE", "NOTICE"]
