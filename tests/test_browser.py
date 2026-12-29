@@ -2546,6 +2546,21 @@ def test_who_gains_is_told_by_group_and_by_where_they_live(tolled, page, width):
     assert page.evaluate("document.documentElement.scrollWidth") == width
 
 
+def test_who_gains_says_so_where_money_and_minutes_go_different_ways(tolled, page):
+    def turned(route):
+        said = route.fetch().json()
+        if "total" in said:
+            said["total"]["minutes"]["value"] = 1.164
+        route.fulfill(json=said)
+
+    page.route(re.compile("/gains"), turned)
+    go(page, tolled, "results?base=base&runs=toll&show=gains")
+    card = page.get_by_role("article", name="Who gains")
+    card.get_by_role("heading", name=re.compile(r"^Households lose \$")).wait_for()
+    assert "+1.2" in card.inner_text().split()
+    card.get_by_text("So all of them together lose money here, but gain time.").wait_for()
+
+
 def test_who_gains_needs_a_scenario_beside_the_base(tolled, page):
     go(page, tolled, "results?base=base&show=gains")
     page.get_by_role("heading", name="Nothing to compare").wait_for()
