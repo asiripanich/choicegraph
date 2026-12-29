@@ -41,7 +41,7 @@ from ..steps.package_files import step_names
 from ..tables import constants
 from ..world.catalog import take_scaling
 from ..world.inputs import changed
-from . import coefficient_rows, fetch, local, zone_map
+from . import coefficient_rows, fetch, groups, local, zone_map
 from .options import FLAGS
 
 KEY = "extends"
@@ -392,6 +392,7 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
     for scenario in scenarios:  # the coefficient rows it changes
         own = {f"{coefficient_rows.KEY}.{named.model}.{named.value[0]}" for named in scenario.rows if named.value}
         rows = [r for r in rows if r[0] not in own] + _coefficients(scenario.rows, scenario.label)
+    rows += [(key, _value(value), by) for key, value, by in groups.rows(scenarios)]
     rows += [(k, _value(v), local.FILE) for k, v in local.read(decl.config).given.items()]  # how this machine runs it
     present = {r[0] for r in rows}
     rows += [(k, _value(v), BY_DEFAULT) for k, v in _DEFAULTS.items() if k not in present]

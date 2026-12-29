@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from choicegraph.core.settings import coefficient_rows, extends
+from choicegraph.core.settings import coefficient_rows, extends, groups
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import ChoicegraphError
 from choicegraph.ui import pages, scenario_sheet
@@ -385,6 +385,25 @@ def test_a_scenario_that_goes_leaves_what_it_changes_to_those_that_start_from_it
     # its own asc[*/train] left nothing of asc[low/train], so that isn't written
     assert text(tree, "liked.yaml").startswith("coefficients: {tour_mode: {'asc[*/train]': 0.5, b_cost: -0.3}}\n")
     assert "low" not in text(tree, "liked.yaml") and of_a_run(tree, "liked") == liked
+
+
+def test_what_it_changes_for_a_group_of_people_stays_too(tree):
+    for name, said in {
+        "older.yaml": "groups:\n  old: {constants: {fuel: 1}, skims: {times: {'*_fare': 0}}}\n  rich: {constants: {fuel: 2}}\n",
+        "later.yaml": "extends: older\ngroups:\n  old: {constants: {fuel: 3}}\n",
+    }.items():
+        (tree / "scenarios" / name).write_text(said, encoding="utf-8")
+
+    def of(name: str) -> dict:
+        return groups.written(ProjectDecl.load(tree, scenario=name).scenario.groups, None)
+
+    before = of("later")
+    assert before["old"] == {"constants": {"fuel": 3}, "skims": {"times": {"*_fare": 0}}} and [*before] == [
+        "old",
+        "rich",
+    ]
+    do(tree, "delete_scenario", "older", others="keep")
+    assert "extends" not in text(tree, "later.yaml") and of("later") == before
 
 
 def test_the_rows_of_its_csv_go_to_a_csv_that_is_called_as_the_one_that_stays(tree):

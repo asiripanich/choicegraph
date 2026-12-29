@@ -1054,6 +1054,28 @@ SCENARIO = obj(
             "title": "Skims",
         },
         "options": described(ANY_MAP, "options of the project", "Options"),
+        "groups": described(
+            {
+                "type": "object",
+                "additionalProperties": obj(
+                    {
+                        "constants": described(
+                            {"type": "object", "additionalProperties": NUM},
+                            "constants that have another value for these people, by name",
+                            "Constants",
+                        ),
+                        "skims": described(
+                            obj({"times": _SKIM_KEYS["times"]}),
+                            "the skims that these people read times a number, in place of everybody's",
+                            "Skims",
+                        ),
+                    }
+                ),
+            },
+            "what changes for a part of the people alone, by the name of its segment in segments.yaml, such as "
+            '{over_65: {skims: {times: {"*_FAR": 0}}}}; who is in two has the numbers of the first',
+            "Groups of people",
+        ),
         "parts": described(
             {
                 "type": "object",

@@ -22,6 +22,7 @@ from typing import Any, Protocol
 from ._near import near
 from .errors import SpecError
 from .expressions import FUNCTIONS as OPS, function_names
+from .own_numbers import CHOOSER, Reader
 
 # the namespaces read from the skims, the legs of a trip or tour: the ends and the period of the matrix, each a key
 # of the spec's od: block
@@ -235,6 +236,10 @@ class Names(Protocol):
     def skim_prefix(self, leg: str, name: str) -> str:
         """What od[name].X (leg: od) puts before _X."""
 
+    @property
+    def own(self) -> Reader | None:
+        """What each chooser reads a number of its own for (`groups:` of a scenario)."""
+
 
 _SPACES = re.compile(r"""('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|\s+""", re.DOTALL)
 
@@ -296,14 +301,29 @@ class _Expand(ast.NodeTransformer):
     def visit_Attribute(self, node):
         v = node.value
         if isinstance(v, ast.Name):  # namespace.name: never substitute the namespace
-            return _constant_leaf(node) if v.id == CONSTANT else node
+            if v.id == CONSTANT:
+                own = self.names.own.constant(node.attr) if self.names.own else None
+                return (
+                    _constant_leaf(node)
+                    if own is None
+                    else ast.Attribute(ast.Name(CHOOSER, ast.Load()), own, ast.Load())
+                )
+            return self._skim(node, v.id)
         if isinstance(v, ast.Subscript) and isinstance(v.value, ast.Name) and v.value.id in ALT_LEGS:
             v.slice = self.visit(v.slice)
             if not (isinstance(v.slice, ast.Constant) and isinstance(v.slice.value, str | int)):
                 raise SpecError(f"{v.value.id}[...] needs a loop variable or a quoted name: {ast.unparse(node)!r}")
             prefix = self.names.skim_prefix(v.value.id, str(v.slice.value))
-            return ast.Attribute(ast.Name(v.value.id, ast.Load()), f"{prefix}_{node.attr}", ast.Load())
+            read = ast.Attribute(ast.Name(v.value.id, ast.Load()), f"{prefix}_{node.attr}", ast.Load())
+            return self._skim(read, v.value.id)
         return self.generic_visit(node)
+
+    def _skim(self, read: ast.Attribute, ns: str) -> ast.expr:
+        """A read of data, a skim times the chooser's own number where it has one."""
+        own = self.names.own.skim(split_period(read.attr)[0]) if self.names.own and ns in LEGS else None
+        if own is None:
+            return read
+        return ast.BinOp(read, ast.Mult(), ast.Attribute(ast.Name(CHOOSER, ast.Load()), own, ast.Load()))
 
     def visit_Call(self, node):
         node.args = [self.visit(a) for a in node.args]  # keep function names as they are

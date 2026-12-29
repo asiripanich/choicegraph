@@ -80,7 +80,8 @@ def parts_of(model: ChoiceModel, term: Term) -> list[Part]:
 def _read(model: ChoiceModel, term: Term, data: ast.AST) -> set[str]:
     """The names a part of a term reads: its data's, and those of the term's coefficients."""
     coefficients = () if term.coef is None else model.effective[term.coef].param_reads
-    return names_read(data) | {read.name for read in coefficients}
+    out = names_read(data) | {read.name for read in coefficients}
+    return out if model.own is None else out | model.own.constants_in(out)
 
 
 def _own_name(model: ChoiceModel, term: Term) -> str:

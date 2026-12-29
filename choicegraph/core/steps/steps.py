@@ -32,6 +32,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 import numpy as np
 import polars as pl
 
+from ... import own_numbers
 from ..._near import near
 from ...data import key_text
 from ...errors import DataError, SpecError
@@ -159,7 +160,8 @@ class ModelStep(StepDecl):
 
     def load(self) -> Any:
         """The model of its spec, not compiled."""
-        return load_model(*self.spec_key, folders=self.folders)
+        with own_numbers.reading(self.own):
+            return load_model(*self.spec_key, folders=self.folders)
 
     def spec_files(self) -> list[Path]:
         """Its spec and the specs it names, and those that they name."""

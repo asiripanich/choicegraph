@@ -128,6 +128,18 @@ def test_a_scenario_that_can_not_be_moved_says_why(tree):
     assert why() == "the run now is still going: wait until it ends, or stop it"
 
 
+def test_a_scenario_for_a_group_of_people_stays_one(tree):
+    older = tree / "scenarios/older.yaml"
+    older_text = "groups: {older: {constants: {walk_limit: 1}}}\n"
+    older.write_text(older_text, encoding="utf-8")
+    before = contents(tree)
+    with pytest.raises(ChoicegraphError, match=r"older changes things for a group of people alone \(older\)"):
+        promote(tree, "older", "today")
+    assert contents(tree) == before
+    promote(tree, "2050", "today")  # and it lies on what the project was
+    assert text(tree, "older") == f"extends: today\n{older_text}"
+
+
 def test_nothing_is_written_when_a_number_would_be_another_one(tree, monkeypatch):
     """The check comes after the files are written, scenario by scenario, so they go back."""
     was, settle, left = contents(tree), promote_module.settle, [3]
