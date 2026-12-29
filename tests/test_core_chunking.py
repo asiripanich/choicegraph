@@ -9,6 +9,7 @@ import pytest
 
 import choicegraph
 from choicegraph.core.choices import chunks
+from choicegraph.core.choices.choice import ChoiceResult
 from choicegraph.core.settings import local
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
@@ -95,6 +96,23 @@ def test_any_chunk_size_gives_the_same_choices_and_reasons(tmp_path, monkeypatch
     why = small.reasons.filter(model="place").pivot("term", index=["key", "option"], values="value")
     assert set(why.columns) == {"key", "option", "log(dest.jobs)", "sample_correction"}
     assert why["log(dest.jobs)"].abs().max() < math.log(5) and why["log(dest.jobs)"].std() > 0.1
+
+
+def test_the_chunks_of_a_model_hold_the_alternatives_once(tmp_path, monkeypatch):
+    """A step can have thousands of chunks, and a region tens of thousands of zones."""
+    joined, copies = ChoiceResult.joined, {}
+
+    def seen(parts):
+        of = lambda name: len({id(getattr(part, name)) for part in parts})
+        copies[parts[0].model] = len(parts), of("alt_ids"), of("labels")
+        return joined(parts)
+
+    monkeypatch.setattr(ChoiceResult, "joined", seen)
+    _run(_project(tmp_path / "zones", chunk=0.004))
+    _housing(tmp_path / "homes", 0.004, priced=False, households=200)
+    for model in ("place", "mode", "residential_location"):
+        many, *each = copies[model]
+        assert many > 3 and each == [1, 1]
 
 
 @pytest.mark.filterwarnings("ignore:divide by zero")
