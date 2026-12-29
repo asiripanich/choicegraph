@@ -74,8 +74,8 @@ function digits(d) {
   return lost ? 2 : 1;
 }
 
-// What the range of a run's change says. Of runs and their seeds: whether the change may be chance. The runs of a study have the same people
-// and the same random draws, so nothing there is chance: whether the change goes the same way whatever the inputs are.
+// What the range of a run's change says. Of runs and their seeds: whether the change may be chance. Every draw of a study has the same people
+// and random numbers, so nothing there is chance: whether the change goes the same way whatever the inputs are.
 export const drawnWords = (column) => ({
   same: /^all /.test(column.range || "") ? "the same way in every draw" : "the same way in at least 19 of 20 draws",
   both: "up in some draws and down in others",

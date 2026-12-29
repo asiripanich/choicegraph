@@ -58,7 +58,8 @@ The table is written to `runs/NAME/compare/benefits.csv`, with the low and high 
 1. **`method: eet`** in both runs. It gives each person the same [random numbers](concepts/packages.md) for the same option, so that the difference between the runs is the
    scenario's. The MTC and SANDAG starters say `method: monte_carlo`, as ActivitySim does, so put `method: eet` in your `project.yaml`. With `monte_carlo` the benefit would come
    out too low, and choicegraph gives none.
-2. **The same households and the same seed** in both runs, as for every [scenario](scenarios.md).
+2. **The same households and the same seed** in both runs. A [future year](future-years.md) has other households than today, so ask who gains from a policy of that year: it stands
+   beside the year.
 3. **A model that says what a dollar or a minute is worth.** The MTC and SANDAG starters do, for their trip mode choice, and the [Brisbane](brisbane.md) example does in minutes.
    For your own, see [below](#say-what-a-dollar-is-worth). The Results tab has **Who gains** only where the base has such a model.
 

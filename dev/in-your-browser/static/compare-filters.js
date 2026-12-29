@@ -133,7 +133,7 @@ function Level({ level, columns, run, made, filters, arrow, fresh, wrong, open, 
     ${own.map((c, i) => html`<${Chip} key=${c.text} chip=${c} run=${wrong ? null : run} made=${made} table=${table} edit=${start(table, i)} drop=${without(i)} open=${open && open.at === i} />`)}
     ${wrong ? html`<p class="error sm" role="alert">${wrong.replace(`${table}: `, "")}</p>` : null}
     <p class="mut csmall">${reach}</p>
-    ${fresh && differ.length ? html`<p class="clevel-runs">${differ.map(({ c, d, w }) => html`<span key=${c.name} class=${d.clear ? "clear" : ""} title=${`${c.label}: ${whole(level.values[c.name])} ${name.toLowerCase()} kept, ${w.text}, ${w.note}`}><${Mark} slot=${c.slot} hollow=${!d.clear} /><span class="sr-only">${c.label} </span>${w.text}</span>`)}</p>` : null}
+    ${differ.length ? html`<p class=${`clevel-runs${fresh ? "" : " cdim"}`}>${differ.map(({ c, d, w }) => html`<span key=${c.name} class=${d.clear ? "clear" : ""} title=${`${c.label}: ${whole(level.values[c.name])} ${name.toLowerCase()} kept, ${w.text}, ${w.note}`}><${Mark} slot=${c.slot} hollow=${!d.clear} /><span class="sr-only">${c.label} </span>${w.text}</span>`)}</p>` : null}
     <button class="btn small" aria-expanded=${!!open && open.at < 0} aria-label=${`Add a filter on ${name.toLowerCase()}`} onClick=${start(table, -1)}>+ Filter</button>
   </div>`;
 }

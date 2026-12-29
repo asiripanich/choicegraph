@@ -690,7 +690,8 @@ details.summary summary { cursor: pointer; }
 .cruns > .csmall { margin-bottom: 8px; }
 .cbase-pick { display: flex; align-items: center; gap: 8px; font-size: var(--t-small); color: var(--mut); margin-bottom: 8px; }
 .cbase-pick span { flex: none; }
-.cbase-pick select { flex: 1; min-width: 0; color: var(--ink); }
+.cbase-pick select { flex: 1; min-width: 0; min-height: 31px; color: var(--ink); }  /* as high with a run's name as with "the one each starts from" */
+.cbase-pick.can { flex-direction: column; align-items: stretch; gap: 3px; }  /* its longest choice needs the whole width */
 .crunlist { max-height: 46vh; overflow: auto; margin: 0 -6px; }
 .crun { display: flex; align-items: flex-start; gap: 8px; padding: 5px 6px; border-radius: 7px; cursor: pointer; font-size: var(--t-body); line-height: 1.35; }
 .crun:hover { background: var(--hover); }
@@ -810,6 +811,7 @@ details.summary summary { cursor: pointer; }
 .cheadrow.clear .cnum { font-weight: 600; color: var(--ink); }
 .crange { font-size: var(--t-small); color: var(--mut); font-variant-numeric: tabular-nums; font-weight: 400; }
 .cheadrow .crange { margin-left: auto; font-size: var(--t-small); }
+.cheadrow + .cbig { margin-top: 9px; }
 .csame { margin-top: 10px; }
 
 /* its bar of views and marks */
@@ -842,6 +844,7 @@ details.summary summary { cursor: pointer; }
 .crow.data:hover, .crow.data:focus-visible { background: var(--soft); }
 .crow > .cnum { text-align: right; }
 .crow > .ccol { font-size: var(--t-small); line-height: 1.25; overflow-wrap: anywhere; }
+.ccol small { display: block; font-size: var(--t-small); color: var(--mut); }
 .chead-by { font-size: var(--t-small); line-height: 1.25; overflow-wrap: anywhere; }
 .cellip { max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cname { line-height: 1.25; overflow-wrap: anywhere; min-width: 0; }
@@ -882,6 +885,7 @@ details.summary summary { cursor: pointer; }
 .ctable tbody th.cnest { font-weight: 600; }
 .ctable tbody th.cunder { padding-left: 14px; }
 .ctable .cchange { padding: 0; }
+.ctable .cnext { border-left: 1px solid var(--line); padding-left: 12px; }  /* where what stands beside another run begins */
 .cpanel.open .cchart, .cpanel.open .cvalues { overflow-x: auto; }
 
 /* what the studies take as uncertain, and a row in every run behind it */
@@ -930,6 +934,7 @@ details.summary summary { cursor: pointer; }
 
 .ctip { position: fixed; z-index: 20; pointer-events: none; background: #fff; border: 1px solid var(--ink); border-radius: 9px; padding: 9px 12px; font-size: var(--t-small); box-shadow: 0 10px 26px rgba(20, 20, 40, .14); }
 .ctip > p { margin-bottom: 4px; }
+.ctiprow + p { margin-top: 7px; }
 .ctiprow { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 0 7px; align-items: baseline; padding: 3px 0; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .ctiprow .mono { font-size: var(--t-small); overflow-wrap: anywhere; }
 .ctiprow > .mut { grid-column: 2 / -1; }
