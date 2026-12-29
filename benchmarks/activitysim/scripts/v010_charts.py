@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "docs"))
-from _look import FONT, alone, token
+from _look import FONT, alone, over, token
 
 CG, ASIM, SOFT = token("focus"), token("rest"), token("rest-soft")
 TEXT, LINE, PAPER = token("mid"), token("line"), token("paper")
@@ -523,7 +523,6 @@ def _lines(path, title, sub, series, tmax, xticks, bands=(), fill=None, notes=()
         f'<line x1="{x0}" x2="{x0 + pw}" y1="{ys(32):.1f}" y2="{ys(32):.1f}" stroke="{ASIM}" stroke-dasharray="5 4"/>'
     )
     out.append(f'<text x="{x0 + pw / 2:.1f}" y="{ys(32) - 6:.1f}" text-anchor="middle">32 GB limit</text>')
-    halo = f'stroke="{PAPER}" stroke-width="4" paint-order="stroke"'  # a label stays readable over a line
     peaks = []
     for k, (name, col, pts, peak_label) in enumerate(series):
         d = " ".join(f"{'ML'[i > 0]}{xs(t):.1f} {ys(v):.1f}" for i, (t, v) in enumerate(pts))
@@ -534,7 +533,7 @@ def _lines(path, title, sub, series, tmax, xticks, bands=(), fill=None, notes=()
         out.append(f'<path d="{d}" fill="none" stroke="{col}" stroke-width="2"/>')
         t, v = max(pts, key=lambda p: p[1])
         out.append(f'<circle cx="{xs(t):.1f}" cy="{ys(v):.1f}" r="4" fill="{col}"/>')
-        peaks.append(f'<text x="{min(xs(t) + 8, x0 + pw - 150):.1f}" y="{ys(v) - 8:.1f}" {halo}>{peak_label}</text>')
+        peaks.append(over(f'<text x="{min(xs(t) + 8, x0 + pw - 150):.1f}" y="{ys(v) - 8:.1f}">{peak_label}</text>'))
     out += peaks
     for i, line in enumerate(notes):
         out.append(f'<text x="16" y="{yb + 40 + 15 * i}" font-size="11">{line}</text>')

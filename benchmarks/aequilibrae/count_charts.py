@@ -16,7 +16,7 @@ import polars as pl
 from compare_counts import PERIODS, rmse, with_volumes
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "docs"))
-from _look import FONT, token
+from _look import FONT, over, token
 
 COUNTED, CARS, TRUCKS = token("rest"), token("focus"), token("focus-soft")
 INK, SOFT, GRID, PAPER = token("ink"), token("mid"), token("line"), token("paper")
@@ -166,7 +166,7 @@ def by_place(points: pl.DataFrame) -> str:
             f'<circle cx="{x(lon):.1f}" cy="{y(lat):.1f}" r="4" fill="{colour}" stroke="{PAPER}" stroke-width="0.5"/>'
         )
     out += [
-        f'<text x="{x(lon):.1f}" y="{y(lat):.1f}" text-anchor="middle" fill="{INK}" stroke="{PAPER}" stroke-width="3" paint-order="stroke">{city}</text>'
+        over(f'<text x="{x(lon):.1f}" y="{y(lat):.1f}" text-anchor="middle" fill="{INK}">{city}</text>', 3)
         for city, (lat, lon) in CITIES.items()
     ]
     below = -math.inf
