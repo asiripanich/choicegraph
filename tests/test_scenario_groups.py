@@ -1,5 +1,7 @@
 """Groups: what a scenario changes for a segment of the people alone (core.settings.groups, own_numbers)."""
 
+import json
+
 import polars as pl
 import pytest
 import yaml
@@ -7,6 +9,7 @@ import yaml
 import choicegraph
 from choicegraph.cli import main
 from choicegraph.core.batch import _said
+from choicegraph.core.dashboard.board import Board
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings.extends import config_rows
 from choicegraph.core.settings.project_decl import ProjectDecl
@@ -192,8 +195,12 @@ def test_a_saved_run_has_its_group_and_no_column_of_it(city, capsys):
     folder = city / "runs" / "for_older"
     for table in (folder / "outputs").rglob("*.parquet"):
         assert not [c for c in pl.read_parquet_schema(table) if c.startswith(("own_", "in_"))], table
+    assert json.loads((folder / "run.json").read_text(encoding="utf-8"))["scenario_groups"] == ["older"]
     (city / "segments.yaml").write_text("other: {persons: age >= 1}\n", encoding="utf-8")  # it keeps its own
     cg = choicegraph.load(folder)
+    assert not [c for c in cg.view("persons").columns if c.startswith(("own_", "in_"))]
+    offered = [c["name"] for c in Board(city).columns("for_older", "persons")]
+    assert "age" in offered and not [c for c in offered if c.startswith(("own_", "in_"))]
     logged = cg.log.choices("tour_mode").select("key", "prob")
     chances = cg.model("tour_mode").probabilities().group_by("key").agg(pl.col("prob").alias("each"))
     both = logged.join(chances, on="key")
