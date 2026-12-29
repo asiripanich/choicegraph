@@ -17,7 +17,7 @@
 .scn-for:focus-within { outline: 2px solid var(--acc); }
 .scn-for.some { color: var(--acc); font-weight: 600; }
 .scn-for-said::after { content: " ▾"; }
-.scn-for select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: 16px; }  /* smaller, and a phone zooms in */
+.scn-for select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: var(--t-field); }
 .scn-row.group > .scn-what { padding-left: 34px; }
 .scn-row.group > .scn-what > .mono { color: var(--mut); }
 .scn-heads > .scn-what { z-index: 2; justify-content: flex-start; }
