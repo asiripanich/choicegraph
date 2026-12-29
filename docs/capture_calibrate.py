@@ -202,9 +202,8 @@ def accepted(camera: Camera) -> None:
 
 
 def main(data: Path, out: Path, project: Path, chromium: str | None = None) -> None:
-    if (
-        project / "calibrations" / WORK
-    ).exists():  # the pictures were taken before, which left their calibrations in it
+    # taken before, the pictures left their calibrations in the project
+    if (project / "calibrations" / WORK).exists():
         shutil.rmtree(project)
     if not project.exists():
         make(project, data)
