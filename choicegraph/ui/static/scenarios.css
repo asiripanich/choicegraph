@@ -135,7 +135,7 @@
 @container scn (max-width: 600px) {  /* a phone: the names stay, the columns are swiped */
   .scn-table { --what: 134px; --base: 100px; --cell: 152px; --most: 190px; }
   .scn-head { --step: 20px; }
-  .scn-head.base { padding-left: 8px; }
+  .scn-head.base, .scn-about.base { padding-left: 8px; }
   .scn-what { padding-left: 14px; padding-right: 8px; }
   .scn-base { padding-left: 8px; padding-right: 8px; }
   .scn-cell input { min-height: 40px; }
@@ -169,4 +169,33 @@
 .ask-ways input { margin: 2px 0 0; accent-color: var(--acc); }
 .ask-ways small { grid-column: 2; font-size: var(--t-small); color: var(--mut); }
 .ask-go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 18px; }
-@media (max-width: 600px) { .ask > div { padding: 18px 16px 16px; } .ask-go .btn { min-height: 40px; } }
+.ask-wrong { color: var(--bad); }
+/* a scenario that is to be the project (scenarios-promote.js): the tree as it is, and as it is then */
+.ask.wide { width: min(760px, calc(100% - 24px)); }
+.ask-trees { display: grid; grid-template-columns: minmax(0, 1fr) 30px minmax(0, 1fr); margin: 16px 0 14px; }
+.ask-trees > b { place-self: center; font-weight: 400; font-size: var(--t-head); color: var(--mut); }
+.ask-tree { --step: 20px; border: 1px solid var(--line); border-radius: 10px; padding: 11px 14px 12px; }
+.ask-tree:last-child { border-color: var(--band-edge); background: var(--band); }
+.ask-tree h3 { font-size: var(--t-small); font-weight: 500; color: var(--mut); margin-bottom: 3px; }
+.ask-tree ul { list-style: none; margin: 0; padding: 0; }
+.ask-tree li { position: relative; padding: 4px 0 4px calc(var(--d) * var(--step)); line-height: 1.45; overflow-wrap: anywhere; }
+.ask-tree li:not(.root)::before { content: ""; position: absolute; left: calc((var(--d) - 1) * var(--step) + 6px); top: -4px; width: 9px; height: 18px; border: solid var(--tree); border-width: 0 0 2px 2px; border-bottom-left-radius: 5px; }
+.ask-tree i { position: absolute; left: calc(var(--l) * var(--step) + 6px); top: 0; bottom: 0; border-left: 2px solid var(--tree); }
+.ask-tree .mono { font-size: var(--t-code); }
+.ask-tree small { font-size: var(--t-small); color: var(--mut); }
+.ask-tree .me > .mono { font-weight: 600; color: var(--acc); }
+.ask-keep { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; }
+.ask-keep .sbox { width: 22ch; }
+.ask p + .ask-keep { margin-top: 14px; }
+.ask .ask-promise { margin-top: 14px; padding: 9px 12px; border-radius: 9px; background: var(--good-bg); color: var(--good); }
+.ask .ask-promise.care { background: var(--bad-bg); color: var(--bad); }
+.ask-promise + p.sm { margin-top: 9px; }
+.ask-cmd { flex: 1 1 200px; font: var(--t-small)/1.45 var(--mono); color: var(--mut); text-align: right; overflow-wrap: anywhere; }
+.ask-cmd.long { flex-basis: 100%; text-align: left; }
+@media (max-width: 600px) {
+  .ask > div { padding: 18px 16px 16px; }
+  .ask-go .btn { min-height: 40px; }
+  .ask-trees { grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 12px 0; }
+  .ask-trees > b { transform: rotate(90deg); }
+  .ask-cmd { flex-basis: 100%; text-align: left; }
+}

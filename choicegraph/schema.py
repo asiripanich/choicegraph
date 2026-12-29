@@ -56,6 +56,7 @@ KINDS = (
 STR = {"type": "string"}
 NUM = {"type": "number"}
 INT = {"type": "integer"}
+YEAR = {"type": ["string", "integer"]}  # text that may be a year: 2050 is a number to YAML
 BOOL = {"type": "boolean"}
 NAMES = {"anyOf": [STR, {"type": "array", "items": STR}], "description": "a name, or a list of names"}
 EXPR = {"type": ["string", "number", "boolean"], "description": "an expression"}
@@ -229,6 +230,9 @@ _STEP_CHANGE = {
 PROJECT = obj(
     {
         "name": described(STR, "what the app and the results call the project", "Name"),
+        "description": described(
+            YEAR, "what the project is, in a few words, such as today or 2050, beside its scenarios", "Description"
+        ),
         "extends": described(
             STR,
             "one parent project, which this one holds the changes to: <extension>/<starter> (activitysim/mtc) or a "
@@ -1028,13 +1032,10 @@ SEGMENTS = {
 }
 
 # scenarios/<name>.yaml (core.settings.scenarios)
-_SCENARIO_NAME = {"type": ["string", "integer"]}  # 2050 is a number to YAML
 SCENARIO = obj(
     {
-        "description": described(STR, "one line saying what the scenario is", "What it is"),
-        "extends": described(
-            _SCENARIO_NAME, "the scenario that it starts from; without it, the project as it is", "Starts from"
-        ),
+        "description": described(YEAR, "one line saying what the scenario is", "What it is"),
+        "extends": described(YEAR, "the scenario that it starts from; without it, the project as it is", "Starts from"),
         "constants": {**CONSTANTS, "title": "Constants"},
         "coefficients": described(
             {"type": "object", "additionalProperties": _CHANGED},
@@ -1094,7 +1095,7 @@ STUDY = obj(
             {"type": "integer", "minimum": 1}, "how many draws to run, besides the project as it is", "Runs"
         ),
         "scenarios": described(
-            {"type": "array", "items": _SCENARIO_NAME}, "scenarios to run with the same draws too", "Scenarios"
+            {"type": "array", "items": YEAR}, "scenarios to run with the same draws too", "Scenarios"
         ),
         "vary": described(
             obj(

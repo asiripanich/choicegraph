@@ -98,7 +98,7 @@ def _often_changed_of(start: Path) -> str:
     return re.sub(r"\A(#.*\n)+", "", own.read_text(encoding="utf-8")) if own.is_file() else ""
 
 
-def _copy(start: Path, folder: Path) -> None:
+def copy_whole(start: Path, folder: Path) -> None:
     """Every file that the project `start` is made of, into `folder`: all but its data, its runs, its README and what is
     this machine's (local.yaml). Of a project that extends another it is one project with the files of both, and the
     rows of coefficients: in the packages' CSVs."""
@@ -147,23 +147,34 @@ def _where(folder: Path) -> str:
     return "\n".join(["| to see or change | look in |", "| --- | --- |", *here])
 
 
+def why_not(folder: Path) -> str:
+    """Why no project can be made in this folder; "" when one can."""
+    if folder.exists() and (not folder.is_dir() or any(folder.iterdir())):
+        return f"{folder} already exists and is not empty: give a new folder name"
+    label = folder.resolve().name
+    if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", label):
+        return f"{label!r} is not a project name: letters, digits, '-', '_' and '.'"
+    return ""
+
+
+def unnamed(text: str) -> str:
+    """A project.yaml without its name:, as a project goes by that of its folder."""
+    return re.sub(r"(?m)^name:.*\n", "", text, count=1)
+
+
 def make(name: str | Path, source: str = "mtc", extend: bool = False) -> Path:
     """Make the project folder `name` from the starter `source`; returns the folder. extend: only what it changes will be
     in it, and the starter gives the rest."""
     folder = Path(name)
-    if folder.exists() and (not folder.is_dir() or any(folder.iterdir())):
-        raise SpecError(f"{folder} already exists and is not empty: give a new folder name")
-    label = folder.resolve().name
-    if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", label):
-        raise SpecError(f"{label!r} is not a project name: letters, digits, '-', '_' and '.'")
+    if why := why_not(folder):
+        raise SpecError(why)
     start, ref = find_starter(source)
     folder.mkdir(parents=True, exist_ok=True)
     try:
         path, more = folder / extends.OWN, _often_changed_of(start)
         if not extend:
-            _copy(start, folder)
-            # a project goes by its folder's name
-            text = re.sub(r"(?m)^name:.*\n", "", path.read_text(encoding="utf-8"), count=1)
+            copy_whole(start, folder)
+            text = unnamed(path.read_text(encoding="utf-8"))
             if _OFTEN_HEAD not in text:  # it is there in a copy of a project that this command made
                 text += often_changed(load_yaml(text), more)
             path.write_text(text, encoding="utf-8")
@@ -184,17 +195,25 @@ def make(name: str | Path, source: str = "mtc", extend: bool = False) -> Path:
                 "`choicegraph config` shows every setting and the file it comes from, and `choicegraph copy STEP` brings one\n"
                 "step's files here to edit."
             )
-        (folder / "inputs").mkdir(exist_ok=True)
-        (folder / "inputs" / "README.md").write_text(_inputs_note(folder), encoding="utf-8")
-        (folder / "runs").mkdir(exist_ok=True)
-        (folder / ".gitignore").write_text(GITIGNORE, encoding="utf-8")
-        (folder / "README.md").write_text(
-            f"# {label}\n\n{about}\n\n"
-            "```\nchoicegraph lint\nchoicegraph run          # saves to runs/base\nchoicegraph list         # lists the runs\n```\n\n"
-            "Put the input files in `inputs/` (its README.md says which).\n",
-            encoding="utf-8",
-        )
+        furnish(folder, about)
     except Exception:
         shutil.rmtree(folder, ignore_errors=True)
         raise
     return folder
+
+
+def furnish(
+    folder: Path, about: str, inputs: str = "Put the input files in `inputs/` (its README.md says which)."
+) -> None:
+    """What a new project has beside its settings: `inputs/` with a note on which files go there, `runs/`, a `.gitignore` and a
+    README. about, inputs: what the README says of the project, and of its input files."""
+    (folder / "inputs").mkdir(exist_ok=True)
+    (folder / "inputs" / "README.md").write_text(_inputs_note(folder), encoding="utf-8")
+    (folder / "runs").mkdir(exist_ok=True)
+    (folder / ".gitignore").write_text(GITIGNORE, encoding="utf-8")
+    (folder / "README.md").write_text(
+        f"# {folder.resolve().name}\n\n{about}\n\n"
+        "```\nchoicegraph lint\nchoicegraph run          # saves to runs/base\nchoicegraph list         # lists the runs\n```\n\n"
+        f"{inputs}\n",
+        encoding="utf-8",
+    )

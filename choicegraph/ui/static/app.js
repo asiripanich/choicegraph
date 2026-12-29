@@ -7,7 +7,7 @@
 import { html, render, useCallback, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { CalibrationPage } from "./calibrate-setup.js";
 import { ChangeBar } from "./changes.js";
-import { api, focusOn, GONE, keyOf, labelOf, OTHERS, leave, plural, Stopped } from "./common.js";
+import { api, focusOn, GONE, kept, keyOf, labelOf, OTHERS, leave, plural, Stopped } from "./common.js";
 import { writeHash } from "./compare-state.js";
 import { ADD, AddPage, isAdd } from "./add.js";
 import { AgainstPage } from "./against.js";
@@ -247,13 +247,14 @@ function App() {
       setSaving((n) => n - 1);
     }
   }), []);
-  // an edit of a settings file: what the server answers, or null when it was refused, which `refused` says where another place than the top of the page is meant
-  const settingEdit = useCallback((body, refused = failed) => once(JSON.stringify(body), async () => {
+  // an edit of a settings file: what the server answers, or null when it was refused, which `refused` says where another place than the top of the page is meant.
+  // to: what the server is asked to do, where it is more than an edit
+  const settingEdit = useCallback((body, refused = failed, to = "edit") => once(JSON.stringify([to, body]), async () => {
     clearTimeout(later.current);
     later.current = null;
     setSaving((n) => n + 1);
     try {
-      const out = await api("edit", body);
+      const out = await api(to, body);
       setChanges(out.changes);
       setNotice(null);
       setProject((p) => p && { ...p, looking: true });  // what lint found was found before this edit
@@ -266,6 +267,13 @@ function App() {
       setSaving((n) => n - 1);
     }
   }), []);
+  // a scenario that is made the project, and back: saved runs have other names then, and no screen goes back to one by the name that it had
+  const renamed = () => {
+    last.current = { ...last.current, run: "run", results: "results", explain: "explain" };
+    for (const key of [...kept.keys()]) if (/^explain\.|\|run$/.test(key)) kept.delete(key);
+    setForm((f) => ({ ...FORM, flow: f.flow }));
+  };
+  const promote = useCallback(async (body, refused) => { const out = await settingEdit(body, refused, "promote"); if (out) renamed(); return out; }, []);
   // of the step that is shown, which is still the one before while the next is read
   const shownFile = ((step && step.files || []).find((f) => f.open) || {}).file || null;
   const edit = useCallback((op, args) => stepEdit(step.id, op, args, shownFile), [step, shownFile]);
@@ -277,6 +285,7 @@ function App() {
     try {
       const out = await api("undo", from.id ? { ...what, open: { step: from.id, file: from.file } } : what);
       setChanges(out.changes);
+      if (what.turned) renamed();
       if (out.step && here.current === from) {
         if (!out.step.error) setStep(out.step);  // not only once lint has looked
         else if (!out.step.unread && isStep(from.id)) location.hash = ADD;  // a step that was added is out of the run again
@@ -343,7 +352,7 @@ function App() {
   const runColumn = (c) => { setForm({ ...form, things: [`${c.kind}/${c.name}`], name: "", from: "", asked: true }); visit("run"); };  // a scenario or a study
   if (place.screen === "scenarios" && place.finds) return frame(html`<${FindPage} name=${place.name} reads=${reads} post=${settingEdit} notices=${notices} run=${(name) => runColumn({ kind: "scenario", name })}
     go=${(name) => visit(name === null ? "scenarios" : findAddress(name))} toRuns=${() => visit("run")} />`);
-  if (place.screen === "scenarios") return frame(html`<${ScenariosScreen} changes=${changes} post=${settingEdit} undo=${undo} reads=${reads} open=${open} run=${runColumn}
+  if (place.screen === "scenarios") return frame(html`<${ScenariosScreen} changes=${changes} post=${settingEdit} promote=${promote} undo=${undo} reads=${reads} open=${open} run=${runColumn}
     find=${(name) => visit(findAddress(name))} report=${(run) => visit(resultsAddress(run))} notices=${notices} bar=${(says) => bar(null, "No changes. Type in a cell to change what a scenario says.", says)} />`);
   const loop = isLoop(where.id) ? (order.loops || []).find((l) => `loop:${l.name}` === where.id) : null;
   return frame(html`<div class="cols">

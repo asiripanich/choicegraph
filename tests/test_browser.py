@@ -2550,6 +2550,67 @@ def test_what_starts_from_a_deleted_scenario_keeps_its_numbers_or_goes_too(app, 
     assert yaml.safe_load((folder / "shorter.yaml").read_text(encoding="utf-8")) == {"constants": {"walk_limit": 0.5}}
 
 
+def test_a_scenario_becomes_the_project_and_one_undo_takes_it_back(app, page, city):
+    (city / "scenarios/shorter.yaml").write_text(
+        "extends: short_walks\nconstants: {walk_limit: 0.3}\n", encoding="utf-8"
+    )
+    (city / "scenarios/longer.yaml").write_text("constants: {walk_limit: 5}\n", encoding="utf-8")
+    said = lambda name="project.yaml": (city / name).read_text(encoding="utf-8")
+    was = said("constants.yaml")
+    go(page, app, "scenarios")
+    asks(page, "short_walks", "Make it the project…")
+    question = page.get_by_role("dialog", name="Make short_walks the project")
+    keep = question.get_by_label("What the project as it is now is called")
+    assert keep.input_value() == "today"
+    then = question.locator(".ask-tree").nth(1).get_by_role("listitem")
+    assert [" ".join(x.split()) for x in then.all_inner_texts()] == [
+        "Project short_walks", "shorter", "today the project until now", "longer",
+    ]  # fmt: skip
+    keep.fill("shorter")
+    sees(page, "has a scenario shorter already", ".ask-wrong")
+    question.get_by_role("button", name="Make it the project").click()  # which does nothing yet
+    keep.fill("2024")
+    question.locator(".ask-wrong").wait_for(state="detached")
+    sees(page, "The 2 saved runs stay good, so nothing has to run again.", ".ask-promise")
+    question.get_by_role("button", name="Make it the project").click()
+    sees(page, "short_walks is the project now", ".savebar")
+    cell(page, "walk_limit", "2024").wait_for()
+    assert (cell(page, "walk_limit", "2024").input_value(), cell(page, "walk_limit", "shorter").input_value()) == (
+        "9",
+        "0.3",
+    )
+    assert sorted(p.name for p in (city / "runs").iterdir()) == ["2024", "base"]
+    assert yaml.safe_load(said("scenarios/longer.yaml")) == {"extends": 2024, "constants": {"walk_limit": 5}}
+    page.get_by_role("button", name="Undo").click()
+    page.get_by_role("button", name="What to do with short_walks").wait_for()
+    assert said("constants.yaml") == was and not (city / "scenarios/2024.yaml").exists()
+    assert sorted(p.name for p in (city / "runs").iterdir()) == ["base", "short_walks"]
+
+
+def test_a_scenario_is_saved_as_a_project_of_its_own_and_opened(app, page, city):
+    (city / "scenarios/shorter.yaml").write_text(
+        "extends: short_walks\nconstants: {walk_limit: 0.3}\n", encoding="utf-8"
+    )
+    go(page, app, "scenarios")
+    asks(page, "short_walks", "Save as a project of its own…")
+    question = page.get_by_role("dialog", name="Save short_walks as a project of its own")
+    name = question.get_by_label("What the new project is called")
+    assert name.input_value() == "city_short_walks" and question.get_by_label("Take along").is_checked()
+    name.fill("city")
+    question.get_by_role("button", name="Save it").click()
+    question.locator(".ask-wrong").wait_for()
+    name.fill("near_city")
+    question.get_by_role("button", name="Save it").click()
+    sees(page, "near_city is a project of its own now", ".savebar")
+    assert (city / "scenarios/short_walks.yaml").is_file()
+    page.locator(".savebar").get_by_role("link", name="Open it").click()
+    page.wait_for_url("**near_city**")
+    page.get_by_role("navigation", name="Screens").get_by_role("button", name="Scenarios").click()
+    page.get_by_role("button", name="What to do with shorter").wait_for()
+    assert page.get_by_role("button", name=re.compile("^What to do with")).count() == 1
+    assert yaml.safe_load((city.parent / "near_city/constants.yaml").read_text(encoding="utf-8"))["walk_limit"] == 0.5
+
+
 def test_a_scenario_is_made_from_the_folder_of_a_year(app, page, city):
     project = city / "project.yaml"
     said = project.read_text(encoding="utf-8")

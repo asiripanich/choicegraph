@@ -26,7 +26,7 @@ from ..tables import constants as constants_file
 from ..world.layout import Layout
 from . import runs, seeds
 from .results import VALUES, ZERO_WHEN_MISSING, Results, groups_of, value_shown, zero_where_missing
-from .resume import TIMES, sha256_of
+from .resume import TIMES, digest_of, sha256_of
 
 if TYPE_CHECKING:
     from ..settings.scenarios import Scenario
@@ -207,10 +207,10 @@ def _says(layer: Scenario) -> tuple:
 
 
 def _copy(side: Results, file: str) -> str | None:
-    """The hash of a package's file as the run's own config/ has it, which is without the rows that a scenario changes;
-    None for a package that comes with choicegraph, and for a run that keeps no config/."""
+    """The hash of the numbers of a package's coefficients file as the run's own config/ has it, which is without the rows that
+    a scenario changes; None for a package that comes with choicegraph, and for a run that keeps no config/."""
     path = side.folder / runs.CONFIG / "packages" / file
-    return sha256_of(path) if path.is_file() else None
+    return digest_of(path, numbers=True) if path.is_file() else None
 
 
 def _own_keys(side: Results, name: str, by: list[Scenario]) -> dict | None:

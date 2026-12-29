@@ -23,6 +23,7 @@ prints the same options.
 | [`find`](#find) | everything | runs the project until a result is what you want, and gives the value of one number at which it is |
 | [`new`](#new) | a starter | makes a project folder with every file of a starter, yours to change |
 | [`copy`](#copy) | YAML only | in a project that extends another, brings one model's files into it, to edit there |
+| [`promote`](#promote) | the YAML and the skim names | makes a scenario the project, and what the project was a scenario |
 | [`import`](#import) | another tool's configs | turns an ActivitySim configs folder into a project |
 | [`list`](#list) | each run's run.json | lists the project's saved runs |
 | [`status`](#status) | a saved run and the YAML | says which steps of a saved run an edit made stale |
@@ -215,6 +216,9 @@ agent skills (for writing specs and projects): choicegraph skills install my_cit
 |---|---|
 | `--from STARTER` | copy a starter (`mtc`, `sandag` or `extension/starter`; default `mtc`) or a project folder |
 | `--extends STARTER` | [hold only what you change](#hold-only-what-you-change), and read the rest from the starter or project folder |
+| `--scenario NAME` | with `--from PROJECT`: [the project as that scenario is](new-base.md#save-it-as-a-project-of-its-own), with the scenarios that start from it |
+| `--alone` | with `--scenario`: without those scenarios |
+| `--with-inputs` | with `--scenario`: copy the input files too. Without it, both projects read the same ones |
 
 - **The folder** must not exist, or be empty. Its `.gitignore` keeps `inputs/`, `runs/` and `local.yaml` out of Git.
 - **A copy of a project folder** has its segments, scenarios, studies, calibrations and estimations too, but not its data, runs or
@@ -270,6 +274,25 @@ It takes several steps at once, and `--project FOLDER` for a project elsewhere.
 
 Often less will do: `steps:` in project.yaml [changes a step's settings](concepts/changing-a-project.md#changing-one-step), and
 `coefficients:` [a few coefficients](concepts/changing-a-project.md#changing-a-few-coefficients).
+
+## promote
+
+Makes a scenario the project, and keeps what the project was as a scenario. Every scenario keeps its numbers, and the saved runs stay good
+([Make a scenario the project](new-base.md)).
+
+```console
+$ choicegraph promote 2050 --keep-as today
+```
+
+| option | meaning |
+|---|---|
+| `--keep-as NAME` | what the project was is called this, as a scenario. Default: `description:` in `project.yaml`, if that can be a name |
+| `--others keep` | the other scenarios that started from the project start from that one, so they keep their numbers (the default) |
+| `--others follow` | they go on from the project, with its new numbers, and need a new run |
+| `--project FOLDER` | a project elsewhere |
+
+It compares what every scenario reads before and after, and writes nothing if a number would be another one. While a run goes, it is refused. The last line that it prints
+is the command that takes it back.
 
 ## import
 
@@ -398,7 +421,7 @@ Without a run it takes `base`. A project folder after the run compares against t
 | the run order | every step from the first difference |
 | a step in a loop | the whole loop |
 | project.yaml's `seed:`, `method:`, `sample:`, `options:`, `skip_failed_households:`, `inputs:` or `skims:`, or the Python that reads the data | every step, unless the command gave the seed or the option |
-| a column's unit, limits or description, a table's `checks:`, a comment | nothing: they change no result |
+| a column's unit, limits or description, a table's `checks:`, a comment, the order of the rows in a coefficients CSV | nothing: they change no result |
 | the input data, the skims, `summaries.yaml` | nothing: status does not look at them |
 | choicegraph itself | nothing, but status names the version that made the run |
 

@@ -134,6 +134,7 @@ Match observed targets <calibration>
 
 Scenarios: what if? <scenarios>
 Future years: what if, in 2050? <future-years>
+A new base: make a scenario the project <new-base>
 Segments: who is affected? <segments>
 What did what? <what-did-what>
 How sure is a forecast? <how-sure>

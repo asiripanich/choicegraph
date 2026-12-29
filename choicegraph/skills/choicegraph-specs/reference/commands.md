@@ -9,13 +9,13 @@ Each command with its options, as `choicegraph COMMAND --help` prints them.
 ```text
 usage: choicegraph [-h] [--version]
                    {graph,ui,mcp,lint,estimate,config,list,compare,compare
-                   activitysim,calibrate,new,copy,import,trace,status,compile,run,study,find,explain,coefficients,spec,tables,schema,skills}
+                   activitysim,calibrate,new,copy,promote,import,trace,status,compile,run,study,find,explain,coefficients,spec,tables,schema,skills}
                    ...
 
 Declare, check, draw, run and explain choice models.
 
 positional arguments:
-  {graph,ui,mcp,lint,estimate,config,list,compare,compare activitysim,calibrate,new,copy,import,trace,status,compile,run,study,find,explain,coefficients,spec,tables,schema,skills}
+  {graph,ui,mcp,lint,estimate,config,list,compare,compare activitysim,calibrate,new,copy,promote,import,trace,status,compile,run,study,find,explain,coefficients,spec,tables,schema,skills}
     graph               draw the model system: entities, links, models, inputs and run order
     ui                  open the project in a local browser app: the run order, each model's
                         utilities and coefficients
@@ -39,6 +39,8 @@ positional arguments:
                         (--extends: only your changes)
     copy                copy one step's files (its spec, coefficients) from the project's parent
                         into it, to edit them
+    promote             make a scenario the project, and keep what the project is now as a
+                        scenario: every one keeps its numbers
     import              turn another tool's configs into a project: import activitysim CONFIGS OUT
     trace               where a column comes from and which steps use it: trace tours.cars
     status              which steps of a saved run an edit made stale; no data is loaded
@@ -333,7 +335,9 @@ options:
 ### choicegraph new
 
 ```text
-usage: choicegraph new [-h] [--from STARTER | --extends STARTER] name
+usage: choicegraph new [-h] [--from STARTER | --extends STARTER] [--scenario NAME] [--alone]
+                       [--with-inputs]
+                       name
 
 positional arguments:
   name               the new project's folder
@@ -343,6 +347,11 @@ options:
   --from STARTER     copy every file of this starter (mtc, sandag) or project folder (default mtc)
   --extends STARTER  hold only what you change: the rest is read from this starter or project
                      folder, with its later fixes
+  --scenario NAME    with --from: the project as this scenario of it is, with the scenarios that
+                     start from that one
+  --alone            with --scenario: without those scenarios
+  --with-inputs      with --scenario: copy the input files too (by default the new project reads
+                     them where they are)
 ```
 
 ### choicegraph copy
@@ -356,6 +365,30 @@ positional arguments:
 options:
   -h, --help         show this help message and exit
   --project PROJECT  the project folder (default: the one this folder is in)
+```
+
+### choicegraph promote
+
+```text
+usage: choicegraph promote [-h] [--project PROJECT] [--keep-as NAME] [--others {keep,follow}] NAME
+
+Make a scenario the project. The project as it is now becomes a scenario, of the name that --keep-
+as gives, and the scenarios that start from the project start from that one. So every scenario
+keeps its numbers, and the saved runs go along under their new names: none has to run again. To
+make the kept one the project is the way back.
+
+positional arguments:
+  NAME                  a scenario of the project, such as 2050
+
+options:
+  -h, --help            show this help message and exit
+  --project PROJECT     the project folder (default: the one this folder is in)
+  --keep-as NAME        what the project of now is called as a scenario from then on, such as
+                        today (default: the description: in project.yaml, where that is a name)
+  --others {keep,follow}
+                        the other scenarios that start from the project: keep their numbers, and
+                        start from the one that is kept (default), or follow: go on from the
+                        project, with its new numbers, and need a new run
 ```
 
 ### choicegraph import

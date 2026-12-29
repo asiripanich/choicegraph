@@ -132,11 +132,14 @@ def children(folder: Path, name: str) -> list[Path]:
     return out
 
 
-def from_the_project(text: str) -> str:
-    """The text of a scenario's file without its extends:, so that it starts from the project."""
-    body = {k: v for k, v in load_yaml(text).items() if k != EXTENDS} or {"constants": {}}  # an empty file is none
-    lines = text.splitlines(keepends=True)
-    del lines[key_lines(text)[EXTENDS,] - 1]
+def starting_from(text: str, name: str) -> str:
+    """The text of a scenario's file that says `extends:`, so that it starts from the scenario of this name, "" for the project."""
+    said = name if str(load_yaml(name or "''")) == name else f"'{name}'"  # 2050 is read as a number, which is as good
+    raw = load_yaml(text)
+    body = {k: load_yaml(said) if k == EXTENDS else v for k, v in raw.items() if name or k != EXTENDS}
+    body = body or {"constants": {}}  # an empty file is none
+    lines, at = text.splitlines(keepends=True), key_lines(text)[EXTENDS,] - 1
+    lines[at : at + 1] = [f"{EXTENDS}: {said}\n"] if name else []
     out = "".join(lines)
     return out if load_yaml(out) == body else to_yaml(body)  # it was on the line of another key, or was all there is
 
@@ -227,7 +230,7 @@ def _read(path: Path, given: str) -> Scenario:
             raise SpecError(f"{where}: {key}: is a mapping, not {raw[key]!r}")
     refuse_settings(raw.get("options") or {}, f"{where}: options")
     description = raw.get("description")
-    if description is not None and not isinstance(description, str):
+    if description is not None and (isinstance(description, bool) or not isinstance(description, (str, int))):
         raise SpecError(f"{where}: description: is text")
     below = raw.get(EXTENDS)
     if EXTENDS in raw and (isinstance(below, bool) or not isinstance(below, (str, int))):
@@ -252,7 +255,7 @@ def _read(path: Path, given: str) -> Scenario:
         name,
         path.absolute(),  # the current folder may change
         given,
-        description,
+        None if description is None else str(description),
         dict(raw.get("constants") or {}),
         rows,
         dict(raw.get("inputs") or {}),

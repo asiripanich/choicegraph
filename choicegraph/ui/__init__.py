@@ -33,6 +33,13 @@ is a face on it, and nothing can be done only in the app.
     scenario_files.py  what the files that they read hold, and the folders of a year that a scenario can be made from
     scenario_merge.py  what a deleted one changes, written into those that started from it, so that their numbers stay
     scenario_runs.py   which of their saved runs an edit has put out of date
+    promotion.py       making a scenario the project: what the page asks, the press, and one Undo
+    promote.py         the tree turned, a step at a time down to the scenario, for the page and for `choicegraph promote`
+    swapped.py         the project and a scenario that starts from it with their values exchanged, in the lines of their files
+    swapped_rows.py    the same for rows of coefficients: which are written, and which come out
+    same_numbers.py    what every scenario reads, to compare before and after, and the rows that make up a difference
+    promote_runs.py    the saved runs that go along, under their new names and up to date
+    own_project.py     a scenario saved as a project of its own, with the input files or without
     left_out.py   the steps an owned package.yaml no longer lists, which Put back puts in again
     files.py      files as they are written: line ends, marks, and lines that others changed since
     changes.py    what differs between two versions of a file, one number or entry at a time, and taking it back
