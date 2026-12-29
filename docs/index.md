@@ -1,8 +1,10 @@
 # choicegraph
 
-**choicegraph runs ActivitySim's travel models faster and in less memory.** The models are the same
-ones, written as YAML specs with CSV coefficients. A run is usually a demand and supply loop: the models
-and a road assignment repeat until trips settle. These docs are written for people who know ActivitySim.
+**See what a policy would do to a whole region's travel, on one ordinary computer.**
+
+choicegraph simulates the daily choices of every household, several times [faster than ActivitySim](performance.md) and in less memory. So you
+can run [many scenarios](scenarios.md) and get [a range](how-sure.md) for each forecast, not a single number. Models are plain YAML and CSV
+files. [Import one](import-activitysim.md) from ActivitySim, change it in the [browser app](ui.md), or ask it questions from [an AI chat](ai-chat.md).
 
 **[Try it in your browser](in-your-browser.md)**: change a number and run a real model, with nothing to install.
 
