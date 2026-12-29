@@ -269,10 +269,42 @@ def _cpu_seconds() -> float:
             return t.user + t.system + t.children_user + t.children_system - collections
 
 
+_TRACE = open(f"/tmp/trace-{os.environ.get('PYTEST_XDIST_WORKER', 'main')}.txt", "w", encoding="utf-8")  # noqa: SIM115, S108
+
+
+def _by_thread() -> dict[str, float]:
+    import threading
+
+    names = {str(t.native_id): t.name for t in threading.enumerate()}
+    got = {}
+    for task in os.listdir("/proc/self/task"):
+        with contextlib.suppress(OSError):
+            stat = Path(f"/proc/self/task/{task}/stat").read_text(encoding="utf-8")
+            fields = stat[stat.rindex(")") + 2 :].split()
+            got[f"{task} {names.get(task, stat[stat.index('(') : stat.rindex(')') + 1])}"] = (int(fields[11]) + int(fields[12])) / 100
+    return got
+
+
 def _measure_cpu(item, phase):
+    import faulthandler
+
+    threads, times, full, wall = _by_thread(), os.times(), _FULL_COLLECTIONS["cpu"], time.time()
     start = _cpu_seconds()
+    faulthandler.dump_traceback_later(0.8, repeat=True, file=_TRACE)
     yield
-    setattr(item, f"stash_cpu_{phase}", _cpu_seconds() - start)
+    faulthandler.cancel_dump_traceback_later()
+    took = _cpu_seconds() - start
+    setattr(item, f"stash_cpu_{phase}", took)
+    if _is_quick(item) and (took > 1.2 or time.time() - wall > 1.2):
+        now, after = os.times(), _by_thread()
+        more = {name: round(cpu - threads.get(name, 0.0), 2) for name, cpu in after.items() if cpu - threads.get(name, 0.0) > 0.05}
+        kids = now.children_user + now.children_system - times.children_user - times.children_system
+        print(
+            f"TOOK {time.time():.1f} {item.nodeid} {phase}: {took:.2f} s counted, {time.time() - wall:.2f} s on the clock, user {now.user - times.user:.2f}, "
+            f"system {now.system - times.system:.2f}, children {kids:.2f}, full collections {_FULL_COLLECTIONS['cpu'] - full:.2f}, by thread {more}",
+            file=_TRACE,
+            flush=True,
+        )
 
 
 @pytest.hookimpl(hookwrapper=True)
