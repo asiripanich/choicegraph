@@ -56,7 +56,8 @@ WHEN = {
 # Vehicle Use), a part of which is people's own trips, in the travel survey
 HEAVY = 0.055
 OF_ALL_KM = {"VANS": HEAVY * 70 / 30, "HEAVY": HEAVY}
-CARS = {"DRIVEALONE": 1.0, "SHARED2": 2.0, "SHARED3": 3.33}  # people in a car, as in ../calibrated's classes.yaml
+BY_CAR = "DRIVEALONE", "SHARED2", "SHARED3"
+DRIVES = *BY_CAR, "PARK_RIDE"  # the tours whose person drives: on one by RIDE, somebody else does
 AROUND = 200  # how far from the region's middle, in km in a straight line, a town can be to count
 STEPS = np.array(
     [1, 2, 3.5, 5, 7.5, 10, 15, 20, 30, 40, 55, 75, 100, 140]
@@ -105,7 +106,8 @@ def towns(areas: gpd.GeoDataFrame, zones: pl.DataFrame, book: Path) -> pl.DataFr
 
 
 def driven(zones: pl.DataFrame, survey: dict[str, pl.DataFrame], km: np.ndarray) -> pl.DataFrame:
-    """The car trips of the survey, `n` cars a day each when it stands for all of today's people, their `km` and the hour they leave."""
+    """The trips that somebody of the survey drives, `n` cars a day each when it stands for all of today's people, their `km` and the hour they
+    leave. A passenger's trip is in the car of who drives them, and a joint tour is one row here."""
     asked = (
         survey["households"].filter(pl.col("weight") > 0).select("household_id", "weight")
     )  # the years whose homes have one
@@ -113,12 +115,12 @@ def driven(zones: pl.DataFrame, survey: dict[str, pl.DataFrame], km: np.ndarray)
     each = who["weight"].sum() / zones["residents"].sum()  # how much weight stands for one of today's people
     cars = (
         survey["trips"]
-        .filter(pl.col("trip_mode").is_in(list(CARS)), pl.col("origin") > 0, pl.col("destination") > 0)
+        .filter(pl.col("trip_mode").is_in(BY_CAR), pl.col("origin") > 0, pl.col("destination") > 0)
+        .join(survey["tours"].filter(pl.col("tour_mode").is_in(DRIVES)), on="tour_id", how="semi")
         .join(who, on="person_id")
     )
-    n = pl.col("weight") / each / pl.col("trip_mode").replace_strict(CARS, return_dtype=pl.Float64)
     far = km[cars["origin"].to_numpy() - 1, cars["destination"].to_numpy() - 1]
-    return cars.select("depart", n=n).with_columns(km=pl.Series(far))
+    return cars.select("depart", n=pl.col("weight") / each).with_columns(km=pl.Series(far))
 
 
 def how_often(zones: pl.DataFrame, cars: pl.DataFrame, km: np.ndarray):

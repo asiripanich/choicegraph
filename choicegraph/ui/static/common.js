@@ -167,7 +167,7 @@ export const stageName = (s) => { const t = (s || "steps").replace(/_/g, " "); r
 export const inCase = (model, name) => model.options.length && model.options[0].code === model.options[0].code.toUpperCase() ? name.toUpperCase() : name;
 export const labelOf = (id) => id.slice(id.indexOf(".") + 1);
 const APPLE = /Mac|iPhone|iPad/.test(navigator.platform || "");  // how a key is written there
-export const CTRL = APPLE ? "⌘" : "Ctrl+", SHIFT = APPLE ? "⇧" : "Shift+";
+export const CTRL = APPLE ? "⌘" : "Ctrl+", SHIFT = APPLE ? "⇧" : "Shift+", ALT = APPLE ? "⌥" : "Alt+";
 // the key that was pressed: "Enter", or what it writes, in small letters. With Ctrl or ⌘ it is the key of a Latin keyboard: Ctrl and
 // the Z of a Thai one write ผ
 export const keyOf = ({ key, code, ctrlKey, metaKey }) => key.length > 1 ? key : !(ctrlKey || metaKey) || key < "\u007f" ? key.toLowerCase() :

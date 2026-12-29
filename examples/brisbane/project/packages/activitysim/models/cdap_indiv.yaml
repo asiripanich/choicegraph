@@ -20,6 +20,7 @@ utilities:
 - p.worker_under_35[alt] * (chooser.is_worker and chooser.age < 35)
 - p.worker_60_up[alt] * (chooser.is_worker and chooser.age >= 60)
 - p.retired_80_up[alt] * (chooser.ptype == 5 and chooser.age >= 80)
+- p.no_licence[alt] * (chooser.adult and not chooser.licence)
 - p.no_cars[alt] * household.no_cars
 - p.few_cars[alt] * household.few_cars
 - p.reach_on_foot[alt] * ((chooser.ptype == 4 or chooser.ptype == 5) * orig.reach_on_foot)

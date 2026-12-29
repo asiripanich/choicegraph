@@ -35,6 +35,13 @@ This finds 6,415 joint tours. Two checks say that the rule is right:
 - **A looser rule finds little more.** Allowing 10 minutes of difference adds 1% more pairs, and in 4 of 10 of those both people drove
   alone, so they were not together.
 
+## Who drove
+
+The survey asks each person whether they were the driver. A tour in a shared car belongs to a driver when they drove on it, and to a passenger when they never did.
+Of those with a known mode, 28% are made by a driver who took somebody along, and 17% as a passenger.
+
+A model that keeps the two apart can say [whose car it is](brisbane-cars.md): a driver takes one of the household's, and a passenger takes none.
+
 ## What to look out for
 
 Every survey has traps like these. Count each thing in two ways before you trust it.

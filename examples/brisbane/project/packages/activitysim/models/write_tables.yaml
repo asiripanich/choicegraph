@@ -38,6 +38,9 @@ tours:
     - start
     - end
     - tour_mode
+    - car_available
+    - car
+    - station
     - stop_frequency
 trips:
   file: synthetic_trips

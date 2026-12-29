@@ -123,35 +123,35 @@ What if every bus, train, tram and ferry in [Brisbane](https://cg.amarin.dev/sta
 $ choicegraph compare faster_transit.models
 faster_transit.models beside models
 
-                             models  faster_transit.models              change               range
+                              models  faster_transit.models             change               range
 
 trips_by_mode (share)
-  BIKE                         1.4%                   1.4%           -0.04 pts   -0.1 to -0.01 pts  
-  DRIVEALONE                  45.9%                  45.2%            -0.8 pts    -0.8 to -0.7 pts  
-  KISS_RIDE                    0.6%                   0.7%            +0.1 pts    +0.1 to +0.2 pts  
-  PARK_RIDE                    1.2%                   1.4%            +0.2 pts    +0.1 to +0.2 pts  
-  SHARED2                     23.2%                  22.9%            -0.2 pts    -0.3 to -0.2 pts  
-  SHARED3                     15.8%                  15.6%            -0.1 pts    -0.2 to -0.1 pts  
-  WALK                         7.6%                   7.6%           -0.02 pts  -0.04 to +0.01 pts ?
-  WALK_TRANSIT                 3.0%                   3.9%            +0.8 pts    +0.8 to +0.9 pts  
+  BIKE                          1.4%                   1.3%           -0.1 pts   -0.1 to -0.03 pts  
+  DRIVEALONE                   46.3%                  45.8%           -0.5 pts    -0.6 to -0.4 pts  
+  KISS_RIDE                     0.6%                   0.7%           +0.1 pts   +0.04 to +0.1 pts  
+  PARK_RIDE                     1.3%                   1.5%           +0.2 pts    +0.2 to +0.3 pts  
+  SHARED2                      22.6%                  22.4%           -0.2 pts    -0.3 to -0.2 pts  
+  SHARED3                      16.1%                  16.0%           -0.2 pts    -0.2 to -0.1 pts  
+  WALK                          7.4%                   7.4%          -0.03 pts    -0.1 to 0.00 pts ?
+  WALK_TRANSIT                  3.0%                   3.7%           +0.7 pts    +0.7 to +0.8 pts  
   and 2 rows that changed less
 ```
 
-Chance hardly matters here: +0.8 to +0.9 points. For the other two doubts, the example has a study, ready to run:
+Chance hardly matters here: +0.7 to +0.8 points. For the other two doubts, the example has a study, ready to run:
 
 ```console
 $ choicegraph study how_sure examples/brisbane/calibrated --sample 20000 --flow models
 ```
 
 
-**What we can say.** Faster transit adds 0.7 to 0.9 points in 90 of 100 draws, and adds in every one of them. How many use transit at all is much less sure: 2.3% to
+**What we can say.** Faster transit adds 0.6 to 0.9 points in 90 of 100 draws, and adds in every one of them. How many use transit at all is much less sure: 2.5% to
 3.7% of all trips. Many doubts are the same with and without the scenario, so they drop out of the change.
 
-**What it varies.** All 1,295 numbers that were [estimated](https://cg.amarin.dev/stable/brisbane-estimates.html), by the errors of the survey, and the times of cars and of transit by up to 10% each.
+**What it varies.** All 1,320 numbers that were [estimated](https://cg.amarin.dev/stable/brisbane-estimates.html), by the errors of the survey, and the times of cars and of transit by up to 10% each.
 **The 10% is our guess**: nobody has measured how far off those times are. The people, the jobs and the prices stay as they are, and count as certain.
 `--flow models` leaves out [the loop with the roads](https://cg.amarin.dev/stable/brisbane-roads.html), which would make its own car times in place of the drawn ones.
 
-**What it costs.** 60 draws, each with and without the scenario, took 11 minutes for 20,000 households, with four runs at once of 0.4 GB each.
+**What it costs.** 60 draws, each with and without the scenario, took 14 minutes for 20,000 households, with four runs at once of 0.4 GB each.
 
 <details>
 <summary>All that the study prints</summary>
@@ -159,33 +159,34 @@ $ choicegraph study how_sure examples/brisbane/calibrated --sample 20000 --flow 
 ```console
                         project   90 in 100 runs lie between   moved most by
 trips_by_mode (share)
-  DRIVEALONE              0.459   0.452 and 0.465              transit times 53%, estimated coefficients 37%
-  SHARED2                0.2318   0.2269 and 0.2349            estimated coefficients 66%, transit times 24%
-  SHARED3                0.1575   0.1539 and 0.1611            estimated coefficients 88%, transit times 11%
-  WALK                   0.0761   0.0732 and 0.0801            estimated coefficients 73%, car times 27%
-  WALK_TRANSIT            0.030   0.023 and 0.037              transit times 67%, estimated coefficients 32%
-  BIKE                   0.0141   0.0126 and 0.0153            estimated coefficients 100%
+  DRIVEALONE              0.463   0.457 and 0.468              estimated coefficients 66%, transit times 27%
+  SHARED2                0.2264   0.2219 and 0.2309            estimated coefficients 74%, car times 15%
+  SHARED3                0.1611   0.1593 and 0.1657            estimated coefficients 98%
+  WALK                   0.0745   0.0714 and 0.0771            estimated coefficients 78%, car times 21%
+  WALK_TRANSIT            0.030   0.025 and 0.037              estimated coefficients 58%, transit times 37%
+  BIKE                   0.0135   0.0124 and 0.0149            estimated coefficients 100%
   and 4 more
-days_at_home (share)
-  No_Telecommute          0.703   0.697 and 0.709              estimated coefficients 100%
-  2_days_week            0.1075   0.1035 and 0.1119            estimated coefficients 100%
-  1_day_week             0.0849   0.0810 and 0.0891            estimated coefficients 95%
-  3_days_week            0.0650   0.0616 and 0.0686            estimated coefficients 100%
-  4_days_week            0.0395   0.0375 and 0.0425            estimated coefficients 96%
+own_tours_for (share)
+  escort                  0.374   0.368 and 0.379              estimated coefficients 96%
+  othdiscr               0.2290   0.2240 and 0.2339            estimated coefficients 100%
+  shopping               0.1837   0.1793 and 0.1878            estimated coefficients 94%
+  othmaint               0.1380   0.1347 and 0.1407            estimated coefficients 100%
+  social                 0.0386   0.0370 and 0.0408            estimated coefficients 100%
+  eatout                 0.0372   0.0356 and 0.0392            estimated coefficients 100%
 more tables: 3 more by name and 13 by zone, by hour or by two columns; every table is in ranges/
-2 of 495 results are the same in every run, and are left out
+2 of 502 results are the same in every run, and are left out
 
 faster_transit beside the base, same draws
                          project   90 in 100 runs lie between                           moved most by
 trips_by_mode (share)
-  WALK_TRANSIT           +0.0085   +0.0071 and +0.0093          up in 60 of 60 runs     estimated coefficients 50%, transit times 45%
-  DRIVEALONE             -0.0075   -0.0080 and -0.0062          down in 60 of 60 runs   estimated coefficients 62%, transit times 36%
-  SHARED2               -0.00240   -0.00275 and -0.00183        down in 60 of 60 runs   estimated coefficients 87%, transit times 10%
-  PARK_RIDE             +0.00179   +0.00133 and +0.00216        up in 60 of 60 runs     estimated coefficients 83%, car times 15%
-  SHARED3               -0.00112   -0.00156 and -0.00083        down in 60 of 60 runs   estimated coefficients 100%
-  KISS_RIDE             +0.00128   +0.00076 and +0.00127        up in 60 of 60 runs     estimated coefficients 96%
+  WALK_TRANSIT           +0.0073   +0.0062 and +0.0088          up in 60 of 60 runs     estimated coefficients 88%
+  DRIVEALONE             -0.0051   -0.0061 and -0.0041          down in 60 of 60 runs   estimated coefficients 80%, transit times 14%
+  SHARED2                -0.0024   -0.0031 and -0.0021          down in 60 of 60 runs   estimated coefficients 100%
+  PARK_RIDE             +0.00204   +0.00173 and +0.00255        up in 60 of 60 runs     estimated coefficients 100%
+  SHARED3               -0.00151   -0.00214 and -0.00132        down in 60 of 60 runs   estimated coefficients 100%
+  KISS_RIDE             +0.00066   +0.00063 and +0.00098        up in 60 of 60 runs     estimated coefficients 100%
   and 4 more
-4 of 495 results do not change in any run, and are left out
+5 of 502 results do not change in any run, and are left out
 
 the results as a page: examples/brisbane/calibrated/runs/how_sure.models/report.html
 ```
@@ -196,7 +197,7 @@ the results as a page: examples/brisbane/calibrated/runs/how_sure.models/report.
 
 No range says whether the model has the right form. These doubts stay outside of it, however many households or runs you make:
 
-- **What the model leaves out**, such as a parent who drives a child to school, or a car that somebody else has taken.
+- **What the model leaves out**, such as which parent drives a child to school, or a car that comes with a job.
 - **How it puts together what it has.** A model with another structure, fitted to the same survey, could answer otherwise.
 - **What was held or fixed in the fit.** It has no error, so a study takes it as certain. The constants that a calibration moved keep the error of the fit, and not one of
   the targets.

@@ -15,11 +15,12 @@ prepare:
     party: 1
     parent_mode: "''"
     age: person.age
-    licence: person.licence
+    can_drive: person.can_drive
     female: person.female
     hhsize: person.household.hhsize
     no_cars: person.household.no_cars
     few_cars: person.household.few_cars
+    car_available: person.household.auto_ownership > 0
     after_covid: person.household.after_covid
     cheap_fares: person.household.cheap_fares
 

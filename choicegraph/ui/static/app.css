@@ -248,6 +248,7 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .tr > * { border-right: 1px solid var(--thin); min-width: 0; }
 .tr > *:first-child, .tr > *:last-child { border-right-color: transparent; }
 .th { position: sticky; top: 0; z-index: 3; background: #fff; font-size: var(--t-small); color: var(--mut); border-bottom-color: var(--edge); align-items: end; }
+[data-own], [data-own] > .row { scroll-margin-top: 52px; }  /* a row that is brought into sight is not under the heads */
 .th > * { padding: 7px 8px; }
 .th > :first-child { align-self: stretch; }
 .th > .bt { align-self: stretch; display: flex; align-items: flex-end; }
@@ -324,6 +325,23 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .row > .rh, .sub > .subname, .th > .bt, .plain > .tl, .cbars > .barsay { position: sticky; left: 34px; z-index: 1; background: #fff; }
 .tr > .stick { position: sticky; z-index: 1; background: #fff; }
 .row.sel > .rn, .row.sel > .rh { background: var(--acc-bg); }
+/* a row that the mouse takes along by its name, and the line where it would go (lines.js) */
+[data-own] { position: relative; }
+[data-own].dragging { opacity: .45; }
+[data-own].drop::before { content: ""; position: absolute; z-index: 2; left: 0; right: 0; top: -1px; height: 2px; background: var(--acc); pointer-events: none; }
+[data-own].drop.after::before { top: auto; bottom: 0; }
+/* where it went is lit for a moment */
+[data-own].landed > .row > .rn, [data-own].landed > .row > .rh { animation: landed 1.8s ease-out; }
+@keyframes landed { from, 30% { background: #e3d4fb; } }
+/* a term that is switched off: in grey, with nothing to edit */
+.offh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; padding: 6px 10px 3px 8px; }
+.offr .tl { color: var(--mut); }
+.offr .chip { padding-top: 0; padding-bottom: 0; }
+.offr .raw::before { content: "# "; }
+.offr .fx, .offr .raw { filter: grayscale(1); opacity: .85; }
+.offr .ft { cursor: default; }
+.offr .ft:hover .fx, .offr .ft:hover .raw { outline: 0; background: transparent; }
+.still { justify-content: flex-end; padding-right: 11px; font-size: var(--t-body); font-variant-numeric: tabular-nums; color: var(--mut); }
 .det { background: var(--acc-bg); padding: 4px 20px 12px 42px; border-bottom: 1px solid #ded0f7; }
 .det.new { padding-top: 12px; }
 .dl { display: flex; align-items: baseline; gap: 16px; }
@@ -1119,6 +1137,7 @@ details.summary summary { cursor: pointer; }
   .savebar { position: sticky; bottom: 0; z-index: 4; flex-wrap: wrap; }
 }
 @media (max-width: 900px) {
+  .page { scroll-padding-bottom: 88px; }  /* the bar in two lines */
   .rail { width: 190px; }
   .top { height: auto; min-height: 52px; flex-wrap: wrap; padding: 6px 12px; }
   .ext { display: none; }

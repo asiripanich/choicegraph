@@ -4,18 +4,20 @@ use which rows.
 A term is one item of `utilities:` (or `utility:` in a choice among entities). It runs from its `- ` line to the
 line before the next item (or the next key), so a long term written over several lines with `>-` is one term.
 Its text is split into tokens the page colours: coefficients (`p.name`), constants (`c.name`), data (`chooser.x`,
-`od.DIST`), functions, numbers, text and the rest. A coefficient row is one line of the spec's CSV, the one with its own
-name unless `coefficients:` names another, found in the package's folders nearest first, as a run finds it. Everything
-else in the spec is in `parts` and `nests` (parts.py).
+`od.DIST`), functions, numbers, text and the rest. A term that is switched off is a comment among them (`off_items`). A
+coefficient row is one line of the spec's CSV, the one with its own name unless `coefficients:` names another, found in
+the package's folders nearest first, as a run finds it. Everything else in the spec is in `parts` and `nests` (parts.py).
 """
 
 from __future__ import annotations
 
+import ast
 import csv
 import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
+from typing import NamedTuple
 
 import yaml
 
@@ -64,6 +66,13 @@ class Term:
 
 
 @dataclass
+class OffTerm(Term):
+    """A term that is switched off. Its index is its place among these."""
+
+    after: int = -1  # the term that it stands under; -1: above them all
+
+
+@dataclass
 class Row:
     key: str  # name, or name/index when the row has an index
     name: str
@@ -93,11 +102,12 @@ class ModelView:
     names: dict = field(default_factory=dict)  # what the names in the terms and parts mean, by a token's ref
     roles: dict[str, str] = field(default_factory=dict)  # the related ones -> the setting that names each
     borrowed: list[str] = field(default_factory=list)  # the related ones that read this one's prepared columns
+    off: list[OffTerm] = field(default_factory=list)  # the terms that are switched off
     raw: dict = field(default_factory=dict, repr=False)  # the spec as YAML reads it; not sent
 
     def explain(self, names: Names) -> None:
         """Say what each name in the terms and parts means, and in what that names, until nothing new turns up."""
-        for term in self.terms:
+        for term in [*self.terms, *self.off]:
             for t in term.tokens:
                 t.ref = names.ask(t)
         for part in self.parts:
@@ -162,6 +172,65 @@ def _term_spans(text: str, key: str, count: int) -> list[tuple[int, int]]:
     return spans
 
 
+class OffItem(NamedTuple):
+    """An item of a list of terms that is commented out."""
+
+    lines: tuple[int, int]  # first and last line in the file, from 1
+    written: list[str]  # its lines without the #, from its dash on
+    text: str
+
+
+_DASH = re.compile(r"\s*#\s*(?=-\s)")  # what stands before the dash of an item that is a comment
+
+
+def off_items(text: str, key: str, spans: list[tuple[int, int]], raw: dict) -> list[OffItem]:
+    """The terms of `key`'s list that are switched off: `# - p.x * (a == 1)  # why`, on one line or on several, between
+    its other terms (`spans`) or below them. A comment is one when it reads as a term once its # goes (`is_term`)."""
+    lines = text.splitlines()
+    at = {k[0]: v for k, v in key_lines(text).items() if len(k) == 1}
+    end = min((v for v in at.values() if v > at[key]), default=len(lines) + 1)  # the line of the next key
+    inside = {n for first, last in spans for n in range(first, last + 1)}
+    out: list[OffItem] = []
+    n = at[key]
+    while (n := n + 1) < end:
+        head = None if n in inside else _DASH.match(lines[n - 1])
+        if head is None:
+            continue
+        dash, last = head.end(), n
+        while last + 1 < end and last + 1 not in inside and re.fullmatch(r"\s*#\s*", lines[last][: dash + 1]):
+            last += 1  # a comment too, whose text begins deeper than the dash
+        for until in (last, n):  # what follows may be a sentence about it
+            written = [s[dash:] + "\n" for s in lines[n - 1 : until]]
+            while not written[-1].strip():
+                written.pop()
+            words = _item_of(written)
+            if words is not None and is_term(words, raw):
+                n += len(written) - 1
+                out.append(OffItem((n - len(written) + 1, n), written, words))
+                break
+    return out
+
+
+def _item_of(written: list[str]) -> str | None:
+    """The text of the one item that these lines are, or None when they are something else."""
+    try:
+        got = load_yaml("".join(written))
+    except yaml.YAMLError:
+        return None
+    return one_line(got[0]) if isinstance(got, list) and len(got) == 1 and isinstance(got[0], str) else None
+
+
+def is_term(words: str, raw: dict) -> bool:
+    """Whether this can be nothing but a term: a formula that reads a coefficient or a column (`p.x`, `od.TIME`) or an
+    attribute of the spec, and not a word or two that a person wrote."""
+    try:
+        tree = ast.parse(words, mode="eval")
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return False
+    known = raw.get("attributes") or {}
+    return any(isinstance(x, ast.Attribute) or isinstance(x, ast.Name) and x.id in known for x in ast.walk(tree))
+
+
 def item_comment(lines: list[str], value: object) -> str:
     """The comment at the end of a list item's text (`- text  # why`, or on the `>-` line of a block), with the
     space before it; "" when there is none."""
@@ -209,6 +278,15 @@ def rows_in(text: str) -> tuple[list[str], list[Row]]:
     return columns, rows
 
 
+def _term(i: int, item: object, lines: tuple[int, int], written: list[str]) -> Term:
+    """An item of the list, which is written in these lines, as a term."""
+    words = one_line(item)
+    toks = tokens(words)
+    coefs = list(dict.fromkeys(t.name for t in toks if t.kind == "coefficient" and t.name))
+    why = item_comment(written, item) if any("#" in s for s in written) else ""
+    return Term(i, words, lines, toks, coefs, comment=why.strip().lstrip("# "))
+
+
 def read_model(spec: Path, find_coefficients, shown: str, rows_of: Callable = read_rows) -> ModelView:
     """The spec at `spec` for the editor. find_coefficients(file name) gives the CSV that it names (the nearest folder of
     the package that has it), or None. rows_of(path): the columns and rows of that CSV as a run reads them."""
@@ -222,16 +300,15 @@ def read_model(spec: Path, find_coefficients, shown: str, rows_of: Callable = re
     raw = with_names(raw, spec)
     key = next((k for k in TERM_KEYS if isinstance(raw.get(k), list)), None)
     terms: list[Term] = []
+    off: list[OffTerm] = []
     if key is not None:
         items = raw[key]
         file_lines = text.splitlines(keepends=True)
-        for i, (item, span) in enumerate(zip(items, _term_spans(text, key, len(items)))):
-            words = one_line(item)
-            toks = tokens(words)
-            coefs = list(dict.fromkeys(t.name for t in toks if t.kind == "coefficient" and t.name))
-            written = file_lines[span[0] - 1 : span[1]]
-            said = item_comment(written, item) if any("#" in s for s in written) else ""
-            terms.append(Term(i, words, span, toks, coefs, comment=said.strip().lstrip("# ")))
+        spans = _term_spans(text, key, len(items))
+        terms = [_term(i, x, at, file_lines[at[0] - 1 : at[1]]) for i, (x, at) in enumerate(zip(items, spans))]
+        for i, x in enumerate(off_items(text, key, spans, raw)):
+            it = _term(i, load_yaml("".join(x.written))[0], x.lines, x.written)
+            off.append(OffTerm(**vars(it), after=sum(last < x.lines[0] for _, last in spans) - 1))
     # a sample or logsum spec computes utilities for this one's choosers; the others are models a kind reads (cdap's)
     related, others = [], [v for v in raw.values() if isinstance(v, str) and v.endswith(".yaml")]
     if isinstance(raw.get("group_option"), dict) and isinstance(raw["group_option"].get("member_model"), str):
@@ -274,5 +351,6 @@ def read_model(spec: Path, find_coefficients, shown: str, rows_of: Callable = re
         alternatives_from=raw["alternatives_from"] if isinstance(raw.get("alternatives_from"), str) else None,
         parts=read_parts(text, raw, key, tokens),
         nests=nest_tree(raw),
+        off=off,
         raw=raw,
     )
