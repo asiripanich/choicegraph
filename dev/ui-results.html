@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/975664bf0a18bd2b6d182af9ccda14e6d16ff475">975664b</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/aaeed6afa03363ef7ccd7b2e1039afed14263ab7">aaeed6a</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -673,7 +673,8 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <p><a class="reference internal" href="in-your-browser.html"><span class="std std-doc">Try it in your browser</span></a>, with 5,000 households to click through. The family in these pictures is household 1747146 in a run of the <a class="reference internal" href="quickstart.html"><span class="std std-doc">MTC starter</span></a> with <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code>.</p>
 <details>
 <summary>What is only drawn, and why more cars can be out than a household owns</summary>
-<p><strong>What is only drawn.</strong> A run knows the zones of a trip and the hour in which it begins. The minutes inside the hour and the straight lines are the page's.</p>
+<p><strong>What is only drawn.</strong> A run knows the zones of a trip and the hour in which it begins. The minutes inside the hour and the straight lines are the page's.
+A parent and the children in the car leave and arrive at the same minute.</p>
 <p><strong>2 cars out, owns 1</strong> is no mistake of the page: each person chooses how to travel without asking who else has the car, unless the model
 lets a household <a class="reference internal" href="extensions/activitysim/household-cars.html"><span class="std std-doc">share its cars</span></a>. The row counts
 only trips that take a car of the household for certain, as when someone drives alone.</p>
@@ -718,7 +719,12 @@ zone 19. The draw stands for all that the model does not know about the woman: t
 <li><p><strong>What would have changed it</strong> says how much more or less one part must count for another choice.</p></li>
 <li><p><strong>What the chance is made of</strong> has a small map for each part. Click one to see it on the large map.</p></li>
 </ul>
-<p>A choice of <strong>when</strong> has a table of hours, and one of <strong>how</strong> a bar for each option. When a later step changed what was chosen, the panel says what it became.</p>
+<p>A choice of <strong>when</strong> has a table of hours, and one of <strong>how</strong> a bar for each option.</p>
+<details>
+<summary>A choice that a later step changed</summary>
+<p><img alt="This boy went to school in a shared car, says the box, as a parent drove the child. Below a line: alone, the child would have chosen the school bus, with a 78% chance" src="_images/ui-household-changed.png" /></p>
+<p>The box begins with what it became and why. What was chosen first is below the line, and the rest of the panel explains that.</p>
+</details>
 </section>
 <section id="what-a-run-must-have">
 <h3>What a run must have<a class="headerlink" href="#what-a-run-must-have" title="Link to this heading">¶</a></h3>
@@ -789,17 +795,25 @@ on what would have changed the choice. The project that <a class="reference inte
 <td><p>what a step decides, such as <em>Where to go to school</em></p></td>
 <td><p>the <a class="reference internal" href="ui.html#plain-names"><span class="std std-ref">plain name</span></a> of the step</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">labels:</span></code> in a model</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">changes:</span></code> in a <a class="reference internal" href="ui.html#plain-names"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">words.yaml</span></code></span></a></p></td>
+<td><p>why a step changes a choice, such as <em>A parent drove the child.</em></p></td>
+<td><p>the name of the step</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">labels:</span></code> in a model</p></td>
 <td><p>the <a class="reference internal" href="models/spec.html#labels"><span class="std std-ref">parts of its utility</span></a>, for the bars and the small maps</p></td>
 <td><p>a part for each coefficient, with its plain name</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">minutes</span></code>, a derived column of the trips</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">minutes</span></code>, a derived column of the trips</p></td>
 <td><p>how long each trip takes</p></td>
 <td><p>every trip is drawn ten minutes long</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">uses_car</span></code>, a derived column of the trips</p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">uses_car</span></code>, a derived column of the trips</p></td>
 <td><p>whether a trip takes a car of the household for certain; <code class="docutils literal notranslate"><span class="pre">tour.car</span> <span class="pre">&gt;</span> <span class="pre">0</span></code> where a household <a class="reference internal" href="extensions/activitysim/household-cars.html"><span class="std std-doc">shares its cars</span></a></p></td>
 <td><p>no row for the cars</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">escort_participants</span></code>, a column of the trips</p></td>
+<td><p>the children in the car, the same on the driver's trip and on theirs. The <a class="reference internal" href="extensions/activitysim/school-escorting.html"><span class="std std-doc">school escorting steps</span></a> write it</p></td>
+<td><p>driver and children leave at different minutes of the hour</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">clock</span></code>, a derived column of the trips</p></td>
 <td><p>the hour at which a period begins, where the periods are not hours</p></td>
@@ -815,6 +829,10 @@ on what would have changed the choice. The project that <a class="reference inte
 <span class="w">  </span><span class="nt">WALK_BRT</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Rapid line</span>
 <span class="nt">looks</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">WALK_BRT</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">transit</span>
+<span class="nt">changes</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">share_a_bike</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">why</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">A friend had a bike to share.</span>
+<span class="w">    </span><span class="nt">first</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Alone, they would have chosen</span>
 </pre></div>
 </div>
 <p>The three columns stand in <code class="docutils literal notranslate"><span class="pre">packages/activitysim/entities.yaml</span></code>, and no model reads them:</p>
