@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/a209af484186616e12f5a30820e8d166371e1e58">a209af4</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/6ddfa27595f175d1fb36d2e1afe448fbf4b555f4">6ddfa27</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -523,11 +523,11 @@ run made, and has fitted 28 models to <a class="reference internal" href="brisba
 <section id="limits">
 <h2>Limits<a class="headerlink" href="#limits" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p><strong>A link to a person of another household, in blocks.</strong> Rows of an input that link two households, such as a friend or a
-driver, can't be used when several blocks run at once, and with <code class="docutils literal notranslate"><span class="pre">--blocks</span></code> what a step reads through the link can be empty.
-Use <code class="docutils literal notranslate"><span class="pre">--blocks</span> <span class="pre">1</span></code> for a project whose models read through one (<a class="reference internal" href="workers-memory-chunks.html#blocks-blocks"><span class="std std-ref">more</span></a>).</p></li>
-<li><p><strong>One model at a time from Python.</strong> <code class="docutils literal notranslate"><span class="pre">cg.model(name)</span></code> can't yet call origin-destination choices or leg departures
-(<a class="reference internal" href="models/call.html#which-models"><span class="std std-ref">what it covers</span></a>).</p></li>
+<li><p><strong>People linked across households need one block.</strong> Say that your persons file names a friend of each person, and a model reads the friend's
+workplace. A large run divides the households into <a class="reference internal" href="workers-memory-chunks.html#blocks-blocks"><span class="std std-ref">blocks</span></a>, and the friend may be in another one, where it can't
+be seen. The run then stops, or finds an empty value. Use <code class="docutils literal notranslate"><span class="pre">--blocks</span> <span class="pre">1</span></code> for such a project.</p></li>
+<li><p><strong>From Python, a few kinds of model can't be called by themselves.</strong> <code class="docutils literal notranslate"><span class="pre">cg.model(name)</span></code> covers all but origin-destination choices and leg departures
+(<a class="reference internal" href="models/call.html#which-models"><span class="std std-ref">what it covers</span></a>). Run the project, and read what they chose in its tables.</p></li>
 <li><p><strong>ActivitySim.</strong> The <a class="reference internal" href="extensions/activitysim/coverage.html#gaps"><span class="std std-ref">coverage page</span></a> lists every known difference.</p></li>
 </ul>
 </section>

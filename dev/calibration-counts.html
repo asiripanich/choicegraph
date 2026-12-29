@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/a209af484186616e12f5a30820e8d166371e1e58">a209af4</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/6ddfa27595f175d1fb36d2e1afe448fbf4b555f4">6ddfa27</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -704,14 +704,18 @@ every pass. <code class="docutils literal notranslate"><span class="pre">python<
 <p><strong>When the counts cannot be met</strong>, the roads or the trips that no household makes (trucks, visitors, people from outside) may be what is
 wrong. Look at the counts where they are furthest off before you let more numbers move.</p>
 </section>
-<section id="limitations">
-<h2>Limitations<a class="headerlink" href="#limitations" title="Link to this heading">¶</a></h2>
+<section id="what-it-can-t-do-and-what-to-do-instead">
+<span id="what-it-cant-do-and-what-to-do-instead"></span><h2>What it can't do, and what to do instead<a class="headerlink" href="#what-it-can-t-do-and-what-to-do-instead" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p><strong>Vehicles, of all classes together.</strong> Trucks and cars counted apart cannot be told apart yet.</p></li>
-<li><p><strong>The volumes of the last road assignment of the run.</strong> Times, speeds and riders of transit lines are no targets.</p></li>
-<li><p><strong>The whole region.</strong> <code class="docutils literal notranslate"><span class="pre">od_matrices</span></code> has to scale the trips of a sample up to everybody (<code class="docutils literal notranslate"><span class="pre">scale:</span></code>), as for any assignment.</p></li>
-<li><p><strong>The first step is a guess</strong>, as nothing says beforehand what a shift does to the counts. Each pass shows it, and the next step goes by that. Keep
-<code class="docutils literal notranslate"><span class="pre">move:</span></code> narrow.</p></li>
+<li><p><strong>It can't tell trucks from cars.</strong> Where 900 cars and 100 trucks passed, it aims at 1,000 vehicles. If the model has only the residents' cars, it
+makes them drive more to fill the gap. So <a class="reference internal" href="extensions/aequilibrae.html#traffic-the-models-don-t-make"><span class="std std-ref">put the trucks on the roads</span></a> from a file, or take them off the count.</p></li>
+<li><p><strong>It can't aim at speeds, or at riders of a transit line</strong>, only at the vehicles of the run's last road assignment. For riders, use shares of modes
+from a survey as targets.</p></li>
+<li><p><strong>It needs the traffic of everybody.</strong> The cars of a tenth of the households are far below any count. A run with <code class="docutils literal notranslate"><span class="pre">--sample</span> <span class="pre">10%</span></code> counts each trip ten
+times by itself. But if your households file is already a sample, a tenth of the region say, tell the assignment so: <code class="docutils literal notranslate"><span class="pre">scale:</span> <span class="pre">10</span></code> in
+<a class="reference internal" href="extensions/aequilibrae.html#the-assignment-step"><span class="std std-ref">its settings</span></a>.</p></li>
+<li><p><strong>Its first step is a guess.</strong> Nothing says beforehand how many cars leave a road when people like walking a little more. The first pass tries it, and
+each later one goes by what the last one showed. Keep <code class="docutils literal notranslate"><span class="pre">move:</span></code> narrow, so that a wrong guess can't go far.</p></li>
 </ul>
 </section>
 </section>
@@ -775,7 +779,7 @@ wrong. Look at the counts where they are furthest off before you let more number
 <li><a class="reference internal" href="#write-it">Write it</a></li>
 <li><a class="reference internal" href="#a-trial-where-the-answer-is-known">A trial where the answer is known</a></li>
 <li><a class="reference internal" href="#calibrate-without-bending-the-model">Calibrate without bending the model</a></li>
-<li><a class="reference internal" href="#limitations">Limitations</a></li>
+<li><a class="reference internal" href="#what-it-can-t-do-and-what-to-do-instead">What it can't do, and what to do instead</a></li>
 </ul>
 </li>
 </ul>

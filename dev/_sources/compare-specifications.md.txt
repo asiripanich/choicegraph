@@ -126,8 +126,39 @@ The app shows every file that is written before you say yes. **Undo** takes all 
 - scenarios that change a coefficient which the new model doesn't have;
 - saved runs: they are of the old model.
 
-## What it cannot do yet
+## When not to trust the result
 
-- **The likelihood ratio test takes each choice by itself**, also those of one household, so it finds a small difference a little too easily.
-- **A nest's scale that ends at its limit of 1** makes that test too strict. The nest then adds nothing anyway.
-- **Two fits to different people** can't be fitted again to those that they share.
+**1. One version is only just better.** The likelihood ratio test takes every trip as a new clue. But ten trips of one family are not ten separate
+clues: a family with one car and small children may drive on all ten for one and the same reason. So the test is a little too sure of itself.
+
+*What to do:* trust a clear win, such as `car_nest` above, where chance alone does as much in less than 0.1% of surveys. When it says 1% to 5%, look
+at the BIC too, and keep the simpler version if the BIC is no lower. Vuong's test takes a family's trips together and has no such fault.
+
+**2. A nest that does nothing.** A nest says that its options are close to each other: who can't take the bus takes the train. Its *scale* says how
+close, from 0 to 1, and **1 means no closer than to any other option**, which is no nest at all. In the list above `transit_nest` ended at 1. It
+explains the choices exactly as well as the project's model does, with one more coefficient.
+
+*What to do:* leave the nest out. And when two versions differ by one nest alone, halve the chance that the likelihood ratio test prints: 8% is
+really 4%. The scale can't go above 1, which makes the test too strict here.
+
+**3. Two versions were fitted to different people.** Say that you add income to a model, and a quarter of the people did not tell theirs. The fit
+can't use them, so it leaves them out. In a made-up survey of 2,633 trips:
+
+| | trips it was fitted to | log-likelihood |
+| --- | ---: | ---: |
+| without income | 2,633 | -2,633.8 |
+| with income | 1,984 | -1,967.4 |
+
+The second number is nearer 0 because there are fewer trips to explain, not because income explains them. So the app says *Can't be compared*. It
+can't fit the first version again to the people that both can use.
+
+*What to do:* **keep everybody, which is better.** Give an empty income the number 0 in the term, and those people a coefficient of their own:
+
+```yaml
+utilities:
+  - p.b_income[alt] * where(isnull(chooser.income), 0, chooser.income)
+  - p.b_no_income[alt] * isnull(chooser.income)
+```
+
+A run needs this too, as it stops at a person whose income is empty. *Or leave the same people out of both*: empty their answer in the survey's
+table (the column that `observed:` names) and fit both again. The model then speaks only for those who told their income.

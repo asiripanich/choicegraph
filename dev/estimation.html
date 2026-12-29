@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/a209af484186616e12f5a30820e8d166371e1e58">a209af4</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/6ddfa27595f175d1fb36d2e1afe448fbf4b555f4">6ddfa27</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -1461,14 +1461,16 @@ With the same model and the same coefficients the two agree within 0.005 standar
 </details>
 <p>For a fit to a real survey, see <a class="reference internal" href="brisbane-estimates.html"><span class="std std-doc">the estimates of South East Queensland</span></a>.</p>
 </section>
-<section id="what-it-cannot-do-yet">
-<h2>What it cannot do yet<a class="headerlink" href="#what-it-cannot-do-yet" title="Link to this heading">¶</a></h2>
+<section id="two-traps">
+<h2>Two traps<a class="headerlink" href="#two-traps" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p><strong>Escorted schoolchildren.</strong> In a project with ActivitySim's school escorting, a step after tour mode choice gives a child who is
-driven to school the driver's mode. So give those tours an empty weight: otherwise the fit takes the ride for the child's
-own choice, and the school coefficients come out wrong.</p></li>
-<li><p><strong>A Python function of <code class="docutils literal notranslate"><span class="pre">prepare:</span></code></strong> reads the survey's tables whole. The hours that later models choose are empty for
-it, as in a run, but the tours they make are there. Lint names the models that have one.</p></li>
+<li><p><strong>A child who is driven to school did not choose the car.</strong> In a project with ActivitySim's school escorting, a later step gives the child the mode of
+the parent who drives. The survey says &quot;car&quot; for that child, and the fit would take it for the child's own choice: the school coefficients come out
+too much in favour of the car. <em>What to do:</em> give those tours an empty <a class="reference internal" href="#weights-of-the-survey">weight</a>, which leaves them out.</p></li>
+<li><p><strong>Your own Python in <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> can see too much.</strong> A survey holds the whole day from the start. At work tours, a run has made no shopping tours
+yet, but the survey's table has them. A function that counts a person's other tours finds 3 in the survey and 0 in a run, and the fitted coefficient
+is wrong. <em>What to do:</em> have the function keep only the rows that earlier steps make, such as those of one <code class="docutils literal notranslate"><span class="pre">tour_category</span></code>. Lint names each model
+that has such a function. The hours that later models choose are empty in both.</p></li>
 </ul>
 <div class="toctree-wrapper compound">
 </div>
@@ -1551,7 +1553,7 @@ it, as in a run, but the tours they make are there. Lint names the models that h
 <li><a class="reference internal" href="#who-is-left-out">Who is left out</a></li>
 <li><a class="reference internal" href="#the-files">The files</a></li>
 <li><a class="reference internal" href="#beside-activitysim-s-own-tool">Beside ActivitySim's own tool</a></li>
-<li><a class="reference internal" href="#what-it-cannot-do-yet">What it cannot do yet</a></li>
+<li><a class="reference internal" href="#two-traps">Two traps</a></li>
 </ul>
 </li>
 </ul>

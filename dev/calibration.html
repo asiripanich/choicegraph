@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/a209af484186616e12f5a30820e8d166371e1e58">a209af4</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/6ddfa27595f175d1fb36d2e1afe448fbf4b555f4">6ddfa27</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -842,18 +842,20 @@ name puts the scenario back before it starts.</p>
 <a class="reference internal" href="calibration-file.html#where-a-pass-stops"><span class="std std-ref">where a pass stops</span></a>, the <a class="reference internal" href="calibration-file.html#methods"><span class="std std-ref">methods</span></a> and
 <a class="reference internal" href="calibration-file.html#how-it-works"><span class="std std-ref">how it works</span></a>.</p>
 </section>
-<section id="limitations">
-<h2>Limitations<a class="headerlink" href="#limitations" title="Link to this heading">¶</a></h2>
+<section id="what-it-can-t-do-and-what-to-do-instead">
+<span id="what-it-cant-do-and-what-to-do-instead"></span><h2>What it can't do, and what to do instead<a class="headerlink" href="#what-it-can-t-do-and-what-to-do-instead" title="Link to this heading">¶</a></h2>
 <ul class="simple">
-<li><p><strong>Not to road times, vehicle distance or matrices.</strong> <a class="reference internal" href="calibration-counts.html"><span class="std std-doc">Traffic counts</span></a> can be a target.</p></li>
-<li><p><strong>Not estimation.</strong> The shifts are fitted to aggregate targets, with no standard errors. Many shifts against few target
-rows follow noise: keep shifts fewer than target rows, set limits, and read
-<a class="reference internal" href="calibration-targets.html#does-anything-hold-this-shift"><span class="std std-ref">how far each could be off</span></a>. To fit coefficients to what people chose, see
-<a class="reference internal" href="estimation.html"><span class="std std-doc">Estimation</span></a>.</p></li>
-<li><p><strong>Not inside a loop.</strong> Give the calibration <a class="reference internal" href="calibration-targets.html#a-project-with-a-demand-and-supply-loop"><span class="std std-ref">a flow without the loop</span></a>.</p></li>
-<li><p><strong>Coefficients only.</strong> <a class="reference internal" href="models/inputs.html"><span class="std std-doc">Constants</span></a> (<code class="docutils literal notranslate"><span class="pre">c.name</span></code>) do not move. Make a number a coefficient to calibrate it.</p></li>
-<li><p><strong>One process.</strong> The passes do not run in <a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">blocks</span></a> or on several workers, so a pass needs
-<a class="reference internal" href="calibration-file.html#time-and-memory"><span class="std std-ref">the memory</span></a> of a run in one piece and of its choice log.</p></li>
+<li><p><strong>It can't aim at road times, distances driven or trip matrices.</strong> Aim at <a class="reference internal" href="calibration-counts.html"><span class="std std-doc">traffic counts</span></a>, or at how far from
+home people work (a <a class="reference internal" href="calibration-targets.html#several-targets-several-models"><span class="std std-ref">summary</span></a> of persons by distance).</p></li>
+<li><p><strong>It doesn't say why people choose.</strong> It moves numbers until the totals fit, and many wrong numbers can give the right total. With 20 numbers to
+move and 5 targets, it only copies noise. Move fewer numbers than you have target rows, limit how far each may go, and read
+<a class="reference internal" href="calibration-targets.html#does-anything-hold-this-shift"><span class="std std-ref">how far each could be off</span></a>. To learn from what each person chose, use
+<a class="reference internal" href="estimation.html"><span class="std std-doc">estimation</span></a>.</p></li>
+<li><p><strong>It can't look inside a demand and supply loop</strong>, where travel times change with every pass. Calibrate
+<a class="reference internal" href="calibration-targets.html#a-project-with-a-demand-and-supply-loop"><span class="std std-ref">the demand alone</span></a>, on the times that the loop settled on.</p></li>
+<li><p><strong>It moves coefficients, not <a class="reference internal" href="models/inputs.html"><span class="std std-doc">constants</span></a></strong> (<code class="docutils literal notranslate"><span class="pre">c.name</span></code>), such as the price of fuel. To calibrate such a number, write it as a coefficient.</p></li>
+<li><p><strong>It needs more memory than a run</strong>, as it can't work in <a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">blocks</span></a> or on several workers. Each pass holds all households and
+<a class="reference internal" href="calibration-file.html#time-and-memory"><span class="std std-ref">their choice log</span></a> at once. If they don't fit, calibrate on a sample of the households.</p></li>
 </ul>
 <p><a class="reference internal" href="calibration-file.html#all-limitations"><span class="std std-ref">All limitations</span></a> says which summaries of which models can be calibrated.</p>
 </section>
@@ -939,7 +941,7 @@ too, <code class="docutils literal notranslate"><span class="pre">cores:</span><
 </li>
 <li><a class="reference internal" href="#carry-on-a-calibration-that-stopped">Carry on a calibration that stopped</a></li>
 <li><a class="reference internal" href="#what-else-it-can-do">What else it can do</a></li>
-<li><a class="reference internal" href="#limitations">Limitations</a></li>
+<li><a class="reference internal" href="#what-it-can-t-do-and-what-to-do-instead">What it can't do, and what to do instead</a></li>
 <li><a class="reference internal" href="#the-command">The command</a></li>
 </ul>
 </li>

@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/a209af484186616e12f5a30820e8d166371e1e58">a209af4</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/6ddfa27595f175d1fb36d2e1afe448fbf4b555f4">6ddfa27</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -952,65 +952,85 @@ from the checkpoint. Before that, one more call for each shift measures
 </section>
 <section id="all-limitations">
 <h2>All limitations<a class="headerlink" href="#all-limitations" title="Link to this heading">¶</a></h2>
-<p><strong>What can be calibrated from probabilities.</strong> The summary's table must be the model's chooser table: tour mode shares of <code class="docutils literal notranslate"><span class="pre">tours</span></code>, for
-one. Every other number is <a class="reference internal" href="calibration-targets.html#any-number-a-run-gives"><span class="std std-ref">counted from each rerun</span></a>, which needs a <code class="docutils literal notranslate"><span class="pre">link:</span></code>, or only
-reported, with <code class="docutils literal notranslate"><span class="pre">objective:</span> <span class="pre">false</span></code>. Lint names such a target. Counted this way are:</p>
-<ul class="simple">
-<li><p>trips by the mode of their tour, and any other summary of a table that is not the choosers' (the tours and stops that a frequency model makes are the exception, see the table below)</p></li>
-<li><p>Python summaries, and <code class="docutils literal notranslate"><span class="pre">min</span></code> and <code class="docutils literal notranslate"><span class="pre">max</span></code></p></li>
-<li><p><a class="reference internal" href="calibration-counts.html"><span class="std std-doc">traffic counts</span></a></p></li>
-<li><p>a target of a model that only <a class="reference internal" href="models/steps.html#steps-that-use-other-models"><span class="std std-ref">the code of another step</span></a> runs. Its coefficients move like those of any other</p></li>
-<li><p>a target of nothing but models a call cannot stand in for: destination models over every zone without <code class="docutils literal notranslate"><span class="pre">sample:</span></code>, models of an
-extension kind that is not a plain model step, and models that choose in rounds but keep none of their alternatives' columns.
-Beside other models, these count as the run drew them</p></li>
-</ul>
-<p><strong>What cannot be calibrated.</strong></p>
-<ul class="simple">
-<li><p><strong>Models inside a loop</strong>, from their probabilities. A target <a class="reference internal" href="calibration-targets.html#any-number-a-run-gives"><span class="std std-ref">counted from each rerun</span></a> runs the loop in
-each pass. For others use <a class="reference internal" href="calibration-targets.html#a-project-with-a-demand-and-supply-loop"><span class="std std-ref">a flow without the loop</span></a>.</p></li>
-<li><p><strong>Road times, vehicle distance and matrices.</strong> Road times are held as they are, unless a target of
-<a class="reference internal" href="calibration-counts.html"><span class="std std-doc">traffic counts</span></a> runs the roads in each pass.</p></li>
-<li><p><strong><a class="reference internal" href="models/inputs.html"><span class="std std-doc">Constants</span></a> (<code class="docutils literal notranslate"><span class="pre">c.name</span></code>)</strong>, entity choices, and rows that extension kinds read from their own files. Make a number a
-coefficient to calibrate it.</p></li>
-</ul>
-<p><strong>It is not estimation.</strong> The shifts have no standard errors. Many shifts against few target rows follow noise: keep shifts fewer
-than target rows, set limits, and read <a class="reference internal" href="calibration-targets.html#does-anything-hold-this-shift"><span class="std std-ref">how far each could be off</span></a>.</p>
-<p><strong>It runs in one process.</strong> No <a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">blocks</span></a>, and no worker processes.</p>
-<p><strong>What some models do differently:</strong></p>
+<p>A calibration has two ways to see what a shift does to a target:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
-<tr class="row-odd"><th class="head"><p>case</p></th>
-<th class="head"><p>what to expect</p></th>
+<tr class="row-odd"><th class="head"><p></p></th>
+<th class="head"><p>How</p></th>
+<th class="head"><p>Good to know</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><strong>Two models behind one target</strong>, as the hours of drive-alone work tours (the start, then the mode), the distance of car tours (the destination, then the mode), or tour frequency for persons with a mandatory day pattern</p></td>
-<td><p>the last model is worked out for each of its alternatives. The earlier one counts as the run drew it, weighted by the chance of that choice at the shifts tried, so its shifts are found with its drawing noise. Lint says which models</p></td>
+<tr class="row-even"><td><p><strong>From the probabilities</strong></p></td>
+<td><p>works out from the model what share of the people would choose otherwise, without a run</p></td>
+<td><p>fast: <a class="reference internal" href="#time-and-memory">two passes</a> in the examples below</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>A target that reads a choice of other rows too</strong>, as persons whose household all stay home</p></td>
-<td><p>is not worked out from that model, whose choices count as the run drew them. Lint says so</p></td>
+<tr class="row-odd"><td><p><strong><a class="reference internal" href="calibration-targets.html#any-number-a-run-gives"><span class="std std-ref">Counted from each rerun</span></a></strong></p></td>
+<td><p>runs the model again and looks</p></td>
+<td><p>works for any number a run gives, needs more passes, and a <code class="docutils literal notranslate"><span class="pre">link:</span></code> that says which shift moves the target</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>Only the summary of a model's own choosers comes from its probabilities</strong>, such as the modes of <code class="docutils literal notranslate"><span class="pre">tours</span></code>. The ones below are counted from each rerun, and lint
+names each one. Give them a <code class="docutils literal notranslate"><span class="pre">link:</span></code>, or only watch them with <code class="docutils literal notranslate"><span class="pre">objective:</span> <span class="pre">false</span></code>:</p>
+<ul class="simple">
+<li><p>a summary of another table, such as trips by the mode of their tour. The tours and stops that a frequency model makes are the exception, see the table below</p></li>
+<li><p>a summary written in Python, and a <code class="docutils literal notranslate"><span class="pre">min</span></code> or <code class="docutils literal notranslate"><span class="pre">max</span></code></p></li>
+<li><p><a class="reference internal" href="calibration-counts.html"><span class="std std-doc">traffic counts</span></a></p></li>
+<li><p>a target of a model that only <a class="reference internal" href="models/steps.html#steps-that-use-other-models"><span class="std std-ref">the code of another step</span></a> runs. Its coefficients can move like any other's</p></li>
+<li><p>a target of nothing but models that can't be asked for their probabilities alone: a destination model over every zone without <code class="docutils literal notranslate"><span class="pre">sample:</span></code>, a model of an
+extension that is no plain model step, and one that chooses in rounds and keeps none of its options' columns. Beside other models, these count
+as the run drew them</p></li>
+</ul>
+<p><strong>What can't be calibrated, and what to do instead:</strong></p>
+<ul class="simple">
+<li><p><strong>A model inside a loop</strong>, from its probabilities. Calibrate <a class="reference internal" href="calibration-targets.html#a-project-with-a-demand-and-supply-loop"><span class="std std-ref">the demand without the loop</span></a>,
+or use a target that is <a class="reference internal" href="calibration-targets.html#any-number-a-run-gives"><span class="std std-ref">counted from each rerun</span></a>, which runs the loop in each pass.</p></li>
+<li><p><strong>Road times, distances driven and matrices.</strong> Road times stay as they are, unless <a class="reference internal" href="calibration-counts.html"><span class="std std-doc">traffic counts</span></a> are a target: then each pass
+runs the roads too.</p></li>
+<li><p><strong><a class="reference internal" href="models/inputs.html"><span class="std std-doc">Constants</span></a> (<code class="docutils literal notranslate"><span class="pre">c.name</span></code>)</strong>, choices of whole <a class="reference internal" href="concepts/entities.html"><span class="std std-doc">entities</span></a>, and rows that an extension reads from its own files.
+Write the number as a coefficient, and it can move.</p></li>
+</ul>
+<p><strong>It is not estimation.</strong> A shift has no standard error. With many shifts and few target rows it follows noise: keep fewer shifts than target
+rows, set limits, and read <a class="reference internal" href="calibration-targets.html#does-anything-hold-this-shift"><span class="std std-ref">how far each could be off</span></a>.</p>
+<p><strong>It runs in one process</strong>, without <a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">blocks</span></a> or workers. If the memory is too small, calibrate on a sample.</p>
+<p><strong>Some models need more passes, or count in another way:</strong></p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Case</p></th>
+<th class="head"><p>What happens</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>Two models behind one target.</strong> The hours of drive-alone work tours come from the start hour, then the mode. The same holds for the distance of car tours (destination, then mode), and tour frequency for persons with a mandatory day</p></td>
+<td><p>The last model comes from its probabilities. The first counts as the run drew it, so its shifts have the noise of that draw in them. Lint says which models</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>A target that looks at other people's choices too</strong>, such as persons whose household all stay home</p></td>
+<td><p>It counts as the run drew it. Lint says so</p></td>
 </tr>
 <tr class="row-even"><td><p><strong>Day pattern</strong></p></td>
-<td><p>a summary of the members' own patterns (<code class="docutils literal notranslate"><span class="pre">share_of:</span> <span class="pre">cdap_activity</span></code>, by person type) is worked out from what the household's joint choice gives each member</p></td>
+<td><p>Each person's share is worked out from the choice that the household makes together (<code class="docutils literal notranslate"><span class="pre">share_of:</span> <span class="pre">cdap_activity</span></code>, by person type)</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Tour frequency</strong>: tours per person (<code class="docutils literal notranslate"><span class="pre">value:</span> <span class="pre">num_non_mand</span></code>, or a count) and tours by purpose (<code class="docutils literal notranslate"><span class="pre">from:</span> <span class="pre">tours,</span> <span class="pre">share_of:</span> <span class="pre">tour_type</span></code>)</p></td>
-<td><p>is worked out from the frequency model's probabilities, with the tours that each alternative makes. The summary may read only what the frequency step gives its tours (type, numbers, <code class="docutils literal notranslate"><span class="pre">set:</span></code> and <code class="docutils literal notranslate"><span class="pre">links:</span></code> columns), and columns that no later step fills. So <code class="docutils literal notranslate"><span class="pre">isnull(school_escort_direction)</span></code> leaves out the tours that <a class="reference internal" href="extensions/activitysim/school-escorting.html"><span class="std std-doc">school escorting</span></a> made only for a school. Tours of another category (<code class="docutils literal notranslate"><span class="pre">tour_category</span> <span class="pre">==</span> <span class="pre">'joint'</span></code>) belong to the model that makes them. Rows that a later model adds (at-work subtours) count as the run drew them</p></td>
+<tr class="row-odd"><td><p><strong>Tour frequency</strong>: tours per person (<code class="docutils literal notranslate"><span class="pre">value:</span> <span class="pre">num_non_mand</span></code>, or a count), and tours by purpose (<code class="docutils literal notranslate"><span class="pre">from:</span> <span class="pre">tours,</span> <span class="pre">share_of:</span> <span class="pre">tour_type</span></code>)</p></td>
+<td><p>It is worked out from the model's probabilities, times the tours that each option makes. The summary may read only what the frequency step gives its tours (type, numbers, <code class="docutils literal notranslate"><span class="pre">set:</span></code> and <code class="docutils literal notranslate"><span class="pre">links:</span></code> columns), and columns that no later step fills. So <code class="docutils literal notranslate"><span class="pre">isnull(school_escort_direction)</span></code> leaves out the tours that <a class="reference internal" href="extensions/activitysim/school-escorting.html"><span class="std std-doc">school escorting</span></a> made only for a school. Tours of another category (<code class="docutils literal notranslate"><span class="pre">tour_category</span> <span class="pre">==</span> <span class="pre">'joint'</span></code>) belong to the model that makes them. Tours that a later model adds (at-work subtours) count as the run drew them</p></td>
 </tr>
 <tr class="row-even"><td><p><strong>Stop frequency</strong>: trips per tour, stops by direction</p></td>
-<td><p>the same. Where a later step takes rows away or gives them new keys (school escorting puts its own trips in an escorted half tour, trip destination drops stops that found no zone), those choosers' rows count as the run left them and answer no shift. Lint says which steps can do it</p></td>
+<td><p>The same. A later step may take stops away or renumber them: school escorting puts its own trips in an escorted half tour, and trip destination drops a stop that found no zone. Those people count as the run left them, and no shift moves them. Lint says which steps can do it</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Time of day</strong> (<code class="docutils literal notranslate"><span class="pre">start</span></code>, <code class="docutils literal notranslate"><span class="pre">end</span></code>)</p></td>
-<td><p>each round is worked out on the hours the run drew for the rounds before it, so a later round answers a shift of an earlier one only through the next pass</p></td>
+<tr class="row-odd"><td><p><strong>Time of day</strong> (<code class="docutils literal notranslate"><span class="pre">start</span></code>, <code class="docutils literal notranslate"><span class="pre">end</span></code>), for people with several tours</p></td>
+<td><p>The second tour is fitted round the first as the run drew it. So a shift that moves the first shows in the second only in the next pass</p></td>
 </tr>
-<tr class="row-even"><td><p><strong>Shadow pricing by simulation</strong></p></td>
-<td><p>sends choosers of full zones to choose again, so the values the run drew are calibrated, and the probabilities say only how they answer a shift. It needs more passes and ends less exactly: the joint example with it took 6 passes and ended with 25 of 26 rows inside (165 s). The other shadow pricing methods are computed with the prices the run settled on. They have not been measured</p></td>
+<tr class="row-even"><td><p><strong>Shadow pricing by simulation</strong> sends people whose zone is full to choose again</p></td>
+<td><p>What they chose in the end is calibrated, and the probabilities only say which way a shift goes. It needs more passes and ends less exactly: the joint example took 6 passes and ended with 25 of 26 rows inside (165 s). The other ways of shadow pricing use the prices that the run settled on. They have not been measured</p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>Cars that a home shares</strong>, and <a class="reference internal" href="extensions/activitysim/park-and-ride.html#when-a-lot-is-full"><span class="std std-ref">park-and-ride lots that fill up</span></a></p></td>
-<td><p>the tours that find none <a class="reference internal" href="extensions/activitysim/household-cars.html"><span class="std std-doc">choose again</span></a>, so here too the values the run drew are calibrated: how people travel in the end, not how they would with a car for everyone</p></td>
+<td><p>Those who find none <a class="reference internal" href="extensions/activitysim/household-cars.html"><span class="std std-doc">choose again</span></a>. So here too the target is how people travel in the end, not how they would with a car for everyone</p></td>
 </tr>
-<tr class="row-even"><td><p><strong>A choice that a later step changes</strong></p></td>
-<td><p><a class="reference internal" href="#when-a-later-step-changes-the-choice">see above</a></p></td>
+<tr class="row-even"><td><p><strong>A later step changes the choice</strong>, such as a child who gets the mode of the parent's tour</p></td>
+<td><p><a class="reference internal" href="#when-a-later-step-changes-the-choice">See above</a></p></td>
 </tr>
 </tbody>
 </table>
