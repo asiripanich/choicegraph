@@ -6,14 +6,15 @@ import { html, useRef, useState } from "./vendor/preact-htm.js";
 
 const KINDS = [[NONE, "None"], [QUIET, "Quiet"], [DARK, "Quiet, dark"], [STREETS, "OpenStreetMap"], [OWN, "Your own address"]];
 
-export function GroundPicker({ choice, choose, quiet, globe }) {
+// kinds: which of them there are to pick from, all if it is left out
+export function GroundPicker({ choice, choose, quiet, globe, kinds }) {
   const [open, setOpen] = useState(false), box = useRef(null), { kind } = choice;
   useAway(box, () => setOpen(false));
   const back = (e) => { if (open && e.key === "Escape") box.current.querySelector("button").focus(); };  // what has the keyboard goes away with the menu
   return html`<div class="zm-ground-pick" ref=${box} onKeyDown=${back}>
     <button type="button" class=${kind === NONE ? "" : "on"} aria-expanded=${open ? "true" : "false"} title="A map under the zones" onClick=${() => setOpen(!open)}>Base map</button>
     ${open ? html`<div class="zm-grounds" role="group" aria-label="Base map">
-      <div role="radiogroup" aria-label="What lies under the zones">${KINDS.map(([value, name]) => html`<label key=${value}><input type="radio" name="ground" checked=${kind === value} onChange=${() => choose({ kind: value })} />${name}</label>`)}</div>
+      <div role="radiogroup" aria-label="What lies under the zones">${KINDS.filter(([value]) => !kinds || kinds.includes(value)).map(([value, name]) => html`<label key=${value}><input type="radio" name="ground" checked=${kind === value} onChange=${() => choose({ kind: value })} />${name}</label>`)}</div>
       ${!globe ? null : kind === QUIET || kind === DARK ? html`<${Getting} quiet=${quiet} />` : kind === STREETS ? html`<p>Your browser asks openstreetmap.org for pictures of the place you look at.</p>` : kind === OWN ? html`<${Own} choice=${choice} choose=${choose} />` : null}
     </div>` : null}
   </div>`;

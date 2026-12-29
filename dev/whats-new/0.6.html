@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/cdfc28028436818e6087240790ea2883bd11ec68">cdfc280</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/830038405b37817fd0e62f1280fb66c5a354b95c">8300384</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -435,7 +435,7 @@
           <section class="tex2jax_ignore mathjax_ignore" id="what-s-new-in-0-6">
 <span id="whats-new-in-06"></span><h1>What's new in 0.6<a class="headerlink" href="#what-s-new-in-0-6" title="Link to this heading">¶</a></h1>
 <p><strong>A policy can be for some people alone. And in the Brisbane example a parent who takes a child to school really drives there, so a policy for schools changes the parents' day and
-the traffic too.</strong> Version 0.6 is not released yet: all of this is on the main branch, and the <a class="reference internal" href="../roadmap.html"><span class="std std-doc">roadmap</span></a> says what comes next.</p>
+the traffic too. An AI chat shows your roads and lines on a map.</strong> Version 0.6 is not released yet: all of this is on the main branch, and the <a class="reference internal" href="../roadmap.html"><span class="std std-doc">roadmap</span></a> says what comes next.</p>
 <section id="for-one-group-of-people">
 <h2>For one group of people<a class="headerlink" href="#for-one-group-of-people" title="Link to this heading">¶</a></h2>
 <p>Transit is free from age 65, or driving costs less for poorer households. Name the group and what changes for it in the scenario's file, and everybody else goes on as before.</p>
@@ -696,6 +696,18 @@ the same homes choose again: when the parents leave, who has the car, and how ma
 </div>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">examples/brisbane/calibrated</span> <span class="pre">--scenario</span> <span class="pre">high_schools_later</span></code> (<a class="reference internal" href="../brisbane-lifts.html#what-a-planner-can-try"><span class="std std-ref">more</span></a>).</p>
 </section>
+<section id="results-on-a-map-in-an-ai-chat">
+<h2>Results on a map, in an AI chat<a class="headerlink" href="#results-on-a-map-in-an-ai-chat" title="Link to this heading">¶</a></h2>
+<p>Ask which roads are full, or which lines gain riders, and the map comes into the chat. Zoom it, click a road, pick another time of day.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ai-chat.html#roads-and-lines-on-a-map" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/c6c05422da530fff4652574e547adf043ae73631/videos/chat-map.mp4" aria-label="Play the video: Roads and transit lines on a map, in your AI chat, 1:01">
+<img src="../_static/video/chat-map.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Roads and transit lines on a map, in your AI chat</strong> <span>1:01</span></figcaption></figure>
+</div>
+<p><img alt="The map in the chat: how the ridership of the Bay Area's lines changes in the morning peak if every fare is halved. Most lines are blue, which is more riders, and the widest are BART's through San Francisco and Oakland. A few thin ones are orange, which is fewer. Above the map: Roads or Transit, Riders or Change, and the time of day" src="../_images/chat-map.png" /></p>
+<p><strong>Try it:</strong> connect your project with <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">mcp</span></code>, and ask <em>&quot;Which lines gain riders?&quot;</em> of a scenario (<a class="reference internal" href="../ai-chat.html#roads-and-lines-on-a-map"><span class="std std-ref">more</span></a>).</p>
+</section>
 </section>
 
         </article>
@@ -758,6 +770,7 @@ the same homes choose again: when the parents leave, who has the car, and how ma
 <li><a class="reference internal" href="#each-number-of-a-coefficient-in-a-scenario">Each number of a coefficient, in a scenario</a></li>
 <li><a class="reference internal" href="#who-takes-the-children-to-school">Who takes the children to school?</a></li>
 <li><a class="reference internal" href="#policies-for-schools">Policies for schools</a></li>
+<li><a class="reference internal" href="#results-on-a-map-in-an-ai-chat">Results on a map, in an AI chat</a></li>
 </ul>
 </li>
 </ul>

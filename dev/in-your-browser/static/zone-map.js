@@ -7,11 +7,13 @@
 // `lines` is a network that lies on the ground, {draw(c, v, r), at(v, x, y, slack)} (network-map.js): it is drawn over the zones, which then
 // have no lines between them, and `at` answers what is at a pixel as an item does, {says, go}, or null. Another object is another drawing.
 //
-// Under them all lies the map that somebody picked, if any: ground.js, by the `globe` of the zones. On a dark one the zones and the lines
+// Under them all lies the map that somebody picked, if any: ground.js, by the `globe` of the zones. `grounds`: the kinds there are to pick from,
+// all of them if it is left out. On a dark one the zones and the lines
 // have their colours turned round (ground.js, `turned`), and so has a key that lies over the map or beside it (zone-map.css).
 //
 // A zone with a shape is an area. One without is a circle in its colour, or only a dot while it has none. Where no zone has a place,
-// `zones.box` is what there is to see: [left, bottom, right, top].
+// `zones.box` is what there is to see: [left, bottom, right, top]. `zones.places`, if it is given, has the names that are written on the ground in
+// place of those of the zones: [{name, x, y, n}], n: how many zones it is of, those with the most first.
 //
 // Two canvases lie on each other: the ground (the zones and the names of places) is drawn when the view or a colour changes, the
 // items of scene() also each time the clock ticks, without rendering anything in Preact.
@@ -81,7 +83,7 @@ function geometry(zones) {
   return measured.get(zones);
 }
 
-function measure({ ids, names, points, shapes, box: given }) {
+function measure({ ids, names, points, shapes, box: given, places: known }) {
   const n = ids.length, x = new Float64Array(n).fill(NaN), y = new Float64Array(n).fill(NaN), here = [], box = nowhere();
   for (let i = 0; i < n; i++) {
     if (!isPoint([points.x[i], points.y[i]])) continue;  // a zone that has no point is not drawn
@@ -101,7 +103,7 @@ function measure({ ids, names, points, shapes, box: given }) {
     grow(box, areas[i].box[2], areas[i].box[3]);
   }
   const land = shapes && landOf(edges), all = here.length ? box : given || [-gap, -gap, gap, gap];
-  return { x, y, here, near, gap, areas, land, box: all, places: places(here, x, y, names) };
+  return { x, y, here, near, gap, areas, land, box: all, places: known || places(here, x, y, names) };
 }
 
 // How far each zone is from its nearest neighbour, taken in the order of x, so that only the few beside it are looked at
@@ -1244,7 +1246,7 @@ const icon = (d) => html`<svg viewBox="0 0 16 16" aria-hidden="true"><path d=${d
 
 export function ZoneMap(props) {
   const box = useRef(null), map = useRef(null), { credit, unit, why, globe, unplaced } = props.zones;
-  const [choice, choose] = useGround(), [lost, setLost] = useState(false);  // lost: the last picture of a map did not come
+  const [chosen, choose] = useGround(), choice = !props.grounds || props.grounds.includes(chosen.kind) ? chosen : { ...chosen, kind: NONE }, [lost, setLost] = useState(false);  // lost: the last picture of a map did not come
   const { kind } = choice, quiet = useQuiet(kind, useMemo(() => globe ? regionOf(props.zones) : "", [props.zones]));
   const own = useMemo(() => wrong(choice.address) ? null : ownMap(choice), [choice.address, choice.credit, choice.pale]);
   const ground = kind === STREETS ? STREET_MAP : kind === OWN ? own : quiet.ground;
@@ -1271,7 +1273,7 @@ export function ZoneMap(props) {
       ${button("Zoom out", "M3 8h10", () => map.current.zoom(1 / 1.5))}
       ${button("Show it all", "M3 6V3h3M10 3h3v3M13 10v3h-3M6 13H3v-3", () => map.current.all())}
     </div>
-    <${GroundPicker} choice=${choice} choose=${choose} quiet=${quiet} globe=${globe} />
+    <${GroundPicker} choice=${choice} choose=${choose} quiet=${quiet} globe=${globe} kinds=${props.grounds} />
     </div>
     <div class="zm-foot">
       ${foot.length ? html`<div class="zm-credit">${foot.map((line) => html`<div>${line}</div>`)}</div>` : null}

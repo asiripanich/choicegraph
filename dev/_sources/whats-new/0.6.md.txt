@@ -1,7 +1,7 @@
 # What's new in 0.6
 
 **A policy can be for some people alone. And in the Brisbane example a parent who takes a child to school really drives there, so a policy for schools changes the parents' day and
-the traffic too.** Version 0.6 is not released yet: all of this is on the main branch, and the [roadmap](../roadmap.md) says what comes next.
+the traffic too. An AI chat shows your roads and lines on a map.** Version 0.6 is not released yet: all of this is on the main branch, and the [roadmap](../roadmap.md) says what comes next.
 
 ## For one group of people
 
@@ -62,3 +62,14 @@ the same homes choose again: when the parents leave, who has the car, and how ma
 ![Cars that set out in each hour of a school day, today and with each of two policies: pupils near their school walk or cycle, and high schools that start 30 minutes later](../_static/brisbane/school-policies.svg)
 
 **Try it:** `choicegraph run examples/brisbane/calibrated --scenario high_schools_later` ([more](../brisbane-lifts.md#what-a-planner-can-try)).
+
+## Results on a map, in an AI chat
+
+Ask which roads are full, or which lines gain riders, and the map comes into the chat. Zoom it, click a road, pick another time of day.
+
+```{clips} chat-map
+```
+
+![The map in the chat: how the ridership of the Bay Area's lines changes in the morning peak if every fare is halved. Most lines are blue, which is more riders, and the widest are BART's through San Francisco and Oakland. A few thin ones are orange, which is fewer. Above the map: Roads or Transit, Riders or Change, and the time of day](../_static/chat-map.png)
+
+**Try it:** connect your project with `choicegraph mcp`, and ask *"Which lines gain riders?"* of a scenario ([more](../ai-chat.md#roads-and-lines-on-a-map)).
