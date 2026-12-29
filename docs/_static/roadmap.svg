@@ -18,8 +18,8 @@
   <path class="cg-arrow" d="M335.5,72 L350,72" marker-end="url(#cg-rmhead)"/>
   <path class="cg-arrow" d="M256.5,136 L256.5,158"/>
   <path d="M256.5,158 l9,9 l-9,9 l-9,-9 z" fill="var(--cg-focus, #6d28e8)"/>
-  <text class="cg-label" x="256.5" y="200" text-anchor="middle">Other homes stay as is,</text>
-  <text class="cg-label" x="256.5" y="218" text-anchor="middle">lifts match the survey</text>
+  <text class="cg-label" x="256.5" y="200" text-anchor="middle">Others stay as is,</text>
+  <text class="cg-label" x="256.5" y="218" text-anchor="middle">lifts as surveyed</text>
   <rect class="cg-box" x="353" y="10" width="154" height="124" rx="10"/>
   <text class="cg-title" x="430" y="42" text-anchor="middle">0.7</text>
   <text class="cg-name" x="430" y="68" text-anchor="middle">Docs that show today</text>
