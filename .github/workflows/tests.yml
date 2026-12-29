@@ -60,7 +60,7 @@ jobs:
         # it gave a third of our macOS jobs none, and a job that gets none fails its run after 15 minutes or more.
         # A run started by hand (on any branch) is as main's, so it is how a branch gets a Mac. The versions are listed by hand rather than "latest": Numba
         # supports a new Python some months after its release, so add a version here once Numba has wheels for it.
-        include: [{"os": "macos-latest", "python": "3.14", "part": "1/1"}, {"os": "macos-15", "python": "3.14", "part": "1/1"}]
+        include: [{"os": "macos-latest", "python": "3.14", "part": "1/1"}]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -121,6 +121,12 @@ jobs:
         run: |
           uv run --group browser playwright install webkit
           cat trial.py >> tests/test_browser.py
-          sysctl hw.memsize
-          uv run --group browser pytest -q -s -n 0 --browser webkit tests/test_browser.py
+          system_profiler SPDisplaysDataType | sed 's/^/TRIAL /'
+          clang -o profile profile.c -framework ApplicationServices -framework ColorSync -framework CoreFoundation || true
+          ls /System/Library/ColorSync/Profiles
+          for p in "" "Display P3.icc" "Generic RGB Profile.icc" "AdobeRGB1998.icc"; do
+            echo "TRIAL ======== profile: $p"
+            if [ -n "$p" ]; then ./profile "/System/Library/ColorSync/Profiles/$p" || true; else ./profile || true; fi
+            TRIAL="shots/$(echo "own$p" | tr -d ' .')" uv run --group browser pytest -q -s -n 0 --tb=line --browser webkit tests/test_browser.py -k "trial_mac or streets_lie or streets_are_dark or quiet_map_is" || true
+          done
 
