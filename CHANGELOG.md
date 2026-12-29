@@ -235,6 +235,7 @@ No starter chooses otherwise than with 0.4.0. These do:
   choices (`--mode fractional`), and other values for the project's own options (`--option`). A calibration takes its cores and options there too, and one that was saved under
   another name can be carried on ([Rarely needed](docs/ui-run.md#rarely-needed)).
 - **A click on Start is no longer lost** in the browser app when a file of the project changed just before. The button was off for a moment then, and now it waits for the check and starts the run. The same holds for Start the calibration and Start the search.
+  Nor is a click or a key lost when the graph beside the form is read again after an edit.
 - **`progress.jsonl` has a line for each pass of a loop that ended**: its seconds, how much demand moved, and whether that settled the loop. The lines of a run in blocks say
   how many blocks there are.
 - **`--checkpoint all` works with several scenarios or seeds at once.** Each run was also given a share of the memory, which it refuses beside `--checkpoint`, so all of them stopped.
