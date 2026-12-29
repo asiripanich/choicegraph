@@ -1,12 +1,13 @@
-$ choicegraph run mtc --workers 3
+$ choicegraph run
 
-[1mactivitysim_mtc[0m  [2mbase, 3 blocks, 3 at once[0m                                           [1m44s[0m
+[1mbay_area[0m  [2mbase, 4 blocks, 4 at once[0m                                                      [1m28s[0m
 
-[32m✓[0m  shared   [2m4 steps, on 3 processes[0m                                                  14s
-[36m⠋[0m  [1mblocks[0m   0 of 3 done  [36m━━━━━━━━━━━━━━━━━━━━━[0m[2m╺━━[0m                                    29s
-    [36mb1[0m  [2m41/41[0m  write_tables                                           0s   0.49 GB
-    [36mb2[0m  [2m36/41[0m  trip_mode_choice                  [2mchunk 5 of 7[0m         1s   0.48 GB
-    [36mb3[0m  [2m36/41[0m  trip_mode_choice                  [2mchunk 4 of 7[0m         1s   0.49 GB
-[2m·  combine[0m
+[32m✓[0m  shared   [2m2 steps, in one process: no step in it has households meet where processes…[0m   3s
+[36m⠋[0m  [1mblocks [0m  0 of 4 done  [36m━━━━━━━━━━━━━━━[0m[2m╺[0m[2m━━━━━━━━[0m                                        24s
+    [36mb1[0m  [2m29/42[0m  atwork_subtour_destination                             0s   0.33 GB
+    [36mb2[0m  [2m25/42[0m  vehicle_allocation                                     0s   0.34 GB
+    [36mb3[0m  [2m32/42[0m  stop_frequency                                         0s   0.33 GB
+    [36mb4[0m  [2m23/42[0m  non_mandatory_tour_destination                         0s   0.32 GB
+[2m·[0m  [2mcombine[0m
 
-[2mmemory 1.6 of 14.6 GB   slowest so far: trip_destination 5.7 s[0m
+[2mmemory 1.5 of 11.5 GB   slowest so far: mandatory_tour_scheduling_work 3.6 s[0m

@@ -4,7 +4,7 @@ left out) and run-screen.txt (the live screen of a terminal, halfway).
     uv run python docs/capture_run.py PROJECT OUT_DIR
 
 PROJECT is the MTC starter on 50,000 households, as docs/capture_gains.py makes it (`docs/capture_app.py DATA WORK gains`: WORK/gains/bay_area).
-It is run twice, in about 3 minutes on 4 cores, and its saved runs stay as they are. Linux and macOS only: the screen is drawn on a
+It is run twice, in about 2 minutes on 4 cores, and its saved runs stay as they are. Linux and macOS only: the screen is drawn on a
 pseudo terminal.
 """
 
@@ -25,13 +25,13 @@ COLOURS = {**os.environ, "FORCE_COLOR": "1", "TERM": "xterm-256color", "COLUMNS"
 
 
 def table(project: Path, saved: Path) -> str:
-    """Every step in a row, with those in the middle left out."""
-    words = [sys.executable, "-m", "choicegraph", "run", "--blocks", "1", "--out", str(saved)]
+    """A run small enough to go in one piece: every step in a row, with those in the middle left out."""
+    words = [sys.executable, "-m", "choicegraph", "run", "--sample", "5000", "--out", str(saved)]
     done = subprocess.run(words, cwd=project, env=COLOURS, stdout=subprocess.PIPE, encoding="utf-8", check=True)
     lines = [line for line in done.stdout.splitlines() if not plain(line).startswith("local.yaml sets")]
     steps = [i for i, line in enumerate(lines) if re.match(r"\s+\d\d:\d\d:\d\d\s+\d+  ", plain(line))]
     lines[steps[KEPT[0]] : steps[-KEPT[1]]] = ["    ..."]
-    return "\n".join(["$ choicegraph run --blocks 1", *lines]).replace(str(saved), "runs/base") + "\n"
+    return "\n".join(["$ choicegraph run --sample 5000", *lines]).replace(str(saved), "runs/base") + "\n"
 
 
 def screen(project: Path, saved: Path) -> str:
@@ -53,14 +53,17 @@ def screen(project: Path, saved: Path) -> str:
         raise RuntimeError(f"the run failed:\n{drawn.decode()[-2000:]}")
     frames = AGAIN.split(drawn.decode("utf-8").replace("\r\n", "\n"))
     blocks = [f for f in frames if re.search(r"\n\s+b1 +\d+/\d+", plain(f)) and " 0 of " in plain(f)]
-    lines = [line.rstrip() for line in blocks[len(blocks) * 3 // 5].strip("\n").splitlines()]
+    drawing = (
+        blocks[len(blocks) * 3 // 5].strip("\n").replace("\x1b[38;5;237m", "\x1b[2m")
+    )  # the bar's empty part, in a colour of the docs
+    lines = [line.rstrip() for line in re.sub(r"\x1b\[\d+m( +)\x1b\[0m", r"\1", drawing).splitlines()]
     return "\n".join(["$ choicegraph run", "", *lines]) + "\n"
 
 
 def main(project: Path, out: Path) -> None:
     with tempfile.TemporaryDirectory() as tmp:
         for name, made in (("run-table", table), ("run-screen", screen)):
-            (out / f"{name}.txt").write_text(made(project, Path(tmp) / name), encoding="utf-8")
+            (out / f"{name}.txt").write_text(made(project, Path(tmp) / name / "base"), encoding="utf-8")
             print(name, flush=True)
 
 

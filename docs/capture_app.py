@@ -51,7 +51,7 @@ def bay_area(work: Path) -> None:
     if not (work / "roads").exists():
         step(sys.executable, ROOT / "examples/mtc_region/build.py", work / "roads", "--other-traffic")
     for run, words in (("base", ()), ("dearer_driving", ("--scenario", "dearer_driving"))):
-        if not (work / "roads/project/runs" / run / "run.yaml").exists():
+        if not (work / "roads/project/runs" / run / "run.json").exists():
             choicegraph(work / "roads/project", "run", *words)
 
 
@@ -66,9 +66,9 @@ def brisbane(work: Path) -> None:
             (work / "brisbane" / name / "inputs").symlink_to(BRISBANE / name / "inputs")
     project = work / "brisbane/calibrated"
     (project / "scenarios/electric_bikes.yaml").write_text("constants: {bike_kmh: 25}\n", encoding="utf-8")
-    for run, words in (("base", ("--name", "base")), ("electric_bikes", ("--scenario", "electric_bikes"))):
-        if not any((project / "runs").glob(f"{run}*/run.yaml")):
-            choicegraph(project, "run", *words, *SAMPLE)
+    for run, words in (("base", ()), ("electric_bikes", ("--scenario", "electric_bikes"))):
+        if not (project / "runs" / run / "run.json").exists():
+            choicegraph(project, "run", *words, "--name", run, *SAMPLE)
 
 
 GROUPS = {
