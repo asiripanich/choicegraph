@@ -5,6 +5,10 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **A scenario can change something for one group of people.** `groups:` in its file names a [segment](docs/segments.md) of the project, and the skims times a number and the constants that these
+  people read in place of everybody's: free transit from age 65, or cheaper driving for poorer households. It works for every model that reads them for a person, a tour or a trip, with no change
+  to a spec and no copy of the skims, and nobody outside the group gets another number. `choicegraph lint` names the steps that go on with everybody's, and `choicegraph config` lists each
+  number of a group ([For one group of people](docs/one-group.md)).
 - **In the Brisbane example a home shares its cars, and every car comes home.** A passenger has a tour mode of their own, `RIDE`, from what the survey says of who drove. A tour by park and ride leaves
   its car at one station and comes home by it (`STATION` in the travel times). The roads get one car for each trip that somebody drives, to a station too, in place of the people divided by 2 or 3.33.
   Adults without a licence go out less than others. Of 1,000 people, those with a job make 2.7 tours to class a day, and 1.0 to 1.5 in the survey. They made many more, as class was available only to people

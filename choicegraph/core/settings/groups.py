@@ -255,15 +255,16 @@ class _Columns:
         return OwnColumn(name, frozenset({holder, *leads}))
 
     def _leads(self, holder: str) -> dict[str, list[str]]:
-        """The tables whose rows are of one person, or of one household, with the links that lead there, the nearest first. A
-        household is of several persons, and so is a car: they have everybody's number."""
+        """The tables whose rows are of one person, or of one household, with the links that lead there: those straight to it,
+        else to a table that leads there. A household is of several persons, and so is a car: they have everybody's number."""
         links = household_links(self.decl)
         over = {link.target for link in link_path(self.decl, holder, HOUSEHOLDS) or []}
         out: dict[str, list[str]] = {}
         for table, its in links.items():
-            mine = [link for link in its if link.target == holder or link.target in out]
+            straight = [link.name for link in its if link.target == holder]
+            mine = straight or [link.name for link in its if link.target in out]
             if mine and table != holder and table not in over:
-                out[table] = [link.name for link in sorted(mine, key=lambda link: link.target != holder)]
+                out[table] = mine
         return out
 
     def _member(self, table: str, group: str) -> str:

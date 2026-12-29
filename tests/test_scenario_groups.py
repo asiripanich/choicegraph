@@ -11,7 +11,7 @@ from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings.extends import config_rows
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
-from toll_city import MODEL, edit, make
+from toll_city import MODEL, edit, make, run
 
 FEW = {"households": 60}
 SEGMENTS = """
@@ -189,11 +189,11 @@ def test_a_saved_run_has_its_group_and_no_column_of_it(city, capsys):
     write(city, "for_older", groups={"older": CHANGE})
     args = [str(city), "--scenario", "for_older"]
     assert main(["run", *args, "--option", "households=60", "-q", "--no-compile"]) in (0, None)
-    run = city / "runs" / "for_older"
-    for table in (run / "outputs").rglob("*.parquet"):
+    folder = city / "runs" / "for_older"
+    for table in (folder / "outputs").rglob("*.parquet"):
         assert not [c for c in pl.read_parquet_schema(table) if c.startswith(("own_", "in_"))], table
     (city / "segments.yaml").write_text("other: {persons: age >= 1}\n", encoding="utf-8")  # it keeps its own
-    cg = choicegraph.load(run)
+    cg = choicegraph.load(folder)
     logged = cg.log.choices("tour_mode").select("key", "prob")
     chances = cg.model("tour_mode").probabilities().group_by("key").agg(pl.col("prob").alias("each"))
     both = logged.join(chances, on="key")
@@ -240,3 +240,15 @@ def test_two_scenarios_that_differ_in_a_group_are_two(city):
         write(city, name, description=name, groups={"older": {"constants": {"walk_limit": x}}})
     a, b, c = (_said(ProjectDecl.load(city, scenario=name).scenario) for name in "abc")
     assert a == b != c
+
+
+def test_who_gains_is_told_for_a_group_as_for_all(city):
+    write(city, "for_all", **CHANGE)
+    write(city, "for_group", groups={"everyone": CHANGE})
+    run(city, "base", homes=60)
+    told = []
+    for name in ("for_all", "for_group"):
+        run(city, name, name, homes=60)
+        assert main(["compare", name, str(city), "--benefits"]) in (0, None)
+        told.append(pl.read_csv(city / "runs" / name / "compare" / "benefits.csv"))
+    assert told[0].height > 1 and told[0].equals(told[1])
