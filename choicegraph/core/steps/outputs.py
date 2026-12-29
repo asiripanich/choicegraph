@@ -208,7 +208,10 @@ class Chunks:
         """Whether a chunk's rows are all that the columns of a table count. The homes of a zone are in many chunks, and
         each has the whole table of zones, so a column that reads their number is worked out for every row at once."""
         decl, table = project.declarations, spec["table"]
-        written, derived = [what for _, what in spec["columns"] or ()], decl.entities[table].derived.keys()
+        written, derived = (
+            [what for _, what in spec["columns"] or ()],
+            decl.entities[table].derived.keys() - decl.entities[table].of_groups,
+        )
         read = {(table, c) for c in ({column_of(what) for what in written} & derived if spec["only"] else derived)}
         read = read.union(*(read_by(decl, table, cexpr.parse(what)) for what in written if path_of(what)))
         whole = {(t, c) for t, c in stored(decl, read) if t not in self.ids}
@@ -269,7 +272,7 @@ def chunk_frame(
 ) -> pl.DataFrame:
     """One chunk of a table as it is written: the columns the spec names in its order, then (unless only) every other column: stored, then derived."""
     e = project.declarations.entities[table]
-    derived = set(e.derived)
+    derived = set(e.derived) - e.of_groups
     columns = spec["columns"] or []
     names = [column_of(w) for _, w in columns if path_of(w) is None and logsum_of(w) is None]
     need = {w for w in names if w in derived} if spec["only"] else derived
@@ -312,7 +315,10 @@ def chunk_frame(
         links = {link.name for link in project.declarations.one_links(table)}
         taken = {_name(o) for o in out}
         # derived in the order the table declares them: what a snapshot worked out first must not move them
-        for c in [*(c for c in df.columns if c not in derived), *(c for c in e.derived if c in df.columns)]:
+        for c in [
+            *(c for c in df.columns if c not in derived),
+            *(c for c in e.derived if c in df.columns and c not in e.of_groups),
+        ]:
             if c in used:
                 continue
             name = c + SUFFIX if c in links and not c.endswith(SUFFIX) else c

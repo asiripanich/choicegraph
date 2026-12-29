@@ -51,6 +51,7 @@ from ._near import near
 from .data import key_text
 from .errors import SpecError, not_imported
 from .labels import parse_labels
+from .own_numbers import OwnNumbers, Reader
 from .spec_tree import (
     ALT,
     ALT_LEGS,
@@ -323,6 +324,8 @@ class ChoiceModel:
     keys: dict[str, Key] = field(default_factory=dict, compare=False)
     # the package's folders the files the spec names were looked up in, nearest first (`named_file`)
     folders: tuple[Path, ...] = field(default=(), compare=False, repr=False)
+    # the numbers that groups of people have of their own, which the specs that this one names read too
+    own: OwnNumbers | None = field(default=None, compare=False, repr=False)
 
     @functools.cached_property
     def attributes(self) -> dict[str, dict[str, str]]:
@@ -397,8 +400,9 @@ class ChoiceModel:
         return refs
 
 
-def parse_spec(raw: dict, find: Callable[[str], Path] = Path) -> ChoiceModel:
-    """The spec in raw; find gives the file of a probabilities: table by its name in the spec."""
+def parse_spec(raw: dict, find: Callable[[str], Path] = Path, own: Reader | None = None) -> ChoiceModel:
+    """The spec in raw; find gives the file of a probabilities: table by its name in the spec. own: the numbers that each
+    chooser has of its own."""
     lookup = None
     if "not_imported" in raw:
         raise SpecError(
@@ -408,7 +412,7 @@ def parse_spec(raw: dict, find: Callable[[str], Path] = Path) -> ChoiceModel:
         raw, lookup = _parse_probabilities(raw, find)
     if "utilities" not in raw:
         raise SpecError(f"{raw.get('model', 'spec')}: needs a utilities: list of terms, or a probabilities: table")
-    model = _parse_spec(raw)
+    model = _parse_spec(raw, own)
     if lookup is not None:
         prep = model.prepare or Prepare()
         if set(prep.columns) & set(lookup.columns):
@@ -673,7 +677,7 @@ def _parse_names(raw: dict, where: str) -> list[str]:
     return alts
 
 
-def _parse_spec(raw: dict) -> ChoiceModel:
+def _parse_spec(raw: dict, own: Reader | None = None) -> ChoiceModel:
     name = model_name(raw)
     where = name
     if not raw.get("unit"):
@@ -702,10 +706,12 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         if unknown:
             raise SpecError(f"{where}.sets.{s}: lists unknown alternatives {unknown}")
 
-    alternatives, effective, keys, attributes, used = _alternatives_once(raw, alts, written, sets, where)
+    alternatives, effective, keys, attributes, used = _alternatives_once(raw, alts, written, sets, where, own)
     effective = dict(effective)  # the nests' scales join these
     attributes = attributes.named(name)
-    shared_names = attributes.view(None)  # filter and shadow_pricing: the same for every alternative
+    shared_names = attributes.view(None)  # filter and benefits: the same for every alternative
+    of_zone = attributes.view(None)  # shadow_pricing: how much a zone can take is the same for every chooser
+    of_zone.own = None
 
     nests = _parse_nests(raw.get("nests"), alts, sets, where, effective)
 
@@ -728,9 +734,9 @@ def _parse_spec(raw: dict) -> ChoiceModel:
     if isinstance(alt_from, dict):  # the spec builds its own alternatives table
         alt_from = alts[0]
         alt_table = build_grid(raw["alternatives_from"], alt_from, f"{where}.alternatives_from")
-    shadow_price = _parse_shadow_price(raw.get("shadow_pricing"), name, shared_names, keys)
+    shadow_price = _parse_shadow_price(raw.get("shadow_pricing"), name, of_zone, keys)
     benefits = parse_benefits(raw.get("benefits"), name, shared_names, keys)
-    prepare = _parse_prepare(raw.get("prepare"), f"{where}.prepare")
+    prepare = _parse_prepare(raw.get("prepare"), f"{where}.prepare", own)
     if prepare:
         clash = sorted(attributes.names & (set(prepare.derived) | set(prepare.adds)))
         if clash:
@@ -744,7 +750,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         od=od,
         coefficients=raw.get("coefficients"),
         effective=effective,
-        notes=attributes.notes(used | shared_names.read),
+        notes=attributes.notes(used | shared_names.read | of_zone.read),
         attribute_trees=attributes.by_name(),
         alternatives_from=alt_from,  # destination and other table-based models
         shadow_pricing=shadow_price,
@@ -771,12 +777,12 @@ _ALTERNATIVES: dict[str, tuple] = {}  # a spec's content -> what _parse_alternat
 _ALTERNATIVES_KEPT = 8
 
 
-def _alternatives_once(raw: dict, alts: list[str], written: list, sets: dict, where: str) -> tuple:
+def _alternatives_once(raw: dict, alts: list[str], written: list, sets: dict, where: str, own: Reader | None) -> tuple:
     """What _parse_alternatives makes of a spec, read once: one spec file can serve several steps, each with a model name
     and an extra filter of its own (a mode choice spec does). What it says of the alternatives is the same for them, and
     most of the parse."""
-    same = repr([(k, raw[k]) for k in sorted(raw, key=str) if k not in ("model", "filter")])
-    made = _ALTERNATIVES.pop(same, None) or _parse_alternatives(raw, alts, written, sets, where)
+    same = repr([(k, raw[k]) for k in sorted(raw, key=str) if k not in ("model", "filter")]) + repr(own)
+    made = _ALTERNATIVES.pop(same, None) or _parse_alternatives(raw, alts, written, sets, where, own)
     _ALTERNATIVES[same] = made  # at the end: the one read last
     for old in list(_ALTERNATIVES)[:-_ALTERNATIVES_KEPT]:
         _ALTERNATIVES.pop(old, None)  # None: another thread took it out
@@ -784,11 +790,11 @@ def _alternatives_once(raw: dict, alts: list[str], written: list, sets: dict, wh
 
 
 def _parse_alternatives(
-    raw: dict, alts: list[str], written: list, sets: dict, where: str
+    raw: dict, alts: list[str], written: list, sets: dict, where: str, own: Reader | None
 ) -> tuple[tuple[Alternative, ...], dict[str, Expr], dict[str, Key], _Attributes, set[str]]:
     """Each alternative's utility and availability: (the alternatives, their effective coefficients, the keys: that
     index them, the attributes, and the names of those they read)."""
-    attributes = _Attributes(raw, alts, sets, where)
+    attributes = _Attributes(raw, alts, sets, where, own)
     attributes.check_all()
     keys = _parse_keys(raw.get("keys"), attributes.names, where)
     availability = _expand_block(raw.get("availability") or {}, alts, sets, f"{where}.availability")
@@ -866,8 +872,8 @@ class _Attributes:
     may read other attributes, in any order. A model with alternatives_from has one
     utility, so it takes names and expressions only."""
 
-    def __init__(self, raw: dict, alts: list[str], sets: dict, model: str):
-        self.model, self.alts = model, alts
+    def __init__(self, raw: dict, alts: list[str], sets: dict, model: str, numbers: Reader | None = None):
+        self.model, self.alts, self.numbers = model, alts, numbers
         self.skims = _parse_skim_sets(raw.get("skim_sets"), alts, sets, model)
         self.skims_read: set[str] = set()
         body = raw.get("attributes") or {}
@@ -1023,6 +1029,7 @@ class _View:
 
     def __init__(self, attributes: _Attributes, alt: str | None):
         self.attributes, self.alt = attributes, alt
+        self.own = attributes.numbers
         self.read: set[str] = set()
 
     def __contains__(self, name: str) -> bool:
@@ -1049,12 +1056,12 @@ def _alternative(
 
 
 def template_alternative(
-    name: str, utility: str, available: str | None, where: str, available_where: str
+    name: str, utility: str, available: str | None, where: str, available_where: str, own: Reader | None = None
 ) -> tuple[Alternative, dict[str, Expr]]:
     """The one alternative of a model that chooses among the rows of a table, from its utility and availability as
     text, and its effective coefficients."""
     effective: dict[str, Expr] = {}
-    names = _Attributes({}, [], {}, where).view(None)  # such a model has no attributes
+    names = _Attributes({}, [], {}, where, own).view(None)  # such a model has no attributes
     tree = parse_expr(utility, where, names)
     avail = None
     if available is not None:
@@ -1254,7 +1261,7 @@ def _parse_logsum_inputs(raw, where: str) -> dict[str, dict[str, Ref | bool | in
     return inputs
 
 
-def _parse_prepare(raw, where: str) -> Prepare | None:
+def _parse_prepare(raw, where: str, own: Reader | None = None) -> Prepare | None:
     if raw is None:
         return None
     if not isinstance(raw, dict):
@@ -1269,7 +1276,7 @@ def _parse_prepare(raw, where: str) -> Prepare | None:
         if not str(name).isidentifier():
             raise SpecError(f"{where}.derived: {name!r} is not a valid column name")
         cexpr.parse(str(src), f"{where}.derived.{name}")
-        derived[str(name)] = str(src)
+        derived[str(name)] = str(src) if own is None else own.formula(str(src))
     python, adds = raw.get("python"), tuple(str(a) for a in (raw.get("adds") or []))
     if bool(python) != bool(adds):
         raise SpecError(f"{where}: python: and adds: go together; adds: lists the only columns the function may return")

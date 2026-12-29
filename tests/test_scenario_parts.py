@@ -182,6 +182,7 @@ def test_a_name_that_stands_for_two_things_is_refused(city):
         ),
         ("constants: {walk_limit: 1, rate: 2}\nparts: {all: rate}\n", "a column of that name"),
         ("constants: {walk_limit: 1, rate: 2}\nparts: [rate]\n", "maps the name of a part"),
+        ("constants: {walk_limit: 1, rate: 2}\ngroups: {old: {constants: {rate: 3}}}\n", "for a group of people"),
         ("skims: {times: {a: 2, b: 2, c: 2, d: 2, e: 2, f: 2, g: 2}}\n", "changes 7 things .* at most 6"),
     ],
 )
