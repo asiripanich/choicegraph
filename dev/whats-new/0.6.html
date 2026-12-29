@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="What&#39;s new in 0.5" href="0.5.html"><link rel="prev" title="What&#39;s new in 0.8" href="0.8.html">
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="What&#39;s new in 0.5" href="0.5.html"><link rel="prev" title="What&#39;s new" href="index.html">
         <link rel="canonical" href="https://cg.amarin.dev/dev/whats-new/0.6.html">
         <link rel="prefetch" href="../_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/e06bfe881672f6f8cd8a25d07cd1ab5b1419aea1">e06bfe8</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/975664bf0a18bd2b6d182af9ccda14e6d16ff475">975664b</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -380,7 +380,6 @@
 <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="../status.html">Status</a></li>
 <li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">What's new</a><input aria-label="Toggle navigation of What's new" checked="" class="toctree-checkbox" id="toctree-checkbox-16" name="toctree-checkbox-16" role="switch" type="checkbox"/><label for="toctree-checkbox-16"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
-<li class="toctree-l2"><a class="reference internal" href="0.8.html">0.8</a></li>
 <li class="toctree-l2 current current-page"><a class="current reference internal" href="#">0.6</a></li>
 <li class="toctree-l2"><a class="reference internal" href="0.5.html">0.5</a></li>
 <li class="toctree-l2"><a class="reference internal" href="0.4.html">0.4</a></li>
@@ -434,8 +433,9 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="what-s-new-in-0-6">
 <span id="whats-new-in-06"></span><h1>What's new in 0.6<a class="headerlink" href="#what-s-new-in-0-6" title="Link to this heading">¶</a></h1>
-<p><strong>A policy can be for some people alone. And in the Brisbane example a parent who takes a child to school really drives there, so a policy for schools changes the parents' day and
-the traffic too. An AI chat shows your roads and lines on a map.</strong> Version 0.6 is not released yet: all of this is on the main branch, and the <a class="reference internal" href="../roadmap.html"><span class="std std-doc">roadmap</span></a> says what comes next.</p>
+<p><strong>Change one group of people, one number or one model at a time, and see where it matters on better maps.</strong> Compare several ways to write a model, and calibrate to the traffic that was counted. In
+the Brisbane example a parent who takes a child to school really drives there, so a policy for schools changes the parents' day and the traffic too. Version 0.6 is not released yet: all of this is on the main
+branch, and the <a class="reference internal" href="../roadmap.html"><span class="std std-doc">roadmap</span></a> says what comes next. <a class="reference internal" href="changelog.html"><span class="std std-doc">Every change</span></a> says which results can differ.</p>
 <section id="for-one-group-of-people">
 <h2>For one group of people<a class="headerlink" href="#for-one-group-of-people" title="Link to this heading">¶</a></h2>
 <p>Transit is free from age 65, or driving costs less for poorer households. Name the group and what changes for it in the scenario's file, and everybody else goes on as before.</p>
@@ -517,6 +517,89 @@ the traffic too. An AI chat shows your roads and lines on a map.</strong> Versio
 <p><img alt="The row of coef_ivt is open. Under it is a row for each purpose, with the project's number and a cell for each scenario. work_on_the_train changes two of them" src="../_images/ui-scenarios-numbers.png" /></p>
 <p>A constant for each purpose and mode opens as a table, where one value, or <strong>×0.9</strong>, goes to a whole column at once.</p>
 <p><strong>Try it:</strong> click <strong>Show the 10 numbers</strong> under a coefficient, or <strong>Change something else</strong> to add one (<a class="reference internal" href="../ui-scenarios.html#the-numbers-of-one-coefficient"><span class="std std-ref">more</span></a>).</p>
+</section>
+<section id="a-scenario-with-terms-of-its-own">
+<h2>A scenario with terms of its own<a class="headerlink" href="#a-scenario-with-terms-of-its-own" title="Link to this heading">¶</a></h2>
+<p>Copy a model's file into a folder beside the scenario, and change its terms, nests or attributes there. The run reads the copy in place of the project's, and everything else stays the project's.</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># scenarios/car_nest.yaml</span>
+<span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">The ways by car are in a nest</span>
+<span class="nt">specs</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">car_nest</span><span class="w">      </span><span class="c1"># car_nest/activitysim/models/tour_mode_choice.yaml and its CSV</span>
+</pre></div>
+</div>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../other-terms.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/8976c068f08cbcaa1c38a56a658fbfd82aea5642/videos/other-terms.mp4" aria-label="Play the video: A scenario with terms of its own, 1:02">
+<img src="../_static/video/other-terms.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>A scenario with terms of its own</strong> <span>1:02</span></figcaption></figure>
+</div>
+<div class="cg-figure">
+<svg role="img" aria-label="The project has a spec for each model. The folder scenarios/car_nest has its own tour_mode_choice. A run of the scenario reads that one, and the project&#x27;s others" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 268" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
+  <rect width="720" height="268" rx="6" fill="var(--cg-paper, #ffffff)"/>
+  <text x="14" y="26" class="cg-title" font-weight="600" font-size="15" fill="var(--cg-ink, #17141f)">One model from the scenario, all the others from the project</text>
+  <text x="14" y="62" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">The project</text>
+  <text x="14" y="81" font-size="12">packages/activitysim/models/</text>
+  <text x="262" y="62" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">The scenario car_nest</text>
+  <text x="262" y="81" font-size="12">car_nest/activitysim/models/</text>
+  <text x="510" y="62" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">What its run reads</text>
+  <text x="510" y="81" font-size="12">one model of its own</text>
+  <rect x="14" y="100" width="196" height="42" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="26" y="126" fill="var(--cg-ink, #17141f)">auto_ownership</text>
+  <rect x="14" y="154" width="196" height="42" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)" stroke-dasharray="4 3"/>
+  <text x="26" y="180" fill="var(--cg-mid, #5e596b)">tour_mode_choice</text>
+  <rect x="14" y="208" width="196" height="42" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="26" y="234" fill="var(--cg-ink, #17141f)">trip_mode_choice</text>
+  <rect x="262" y="154" width="196" height="42" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="274" y="180" fill="var(--cg-ink, #17141f)" font-weight="600">tour_mode_choice</text>
+  <rect x="510" y="100" width="196" height="42" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="522" y="126" fill="var(--cg-ink, #17141f)">auto_ownership</text>
+  <rect x="510" y="154" width="196" height="42" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="522" y="180" fill="var(--cg-ink, #17141f)" font-weight="600">tour_mode_choice</text>
+  <rect x="510" y="208" width="196" height="42" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="522" y="234" fill="var(--cg-ink, #17141f)">trip_mode_choice</text>
+  <path d="M214 121H504m-5 -4l5 4l-5 4" fill="none" stroke="var(--cg-mid, #5e596b)"/>
+  <path d="M214 229H504m-5 -4l5 4l-5 4" fill="none" stroke="var(--cg-mid, #5e596b)"/>
+  <path d="M462 175H504m-5 -4l5 4l-5 4" fill="none" stroke="var(--cg-focus, #6d28e8)"/>
+</svg>
+</div>
+<p><strong>Try it:</strong> start a policy from such a scenario with <code class="docutils literal notranslate"><span class="pre">extends:</span> <span class="pre">car_nest</span></code>, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code> puts it beside the same model (<a class="reference internal" href="../other-terms.html"><span class="std std-doc">more</span></a>).</p>
+</section>
+<section id="compare-specifications">
+<h2>Compare specifications<a class="headerlink" href="#compare-specifications" title="Link to this heading">¶</a></h2>
+<p>Is there a term missing in your mode choice, or do the ways by car belong in a nest? Copy the model, change the copy, and fit it to the same survey. The app shows which one explains best what people chose. You pick how the best one gets into
+the project: in place of its model, or as a scenario beside it.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../compare-specifications.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/d3aba23f8baddf06952a2cdad52f8d61490a0eb3/videos/compare-specifications.mp4" aria-label="Play the video: Compare model specifications, 1:13">
+<img src="../_static/video/compare-specifications.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Compare model specifications</strong> <span>1:13</span></figcaption></figure>
+</div>
+<p><img alt="the list of the specifications of tour mode with how well each fits, and one of them beside the project's model" src="../_images/ui-specifications.png" /></p>
+<p><strong>Try it:</strong> open an estimation from <strong>Estimate it</strong> on the Run tab, and press <strong>Specifications</strong> (<a class="reference internal" href="../compare-specifications.html"><span class="std std-doc">more</span></a>).</p>
+</section>
+<section id="calibrate-to-traffic-counts">
+<h2>Calibrate to traffic counts<a class="headerlink" href="#calibrate-to-traffic-counts" title="Link to this heading">¶</a></h2>
+<p>Give the vehicles counted at some links, and say which constants may move. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span></code> runs the choices and the roads, compares, moves
+the constants, and runs them again, until the model has as many cars there as were counted.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../calibration-counts.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/41a3e113249c5bee45f53a2967ff2cff201151d6/videos/calibrate-to-counts.mp4" aria-label="Play the video: Calibrate to traffic counts, 1:20">
+<img src="../_static/video/calibrate-to-counts.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Calibrate to traffic counts</strong> <span>1:20</span></figcaption></figure>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">targets</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">lines</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">counts</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">lines.csv</span><span class="w">          </span><span class="c1"># link, period, vehicles, and the line that the road crosses</span>
+<span class="w">    </span><span class="nt">by</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">line</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">period</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">tolerance</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">5%</span>
+<span class="w">  </span><span class="nt">kept_back</span><span class="p">:</span><span class="w">                   </span><span class="c1"># counts that nothing is moved for: is the model nearer to them too?</span>
+<span class="w">    </span><span class="nt">counts</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">kept_back.csv</span>
+<span class="w">    </span><span class="nt">tolerance</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">10%</span>
+<span class="w">    </span><span class="nt">objective</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+</pre></div>
+</div>
+<p>It moves the choice models, not the trip table, so the model still answers what people do when something changes. It has been tried on made-up counts only so far:
+in a trial whose answer is known, 8 of 9 sums came inside their tolerance, and so did all 6 that were kept back.</p>
+<p><strong>Try it:</strong> <a class="reference internal" href="../calibration-counts.html"><span class="std std-doc">Calibrate to traffic counts</span></a> has the files, a trial whose answer is known, and how not to bend a model.</p>
 </section>
 <section id="who-takes-the-children-to-school">
 <h2>Who takes the children to school?<a class="headerlink" href="#who-takes-the-children-to-school" title="Link to this heading">¶</a></h2>
@@ -696,6 +779,34 @@ the same homes choose again: when the parents leave, who has the car, and how ma
 </div>
 <p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">examples/brisbane/calibrated</span> <span class="pre">--scenario</span> <span class="pre">high_schools_later</span></code> (<a class="reference internal" href="../brisbane-lifts.html#what-a-planner-can-try"><span class="std std-ref">more</span></a>).</p>
 </section>
+<section id="brisbane-in-your-browser">
+<h2>Brisbane in your browser<a class="headerlink" href="#brisbane-in-your-browser" title="Link to this heading">¶</a></h2>
+<p>The page that runs a model in your browser has two examples. Pick Brisbane from the list on the black bar: follow a home through its day, see what a later start of high schools does to the
+parents' mornings, and estimate two sets of models on 5,000 homes of a real travel survey.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../in-your-browser.html#two-examples" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/e1e06004548799ef74d69aaa9560e93864812d67/videos/brisbane-tab.mp4" aria-label="Play the video: Try Brisbane in your browser, 1:10">
+<img src="../_static/video/brisbane-tab.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Try Brisbane in your browser</strong> <span>1:10</span></figcaption></figure>
+</div>
+<p><img alt="Brisbane inside the browser tab: a map of the suburbs with the day of two adults of Annerley, who both work in the city" src="../_images/in-your-browser-brisbane.png" /></p>
+<p>It is a small Brisbane, for learning and not for a forecast: whole suburbs as zones, no traffic on the roads, and too few people who walk.</p>
+<p><strong>Try it:</strong> <a class="reference internal" href="../in-your-browser.html#id1"><span class="std std-ref">Run a model in your browser</span></a>.</p>
+</section>
+<section id="a-quiet-map-under-the-results">
+<h2>A quiet map under the results<a class="headerlink" href="#a-quiet-map-under-the-results" title="Link to this heading">¶</a></h2>
+<p>A map of the place helps to read a result, but its own colours change how yours look. choicegraph draws one of its own, with water, parks, roads and names in a few pale colours.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-base-map.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/b83df30d15f4e0f41e9cd5bc6d39dfa8a4a928b3/videos/base-map.mp4" aria-label="Play the video: A quiet map under your results, 0:56">
+<img src="../_static/video/base-map.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>A quiet map under your results</strong> <span>0:56</span></figcaption></figure>
+</div>
+<p><img alt="The Results tab on its map of Brisbane at night: suburbs with a larger change shine in a lighter blue on a dark city, and so does the key" src="../_images/ui-base-map-dark.png" /></p>
+<p>It is cut from open data once, in about half a minute for a whole region, and kept with the project. From then on nobody is asked for anything. OpenStreetMap's own map is still
+there, and so is a box for the address of a map that your office has.</p>
+<p><strong>Try it:</strong> open a map in the app, press <strong>Base map</strong>, pick <strong>Quiet</strong>, and press <strong>Get the map</strong> (<a class="reference internal" href="../ui-base-map.html"><span class="std std-doc">more</span></a>).</p>
+</section>
 <section id="results-on-a-map-in-an-ai-chat">
 <h2>Results on a map, in an AI chat<a class="headerlink" href="#results-on-a-map-in-an-ai-chat" title="Link to this heading">¶</a></h2>
 <p>Ask which roads are full, or which lines gain riders, and the map comes into the chat. Zoom it, click a road, pick another time of day.</p>
@@ -724,14 +835,14 @@ the same homes choose again: when the parents leave, who has the car, and how ma
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
-          <a class="prev-page" href="0.8.html">
+          <a class="prev-page" href="index.html">
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
               <div class="page-info">
                 <div class="context">
                   <span>Previous</span>
                 </div>
                 
-                <div class="title">What's new in 0.8</div>
+                <div class="title">What's new</div>
                 
               </div>
             </a>
@@ -768,8 +879,13 @@ the same homes choose again: when the parents leave, who has the car, and how ma
 <li><a class="reference internal" href="#">What's new in 0.6</a><ul>
 <li><a class="reference internal" href="#for-one-group-of-people">For one group of people</a></li>
 <li><a class="reference internal" href="#each-number-of-a-coefficient-in-a-scenario">Each number of a coefficient, in a scenario</a></li>
+<li><a class="reference internal" href="#a-scenario-with-terms-of-its-own">A scenario with terms of its own</a></li>
+<li><a class="reference internal" href="#compare-specifications">Compare specifications</a></li>
+<li><a class="reference internal" href="#calibrate-to-traffic-counts">Calibrate to traffic counts</a></li>
 <li><a class="reference internal" href="#who-takes-the-children-to-school">Who takes the children to school?</a></li>
 <li><a class="reference internal" href="#policies-for-schools">Policies for schools</a></li>
+<li><a class="reference internal" href="#brisbane-in-your-browser">Brisbane in your browser</a></li>
+<li><a class="reference internal" href="#a-quiet-map-under-the-results">A quiet map under the results</a></li>
 <li><a class="reference internal" href="#results-on-a-map-in-an-ai-chat">Results on a map, in an AI chat</a></li>
 </ul>
 </li>
