@@ -103,6 +103,7 @@
 .wpart.few .wopt { border: 1px solid var(--line); padding: 2px 10px; min-height: 28px; max-width: 100%; }
 .wpart.few .wopt.on { border-color: #d5c2f7; }
 .wpart.few .wdot { margin-left: -6px; }
+.wpart.few .wword { max-width: none; }  /* a button is as wide as its word: a part of that would cut the word */
 .wabout { width: 250px; flex: none; border-left: 1px solid var(--line); background: #fbfbfd; padding: 12px 14px; font-size: var(--t-small); display: flex; flex-direction: column; gap: 7px; max-height: var(--tall, 320px); overflow: auto; }
 .wabout p { overflow-wrap: anywhere; }
 .wabout .mono { font-size: var(--t-code); font-variant-ligatures: none; }
