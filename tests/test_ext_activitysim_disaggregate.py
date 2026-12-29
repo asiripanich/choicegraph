@@ -2,6 +2,8 @@
 logsums, and their mean onto the project's households (ActivitySim's
 initialize_proto_population, compute_disaggregate_accessibility and the merge)."""
 
+import itertools
+
 import numpy as np
 import polars as pl
 import pytest
@@ -9,6 +11,7 @@ import pytest
 import choicegraph
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.status import status
+from choicegraph.core.steps.team import Team
 from choicegraph.errors import SpecError
 from choicegraph.extensions.activitysim import disaggregate
 from projects import write_project
@@ -76,6 +79,8 @@ coefficients: coef.csv
 """
 
 DATA = """
+import itertools
+
 import numpy as np
 import polars as pl
 from choicegraph.data import Skims
@@ -162,6 +167,33 @@ def test_each_household_takes_the_mean_over_the_made_up_persons_of_its_zone(tmp_
     assert other[1] == pytest.approx(s[1])
     assert hh["work_access"][3] is None  # no made-up household has 3 cars
     assert not cg.log.frame.height  # nothing was chosen or logged
+
+
+class InTurn(Team):
+    """The processes of a shared phase, one after another in this one: it keeps the size of each one's share."""
+
+    size = 2
+
+    def shares(self, what, rows, fn):
+        cuts = [rows * k // self.size for k in range(self.size + 1)]
+        self.took = [b - a for a, b in itertools.pairwise(cuts)]
+        return [fn(slice(a, b)) for a, b in itertools.pairwise(cuts)]
+
+
+def test_processes_that_take_a_share_of_the_origins_each_give_the_same(tmp_path, monkeypatch):
+    """Drawn samples too, since a made-up tour has the key that it has among them all."""
+    step = STEP.replace("destinations: 0", "destinations: 2").replace("step: shop_place", "step: work_place")
+    step = step.replace("tour_type: shopping", "cars: 0")
+    alone = run_step(tmp_path / "alone", step=step, pop=(1, 0, 1))[1]
+    team = InTurn()
+    monkeypatch.setattr(choicegraph.core.steps.step_context.StepContext, "team", team)
+    monkeypatch.setattr(disaggregate, "CELLS", 3)
+    shared = run_step(tmp_path / "shared", step=step, pop=(1, 0, 1))[1]
+    assert team.took == [1, 1] and shared["work_access"].is_not_null().to_list() == [True, True, True, False]
+    assert shared.equals(alone)
+    team.size = 4  # more than there are origins: each works out all
+    team.took = None
+    assert run_step(tmp_path / "more", step=step, pop=(1, 0, 1))[1].equals(alone) and team.took is None
 
 
 @pytest.mark.parametrize("cars", ["1", "1.0"])

@@ -60,7 +60,11 @@ class Team:
     def divide(self, what: str, rows: int, fn: Callable[[slice], np.ndarray]) -> np.ndarray:
         """fn's array, a row for each of the `rows` rows of a table that every process holds whole (zones). The processes
         of the shared phase work out a share each; a run in one piece, and a block, all of it."""
-        return fn(slice(0, rows))
+        return np.concatenate(self.shares(what, rows, fn))
+
+    def shares(self, what: str, rows: int, fn: Callable[[slice], Any]) -> list:
+        """As `divide`, for an fn that gives something else than such an array: what it gave for each share, in order."""
+        return [fn(slice(0, rows))]
 
     def once(self, what: str, fn: Callable[[], Any]) -> Any:
         """A step that runs once: alone, fn runs here."""
@@ -105,9 +109,8 @@ class _Member(_Counting):
     def gather(self, what: str, value: Any) -> list:
         return self._call("gather", what, value)
 
-    def divide(self, what: str, rows: int, fn: Callable[[slice], np.ndarray]) -> np.ndarray:
-        mine = slice(rows * self.rank // self.size, rows * (self.rank + 1) // self.size)
-        return np.concatenate(self.gather(what, fn(mine)))
+    def shares(self, what: str, rows: int, fn: Callable[[slice], Any]) -> list:
+        return self.gather(what, fn(slice(rows * self.rank // self.size, rows * (self.rank + 1) // self.size)))
 
     def once(self, what: str, fn: Callable[[], Any]) -> Any:
         return self._call("once", what, fn() if self.rank == 0 else None)
