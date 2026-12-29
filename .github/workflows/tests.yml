@@ -118,15 +118,9 @@ jobs:
         run: mkdir -p "$CHOICEGRAPH_CACHE" && chmod 0700 "$CHOICEGRAPH_CACHE"
 
       - name: Trial
+        timeout-minutes: 25
         run: |
           uv run --group browser playwright install webkit
           cat trial.py >> tests/test_browser.py
-          system_profiler SPDisplaysDataType | sed 's/^/TRIAL /'
-          clang -o profile profile.c -framework ApplicationServices -framework ColorSync -framework CoreFoundation || true
-          ls /System/Library/ColorSync/Profiles
-          for p in "" "Display P3.icc" "Generic RGB Profile.icc" "AdobeRGB1998.icc"; do
-            echo "TRIAL ======== profile: $p"
-            if [ -n "$p" ]; then ./profile "/System/Library/ColorSync/Profiles/$p" || true; else ./profile || true; fi
-            TRIAL="shots/$(echo "own$p" | tr -d ' .')" uv run --group browser pytest -q -s -n 0 --tb=line --browser webkit tests/test_browser.py -k "trial_mac or streets_lie or streets_are_dark or quiet_map_is" || true
-          done
+          uv run --group browser pytest -q -s -n 0 --browser webkit tests/test_browser.py -k trial_mac
 

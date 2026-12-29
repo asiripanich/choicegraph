@@ -1,46 +1,77 @@
 
 
 def test_trial_mac(shaped, browser):
-    """What the map looks like, and which colours its canvas holds."""
+    """Does the map come back after the graphics of the browser died, or while the memory is short?"""
     import os
-    from pathlib import Path
+    import subprocess
+    import time
 
-    out = Path(os.environ["TRIAL"])
-    out.mkdir(parents=True, exist_ok=True)
-    top = """(all) => { const n = new Map(); for (let i = 0; i < all.length; i += 4) { const k = [all[i], all[i+1], all[i+2], all[i+3]].join(); n.set(k, (n.get(k) || 0) + 1); }
-      return [...n].sort((a, b) => b[1] - a[1]).slice(0, 9); }"""
-    of_png = f"""async (png) => {{ const image = new Image(), canvas = document.createElement("canvas"), c = canvas.getContext("2d");
-      image.src = `data:image/png;base64,${{png}}`; await image.decode(); [canvas.width, canvas.height] = [image.width, image.height]; c.drawImage(image, 0, 0);
-      return ({top})(c.getImageData(0, 0, image.width, image.height).data); }}"""
-    of_canvas = f"""() => {{ const canvas = document.querySelector(".zm-ground"), c = canvas.getContext("2d", {{ alpha: false }});
-      return [canvas.width, canvas.height, devicePixelRatio, JSON.stringify(c.getContextAttributes && c.getContextAttributes()), ({top})(c.getImageData(0, 0, canvas.width, canvas.height).data), canvas.toDataURL()]; }}"""
-    window = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
-    window.route("https://tile.openstreetmap.org/**", lambda r: r.fulfill(body=picture((90, 90, 90)), content_type="image/png"))
-    page = window.new_page()
-    page.set_default_timeout(PATIENCE)
-    go(page, shaped, "results?base=base&show=map&area=zones")
-    page.get_by_role("article", name="Map").wait_for()
+    of_png = """async (png) => { const image = new Image(), canvas = document.createElement("canvas"), c = canvas.getContext("2d");
+      image.src = `data:image/png;base64,${png}`; await image.decode(); [canvas.width, canvas.height] = [image.width, image.height]; c.drawImage(image, 0, 0);
+      const all = c.getImageData(0, 0, image.width, image.height).data, n = new Map();
+      for (let i = 0; i < all.length; i += 4) { const k = [all[i], all[i+1], all[i+2]].join(); n.set(k, (n.get(k) || 0) + 1); }
+      return [(n.get("91,33,201") || 0), [...n].sort((a, b) => b[1] - a[1]).slice(0, 3).map((x) => x.join(":"))]; }"""
+    sh = lambda what: subprocess.run(what, shell=True, capture_output=True, text=True)
+    gpu = lambda: sh("pgrep -f WebKit[.]GPU").stdout.split()
 
-    def tell(name: str) -> None:
+    def opened():
+        window = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+        page = window.new_page()
+        page.set_default_timeout(PATIENCE)
+        page.on("console", lambda m: print("TRIAL   console", m.text[:200]))
+        page.on("pageerror", lambda e: print("TRIAL   pageerror", str(e)[:200]))
+        page.on("crash", lambda: print("TRIAL   page crashed"))
+        go(page, shaped, "results?base=base&show=map&area=zones")
+        page.get_by_role("article", name="Map").wait_for()
+        page.evaluate("""() => { for (const k of document.querySelectorAll("canvas")) for (const e of ["contextlost", "contextrestored"]) k.addEventListener(e, () => console.log(k.className, e)); }""")
+        page.wait_for_timeout(1000)
+        return page
+
+    def tell(page, name: str, *, image=False) -> None:
+        try:
+            png = base64.b64encode(page.locator(".zm-items").screenshot()).decode()
+            canvas = page.evaluate("""() => { const k = document.querySelector(".zm-ground"), c = k.getContext("2d", { alpha: false }); if (!c) return "no context";
+              const all = c.getImageData(0, 0, k.width, k.height).data; let n = 0, black = 0;
+              for (let i = 0; i < all.length; i += 4) { if (all[i] === 91 && all[i+1] === 33 && all[i+2] === 201) n++; if (!all[i] && !all[i+1] && !all[i+2]) black++; }
+              return [n, black, c.isContextLost ? c.isContextLost() : "?"].join(" "); }""")
+            print(f"TRIAL {name} | on the screen {page.evaluate(of_png, png)} | on the canvas {canvas} | gpu {gpu()}", flush=True)
+            if image:
+                for i in range(0, len(png), 4000):
+                    print(f"PNG {name.replace(' ', '-')} {i // 4000:04} {png[i : i + 4000]}")
+        except Exception as e:
+            print("TRIAL", name, "failed", repr(e)[:300], flush=True)
+
+    page = opened()
+    tell(page, "start")
+    for n in range(3):
+        print("TRIAL kill", gpu(), sh("pkill -9 -f WebKit[.]GPU").returncode)
+        page.wait_for_timeout(2500)
+        tell(page, f"old page after kill {n}", image=not n)
+        page.mouse.move(700, 500)
+        page.mouse.wheel(0, 120)
         page.wait_for_timeout(1500)
-        for part, png in (("map", page.locator(".zm-items").screenshot()), ("page", page.screenshot())):
-            (out / f"{name}-{part}.png").write_bytes(png)
-            print("TRIAL", out.name, name, part, page.evaluate(of_png, base64.b64encode(png).decode()))
-            if part == "map":
-                text = base64.b64encode(png).decode()
-                for i in range(0, len(text), 4000):
-                    print(f"PNG {out.name}-{name} {i // 4000:04} {text[i : i + 4000]}")
-        key = page.locator(".ckeys i").evaluate_all("all => all.map((i) => getComputedStyle(i).backgroundColor)")
-        print("TRIAL key", key)
-        if name == "osm":
-            return
-        *about, url = page.evaluate(of_canvas)
-        (out / f"{name}-canvas.png").write_bytes(base64.b64decode(url.partition(",")[2]))
-        print("TRIAL", out.name, name, "canvas", about)
-
-    print("TRIAL", browser.version, page.evaluate("navigator.userAgent"))
-    tell("none")
-    if "lies_under" in globals():
-        lies_under(page, "OpenStreetMap")
-        tell("osm")
-    window.close()
+        tell(page, f"old page zoomed after kill {n}")
+        later = opened()
+        tell(later, f"new page after kill {n}")
+        later.context.close()
+    page.context.close()
+    page = opened()
+    tell(page, "fresh")
+    for level in ("warn", "critical"):
+        did = sh(f"sudo -n memory_pressure -S -l {level}")
+        print("TRIAL pressure", level, did.returncode, did.stderr[:200])
+        page.wait_for_timeout(3000)
+        tell(page, f"old page at {level}")
+        later = opened()
+        tell(later, f"new page at {level}", image=level == "critical")
+        later.context.close()
+    held = []
+    for n in range(8):
+        held.append(os.urandom(1024**3))
+        print("TRIAL held", n + 1, "GB", sh("sysctl vm.swapusage kern.memorystatus_vm_pressure_level").stdout.replace("\n", " "))
+        time.sleep(1)
+        tell(page, f"old page with {n + 1} GB")
+        later = opened()
+        tell(later, f"new page with {n + 1} GB")
+        later.context.close()
+    page.context.close()
