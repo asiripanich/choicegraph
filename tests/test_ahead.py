@@ -76,7 +76,8 @@ def test_what_the_memory_cannot_hold_is_left_out(store, monkeypatch):
     monkeypatch.setattr(ahead.cores, "threads", ahead.cores.available)
     assert ahead.read_ahead([part(300), part(10, toll)]) == (few + many) * PAGE
     assert ahead.read_ahead([part(300), part(10)]) == many * PAGE  # a page that two legs read counts once
-    monkeypatch.setattr(ahead.memory, "available_gb", lambda: (many + 1) * PAGE / ahead.SHARE / 1e9)
+    # room for either, not for both
+    monkeypatch.setattr(ahead.memory, "available_gb", lambda: many * PAGE / ahead.SHARE / 1e9)
     assert ahead.read_ahead([part(300), part(10, toll)]) == few * PAGE  # the matrix with the fewest pages comes first
     monkeypatch.setattr(ahead.cores, "threads", lambda: ahead.cores.available() / 100)  # beside 99 others
     assert ahead.read_ahead([part(10)]) == 0
