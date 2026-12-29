@@ -27,14 +27,14 @@ export function Decisions({ panels, columns, rank, order, current, open, faded, 
     : changed.every((p) => p.few || p.by_zone) ? "Only tables by zone, or of fewer than 500 rows, changed." : "No change is large enough to name.";
   const unsure = changed.some((p) => !p.few && !p.by_zone && rank.of.some((c) => { const big = p.biggest[c.name] || {}; return big.change && !big.clear; }));
   const study = rank.of.length > 0 && rank.of.every((c) => c.kind === "study");
-  const says = !columns.length ? "In run order. A click opens one."
+  const says = !columns.length ? panels.some((p) => p.cannot) ? "A click opens one, or says why not." : "In run order. A click opens one."  // a line each: the list stays where it is
     : rank.own ? `${says_}, each with the farthest that the study's inputs move it.`
     : !rank.ranged ? any ? `${says_}, each with its largest change. A hollow mark could be chance.` : `In run order. ${unnamed}`
     : study ? any ? `${says_}, each with its largest change that goes ${drawnWords(rank.of[0]).same}.` : "In run order. No change goes the same way in every draw."
     : any ? `${says_}, each with its largest clear change.` : `In run order. ${unsure ? "No change is clear yet." : unnamed}`;
   const item = (p) => {
     const big = columns.length ? largest(p, rank) : null;
-    return html`<button key=${p.name} class="step" aria-current=${p.name === current ? "true" : "false"} disabled=${!!p.cannot} title=${p.cannot ? `${p.name}: ${p.cannot}` : big ? `${big.column.label}: ${big.label}, ${big.text}` : null} onClick=${() => open(p.name)}>
+    return html`<button key=${p.name} class=${p.cannot ? "step cant" : "step"} aria-current=${p.name === current ? "true" : "false"} title=${p.cannot ? `${p.name}: ${p.cannot}` : big ? `${big.column.label}: ${big.label}, ${big.text}` : null} onClick=${() => open(p.name)}>
       <span class="sn">${place.get(p)}</span><span class="cstep">${soft(p.name)}</span>${big ? html`<${Mark} slot=${big.column.slot} size=${9} hollow=${!big.clear} /><span class="cnum">${big.text}</span>` : null}</button>`;
   };
   return html`<nav class=${`cdecisions${faded ? " cdim" : ""}`} aria-label="Decisions">

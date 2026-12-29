@@ -264,12 +264,14 @@ MODELS = {
 }
 
 
-def skims(root: Path, faster: float = 1.0) -> None:
-    """The project's skims: the minutes from each zone to each other, four in a zone and at least fourteen between two."""
+def skims(root: Path, faster: float = 1.0, also: str = "") -> None:
+    """The project's skims: the minutes from each zone to each other, four in a zone and at least fourteen between two. also: another name
+    for them."""
     x, y = np.array([0, 2, 2, 4, -3, 9.0]), np.array([3, 0, -4, 0.5, 0, 9.0])
     far = np.hypot(x[:, None] - x, y[:, None] - y)
     with SkimStoreWriter(root / "inputs" / "skims", np.arange(11, 17), overwrite=True) as w:
-        w.add("MINUTES", "ALL", np.where(far > 0, 10 + 2 * far, 4.0) / faster)
+        for name in filter(None, ("MINUTES", also)):
+            w.add(name, "ALL", np.where(far > 0, 10 + 2 * far, 4.0) / faster)
 
 
 def make(root: Path, steps: str = STEPS, models: Mapping[str, str] = MODELS, project: str = "", code: str = "") -> Path:

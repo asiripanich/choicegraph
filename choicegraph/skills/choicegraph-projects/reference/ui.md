@@ -217,7 +217,7 @@ hand. In a project that owns its files, it is any difference from what the file 
 - **Take out**, in the same menu, takes a step out of the run. It is then listed under the run order, with **Put back**, which also brings its
   settings back. A step that `steps:` in project.yaml adds comes back with **Undo**.
 
-In a package of your own, the list of steps to put back also has the starter's steps that you left out, and your own models that `package.yaml` does not name.
+**Put back** is there after a restart too. A step that was never in your run, or that you took out by hand, is under **Add a step**.
 
 ## Which file an edit goes to
 
