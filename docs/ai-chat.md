@@ -66,8 +66,8 @@ $ choicegraph mcp models/bay-area --name bay-area
   ```json
   {
     "mcpServers": {
-      "choicegraph-brisbane": {"command": "...", "args": [...]},
-      "choicegraph-bay-area": {"command": "...", "args": [...]}
+      "choicegraph-brisbane": {"command": "...", "args": ["..."]},
+      "choicegraph-bay-area": {"command": "...", "args": ["..."]}
     }
   }
   ```
