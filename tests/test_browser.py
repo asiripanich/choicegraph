@@ -1635,6 +1635,40 @@ def test_what_is_ticked_goes_one_after_the_other_and_is_compared(app, page, city
     page.get_by_role("heading", name="short_walks beside base").wait_for()
 
 
+@pytest.mark.parametrize("changes", ["the graph", "a constant"])
+def test_the_form_of_a_run_stays_in_the_page_while_the_graph_is_read_again(app, page, city, changes):
+    """The graph is asked for again after each edit. Were the form taken out and put back then, a click that the answer comes in
+    the middle of would be lost, and so would the keyboard in a box."""
+    go(page, app, "run")
+    start, box = (
+        page.get_by_role("button", name=re.compile("^Start the run")),
+        page.get_by_role("textbox", name="Households"),
+    )
+    start.and_(page.locator(":enabled")).wait_for()
+    file, was, now = {
+        "the graph": ("packages/travel/package.yaml", "description: publishes", "description: tells"),
+        "a constant": ("constants.yaml", "walk_limit: ", "walk_limit: 1"),
+    }[changes]
+    text = (city / file).read_text(encoding="utf-8")
+    assert was in text
+    box.press_sequentially("8")
+    with page.expect_response(re.compile("/api/graph")), held_back(page, "/api/graph"):
+        (city / file).write_text(text.replace(was, now), encoding="utf-8")
+    page.wait_for_timeout(300)
+    if changes == "the graph":
+        page.get_by_role("button", name=re.compile("^accessibility, tells")).wait_for()
+    page.keyboard.type("0")
+    assert box.input_value() == "80"
+
+    start.hover()
+    with page.expect_response(re.compile("/api/graph")), held_back(page, "/api/graph"):
+        (city / file).write_text(text, encoding="utf-8")
+        page.mouse.down()
+    page.wait_for_timeout(300)
+    page.mouse.up()
+    page.get_by_role("heading", name=re.compile("^run-2 ")).wait_for()
+
+
 def test_a_constant_to_two_scenarios_run_with_three_seeds_with_no_file_opened(app, page, city):
     """An ordinary day in the app: change a constant and a coefficient, make two scenarios, run the project and both with
     three seeds, and see what each changes."""
@@ -2037,16 +2071,16 @@ def test_a_run_is_ticked_alone_or_beside_others(app, page, city):
 
     go(page, app, "results")
     page.wait_for_function("document.querySelector('.ctitle h1')?.innerText === 'short_walks beside base'")
-    runs.get_by_label("Tick base").uncheck()
+    runs.get_by_label("Tick base").click()
     shows("short_walks", ["short_walks"])
     page.get_by_role("group", name="What the charts show").get_by_role("button", name="Values").wait_for()
     assert not page.get_by_role("button", name="Change", exact=True).count()
-    runs.get_by_label("Tick base").check()
+    runs.get_by_label("Tick base").click()
     page.wait_for_function("document.querySelector('.ctitle h1')?.innerText === 'short_walks beside base'")
     page.get_by_role("button", name="Change", exact=True).wait_for()
     runs.get_by_role("button", name=re.compile("^base")).click()  # its name: that run only
     shows("base", ["base"])
-    runs.get_by_label("Tick base").uncheck()
+    runs.get_by_label("Tick base").click()
     page.get_by_role("heading", name="No run is ticked").wait_for()
     page.go_back()
     shows("base", ["base"])
@@ -2086,7 +2120,8 @@ def test_each_run_stands_beside_the_one_that_its_scenario_starts_from(future, pa
     page.get_by_label("Compared with").select_option(label="the one each starts from")
     titled(f"3 runs, {EACH_ITS_OWN}")
     # a policy without the year that it starts from stands beside the base, and says what is missing
-    page.get_by_label("Tick 2050", exact=True).uncheck()
+    # (a tick of the saved runs follows the address, which comes a moment after the click: `uncheck` looks too early)
+    page.get_by_label("Tick 2050", exact=True).click()
     titled("2050_walks and short_walks beside base")
     page.locator(".rsince", has_text="2050_walks starts from 2050.").get_by_role("button", name="Tick it too").click()
     titled(f"3 runs, {EACH_ITS_OWN}")
@@ -2123,7 +2158,7 @@ def test_the_seeds_of_a_run_are_listed_when_it_is_the_one_shown(app, page, city)
     go(page, app, "results?base=often&runs=short_walks")
     runs.get_by_role("button", name=re.compile("^often.*2 seeds", re.DOTALL)).wait_for()
     assert not seed.count()
-    runs.get_by_label("Tick short_walks").uncheck()
+    runs.get_by_label("Tick short_walks").click()
     seed.click()  # that seed only, with its brothers still beside it
     page.locator(".ctitle h1").get_by_text("often/seed_1", exact=True).wait_for()
     assert seed.count() and not runs.get_by_role("checkbox", checked=True).count()
@@ -2149,9 +2184,9 @@ def test_a_study_alone_stands_beside_its_own_run_of_the_project(app, page, city)
     page.wait_for_function("document.querySelector('.ctitle h1')?.innerText === 'limits'")
     page.get_by_role("heading", name="What is uncertain").wait_for()
     runs = page.get_by_role("region", name="Saved runs")
-    runs.get_by_label("Tick base").check()
+    runs.get_by_label("Tick base").click()
     page.wait_for_function("document.querySelector('.ctitle h1')?.innerText === 'limits beside base'")
-    runs.get_by_label("Tick base").uncheck()
+    runs.get_by_label("Tick base").click()
     page.wait_for_function("document.querySelector('.ctitle h1')?.innerText === 'limits'")
 
 
@@ -2686,7 +2721,7 @@ def test_the_page_keeps_still_while_a_study_is_read(app, page, city):
     tops = """() => ["[aria-label='Tick short_walks']", ".rlooks", ".cwho"]
         .map((what) => document.querySelector(what).getBoundingClientRect().top)"""
     with held_back(page, r"/api/dashboard\?"):
-        page.get_by_label("Tick limits").check()
+        page.get_by_label("Tick limits").click()
         sees(page, "Working out")
         before = page.evaluate(tops)
     sees(page, "What is uncertain")
