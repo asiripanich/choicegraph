@@ -1,20 +1,23 @@
-"""What a project holds and nothing uses: a package no flow runs, a spec no step reads, a coefficient row no term reads.
-`choicegraph lint` says so (core.lint.graph), since each of them looks fine and quietly does nothing."""
+"""What a project holds and nothing uses: a package no flow runs, a spec no step reads, a coefficient row or a name under
+`labels:` that no term reads. `choicegraph lint` says so (core.lint.graph), since each of them looks fine and quietly
+does nothing."""
 
 from __future__ import annotations
 
 import re
 from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
+from typing import Any
 
 import polars as pl
 
 from ..._near import near
 from ..._yaml import read_yaml, with_names
+from ...labels import names_to_label
 from ...spec import ChoiceModel
 from ...spec_files import load_logsum_spec, load_sample_spec, load_via_spec
 from ..choices.entity_choice import EntityChoice
-from ..choices.models import ExtensionModel, own_file
+from ..choices.models import ExtensionModel, own_file, specs_of
 from ..packages.decl import PackageDecl
 from ..settings.extends import Layer
 from ..steps.step_checks import BAD_SPEC
@@ -173,6 +176,29 @@ def unread_rows(models: Iterable, root: Path) -> list[str]:
         if unread:
             shown = ", ".join(unread[:5]) + (f" and {len(unread) - 5} more" if len(unread) > 5 else "")
             out.append(f"{_shown(path, root)}: no term reads {shown}")
+    return out
+
+
+def unread_labels(models: Iterable[tuple[Path, Any]], root: Path) -> list[str]:
+    """A note for each name under a spec's `labels:` that no term reads: a slip, or what a term read that is gone or
+    switched off. models: each step's spec file and model. Steps can share a file, so what any of them reads counts."""
+    named: dict[Path, dict[str, tuple[str, ...]]] = {}
+    read: dict[Path, set[str]] = {}
+    for path, model in models:
+        for spec in specs_of(model):
+            if isinstance(spec, ChoiceModel) and spec.labels:
+                named.setdefault(path, {}).update(spec.labels)
+                read.setdefault(path, set()).update(names_to_label(spec))
+    out = []
+    for path, labels in named.items():
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for label, names in labels.items():
+            for name in names:
+                if name not in read[path]:
+                    # a term that is switched off is a comment: its names are no slips
+                    slip = len(re.findall(rf"(?<!\w){re.escape(name)}(?!\w)", text)) < 2
+                    meant = near(name, read[path]) if slip else ""
+                    out.append(f"{_shown(path, root)}: labels: {label}: no term reads {name}{meant}")
     return out
 
 

@@ -17,6 +17,9 @@ The spec decides the columns:
 Keys that are not columns are picked above the table (`picks`). A cell is a number: the row of `ModelView.rows` times
 the count of its columns, plus the column. NO_CELL is a place the CSV gives nothing for; a blank cell that could be
 filled is minus the cell less 2. Which row a key reads is the engine's rule: the most specific one.
+
+A term that is switched off has a row of its own, `off`, with its numbers. It counts for which columns and picks there
+are, so that the table stays as it is when a term is switched off.
 """
 
 from __future__ import annotations
@@ -304,8 +307,8 @@ def lay_out(
     if not view.terms:
         return None
     asked = {f"chooser.{c}" for t in view.terms for c, _ in _ASKS.findall(t.text)}
-    refs = [refs_of(t) for t in view.terms]
-    every = [r for some in refs for r in some]
+    refs, off = [refs_of(t) for t in view.terms], [refs_of(t) for t in view.off]
+    every = [r for some in refs + off for r in some]
     words = _with_codes(words, _codes_of(names, sorted(asked | {k for r in every for k in r.keys})))
     fixed = None if view.rows and any(t.coefficients for t in view.terms) else _fixed(view, words, names)
     if fixed is not None:
@@ -326,8 +329,8 @@ def lay_out(
     elif keys:
         down = max(keys, key=lambda k: k.uses)
         columns = [{**_option(v, down, words)} for v in down.values]
-        loose = [some[0] for some in refs if some and not any(k in down.names for k in some[0].keys)]
-        if len(loose) * 2 > len(refs):
+        loose = [some[0] for some in refs + off if some and not any(k in down.names for k in some[0].keys)]
+        if len(loose) * 2 > len(refs + off):
             columns.insert(0, {"id": ALL_ROWS, "name": "All"})
         out.update(shape="keys", columns=[{**c, "short": c["name"]} for c in columns], key=down.names[0])
     else:
@@ -340,19 +343,24 @@ def lay_out(
     ]  # fmt: skip
     ids = [c["id"] for c in out["columns"]]
     of_all = alternatives if out["shape"] == "alternatives" else []
+
+    def said(r: Ref) -> dict:
+        return _ref_json(r, cells, ids, out["shape"], down, picks, words)
+
     out["refs"] = [
-        [
-            {**_ref_json(r, cells, ids, out["shape"], down, picks, words), **_effect_json(t, r, view, of_all, names)}
-            for r in some
-        ]
-        for t, some in zip(view.terms, refs)
+        [{**said(r), **_effect_json(t, r, view, of_all, names)} for r in some] for t, some in zip(view.terms, refs)
     ]
     out["labels"] = [label_of(t, some, words, model) for t, some in zip(view.terms, refs)]
+    out["off"] = [
+        {"label": label_of(t, some, words, model), "refs": [said(r) for r in some]} for t, some in zip(view.off, off)
+    ]
     if hours is None:
         out["blocks"] = _blocks(view, words)
         out["rows"] = _rows(refs, out["labels"], out["blocks"]["of"] if out["blocks"] else None)
-    unused = [i for i, r in enumerate(view.rows) if not r.used_by and not _nest_scale(view, r.name)]
-    out["unused"] = unused
+    read = {r.name for some in off for r in some}
+    out["unused"] = [
+        i for i, r in enumerate(view.rows) if not r.used_by and r.name not in read and not _nest_scale(view, r.name)
+    ]
     return out
 
 
@@ -457,16 +465,19 @@ def _asks_once(text: str) -> dict[str, str]:
 
 def _blocks(view: ModelView, words: Words) -> dict | None:
     """A column of the chooser that every term asks one value of (`chooser.ptype == 3`): the terms then stand under that
-    value. None when there is no such column."""
+    value, of: that of each, and off: that of each one that is switched off, which may ask nothing of it and is then with
+    the one that it stands under. None when there is no such column."""
     asks = [_asks_once(t.text) for t in view.terms]
     for column in asks[0] if asks else ():
         values = [a.get(column) for a in asks]
-        if all(v is not None for v in values) and len(set(values)) > 2:
-            order = sorted(set(values), key=lambda v: (words.place(str(v), column) or 0, str(v)))
+        off = [_asks_once(t.text).get(column) or values[max(t.after, 0)] for t in view.off]
+        if all(v is not None for v in values) and len({*values, *off}) > 2:
+            order = sorted({*values, *off}, key=lambda v: (words.place(str(v), column) or 0, str(v)))
             return {
                 "key": column,
                 "options": [{"id": v, "name": words.name(str(v), column)} for v in order],
                 "of": values,
+                "off": off,
             }
     return None
 

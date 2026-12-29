@@ -42,8 +42,8 @@ from .saved.study_ranges import (
     TOTAL,
     TOTALS,
     Found,
-    beside,
     is_choice,
+    parted,
 )
 from .settings.studies import ESTIMATED
 
@@ -55,7 +55,7 @@ COST = pl.col("row").is_in([SECONDS, MEMORY, SKIPPED]) | pl.col("row").str.start
 # --------------------------------------------------------------------------- the files
 def write(found: dict[str, Found], folder: Path) -> list[Path]:
     """Write ranges/ and effects.csv to the study's folder (what was there goes first), and say what was written.
-    found: "base", each scenario's name, and `beside(scenario)` for its changes; these are the column `scenario`."""
+    found: "base", each scenario's name, and `beside` for its changes; these are the column `scenario`."""
     where = folder / RANGES
     if where.exists():
         insist(lambda: shutil.rmtree(where), where)
@@ -279,8 +279,8 @@ def _skipped_said(f: Found) -> str:
 
 def lines(found: dict[str, Found], tables: int = 2, rows: int = 6) -> list[str]:
     """The short table that `choicegraph study` prints: the base's totals and its first small tables by one column of
-    names (trips by mode), then the changes of each scenario beside the base, with marks (core.reporting.colour): green
-    where nearly every run has more of it, red where they have less, dim where they do not agree.
+    names (trips by mode), then the changes of each scenario beside what it starts from, with marks (core.reporting.colour):
+    green where nearly every run has more of it, red where they have less, dim where they do not agree.
 
     tables: the small tables shown of the base (one of each scenario); rows: the rows shown of each."""
     if not found:
@@ -289,13 +289,15 @@ def lines(found: dict[str, Found], tables: int = 2, rows: int = 6) -> list[str]:
     order = [t.name for t in _summaries(found[BASE])] if BASE in found else []
     doubt = ""
     for name, f in found.items():
-        change = name != BASE
-        if change and not name.endswith(beside("")):
+        scenario, before = parted(name)
+        change = before is not None
+        if name != BASE and not change:
             continue  # a scenario's own ranges are in the files; what is printed is its change
         if out:
             out.append("")
         if change:
-            out.append(mark("strong", f"{name.removesuffix(beside(''))} beside the base, same draws"))
+            out.append(mark("strong", f"{scenario} beside {called(before)}, same draws"))
+            out += [mark("quiet", f.note)] if f.note else []
         if not f.runs:
             out.append(mark("care", "no drawn run has finished yet"))
             continue
@@ -326,7 +328,7 @@ def lines(found: dict[str, Found], tables: int = 2, rows: int = 6) -> list[str]:
         out += [mark("quiet", line) for line in _left_out(f, len(small) - len(shown) + 1, change)]
         if not change and _skipped_said(f):
             out.append(mark("care", _skipped_said(f)))
-    few = [(f.runs, f.needed, name.removesuffix(beside(""))) for name, f in found.items() if 0 < f.runs < f.needed]
+    few = [(f.runs, f.needed, parted(name)[0]) for name, f in found.items() if 0 < f.runs < f.needed]
     if few:
         there, needed, name = min(few)
         of = "" if name == BASE else f" of {name}"
@@ -334,6 +336,11 @@ def lines(found: dict[str, Found], tables: int = 2, rows: int = 6) -> list[str]:
     if doubt:
         out.append(mark("quiet", f"? {doubt}"))
     return out
+
+
+def called(scenario: str | None) -> str:
+    """What the project as it is, or a scenario, is called beside another."""
+    return "the base" if scenario in (BASE, None) else str(scenario)
 
 
 def _in_columns(cells: Sequence[tuple[str, ...]]) -> list[str]:
@@ -401,7 +408,6 @@ def report(found: dict[str, Found], inputs: dict[str, np.ndarray], about: About,
     body.append(page.text(f"{' '.join(ran.split())} {many}. {_headline(base, totals)}"))
     if skipped := _skipped_said(base):
         body.append(page.text(f"{skipped[0].upper()}{skipped[1:]}."))
-    others = {k.removesuffix(beside("")): f for k, f in found.items() if k.endswith(beside("")) and f.runs}
     body.append(
         page.section(
             "How far the results can move",
@@ -410,9 +416,13 @@ def report(found: dict[str, Found], inputs: dict[str, np.ndarray], about: About,
         )
     )
     body.append(_movers(base, totals, small, title, inputs))
-    for scenario, f in others.items():
-        words = f"The change that {scenario} makes: each run of it less the base's run with the same drawn inputs."
-        body.append(page.section(f"{scenario} beside the base", words, _charts(base, f, order)))
+    for each, f in found.items():
+        scenario, before = parted(each)
+        if before is not None and f.runs:
+            other = called(before)
+            words = f"The change that {scenario} makes: each run of it less {other}'s run with the same drawn inputs."
+            words += f" {f.note}." if f.note else ""
+            body.append(page.section(f"{scenario} beside {other}", words, _charts(found[before], f, order, before)))
     shown = {BASE: base, **{k: f for k, f in found.items() if k != BASE and f.runs}}
     body.append(page.section("Every table", "", _every_table(shown)))
     body.append(page.folded("The inputs and their ranges", _inputs_table(inputs, about)))
@@ -469,16 +479,17 @@ def _headline(base: Found, totals: pl.DataFrame) -> str:
     return f"The total that moves most is {r['label']}: {runs} runs lie between {low} and {high}{mover}."
 
 
-def _charts(base: Found, f: Found, order: list[str]) -> str:
-    """The ranges of the totals and of the small table in f, each in percent of the base's own value."""
+def _charts(base: Found, f: Found, order: list[str], name: str = BASE) -> str:
+    """The ranges of the totals and of the small table in f, each in percent of the base's own value. name: the base's, among the
+    results."""
     totals, small, title = _main(base, f, order)
-    out = _chart(f, totals.head(BARS), f is not base)
+    out = _chart(f, totals.head(BARS), f is not base, name)
     if small.height:
-        out += page.under(title) + _chart(f, small, f is not base)
+        out += page.under(title) + _chart(f, small, f is not base, name)
     return page.spans_legend(f"all {f.runs} runs" if f.runs < FEW else "90 in 100 runs") + out
 
 
-def _chart(f: Found, chosen: pl.DataFrame, change: bool) -> str:
+def _chart(f: Found, chosen: pl.DataFrame, change: bool, base: str) -> str:
     most = _moved_most(f)
     rows = []
     for r in chosen.iter_rows(named=True):
@@ -502,10 +513,10 @@ def _chart(f: Found, chosen: pl.DataFrame, change: bool) -> str:
         )
     if not rows:
         return page.text("No total moves here.")
-    zero = "no change, and a change is in percent of the project's own value" if change else "the project's own value"
-    foot = f"In percent; 0 is {zero}."
+    of = "the project" if base == BASE else base
+    foot = f"In percent; 0 is {'no change, and a change is in percent of ' if change else ''}{of}'s own value."
     if any(r.low is None for r in rows):
-        foot += " A result without a bar is 0 in the project, so it has no percent."
+        foot += f" A result without a bar is 0 in {of}, so it has no percent."
     if any(r.more and r.more[-1].endswith("?") for r in rows):
         foot += f" ? {_doubt(f)}."
     return page.spans(rows, "as it is", _range_said(f), foot)
@@ -588,7 +599,7 @@ def _every_table(found: Mapping[str, Found]) -> str:
     pages: dict[str, list[str]] = {}
     long: set[str] = set()
     for name, f in found.items():
-        most, change = _moved_most(f), name.endswith(beside(""))
+        most, change = _moved_most(f), parted(name)[1] is not None
         for t in [_totals(f), *_summaries(f)]:
             if t.rows.height > MANY:
                 long.add(t.name)
@@ -652,8 +663,8 @@ def _how(base: Found, names: Container[str]) -> str:
     return "".join(
         page.text(words)
         for words in (
-            "Every run has the project's own households and random numbers, so two runs differ by the inputs drawn for "
-            f"them.{settled if loops else ''}",
+            "Every draw has the same households and random numbers, so its runs differ by the inputs drawn for them."
+            f"{settled if loops else ''}",
             f"{lies}, and the middle run has as many runs below it as above.",
             "What moves a result is a least squares fit over all runs at once: the result is taken as a sum of one line "
             "or curve for each input, and an input's share is the part of the result's ups and downs that its own line "

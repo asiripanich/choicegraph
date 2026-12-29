@@ -10,7 +10,7 @@ import shutil
 import struct
 import threading
 import zlib
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import datetime
 from importlib.resources import files
 from pathlib import Path
@@ -113,6 +113,18 @@ def tolled(tmp_path_factory):
     yield from served(root)
 
 
+@pytest.fixture(scope="module")
+def future(tmp_path_factory):
+    """The test city with the runs of a future year and of a policy in it (dashboard_city.years), with a study of both, and with a
+    network that carries twice as much in 2050, and a fifth less of that under its policy."""
+    root = dashboard_city.years(dashboard_city.make(tmp_path_factory.mktemp("future") / "city"))
+    dashboard_city.drawn(root, draws=1, scenarios=["2050", "2050_walks"])
+    for run, scale in {"base": 1, "2050": 2, "2050_walks": 1.6}.items():
+        network_runs.assigned(root / "runs" / run, scale)
+    network_runs.places(root)
+    yield from served(root)
+
+
 @pytest.fixture
 def calibrated(tmp_path):
     """The test city with two calibrations run: modes meets its targets, tight does not."""
@@ -162,10 +174,13 @@ def sees(page, text: str, within: str = "body") -> None:
 
 
 def once(page, value, holds=bool):
-    """What `value()` gives as soon as it holds: for what is drawn on a canvas, which no locator can wait for."""
+    """What `value()` gives as soon as it holds: for what no locator can wait for, as what is drawn on a canvas or stands in
+    a file. Windows opens no file at the moment that the app replaces it."""
+    got = None
     for _ in range(PATIENCE // 100):
-        if holds(got := value()):
-            return got
+        with suppress(PermissionError):
+            if holds(got := value()):
+                return got
         page.wait_for_timeout(100)
     raise AssertionError(f"still {got}")
 
@@ -382,8 +397,9 @@ def test_formulas_are_edited_added_and_taken_out_with_the_names_that_fit(app, pa
     page.get_by_label("Holds for").select_option(label="Train (train)")
     page.get_by_role("combobox", name="Formula").click()
     page.keyboard.type("distance + 1")
+    # late frames, each with its own number: the app gives one up by it, and a timer's could be that of a frame a click waits for
     page.evaluate(
-        "() => { const ask = requestAnimationFrame; window.requestAnimationFrame = (f) => setTimeout(ask, 300, f); }"
+        "() => { const ask = requestAnimationFrame; window.requestAnimationFrame = (f) => ask((at) => setTimeout(f, 300, at)); }"
     )
     page.get_by_role("button", name="Add anyway").click()
     sees(page, "nothing was written", "main .notice")  # and what was typed is still there to be mended, at once
@@ -434,6 +450,59 @@ def test_options_and_nests_are_moved_added_and_taken_out(app, page, city):
     page.get_by_role("button", name="Take out Ferry").click()
     page.get_by_role("button", name="Take out Ferry").wait_for(state="detached")
     sees(page, "Every step fits", "header")
+
+
+def questions(page) -> list[str]:
+    """What the page asks before it lets something go, from now on. The answer is always to stay."""
+    asked: list[str] = []
+    page.on("dialog", lambda question: (asked.append(question.message), question.dismiss()))
+    return asked
+
+
+def test_a_form_can_be_left_while_it_is_saved_but_not_once_it_is_refused(app, page, city):
+    asked = questions(page)
+    go(page, app, "travel.tour_mode")
+    parts = page.get_by_role("navigation", name="Parts of the model")
+
+    def add(option: str) -> None:
+        parts.get_by_role("button", name="Alternatives").click()
+        page.get_by_role("button", name="Add an option").click()
+        page.locator("input:focus").wait_for()
+        page.keyboard.type(option)
+        page.get_by_role("button", name="Add", exact=True).click()
+
+    with held_back(page, "/api/edit"):  # each click comes before the answer to the one before it
+        add("e_bike")
+        page.get_by_role("button", name="Take out Ferry").click()
+        parts.get_by_role("button", name="Nests").click()
+        for name in ("Walk", "Bike"):
+            page.locator(".lf", has_text=name).click()
+        page.get_by_label("New nest").fill("active")
+        page.get_by_role("button", name="Make a nest of them").click()
+        parts.get_by_role("button", name="Utility").click()
+        parts.locator("[aria-current=true]", has_text="Utility").wait_for()
+    page.locator(".savebar").get_by_text("saving").wait_for(state="detached")
+    said = (city / "packages/travel/models/tour_mode.yaml").read_text(encoding="utf-8")
+    for line in ("alternatives: [drive_alone, shared_ride, train, bus, walk, bike, e_bike]", "  active: [walk, bike]"):
+        assert f"{line}\n" in said
+    assert not asked
+    add("bus")  # there is one
+    page.get_by_role("alert").wait_for()
+    parts.get_by_role("button", name="Nests").click()
+    assert asked == ["The option you are writing is not saved. Leave it?"]
+    assert page.get_by_role("button", name="Add", exact=True).is_visible()
+
+
+def test_a_new_table_opens_with_no_question(app, page, city):
+    asked = questions(page)
+    go(page, app, "project/tables/persons")
+    page.get_by_role("button", name="Add a table").click()
+    new = page.get_by_role("group", name="A new table")
+    new.get_by_label("Name").fill("firms")
+    new.get_by_label("Key column").fill("firm_id")
+    page.keyboard.press("Enter")
+    page.wait_for_url("**#project/tables/firms")
+    assert not asked and "firm_id" in (city / "packages/travel/entities.yaml").read_text(encoding="utf-8")
 
 
 def with_settings(city: Path, settings: str) -> Path:
@@ -850,13 +919,17 @@ def number(page, name: str):
     return page.locator(f'.sheet .num[aria-label^="{name}"]')
 
 
-def drag(page, start, end) -> None:
+def drag_to(page, start, end) -> None:
     (x, y), (u, v) = (
         (b["x"] + b["width"] / 2, b["y"] + b["height"] / 2) for b in (start.bounding_box(), end.bounding_box())
     )
     page.mouse.move(x, y)
     page.mouse.down()
     page.mouse.move(u, v, steps=4)
+
+
+def drag(page, start, end) -> None:
+    drag_to(page, start, end)
     page.mouse.up()
 
 
@@ -1075,6 +1148,289 @@ def test_a_phone_has_number_keys_with_a_minus_and_a_way_to_the_next_number(app, 
     window.close()
 
 
+def lines_of(spec: Path) -> list[str]:
+    """The terms of a spec as its file has them, each by the first word that it reads: "# b_pass" for one that is a comment."""
+    text = spec.read_text(encoding="utf-8").partition("\nutilities:\n")[2].partition("\n\n")[0]
+    return [f"{off}{name}" for off, name in re.findall(r"^  (# )?- (?:>-\n(?:  #)? +)?p\.(\w+)", text, re.M)]
+
+
+def rows_of(page) -> list[str]:
+    """The rows of the table by what they are called, those that are switched off with a # in front."""
+    return page.locator(".sheet .row .tl").evaluate_all(
+        "(all) => all.map((e) => `${e.closest('.offr') ? '# ' : ''}${e.firstChild.data}`)"
+    )
+
+
+def has_rows(page, *rows: str) -> None:
+    assert once(page, lambda: rows_of(page), lambda got: got[: len(rows)] == [*rows])
+
+
+def has_keyboard(page, what: str) -> None:
+    """Wait until the keyboard is in this row, and in this of it: its name, a number or a button."""
+    here = """() => { const at = document.activeElement, row = at.closest("[data-own], [data-off]");
+        return row && `${row.querySelector(".tl").firstChild.data}: ${at.matches(".tb") ? "name" : at.getAttribute("aria-label") || at.innerText}`; }"""
+    once(page, lambda: page.evaluate(here), lambda got: got and got.startswith(what))
+
+
+def test_a_line_is_moved_with_keys_by_its_name_and_with_its_buttons(app, page, city):
+    spec = city / "packages/travel/models/tour_mode.yaml"
+    was = spec.read_bytes()
+    order = lines_of(spec)
+    assert order == ["asc", "b_cost", "b_one_car", "b_pass", "b_walk_dist", "b_bike_dist"]
+    go(page, app, "travel.tour_mode")
+    car = page.get_by_role("button", name="B one car")
+    car.click()
+    page.keyboard.press("Alt+ArrowUp")
+    page.keyboard.press("Alt+ArrowUp")  # the second waits for the first
+    has_rows(page, "B one car", "Constant", "Several parts", "B pass")
+    once(page, lambda: lines_of(spec), lambda got: got == ["b_one_car", "asc", "b_cost", *order[3:]])
+    has_keyboard(page, "B one car: name")
+    assert car.get_attribute("aria-expanded") == "true"  # the open row is still open
+    assert page.get_by_role("button", name="Move up").is_disabled()
+    page.keyboard.press("Alt+ArrowUp")  # it is the first
+    page.get_by_role("button", name="Move down").click()
+    has_rows(page, "Constant", "B one car", "Several parts")
+    has_keyboard(page, "B one car: Move down")  # so that it can be pressed again
+    page.keyboard.press("Enter")
+    has_rows(page, "Constant", "Several parts", "B one car", "B pass")
+    once(page, spec.read_bytes, lambda got: got == was)
+    # with the mouse, by its name: Escape lets it go where it was
+    last = page.get_by_role("button", name="B pass")
+    for key in "Escape", None:
+        drag_to(page, last, page.get_by_role("button", name="Constant"))
+        page.locator(".drop:not(.after)", has_text="Constant").wait_for()  # the table scrolls to it
+        assert page.locator(".drop").count() == page.locator(".dragging").count() == 1
+        if key:
+            page.keyboard.press(key)
+            last.hover()
+        page.mouse.up()
+        assert not page.locator(".drop, .dragging").count()
+    has_rows(page, "B pass", "Constant", "Several parts", "B one car")
+    assert lines_of(spec) == ["b_pass", *order[:3], *order[4:]]
+    assert not page.get_by_role("button", name="Edit term 1", exact=True).count()  # letting it go is no click
+    page.get_by_role("button", name="Undo", exact=True).click()
+    has_rows(page, "Constant", "Several parts", "B one car")
+    once(page, spec.read_bytes, lambda got: got == was)
+
+
+def test_a_number_and_several_rows_go_along_when_their_lines_move(app, page, city):
+    spec = city / "packages/travel/models/tour_mode.yaml"
+    go(page, app, "travel.tour_mode")
+    number(page, "Constant, Bus").click()
+    page.keyboard.type("0.25")
+    page.keyboard.press("Alt+ArrowDown")  # what is typed is saved, and stays under the keyboard
+    has_rows(page, "Several parts", "Constant", "B one car")
+    has_keyboard(page, "Constant: Constant, Bus, was 0.3")
+    assert "asc,low,,,-1.5,0.1,0.25," in (city / CSV).read_text(encoding="utf-8")
+    page.locator('.row[data-term="1"] > .rn').click()
+    page.keyboard.press("Shift+ArrowDown")
+    sees(page, "Switch off 2 terms", ".rbar")
+    page.keyboard.press("Alt+ArrowDown")
+    has_rows(page, "Several parts", "B pass", "Constant", "B one car")
+    assert lines_of(spec) == ["b_cost", "b_pass", "asc", "b_one_car", "b_walk_dist", "b_bike_dist"]
+    once(page, lambda: page.locator(".tr[data-in]").count(), lambda n: n == 2)  # they are still chosen
+    page.get_by_role("button", name="Switch off 2 terms").click()
+    has_rows(page, "Several parts", "B pass", "# Constant", "# B one car")
+    assert lines_of(spec) == ["b_cost", "b_pass", "# asc", "# b_one_car", "b_walk_dist", "b_bike_dist"]
+    sees(page, "3 things changed", ".savebar")
+    page.keyboard.press("ControlOrMeta+Z")
+    has_rows(page, "Several parts", "B pass", "Constant", "B one car")
+
+
+def test_what_is_done_with_a_line_waits_for_the_one_before_and_is_about_the_same_term(app, page, city):
+    """It may stand at another place by then."""
+    spec = city / "packages/travel/models/tour_mode.yaml"
+    page.set_viewport_size({"width": 1440, "height": 1300})  # so that the table does not scroll under the mouse
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("button", name="Constant", exact=True).click()
+    with held_back(page, "/api/edit"):
+        page.get_by_role("button", name="Switch off term 1").click()
+        page.get_by_role("button", name="B pass").click()
+        page.get_by_role("button", name="Switch off term 4").dblclick()
+    has_rows(page, "# Constant", "Several parts", "B one car", "# B pass", "Several parts", "B bike dist")
+    with held_back(page, "/api/edit"):
+        page.get_by_role("button", name="Switch on: Constant").click()
+        page.get_by_role("button", name="Delete: B pass").click()
+        page.get_by_role("button", name="B one car").click()
+        page.get_by_role("button", name="Move down").dblclick()
+    has_rows(page, "Constant", "Several parts", "Several parts", "B bike dist", "B one car")
+    has_keyboard(page, "B one car: name")  # its button has nowhere to go any more
+    # the row that the mouse has goes where it is let go, and the ones above it went up
+    page.get_by_role("button", name="Constant", exact=True).click()
+    with held_back(page, "/api/edit"):
+        page.get_by_role("button", name="Delete term 1").click()
+        drag_to(page, page.get_by_role("button", name="B one car"), page.get_by_role("button", name="B bike dist"))
+        page.locator(".drop", has_text="B bike dist").wait_for()
+    has_rows(page, "Several parts", "Several parts", "B bike dist", "B one car")
+    bike = page.get_by_role("button", name="B bike dist").bounding_box()
+    page.mouse.move(bike["x"] + 30, bike["y"] + 5)
+    page.mouse.up()
+    has_rows(page, "Several parts", "Several parts", "B one car", "B bike dist")
+    assert lines_of(spec) == ["b_cost", "b_walk_dist", "b_one_car", "b_bike_dist"]
+
+
+@pytest.mark.parametrize(
+    ("row", "says", "file"),
+    [
+        ("Constant", "Constant, Bus", "asc,low,,,-1.5,0.1,12.75,"),
+        ("B one car", "B one car, Drive alone", "b_one_car,,,12.75,"),
+        ("Several parts", "Several parts, Wtp ivt, Bus", "wtp_ivt,,,,,0.20,12.75,0.12,"),
+    ],
+)
+def test_a_number_is_typed_to_its_end_while_the_answer_to_a_move_comes(app, page, city, row, says, file):
+    """In a row that stays where it is, in the one that moves up, and in the one that this moves down."""
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("button", name="B one car").click()
+    with held_back(page, "/api/edit"):
+        page.keyboard.press("Alt+ArrowUp")
+        number(page, says).click()
+        page.keyboard.type("1")
+    has_rows(page, "Constant", "B one car", "Several parts")
+    page.wait_for_timeout(100)  # a frame or two
+    has_keyboard(page, f"{row}: {says}")
+    page.keyboard.type("2.75")
+    page.keyboard.press("Enter")
+    settled(page)
+    assert file in (city / CSV).read_text(encoding="utf-8")
+
+
+def test_a_number_is_typed_to_its_end_while_a_term_above_it_goes(app, page, city):
+    """Each row under it is drawn at another place then."""
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("button", name="Constant", exact=True).click()
+    with held_back(page, "/api/edit"):
+        page.get_by_role("button", name="Delete term 1").click()
+        number(page, "B pass").click()
+        page.keyboard.type("125")
+        page.keyboard.press("ArrowLeft")
+    has_rows(page, "Several parts", "B one car", "B pass")
+    page.wait_for_timeout(100)  # a frame or two
+    page.keyboard.type(".")  # where the caret was
+    page.keyboard.press("Enter")
+    settled(page)
+    assert "b_pass,,12.5" in (city / CSV).read_text(encoding="utf-8")
+
+
+def test_a_term_is_written_to_its_end_while_a_term_above_it_goes(app, page, city):
+    """What writes it is drawn at another place then, and the keyboard stays in the formula, or in the name."""
+    spec = city / "packages/travel/models/tour_mode.yaml"
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("button", name="Constant", exact=True).click()
+    with held_back(page, "/api/edit"):
+        page.get_by_role("button", name="Delete term 1").click()
+        page.locator('.row[data-term="3"] .ft').click()
+        page.locator(".fline input:focus").wait_for()
+        page.keyboard.press("End")
+        page.keyboard.type(" * 1")
+    has_rows(page, "Several parts", "B one car")
+    page.keyboard.type("0")
+    page.keyboard.press("Enter")
+    once(page, lambda: "  - p.b_pass * transit_pass * 10\n" in spec.read_text(encoding="utf-8"))
+    page.locator(".sheet .row .tb").first.click()
+    with held_back(page, "/api/edit"):
+        page.get_by_role("button", name="Delete term 1").click()
+        page.locator('.row[data-term="2"] .ft').click()
+        page.get_by_label("Name of the term").fill("Has a ")
+    has_rows(page, "B one car")
+    page.keyboard.type("pass")
+    page.keyboard.press("Enter")
+    has_rows(page, "B one car", "Has a pass")
+    assert "  - p.b_pass * transit_pass * 10  # Has a pass\n" in spec.read_text(encoding="utf-8")
+
+
+def test_a_number_that_is_typed_is_saved_on_the_way_to_another_page(app, page, city):
+    go(page, app, "travel.accessibility")
+    sees(page, "accessibility", "h1")
+    page.locator(".step", has_text="tour_mode").first.click()
+    number(page, "B one car, Drive alone").click()
+    page.keyboard.type("12.75")
+    page.go_back()
+    sees(page, "accessibility", "h1")
+    settled(page)
+    once(page, lambda: "b_one_car,,,12.75," in (city / CSV).read_text(encoding="utf-8"))
+
+
+def test_a_term_that_is_switched_off_stays_in_the_file_as_a_comment(app, page, city):
+    spec = city / "packages/travel/models/tour_mode.yaml"
+    was = spec.read_text(encoding="utf-8")
+    go(page, app, "travel.tour_mode")
+    page.locator(".sheet .row .tb").nth(1).click()  # the term of several lines
+    page.keyboard.press("ControlOrMeta+/")
+    has_rows(page, "Constant", "# Several parts", "B one car")
+    sees(page, "1 thing changed", ".savebar")
+    text = spec.read_text(encoding="utf-8")
+    assert "\n  # - >-\n  #   p.b_cost * (cost + p.wtp_auto_time * car_time" in text
+    assert len(text.splitlines()) == len(was.splitlines())
+    off = page.locator(".offr")
+    assert words(page, ".offr .still") == "5 numbers" and not off.locator("input").count()
+    assert words(page, '.sht[aria-current="true"]') == "Utility 5"
+    has_keyboard(page, "Several parts: Switch on: Several parts")
+    page.keyboard.press("ControlOrMeta+/")
+    has_rows(page, "Constant", "Several parts", "B one car")
+    has_keyboard(page, "Several parts: name")
+    once(page, lambda: spec.read_text(encoding="utf-8"), lambda got: got == was)
+    page.locator(".sheet .row .tb").nth(3).click()
+    page.get_by_role("button", name="Switch off term 4").click()
+    has_rows(page, "Constant", "Several parts", "B one car", "# B pass")
+    page.get_by_role("button", name="Show changes").click()
+    sees(page, "switched off", ".chlist")
+    page.get_by_role("button", name="Delete: B pass").click()
+    has_rows(page, "Constant", "Several parts", "B one car", "Several parts")
+    assert "b_pass" not in "".join(lines_of(spec))
+
+
+def test_a_copy_of_a_term_has_a_number_of_its_own(app, page, city):
+    spec, csv = city / "packages/travel/models/tour_mode.yaml", city / CSV
+    term = "  - p.b_one_car[alt] * (hh.cars == 1)"
+    spec.write_text(spec.read_text("utf-8").replace(f"{term}\n", f"{term}  # Cars: 1\n"), "utf-8")
+    was = spec.read_bytes(), csv.read_bytes()
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("button", name="Cars: 1").click()
+    page.keyboard.press("Alt+Shift+ArrowDown")
+    sees(page, "Gets a number of its own, cars one car, that starts as b one car is.", ".wsay")
+    page.get_by_role("button", name="Constant").click()  # nobody touched it: it goes away by itself
+    page.locator(".wr").wait_for(state="hidden")
+    page.get_by_role("button", name="Cars: 1").click()
+    page.get_by_role("button", name="Copy term 3").click()
+    page.keyboard.type("2")  # over the 1 that the cars are compared with, and its name says so too
+    page.keyboard.press("Enter")
+    has_rows(page, "Constant", "Several parts", "Cars: 1", "Cars: 2", "B pass")
+    has_keyboard(page, "Cars: 2: Cars: 2, Drive alone")
+    copied = "  - p.cars_two_cars[alt] * (hh.cars == 2)  # Cars: 2"
+    assert f"{term}  # Cars: 1\n{copied}\n" in spec.read_text("utf-8")
+    assert csv.read_text(encoding="utf-8").endswith("cars_two_cars,,,-0.4,,,,,,,\n")
+    # one with several numbers has a new name for each of them
+    page.locator(".sheet .row .tb").nth(5).focus()
+    page.keyboard.press("Alt+Shift+ArrowDown")
+    sees(
+        page,
+        "b walk dist 2, lambda walk 2 are new, and their numbers start as those of b walk dist, lambda walk.",
+        ".wsay",
+    )
+    page.keyboard.press("Enter")
+    page.locator(".wr").wait_for(state="hidden")
+    assert "p.b_walk_dist_2[alt] * boxcox(od.dist, p.lambda_walk_2)" in spec.read_text(encoding="utf-8")
+    assert csv.read_text(encoding="utf-8").endswith("b_walk_dist_2,,,,,,,,-1.6,,\nlambda_walk_2,,0.5,,,,,,,,\n")
+    page.keyboard.press("ControlOrMeta+Z")
+    page.keyboard.press("ControlOrMeta+Z")
+    once(page, lambda: (spec.read_bytes(), csv.read_bytes()), lambda got: got == was)
+
+
+def test_the_rows_of_a_schedule_stand_by_their_hour_and_go_to_its_end_when_they_are_switched_off(starter, page):
+    go(page, starter, "activitysim.mandatory_tour_scheduling_work")
+    name = page.locator(".sheet .row .tb").nth(1)
+    title = name.locator(".tl").inner_text()
+    name.click()
+    assert not page.get_by_role("button", name="Move down").count()
+    page.keyboard.press("ControlOrMeta+/")
+    end = page.locator("section", has=page.locator(".bt", has_text="Switched off"))
+    end.wait_for()
+    assert end.locator(".tl").evaluate_all("(all) => all.map((e) => e.firstChild.data)") == [title]
+    end.get_by_role("button", name="Switch on").click()
+    end.wait_for(state="hidden")
+    sees(page, "No changes", ".savebar")
+
+
 def test_a_comment_after_a_new_term_is_its_name(app, page, city):
     spec = city / "packages/travel/models/tour_mode.yaml"
     go(page, app, "travel.tour_mode")
@@ -1143,6 +1499,39 @@ def test_a_run_is_started_followed_and_opened(app, page, city):
     page.get_by_role("heading", name="from_the_app finished").wait_for()
     assert page.url.endswith("#run?of=from_the_app")
     assert json.loads((city / "runs/from_the_app/run.json").read_text(encoding="utf-8"))["status"] == "finished"
+
+
+def test_a_policy_runs_with_the_year_that_it_starts_from_and_is_compared_with_it(app, page, city):
+    dashboard_city.years(city, run=False)
+    go(page, app, "run")
+    page.get_by_label("2050_walks", exact=True).check()
+    hint = page.get_by_text(
+        "2050 has no run yet. Tick it too: it goes first, and Results says what 2050_walks changes there."
+    )
+    hint.wait_for()
+    page.get_by_label("2050", exact=True).check()
+    hint.wait_for(state="hidden")
+    page.get_by_label("The project as it is").uncheck()  # it has a run
+    page.get_by_role("button", name="Start 2 runs").click()
+    page.get_by_role("button", name="Compare them").click(timeout=90 * SECONDS)
+    page.get_by_role("heading", name=f"2050 and 2050_walks, {EACH_ITS_OWN}").wait_for()
+
+
+def test_scenarios_told_to_start_from_a_run_are_compared_with_it(app, page, city):
+    shutil.copytree(city / "runs" / "base", city / "runs" / "last_week")
+    (city / "scenarios" / "shorter.yaml").write_text("extends: short_walks\nconstants: {walk_limit: 0.2}\n")
+    go(page, app, "run")
+    page.get_by_label("The project as it is").uncheck()
+    for name in ("short_walks", "shorter"):
+        page.get_by_label(name, exact=True).check()
+    page.get_by_role("button", name="Rarely needed").click()
+    page.get_by_label("Scenarios start from").select_option("last_week")
+    page.get_by_text("--base last_week").wait_for()
+    page.get_by_role("button", name="Start 2 runs").click()
+    page.get_by_role("button", name="Replace").click()
+    page.get_by_role("button", name="Compare them").click(timeout=90 * SECONDS)
+    page.locator(".clegend").first.wait_for()  # the numbers are there, and with them which run each stands beside
+    page.get_by_role("heading", name="short_walks and shorter beside last_week", exact=True).wait_for()
 
 
 def goes(folder: Path, lines: list[dict]) -> None:
@@ -1494,6 +1883,11 @@ def test_on_a_phone_a_term_is_written_on_a_page_of_its_own(app, browser, city):
     sheet.wait_for(state="hidden")
     text = (city / "packages/travel/models/tour_mode.yaml").read_text(encoding="utf-8")
     assert "  - p.b_pass * hh.cars * hh.income_k\n" in text
+    page.get_by_role("button", name="B bike dist").click()  # what can be done with it opens over the bar, not behind it
+    page.wait_for_function("""() => {
+        const [tools, bar] = [".det .tools", ".savebar"].map((css) => document.querySelector(css).getBoundingClientRect());
+        return tools.bottom <= bar.top;
+    }""")
     window.close()
 
 
@@ -1664,6 +2058,64 @@ def test_a_run_is_ticked_alone_or_beside_others(app, page, city):
     assert page.get_by_role("button", name="What they chose").is_disabled()
 
 
+EACH_ITS_OWN = "each beside the one it starts from"
+TOPS = (
+    "(those) => [...document.querySelectorAll(those)].map((e) => e.getBoundingClientRect().top)"  # how far down each is
+)
+
+
+def test_each_run_stands_beside_the_one_that_its_scenario_starts_from(future, page):
+    titled = lambda name: page.get_by_role("heading", name=name, exact=True).wait_for()
+    go(page, future, "results?base=base&runs=2050,2050_walks,short_walks")
+    titled(f"3 runs, {EACH_ITS_OWN}")
+    sees(page, "2050 has other households than base, 120 instead of 80.")
+    page.get_by_role("group", name="What the charts show").get_by_role("button", name="Table").click()
+    table = page.locator(".cpanel", has=page.get_by_role("heading", name="tour_mode", exact=True)).locator("thead")
+    heads = table.inner_text().replace("\u200b", "").split()  # a name may go on in the next line after its _
+    assert heads == ["mode", "base", "2050", "short_walks", "2050", "2050_walks"]
+    # one base for all of them, and back; the old numbers stay where they are until the new ones are there
+    with held_back(page, r"/api/dashboard\?"):
+        before = page.evaluate(TOPS, ".cwho .btn, .chomes, .cresult")
+        page.get_by_label("Compared with").select_option("base")
+        titled("3 runs beside base")
+        sees(page, "Working out")
+        assert page.evaluate(TOPS, ".cwho .btn, .chomes, .cresult") == before
+    sees(page, "2050 and 2050_walks have other households than base, 120 instead of 80.")
+    page.reload()
+    titled("3 runs beside base")
+    page.get_by_label("Compared with").select_option(label="the one each starts from")
+    titled(f"3 runs, {EACH_ITS_OWN}")
+    # a policy without the year that it starts from stands beside the base, and says what is missing
+    page.get_by_label("Tick 2050", exact=True).uncheck()
+    titled("2050_walks and short_walks beside base")
+    page.locator(".rsince", has_text="2050_walks starts from 2050.").get_by_role("button", name="Tick it too").click()
+    titled(f"3 runs, {EACH_ITS_OWN}")
+
+
+def test_a_scenario_of_a_study_stands_beside_the_one_that_it_starts_from(future, page):
+    go(page, future, "results?base=base&runs=limits")
+    sees(page, "limits: 2050 has other households than limits, 120 instead of 80.")
+    assert page.locator(".chomes .mono").all_inner_texts() == ["limits: 2050", "limits"]
+    beside = [
+        " ".join(line.replace("\u200b", "").split()) for line in page.locator(".clegend > span").all_inner_texts()
+    ]
+    assert "limits: 2050 beside base" in beside and "limits: 2050_walks beside limits: 2050" in beside
+
+
+def test_a_map_and_the_roads_are_of_the_run_that_it_stands_beside(future, page):
+    go(page, future, "results?base=base&runs=2050,2050_walks&show=map&of=2050_walks")
+    page.get_by_role("article", name="Map").get_by_text("2050_walks beside 2050").wait_for()
+    page.get_by_role("button", name="Roads and transit").click()
+    which, side = page.get_by_role("group", name="Which run"), page.locator(".cnet-side")
+    which.get_by_role("button", name="2050_walks").click()
+    page.get_by_role("button", name="Change from 2050").click()
+    side.get_by_text("\u221220% distance driven in AM").wait_for()
+    assert not page.get_by_text("other households than").count()
+    which.get_by_role("button", name="2050", exact=True).click()
+    side.get_by_text("+100% distance driven in AM").wait_for()
+    sees(page, "2050 has other households than base, 120 instead of 80.")
+
+
 def test_the_seeds_of_a_run_are_listed_when_it_is_the_one_shown(app, page, city):
     dashboard_city.seeds_of(city, "often", {0: city / "runs/base", 1: city / "runs/short_walks"})
     runs = page.get_by_role("region", name="Saved runs")
@@ -1706,23 +2158,22 @@ def test_a_study_alone_stands_beside_its_own_run_of_the_project(app, page, city)
 @pytest.mark.parametrize("look", ["chose", "could"])
 def test_the_results_keep_still_while_new_numbers_are_worked_out(app, page, look):
     """Else the answer moves what is under the mouse, and a click that it comes in the middle of is lost."""
-    tops = "(those) => [...document.querySelectorAll(those)].map((e) => e.getBoundingClientRect().top)"
     with held_back(page, r"/api/dashboard\?"):
         go(page, app, f"results?base=base&runs=short_walks&show={look}")
         sees(page, "Working out")
-        before = page.evaluate(tops, ".rlooks")
+        before = page.evaluate(TOPS, ".rlooks")
     page.locator(".cresult").wait_for()
-    assert page.evaluate(tops, ".rlooks") == before
+    assert page.evaluate(TOPS, ".rlooks") == before
     clear = page.get_by_role("button", name="Clear filters")
     with held_back(page, r"/api/dashboard\?"):
         page.get_by_label("Saved segment").select_option("low_income")
         clear.hover()
-        before = page.evaluate(tops, ".cwho, .cask, .cresult")
+        before = page.evaluate(TOPS, ".cwho, .cask, .cresult")
         page.mouse.down()
         sees(page, "Working out")
-        assert page.evaluate(tops, ".cwho, .cask, .cresult") == before
+        assert page.evaluate(TOPS, ".cwho, .cask, .cresult") == before
     page.wait_for_function("!document.querySelector('.cresult.cdim')")
-    assert page.evaluate(tops, ".cwho, .cask, .cresult") == before
+    assert page.evaluate(TOPS, ".cwho, .cask, .cresult") == before
     page.mouse.up()
     clear.wait_for(state="detached")
 
@@ -2650,6 +3101,7 @@ def test_a_study_is_made_in_the_sheet_run_and_read_with_no_file_opened(app, page
     }  # fmt: skip
     page.get_by_role("button", name="Run walking").click()
     sees(page, "from -20% to +50%", ".rs-varies")
+    page.get_by_text(re.compile(r"^It takes \d+ draws or more to say which input moves a result most\.$")).wait_for()
     page.get_by_role("button", name=re.compile(r"^Start \d+ runs$")).click()
     page.get_by_role("heading", name="walking finished").wait_for(timeout=120_000)
     done = page.locator(".rs-count").inner_text()

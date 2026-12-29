@@ -14,6 +14,7 @@ What a tour is, in the order the rules apply:
 3. Trips that leave the workplace and come back to it are a tour of their own, from work.
 4. Household members who make the same trips at the same minutes, for something other than work or school, made one tour together.
 5. A walk or ride that comes back home without a stop is a tour, and has no place, stops or mode.
+6. Who drives and who is driven went by two modes: SHARED2 and SHARED3 take a car with the driver in it, and RIDE is a passenger's.
 """
 
 from __future__ import annotations
@@ -218,7 +219,8 @@ def persons(raw: pl.DataFrame) -> pl.DataFrame:
 
 
 def trip_modes(trips: pl.DataFrame, stops: pl.DataFrame) -> pl.DataFrame:
-    """trip_mode of each trip: its legs in order say how transit was reached, and the car's fullest leg how many rode."""
+    """trip_mode of each trip: its legs in order say how transit was reached, and the car's fullest leg how many rode. And whether
+    the person drove on it."""
     legs = trips.select(
         "trip", legs=pl.concat_list([pl.col(f"MODE{i}").cast(pl.String) for i in range(1, 9)]).list.drop_nulls()
     )
@@ -274,7 +276,7 @@ def trip_modes(trips: pl.DataFrame, stops: pl.DataFrame) -> pl.DataFrame:
         .when("walk")
         .then(pl.lit("WALK"))
     )
-    return of.select("trip", trip_mode=mode)
+    return of.select("trip", trip_mode=mode, drove=pl.col("driver").fill_null(False))
 
 
 def roughly_known(stops: pl.DataFrame) -> pl.DataFrame:
@@ -457,14 +459,14 @@ def assemble(home_based: pl.DataFrame, subs: pl.DataFrame) -> tuple[pl.DataFrame
         .otherwise(pl.lit("non_mandatory"))
     )
     keep = [*key, "trip", "n", "HHID", "tour_type", "tour_category", "main_zone", "main_vague", "loop", "outbound", "leave", "arrive", "purpose",
-            "to_home", "ORIG_zone", "DEST_zone", "DEST_sa1", "vague", "trip_mode", "CUMDIST"]  # fmt: skip
+            "to_home", "ORIG_zone", "DEST_zone", "DEST_sa1", "vague", "trip_mode", "drove", "CUMDIST"]  # fmt: skip
     legs = pl.concat([home_based.select(keep), subs.select(keep)]).sort("trip")
     tours = legs.group_by(key, maintain_order=True).agg(
         pl.col("HHID", "tour_type", "tour_category", "loop").first(),
         destination=pl.col("main_zone").first(), vague=pl.col("main_vague").first(),
         # a run's last trip home leaves in the hour that the tour ends, so that is what `end` is, and not the hour of getting home
         start=hour("leave").first(), end=hour("leave").last(), left=pl.col("leave").first(), back=pl.col("arrive").last(),
-        tour_mode=first_mode(), out=pl.col("outbound").sum().cast(pl.Int64) - 1, into=(~pl.col("outbound")).sum().cast(pl.Int64) - 1,
+        tour_mode=first_mode(), drove=pl.col("drove").any(), out=pl.col("outbound").sum().cast(pl.Int64) - 1, into=(~pl.col("outbound")).sum().cast(pl.Int64) - 1,
         same=pl.format("{}@{}-{}", "DEST_sa1", "leave", "arrive").str.join("|"),
     )  # fmt: skip
     odd = tours.filter((pl.col("into") < 0) & ~pl.col("loop"))  # a way back that isn't there: a handful
@@ -490,6 +492,7 @@ def together(tours: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
     reason = pl.col("tour_type").filter(pl.col("tour_type") != "escort").first().over("HHID", "same")
     group = group.with_columns(
         tour_type=reason,
+        drove=pl.col("drove").any().over("HHID", "same"),
         leader=pl.col("person_id").first().over("HHID", "same"),
         lead_tour=pl.col("tour").first().over("HHID", "same"),
     )
@@ -499,6 +502,21 @@ def together(tours: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
     rest = tours.join(group.select(key), on=key, how="anti").with_columns(party=pl.lit(1, pl.UInt32))
     who = group.select("person_id", tour_id=pl.col("leader") * 1000 + pl.col("lead_tour") * 10)
     return pl.concat([rest, lead.with_columns(pl.col("party"))], how="vertical_relaxed"), who
+
+
+def who_rides(tours: pl.DataFrame, people: pl.DataFrame) -> pl.DataFrame:
+    """RIDE for the tours in a shared car that nobody on them drove, so that SHARED2 and SHARED3 are the driver's. Few drove without a
+    licence, and a run has nobody do so: theirs is a ride too. On a tour together, anyone of the household may be the driver."""
+    may = people.select(
+        "person_id",
+        may=pl.col("licence") & (pl.col("age") >= 16),
+        one_may=pl.col("licence").any().over("household_id"),
+    )
+    tours = tours.join(may, on="person_id", how="left", maintain_order="left")
+    drives = pl.col("drove") & pl.when(pl.col("tour_category") == "joint").then("one_may").otherwise("may")
+    rides = pl.col("tour_mode").is_in(["SHARED2", "SHARED3"]) & ~drives
+    mode = pl.when(rides).then(pl.lit("RIDE")).otherwise("tour_mode")
+    return tours.with_columns(tour_mode=mode).drop("may", "one_may")
 
 
 def number(tours: pl.DataFrame) -> pl.DataFrame:
@@ -650,6 +668,7 @@ def write(raw: dict[str, pl.DataFrame], zone: pl.DataFrame, alts: Path) -> dict[
     # one in 600 of those who drove alone that day answered that they have no licence: the day is believed
     drove = trips.filter(pl.col("trip_mode") == "DRIVEALONE")["person_id"].unique()
     people = people.with_columns(pl.col("licence").fill_null(False) | pl.col("person_id").is_in(drove.implode()))
+    tours = who_rides(tours, people)
     nmtf = pl.read_csv(alts, comment_prefix="#")
     people, homes = choices(tours, people, homes, party, days, nmtf)
     workers = people.group_by("household_id").agg(num_workers=(pl.col("pemploy") < 3).sum().cast(pl.Int64))
@@ -687,6 +706,11 @@ def write(raw: dict[str, pl.DataFrame], zone: pl.DataFrame, alts: Path) -> dict[
     )
     tours = tours.join(mix, on="tour_id", how="left").join(below, on="tour_id", how="left").sort("tour_id")
     placed = ~pl.col("loop") & pl.col("destination").is_not_null()
+    # a home with fewer cars than drivers, where one person's day is not known: nobody can say if a car was left for the others
+    drivers = people.group_by("household_id").agg(drivers=pl.col("licence").sum())
+    short = (pl.col("auto_ownership") > 0) & (pl.col("auto_ownership") < pl.col("drivers"))
+    unsure = homes.join(drivers, on="household_id").filter(short & ~pl.col("day_known"))["household_id"]
+    unsure = pl.col("HHID").is_in(unsure.implode()) & (pl.col("tour_category") != "atwork")
     works = (pl.col("tour_type") == "work") & (pl.col("tour_category") == "mandatory")
     kind = pl.format("{}out_{}in", "out", "into")
     tours = tours.select(
@@ -695,7 +719,7 @@ def write(raw: dict[str, pl.DataFrame], zone: pl.DataFrame, alts: Path) -> dict[
         destination_seen=pl.when(placed & ~pl.col("vague")).then("destination"),   # not where only the suburb is known
         start="start", end="end", duration=pl.col("end") - pl.col("start"),
         tour_mode=pl.when(placed).then("tour_mode"),
-        mode_seen=pl.when(placed & ~pl.col("vague")).then("tour_mode"),
+        mode_seen=pl.when(placed & ~pl.col("vague") & ~unsure).then("tour_mode"),
         number_of_participants=pl.col("party").cast(pl.Int64), composition="composition",
         atwork_subtour_frequency=pl.when(works).then(pl.col("what").fill_null("no_subtours").replace("other", None)),
         stop_frequency=pl.when(placed & pl.col("tour_mode").is_not_null() & (pl.col("out") <= 3) & (pl.col("into") <= 3)).then(kind),

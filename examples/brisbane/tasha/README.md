@@ -23,7 +23,7 @@ uv run choicegraph run examples/brisbane/calibrated --name models --flow models
 uv run --extra aequilibrae python $P/compare.py
 ```
 
-All the people need 8.0 GB of memory. With `--blocks 16` it is 4.9 GB.
+All the people need 8.8 GB of memory. With `--workers 4 --blocks 16` it is 4.9 GB.
 
 ## Fit and calibrate it again
 
@@ -38,12 +38,14 @@ uv run choicegraph calibrate day $P --sample 20000    # once more with --accept 
 
 ## Known limits
 
-- **Too many tours only to drive someone**: 151 for every 1,000 people, where the homes kept aside have 118. Most of the extra ones take
-  one child to or from school (57, and 40 in the survey's other homes), a child to a shop, sport or a visit (16, not 3), or an adult
-  (22, not 12).
-- **Lifts by people of other homes** (`RIDE`) and to a station (`KISS_RIDE`) have no driver behind them.
+- **Too many tours only to drive someone**: 142 for every 1,000 people, where the homes kept aside have 118. Most of the extra ones take
+  one child to or from school (55, and 40 in the survey's other homes), a child to a shop, sport or a visit (16, not 3), or an adult
+  (18, not 12).
+- **Lifts by people of other homes** (a trip's `way` is `RIDE`) and to a station (`KISS_RIDE`) have no driver behind them. A tour that
+  somebody makes only as a passenger has the mode `RIDE`, whoever drives.
 - **Hours are not calibrated**, and tours from work are the ones of `../calibrated`.
-- **A car left at a station**: the way out and the way back can go through two different stations.
+- **A car left at a station**: 2 in 100 of those tours make one more stop by transit. Their way out and their way back can go through two
+  different stations.
 - **The cars don't go on the roads**: travel times are the survey's.
 
 ## What is in the folder

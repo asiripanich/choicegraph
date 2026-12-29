@@ -115,6 +115,7 @@ class Driver:
     # the alternatives table; column is then the first of them the chooser table stores
     keep: tuple[str, ...] = ()
     makes: str | None = None  # a kind that makes rows of this table from its choice (tours): the summary reads them
+    again: str = ""  # which of its choosers the run has choose again once all have (the tours that find no car at home)
 
 
 def _model_steps(project: Any) -> list[tuple[int, Any, Any]]:
@@ -283,6 +284,7 @@ def drivers(project: Any, wanted: dict[str, Summary]) -> tuple[dict[str, list[Dr
             why = "is inside a loop"
         # a model that chooses in rounds also writes its alternatives' keep: columns onto the choosers (start, end)
         written = {column, *(model.sequence.keep if model.sequence is not None else ())} - {""}
+        again = "" if hook is None or not hook.plain else hook.who_again(model, step.own_options(decl))
         made = None  # a kind that makes rows from its choice: (their table, link, the columns it gives them, the rows)
         if why is None and makes:
             assert hook is not None and hook.made is not None
@@ -315,6 +317,7 @@ def drivers(project: Any, wanted: dict[str, Summary]) -> tuple[dict[str, list[Dr
                     (options.get("shadow_pricing") or {}).get("method") != "simulation",
                     keep,
                     made[0] if rows_of and made is not None else None,
+                    again,
                 )
             )
     notes = [
@@ -1197,11 +1200,11 @@ class Plan:
     @property
     def follows(self) -> set[str]:
         """The matched summaries that follow the run, whose values are not the ones the probabilities give: a model
-        they are worked out from finds its shadow prices by simulation, which sends choosers to choose again, or a
-        later step changes something else they read than the choice. Their drawn values are matched, and the
-        probabilities say only how they answer a shift."""
-        prices = {name for name, found in self.drivers.items() if any(not d.prices for d in found)}
-        return prices | {name for name, by in self.later.items() if any(not s.choice and not s.adds for s in by)}
+        they are worked out from has some choosers choose again once all have (those of full zones, with shadow prices
+        found by simulation; the tours that find no car at home), or a later step changes something else they read than
+        the choice. Their drawn values are matched, and the probabilities say only how they answer a shift."""
+        again = {name for name, found in self.drivers.items() if any(d.again or not d.prices for d in found)}
+        return again | {name for name, by in self.later.items() if any(not s.choice and not s.adds for s in by)}
 
     def rows_by_file(self, values, every: bool = False) -> dict[Path, tuple[str, pl.DataFrame]]:
         """The rows the shifts change at these values, by coefficients file (project.with_rows). every: also the
@@ -1415,6 +1418,7 @@ def plan(project: Any, cal: Calibration) -> Plan:
         by = ", ".join(d.name for d in found_drivers[name] if not d.prices)
         if by:
             why.append(f"{by} finds its shadow prices by simulation, which sends choosers to choose again")
+        why += [f"{d.name} has {d.again} choose again" for d in found_drivers[name] if d.again]
         why += [f"{s.label} changes {s.changes} after {_first(at, name)}" for s in later.get(name, []) if not s.adds]
         notes.append(
             f"{name} follows the run: {'; '.join(why)}. So the values the run ends with are calibrated, drawing noise "
@@ -2541,9 +2545,11 @@ def run(
             worst = int(np.argmax(off))
             m = next(m for m in at.matched if m.places.start <= worst < m.places.stop)
             row = m.labels[worst - m.first]
-            why = "the shifts moved choices upstream" + (
-                f", or what {at.later[m.name][-1].label} changes" if m.name in at.later else ""
-            )
+            why = "the shifts moved choices upstream"
+            if any(d.again for d in at.drivers[m.name]):
+                why += ", or who chooses again"
+            if m.name in at.later:
+                why += f", or what {at.later[m.name][-1].label} changes"
             say(
                 f"  the rerun differs from what the solve expected by up to {off.max():.2f} tolerances "
                 f"({m.name}: {row}): {why}, which the next solve allows for"

@@ -12,6 +12,7 @@ import pytest
 
 from choicegraph._yaml import load_yaml
 from choicegraph.extensions import activitysim
+from choicegraph.ui.edits import edit_lines
 from choicegraph.ui.effects import effect_of
 from choicegraph.ui.hours import by_hour_of, hours_of, lane, reads_of, shape_of
 from choicegraph.ui.model import ModelView, Row
@@ -341,6 +342,17 @@ def test_a_code_has_the_meaning_the_project_declares_and_a_package_of_the_projec
 def test_a_term_of_two_person_types_stands_under_neither(tmp_path):
     sheet = small_model(tmp_path, DAY.replace("ptype == 2)", "ptype == 2 or chooser.ptype == 1)"))
     assert sheet["blocks"] is None and sheet["rows"] == [[0, 1, 2], [3]]
+
+
+def test_a_term_that_is_switched_off_leaves_the_table_as_it_is_and_keeps_its_numbers(tmp_path):
+    before = small_model(tmp_path / "on")
+    sheet = small_model(tmp_path / "off", edit_lines(DAY, "switch_off", [{"index": 0}, {"index": 3}]))
+    assert all(sheet[k] == before[k] for k in ("shape", "columns", "groups", "picks"))
+    assert sheet["blocks"] == {**before["blocks"], "of": ["2", "3"], "off": ["1", "3"]}  # nothing else is under 1
+    assert before["off"] == [] and [x["label"] for x in sheet["off"]] == ["B old", "B size"]
+    (size,), (all_,) = sheet["off"][1]["refs"], before["refs"][3]
+    assert size["cells"] == all_["cells"] and size["picks"] == [0]
+    assert sheet["unused"] == before["unused"] == []
 
 
 STARTERS = sorted((Path(activitysim.__file__).parent / "projects").glob("*/project.yaml"))

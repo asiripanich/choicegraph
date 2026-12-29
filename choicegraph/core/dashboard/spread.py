@@ -7,8 +7,8 @@
                                     "explained": 0.9, "needed": 8}}}
 
 `at` is the seed or the draw. A run without draws is not among a study's points: it is the row's own value. The change of a
-seed is from the base's run of that seed; of a draw of the project, from the base; and of a scenario's draw, from the
-project's run with the same draw, as the ranges of the screen are. An effect is what the value (of a scenario, its
+seed is from the base's run of that seed; of a draw of the project, from the base; and of a scenario's draw, from the run with
+the same draw of the project, or of the scenario it starts from, as the ranges of the screen are. An effect is what the value (of a scenario, its
 change) goes by when the input goes from near its lowest to near its highest value and the others stay, and `said`
 whether that is more than chance would give (core.saved.study_ranges); `among`: of a choice among names, it is from the
 lowest to the highest, and has no sign, as that of the estimated coefficients has none. A scenario has the same three of its value as `of_value`.
@@ -44,9 +44,16 @@ def _point(run: str, at: int, value: Number, was: Number) -> Point:
 
 
 def of_study(
-    folder: Path, filters: dict[str, str], shown: Shown, key: Sequence[object], nest: bool, base: Number
+    folder: Path,
+    filters: dict[str, str],
+    shown: Shown,
+    key: Sequence[object],
+    nest: bool,
+    base: Number,
+    before: Mapping[str, str],
 ) -> dict[str | None, dict]:
-    """scenario (None: the project as it is) -> the points of the row in the study's runs, and what moves it."""
+    """scenario (None: the project as it is) -> the points of the row in the study's runs, and what moves it. base: the row in what
+    the project as it is stands beside; before: the scenarios that stand beside another one, and that one."""
     of_nest = nest and key[-1] in shown.panel.groups.values()  # an alternative in no nest stands among the nests too
     found = studies.every_run(folder, filters, f"{shown.panel.name}/{studies.GROUPS}" if of_nest else shown.panel.name)
     if found is None:
@@ -66,8 +73,10 @@ def of_study(
     among = {c for c in drawn.columns if _no_sign(c, np.asarray(drawn[c].to_list()))} if drawn is not None else set()
     out: dict[str | None, dict] = {}
     for scenario, grid in grids.items():
-        its = grid if scenario == BASE else changes(grid, grids[BASE])
-        if BASE not in grids or not its.rows.height or not any(its.runs):
+        if (other := before.get(scenario, BASE)) not in grids:
+            continue
+        its = grid if scenario == BASE else changes(grid, grids[other])
+        if not its.rows.height or not any(its.runs):
             continue
         value = dict(zip(grid.runs, grid.number[0].tolist(), strict=True))
         moved = its.number[0] - (base if base is not None else math.nan) if scenario == BASE else its.number[0]

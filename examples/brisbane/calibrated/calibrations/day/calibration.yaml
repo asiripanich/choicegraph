@@ -11,9 +11,8 @@ targets:
 parameters:
   - {name: work or school today, rows: {cdap: "asc[1|2|3|6|7|8/M]"}, group: index}
   - {name: goes out otherwise, rows: {cdap: "asc[*/N]"}, group: index}
-  # few of the survey's people both worked and studied on one day, and the estimate rests on who reported both places
-  - {name: work and school, rows: {mandatory_tour_frequency: "asc[work2|school1|school2|work_and_school]"}, group: alt, move: [-8, 5]}
-  - {name: a student goes to school, rows: {mandatory_tour_frequency: "student[school1]"}}
+  - {name: work and school, rows: {mandatory_tour_frequency: "asc[work2|school1|school2|work_and_school]"}, group: alt}
+  - {name: a student with a job goes to school, rows: {mandatory_tour_frequency: "student[school1]"}}
   # tours for each purpose, of those old enough to drive; for the other person types all purposes move together
   - {name: tours of adults, rows: {non_mandatory_tour_frequency: "escort|shopping|maint|discr|eatout|social[1|2|4|5]"}, group: name}
   - {name: tours of students, rows: {non_mandatory_tour_frequency: "escort|shopping|maint|discr|eatout|social[3|6|7|8]"}, group: index}

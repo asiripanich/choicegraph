@@ -30,6 +30,9 @@ each zone has its real number of people of each age, workers, students and house
 real address, and they have no incomes. **Do not use it for a forecast or a decision yet:** jobs are known by suburb only in the City of Brisbane, trucks and cars from outside
 are stand-ins, and no traffic count has tested the roads. [More](../../docs/brisbane-run.md)
 
+**A home shares its cars.** Nobody takes one that is out already, a passenger takes none, and every car comes home.
+[Whose car is it?](../../docs/brisbane-cars.md)
+
 ## Make it
 
 From the repository's folder:

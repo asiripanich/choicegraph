@@ -1,5 +1,6 @@
 """What `choicegraph lint` says of a project that holds something nothing uses, or that it could not check: a package
-no flow runs, a coefficient row no term reads (core.lint.unread), a store of skims that is not there (core.lint.ready)."""
+no flow runs, a coefficient row or a label no term reads (core.lint.unread), a store of skims that is not there
+(core.lint.ready)."""
 
 import polars as pl
 import pytest
@@ -36,6 +37,20 @@ def test_a_coefficient_row_no_term_reads_is_a_note(tmp_path):
     g = describe(city)
     assert not g.problems
     assert "packages/travel/models/tour_mode.csv: no term reads b_extra" in g.notes
+
+
+def test_a_name_under_labels_that_no_term_reads_is_a_note(tmp_path):
+    """Labels are only words for explain, so the model works without the term: here one is switched off."""
+    city = copy_city(tmp_path / "city")
+    spec = city / "packages" / "travel" / "models" / "tour_mode.yaml"
+    spec.write_text(spec.read_text() + "labels:\n  dogs: [b_dogs]\n  waiting: [wiat, transfers]\n")
+    _edit(spec, "  - p.b_pass * transit_pass\n", "  - p.b_pass * transit_pass\n  # - p.b_dogs * hh.dogs\n")
+    g = describe(city)
+    assert not g.problems
+    assert [n for n in g.notes if "labels:" in n] == [
+        "packages/travel/models/tour_mode.yaml: labels: dogs: no term reads b_dogs",
+        "packages/travel/models/tour_mode.yaml: labels: waiting: no term reads wiat; did you mean 'wait'?",
+    ]
 
 
 def test_a_missing_coefficient_is_told_with_the_row_it_may_be(tmp_path):

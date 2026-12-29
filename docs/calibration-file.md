@@ -296,6 +296,7 @@ than target rows, set limits, and read [how far each could be off](calibration-t
 | **Stop frequency**: trips per tour, stops by direction | the same. Where a later step takes rows away or gives them new keys (school escorting puts its own trips in an escorted half tour, trip destination drops stops that found no zone), those choosers' rows count as the run left them and answer no shift. Lint says which steps can do it |
 | **Time of day** (`start`, `end`) | each round is worked out on the hours the run drew for the rounds before it, so a later round answers a shift of an earlier one only through the next pass |
 | **Shadow pricing by simulation** | sends choosers of full zones to choose again, so the values the run drew are calibrated, and the probabilities say only how they answer a shift. It needs more passes and ends less exactly: the joint example with it took 6 passes and ended with 25 of 26 rows inside (165 s). The other shadow pricing methods are computed with the prices the run settled on. They have not been measured |
+| **Cars that a home shares**, and [park-and-ride lots that fill up](extensions/activitysim/park-and-ride.md#when-a-lot-is-full) | the tours that find none [choose again](extensions/activitysim/household-cars.md), so here too the values the run drew are calibrated: how people travel in the end, not how they would with a car for everyone |
 | **A choice that a later step changes** | [see above](#when-a-later-step-changes-the-choice) |
 
 ## Time and memory

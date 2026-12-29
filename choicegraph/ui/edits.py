@@ -5,6 +5,9 @@
                  either takes rows: too, those of the coefficients it names for the first time, written with it, and
                  name: the comment that says what the term is
     delete_term  take term i out
+    move_terms   put some terms before another one, or after it
+    switch_off   make comments of some terms, which a run does without, and switch_on terms of them again
+    delete_off   take out terms that are switched off
     set_cells    change cells of coefficient rows (value, or an alternative's column), all of them or none
     add_rows     add coefficient rows at the end of the CSV
     delete_row   take a coefficient row out
@@ -36,7 +39,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from functools import partial
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, NamedTuple, cast
 
 import yaml
 
@@ -47,7 +50,7 @@ from ..machine.files import insist
 from ..spec import split_terms
 from ..spec_tree import one_line
 from . import files
-from .model import NOTE, TERM_KEYS, _term_spans, item_comment
+from .model import NOTE, TERM_KEYS, _term_spans, is_term, item_comment, off_items
 
 
 class EditError(SpecError):
@@ -408,6 +411,21 @@ def _indent(line: str) -> str:
     return line[: len(line) - len(line.lstrip())]
 
 
+def _on_their_lines(text: str, key: str) -> None:
+    if next(v for k, v in cast(Any, compose(text)).value if k.value == key).flow_style:
+        raise EditError(
+            f"{key}: is written between [ and ]; give each term a line of its own (- term) to change it here"
+        )
+
+
+def _still(there: list[str], index: int, expect: str | None) -> None:
+    """Refuse an edit of a term that is not there, or that reads otherwise than on the page (expect)."""
+    if not 0 <= index < len(there):
+        raise EditError(f"the spec has no term {index + 1}")
+    if expect is not None and there[index] != expect:
+        raise EditError("the spec changed since the page read it; it has been read again")
+
+
 def edit_terms(
     text: str, op: str, index: int | None, new: str | None, expect: str | None, name: str | None = None
 ) -> str:
@@ -417,14 +435,9 @@ def edit_terms(
     key, items = _terms_of(text)
     lines = text.splitlines(keepends=True)
     spans = _term_spans(text, key, len(items))
-    if next(v for k, v in cast(Any, compose(text)).value if k.value == key).flow_style:
-        raise EditError(
-            f"{key}: is written between [ and ]; give each term a line of its own (- term) to change it here"
-        )
-    if index is not None and not 0 <= index < len(items):
-        raise EditError(f"the spec has no term {index + 1}")
-    if expect is not None and index is not None and one_line(items[index]) != expect:
-        raise EditError("the spec changed since the page read it; it has been read again")
+    _on_their_lines(text, key)
+    if index is not None:
+        _still([one_line(x) for x in items], index, expect)
     want = list(items)
     new, comment = _split_comment(new or "")
     if name is not None:
@@ -465,6 +478,79 @@ def edit_terms(
         out = out[:-1]
     got = _terms_of(out)[1]
     if [one_line(t) for t in got] != [one_line(t) for t in want]:
+        raise EditError("the edit did not read back as meant; nothing was written")
+    return out
+
+
+class _Line(NamedTuple):
+    """A term as the list has it: switched on, or off, which is a comment."""
+
+    first: int  # its lines in the file, from 1
+    last: int
+    on: bool
+    text: str
+    written: list[str]  # of one that is off: its lines without the #
+
+
+def _lines_of(text: str) -> list[_Line]:
+    """Every term of a spec, on or off, in the order of the file."""
+    key, items = _terms_of(text)
+    spans = _term_spans(text, key, len(items))
+    out = [_Line(first, last, True, one_line(x), []) for x, (first, last) in zip(items, spans)]
+    out += [_Line(*x.lines, False, x.text, x.written) for x in off_items(text, key, spans, load_yaml(text))]
+    return sorted(out)
+
+
+def edit_lines(text: str, op: str, terms: list[dict], beside: int | None = None, after: bool = False) -> str:
+    """The spec's text with some whole terms moved, switched off, switched on, or taken out while they are off. terms:
+    {index, expect} of each, its place among those that are on, or off, and its text as the page read it. A move puts them
+    together, before the term `beside` or after it, in the order that they have."""
+    _on_their_lines(text, _terms_of(text)[0])
+    every, lines = _lines_of(text), text.splitlines(keepends=True)
+    on = [x for x in every if x.on]
+    mine = on if op in ("move_terms", "switch_off") else [x for x in every if not x.on]
+    for t in terms:
+        _still([x.text for x in mine], t["index"], t.get("expect"))
+    chosen = sorted(mine[i] for i in {t["index"] for t in terms})
+    if not chosen:
+        raise EditError("no term was named")
+    lines[-1] += "" if lines[-1].endswith("\n") else "\n"
+    dent = _indent(lines[on[0].first - 1])
+    taken = {n for x in chosen for n in range(x.first, x.last + 1)}
+    at, put = 0, list[str]()  # which line new lines go in after, and these
+    want: list[_Line] = []  # the terms that there are then
+    if op == "switch_off":
+        if len(chosen) == len(on):
+            raise EditError("a model needs at least one term; add another before switching this one off")
+        lone = next((x for x in chosen if not is_term(x.text, load_yaml(text))), None)
+        if lone is not None:
+            raise EditError(f"{lone.text!r} would read as a remark once it is a comment; take it out instead")
+    if op == "move_terms":
+        if beside is None or not 0 <= beside < len(on) or on[beside] in chosen:
+            raise EditError("the place to move to is not there any more")
+        at = on[beside].last if after else on[beside].first - 1
+        put = [s for x in chosen for s in lines[x.first - 1 : x.last]]
+        for x in every:
+            its = [x] if x not in chosen else []
+            want += [*its, *chosen] if x == on[beside] and after else [*chosen, *its] if x == on[beside] else its
+    elif op in ("switch_off", "switch_on"):
+        for x in chosen:
+            lines[x.first - 1 : x.last] = (
+                [dent + s if s.strip() else s for s in x.written]
+                if op == "switch_on"
+                else [f"{dent}# {s[len(dent) :]}" if s.strip() else f"{dent}#\n" for s in lines[x.first - 1 : x.last]]
+            )
+        taken = set()  # each as many lines as it was, the # where its dash is
+        want = [x._replace(on=not x.on) if x in chosen else x for x in every]
+    elif op == "delete_off":
+        want = [x for x in every if x not in chosen]
+    else:
+        raise EditError(f"no edit of terms {op}")
+    kept = [(n, s) for n, s in enumerate(lines, start=1) if n not in taken]
+    out = "".join([*(s for n, s in kept if n <= at), *put, *(s for n, s in kept if n > at)])
+    if not text.endswith("\n"):
+        out = out[:-1]
+    if [(x.on, x.text) for x in _lines_of(out)] != [(x.on, x.text) for x in want]:
         raise EditError("the edit did not read back as meant; nothing was written")
     return out
 
@@ -659,6 +745,7 @@ def _reads_back(lines: list[str], top: int) -> str:
 
 # ---------------------------------------------------------------------- applying
 TERM_OPS = ("set_term", "add_term", "delete_term")
+LINE_OPS = ("move_terms", "switch_off", "switch_on", "delete_off")
 ROW_OPS = ("set_cells", "add_rows", "delete_row")
 
 
@@ -679,6 +766,12 @@ def plan_edit(op: str, spec: Path, csv_path: Path | None, pkg, project_root: Pat
 
         def edit(text: str) -> str:
             return edit_terms(text, op, args.get("index"), args.get("text"), args.get("expect"), args.get("name"))
+
+    elif op in LINE_OPS:
+        target = spec
+
+        def edit(text: str) -> str:
+            return edit_lines(text, op, args.get("terms") or [], args.get("beside"), bool(args.get("after")))
 
     elif op in ROW_OPS:
         if csv_path is None:
