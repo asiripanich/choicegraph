@@ -3,6 +3,7 @@ demand and supply loop around them. AequilibraE has no macOS wheels, so on a Mac
 assignment tests run in scripts/container_checks.sh."""
 
 import re
+import shutil
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -11,7 +12,7 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core.dashboard import homes
+from choicegraph.core.dashboard import apart, homes
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.saved.results import Results
 from choicegraph.core.steps.steps import ShippedStep
@@ -351,7 +352,7 @@ USERS = f"""
 
 @needs_aequilibrae
 @pytest.mark.slow
-def test_each_group_has_its_part_of_every_road_and_line(tmp_path):
+def test_each_group_has_its_part_of_every_road_and_line(tmp_path, monkeypatch):
     proj, _ = bus_ring(tmp_path)
     package = proj / "packages" / "aequilibrae" / "package.yaml"
     package.write_text(package.read_text() + USERS)
@@ -418,6 +419,9 @@ def test_each_group_has_its_part_of_every_road_and_line(tmp_path):
         assert groups["income"].to_list() == theirs["value"].to_list()
         assert groups["amount"].to_numpy() == pytest.approx(theirs["amount"].to_numpy(), rel=1e-3)
         assert homes.users(run, asked, "AM").equals(live)  # kept in the run's folder
+    shutil.rmtree(run.folder / "state" / homes.FOLDER)
+    monkeypatch.setattr(apart, "PROCESSES", False)  # as in a browser tab: the same without a process of its own
+    assert homes.users(run, asked, "AM").equals(live)
 
 
 @needs_aequilibrae
