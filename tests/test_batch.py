@@ -154,6 +154,24 @@ def test_a_run_that_fails_says_why_and_the_others_stay(city, monkeypatch):
     assert "fails" not in [r["name"] for r in Board(city).runs()]
 
 
+def test_the_list_of_runs_shows_the_sample_of_a_batch(tmp_path):
+    base, batch = tmp_path / "runs" / "base", tmp_path / "runs" / "fuel-parts"
+    for folder in (base, batch):
+        folder.mkdir(parents=True)
+    (base / "run.json").write_text(json.dumps({"status": "finished", "options": {"sample": 1000}}))
+    (batch / batches.FILE).write_text(
+        json.dumps({"status": "finished", "kind": "parts", "base": {"folder": "../base"}})
+    )
+
+    def samples() -> list[str]:
+        heads, *rows = runs.format_runs(runs.list_runs(tmp_path)).splitlines()
+        return [row[heads.index("sample") :].split()[0] for row in rows]
+
+    assert samples() == ["1000", "1000"]
+    (base / "run.json").unlink()
+    assert samples() == ["-"]  # not "all", which nobody said
+
+
 def test_a_stopped_batch_carries_on(city, monkeypatch, made):
     real = side_by_side.run_all
 

@@ -31,7 +31,7 @@ export function SomethingElse({ offers, ranges, there, add, close }) {
   }, [kind, of]);
   const step = (models.find((m) => m.model === of) || {}).step;
   const coefficient = (n) => row("coefficients", n.name, { model: of, step, path: ["coefficients", of, n.name], base: n.base, unit: n.n > 1 ? `${n.n} numbers` : "" });
-  const skim = (n) => row("skims", n, { path: ["skims", "times", n], base: "1", unit: "times" });
+  const skim = (n) => row("skims", n, { path: ["skims", "times", n], base: "1", unit: "times", whose: true });
   const words = find.trim().toLowerCase();
   const fits = (...texts) => texts.some((t) => (t || "").toLowerCase().includes(words));
   let all;

@@ -12,6 +12,14 @@
 .scn-base { padding: 8px 12px; display: flex; flex-direction: column; justify-content: center; font-size: var(--t-body); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .scn-heads { position: sticky; top: 0; z-index: 3; background: #fff; }
 .scn-heads > * { padding-top: 11px; background: #fff; border-bottom: 0; }
+.scn-for { position: relative; font-size: var(--t-small); line-height: 1.5; color: var(--mut); border-radius: 5px; margin-left: -6px; padding: 0 6px; max-width: 100%; }
+.scn-for:hover { background: var(--soft); }
+.scn-for:focus-within { outline: 2px solid var(--acc); }
+.scn-for.some { color: var(--acc); font-weight: 600; }
+.scn-for-said::after { content: " ▾"; }
+.scn-for select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: var(--t-field); }
+.scn-row.group > .scn-what { padding-left: 34px; }
+.scn-row.group > .scn-what > .mono { color: var(--mut); }
 .scn-heads > .scn-what { z-index: 2; justify-content: flex-start; }
 .scn.scrolled .scn-heads { box-shadow: 0 1px 0 var(--edge); }  /* what each is has gone under the names */
 .scn-abouts > * { border-bottom-color: var(--edge); }
@@ -137,6 +145,7 @@
   .scn-head { --step: 20px; }
   .scn-head.base, .scn-about.base { padding-left: 8px; }
   .scn-what { padding-left: 14px; padding-right: 8px; }
+  .scn-row.group > .scn-what { padding-left: 24px; }
   .scn-base { padding-left: 8px; padding-right: 8px; }
   .scn-cell input { min-height: 40px; }
   .scn-was .link, .scn-state .link { min-height: 30px; }

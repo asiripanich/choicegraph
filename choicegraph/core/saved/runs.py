@@ -222,7 +222,7 @@ def format_runs(rows: list[dict]) -> str:
                 (m.get("started") or "")[:16].replace("T", " ") or "-",
                 "-" if m.get("seconds") is None else f"{m['seconds']:g}",
                 "-" if m.get("peak_gb") is None else f"{m['peak_gb']:g}",
-                str(opts.get(SAMPLE_OPTION, "all")),
+                str(opts.get(SAMPLE_OPTION, "all")) if "options" in m else "-",
                 str(m.get("scenario") or "-"),
                 str(m.get("seed", "-")),
                 size(r["bytes"]),
@@ -284,7 +284,7 @@ def in_project(path: str | Path, root: str | Path) -> str:
 
 def scenario_record(decl) -> dict:
     """What run.json says of the scenario a run runs (`scenario_of` reads it). scenario_extends: the names of those that it
-    starts from, the nearest first."""
+    starts from, the nearest first. scenario_groups: the segments that it changes something for alone."""
     scenario = decl.scenario
     if scenario is None:
         return {"scenario": None}
@@ -292,6 +292,7 @@ def scenario_record(decl) -> dict:
         "scenario": scenario.name,
         **({"scenario_file": in_project(scenario.file, decl.root)} if scenarios.is_path(scenario.given) else {}),
         **({"scenario_extends": scenario.below} if scenario.below else {}),
+        **({"scenario_groups": list(scenario.groups)} if scenario.groups else {}),
     }
 
 

@@ -182,7 +182,7 @@ def test_a_name_that_stands_for_two_things_is_refused(city):
         ),
         ("constants: {walk_limit: 1, rate: 2}\nparts: {all: rate}\n", "a column of that name"),
         ("constants: {walk_limit: 1, rate: 2}\nparts: [rate]\n", "maps the name of a part"),
-        ("constants: {walk_limit: 1, rate: 2}\ngroups: {old: {constants: {rate: 3}}}\n", "for a group of people"),
+        ("groups: {old: {constants: {rate: 3}}}\n", "changes one thing, rate for old, so"),
         ("skims: {times: {a: 2, b: 2, c: 2, d: 2, e: 2, f: 2, g: 2}}\n", "changes 7 things .* at most 6"),
     ],
 )
@@ -190,6 +190,31 @@ def test_what_cannot_be_taken_apart_says_why(city, body, why):
     with pytest.raises(SpecError, match=why):
         if wrong := parts_of(city, body).wrong:
             raise SpecError(wrong)
+
+
+def test_what_changes_for_a_group_alone_is_a_change_of_its_own(city):
+    body = (
+        "constants: {rate: 2}\nskims: {times: {time: 1.2}}\n"
+        "groups:\n  old:\n    skims: {times: {time: 0}}\n  poor:\n    skims: {times: {time: 0.5}}\n    constants: {rate: 1}\n"
+    )
+    parts = parts_of(city, body)
+    assert [(p.name, p.says) for p in parts.parts] == [
+        ("rate", "rate: 2"),
+        ("time", "time: times 1.2"),
+        ("time for old", "time for old: times 0"),
+        ("rate for poor", "rate for poor: 1"),
+        ("time for poor", "time for poor: times 0.5"),
+    ]
+    assert said(parts, "time", "time for poor") == {
+        "skims": {"times": {"time": 1.2}},
+        "groups": {"poor": {"skims": {"times": {"time": 0.5}}}},
+    }
+    assert said(parts, *(p.name for p in parts.parts)) == yaml.safe_load(body)
+    assert said(parts) == {}
+    together = parts_of(city, body + "parts: {poorer homes: poor, the old: groups.old, all pay: skims}\n")
+    assert [(p.name, len(p.lines)) for p in together.parts] == [
+        ("poorer homes", 2), ("the old", 1), ("all pay", 1), ("rate", 1),
+    ]  # fmt: skip
 
 
 def test_a_factor_left_out_is_the_projects_own(city):

@@ -81,6 +81,19 @@ def _patterns(scaling: Scaling | None) -> tuple[str, ...]:
     return tuple(dict.fromkeys(pattern for layer in layers for pattern in layer.factors))
 
 
+@dataclass(frozen=True)
+class Note:
+    """What to know of a thing that groups change."""
+
+    groups: tuple[str, ...]  # those that change it
+    what: str  # c.NAME of a constant, or a pattern of skims
+    said: str
+    at: str  # the file and line of the first of the groups
+
+    def __str__(self) -> str:
+        return f"{self.at}: {self.what}: {self.said}"
+
+
 # --------------------------------------------------------------------------- the file
 def parse(raw: object, where: str, lines: Mapping[tuple, int]) -> dict[str, Group]:
     """`groups:` as a scenario's file has it. lines: that of each key of the file."""
@@ -322,7 +335,7 @@ def wrong_segments(decl: Declarations, project: ProjectDecl, made: Mapping[str, 
 
 def lint(
     decl: Declarations, project: ProjectDecl, steps: Collection[Touched], label: Callable[[Touched], str]
-) -> tuple[list[str], list[str]]:
+) -> tuple[list[str], list[Note]]:
     """What is wrong with the groups, and what to know of them: the changes that nothing reads for a person, and the steps
     that go on with everybody's number. steps: what each step of the run reads and writes."""
     from ..packages.depends import stored  # here to avoid an import cycle
@@ -350,20 +363,23 @@ def lint(
                     theirs.setdefault(what, set()).add(label(t))
                 else:
                     everybody.setdefault(what, {})[label(t)] = None
+    changed = {g.name: (*(f"c.{name}" for name in g.constants), *g.patterns) for g in groups}
     for group in groups:
-        for what in (*(f"c.{name}" for name in group.constants), *group.patterns):
+        for what in changed[group.name]:
             if what not in theirs:
-                notes.append(f"{group.at}: {what}: no step of the run reads it for a person, so it changes nothing")
+                said = "no step of the run reads it for a person, so it changes nothing"
+                notes.append(Note((group.name,), what, said, group.at))
     for what, labels in everybody.items():
         if what in theirs:
             others = [name for name in labels if name not in theirs[what]]
-            at = next(g.at for g in groups if what in (*(f"c.{n}" for n in g.constants), *g.patterns))
+            by = [g for g in groups if what in changed[g.name]]
             if others:
                 one = len(others) == 1
-                notes.append(
-                    f"{at}: {what}: {and_(others)} read{'s' * one} everybody's number, as {'it is' if one else 'they are'} about a "
+                said = (
+                    f"{and_(others)} read{'s' * one} everybody's number, as {'it is' if one else 'they are'} about a "
                     "zone or a whole household and not about one person"
                 )
+                notes.append(Note(tuple(g.name for g in by), what, said, by[0].at))
     return problems, notes
 
 
@@ -379,16 +395,18 @@ def _known_before(
     decl: Declarations, project: ProjectDecl, groups: list[Group], steps: Collection[Touched], label: Callable
 ) -> list[str]:
     """The groups whose segment reads what a step of the run makes, and which nobody could then say who is in."""
+    return [
+        f"{group.at}: who is in the group must be known before the run, and the segment reads {column}, which the step "
+        f"{label(step)} makes"
+        for group, segment in zip(groups, _segments(decl, project, groups).values())
+        for column, step in made_in_the_run(decl, steps, segment)
+    ]
+
+
+def made_in_the_run(decl: Declarations, steps: Collection[Touched], segment: Segment) -> list[tuple[str, Touched]]:
+    """What a segment reads that a step makes, TABLE.COLUMN, with that step: nobody knows before the run who is in it."""
     from ..packages.depends import read_by, stored
 
-    makers = {pair: label(t) for t in reversed(list(steps)) for pair in t.writes}
-    out = []
-    for group, segment in zip(groups, _segments(decl, project, groups).values()):
-        for table, text in segment.filters.items():
-            for pair in sorted(stored(decl, read_by(decl, table, parse_formula(text)))):
-                if pair in makers:
-                    out.append(
-                        f"{group.at}: who is in the group must be known before the run, and the segment reads "
-                        f"{'.'.join(pair)}, which the step {makers[pair]} makes"
-                    )
-    return out
+    makers = {pair: t for t in reversed(list(steps)) for pair in t.writes}
+    read = [stored(decl, read_by(decl, table, parse_formula(text))) for table, text in segment.filters.items()]
+    return [(".".join(pair), makers[pair]) for its in read for pair in sorted(its) if pair in makers]

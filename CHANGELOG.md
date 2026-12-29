@@ -15,6 +15,12 @@ can change between releases, and no compatibility shims are kept.
 - **A model of persons can read the logsum of a model of tours for each of its alternatives.** With `logsums:` and an input that differs by alternative it stopped with `KeyError: 'tours'`.
 - **What they could choose opens on the decision with the most rules on who has an option.** A rule that holds for many options counts once. It counted the options, so a model such as `stop_frequency`, with fifteen options
   under three rules, came before the choice of a mode.
+- **Who gains, What did what and the AI chat know the groups of a scenario.** `choicegraph compare NAME --benefits` and **Who gains** start with a line for each group and one for everybody else (`--by groups`).
+  `--parts` and **What did what** take each number of a group as a change of its own. In an AI chat, a change can be for a group, and the new tool `name_group` adds one to `segments.yaml`
+  ([For one group of people](docs/one-group.md#who-gains-and-what-each-change-did)).
+- **The Scenarios tab of the browser app changes a number for one group of people.** **For everybody**, under the name of a skim or a constant, lists the groups of the project. The one that you pick gets a row of its own,
+  which says who has the number of another group and which steps go on with everybody's. Results names the group of a scenario, and **See these people** counts them alone
+  ([For one group of people](docs/one-group.md#in-the-browser-app)).
 - **A scenario can change something for one group of people.** `groups:` in its file names a [segment](docs/segments.md) of the project, and the skims times a number and the constants that these
   people read in place of everybody's: free transit from age 65, or cheaper driving for poorer households. It works for every model that reads them for a person, a tour or a trip, with no change
   to a spec and no copy of the skims, and nobody outside the group gets another number. `choicegraph lint` names the steps that go on with everybody's, and `choicegraph config` lists each
@@ -23,6 +29,7 @@ can change between releases, and no compatibility shims are kept.
   whole of SANDAG has 24,333 zones and 14,000 chunks, so that came to 2.7 GB for each process, and the run stopped there.
 - **Processes that compile the same loop at the same moment no longer mix up what Numba keeps.** The kept machine code of a skim lookup could then stand under the types of another, and every run stopped with
   `can't unbox array from PyObject into native value` until the cache folder was deleted. This was rare. A cache that is mixed up already mends itself: what does not fit is compiled again.
+- **`choicegraph list` shows the sample of the runs behind a question**, such as `choicegraph compare NAME --parts`. It said `all` also where they had 1,000 households.
 
 ## 0.5.0 (2026-12-29)
 

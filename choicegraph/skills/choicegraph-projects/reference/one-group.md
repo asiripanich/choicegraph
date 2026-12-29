@@ -35,6 +35,20 @@ $ choicegraph compare free_over_65
 $ choicegraph compare free_over_65 --segment over_65
 ```
 
+## In the browser app
+
+
+On the [Scenarios tab](https://cg.amarin.dev/stable/ui-scenarios.html), a skim that is read times a number and a constant have a line **For everybody**. Click it and pick a group: it gets a row of its own, and you type its
+number there. The list has the groups of `segments.yaml` that a scenario can use. For the others it says why not.
+
+![The Scenarios tab. Under the row of the fares for everybody, 1.2 in fair_fares, are a row for over_65 with 0 and one for low_income with 0.5, with the line: who is also in over_65 has the number of over_65](https://cg.amarin.dev/stable/_images/ui-scenarios-group.png)
+
+The row also says who has the number of another group, and which steps of the run go on with everybody's.
+
+Once the scenario has run, the [Results tab](ui-results.md) names the group. **See these people** counts them alone:
+
+![The Results tab: under Who and what to count, the line free_over_65 changes something for over_65 alone, with the link See these people](https://cg.amarin.dev/stable/_images/ui-results-group.png)
+
 ## What can change
 
 | Under the group | What it does | Example |
@@ -54,8 +68,26 @@ What people think of cost and time is a matter of the model, not of a scenario: 
   steps where that is so. A group of whole households reaches the models of households too.
 - **`choicegraph config . --scenario NAME`** lists each number of a group with the file that gives it.
 
-A scenario that [starts from another](future-years.md) has its groups too. One with groups can't [become the project](new-base.md), nor be
-taken apart by [What did what](https://cg.amarin.dev/stable/what-did-what.html).
+A scenario that [starts from another](future-years.md) has its groups too. One with groups can't [become the project](new-base.md).
+
+## Who gains, and what each change did
+
+
+The scenario `fair_fares` makes transit 20% dearer for everybody, free from age 65 and half price for households under $30,000 a year. [Who gains](who-gains.md) has a line for each group, and one for
+everybody else:
+
+![Who gains from fair_fares: people aged 65 or over gain $0.53 a day, those in households with low incomes $0.33, and everybody else loses $0.11](https://cg.amarin.dev/stable/_images/ui-gains-group.png)
+
+[What did what](https://cg.amarin.dev/stable/what-did-what.html) takes the number of each group as a change of its own:
+
+![Transit trips in steps: 39,419 in the base, 2,000 fewer as it is dearer for all, 1,641 more as it is free from 65, 2,425 more at half price for low incomes, 41,485 with all three](https://cg.amarin.dev/stable/_images/ui-parts-group.png)
+
+In a terminal, these are `choicegraph compare fair_fares --benefits` and `--parts`.
+
+## Ask for it in a chat
+
+Connect your project to an [AI chat](https://cg.amarin.dev/stable/ai-chat.html), and ask *"what if transit were free from age 65?"* The chat names the group, writes the scenario and runs it. It adds the group to `segments.yaml` when
+the project has none that fits.
 
 ## Who changes, and who does not
 

@@ -31,6 +31,7 @@ minute counts the same for everybody.** Look at the minutes and at the share of 
 
 1. Tick a run beside the base. With several, buttons above the table pick one.
 2. **Group by** takes any column of the households or their people, such as the number of cars or the age. A column with many values is cut into up to five ranges.
+   A scenario [for some people alone](one-group.md) starts with a line for each of its groups and one for everybody else.
 3. [Filters and segments](ui-results.md#filters-and-segments) keep some of the households or people. A filter on tours or trips is refused, as a gain is of a person's whole day.
 
 **On a map** shows where the people live who gain and lose:
@@ -48,6 +49,7 @@ Blue areas gain and orange ones lose, and the darker, the more. [Where it change
 | Give | For |
 |---|---|
 | `--by persons.age` | other groups than income |
+| `--by groups` | those that the scenario changes something for alone. It starts with these where it has some |
 | `--segment low_income` | the people of a [segment](segments.md) |
 | `a,b` in place of one scenario | several, one after another |
 
