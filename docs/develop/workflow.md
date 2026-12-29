@@ -56,6 +56,9 @@ It is one job, on Python 3.14, that also clicks through the browser app in WebKi
 To test a branch on macOS first, start the run by hand (Actions > tests > Run workflow). A release needs a green macOS job on its exact commit.
 For a pull request, the tests on Linux and Windows are split over two and four machines, so each job runs a part of them. `uv run pytest --runslow --part 2/4` runs the same part on yours.
 The browser app has jobs of its own on Linux and Windows (`browser.yml`).
+On a pull request the first job that fails stops the others of its workflow: lint and the tests are one workflow, the browsers another. GitHub shows a stopped job
+as cancelled, which is not a pass: repair the one that failed, or press "Re-run failed jobs", which runs the stopped ones again too. On `main` every job goes on to
+the end. A new push to a pull request stops the round of the one before.
 `nightly.yml` fits the estimation example at night. It skips a night when nothing but documentation changed on `main` since the last
 run that passed, so a failed night is run again until it passes. You can also start it by hand (Actions > nightly > Run workflow).
 A pull request that changes only documentation gets the strict docs build, the lint and the tests that read the docs instead.
