@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/6ddfa27595f175d1fb36d2e1afe448fbf4b555f4">6ddfa27</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0ffaf503018d5833dcc4bd10f893bf3c10e101a5">0ffaf50</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -2265,14 +2265,14 @@ see the run <a class="reference internal" href="bay-area-counts.html"><span clas
 <h2>Try it<a class="headerlink" href="#try-it" title="Link to this heading">¶</a></h2>
 <p>You need a clone of the repository (<code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">sync</span> <span class="pre">--extra</span> <span class="pre">aequilibrae</span></code>). For all households, plan 36 GB of memory and about an hour for the base run. For a trial, use
 <code class="docutils literal notranslate"><span class="pre">--households</span> <span class="pre">50000</span></code>.</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/mtc_region/build.py WORK <span class="na">--households</span> all <span class="na">--calibrated</span> <span class="na">--shadow-pricing</span> <span class="na">--other-traffic</span> <span class="na">--transit</span>
-<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/mtc_region/policies.py WORK
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/mtc/loop-region/build.py WORK <span class="na">--households</span> all <span class="na">--calibrated</span> <span class="na">--shadow-pricing</span> <span class="na">--other-traffic</span> <span class="na">--transit</span>
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/mtc/loop-region/policies.py WORK
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> WORK/project <span class="na">--name</span> base
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> WORK/project <span class="na">--scenario</span> downtown_charge <span class="na">--option</span> save.state=false
-<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/mtc_region/check_policies.py WORK
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/mtc/loop-region/check_policies.py WORK
 </pre></div>
 </div>
-<p><a class="reference external" href="https://github.com/asiripanich/choicegraph/blob/main/examples/mtc_region/POLICIES.md">The cases</a> has all seventeen with their ranges.
+<p><a class="reference external" href="https://github.com/asiripanich/choicegraph/blob/main/examples/mtc/loop-region/POLICIES.md">The cases</a> has all seventeen with their ranges.
 Once the six runs above are there, <code class="docutils literal notranslate"><span class="pre">benchmarks/aequilibrae/policy_charts.py</span> <span class="pre">WORK</span> <span class="pre">CHARTS</span></code> draws the charts of this page.</p>
 </section>
 </section>

@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/6ddfa27595f175d1fb36d2e1afe448fbf4b555f4">6ddfa27</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0ffaf503018d5833dcc4bd10f893bf3c10e101a5">0ffaf50</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -692,7 +692,7 @@ your path. A flag is written in full: <code class="docutils literal notranslate"
 </table>
 </div>
 <p>The output on this page is from the MTC example, most of it run on the whole region with 50,000 households
-(<code class="docutils literal notranslate"><span class="pre">examples/mtc_region</span></code>).</p>
+(<code class="docutils literal notranslate"><span class="pre">examples/mtc/loop-region</span></code>).</p>
 </section>
 <section id="finding-the-project-and-the-run">
 <h2>Finding the project and the run<a class="headerlink" href="#finding-the-project-and-the-run" title="Link to this heading">¶</a></h2>
@@ -747,7 +747,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <p>Checks a project without its data. It exits with 1 when it finds a problem.</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> WORK/project
 <span class=" -Cg -Cg-Quiet">local.yaml sets inputs_dir=WORK/data, skims_dir=WORK</span>
-<span class=" -Cg -Cg-Quiet">extends examples/mtc_small -&gt; activitysim/mtc</span>
+<span class=" -Cg -Cg-Quiet">extends examples/mtc/loop -&gt; activitysim/mtc</span>
 <span class=" -Cg -Cg-Strong">mtc_region:</span><span class="go"> scenario dearer_driving is not checked (--scenario NAME checks one)</span>
 <span class=" -Cg -Cg-Strong">mtc_region:</span><span class="go"> runs aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → aequilibrae.users → activitysim.outputs</span>
 <span class=" -Cg -Cg-Strong">mtc_region:</span><span class="go"> </span><span class=" -Cg -Cg-Good">no problems</span><span class="go"> in 2 packages and 33 models </span><span class=" -Cg -Cg-Quiet">(names and links checked; data is not loaded)</span>
@@ -810,19 +810,19 @@ only one alternative has or that an alternative overrides, coefficients of -999 
 <p>A project that <a class="reference internal" href="concepts/changing-a-project.html#extending-another-project"><span class="std std-ref">extends</span></a> another starts with the chain, the columns that its
 <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> adds to each table, and the steps it adds, moves, takes out or changes.</p>
 <p id="what-a-run-needs"><strong>What a run needs that is not on this machine yet</strong> has a list of its own: input files, skims, and Python packages that a step needs,
-each with the command that brings it. <code class="docutils literal notranslate"><span class="pre">examples/mtc_small</span></code>, just cloned:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> examples/mtc_small
+each with the command that brings it. <code class="docutils literal notranslate"><span class="pre">examples/mtc/loop</span></code>, just cloned:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> examples/mtc/loop
 <span class="go">...</span>
-<span class="go">mtc_small: not on this machine yet, and a run needs it:</span>
+<span class="go">loop: not on this machine yet, and a run needs it:</span>
 <span class="go">  - missing: inputs/land_use, inputs/households, inputs/persons and inputs/skims.omx. To bring the example's data, run:</span>
-<span class="go">      curl -fsSL --create-dirs --output-dir .../examples/mtc_small/inputs --remote-name-all "https://raw.githubusercontent.com/..."</span>
+<span class="go">      curl -fsSL --create-dirs --output-dir .../examples/mtc/loop/inputs --remote-name-all "https://raw.githubusercontent.com/..."</span>
 <span class="go">  - missing: inputs/network/links. To bring the roads, run:</span>
 <span class="go">      .../.venv/bin/python .../benchmarks/aequilibrae/network.py .../inputs/network/cache .../inputs/network/links.parquet</span>
 <span class="go">  - missing: inputs/network/transit_segments and inputs/network/walk_links. To bring the transit lines, run:</span>
 <span class="go">      .../.venv/bin/python .../benchmarks/aequilibrae/transit.py .../inputs/network/cache .../inputs/network</span>
 <span class="go">  - AequilibraE is not installed, and aequilibrae.free_flow, aequilibrae.assign, aequilibrae.transit_assign and aequilibrae.road_users need it. To install it, run:</span>
 <span class="go">      uv sync --inexact --project ... --extra aequilibrae</span>
-<span class="go">mtc_small: </span><span class=" -Cg -Cg-Good">no problems</span><span class="go"> in 2 packages and 33 models (names and links checked; data is not loaded)</span>
+<span class="go">loop: </span><span class=" -Cg -Cg-Good">no problems</span><span class="go"> in 2 packages and 33 models (names and links checked; data is not loaded)</span>
 </pre></div>
 </div>
 <p>The exit code stays 0, so you can check a project before its data arrives. A run makes the same check and stops before its first
@@ -832,8 +832,8 @@ step. The commands of the files are the project's own, under <a class="reference
 <h2>config<a class="headerlink" href="#config" title="Link to this heading">¶</a></h2>
 <p>Prints each setting of project.yaml as it resolves over the projects it <a class="reference internal" href="concepts/changing-a-project.html#extending-another-project"><span class="std std-ref">extends</span></a>, and
 the file it came from. It loads no data.</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">config</span> examples/mtc_small
-<span class="go">mtc_small: examples/mtc_small</span>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">config</span> examples/mtc/loop
+<span class="go">loop: examples/mtc/loop</span>
 <span class="go">extends activitysim/mtc: .../extensions/activitysim/projects/mtc</span>
 <span class="go">  method             eet                                                           project.yaml</span>
 <span class="go">  skims              skims.omx                                                     activitysim/mtc</span>
@@ -1242,7 +1242,7 @@ stale too. When the code does not name the model outright, as with <code class="
 <section id="trace">
 <h2>trace<a class="headerlink" href="#trace" title="Link to this heading">¶</a></h2>
 <p>Says where a column comes from: the steps that write it and the steps that read it, in run order. It loads no data.</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">trace</span> tours.tour_mode examples/mtc_small
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">trace</span> tours.tour_mode examples/mtc/loop
 </pre></div>
 </div>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -1270,8 +1270,8 @@ and open <code class="docutils literal notranslate"><span class="pre">graph.html
 <section id="graph">
 <h2>graph<a class="headerlink" href="#graph" title="Link to this heading">¶</a></h2>
 <p>Draws the model system: its steps, tables and links. It needs no data and no Graphviz.</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">graph</span> examples/mtc_small <span class="na">-o</span> mtc_small.html
-<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">graph</span> examples/mtc_small <span class="na">--packages</span> activitysim <span class="na">-o</span> activitysim.svg
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">graph</span> examples/mtc/loop <span class="na">-o</span> loop.html
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">graph</span> examples/mtc/loop <span class="na">--packages</span> activitysim <span class="na">-o</span> activitysim.svg
 </pre></div>
 </div>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -1300,7 +1300,7 @@ and open <code class="docutils literal notranslate"><span class="pre">graph.html
 <section id="the-interactive-page">
 <h3>The interactive page<a class="headerlink" href="#the-interactive-page" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">-o</span> <span class="pre">page.html</span></code> writes one file that opens in any browser, with no network.
-<a href="graphs/mtc-loop.html">Open the one for <code>examples/mtc_small</code></a>. The <a class="reference internal" href="ui-run.html#the-graph"><span class="std std-ref">Run tab</span></a> of
+<a href="graphs/mtc-loop.html">Open the one for <code>examples/mtc/loop</code></a>. The <a class="reference internal" href="ui-run.html#the-graph"><span class="std std-ref">Run tab</span></a> of
 <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> has the same drawing, always up to date, and <strong>Save as a page</strong> there writes this file.</p>
 <p><img alt="the graph of the MTC example with the households table picked: the steps that write it in blue, the steps that only read it in orange" src="_images/ui-graph-table.png" /></p>
 <p>Each card is a <a class="reference internal" href="models/steps.html#stages"><span class="std std-ref">stage</span></a>; read down the columns for the order they run in. The colour before a step is the table
@@ -1882,8 +1882,8 @@ term with no coefficient.</p></li>
 <section id="tables">
 <h2>tables<a class="headerlink" href="#tables" title="Link to this heading">¶</a></h2>
 <p>Describes every table of the project, as a page or as Markdown, from what <a class="reference internal" href="concepts/entities.html#what-a-column-holds"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> says each column holds</span></a>.</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">tables</span> examples/mtc_small <span class="na">-o</span> tables.html
-<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">tables</span> examples/mtc_small <span class="na">-o</span> tables.md
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">tables</span> examples/mtc/loop <span class="na">-o</span> tables.html
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">tables</span> examples/mtc/loop <span class="na">-o</span> tables.md
 </pre></div>
 </div>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -1910,9 +1910,9 @@ A last column marks what an input must fill, with the step that reads it first.<
 <h2>schema<a class="headerlink" href="#schema" title="Link to this heading">¶</a></h2>
 <p>Writes a JSON Schema for each kind of YAML file, so that an editor flags unknown keys as you type, completes key names and shows what
 each key means.</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">schema</span> examples/mtc_small <span class="na">--vscode</span>
-<span class="go">wrote 14 schemas to examples/mtc_small/.choicegraph/schemas</span>
-<span class="go">set yaml.schemas in examples/mtc_small/.vscode/settings.json</span>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">schema</span> examples/mtc/loop <span class="na">--vscode</span>
+<span class="go">wrote 14 schemas to examples/mtc/loop/.choicegraph/schemas</span>
+<span class="go">set yaml.schemas in examples/mtc/loop/.vscode/settings.json</span>
 </pre></div>
 </div>
 <div class="table-wrapper colwidths-auto docutils container">

@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/6ddfa27595f175d1fb36d2e1afe448fbf4b555f4">6ddfa27</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0ffaf503018d5833dcc4bd10f893bf3c10e101a5">0ffaf50</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -487,11 +487,11 @@ matrices.</p>
 </section>
 <section id="try-it-car-ownership-by-segment">
 <h2>Try it: car ownership by segment<a class="headerlink" href="#try-it-car-ownership-by-segment" title="Link to this heading">¶</a></h2>
-<p>The example <code class="docutils literal notranslate"><span class="pre">examples/mtc_segments</span></code> in the repository groups the 5,000 households of ActivitySim's prototype_mtc into
+<p>The example <code class="docutils literal notranslate"><span class="pre">examples/mtc/shares</span></code> in the repository groups the 5,000 households of ActivitySim's prototype_mtc into
 1,477 segments of households that are alike, and gives each the probability of every number of cars. In a copy of the
 repository, this brings the example's data (4 MB, once) and runs it:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">curl</span> <span class="na">-fsSL</span> <span class="na">--create-dirs</span> <span class="na">--output-dir</span> examples/mtc_segments/inputs <span class="na">--remote-name-all</span> <span class="s">"https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"</span>
-<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> examples/mtc_segments <span class="na">--mode</span> fractional <span class="na">--name</span> base
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">curl</span> <span class="na">-fsSL</span> <span class="na">--create-dirs</span> <span class="na">--output-dir</span> examples/mtc/shares/inputs <span class="na">--remote-name-all</span> <span class="s">"https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> examples/mtc/shares <span class="na">--mode</span> fractional <span class="na">--name</span> base
 </pre></div>
 </div>
 <div class="cg-figure">

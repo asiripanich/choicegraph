@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/6ddfa27595f175d1fb36d2e1afe448fbf4b555f4">6ddfa27</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0ffaf503018d5833dcc4bd10f893bf3c10e101a5">0ffaf50</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -443,7 +443,7 @@ the congested times go back to the models, until under 1% of the car trips move.
 <figcaption><strong>Video, 1:49.</strong> The models and the roads take turns until they agree. Recorded on a cloud machine with 4 cores, December 2026, so it takes longer there than in the figures on this page; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
-<p><code class="docutils literal notranslate"><span class="pre">examples/mtc_region</span></code> is ActivitySim's prototype_mtc_full example (1,454 zones) on choicegraph's models. The run simulates 50,000
+<p><code class="docutils literal notranslate"><span class="pre">examples/mtc/loop-region</span></code> is ActivitySim's prototype_mtc_full example (1,454 zones) on choicegraph's models. The run simulates 50,000
 households (131,787 people), a random 1.7% of the region's 2.88 million.</p>
 <p>It runs from a clone of the repository, because the example folders are not in the pip package. To run the MTC models alone, from
 <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">choicegraph</span></code>, use the <a class="reference internal" href="quickstart.html"><span class="std std-doc">quickstart</span></a>.</p>
@@ -567,7 +567,7 @@ running again.</p>
 <p>You need Python 3.11 or newer, a clone of the repository and AequilibraE (on a Mac, first <code class="docutils literal notranslate"><span class="pre">brew</span> <span class="pre">install</span> <span class="pre">libomp</span></code>, see
 <a class="reference internal" href="install.html#road-assignment"><span class="std std-ref">install</span></a>). One script then downloads the data, once only, draws the households and writes the project:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">sync</span> <span class="na">--extra</span> aequilibrae
-<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/mtc_region/build.py WORK <span class="na">--households</span> <span class="m">50000</span>
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/mtc/loop-region/build.py WORK <span class="na">--households</span> <span class="m">50000</span>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">--households</span></code> is the sample's size (<code class="docutils literal notranslate"><span class="pre">all</span></code> for the 2.88 million) and <code class="docutils literal notranslate"><span class="pre">--passes</span></code> the loop's most passes (10 by
@@ -583,7 +583,7 @@ roads are lighter than the real ones (<code class="docutils literal notranslate"
 </section>
 <section id="the-setting-files">
 <span id="1-the-setting-files"></span><h2>1. The setting files<a class="headerlink" href="#the-setting-files" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">build.py</span></code> writes <code class="docutils literal notranslate"><span class="pre">WORK/project</span></code>, which <a class="reference internal" href="concepts/changing-a-project.html#extending-another-project"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">extends:</span></code></span></a> <code class="docutils literal notranslate"><span class="pre">examples/mtc_small</span></code> and holds
+<p><code class="docutils literal notranslate"><span class="pre">build.py</span></code> writes <code class="docutils literal notranslate"><span class="pre">WORK/project</span></code>, which <a class="reference internal" href="concepts/changing-a-project.html#extending-another-project"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">extends:</span></code></span></a> <code class="docutils literal notranslate"><span class="pre">examples/mtc/loop</span></code> and holds
 only what the region changes. That one extends the <a class="reference internal" href="extensions/activitysim/index.html"><span class="std std-doc">MTC starter project</span></a> (33 models, with
 their specs and coefficients) and adds the loop and the road assignment.</p>
 <p><strong><code class="docutils literal notranslate"><span class="pre">WORK/project/local.yaml</span></code></strong> says where this machine has the data and the skim store:</p>
@@ -600,7 +600,7 @@ or more people with a worker, unless <code class="docutils literal notranslate">
 <div class="literal-block-wrapper docutils container" id="id2">
 <div class="code-block-caption"><span class="caption-text">WORK/project/project.yaml</span><a class="headerlink" href="#id2" title="Link to this code">¶</a></div>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mtc_region</span>
-<span class="nt">extends</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">examples/mtc_small</span>
+<span class="nt">extends</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">examples/mtc/loop</span>
 <span class="nt">inputs</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">links</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">WORK/links.parquet</span>
@@ -650,10 +650,10 @@ or more people with a worker, unless <code class="docutils literal notranslate">
 </pre></div>
 </div>
 </div>
-<p><strong><code class="docutils literal notranslate"><span class="pre">examples/mtc_small/project.yaml</span></code></strong> is what it extends. It adds the road network's files to the starter's <code class="docutils literal notranslate"><span class="pre">inputs:</span></code>, and gives the
+<p><strong><code class="docutils literal notranslate"><span class="pre">examples/mtc/loop/project.yaml</span></code></strong> is what it extends. It adds the road network's files to the starter's <code class="docutils literal notranslate"><span class="pre">inputs:</span></code>, and gives the
 order of the run:</p>
 <div class="literal-block-wrapper docutils container" id="id3">
-<div class="code-block-caption"><span class="caption-text">examples/mtc_small/project.yaml</span><a class="headerlink" href="#id3" title="Link to this code">¶</a></div>
+<div class="code-block-caption"><span class="caption-text">examples/mtc/loop/project.yaml</span><a class="headerlink" href="#id3" title="Link to this code">¶</a></div>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># The MTC starter project with a road assignment loop (see README.md).</span>
 <span class="nt">extends</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">activitysim/mtc</span>
 <span class="nt">method</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">eet</span><span class="w">                      </span><span class="c1"># explicit error terms, so the loop settles in fewer passes than with the starter's draws</span>
@@ -679,10 +679,10 @@ order of the run:</p>
 <span class="nt">fetch</span><span class="p">:</span><span class="w">                           </span><span class="c1"># shown when a file is not there, beside the starter's for its data</span>
 <span class="w">  </span><span class="nt">the roads</span><span class="p">:</span><span class="w">                     </span><span class="c1"># 11 MB</span>
 <span class="w">    </span><span class="nt">files</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">network/links</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">network/nodes</span><span class="p p-Indicator">]</span>
-<span class="w">    </span><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="s">"{python}</span><span class="nv"> </span><span class="s">{here}/../../benchmarks/aequilibrae/network.py</span><span class="nv"> </span><span class="s">{inputs}/network/cache</span><span class="nv"> </span><span class="s">{inputs}/network/links.parquet"</span>
+<span class="w">    </span><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="s">"{python}</span><span class="nv"> </span><span class="s">{here}/../../../benchmarks/aequilibrae/network.py</span><span class="nv"> </span><span class="s">{inputs}/network/cache</span><span class="nv"> </span><span class="s">{inputs}/network/links.parquet"</span>
 <span class="w">  </span><span class="nt">the transit lines</span><span class="p">:</span><span class="w">             </span><span class="c1"># 3 MB</span>
 <span class="w">    </span><span class="nt">files</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">network/transit_segments</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">network/walk_links</span><span class="p p-Indicator">]</span>
-<span class="w">    </span><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="s">"{python}</span><span class="nv"> </span><span class="s">{here}/../../benchmarks/aequilibrae/transit.py</span><span class="nv"> </span><span class="s">{inputs}/network/cache</span><span class="nv"> </span><span class="s">{inputs}/network"</span>
+<span class="w">    </span><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="s">"{python}</span><span class="nv"> </span><span class="s">{here}/../../../benchmarks/aequilibrae/transit.py</span><span class="nv"> </span><span class="s">{inputs}/network/cache</span><span class="nv"> </span><span class="s">{inputs}/network"</span>
 <span class="nt">save</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">reasons</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">households</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">72220</span><span class="p p-Indicator">]}</span><span class="w">   </span><span class="c1"># for the docs' `choicegraph explain` example</span>
 </pre></div>
@@ -693,7 +693,7 @@ for each direction of a road: its free-flow time, its capacity, the delay curve'
 whether it may use the link. The <code class="docutils literal notranslate"><span class="pre">links</span></code> entry under <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> fills the table, and the one Python function it names cuts the
 network to the zones the run has (all 1,454 here, so it keeps all 33,815 links):</p>
 <div class="literal-block-wrapper docutils container" id="id4">
-<div class="code-block-caption"><span class="caption-text">examples/mtc_small/adapters.py</span><a class="headerlink" href="#id4" title="Link to this code">¶</a></div>
+<div class="code-block-caption"><span class="caption-text">examples/mtc/loop/adapters.py</span><a class="headerlink" href="#id4" title="Link to this code">¶</a></div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">region_links</span><span class="p">(</span><span class="n">world</span><span class="p">,</span> <span class="n">table</span><span class="p">):</span>
     <span class="c1"># the network numbers its zone centroids 1 to 1,475; a run on fewer zones keeps only those zones' centroids</span>
     <span class="k">return</span> <span class="n">clip_links</span><span class="p">(</span><span class="n">table</span><span class="p">,</span> <span class="n">zones</span><span class="o">=</span><span class="n">world</span><span class="o">.</span><span class="n">current_skims</span><span class="p">()</span><span class="o">.</span><span class="n">zone_ids</span><span class="o">.</span><span class="n">tolist</span><span class="p">(),</span> <span class="n">centroids</span><span class="o">=</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1475</span><span class="p">))</span>
@@ -713,7 +713,7 @@ one network. Its file has the settings of the roads.</p></li>
 income and purpose.</p></li>
 </ul>
 <div class="literal-block-wrapper docutils container" id="id5">
-<div class="code-block-caption"><span class="caption-text">examples/mtc_small/packages/aequilibrae/package.yaml</span><a class="headerlink" href="#id5" title="Link to this code">¶</a></div>
+<div class="code-block-caption"><span class="caption-text">examples/mtc/loop/packages/aequilibrae/package.yaml</span><a class="headerlink" href="#id5" title="Link to this code">¶</a></div>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># AequilibraE assigns the car trips to MTC's 2015 road network, and riders to its transit lines. The demand package</span>
 <span class="c1"># knows nothing of it; the project's run order puts these stages around it.</span>
 <span class="nt">steps</span><span class="p">:</span>
@@ -725,7 +725,7 @@ income and purpose.</p></li>
 </div>
 </div>
 <div class="literal-block-wrapper docutils container" id="id6">
-<div class="code-block-caption"><span class="caption-text">examples/mtc_small/packages/aequilibrae/models/free_flow.yaml</span><a class="headerlink" href="#id6" title="Link to this code">¶</a></div>
+<div class="code-block-caption"><span class="caption-text">examples/mtc/loop/packages/aequilibrae/models/free_flow.yaml</span><a class="headerlink" href="#id6" title="Link to this code">¶</a></div>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># The roads, their classes and how they are assigned, for this step and for assign, which starts from it.</span>
 <span class="nt">with</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">periods</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">EA</span><span class="p">:</span><span class="w"> </span><span class="nv">3</span><span class="p p-Indicator">,</span><span class="nt"> AM</span><span class="p">:</span><span class="w"> </span><span class="nv">4</span><span class="p p-Indicator">,</span><span class="nt"> MD</span><span class="p">:</span><span class="w"> </span><span class="nv">5</span><span class="p p-Indicator">,</span><span class="nt"> PM</span><span class="p">:</span><span class="w"> </span><span class="nv">4</span><span class="p p-Indicator">,</span><span class="nt"> EV</span><span class="p">:</span><span class="w"> </span><span class="nv">8</span><span class="p p-Indicator">}</span><span class="w">   </span><span class="c1"># hours each lasts</span>
@@ -760,7 +760,7 @@ income and purpose.</p></li>
 </div>
 </div>
 <div class="literal-block-wrapper docutils container" id="id7">
-<div class="code-block-caption"><span class="caption-text">examples/mtc_small/packages/aequilibrae/models/assign.yaml</span><a class="headerlink" href="#id7" title="Link to this code">¶</a></div>
+<div class="code-block-caption"><span class="caption-text">examples/mtc/loop/packages/aequilibrae/models/assign.yaml</span><a class="headerlink" href="#id7" title="Link to this code">¶</a></div>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">like</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">free_flow</span><span class="w">        </span><span class="c1"># the same roads, classes and method</span>
 <span class="nt">with</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">matrices</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">road_trips</span>
@@ -776,7 +776,7 @@ writes. The loop sums no other trips, so it stops when the <em>car</em> trips se
 <p><code class="docutils literal notranslate"><span class="pre">lint</span></code> checks names, links, models and measures without loading any data:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> WORK/project
 <span class=" -Cg -Cg-Quiet">local.yaml sets inputs_dir=WORK/data, skims_dir=WORK</span>
-<span class=" -Cg -Cg-Quiet">extends examples/mtc_small -&gt; activitysim/mtc</span>
+<span class=" -Cg -Cg-Quiet">extends examples/mtc/loop -&gt; activitysim/mtc</span>
 <span class=" -Cg -Cg-Strong">mtc_region:</span><span class="go"> scenario dearer_driving is not checked (--scenario NAME checks one)</span>
 <span class=" -Cg -Cg-Strong">mtc_region:</span><span class="go"> runs aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → aequilibrae.users → activitysim.outputs</span>
 <span class=" -Cg -Cg-Strong">mtc_region:</span><span class="go"> </span><span class=" -Cg -Cg-Good">no problems</span><span class="go"> in 2 packages and 33 models </span><span class=" -Cg -Cg-Quiet">(names and links checked; data is not loaded)</span>
@@ -790,7 +790,7 @@ computes that one term of the utilities, and the kernel everything around it.</p
 </section>
 <section id="draw-it">
 <span id="3-draw-it"></span><h2>3. Draw it<a class="headerlink" href="#draw-it" title="Link to this heading">¶</a></h2>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">graph</span> examples/mtc_small <span class="na">-o</span> mtc_small.html
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">graph</span> examples/mtc/loop <span class="na">-o</span> loop.html
 </pre></div>
 </div>
 <p>Open the page in a browser, and click a step to see what feeds it and what it feeds.
@@ -1408,11 +1408,11 @@ Compared with <span class="cg-t-other">DRIVEALONEFREE</span>:
 <li><p><strong>Memory grows with the households</strong> in a run of one piece. A large run goes
 <a class="reference internal" href="workers-memory-chunks.html#what-a-run-picks"><span class="std std-ref">in blocks</span></a> by itself. All 2.9 million households took
 76 minutes and 6.5 GB on 4 cores with <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">4</span> <span class="pre">--blocks</span> <span class="pre">12</span></code>
-(<a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region">figures</a>).</p></li>
+(<a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/loop-region#the-whole-region">figures</a>).</p></li>
 <li><p><strong>School and workplace location run without shadow pricing</strong> unless <code class="docutils literal notranslate"><span class="pre">build.py</span></code> is given <code class="docutils literal notranslate"><span class="pre">--shadow-pricing</span></code>. With it the
 loop still settles in four passes, and zones get the workers and pupils they have room for. ActivitySim's methods can be
 named instead, but on a sample the loop does not settle with them
-(<a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#with-shadow-pricing">figures</a>).</p></li>
+(<a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/loop-region#with-shadow-pricing">figures</a>).</p></li>
 <li><p><strong>Trucks, commercial vehicles and trips from outside the region are left out</strong>, unless <code class="docutils literal notranslate"><span class="pre">build.py</span></code> is given <code class="docutils literal notranslate"><span class="pre">--other-traffic</span></code>
 (<a class="reference internal" href="bay-area-counts.html"><span class="std std-doc">the run beside the traffic counts</span></a> has them). The roads use MTC's 2015
 network with one <code class="docutils literal notranslate"><span class="pre">bpr</span></code> delay curve (MTC uses Akcelik's off the freeways).</p></li>
@@ -1420,11 +1420,11 @@ network with one <code class="docutils literal notranslate"><span class="pre">bp
 </section>
 <section id="the-small-version">
 <h2>The small version<a class="headerlink" href="#the-small-version" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">examples/mtc_small</span></code> is the same project on ActivitySim's prototype_mtc example: 25 zones of downtown San Francisco and
+<p><code class="docutils literal notranslate"><span class="pre">examples/mtc/loop</span></code> is the same project on ActivitySim's prototype_mtc example: 25 zones of downtown San Francisco and
 5,000 households. It downloads 22 MB, takes a little over a minute on 4 cores once its kernels are compiled, peaks near 1 GB, and
 settles in three passes. Unlike the region's run it also assigns transit riders. Its traffic is scaled up by 120 more to load the
-roads, so it shows that the parts fit together and says nothing about San Francisco. <a class="reference internal" href="examples.html#mtc-small"><span class="std std-ref">Examples</span></a> has the commands and the
-expected output. <code class="docutils literal notranslate"><span class="pre">examples/mtc_region</span></code> extends it, so a change to it is a change to this one.</p>
+roads, so it shows that the parts fit together and says nothing about San Francisco. <a class="reference internal" href="examples.html#mtc-loop"><span class="std std-ref">Examples</span></a> has the commands and the
+expected output. <code class="docutils literal notranslate"><span class="pre">examples/mtc/loop-region</span></code> extends it, so a change to it is a change to this one.</p>
 </section>
 <section id="other-ways-to-run">
 <h2>Other ways to run<a class="headerlink" href="#other-ways-to-run" title="Link to this heading">¶</a></h2>

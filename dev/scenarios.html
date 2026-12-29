@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/6ddfa27595f175d1fb36d2e1afe448fbf4b555f4">6ddfa27</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0ffaf503018d5833dcc4bd10f893bf3c10e101a5">0ffaf50</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -519,7 +519,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <p><a class="reference internal" href="ui-scenarios.html"><span class="std std-doc">The browser app</span></a> shows every scenario side by side, and writes these files as you type.</p>
 <section id="write-one">
 <h2>Write one<a class="headerlink" href="#write-one" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">examples/mtc_small/scenarios/dearer_driving.yaml</span></code> makes driving dearer:</p>
+<p><code class="docutils literal notranslate"><span class="pre">examples/mtc/loop/scenarios/dearer_driving.yaml</span></code> makes driving dearer:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># scenarios/dearer_driving.yaml</span>
 <span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">driving costs 25 cents a mile instead of 18.29</span>
 <span class="nt">constants</span><span class="p">:</span>
@@ -911,7 +911,7 @@ shadow prices: start from those of runs/base; --cold starts afresh
 </pre></div>
 </div>
 <p><strong>A <a class="reference internal" href="models/loops.html"><span class="std std-doc">loop</span></a></strong> between demand and supply starts from the base's final road times, which saves passes when the scenario leaves
-the roads much as they were. On <code class="docutils literal notranslate"><span class="pre">examples/mtc_small</span></code> (5,000 households) the base takes 3 passes and a scenario that changes nothing 2.
+the roads much as they were. On <code class="docutils literal notranslate"><span class="pre">examples/mtc/loop</span></code> (5,000 households) the base takes 3 passes and a scenario that changes nothing 2.
 <code class="docutils literal notranslate"><span class="pre">dearer_driving</span></code> takes 4 with or without this start, as a handful of its about 350 car trips can add a pass.
 The two <code class="docutils literal notranslate"><span class="pre">dearer_driving</span></code> runs ended 1.3% apart in vehicle hours.</p>
 <ul class="simple">

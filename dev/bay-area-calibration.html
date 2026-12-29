@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/6ddfa27595f175d1fb36d2e1afe448fbf4b555f4">6ddfa27</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0ffaf503018d5833dcc4bd10f893bf3c10e101a5">0ffaf50</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -1155,16 +1155,16 @@ as the survey has it, unless the two walk or cycle.</p></li>
 <h2>Do it yourself<a class="headerlink" href="#do-it-yourself" title="Link to this heading">¶</a></h2>
 <p>You need a clone of the repository (<code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">sync</span> <span class="pre">--extra</span> <span class="pre">aequilibrae</span></code>), about 10 GB of disk and 16 GB of memory. <code class="docutils literal notranslate"><span class="pre">--calibrated</span></code> gives you the
 calibrated models at once:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/mtc_region/build.py WORK <span class="na">--calibrated</span> <span class="na">--shadow-pricing</span> <span class="na">--other-traffic</span> <span class="na">--transit</span>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/mtc/loop-region/build.py WORK <span class="na">--calibrated</span> <span class="na">--shadow-pricing</span> <span class="na">--other-traffic</span> <span class="na">--transit</span>
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> WORK/project <span class="na">--name</span> calibrated
 </pre></div>
 </div>
 <details>
 <summary>Calibrate them again</summary>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="na">--with</span> <span class="k">openpyxl</span> python examples/mtc_region/targets.py WORK/project calibrated <span class="na">--cache</span> WORK/cache
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="na">--with</span> <span class="k">openpyxl</span> python examples/mtc/loop-region/targets.py WORK/project calibrated <span class="na">--cache</span> WORK/cache
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">calibrate</span> places WORK/project             <span class="c"># about 5 minutes</span>
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">calibrate</span> places WORK/project <span class="na">--accept</span>
-<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="na">--with</span> <span class="k">openpyxl</span> python examples/mtc_region/targets.py WORK/project places <span class="na">--cache</span> WORK/cache
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="na">--with</span> <span class="k">openpyxl</span> python examples/mtc/loop-region/targets.py WORK/project places <span class="na">--cache</span> WORK/cache
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">calibrate</span> tours WORK/project              <span class="c"># about 15 minutes</span>
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">calibrate</span> tours WORK/project <span class="na">--accept</span>
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">calibrate</span> trips WORK/project              <span class="c"># about 5 minutes</span>
@@ -1185,7 +1185,7 @@ targets: tour_modes: 93 of 93 target rows inside
 targets: trip_modes: 42 of 42 target rows inside
 </pre></div>
 </div>
-<p><a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#calibrated-to-the-regions-surveys"><code class="docutils literal notranslate"><span class="pre">calibrated/</span></code></a> holds the three
+<p><a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/loop-region#calibrated-to-the-regions-surveys"><code class="docutils literal notranslate"><span class="pre">calibrated/</span></code></a> holds the three
 calibrations and the constants they found.</p>
 </details>
 </section>

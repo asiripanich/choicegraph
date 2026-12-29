@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/6ddfa27595f175d1fb36d2e1afe448fbf4b555f4">6ddfa27</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0ffaf503018d5833dcc4bd10f893bf3c10e101a5">0ffaf50</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -481,7 +481,7 @@ after <code class="docutils literal notranslate"><span class="pre">max_iteration
   <text class="cg-sub" x="432" y="174" text-anchor="middle">The loop stops when demand moved less than until:, or after max_iterations</text>
 </svg>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">examples/mtc_small</span></code>, the MTC example, is built around one (here run on the whole region with 50,000
+<p><code class="docutils literal notranslate"><span class="pre">examples/mtc/loop</span></code>, the MTC example, is built around one (here run on the whole region with 50,000
 households, as <a class="reference internal" href="../mtc-loop.html"><span class="std std-doc">Run an example</span></a> does). It stops when under 1% of its car trips moved,
 after four passes:</p>
 <div class="cg-tall highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> WORK/project <span class="na">--out</span> WORK/run
@@ -601,7 +601,7 @@ checks that a loop's <code class="docutils literal notranslate"><span class="pre
 warns of a loop whose steps write nothing that an earlier step of it reads (nothing would
 change from one pass to the next).</p>
 <p>Long-term choices such as car ownership or work location sit before the loop unless the project puts their
-stages inside, so that they react to the skims too. <code class="docutils literal notranslate"><span class="pre">examples/mtc_small</span></code> puts accessibility, school and work
+stages inside, so that they react to the skims too. <code class="docutils literal notranslate"><span class="pre">examples/mtc/loop</span></code> puts accessibility, school and work
 location, car ownership and vehicles inside, as MTC's Travel Model One does in each feedback pass. Put them
 before the loop when a project should keep them fixed, or to save the time of choosing them again (about 9% of
 a pass in that example).</p>

@@ -75,7 +75,7 @@ These flags mean the same in every command that takes them:
 | `--cores N` | the most cores to use, threads and processes together. Default: `cores:` in [local.yaml](#local-yaml), else every core. [How it works](workers-memory-chunks.md#cores-cores) |
 
 The output on this page is from the MTC example, most of it run on the whole region with 50,000 households
-(`examples/mtc_region`).
+(`examples/mtc/loop-region`).
 
 ## Finding the project and the run
 
@@ -160,21 +160,21 @@ A project that [extends](concepts/changing-a-project.md#extending-another-projec
 
 (what-a-run-needs)=
 **What a run needs that is not on this machine yet** has a list of its own: input files, skims, and Python packages that a step needs,
-each with the command that brings it. `examples/mtc_small`, just cloned:
+each with the command that brings it. `examples/mtc/loop`, just cloned:
 
 ```console
-$ choicegraph lint examples/mtc_small
+$ choicegraph lint examples/mtc/loop
 ...
-mtc_small: not on this machine yet, and a run needs it:
+loop: not on this machine yet, and a run needs it:
   - missing: inputs/land_use, inputs/households, inputs/persons and inputs/skims.omx. To bring the example's data, run:
-      curl -fsSL --create-dirs --output-dir .../examples/mtc_small/inputs --remote-name-all "https://raw.githubusercontent.com/..."
+      curl -fsSL --create-dirs --output-dir .../examples/mtc/loop/inputs --remote-name-all "https://raw.githubusercontent.com/..."
   - missing: inputs/network/links. To bring the roads, run:
       .../.venv/bin/python .../benchmarks/aequilibrae/network.py .../inputs/network/cache .../inputs/network/links.parquet
   - missing: inputs/network/transit_segments and inputs/network/walk_links. To bring the transit lines, run:
       .../.venv/bin/python .../benchmarks/aequilibrae/transit.py .../inputs/network/cache .../inputs/network
   - AequilibraE is not installed, and aequilibrae.free_flow, aequilibrae.assign, aequilibrae.transit_assign and aequilibrae.road_users need it. To install it, run:
       uv sync --inexact --project ... --extra aequilibrae
-mtc_small: no problems in 2 packages and 33 models (names and links checked; data is not loaded)
+loop: no problems in 2 packages and 33 models (names and links checked; data is not loaded)
 ```
 
 The exit code stays 0, so you can check a project before its data arrives. A run makes the same check and stops before its first
@@ -186,8 +186,8 @@ Prints each setting of project.yaml as it resolves over the projects it [extends
 the file it came from. It loads no data.
 
 ```console
-$ choicegraph config examples/mtc_small
-mtc_small: examples/mtc_small
+$ choicegraph config examples/mtc/loop
+loop: examples/mtc/loop
 extends activitysim/mtc: .../extensions/activitysim/projects/mtc
   method             eet                                                           project.yaml
   skims              skims.omx                                                     activitysim/mtc
@@ -452,7 +452,7 @@ and the steps it did not get to are stale (`did not run`). Without a checkpoint 
 Says where a column comes from: the steps that write it and the steps that read it, in run order. It loads no data.
 
 ```console
-$ choicegraph trace tours.tour_mode examples/mtc_small
+$ choicegraph trace tours.tour_mode examples/mtc/loop
 ```
 
 | option | meaning |
@@ -470,8 +470,8 @@ and open `graph.html#trace=tours.tour_mode`.
 Draws the model system: its steps, tables and links. It needs no data and no Graphviz.
 
 ```console
-$ choicegraph graph examples/mtc_small -o mtc_small.html
-$ choicegraph graph examples/mtc_small --packages activitysim -o activitysim.svg
+$ choicegraph graph examples/mtc/loop -o loop.html
+$ choicegraph graph examples/mtc/loop --packages activitysim -o activitysim.svg
 ```
 
 | option | meaning |
@@ -484,7 +484,7 @@ $ choicegraph graph examples/mtc_small --packages activitysim -o activitysim.svg
 ### The interactive page
 
 `-o page.html` writes one file that opens in any browser, with no network.
-<a href="graphs/mtc-loop.html">Open the one for <code>examples/mtc_small</code></a>. The [Run tab](ui-run.md#the-graph) of
+<a href="graphs/mtc-loop.html">Open the one for <code>examples/mtc/loop</code></a>. The [Run tab](ui-run.md#the-graph) of
 `choicegraph ui` has the same drawing, always up to date, and **Save as a page** there writes this file.
 
 ![the graph of the MTC example with the households table picked: the steps that write it in blue, the steps that only read it in orange](ui-graph-table.png)
@@ -818,8 +818,8 @@ mode attributes (a blank reads as 0):
 Describes every table of the project, as a page or as Markdown, from what [`entities.yaml` says each column holds](concepts/entities.md#what-a-column-holds).
 
 ```console
-$ choicegraph tables examples/mtc_small -o tables.html
-$ choicegraph tables examples/mtc_small -o tables.md
+$ choicegraph tables examples/mtc/loop -o tables.html
+$ choicegraph tables examples/mtc/loop -o tables.md
 ```
 
 | option | meaning |
@@ -836,9 +836,9 @@ Writes a JSON Schema for each kind of YAML file, so that an editor flags unknown
 each key means.
 
 ```console
-$ choicegraph schema examples/mtc_small --vscode
-wrote 14 schemas to examples/mtc_small/.choicegraph/schemas
-set yaml.schemas in examples/mtc_small/.vscode/settings.json
+$ choicegraph schema examples/mtc/loop --vscode
+wrote 14 schemas to examples/mtc/loop/.choicegraph/schemas
+set yaml.schemas in examples/mtc/loop/.vscode/settings.json
 ```
 
 | option | meaning |

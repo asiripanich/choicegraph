@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/6ddfa27595f175d1fb36d2e1afe448fbf4b555f4">6ddfa27</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0ffaf503018d5833dcc4bd10f893bf3c10e101a5">0ffaf50</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -495,7 +495,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <tbody>
 <tr class="row-even"><td><p><strong>1. Build</strong></p></td>
 <td><p>ActivitySim's models of the region, with MTC's roads and transit lines. Trucks, traffic from outside the region and ride hail join the roads.</p></td>
-<td><p><a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region">The example</a></p></td>
+<td><p><a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/loop-region">The example</a></p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>2. Run</strong></p></td>
 <td><p>The models choose, <a class="reference internal" href="extensions/aequilibrae.html"><span class="std std-doc">AequilibraE</span></a> puts the trips on the roads, and the new times go back to the models, until the trips settle.</p></td>
@@ -566,7 +566,7 @@ the 59 were counted in a run of 50,000.</p>
 <h2>Try it<a class="headerlink" href="#try-it" title="Link to this heading">¶</a></h2>
 <p>You need a clone of the repository (<code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">sync</span> <span class="pre">--extra</span> <span class="pre">aequilibrae</span></code>), about 10 GB of disk and 16 GB of memory. This runs the calibrated models
 for 50,000 of the households:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/mtc_region/build.py WORK <span class="na">--calibrated</span> <span class="na">--shadow-pricing</span> <span class="na">--other-traffic</span> <span class="na">--transit</span>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/mtc/loop-region/build.py WORK <span class="na">--calibrated</span> <span class="na">--shadow-pricing</span> <span class="na">--other-traffic</span> <span class="na">--transit</span>
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> WORK/project <span class="na">--name</span> calibrated
 </pre></div>
 </div>

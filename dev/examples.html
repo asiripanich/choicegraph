@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/6ddfa27595f175d1fb36d2e1afe448fbf4b555f4">6ddfa27</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0ffaf503018d5833dcc4bd10f893bf3c10e101a5">0ffaf50</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -444,11 +444,11 @@ repository (<code class="docutils literal notranslate"><span class="pre">git</sp
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><a class="reference internal" href="#mtc-region"><code class="docutils literal notranslate"><span class="pre">mtc_region</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mtc-loop-region"><code class="docutils literal notranslate"><span class="pre">mtc/loop-region</span></code></a></p></td>
 <td><p>the MTC models with a road assignment loop on the whole Bay Area, 50,000 households</p></td>
 <td><p><a class="reference internal" href="mtc-loop.html"><span class="std std-doc">Run the MTC loop example</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mtc-small"><code class="docutils literal notranslate"><span class="pre">mtc_small</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mtc-loop"><code class="docutils literal notranslate"><span class="pre">mtc/loop</span></code></a></p></td>
 <td><p>the same loop, small: 25 zones of San Francisco, 5,000 households</p></td>
 <td><p><a class="reference internal" href="mtc-loop.html#the-small-version"><span class="std std-ref">The small version</span></a></p></td>
 </tr>
@@ -456,11 +456,11 @@ repository (<code class="docutils literal notranslate"><span class="pre">git</sp
 <td><p>ActivitySim's own examples, from San Francisco to Washington, each from its source to a run</p></td>
 <td><p><a class="reference internal" href="activitysim-models.html"><span class="std std-doc">ActivitySim's models</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mtc-segments"><code class="docutils literal notranslate"><span class="pre">mtc_segments</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#mtc-shares"><code class="docutils literal notranslate"><span class="pre">mtc/shares</span></code></a></p></td>
 <td><p>car ownership on weighted segments of households, in a fractional run</p></td>
 <td><p><a class="reference internal" href="concepts/micro-fractional.html"><span class="std std-doc">Micro and fractional runs</span></a></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#mtc-estimation"><code class="docutils literal notranslate"><span class="pre">mtc_estimation</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mtc-estimate"><code class="docutils literal notranslate"><span class="pre">mtc/estimate</span></code></a></p></td>
 <td><p>the coefficients of the MTC models fitted to a survey, ActivitySim's own estimation example</p></td>
 <td><p><a class="reference internal" href="estimation.html"><span class="std std-doc">Estimation</span></a></p></td>
 </tr>
@@ -478,41 +478,41 @@ repository (<code class="docutils literal notranslate"><span class="pre">git</sp
 <p>To start a project of your own, not run an example, use a starter:
 <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span> <span class="pre">NAME</span> <span class="pre">--from</span> <span class="pre">mtc</span></code> (or <code class="docutils literal notranslate"><span class="pre">sandag</span></code>) makes one with every file of the starter, yours to change
 (<a class="reference internal" href="cli.html#new"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">new</span></code></span></a>). A starter is a starting point; an example is a finished project that shows one idea.</p>
-<section id="mtc-small">
-<span id="mtc_small"></span><h2>mtc_small<a class="headerlink" href="#mtc-small" title="Link to this heading">¶</a></h2>
+<section id="mtc-loop">
+<span id="mtcloop"></span><h2>mtc/loop<a class="headerlink" href="#mtc-loop" title="Link to this heading">¶</a></h2>
 <p><strong>What it shows.</strong> Demand and supply repeating until they agree, small enough to run in a minute and to change: the models of
 ActivitySim's prototype_mtc, with AequilibraE assigning the car trips to MTC's roads and the riders to its lines. The project
 <code class="docutils literal notranslate"><span class="pre">extends:</span> <span class="pre">activitysim/mtc</span></code> and holds only what the loop changes.</p>
 <p><strong>What to look at.</strong> <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, whose <code class="docutils literal notranslate"><span class="pre">run:</span></code> has a <code class="docutils literal notranslate"><span class="pre">loop:</span></code>, and <code class="docutils literal notranslate"><span class="pre">packages/aequilibrae/models/</span></code>, the settings of the assignment. It
 also has a <a class="reference internal" href="scenarios.html"><span class="std std-doc">scenario</span></a>, <code class="docutils literal notranslate"><span class="pre">scenarios/dearer_driving.yaml</span></code>, a <a class="reference internal" href="studies.html"><span class="std std-doc">study</span></a>, <code class="docutils literal notranslate"><span class="pre">studies/fares_and_fuel.yaml</span></code>, and two
 <a class="reference internal" href="segments.html"><span class="std std-doc">segments</span></a> in <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code>.</p>
-<p><strong>How to run it.</strong> <a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_small#readme">A few lines</a> download the data (22 MB) and make the roads and the lines, then:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> examples/mtc_small <span class="na">--name</span> mtc_small
+<p><strong>How to run it.</strong> <a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/loop#readme">A few lines</a> download the data (22 MB) and make the roads and the lines, then:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> examples/mtc/loop <span class="na">--name</span> loop
 </pre></div>
 </div>
 <p><strong>Expected output.</strong> Three passes in about 74 seconds on 4 cores, with a 0.94 GB peak. The share of car trips that moved is 2.34% after
 pass 2 and 0.29% after pass 3, which stops the loop. The traffic is scaled up by 120 to load the sample's roads, so the run shows
 that the parts fit and says nothing about San Francisco.</p>
-<p><strong>See a household's day.</strong> <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">choicegraph</span> <span class="pre">ui</span> <span class="pre">examples/mtc_small</span></code> opens <a class="reference internal" href="ui.html"><span class="std std-doc">the browser app</span></a>, whose <strong>Explain</strong> tab draws
+<p><strong>See a household's day.</strong> <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">choicegraph</span> <span class="pre">ui</span> <span class="pre">examples/mtc/loop</span></code> opens <a class="reference internal" href="ui.html"><span class="std std-doc">the browser app</span></a>, whose <strong>Explain</strong> tab draws
 where each person goes:</p>
 <p><img alt="A household of two men in the app: a map of the 25 zones with a line for each of their trips, from home in zone 19 to work and to shops; thetimeline of their day below it; and beside it their least likely choices" src="_images/ui-household-mtc.png" /></p>
 </section>
-<section id="mtc-region">
-<span id="mtc_region"></span><h2>mtc_region<a class="headerlink" href="#mtc-region" title="Link to this heading">¶</a></h2>
+<section id="mtc-loop-region">
+<span id="mtcloop-region"></span><h2>mtc/loop-region<a class="headerlink" href="#mtc-loop-region" title="Link to this heading">¶</a></h2>
 <p><strong>What it shows.</strong> The same models and loop at full size: all 1,454 zones of the Bay Area and 50,000 of its households, or as many as
 you ask for. <a class="reference internal" href="mtc-loop.html"><span class="std std-doc">The walkthrough</span></a> runs it.</p>
 <p><strong>What to look at.</strong> <code class="docutils literal notranslate"><span class="pre">build.py</span></code>, which downloads and checks the data, draws the households and writes <code class="docutils literal notranslate"><span class="pre">WORK/project</span></code>, a project that
-extends <code class="docutils literal notranslate"><span class="pre">examples/mtc_small</span></code>.</p>
+extends <code class="docutils literal notranslate"><span class="pre">examples/mtc/loop</span></code>.</p>
 <p><strong>How to run it.</strong></p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">sync</span> <span class="na">--extra</span> aequilibrae
-<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/mtc_region/build.py WORK <span class="na">--households</span> <span class="m">50000</span>
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/mtc/loop-region/build.py WORK <span class="na">--households</span> <span class="m">50000</span>
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> WORK/project <span class="na">--out</span> WORK/run
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">WORK</span></code> is a folder of your choosing; the first <code class="docutils literal notranslate"><span class="pre">build.py</span></code> downloads 1.0 GB into it.</p>
-<p><strong>Expected output.</strong> Four passes in 379 seconds on 4 cores, with a 2.1 GB peak. <a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#readme">Its README</a> has the options:
+<p><strong>Expected output.</strong> Four passes in 379 seconds on 4 cores, with a 2.1 GB peak. <a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/loop-region#readme">Its README</a> has the options:
 transit in every pass, shadow prices, the traffic that households don't make, and
-<a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region">the whole region</a>.</p>
+<a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/loop-region#the-whole-region">the whole region</a>.</p>
 </section>
 <section id="activitysim">
 <h2>activitysim<a class="headerlink" href="#activitysim" title="Link to this heading">¶</a></h2>
@@ -527,29 +527,29 @@ files, without the data, are in the repository as <code class="docutils literal 
 </div>
 <p><strong>Expected output.</strong> 4 to 35 seconds on 4 cores and under 1 GB, once the kernels are compiled. ARC's 2,000 households make 17,729 trips.</p>
 </section>
-<section id="mtc-segments">
-<span id="mtc_segments"></span><h2>mtc_segments<a class="headerlink" href="#mtc-segments" title="Link to this heading">¶</a></h2>
+<section id="mtc-shares">
+<span id="mtcshares"></span><h2>mtc/shares<a class="headerlink" href="#mtc-shares" title="Link to this heading">¶</a></h2>
 <p><strong>What it shows.</strong> A <a class="reference internal" href="concepts/micro-fractional.html"><span class="std std-doc">fractional run</span></a>: each row is a segment of households that are alike, and
 gets the probability of every number of cars. The models are accessibility and car ownership of the MTC starter, on the
 5,000 households of prototype_mtc, which become 1,477 segments.</p>
 <p><strong>What to look at.</strong> <code class="docutils literal notranslate"><span class="pre">adapters.py</span></code>, which makes the segments, and <code class="docutils literal notranslate"><span class="pre">packages/report/</span></code>, which adds up the expected households
 by zone.</p>
-<p><strong>How to run it.</strong> <a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_segments#readme">Its README</a> downloads the data (4 MB) to the
+<p><strong>How to run it.</strong> <a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/shares#readme">Its README</a> downloads the data (4 MB) to the
 project's <code class="docutils literal notranslate"><span class="pre">inputs/</span></code>, then:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> examples/mtc_segments <span class="na">--mode</span> fractional <span class="na">--name</span> base
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> examples/mtc/shares <span class="na">--mode</span> fractional <span class="na">--name</span> base
 </pre></div>
 </div>
 <p><strong>Expected output.</strong> A second or two once the skim store is built. <code class="docutils literal notranslate"><span class="pre">runs/base/outputs/report/summaries/cars.csv</span></code> has 3,206
 households with no car, 1,723 with one and 72 with two or more.</p>
 </section>
-<section id="mtc-estimation">
-<span id="mtc_estimation"></span><h2>mtc_estimation<a class="headerlink" href="#mtc-estimation" title="Link to this heading">¶</a></h2>
+<section id="mtc-estimate">
+<span id="mtcestimate"></span><h2>mtc/estimate<a class="headerlink" href="#mtc-estimate" title="Link to this heading">¶</a></h2>
 <p><strong>What it shows.</strong> <a class="reference internal" href="estimation.html"><span class="std std-doc">Estimation</span></a> from a survey's own files: 2,000 households of San Francisco with 5,778 tours and
 14,352 trips. It is the survey of ActivitySim's estimation example, which a model run made, so the answers can be set beside
 the ones ActivitySim publishes.</p>
 <p><strong>What to look at.</strong> <code class="docutils literal notranslate"><span class="pre">survey/</span></code>, which is what a survey of your own would need, and <code class="docutils literal notranslate"><span class="pre">estimations/</span></code>, one folder for each group of models.</p>
 <p><strong>How to run it.</strong></p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/mtc_estimation/build.py WORK
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/mtc/estimate/build.py WORK
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">estimate</span> modes WORK/project
 </pre></div>
 </div>
@@ -560,7 +560,7 @@ the ones ActivitySim publishes.</p>
 </pre></div>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">WORK/project/runs/modes/estimation/report.md</span></code> has each coefficient and the share of each mode before and after.
-<a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_estimation#readme">Its README</a> puts the results beside ActivitySim's.</p>
+<a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/estimate#readme">Its README</a> puts the results beside ActivitySim's.</p>
 </section>
 <section id="brisbane">
 <h2>brisbane<a class="headerlink" href="#brisbane" title="Link to this heading">¶</a></h2>
@@ -662,11 +662,11 @@ step</span></a> builds the first way and <a class="reference internal" href="dev
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">Examples</a><ul>
-<li><a class="reference internal" href="#mtc-small">mtc_small</a></li>
-<li><a class="reference internal" href="#mtc-region">mtc_region</a></li>
+<li><a class="reference internal" href="#mtc-loop">mtc/loop</a></li>
+<li><a class="reference internal" href="#mtc-loop-region">mtc/loop-region</a></li>
 <li><a class="reference internal" href="#activitysim">activitysim</a></li>
-<li><a class="reference internal" href="#mtc-segments">mtc_segments</a></li>
-<li><a class="reference internal" href="#mtc-estimation">mtc_estimation</a></li>
+<li><a class="reference internal" href="#mtc-shares">mtc/shares</a></li>
+<li><a class="reference internal" href="#mtc-estimate">mtc/estimate</a></li>
 <li><a class="reference internal" href="#brisbane">brisbane</a></li>
 <li><a class="reference internal" href="#own-code">own_code</a></li>
 </ul>

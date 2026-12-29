@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/6ddfa27595f175d1fb36d2e1afe448fbf4b555f4">6ddfa27</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0ffaf503018d5833dcc4bd10f893bf3c10e101a5">0ffaf50</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -1962,7 +1962,7 @@ does all three.</p>
 <h2>Run it yourself<a class="headerlink" href="#run-it-yourself" title="Link to this heading">¶</a></h2>
 <p>You need a clone of the repository (<code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">sync</span> <span class="pre">--extra</span> <span class="pre">aequilibrae</span></code>), about 10 GB of disk and 16 GB of memory. The first command
 downloads 1.0 GB. <code class="docutils literal notranslate"><span class="pre">WORK</span></code> is a folder of your choosing.</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/mtc_region/build.py WORK <span class="na">--households</span> all <span class="na">--shadow-pricing</span> <span class="na">--other-traffic</span> <span class="na">--transit</span>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/mtc/loop-region/build.py WORK <span class="na">--households</span> all <span class="na">--shadow-pricing</span> <span class="na">--other-traffic</span> <span class="na">--transit</span>
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> WORK/project <span class="na">--name</span> region <span class="na">--workers</span> <span class="m">4</span> <span class="na">--blocks</span> <span class="m">12</span>
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="na">--with</span> <span class="k">pyreadr</span> python benchmarks/aequilibrae/counts.py WORK/cache WORK/counts.parquet
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> benchmarks/aequilibrae/compare_counts.py WORK/counts.parquet WORK/project/runs/region
@@ -2012,7 +2012,7 @@ road network as MTC does for its own model, and drops the detectors that look wr
 the other direction, or a count far from its neighbours'. That leaves half of the freeway miles, and few other roads.</p></li>
 <li><p><strong>Cars of the region's households</strong> are the models' own trips.</p></li>
 <li><p><strong>Trucks, and vehicles from outside the region</strong>, are not modelled person by person. They follow the equations and totals of MTC's
-Travel Model One (<a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#with-the-other-traffic">what is in them</a>).</p></li>
+Travel Model One (<a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/loop-region#with-the-other-traffic">what is in them</a>).</p></li>
 <li><p><strong>Trips by mode and boardings</strong> are the figures MTC calibrated its model to, from the 2012 California Household Travel Survey, the
 on-board surveys and the operators' counts of 2015.</p></li>
 </ul>

@@ -5,11 +5,11 @@ repository (`git clone`, then `uv sync`), because the example folders are not in
 
 | example | what it is | goes deeper |
 |---|---|---|
-| [`mtc_region`](#mtc_region) | the MTC models with a road assignment loop on the whole Bay Area, 50,000 households | [Run the MTC loop example](mtc-loop.md) |
-| [`mtc_small`](#mtc_small) | the same loop, small: 25 zones of San Francisco, 5,000 households | [The small version](mtc-loop.md#the-small-version) |
+| [`mtc/loop-region`](#mtcloop-region) | the MTC models with a road assignment loop on the whole Bay Area, 50,000 households | [Run the MTC loop example](mtc-loop.md) |
+| [`mtc/loop`](#mtcloop) | the same loop, small: 25 zones of San Francisco, 5,000 households | [The small version](mtc-loop.md#the-small-version) |
 | [`activitysim`](#activitysim) | ActivitySim's own examples, from San Francisco to Washington, each from its source to a run | [ActivitySim's models](activitysim-models.md) |
-| [`mtc_segments`](#mtc_segments) | car ownership on weighted segments of households, in a fractional run | [Micro and fractional runs](concepts/micro-fractional.md) |
-| [`mtc_estimation`](#mtc_estimation) | the coefficients of the MTC models fitted to a survey, ActivitySim's own estimation example | [Estimation](estimation.md) |
+| [`mtc/shares`](#mtcshares) | car ownership on weighted segments of households, in a fractional run | [Micro and fractional runs](concepts/micro-fractional.md) |
+| [`mtc/estimate`](#mtcestimate) | the coefficients of the MTC models fitted to a survey, ActivitySim's own estimation example | [Estimation](estimation.md) |
 | [`brisbane`](#brisbane) | a new city from open data: survey, map and timetable to fitted and calibrated models and a run of the whole region | [Brisbane, step by step](brisbane.md) |
 | [`own_code`](#own_code) | the MTC models plus a Python step, a summary and an extension kind of the project's own | [Write your own step](models/write-your-own-step.md), [Writing an extension](develop/extensions.md) |
 
@@ -17,7 +17,7 @@ To start a project of your own, not run an example, use a starter:
 `choicegraph new NAME --from mtc` (or `sandag`) makes one with every file of the starter, yours to change
 ([`new`](cli.md#new)). A starter is a starting point; an example is a finished project that shows one idea.
 
-## mtc_small
+## mtc/loop
 
 **What it shows.** Demand and supply repeating until they agree, small enough to run in a minute and to change: the models of
 ActivitySim's prototype_mtc, with AequilibraE assigning the car trips to MTC's roads and the riders to its lines. The project
@@ -27,43 +27,43 @@ ActivitySim's prototype_mtc, with AequilibraE assigning the car trips to MTC's r
 also has a [scenario](scenarios.md), `scenarios/dearer_driving.yaml`, a [study](studies.md), `studies/fares_and_fuel.yaml`, and two
 [segments](segments.md) in `segments.yaml`.
 
-**How to run it.** [A few lines](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_small#readme) download the data (22 MB) and make the roads and the lines, then:
+**How to run it.** [A few lines](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/loop#readme) download the data (22 MB) and make the roads and the lines, then:
 
 ```console
-$ uv run choicegraph run examples/mtc_small --name mtc_small
+$ uv run choicegraph run examples/mtc/loop --name loop
 ```
 
 **Expected output.** Three passes in about 74 seconds on 4 cores, with a 0.94 GB peak. The share of car trips that moved is 2.34% after
 pass 2 and 0.29% after pass 3, which stops the loop. The traffic is scaled up by 120 to load the sample's roads, so the run shows
 that the parts fit and says nothing about San Francisco.
 
-**See a household's day.** `uv run choicegraph ui examples/mtc_small` opens [the browser app](ui.md), whose **Explain** tab draws
+**See a household's day.** `uv run choicegraph ui examples/mtc/loop` opens [the browser app](ui.md), whose **Explain** tab draws
 where each person goes:
 
 ![A household of two men in the app: a map of the 25 zones with a line for each of their trips, from home in zone 19 to work and to shops; the
 timeline of their day below it; and beside it their least likely choices](ui-household-mtc.png)
 
-## mtc_region
+## mtc/loop-region
 
 **What it shows.** The same models and loop at full size: all 1,454 zones of the Bay Area and 50,000 of its households, or as many as
 you ask for. [The walkthrough](mtc-loop.md) runs it.
 
 **What to look at.** `build.py`, which downloads and checks the data, draws the households and writes `WORK/project`, a project that
-extends `examples/mtc_small`.
+extends `examples/mtc/loop`.
 
 **How to run it.**
 
 ```console
 $ uv sync --extra aequilibrae
-$ uv run python examples/mtc_region/build.py WORK --households 50000
+$ uv run python examples/mtc/loop-region/build.py WORK --households 50000
 $ uv run choicegraph run WORK/project --out WORK/run
 ```
 
 `WORK` is a folder of your choosing; the first `build.py` downloads 1.0 GB into it.
 
-**Expected output.** Four passes in 379 seconds on 4 cores, with a 2.1 GB peak. [Its README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#readme) has the options:
+**Expected output.** Four passes in 379 seconds on 4 cores, with a 2.1 GB peak. [Its README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/loop-region#readme) has the options:
 transit in every pass, shadow prices, the traffic that households don't make, and
-[the whole region](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#the-whole-region).
+[the whole region](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/loop-region#the-whole-region).
 
 ## activitysim
 
@@ -82,7 +82,7 @@ $ uv run choicegraph run WORK/arc --sample 2000
 
 **Expected output.** 4 to 35 seconds on 4 cores and under 1 GB, once the kernels are compiled. ARC's 2,000 households make 17,729 trips.
 
-## mtc_segments
+## mtc/shares
 
 **What it shows.** A [fractional run](concepts/micro-fractional.md): each row is a segment of households that are alike, and
 gets the probability of every number of cars. The models are accessibility and car ownership of the MTC starter, on the
@@ -91,17 +91,17 @@ gets the probability of every number of cars. The models are accessibility and c
 **What to look at.** `adapters.py`, which makes the segments, and `packages/report/`, which adds up the expected households
 by zone.
 
-**How to run it.** [Its README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_segments#readme) downloads the data (4 MB) to the
+**How to run it.** [Its README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/shares#readme) downloads the data (4 MB) to the
 project's `inputs/`, then:
 
 ```console
-$ uv run choicegraph run examples/mtc_segments --mode fractional --name base
+$ uv run choicegraph run examples/mtc/shares --mode fractional --name base
 ```
 
 **Expected output.** A second or two once the skim store is built. `runs/base/outputs/report/summaries/cars.csv` has 3,206
 households with no car, 1,723 with one and 72 with two or more.
 
-## mtc_estimation
+## mtc/estimate
 
 **What it shows.** [Estimation](estimation.md) from a survey's own files: 2,000 households of San Francisco with 5,778 tours and
 14,352 trips. It is the survey of ActivitySim's estimation example, which a model run made, so the answers can be set beside
@@ -112,7 +112,7 @@ the ones ActivitySim publishes.
 **How to run it.**
 
 ```console
-$ uv run python examples/mtc_estimation/build.py WORK
+$ uv run python examples/mtc/estimate/build.py WORK
 $ uv run choicegraph estimate modes WORK/project
 ```
 
@@ -126,7 +126,7 @@ trip_mode_choice: 67 of 264 coefficients fitted to 14,194 choosers
 ```
 
 `WORK/project/runs/modes/estimation/report.md` has each coefficient and the share of each mode before and after.
-[Its README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_estimation#readme) puts the results beside ActivitySim's.
+[Its README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/estimate#readme) puts the results beside ActivitySim's.
 
 ## brisbane
 

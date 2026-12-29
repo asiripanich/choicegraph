@@ -88,7 +88,7 @@ that the bar runs past](ui-calibrate-counts.png)
 
 ## A trial where the answer is known
 
-The people of 25 zones in San Francisco drive on the roads of the Bay Area ([the `mtc_small` project](examples.md)). For the trial, one run gets two constants
+The people of 25 zones in San Francisco drive on the roads of the Bay Area ([the `mtc/loop` project](examples.md#mtcloop)). For the trial, one run gets two constants
 changed: going to work without a car is liked better by 0.6, and going elsewhere by 0.3. The cars that this run puts across five lines through the city, each count
 off by 5% at random, are the counts. Then the calibration starts from the project as it was, and sees three of the five lines.
 

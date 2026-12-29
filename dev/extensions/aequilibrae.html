@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/6ddfa27595f175d1fb36d2e1afe448fbf4b555f4">6ddfa27</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0ffaf503018d5833dcc4bd10f893bf3c10e101a5">0ffaf50</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -470,7 +470,7 @@ nodes numbered by their zone id. The project declares its own columns:</p>
 </div>
 <p>A run on some of a network's zones adds an adapter that calls <code class="docutils literal notranslate"><span class="pre">clip_links(table,</span> <span class="pre">zones=,</span> <span class="pre">centroids=)</span></code>: <code class="docutils literal notranslate"><span class="pre">zones</span></code> are the ones it has and <code class="docutils literal notranslate"><span class="pre">centroids</span></code> the first and last node number the
 network keeps for zones. Links to the other zones are then left out, so no path cuts
-through a zone (<code class="docutils literal notranslate"><span class="pre">examples/mtc_small/adapters.py</span></code>).</p>
+through a zone (<code class="docutils literal notranslate"><span class="pre">examples/mtc/loop/adapters.py</span></code>).</p>
 </section>
 <section id="the-assignment-step">
 <h2>The assignment step<a class="headerlink" href="#the-assignment-step" title="Link to this heading">¶</a></h2>
@@ -951,7 +951,7 @@ in, its minutes (and <code class="docutils literal notranslate"><span class="pre
 <li><p><code class="docutils literal notranslate"><span class="pre">paths.npz</span></code> holds the times that the paths of the last assignment were found at, which <code class="docutils literal notranslate"><span class="pre">road_users</span></code> reads.</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">benchmarks/aequilibrae</span></code> runs ActivitySim's MTC example this way on MTC's 2015 roads, and
-<code class="docutils literal notranslate"><span class="pre">examples/mtc_small</span></code> adds MTC's 2015 transit lines.</p>
+<code class="docutils literal notranslate"><span class="pre">examples/mtc/loop</span></code> adds MTC's 2015 transit lines.</p>
 </section>
 </section>
 
