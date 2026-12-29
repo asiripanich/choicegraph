@@ -694,6 +694,11 @@ def rides(check: pl.DataFrame) -> None:
 def school_policies(runs: Path) -> None:
     """The cars that set out in each half hour of the day, as it is and with each of two policies for schools. Who is only driven adds none."""
     policies = {"walk_to_school": "Pupils near their school walk or cycle", "high_schools_later": "High schools 30 minutes later"}  # fmt: skip
+    # the half hours that change most, and how each number stands over its bar: 16 is 8:00
+    told = {
+        "walk_to_school": {16: "middle", 29: "end", 30: "start"},
+        "high_schools_later": {15: "end", 17: "start", 29: "end", 31: "start"},
+    }
 
     def by_half_hour(run: str) -> dict[int, int]:
         made = lambda name: pl.scan_parquet(runs / run / f"outputs/activitysim/synthetic_{name}.parquet")
@@ -717,13 +722,11 @@ def school_policies(runs: Path) -> None:
         for i, (half, cars) in enumerate(today.items()):
             x, new = x0 + step * i, then[name][half]
             out += [bar(x + 1, up(cars), step - 2, base, SEEN), bar(x + 3.5, up(new), step - 7, base, MODEL)]
-            if half in (14, 16, 28, 30):  # an hour's change over its two bars, at 7:00, 8:00, 14:00 and 15:00
-                of = lambda made, half=half: made[half] + made[half + 1]
-                change = f"{(of(then[name]) / of(today) - 1) * 100:+.0f}%".replace("-", "\u2212")
-                y = min(up(made[h]) for made in (today, then[name]) for h in (half, half + 1)) - 5
+            if anchor := told[name].get(half):
+                change = f"{(new / cars - 1) * 100:+.0f}%".replace("-", "\u2212")
                 look = f' font-size="11" fill="{MODEL}" font-weight="600"'
-                left = half in (14, 28)  # the two labels of a pair of hours stand apart
-                out.append(text(x + 2 * step - 3 if left else x + 3, y, change, "end" if left else "start", look))
+                at = {"end": x + step - 2, "middle": x + step / 2, "start": x + 2}[anchor]
+                out.append(text(at, min(up(cars), up(new)) - 5, change, anchor, look))
             if half % 6 == 0:
                 out.append(text(x + step / 2, base + 16, clock(half / 2), "middle", ' font-size="11"'))
     said = "Cars that set out in each half hour of a school day, today and when pupils near their school walk or cycle, and today and when high schools start 30 minutes later"
