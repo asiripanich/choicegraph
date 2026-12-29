@@ -356,10 +356,8 @@ export function drawGraph(root, data, { picked = null, onPick = () => {}, open =
     if (now !== narrow || !page) { narrow = now; build(); }
     else lay();
   }
-  // In the next frame: other columns can bring a scrollbar or take it away, which is another width, and the browser gives an
-  // error ("ResizeObserver loop") for one that changes while it tells of the last
-  let due = 0;
-  const sized = new ResizeObserver(() => { cancelAnimationFrame(due); due = requestAnimationFrame(size); });
+  // in the next frame: drawing here can change the size again, which browsers report as an error
+  const sized = new ResizeObserver(() => requestAnimationFrame(() => { if (draw.isConnected) size(); }));
   fill();
   size();
   pick(picked, true, false);
@@ -380,6 +378,6 @@ export function drawGraph(root, data, { picked = null, onPick = () => {}, open =
       if (now === drawn) return;  // most edits change nothing here, and what is drawn again loses a click that is on its way
       drawn = now; m = read(fresh); marks = wrong; fill(); build(); pick(picked, false, false);
     },
-    stop: () => { sized.disconnect(); cancelAnimationFrame(due); },
+    stop: () => sized.disconnect(),
   };
 }

@@ -51,6 +51,15 @@ skim files or an option. Pick one, and type its new value in the new row.
 
 For skims you can type a pattern, as `*_FAR` for every fare.
 
+## Change it for one group of people
+
+Click **For everybody** under the name of a skim or a constant, and pick a [group](one-group.md), such as people from age 65. It gets a row of its own under everybody's, and the number that you type there is
+for these people alone.
+
+![Under the row of the fares for everybody, 1.2 in fair_fares, are a row for over_65 with 0 and one for low_income with 0.5](ui-scenarios-group.png)
+
+An empty cell in such a row means that the group has everybody's number.
+
 ## Find a value for a goal
 
 **Find a value** asks for a number, a result and what that is to be, such as 5% fewer car trips. The model then runs until it is there, and the answer can be kept as a
