@@ -112,7 +112,7 @@ def pictures(project: Path, out: Path, chromium: str | None = None) -> None:
         page.get_by_role("button", name="Specifications").click()
         page.get_by_role("button", name="car_nest", exact=True).click()
         page.get_by_role("heading", name="car_nest beside").wait_for(timeout=120_000)
-        page.locator(".sp-num").wait_for(timeout=120_000)
+        page.locator(".sp-num").last.wait_for(timeout=120_000)
         keep("ui-specifications", **around(".sp-list", ".sp-diff", 1240))
         page.get_by_role("button", name="Write it to the project…").click()
         page.locator(".sp-after").first.wait_for(timeout=120_000)
@@ -122,7 +122,7 @@ def pictures(project: Path, out: Path, chromium: str | None = None) -> None:
             f"http://127.0.0.1:{server.port}/?token=pictures#estimation/modes/car_nest/activitysim.tour_mode_choice"
         )
         page.reload()
-        page.get_by_role("button", name="Done").wait_for(timeout=120_000)
+        page.get_by_role("button", name="Nests").wait_for(timeout=120_000)
         keep("ui-specification-terms")
         browser.close()
     server.shutdown()

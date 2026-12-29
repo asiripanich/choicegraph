@@ -272,9 +272,27 @@ def full_roads(work: Path, run: Path, zones: pl.DataFrame) -> None:
 
 def shares(bundle: Bundle, values: np.ndarray) -> pl.DataFrame:
     """key, alternative, chosen, share: how likely each person is to choose each alternative, with these values."""
-    made = bundle.utilities(values)
-    best = pl.col("utility") - pl.col("utility").max().over(bundle.key)
-    return made.with_columns(share=best.exp() / best.exp().sum().over(bundle.key))
+    made = bundle.utilities(values).with_columns(
+        pl.col("alternative").cast(pl.String), scale=pl.lit(1.0), nest="alternative"
+    )
+    for nest in bundle.about["nests"]:  # none is in another
+        row = (pl.col("name") == "mu") & (pl.col("index") == nest["name"])
+        scale = values[bundle.coefficients.select(row.fill_null(False).arg_true()).item()]
+        inside = pl.when(pl.col("alternative").is_in(nest["members"]))
+        made = made.with_columns(
+            scale=inside.then(scale).otherwise("scale"), nest=inside.then(pl.lit(nest["name"])).otherwise("nest")
+        )
+    made = made.with_columns(own=pl.col("utility") / pl.col("scale"))
+    of = [bundle.key, "nest"]
+    made = made.with_columns(own=(pl.col("own") - pl.col("own").max().over(of)).exp(), top=pl.col("own").max().over(of))
+    made = made.with_columns(
+        within=pl.col("own") / pl.col("own").sum().over(of), all=pl.col("own").sum().over(of).log()
+    )
+    made = made.with_columns(all=(pl.col("top") + pl.col("all")) * pl.col("scale"))
+    made = made.with_columns(all=(pl.col("all") - pl.col("all").max().over(bundle.key)).exp())
+    whole = (pl.col("all") * pl.col("within")).sum().over(bundle.key)  # each nest once
+    made = made.with_columns(share=pl.col("all") * pl.col("within") / whole)
+    return made.drop("scale", "nest", "own", "top", "within", "all")
 
 
 def fitted(work: Path, estimation: str, model: str) -> tuple[Bundle, np.ndarray]:
@@ -359,6 +377,35 @@ def modes(work: Path, zones: pl.DataFrame, skims) -> None:
         "Share of car, walk, bike and transit tours by distance, survey and model",
         out,
     )
+
+
+def nest(work: Path) -> None:
+    """Where tours go when driving alone gets a little worse: the ways by car are in one nest, so most of them stay in a car."""
+    bundle, values = fitted(work, "modes", "tour_mode_choice")
+    kept = bundle.utilities
+    before = shares(bundle, values).group_by(pl.col("alternative").cast(pl.String)).agg(pl.col("share").sum())
+    alone = pl.when(pl.col("alternative").cast(pl.String) == "DRIVEALONE").then(0.1).otherwise(0.0)
+    bundle.utilities = lambda x: kept(x).with_columns(pl.col("utility") - alone)  # type: ignore[method-assign]
+    after = shares(bundle, values).group_by(pl.col("alternative").cast(pl.String)).agg(now=pl.col("share").sum())
+    more = {a: now - was for a, was, now in before.join(after, on="alternative").iter_rows()}
+    ways = {"drive with others": CAR[1:], "ride along": ("RIDE",), "walk": ("WALK",), "go by transit": TRANSIT,
+            "cycle": ("BIKE",), "taxi, school bus": ("RIDEHAIL", "SCHOOL_BUS")}  # fmt: skip
+    exact = {name: 100 * sum(more[a] for a in members) / -more["DRIVEALONE"] for name, members in ways.items()}
+    whole = {
+        name: int(v) for name, v in exact.items()
+    }  # whole tours that add up to 100: the rest goes to the largest parts left
+    for name in sorted(exact, key=lambda name: whole[name] - exact[name])[: 100 - sum(whole.values())]:
+        whole[name] += 1
+    rows = {name: (float(v),) for name, v in whole.items()}
+    stay = whole["drive with others"] + whole["ride along"]
+    out = [f'<rect x="20" y="44" width="230" height="188" rx="8" fill="{token("wash")}"/>']
+    out.append(text(135, 64, f"{stay} stay in a car", "middle", f' font-weight="600" fill="{token("ink")}"'))
+    most = max(v for (v,) in rows.values())
+    out += pairs(20, 690, 90, 206, rows, most, lambda v: f"{v:.0f}", True, (MODEL,))
+    said = f"Of 100 tours that stop driving alone {stay} go on in a car: " + ", ".join(
+        f"{v:.0f} {name}" for name, (v,) in rows.items()
+    )
+    picture("by-car-nest", 246, "Driving alone gets a little worse, and 100 tours stop: how do they go now?", said, out)
 
 
 GROUPS = {
@@ -907,6 +954,7 @@ def main(work: Path) -> None:
     car_times(zones, skims)
     to_work(work, zones, skims)
     modes(work, zones, skims)
+    nest(work)
     check = pl.read_csv(CITY / "project/runs/base/check.csv", schema_overrides={"group": pl.String})
     first_run(check)
     through_the_day(check)

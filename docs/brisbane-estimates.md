@@ -1,7 +1,7 @@
 # The estimates
 
 **The survey's people chose, and the fit finds the coefficients that make those choices most likely.** [`choicegraph estimate`](estimation.md)
-fitted 28 models on the years 2017 to 2024: 1,410 coefficients, in nine estimations that take 6 minutes together.
+fitted 28 models on the years 2017 to 2024: 1,411 coefficients, in nine estimations that take 6 minutes together.
 
 ![The mode choice models are fitted first, then the models of where people go, when they work and who drives the children, which read how easy each way is. The others can be fitted at any time](_static/brisbane/order.svg)
 
@@ -31,14 +31,34 @@ A coefficient by itself says little. Divided by the one of a minute on board, it
 | For a tour to work | feels like | likely between |
 | --- | ---: | ---: |
 | a minute walking to a stop or waiting there | 1.9 minutes on board | 1.4 and 2.6 |
-| a minute walking the whole way | 3.4 minutes | 2.7 and 4.5 |
-| 10 km of driving, beside its time | 11 minutes | 9 and 15 |
-| transit since Covid, to someone who walks to the stop | 31 minutes **more** | 21 and 46 |
-| fares of 50 cents, since August 2024 | 22 minutes **less** | 6 and 40 |
+| a minute walking the whole way | 3.3 minutes | 2.6 and 4.3 |
+| 10 km of driving, beside its time | 11 minutes | 9 and 14 |
+| transit since Covid, to someone who walks to the stop | 30 minutes **more** | 20 and 43 |
+| fares of 50 cents, since August 2024 | 20 minutes **less** | 5 and 38 |
 
 - **Some of these are uncertain.** [What that does to a forecast](how-sure.md#brisbane-a-forecast-with-its-range) is worked out too. The 50-cent fare has been there for the last five months of the years we fitted on, so its range is wide. The base
   year, which [the calibration](brisbane-calibration.md) uses, will tell more.
 - **Working from home** depends most on the industry: common in IT and finance, rare in transport, hotels and restaurants.
+
+## The ways by car are in a nest
+
+**Someone who can't drive alone today takes a lift sooner than the bus.** So the four ways by car share a *nest*: when one of them gets worse, most of its tours go to the
+other three.
+
+![Of 100 tours that stop driving alone when it gets a little worse, 68 go on in a car: 54 drive with others and 14 ride along. 14 walk, 12 go by transit, 4 cycle and 2 take a taxi or a school bus](_static/brisbane/by-car-nest.svg)
+
+With no nest the same survey gives 62 in place of 68. How much the four have in common is one more number, the scale of the nest: 0.73, give or take 0.05, where 1 would mean nothing. It makes the choices of the survey much more
+likely (log-likelihood -40,257, and -40,339 without it).
+
+```yaml
+# models/tour_mode_choice.yaml
+type: nested_logit
+nests:
+  by_car: car       # of sets: DRIVEALONE, SHARED2, SHARED3, RIDE
+```
+
+**This is how we found it:** [five ways to write the model](compare-specifications.md), each fitted to the same survey and set beside the others. A nest for bus, train and ferry added
+nothing, so there is none.
 
 ## How well each model fits
 
@@ -59,7 +79,7 @@ gets a high one easily, so compare it only between versions of the same model.
 | Adults, children or both | `days` | 6,220 | 25 | 0.55 |
 | Who comes along | `days` | 6,220 | 10 | 0.26 |
 | Other tours | `days` | 55,723 | 88 | 0.77 |
-| Mode of a tour, also from work | `modes` | 58,690 | 216 | 0.58 |
+| Mode of a tour, also from work | `modes` | 58,690 | 217 | 0.59 |
 | Mode of a trip | `modes` | 113,077 | 62 | 0.34 |
 | Who drives a child to school | `rides` | 9,457 | 28 | 0.45 |
 | Who drives a child home | `rides` | 9,408 | 27 | 0.56 |
@@ -92,7 +112,7 @@ gets a high one easily, so compare it only between versions of the same model.
 | "Only moves together with others" | two terms say the same thing | took one out, or left it at its starting value |
 | A long way makes a workplace a little more attractive | past 25 km few people work, and other terms say how far they go | held it at 0 |
 | How easy a place is to reach counts more than 1, or less than 0 | the model would react the wrong way to a new road | held it at 1 |
-| A nest's scale is 0 or 1 | the options are the same, or have nothing in common | took the nest out |
+| A nest's scale is 0 or 1, as for bus, train and ferry | the options are the same, or have nothing in common | took the nest out |
 
 ## What is not right yet
 

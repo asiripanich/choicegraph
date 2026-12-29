@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 246" width="720" height="246" role="img" aria-label="Of 100 tours that stop driving alone 68 go on in a car: 54 drive with others, 14 ride along, 14 walk, 12 go by transit, 4 cycle, 2 taxi, school bus" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="246" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">Driving alone gets a little worse, and 100 tours stop: how do they go now?</text>
+<rect x="20" y="44" width="230" height="188" rx="8" fill="var(--cg-wash, #f3edfe)"/>
+<text x="135.0" y="64.0" text-anchor="middle" font-weight="600" fill="var(--cg-ink, #17141f)">68 stay in a car</text>
+<path d="M20,206h690" stroke="var(--cg-edge, #c9c4d4)"/>
+<path d="M47.5,206.0V93.0q0,-3.0,3.0,-3.0h54.0q3.0,0,3.0,3.0V206.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="77.5" y="86.0" text-anchor="middle" font-size="10.5">54</text>
+<text x="77.5" y="222.0" text-anchor="middle" font-size="11">drive with others</text>
+<path d="M162.5,206.0V178.9q0,-3.0,3.0,-3.0h54.0q3.0,0,3.0,3.0V206.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="192.5" y="171.9" text-anchor="middle" font-size="10.5">14</text>
+<text x="192.5" y="222.0" text-anchor="middle" font-size="11">ride along</text>
+<path d="M277.5,206.0V178.9q0,-3.0,3.0,-3.0h54.0q3.0,0,3.0,3.0V206.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="307.5" y="171.9" text-anchor="middle" font-size="10.5">14</text>
+<text x="307.5" y="222.0" text-anchor="middle" font-size="11">walk</text>
+<path d="M392.5,206.0V183.2q0,-3.0,3.0,-3.0h54.0q3.0,0,3.0,3.0V206.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="422.5" y="176.2" text-anchor="middle" font-size="10.5">12</text>
+<text x="422.5" y="222.0" text-anchor="middle" font-size="11">go by transit</text>
+<path d="M507.5,206.0V200.4q0,-3.0,3.0,-3.0h54.0q3.0,0,3.0,3.0V206.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="537.5" y="193.4" text-anchor="middle" font-size="10.5">4</text>
+<text x="537.5" y="222.0" text-anchor="middle" font-size="11">cycle</text>
+<path d="M622.5,206.0V204.7q0,-3.0,3.0,-3.0h54.0q3.0,0,3.0,3.0V206.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="652.5" y="197.7" text-anchor="middle" font-size="10.5">2</text>
+<text x="652.5" y="222.0" text-anchor="middle" font-size="11">taxi, school bus</text>
+</svg>

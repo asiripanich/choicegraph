@@ -30,7 +30,7 @@ Open the estimation from **Estimate it** on the Run tab. **Specifications** is b
 
 **4. Compare.** The list has the best one for its size at the top. Click one to see it beside the project's model, or pick another under **beside**:
 
-![the list of five specifications beside the project's model with how well each fits, and car_nest_one_minute beside the project's model: better, what differs in the terms, and the coefficients of both](ui-specifications.png)
+![the list of five specifications beside the project's model with how well each fits, and car_nest beside the project's model: better, what differs in the terms, and the coefficients of both](ui-specifications.png)
 
 **5. Try it in a run.** The whole model runs once with it, and **See what its run changes** compares that run with the project's. Nothing is written to the project.
 
