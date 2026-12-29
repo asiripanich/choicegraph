@@ -3290,11 +3290,8 @@ def test_a_coefficient_has_one_value_for_all_its_numbers_or_each_its_own(app, pa
     page.keyboard.type("x0.5")
     page.keyboard.press("ArrowDown")
     sees(page, "Bus: 0.05 now.", ".savebar")
-    cell(page, "wtp_ivt for Ferry", "short_walks").evaluate("""(box) => {
-        const text = new DataTransfer();
-        text.setData("text", "0.7\\n0.8\\n");
-        box.dispatchEvent(new ClipboardEvent("paste", { clipboardData: text, bubbles: true, cancelable: true }));
-    }""")
+    cell(page, "wtp_ivt for Ferry", "short_walks").focus()
+    clipped(page, "paste", "0.7\n0.8\n")
     sees(page, "there are not so many from here on. Nothing changed.", ".savebar")
     types(page, cell(page, "wtp_ivt for Ferry", "short_walks"), "")
     sees(page, "Ferry: as in the project again, 0.12.", ".savebar")
