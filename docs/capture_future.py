@@ -137,7 +137,7 @@ def main(data: Path, out: Path, project: Path, chromium: str | None = None) -> N
         page.locator(".cresult:not(.cdim)").first.wait_for()
         page.wait_for_timeout(1500)  # numbers and boxes fade in
         page.screenshot(path=out / "ui-future-results.png")
-        page.set_viewport_size({"width": 1360, "height": 764})
+        page.set_viewport_size({"width": 1360, "height": 790})
         page.goto("about:blank")
         page.goto(f"{address}scenarios")
         page.get_by_text("from 2050").first.wait_for()

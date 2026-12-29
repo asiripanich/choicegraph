@@ -559,7 +559,7 @@ def scenarios(camera: Camera, project: Path) -> None:
     for name, text in {"faster_transit": FASTER, "faster_and_dearer": DEARER_TOO, "work_on_the_train": PATIENT}.items():
         (project / f"scenarios/{name}.yaml").write_text(text, encoding="utf-8")
     camera.serve(project)
-    camera.go("scenarios", height=640)
+    camera.go("scenarios", height=670)
     type_number(page, "*_TOTIVT in faster_transit", "0.75")
     page.get_by_text("faster_and_dearer and work_on_the_train follow.").wait_for()
     page.get_by_role("heading", name="Scenarios").click()
@@ -570,7 +570,7 @@ def scenarios(camera: Camera, project: Path) -> None:
     page.get_by_label("The model").select_option("tour_mode_choice")
     page.get_by_label("Find", exact=True).fill("ivt")
     page.get_by_role("button", name=re.compile("^coef_ivt")).click()
-    page.set_viewport_size({"width": 1360, "height": 880})
+    page.set_viewport_size({"width": 1360, "height": 910})
     page.mouse.move(0, 0)
     camera.shoot("ui-scenarios-add")
 

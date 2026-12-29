@@ -22,6 +22,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+import yaml
+
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 SMALL = ROOT / "examples/mtc_small/inputs"
@@ -47,10 +49,22 @@ def choicegraph(project: Path, *words: str) -> None:
     step(sys.executable, "-m", "choicegraph", *words, cwd=project)
 
 
+def riders(file: Path) -> None:
+    """Put the riders on the transit lines after the loop, which goes on reading ActivitySim's transit times: `build.py --transit`
+    works those out in every pass, for 2 to 5 minutes more a pass, and the pictures don't show them."""
+    said = yaml.safe_load(file.read_text(encoding="utf-8"))
+    said["run"].insert(-2, "aequilibrae.transit")
+    del said["steps"]["aequilibrae.od_matrices.transit_trips"]
+    scale = said["steps"]["aequilibrae.assign"]["with"]["scale"]
+    said["steps"]["aequilibrae.transit_assign"] = {"with": {"scale": scale}}
+    file.write_text(yaml.safe_dump(said, sort_keys=False), encoding="utf-8")
+
+
 def bay_area(work: Path) -> None:
     """The whole Bay Area with its roads: 50,000 households, today and with dearer driving."""
     if not (work / "roads").exists():
         step(sys.executable, ROOT / "examples/mtc_region/build.py", work / "roads", "--other-traffic")
+        riders(work / "roads/project/project.yaml")
     for run, words in (("base", ()), ("dearer_driving", ("--scenario", "dearer_driving"))):
         if not (work / "roads/project/runs" / run / "run.json").exists():
             choicegraph(work / "roads/project", "run", *words)
@@ -130,6 +144,17 @@ GROUPS = {
 }
 
 
+def smaller(path: Path) -> None:
+    """256 colours: a third of the size, for a difference that no eye sees. A script that did so by itself is left alone."""
+    from PIL import Image  # not in the environment of the test that reads the table
+
+    image = Image.open(path)
+    if image.mode != "P":
+        image.convert("RGB").quantize(256, Image.Quantize.MAXCOVERAGE, kmeans=2, dither=Image.Dither.NONE).save(
+            path, optimize=True
+        )
+
+
 def taken(name: str, group: Group, folders: dict[str, Path], chromium: str | None) -> None:
     """Make the projects of a group, and then its pictures."""
     if group.prepare is not None:
@@ -170,6 +195,9 @@ def main() -> int:
         except (subprocess.CalledProcessError, OSError) as error:
             print(f"{name}: {error}", flush=True)
         made = [folders["OUT"] / f"{picture}.png" for picture in GROUPS[name].pictures.split()]
+        for picture in made:
+            if picture.exists():
+                smaller(picture)
         missing += [f"{p.stem} ({name})" for p in made if not p.exists() or p.stat().st_mtime < began - 1]
         print(f"{name}: {(time.time() - began) / 60:.1f} minutes", flush=True)
     print(f"not made: {', '.join(missing)}" if missing else "every picture was made")

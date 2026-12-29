@@ -26,7 +26,7 @@ $ choicegraph calibrate work_modes --accept      # make the result the project's
 | [The calibration file](calibration-file.md) | every key, row patterns, methods, how it works, all limitations, time and memory |
 | [The browser app](ui-run.md#a-calibration) | the same with buttons: set it up, follow each pass, read the report and accept its numbers |
 
-[![A calibration running in the browser app: a bar for each pass, with 9, 20 and 20 of 23 target rows met, and pass 4 running](ui-calibrate.png)](ui-run.md#a-calibration)
+[![A calibration running in the browser app: a bar for each pass, with 16, 23 and 24 of 27 target rows met, and pass 4 running](ui-calibrate.png)](ui-run.md#a-calibration)
 
 ## How to
 
