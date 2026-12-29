@@ -100,7 +100,7 @@ clock: depart / 2
 ```
 
 - **More numbers are fitted, and the survey carries them.** Where fewer than 10 people left in a half hour, it shares its number with the next ones.
-- **A run takes no longer.** 100,000 homes choose their whole day in about 40 seconds, on four cores.
+- **A run takes a little longer.** All 1.47 million homes choose their whole day in 4 and a half minutes on four cores, and in under 4 with whole hours. 100,000 homes take about 40 seconds either way.
 - **Minutes would be too fine.** People round when they answer: 46 of 100 trips are said to leave at a full or a half hour, and 91 at a multiple of five minutes.
 
 ## How well each model fits

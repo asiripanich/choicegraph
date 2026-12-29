@@ -41,11 +41,11 @@ $ uv run choicegraph run examples/brisbane/project --name base                  
 $ uv run --extra aequilibrae python examples/brisbane/check.py examples/brisbane/project/runs/base
 ```
 
-**Everyone took 3 and a half minutes and 3.3 GB of memory** on a machine with 4 cores: 3,780,582 people, 3.78 million tours and 8.74 million
+**Everyone took 4 and a half minutes and 3.3 GB of memory** on a machine with 4 cores: 3,780,582 people, 3.78 million tours and 8.74 million
 trips. The last command compares the run with what no model was fitted on, and writes every number to `check.csv` in the run's folder.
 
-**A run [uses every core](workers-memory-chunks.md#what-a-run-picks).** It put the 1.47 million households in 8 blocks, 4 at once. In one piece they take 9
-minutes and 5.1 GB. We compared the two: every person, tour and trip came out the same.
+**A run [uses every core](workers-memory-chunks.md#what-a-run-picks).** It put the 1.47 million households in 8 blocks, 4 at once. In one piece they take 12
+minutes and 5.5 GB. We compared the two: every person, tour and trip came out the same.
 
 ## Is it any good?
 
