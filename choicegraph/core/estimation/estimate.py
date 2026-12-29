@@ -55,6 +55,7 @@ import polars as pl
 from ..._yaml import read_spec_yaml, read_yaml
 from ...engine import ALT_COLUMN, SAMPLE_KEY, CompiledModel
 from ...errors import ChoicegraphError, SpecError
+from ...machine.files import write_whole
 from ...spec_tree import is_constant_name
 from ...viazone import VIA_KEY
 from ..choices.entity_choice import EntityChoice
@@ -1049,7 +1050,7 @@ def _write_tables(
         "choices": {m: comparison.choices(folder / m) for lot in lots if lot.skipped is None for m in lot.models},
         "began_with": began,
     }
-    (folder / FIT).write_text(json.dumps(says, indent=2) + "\n", encoding="utf-8")
+    write_whole(folder / FIT, json.dumps(says, indent=2) + "\n")  # the app may read it meanwhile
 
 
 def _near(file: str, found: Survey) -> str:

@@ -93,10 +93,12 @@ import gc
 import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from functools import partial
 from http import HTTPStatus
 from typing import Any
 
 from ..errors import ChoicegraphError
+from ..machine.files import insist
 from . import (
     add_step,
     against,
@@ -174,11 +176,20 @@ class Answers:
 
     def to_question(self, route: str, query: Mapping[str, str]) -> tuple[int, str]:
         """The answer to GET `route`."""
-        return said(self._asked, route, query)
+        return said(self._settled, route, query)
 
     def to_order(self, route: str, body: dict) -> tuple[int, str]:
         """The answer to POST `route`, once it is done."""
         return said(self._done, route, body)
+
+    def _settled(self, route: str, query: Mapping[str, str]) -> object:
+        """The answer, asked for again when a file changed under it: an edit, an undo or a fit may take out a file that was
+        there as the question began, and Windows refuses to read one in the instant in which it is replaced or deleted."""
+        ask = partial(insist, partial(self._asked, route, query), self.workspace.root)
+        try:
+            return ask()
+        except FileNotFoundError:
+            return ask()
 
     def _asked(self, route: str, query: Mapping[str, str]) -> object:
         ws, name = self.workspace, query.get("name", "")
