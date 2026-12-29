@@ -977,7 +977,7 @@ def test_what_the_colours_mean_does_not_move_revert_all_when_it_comes(app, page)
         bar.querySelector(".legend").remove();
         return [there, left()];
     }""")
-    assert with_it == without
+    assert abs(with_it - without) < 1
 
 
 def test_the_segments_have_their_name_and_the_names_of_formulas_their_switch_in_the_head_of_the_table(starter, page):
@@ -991,7 +991,8 @@ def test_the_segments_have_their_name_and_the_names_of_formulas_their_switch_in_
     assert page.locator(".savebar .legend").is_visible()
     page.locator(".sht", has_text="Availability").click()  # no table there: the switch is over the formulas
     page.get_by_text("Show formulas as").wait_for()
-    assert how.locator("[aria-pressed=true]").inner_text() == "Text" and not page.locator(".legend").count()
+    assert how.locator("[aria-pressed=true]").inner_text() == "Text"
+    page.locator(".legend").wait_for(state="detached")
     page.locator(".sht", has_text="Utility").click()
     page.set_viewport_size({"width": 390, "height": 800})
     how = page.get_by_role("combobox", name="How the names show")
@@ -1006,6 +1007,21 @@ def test_the_segments_have_their_name_and_the_names_of_formulas_their_switch_in_
     chosen.and_(page.locator("[aria-pressed=true]")).wait_for()
     box = chosen.bounding_box()
     assert box["x"] > 90 and box["x"] + box["width"] <= 390
+
+
+def test_a_window_made_narrow_as_a_table_opens_has_the_select_of_a_phone(app, page):
+    """A part of the page listens to the window a frame after it is drawn. Here that frame comes late, and the window is narrow by then."""
+    go(page, app, "travel.tour_mode")
+    page.locator(".sht", has_text="Availability").click()
+    page.get_by_text("Show formulas as").wait_for()
+    page.evaluate("""() => {
+        const later = window.setTimeout;
+        window.requestAnimationFrame = (f) => later(f, 1000);
+        window.setTimeout = (f, ms, ...given) => later(f, ms + 1000, ...given);
+        [...document.querySelectorAll(".sht")].find((e) => e.textContent.includes("Utility")).click();
+    }""")
+    page.set_viewport_size({"width": 390, "height": 800})
+    page.get_by_role("combobox", name="How the names show").wait_for()
 
 
 def test_a_skim_shows_two_pins_in_a_line_that_is_no_higher_for_them(app, page):

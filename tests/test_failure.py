@@ -198,7 +198,7 @@ def in_blocks(city):
         ("__import__('os')._exit(3)", "block 1 died (exit code 3); it may have run out of memory"),
     ],
 )
-def test_a_run_in_blocks_names_the_block_and_the_step(city, capsys, line, why):
+def test_a_run_in_blocks_names_the_block_and_the_step(city, capsys, spawned, line, why):
     n = break_step(in_blocks(city), "make_tours", line)
     assert main(["run", str(city), "--blocks", "2", *OPT]) == 1
     out = capsys.readouterr().err
