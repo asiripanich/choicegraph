@@ -114,7 +114,8 @@ def tolled(tmp_path_factory):
     """The test city as it is, and with a toll on what is driven."""
     root = toll_city.make(tmp_path_factory.mktemp("tolled") / "city")
     toll_city.run(root, "base")
-    toll_city.run(root, "toll", "toll")
+    for name in ("toll", "retired", "both"):
+        toll_city.run(root, name, name)
     yield from served(root)
 
 
@@ -2726,6 +2727,17 @@ def test_who_gains_is_told_by_group_and_by_where_they_live(tolled, page, width):
     page.reload()  # the address has it all
     card.get_by_role("listitem").filter(has_text="District").first.wait_for()
     assert page.evaluate("document.documentElement.scrollWidth") == width
+
+
+def test_who_gains_names_what_its_amounts_do_not_count(tolled, page):
+    go(page, tolled, "results?base=base&runs=retired&show=gains")
+    page.get_by_role("heading", name="Who gains can't be told").wait_for()
+    page.get_by_text("only other steps read retire_at").wait_for()
+    assert page.get_by_text("neither gain nor lose").count() == 0
+    go(page, tolled, "results?base=base&runs=both&show=gains")
+    card = page.get_by_role("article", name="Who gains")
+    card.get_by_role("heading", name=re.compile(r"^Households lose \$")).wait_for()
+    card.get_by_text("retire_at is not in these numbers").wait_for()
 
 
 def test_who_gains_says_so_where_money_and_minutes_go_different_ways(tolled, page):

@@ -22,6 +22,7 @@ groups             a line for each, with what it is as core.dashboard.could has 
 map                with `where` asked for: {by, areas, zones, ids, names, of} as in core.dashboard.where, and of each place its `rows`
                    and money and minutes as above, lists each
 ranged             what the ranges are from: `seeds`, or `households`
+uncounted          what the scenario changes that is not in these numbers, in a sentence; "" where all of it is
 notes              what to know of these numbers
 
 The people are the base's: a group is of those who were in it there. Someone who makes no trip gains nothing, and counts in
@@ -43,6 +44,7 @@ from ..panels import by_zone, choice_sets, lots
 from ..panels.index import Index
 from ..panels.levels import above
 from ..panels.source import rows_of
+from ..reporting.words import few
 from ..saved import seeds
 from .benefits import AMOUNTS, Found, asked_of
 from .could import group_said
@@ -212,6 +214,33 @@ def _plain(value: float) -> float | None:
     return None if not np.isfinite(value) else float(f"{value:.6g}")
 
 
+# --------------------------------------------------------------------------- what is not in it
+def nothing_counted(pairs: Sequence[Found]) -> str:
+    """Why these amounts, all of them 0, say nothing of who gains: the scenario changes what they do not count. "" where they do."""
+    left = _uncounted(pairs)
+    if not left or any(found.each[c].fill_nan(0).abs().max() for found in pairs for c in ("money", "minutes")):
+        return ""
+    return (
+        f"the benefit counts what changes for {pairs[0].table} in {pairs[0].step}, and nothing does here: only other steps read "
+        f"{few(left)}. People may still gain or lose by it, so no 0 is shown"
+    )
+
+
+def _not_in_it(pairs: Sequence[Found]) -> str:
+    left = _uncounted(pairs)
+    if not left:
+        return ""
+    are, them = ("is", "it") if len(left) == 1 else ("are", "them")
+    return (
+        f"{few(left)} {are} not in these numbers: only steps other than {pairs[0].step} read {them}, and what people gain or lose "
+        "there is not counted"
+    )
+
+
+def _uncounted(pairs: Sequence[Found]) -> list[str]:
+    return list(dict.fromkeys(what for found in pairs for what in found.uncounted))
+
+
 # --------------------------------------------------------------------------- the answer
 def said(
     index: Index,
@@ -259,6 +288,7 @@ def said(
         "table": first.table,
         "unit": who.table,
         "homes": list(first.homes),
+        "uncounted": _not_in_it(pairs),
         "notes": _notes(pairs),
         "theirs": bool(theirs),
     }

@@ -52,7 +52,7 @@ from ..settings.extends import package_files
 from ..steps.steps import ModelStep
 from ..world.layout import Layout
 from ..world.links import link_path
-from . import apart
+from . import apart, uncounted
 
 if TYPE_CHECKING:
     from ...engine import BoundModel
@@ -80,6 +80,7 @@ class Found:
     notes: list[str]
     homes: tuple[int, int]  # the households that were asked, and those that the run has
     left_out: tuple[int, int]  # choosers of the two runs with nothing left to choose from, and all of them
+    uncounted: list[str]  # what the scenario changes that is not in these amounts (dashboard.uncounted)
 
 
 def model_of(decl: Declarations) -> tuple[str, ModelStep, ChoiceModel] | None:
@@ -138,7 +139,8 @@ def people(base: Results, run: Results, given_up: Callable[[], bool] = lambda: F
     if why := why_not(base, run):
         raise SpecError(why)
     told = [[str(one.folder), one.meta.get("key"), one.meta.get("ended")] for one in (base, run)]
-    code = Path(__file__).read_text(encoding="utf-8")  # another choicegraph may say it in another way
+    # another choicegraph may say it in another way
+    code = [Path(file).read_text(encoding="utf-8") for file in (__file__, uncounted.__file__)]
     key = hashlib.sha256(json.dumps([told, code]).encode()).hexdigest()[:24]
     kept = Layout(run.folder).state / FOLDER / f"{key}.parquet"
     if not kept.exists():
@@ -205,7 +207,9 @@ def worked_out(base: Path, run: Path) -> Found:
     added = pl.concat(parts).group_by("household", "person").agg(pl.all().sum()).sort("household", "person")
     notes += _of_prices(sides[1])
     of = (len(asked), len(homes[0]))
-    return Found(package, step.label, model.choosers, whose, added, list(dict.fromkeys(notes)), of, (gone, rows))
+    notes = list(dict.fromkeys(notes))
+    left = uncounted.changes(sides[0], sides[1], step)
+    return Found(package, step.label, model.choosers, whose, added, notes, of, (gone, rows), left)
 
 
 def asked_of(homes: pl.Series) -> pl.Series:
@@ -395,6 +399,7 @@ def main(base: str, run: str, to: str) -> None:
         "notes": found.notes,
         "homes": list(found.homes),
         "left_out": list(found.left_out),
+        "uncounted": found.uncounted,
     }
     found.each.write_parquet(to, metadata={"about": json.dumps(about)})
 
