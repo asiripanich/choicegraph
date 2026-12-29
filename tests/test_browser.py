@@ -2585,6 +2585,40 @@ def test_a_summary_that_is_open_makes_way_for_a_decision(app, page):
     page.get_by_role("article", name="tour_mode").wait_for()
 
 
+@pytest.fixture(scope="module")
+def greys(tmp_path_factory):
+    """A project with a decision that What they could choose cannot show, and a table that a map cannot."""
+    models = dict(day_project.MODELS)
+    models["workplace_location.yaml"] = models["workplace_location.yaml"].replace("od.MINUTES", "od.DIST")
+    models["summaries.yaml"] = "summaries:\n  each_age: {python: steps.each_age, reads: [persons.age]}\n"
+    code = 'def each_age(persons):\n    return persons.group_by("age").len().sort("age")\n'
+    root = day_project.make(tmp_path_factory.mktemp("greys") / "project", models=models, code=code)
+    day_project.skims(root, also="DIST")
+    day_project.run(root)
+    yield from served(root)
+
+
+@pytest.mark.parametrize(
+    ("look", "name", "why"),
+    [
+        ("could", "workplace_location", "it chooses among the zones"),
+        ("map", "each_age", "it is worked out by Python code"),
+    ],
+)
+def test_a_click_on_a_grey_name_says_why_it_cannot_be_shown(greys, page, look, name, why):
+    go(page, greys, f"results?base=base&show={look}")
+    decisions = page.get_by_role("navigation", name="Decisions")
+    decisions.get_by_text("or says why not").wait_for()  # with the first answer
+    grey = decisions.locator("button.cant")
+    assert grey.count() == 1 and grey.get_attribute("title").startswith(f"{name}: {why}")
+    grey.click()
+    said = page.locator("section.cstate").filter(has_text=why)
+    said.wait_for()
+    assert decisions.locator("[aria-current=true]").get_attribute("title").startswith(name) and name in page.url
+    decisions.locator("button:not(.cant)").first.click()
+    said.wait_for(state="detached")
+
+
 def test_where_a_run_differs_from_its_base_on_a_map(app, page, city):
     """The numbers are those of the server, which tests/test_dashboard_where.py counts; here: that they are in the right places."""
     go(page, app, "results?base=base&runs=short_walks")
@@ -4059,7 +4093,7 @@ def test_what_is_picked_or_typed_in_an_estimation_stays_in_sight_while_it_is_sav
     assert painted(chose, lambda box: box.select_option("tours.said")) == ["", "tours.said"]
     page.get_by_role("region", name="What is fitted").get_by_role("button", name="More settings").click()
     assert painted(page.get_by_label("Highest").first, entered("2")) == ["", "2"]
-    raw = yaml.safe_load(mine.read_text())
+    raw = once(page, lambda: yaml.safe_load(mine.read_text()), lambda got: "move" in got["parameters"][0])
     assert raw["models"] == {"tour_mode": {"observed": "tours.said"}} and raw["parameters"][0]["move"][1] == 2
 
 
@@ -4975,6 +5009,28 @@ def tab_to(page, wanted, back: bool = False) -> None:
         if wanted.evaluate("e => e === document.activeElement"):
             return
     raise AssertionError(f"the Tab key does not get to {wanted}")
+
+
+def test_a_time_set_as_a_panel_opens_is_the_time_that_the_panel_says(days, page):
+    """What a panel says of the time of day follows the clock once the panel listens, a frame after it is drawn. A time
+    set in between was not heard: the clock said 4:00, and the panel where the person is at 8:44."""
+    person = told(days, "household", id=WORKERS)["people"][0]
+    go(page, days, address("base", WORKERS))
+    panel(page, "The household").wait_for()
+    page.evaluate(
+        """(name) => new Promise((done) => {
+            new MutationObserver((_, watch) => {  // called as soon as the panel is drawn, before a frame goes by
+                if (!document.querySelector(".hh-one")) return;
+                watch.disconnect();
+                const key = new KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true });
+                done(document.querySelector("[role=slider]").dispatchEvent(key));
+            }).observe(document.body, { childList: true, subtree: true });
+            const people = document.querySelector('[aria-label="Whose day"]');
+            [...people.querySelectorAll("button")].find((b) => b.textContent.includes(name)).click();
+        })""",
+        person["name"],
+    )
+    sees(page, "4:00 At home", ".hh-one")
 
 
 def test_the_keyboard_alone_moves_the_clock_and_gets_to_a_choice(days, page):
