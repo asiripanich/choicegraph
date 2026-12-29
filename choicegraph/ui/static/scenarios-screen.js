@@ -8,7 +8,7 @@ import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { and, api, Box, focusOn, kept, sentence, soft, useAway, useKept } from "./common.js";
 import { SomethingElse } from "./scenarios-add.js";
 import { DeleteIt, Menu, Name, NewScenario, Runs, StartFrom } from "./scenarios-forms.js";
-import { Numbers, saidBy, toldOf } from "./scenarios-numbers.js";
+import { Numbers, saidBy, toldOf, worked } from "./scenarios-numbers.js";
 import { OwnProject, ownProject } from "./scenarios-own.js";
 import { MakeProject, NotNow, promotion } from "./scenarios-promote.js";
 import { Row } from "./scenarios-row.js";
@@ -101,13 +101,14 @@ export function ScenariosScreen({ changes, post, promote, undo, reads, open, run
     await mine;
     if (going.current.get(id) === mine) going.current.delete(id);
   };
-  // the same of the numbers of a coefficient that has several: args is {all: a value} or {values: {a number: its value}}
-  const change = async (column, row, args) => {
-    const id = `${column.id} ${row.id}`;
+  // the same of the numbers of a coefficient that has several: asked is {all: a value} or {values: {a number: its value, or ["×", 0.9]}},
+  // which is times what the number is once the edit before this one is there, in whichever scenario
+  const change = async (column, row, asked) => {
+    const id = row.id;
     lately.current = column.id;
     const one = async (before) => {
       await before;
-      const sheet = newest.current, now = sheet.rows.find((x) => x.id === row.id) || row, { names } = now.numbers, { own } = saidBy(now, column.id);
+      const sheet = newest.current, now = sheet.rows.find((x) => x.id === row.id) || row, { names } = now.numbers, { own } = saidBy(now, column.id), args = worked(now, column.id, asked);
       const gone = !Object.values(args.values || { all: args.all }).some(Boolean) && !Object.keys(now.cells).some((c) => c !== column.id);
       if (gone) keep(now);
       const its = args.values ? Object.keys(args.values) : names;

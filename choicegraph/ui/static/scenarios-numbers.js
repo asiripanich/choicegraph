@@ -26,6 +26,9 @@ export const wordsOf = ({ numbers }, k) => numbers.at[k].map((v, n) => {
 const textOf = (x) => typeof x === "string" ? x : x.text;  // of a study it is a cell
 // what a scenario has for a number: its own, that of one that it starts from, or the project's
 const hasOf = (r, id, k) => { const { own, theirs } = saidBy(r, id); return own[k] !== undefined ? textOf(own[k]) : theirs[k] ? theirs[k][0] : r.numbers.base[k]; };
+// what an edit asks for, with each "times" worked out from what the number is now
+export const worked = (r, id, asked) => !asked.values ? asked :
+  { values: Object.fromEntries(Object.entries(asked.values).map(([name, v]) => [name, Array.isArray(v) ? timesOf(v, Number(hasOf(r, id, r.numbers.names.indexOf(name)))) : v])) };
 const span = (texts) => { const all = texts.map(Number), a = Math.min(...all), b = Math.max(...all); return a === b ? fmt(a) : `${fmt(a)} to ${fmt(b)}`; };
 
 // One of its numbers as a row of the sheet has it
@@ -90,7 +93,7 @@ export function Numbers({ r, shown, show, change, tell, latest, ...row }) {
   const head = html`<button class="num-fold" aria-expanded=${isOpen ? "true" : "false"} onClick=${() => isOpen ? show("") : open()}>${soft(r.name)}</button>`;
   const more = html`<button class="link num-show" onClick=${() => isOpen ? show("") : open()}>${word}</button>`;
   const each = (c, v, k) => { if (isStudy(c)) return put(c, alone(r, k), v); const x = v && readNumber(v), times = timesIn(v);
-    return change(c, { values: { [nameOf(r, k)]: times ? timesOf(times, Number(hasOf(r, c.id, k))) : x === null ? v : x } }); };
+    return change(c, { values: { [nameOf(r, k)]: times || (x === null ? v : x) } }); };
   const place = (k) => numbers.at[k][0], list = numbers.names.map((_, k) => k).sort((a, b) => place(a) - place(b));
   const has = (k) => Object.values(numbers.said || {}).some(({ own }) => own[k] !== undefined);
   const few = every || n <= FEW ? list : list.filter((k, i) => i < FEW || has(k));
@@ -189,7 +192,7 @@ function Table({ r, live, columns, on: c, show, change, each, tell }) {
   const all = () => {
     const times = timesIn(text), x = readNumber(text);
     if (!times && x === null) { tell(html`<b>${text}</b> is not a number, so nothing changed.`); return; }
-    write(chosen.map((k) => [k, times ? timesOf(times, Number(hasOf(r, c.id, k))) : x]));
+    write(chosen.map((k) => [k, times || x]));
     setText("");
   };
   const paste = (e, i0, q0) => {
