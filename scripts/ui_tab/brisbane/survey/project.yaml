@@ -1,0 +1,9 @@
+# 5,000 homes of the South East Queensland Travel Survey of 2017 to 2024, for the two estimations of the project around it.
+extends: ..
+skims: ../../inputs/skims.omx    # from survey/inputs/
+inputs:   # households and persons have the names that the project gives them, in survey/inputs/
+  zones: ../../inputs/zones
+  school_times: ../../inputs/school_times
+  tours: tours
+  trips: trips
+  joint_tour_participants: joint_tour_participants

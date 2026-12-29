@@ -4,7 +4,11 @@
 const fetched = window.fetch.bind(window);
 const at = (name) => new URL(name, document.baseURI).href;
 // where Python's files are: the first thing that a worker is told
-const first = fetched(at("tab.json")).then((r) => r.json()).then(({ pyodide, code, stored, project }) => ({ pyodide: at(pyodide), code: at(code), stored: at(stored), project }));
+const about = fetched(at("tab.json")).then((r) => r.json());
+// the example that the address asks for (?example=brisbane), or the first
+const EXAMPLE = new URLSearchParams(location.search).get("example");
+const chosen = ({ examples }) => examples.find(({ id }) => id === EXAMPLE) || examples[0];
+const first = about.then((said) => ({ pyodide: at(said.pyodide), code: at(said.code), stored: at(chosen(said).stored), project: chosen(said).project }));
 let polars;  // as the app's Python compiled it, for that of a run
 // A worker that Python begins in. What it is told before Python is there waits for it
 function made(todo = {}) {
@@ -17,9 +21,9 @@ function made(todo = {}) {
 const GET = "Download this project";
 const bar = document.createElement("header");
 bar.className = "in-tab";
-bar.innerHTML = `<p><b>In this tab</b> <span role="status"></span></p><button type="button" class="get">${GET}</button><a href="../install.html">Install choicegraph</a><a href="../in-your-browser.html">Docs</a><button type="button" class="shut" aria-label="Close this bar" title="Close this bar">×</button>`;
+bar.innerHTML = `<p><b>In this tab</b> <span role="status"></span></p><label class="examples" hidden>Example <select></select></label><button type="button" class="get">${GET}</button><a href="../install.html">Install choicegraph</a><a href="../in-your-browser.html">Docs</a><button type="button" class="shut" aria-label="Close this bar" title="Close this bar">×</button>`;
 document.body.prepend(bar);
-const READY = "Everything runs in this tab, and your model stays in it. A reload forgets what you change.";
+let ready = "Everything runs in this tab, and your model stays in it. A reload forgets what you change.";
 let closed = false;
 bar.querySelector(".shut").onclick = () => { closed = bar.hidden = true; };
 // a bar that was closed comes back only for what is wrong
@@ -28,6 +32,24 @@ const says = (text, wrong) => {
   bar.classList.toggle("wrong", !!wrong);
   bar.hidden = closed && !wrong;
 };
+
+// The other examples, each a page of its own: what was done in this one is gone then, as after any reload. A page fetches the data of
+// its own example alone
+let did = false;  // whether the person changed or ran anything
+about.then((said) => {
+  if (chosen(said).says) ready = `${chosen(said).says} ${ready}`;
+  if (said.examples.length < 2) return;
+  const list = bar.querySelector(".examples"), select = list.querySelector("select"), now = chosen(said).id;
+  select.append(...said.examples.map(({ id, name }) => new Option(name, id, false, id === now)));
+  select.onchange = () => {
+    if (did && !confirm("Another example starts afresh. What you changed and ran here is forgotten, unless you downloaded this project. Go on?")) {
+      select.value = now;
+      return;
+    }
+    location.href = `${location.pathname}?example=${select.value}`;
+  };
+  list.hidden = false;
+}, () => {});  // the worker says what is wrong
 
 // ---------------------------------------------------------------------- the app
 const { worker: app, tell } = made({ app: true });
@@ -44,12 +66,12 @@ app.onmessage = ({ data }) => {
   if (data.stage) says(`${data.stage}…`);
   if (data.polars) polars = data.polars;
   if (data.broken) failed(data.broken);
-  if (data.ready) says(READY);
+  if (data.ready) says(ready);
   if (data.id) { asked.get(data.id).yes(data); asked.delete(data.id); }
-  if (data.run && ONE_PYTHON) { waits = true; tell({ runHere: { run: data.run, argv: data.argv } }); }
+  if (data.run && ONE_PYTHON) { wait(true); tell({ runHere: { run: data.run, argv: data.argv } }); }
   else if (data.run) start(data);
   if (data.stop) end();
-  if (data.doing !== undefined) { waits = !!data.doing; says(waits ? `Running ${data.doing}. On a phone the app waits until the run has ended…` : READY); }
+  if (data.doing !== undefined) wait(data.doing);
 };
 
 const ask = (what, given) => new Promise((yes, no) => {
@@ -106,6 +128,7 @@ window.fetch = async (what, init = {}) => {
   if (broken) throw new TypeError(broken);
   // a second press of Start would otherwise wait its turn, and start another run
   if (waits && init.body) return new Response(JSON.stringify({ error: "The app waits until the run has ended. Try again then." }), { status: 409 });
+  did ||= !!init.body;
   const { status, text } = await ask("ask", { route: address.pathname.slice("/api/".length), query: Object.fromEntries(address.searchParams), body: init.body });
   return new Response(text, { status, headers: { "Content-Type": "application/json" } });
 };
@@ -115,6 +138,10 @@ let going = null;  // the worker of the run that goes. Python begins in it when 
 // a phone ends a page whose memory grows past a part of its own, so there the app's Python does the run too
 const ONE_PYTHON = matchMedia("(pointer: coarse)").matches;
 let waits = false;  // while it does
+function wait(doing) {  // the step that it is at, or true before the first
+  waits = !!doing;
+  says(waits ? `Running${doing === true ? "" : ` ${doing}`}. On a phone the app waits until the run has ended…` : ready);
+}
 
 function start({ run, argv, files, gone }) {
   const mine = going = made();
