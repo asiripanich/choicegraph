@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/830038405b37817fd0e62f1280fb66c5a354b95c">8300384</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/2650e786130d6e5b65edf34e950d5be5e35f75eb">2650e78</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -454,6 +454,8 @@ try, and two estimations on 5,000 homes of the travel survey. It leaves out the 
 <code class="docutils literal notranslate"><span class="pre">estimations/NAME/specifications/</span></code>. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span> <span class="pre">NAME</span> <span class="pre">--new</span> <span class="pre">SPEC</span></code> makes one, <code class="docutils literal notranslate"><span class="pre">--specification</span> <span class="pre">SPEC</span></code> fits it, and <code class="docutils literal notranslate"><span class="pre">--compare</span></code> says which explains better what people chose, with BIC and a test (a likelihood ratio when one is a
 special case of the other, else Vuong's test). <code class="docutils literal notranslate"><span class="pre">--specification</span> <span class="pre">SPEC</span> <span class="pre">--accept</span></code> puts it in place of the project's model, keeps the old one, and lists what to fit, calibrate and run again. <code class="docutils literal notranslate"><span class="pre">--keep-as</span> <span class="pre">SCENARIO</span></code> makes it a scenario.
 The estimation page of the app does all of it under <strong>Specifications</strong>, and tries one in a run first (<a class="reference internal" href="../compare-specifications.html"><span class="std std-doc">Compare specifications</span></a>).</p></li>
+<li><p><strong>Two specifications beside each other on the page of an estimation no longer stop now and then with an error.</strong> The page asks for the list and for a pair at the same moment, and one could read the kept comparison while the other was still
+writing it. It is now written beside its place and put there whole.</p></li>
 <li><p><strong>A scenario can bring its own copy of a model.</strong> <code class="docutils literal notranslate"><span class="pre">specs:</span> <span class="pre">car_nest</span></code> names a folder beside the scenario's file, laid out as the project's <code class="docutils literal notranslate"><span class="pre">packages/</span></code>, with the specs and coefficients that the run reads in place of the
 project's: another term, another nest or another attribute. Every step and logsum that reads the model gets it, the saved run keeps it, and a scenario that starts from it has it too, so a policy is compared on the
 same model. The steps stay the project's (<a class="reference internal" href="../other-terms.html"><span class="std std-doc">With terms of its own</span></a>).</p></li>
