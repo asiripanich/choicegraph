@@ -129,9 +129,9 @@ function Made({ name, signature, go, run, toRuns, saved }) {
   const plan = useAsked(key, () => api(`calibration?name=${encodeURIComponent(name)}`));
   const it = got.said;
   const write = async (op, more) => {
+    setError(null);  // as it is sent: the answer to an edit before this one must not take away why this one was refused
     try {
       const out = await api("calibration", { op, name, ...more });
-      setError(null);
       left.current = out.signature;
       saved(out.changes);
       return true;

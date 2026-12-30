@@ -4313,6 +4313,7 @@ def test_a_tick_in_the_table_of_numbers_shows_at_once_and_is_taken_back_when_it_
     numbers.get_by_role("button", name=train).click()  # one of the row
     numbers.get_by_text("22 of 24 numbers fitted").wait_for()
     assert low.evaluate("box => box.indeterminate")
+    late = first_late(page, "/api/estimation$")
     low.click()  # some of them: a click fits them all
     numbers.get_by_text("24 of 24 numbers fitted").wait_for()
     once(page, mine.read_text, lambda text: "fixed" not in text)
@@ -4322,6 +4323,10 @@ def test_a_tick_in_the_table_of_numbers_shows_at_once_and_is_taken_back_when_it_
     )
     low.click()
     page.get_by_role("alert").get_by_text("the file is read only").wait_for()
+    with page.expect_response(re.compile("/api/estimation$")):
+        late[0][0].fulfill(response=late[0][1])  # the answer to the edit before comes only now
+    page.wait_for_timeout(500)  # the page has read it
+    assert page.get_by_role("alert").get_by_text("the file is read only").is_visible()
     numbers.get_by_text("24 of 24 numbers fitted").wait_for()
     assert low.is_checked()
     assert page.evaluate("document.documentElement.scrollWidth") == 390  # the columns slide inside the table
@@ -4340,6 +4345,27 @@ def test_what_is_picked_or_typed_in_a_calibration_stays_in_sight_while_it_is_sav
     assert painted(target.get_by_label("Only report it"), lambda box: box.click()) == [True, False]
     gap = target.get_by_label("How a gap counts")
     assert painted(gap, lambda box: box.select_option("absolute")) == ["squared", "absolute"]
+
+
+def test_why_an_edit_of_a_calibration_was_refused_stays_when_the_answer_before_comes_late(calibrated, page):
+    go(page, calibrated, "calibration/tight")
+    only = page.get_by_role("group", name="Target by_income")
+    only.get_by_role("button", name="More settings").click()
+    late = first_late(page, "/api/calibration$")
+    page.get_by_label("Highest").first.fill("2")
+    page.get_by_label("Highest").first.press("Enter")
+    once(page, lambda: late)
+    page.route(
+        re.compile("/api/calibration$"),
+        lambda route: route.fulfill(status=409, json={"error": "the file is read only"}),
+    )
+    only.get_by_label("How a gap counts").select_option("absolute")
+    said = page.get_by_role("alert").get_by_text("the file is read only")
+    said.wait_for()
+    with page.expect_response(re.compile("/api/calibration$")):
+        late[0][0].fulfill(response=late[0][1])
+    page.wait_for_timeout(500)  # the page has read it
+    assert said.is_visible()
 
 
 def test_an_estimation_is_made_and_changed_on_a_phone(surveyed, page):
