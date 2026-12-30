@@ -326,14 +326,16 @@ def test_each_example_of_an_agency_has_a_name_and_says_that_it_is_a_small_part()
     assert all("say nothing about the region" in says for _, says in agencies.EXAMPLES.values())
 
 
+SOURCE = Path(
+    os.environ.get("CHOICEGRAPH_ACTIVITYSIM_SOURCE") or Path(tempfile.gettempdir()) / "choicegraph-activitysim-source"
+)
+
+
 @pytest.fixture(scope="module")
 def examples(tmp_path_factory):
     """ActivitySim's source package (55 MB), which CI keeps from one run to the next (tests/test_example_activitysim.py)."""
-    kept = Path(tempfile.gettempdir()) / "choicegraph-activitysim-source"
     try:
-        return agencies.source(
-            Path(os.environ.get("CHOICEGRAPH_ACTIVITYSIM_SOURCE") or kept), tmp_path_factory.mktemp("source")
-        )
+        return agencies.source(SOURCE, tmp_path_factory.mktemp("source"))
     except (urllib.error.URLError, TimeoutError) as error:
         if os.environ.get("CI"):
             raise
@@ -343,11 +345,8 @@ def examples(tmp_path_factory):
 @pytest.mark.slow
 @pytest.mark.parametrize("name", agencies.HOMES)
 def test_an_example_of_an_agency_is_ready_to_run_with_the_skim_store_alone(name, examples, tmp_path, capsys):
-    shapes = [tmp_path / part for part in build.SHAPEFILE]
-    for file in shapes:
-        file.write_text("", encoding="utf-8")
     project = tmp_path / name
-    agencies.make(name, project, examples, shapes)
+    agencies.make(name, project, examples, SOURCE)
     left = {p.name for p in (project / "inputs").iterdir()}
     assert "skims" in left and not [file for file in left if file.endswith(".omx") or file.startswith("maz_to_maz")]
     assert (project / "LICENSE-ActivitySim.txt").is_file() and str(tmp_path) not in (
