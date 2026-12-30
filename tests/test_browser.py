@@ -1145,7 +1145,9 @@ def drag_to(page, start, end) -> None:
     )
     page.mouse.move(x, y)
     page.mouse.down()
-    page.mouse.move(u, v, steps=4)
+    page.mouse.move(
+        u, max(v, 1), steps=4
+    )  # inside the window: a row above it is scrolled to, and Firefox hears of no mouse out there
 
 
 def drag(page, start, end) -> None:
