@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/71a47cbd6e708ec23652b32353153f0ef5d127f6">71a47cb</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ec2cb32f07b068375188383999cb0a5d6003fea1">ec2cb32</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -480,7 +480,8 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
   <text x="522" y="224" font-size="12" fill="var(--cg-mid, #5e596b)">the project stays as it is</text>
 </svg>
 </div>
-<p>You need <a class="reference internal" href="estimation.html"><span class="std std-doc">an estimation</span></a> that is set up. The pictures are of the <a class="reference internal" href="brisbane-estimates.html"><span class="std std-doc">Brisbane example</span></a>: how 23,375 households travelled, 58,690 tours.</p>
+<p>You need <a class="reference internal" href="estimation.html"><span class="std std-doc">an estimation</span></a> that is set up. The pictures are of the <a class="reference internal" href="brisbane-estimates.html"><span class="std std-doc">Brisbane example</span></a>: how 23,375 households travelled, 58,690 tours. They show
+how it came to <a class="reference internal" href="brisbane-estimates.html#the-ways-by-car-are-in-a-nest"><span class="std std-ref">its nest of the ways by car</span></a>: the project's model in them has none, and <code class="docutils literal notranslate"><span class="pre">car_nest</span></code> is the one that was written to the project.</p>
 <section id="in-the-browser-app">
 <h2>In the browser app<a class="headerlink" href="#in-the-browser-app" title="Link to this heading">¶</a></h2>
 <p>Open the estimation from <strong>Estimate it</strong> on the Run tab. <strong>Specifications</strong> is between <strong>Set-up</strong> and <strong>Result</strong>.</p>
@@ -489,7 +490,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <p><img alt="the terms of the specification car_nest, on a page like that of the model, with a bar that says that these are the terms of the specification and the project's own stay" src="_images/ui-specification-terms.png" /></p>
 <p><strong>3. Fit it.</strong> The project's own model needs a fit too, to compare with: <strong>Fit it again</strong> at the top of the page is for that one.</p>
 <p><strong>4. Compare.</strong> The list has the best one for its size at the top. Click one to see it beside the project's model, or pick another under <strong>beside</strong>:</p>
-<p><img alt="the list of five specifications beside the project's model with how well each fits, and car_nest_one_minute beside the project's model: better, what differs in the terms, and the coefficients of both" src="_images/ui-specifications.png" /></p>
+<p><img alt="the list of five specifications beside the project's model with how well each fits, and car_nest beside the project's model: better, what differs in the terms, and the coefficients of both" src="_images/ui-specifications.png" /></p>
 <p><strong>5. Try it in a run.</strong> The whole model runs once with it, and <strong>See what its run changes</strong> compares that run with the project's. Nothing is written to the project.</p>
 <p><strong>6. Write it to the project</strong>, in one of <a class="reference internal" href="#two-ways-to-write-it">two ways</a>.</p>
 </section>
@@ -518,20 +519,20 @@ estimation's, laid out as <code class="docutils literal notranslate"><span class
 <h2>Read the comparison<a class="headerlink" href="#read-the-comparison" title="Link to this heading">¶</a></h2>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">estimate</span> modes <span class="na">--compare</span> car_nest
 <span class="go">                       fitted  log-likelihood        BIC</span>
-<span class="go">  the project's model     278       -69,131.0  141,355.1</span>
-<span class="go">  car_nest                279       -69,049.4  141,202.8</span>
-<span class="go">  car_nest_one_minute     278       -69,050.1  141,193.3</span>
-<span class="go">  log_minutes             278       -69,180.6  141,454.4</span>
-<span class="go">  one_minute              277       -69,131.7  141,345.5</span>
-<span class="go">  transit_nest            279       -69,131.0  141,366.1</span>
+<span class="go">  the project's model     303       -68,608.0  140,600.1</span>
+<span class="go">  car_nest                304       -68,516.3  140,427.6</span>
+<span class="go">  car_nest_one_minute     303       -68,517.1  140,418.2</span>
+<span class="go">  log_minutes             303       -68,656.9  140,697.8</span>
+<span class="go">  one_minute              302       -68,608.7  140,590.5</span>
+<span class="go">  transit_nest            304       -68,608.0  140,611.1</span>
 
 <span class="go">tour_mode_choice and atwork_subtour_mode_choice: car_nest fits better than the project's model (chance alone makes as large a difference in less than 0.1% of surveys)</span>
 <span class="go">trip_mode_choice: the two say the same of every choice</span>
 
 <span class="go">  the 15 that differ most, of 217 (standard error)   the project's model              car_nest</span>
-<span class="go">  mu[by_car]                                                           -        0.7276 (0.024)</span>
-<span class="go">  asc[work/SHARED2]                                         -2.5 (0.055)        -1.823 (0.071)</span>
-<span class="go">  asc[work/SHARED3]                                         -3.86 (0.09)         -2.836 (0.11)</span>
+<span class="go">  mu[by_car]                                                           -        0.7145 (0.023)</span>
+<span class="go">  asc[work/SHARED2]                                         -2.5 (0.055)         -1.791 (0.07)</span>
+<span class="go">  asc[work/SHARED3]                                        -3.861 (0.09)         -2.786 (0.11)</span>
 <span class="go">  ...</span>
 </pre></div>
 </div>

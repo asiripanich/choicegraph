@@ -9,7 +9,7 @@ the school's hour, and whose car is gone for that time.
 
 ![The day of a home of the run with one car, two parents who work and two children: who is out at each hour, who drives the children, and where the car is](_static/brisbane/school-run.svg)
 
-*A home of the run, in Wilston, with names that we made up.* At 8:00 Ann takes both children to school in Grange and drives on to work. At 15:00 she
+*A home of the run, in Wilston, with names that we made up.* At 8:00 Ann takes both children to school in Grange and drives on to work. At 14:30 she
 fetches them on her way home. Ben would like the car too, but the home gains more when Ann has it, so he takes the bus.
 
 ## How a home decides
@@ -19,8 +19,8 @@ fetches them on her way home. Ben would like the car too, but the home gains mor
 1. **The school says when.** When a child leaves for school and for home is chosen before anything that a parent does.
 2. **Each child gets one of five answers**, the youngest first: one parent or the other, on the way to work or only for it, or nobody of the home. Then the same for
    the way home.
-3. **Children with the same parent share the car.** It leaves in the hour of the youngest, and those of one school get out together.
-4. **Work fits around it.** Who drops a child on the way chooses among the hours of work that begin with that. A drive only for the child is a tour of its own.
+3. **Children with the same parent share the car.** It leaves in the half hour of the youngest, and those of one school get out together.
+4. **Work fits around it.** Who drops a child on the way chooses among the times of work that begin with that. A drive only for the child is a tour of its own.
 5. **The car is out with that parent**, and [the home shares its cars](brisbane-cars.md) with that known. In a home with one car, only one parent can drive.
 
 "Nobody of the home" is a child who walks, cycles, takes the bus, or rides with somebody else's parent. How the child goes then is
@@ -49,16 +49,16 @@ someone else. Each row below is [a scenario](scenarios.md) of one or two lines. 
 
 | Policy | In the scenario | What follows, in the whole region |
 | --- | --- | --- |
-| **Pupils who live near their school walk, cycle or take the bus** | `walk_to_school_km: 2` | Nobody of the home drives 42 of 100 children to school, where it was 27. From 8 to 9, one car in ten fewer sets out, and 3% fewer in the whole day. 6 of 10 parents who no longer take a child leave for work earlier. The kilometres driven hardly change (0.2% fewer), as a drive to a school so near is only 1.3 km long |
-| **High schools start and end 30 minutes later** | `high_schools_later: 30` | 73 of 100 pupils of 12 to 17 leave home from 8 on, where it was 53. So 9% fewer cars set out from 7 to 8, and 7% more from 8 to 9, which is the busiest hour already |
-| **Buses, trains and ferries a fifth faster** | [`faster_transit`](brisbane-reproduce.md) | A fifth more children go to school by transit, and a fifth more people to work. But few parents are freed by it: nobody of the home drives 28 of 100 children, where it was 27. The kilometres driven fall by 1.6% |
+| **Pupils who live near their school walk, cycle or take the bus** | `walk_to_school_km: 2` | Nobody of the home drives 41 of 100 children to school, where it was 28. In the busiest half hour, from 8:00, one car in ten fewer sets out, and 3% fewer in the whole day. Of the parents who no longer take a child on their way, two in three leave for work earlier. The kilometres driven hardly change (0.1% fewer), as a drive to a school so near is only 1.6 km long |
+| **High schools start and end 30 minutes later** | `high_schools_later: 30` | 71 of 100 pupils of 12 to 17 leave home from 8 on, where it was 53. So 29% more cars set out between 8:30 and 9:00. The three half hours before lose 4% to 10%, the busiest one, from 8:00, among them |
+| **Buses, trains and ferries a fifth faster** | [`faster_transit`](brisbane-reproduce.md) | 16% more children go to school by transit, and 19% more people to work. But few parents are freed by it: nobody of the home drives 28 of 100 children, as before. The kilometres driven fall by 1.7% |
 
-![Cars that set out in each hour of a school day, today and with each of two policies: pupils near their school walk or cycle, and high schools that start 30 minutes later](_static/brisbane/school-policies.svg)
+![Cars that set out in each half hour of a school day, today and with each of two policies: pupils near their school walk or cycle, and high schools that start 30 minutes later](_static/brisbane/school-policies.svg)
 
-**In the home in Wilston, the whole day changes when the children walk.** The school is 1.4 km away. Now Ben has the car. Ann takes the bus, and with nobody
+**In the home in Wilston, the whole day changes when the children walk.** The school is 1.4 km away. Now Ben has the car. Ann walks to work at 5:30, and with nobody
 to drop or to fetch she works a longer day.
 
-![The day of the same home when the children walk to school: Ben is out with the car from 7:00 to 16:00, Ann goes by bus from 7:00 to 18:00](_static/brisbane/school-run-walk.svg)
+![The day of the same home when the children walk to school: Ben is out with the car from 7:30 to 16:30, Ann goes on foot from 5:30 to 15:00](_static/brisbane/school-run-walk.svg)
 
 This is how the second policy is written:
 
@@ -82,19 +82,19 @@ What to keep in mind:
 - **The first policy is assumed, not predicted.** It says that no pupil of five or older who lives so near goes by car, and asks what follows. Somebody walks with
   the small ones, and the model doesn't count that parent's time.
 - **[Who gains](who-gains.md#what-only-another-choice-reads) can't weigh the two policies for schools.** It counts what changes for a trip as it picks its mode, and they change who drives and when school starts.
-- **A school day moves in steps of 15 minutes, up to an hour, start and end together.** At which minute pupils leave today is from the survey. A whole hour rests
+- **A school day moves in steps of 15 minutes, up to an hour, start and end together.** The model counts in half hours, so 30 minutes move everybody who starts with the bell by one, and 15 minutes move those who leave late in theirs. At which minute pupils leave today is from the survey. A whole hour rests
   on little evidence: hardly any pupil leaves at nine today, so how homes manage then is barely known.
-- **The roads are worked out for the whole morning at once, 6 to 9.** So the run says how many more cars set out from 8 to 9, but not how much slower the roads
-  are in that hour.
+- **The roads are worked out for the whole morning at once, 6 to 9.** So the run says how many more cars set out in a half hour, but not how much slower the roads
+  are in it.
 - **The kilometres are told beside a run in which nothing changes.** A scenario goes on from where the [loop with the roads](brisbane-roads.md) of the base ended, and two
-  more rounds with nothing changed already add 0.2% to the kilometres.
+  more rounds with nothing changed already add 0.1% to the kilometres.
 
 ## Does it agree with the survey?
 
 ![Who drives the children: the share driven by a parent on the way, by a parent only for it, and by nobody of the home, to school and home, in the survey and in the run](_static/brisbane/rides.svg)
 
-**Yes, to within 5 points.** These households were kept aside: no number was moved to fit them. And when a child rides to school or home, someone of the home
-is on the road at that hour for 93 of 100 rides. In the survey it is 96.
+**Yes, to about 5 points.** These households were kept aside: no number was moved to fit them. And when a child rides to school or home, someone of the home
+is on the road in that half hour for 92 of 100 rides. In the survey it is 96.
 
 ## Two models and the school runs of ActivitySim
 

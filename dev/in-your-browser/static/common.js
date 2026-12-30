@@ -190,7 +190,8 @@ export function shade(v, how, scale) {
 export const bands = (colours) => `linear-gradient(90deg, ${colours.map((c, i) => `${c} ${(100 * i / colours.length).toFixed(3)}% ${(100 * (i + 1) / colours.length).toFixed(3)}%`).join(", ")})`;
 
 export function hourName(h) {
-  const at = h % 24;
+  const at = h % 24, minutes = Math.round(at % 1 * 60);
+  if (minutes) return `${Math.floor(at) % 12 || 12}:${String(minutes).padStart(2, "0")}`;
   if (at === 12) return "noon";
   if (at === 0) return "midnight";
   return at < 12 ? `${at}${at === 5 ? " am" : ""}` : `${at - 12}${at === 13 ? " pm" : ""}`;
