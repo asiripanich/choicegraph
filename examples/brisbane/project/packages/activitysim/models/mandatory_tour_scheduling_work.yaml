@@ -1,6 +1,6 @@
 use: mandatory_tour_scheduling
 
-# When a work tour leaves home and gets back, in hours from 5 in the morning.
+# When a work tour leaves home and gets back, in half hours of the day: 17 is 8:30, and p.start_0830 is its constant.
 type: mnl
 unit: tours
 filter: chooser.tour_type == 'work' and where(chooser.destination >= 0, True, False)   # a few of the survey's went round and back
@@ -20,7 +20,7 @@ prepare:
     to_city: where(isnull(destination), 0, destination.in_city)
     first_of_two: tour_count > 1 and tour_num == 1
     second: tour_num > 1
-    # the hours that the parent has given to the children: -1 for none
+    # the half hours that the parent has given to the children: -1 for none
     drop_off: where(tour_num == 1 and person.drop_off >= 0, person.drop_off, -1)
     pick_up: where(tour_num == 1 and person.pick_up >= 0, person.pick_up, -1)
     run_out: where(person.run_out >= 0, person.run_out, -1)
@@ -41,32 +41,54 @@ prepare:
     after_covid: person.household.after_covid
     cheap_fares: person.household.cheap_fares
 utilities:
-  - p.start_5 * (alt.start == 5)
-  - p.start_6 * (alt.start == 6)
-  - p.start_7 * (alt.start == 7)
-  - p.start_9 * (alt.start == 9)
-  - p.start_10_to_11 * (10 <= alt.start < 12)
-  - p.start_12_to_14 * (12 <= alt.start < 15)
-  - p.start_15_to_16 * (15 <= alt.start < 17)
-  - p.start_17_to_18 * (17 <= alt.start < 19)
-  - p.start_19_up * (alt.start >= 19)
-  - p.end_to_8 * (alt.end <= 8)
-  - p.end_9_to_11 * (9 <= alt.end < 12)
-  - p.end_12_to_13 * (12 <= alt.end < 14)
-  - p.end_14 * (alt.end == 14)
-  - p.end_15 * (alt.end == 15)
-  - p.end_16 * (alt.end == 16)
-  - p.end_18 * (alt.end == 18)
-  - p.end_19_to_20 * (19 <= alt.end < 21)
-  - p.end_21_up * (alt.end >= 21)
-  - p.hours_0_to_2 * (alt.duration <= 2)
-  - p.hours_3_to_4 * (3 <= alt.duration < 5)
-  - p.hours_5_to_6 * (5 <= alt.duration < 7)
-  - p.hours_7 * (alt.duration == 7)
-  - p.hours_8 * (alt.duration == 8)
-  - p.hours_10 * (alt.duration == 10)
-  - p.hours_11 * (alt.duration == 11)
-  - p.hours_12_up * (alt.duration >= 12)
+  - p.start_0400 * (alt.start == 8)
+  - p.start_0430 * (alt.start == 9)
+  - p.start_0500 * (alt.start == 10)
+  - p.start_0530 * (alt.start == 11)
+  - p.start_0600 * (alt.start == 12)
+  - p.start_0630 * (alt.start == 13)
+  - p.start_0730 * (alt.start == 15)
+  - p.start_0800 * (alt.start == 16)
+  - p.start_0830 * (alt.start == 17)
+  - p.start_0900 * (alt.start == 18)
+  - p.start_0930_to_1130 * (19 <= alt.start <= 23)
+  - p.start_1200_to_1430 * (24 <= alt.start <= 29)
+  - p.start_1500_to_1630 * (30 <= alt.start <= 33)
+  - p.start_1700_to_1830 * (34 <= alt.start <= 37)
+  - p.start_1900_up * (alt.start >= 38)
+  - p.end_to_0830 * (alt.end <= 17)
+  - p.end_0900_to_1130 * (18 <= alt.end <= 23)
+  - p.end_1200_to_1330 * (24 <= alt.end <= 27)
+  - p.end_1400 * (alt.end == 28)
+  - p.end_1430 * (alt.end == 29)
+  - p.end_1500 * (alt.end == 30)
+  - p.end_1530 * (alt.end == 31)
+  - p.end_1600 * (alt.end == 32)
+  - p.end_1630 * (alt.end == 33)
+  - p.end_1730 * (alt.end == 35)
+  - p.end_1800 * (alt.end == 36)
+  - p.end_1830 * (alt.end == 37)
+  - p.end_1900_to_1930 * (38 <= alt.end <= 39)
+  - p.end_2000_to_2030 * (40 <= alt.end <= 41)
+  - p.end_2100_to_2130 * (42 <= alt.end <= 43)
+  - p.end_2200_to_2300 * (44 <= alt.end <= 46)
+  - p.end_2330 * (alt.end == 47)
+  - p.end_on_the_hour * ((alt.end < 28 or alt.end > 37) and alt.end % 2 == 0)
+  - p.hours_to_0_half * (alt.duration <= 1)
+  - p.hours_1_to_2_half * (2 <= alt.duration <= 5)
+  - p.hours_3_to_4_half * (6 <= alt.duration <= 9)
+  - p.hours_5_to_6_half * (10 <= alt.duration <= 13)
+  - p.hours_7 * (alt.duration == 14)
+  - p.hours_7_half * (alt.duration == 15)
+  - p.hours_8 * (alt.duration == 16)
+  - p.hours_8_half * (alt.duration == 17)
+  - p.hours_9_half * (alt.duration == 19)
+  - p.hours_10 * (alt.duration == 20)
+  - p.hours_10_half * (alt.duration == 21)
+  - p.hours_11 * (alt.duration == 22)
+  - p.hours_11_half * (alt.duration == 23)
+  - p.hours_12_to_13_half * (24 <= alt.duration <= 27)
+  - p.hours_14_up * (alt.duration >= 28)
   - p.part_time_start * (chooser.part_time * alt.start)
   - p.part_time_duration * (chooser.part_time * alt.duration)
   - p.female_start * (chooser.female * alt.start)
@@ -75,10 +97,10 @@ utilities:
   - p.under_35_duration * (chooser.under_35 * alt.duration)
   - p.young_child_duration * (chooser.young_child * alt.duration)
   - p.trade_start * (chooser.trade * alt.start)
-  - p.trade_before_7 * (chooser.trade and alt.start < 7)
+  - p.trade_before_7 * (chooser.trade and alt.start < 14)
   - p.trade_duration * (chooser.trade * alt.duration)
-  - p.services_after_11 * (chooser.services and alt.start >= 12)
-  - p.services_after_18 * (chooser.services and alt.end >= 19)
+  - p.services_after_11 * (chooser.services and alt.start >= 24)
+  - p.services_after_18 * (chooser.services and alt.end >= 38)
   - p.km_start * (chooser.km_to_work * alt.start)
   - p.km_duration * (chooser.km_to_work * alt.duration)
   - p.to_city_start * (chooser.to_city * alt.start)
@@ -92,7 +114,7 @@ labels:
   time of day: [start, end]
   duration: [duration]
   ease of travel: [mode_logsum]
-# Who takes a child along leaves home, or leaves work, in the child's hour. Who drives only for it is not at work then
+# Who takes a child along leaves home, or leaves work, in the child's half hour. Who drives only for it is not at work then
 availability: >-
   tt.fits
   and (chooser.drop_off < 0 or alt.start == chooser.drop_off) and (chooser.pick_up < 0 or alt.end == chooser.pick_up)

@@ -28,7 +28,7 @@
 //     home    {at}                       the round marker with a house
 //     person  {at, n, colour, says, go}  a numbered disc, on the way of its own path (the one with its number, or its colour) while it is on it
 //     label   {at, text, more, main, must, edge, gap, says, go}      left out where there is no room, unless it must be there
-import { drawGround, fetchSquares, NONE, OWN, ownMap, STREET_MAP, STREETS, turned, useGround, wrong } from "./ground.js";
+import { drawGround, fetchSquares, forgetLost, NONE, OWN, ownMap, STREET_MAP, STREETS, turned, useGround, wrong } from "./ground.js";
 import { GroundPicker } from "./ground-picker.js";
 import { useQuiet } from "./quiet.js";
 import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
@@ -1181,6 +1181,7 @@ function start(box) {
   on(top, "pointerleave", (e) => { if (e.pointerType !== "touch") leave(); });
   on(top, "wheel", wheel, { passive: false });
   on(box, "keydown", key);
+  on(document, "visibilitychange", () => { if (!document.hidden) { forgetLost(); ask(true); } });  // the canvas may be empty now (ground.js)
   let pinch = 1;  // Safari on a Mac has events of its own for a pinch on the touchpad
   on(top, "gesturestart", (e) => { e.preventDefault(); pinch = 1; });
   on(top, "gesturechange", (e) => {
@@ -1291,7 +1292,12 @@ function regionOf(zones) {
 
 // A small still map with the same zones and colours, and a ring at one of them
 export function MiniMap({ zones, shade, frame, ring, width = 116, height = 74 }) {
-  const own = useRef(null), drawn = useRef({});
+  const own = useRef(null), drawn = useRef({}), [, again] = useState(0);
+  useEffect(() => {
+    const back = () => { if (!document.hidden) { drawn.current = {}; again((n) => n + 1); } };  // the canvas may be empty now (ground.js)
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, []);
   useLayoutEffect(() => {
     const canvas = own.current, r = window.devicePixelRatio || 1, g = geometry(zones), v = { w: width, h: height };
     Object.assign(v, fit(g, frame, v, { left: 7, top: 7, right: 7, bottom: 7 }));

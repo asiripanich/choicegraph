@@ -9,6 +9,7 @@ prepare:
     trip_period: depart_period
 keys:
   tour_mode: {from: chooser.tour_mode, values: [DRIVEALONE, SHARED2, SHARED3, RIDE, WALK, BIKE, WALK_TRANSIT, PARK_RIDE, KISS_RIDE, SCHOOL_BUS, RIDEHAIL]}
+  tour_for: {from: chooser.tour_for, values: [work, study, escort, errands, leisure, atwork]}
 alternatives: [DRIVEALONE, SHARED2, SHARED3, WALK, BIKE, WALK_TRANSIT, PARK_RIDE, KISS_RIDE, SCHOOL_BUS, RIDEHAIL]
 sets:
   car: [DRIVEALONE, SHARED2, SHARED3]
@@ -37,6 +38,10 @@ attributes:
   RIDEHAIL: {ride: od.CAR_TIME}
 utilities:
 - p.asc[tour_mode, alt]
+# On a tour by car with others, what the tour is for says for how much of it they are in the car. work is the base of the others
+- p.shared2_for[tour_for, alt] * (chooser.tour_mode == 'SHARED2')
+- p.shared3_for[tour_for, alt] * (chooser.tour_mode == 'SHARED3')
+- p.ride_for[tour_for, alt] * (chooser.tour_mode == 'RIDE')
 - p.ride * ride
 - p.outside * outside
 - p.walk * walk
@@ -56,6 +61,7 @@ labels:
   travel time: [ride, walk, bike]
   walking, waiting and a lift to a station: [outside]
   the tour's mode: [asc]
+  what the tour is for: [shared2_for, shared3_for, ride_for]
 benefits:                                        # who gains from a scenario, in minutes: the model has no costs
   minutes: -p.ride
   check: {minutes: {CAR_TIME: 1}}

@@ -103,7 +103,7 @@ What if every bus, train, tram and ferry in [Brisbane](brisbane.md) were 20% qui
 :class: cg-wide
 ```
 
-Chance hardly matters here: +0.6 to +0.8 points. For the other two doubts, the example has a study, ready to run:
+Chance hardly matters here: +0.6 to +0.7 points. For the other two doubts, the example has a study, ready to run:
 
 ```console
 $ choicegraph study how_sure examples/brisbane/calibrated --sample 20000 --flow models
@@ -113,14 +113,14 @@ $ choicegraph study how_sure examples/brisbane/calibrated --sample 20000 --flow 
 :file: _generated/showcase/study-brisbane.html
 ```
 
-**What we can say.** Faster transit adds 0.6 to 0.8 points in 90 of 100 draws, and adds in every one of them. How many use transit at all is much less sure: 2.5% to
+**What we can say.** Faster transit adds 0.6 to 0.8 points in 90 of 100 draws, and adds in every one of them. How many use transit at all is much less sure: 2.4% to
 3.6% of all trips. Many doubts are the same with and without the scenario, so they drop out of the change.
 
-**What it varies.** The 1,400 [estimated](brisbane-estimates.md) numbers that have an error, by that error, and the times of cars and of transit by up to 10% each.
+**What it varies.** The 1,700 [estimated](brisbane-estimates.md) numbers that have an error, by that error, and the times of cars and of transit by up to 10% each.
 **The 10% is our guess**: nobody has measured how far off those times are. The people, the jobs and the prices stay as they are, and count as certain.
 `--flow models` leaves out [the loop with the roads](brisbane-roads.md), which would make its own car times in place of the drawn ones.
 
-**What it costs.** 60 draws, each with and without the scenario, took about 13 minutes for 20,000 households, with four runs at once of 0.4 GB each.
+**What it costs.** 60 draws, each with and without the scenario, took about 15 minutes for 20,000 households, with four runs at once of 0.4 GB each.
 
 <details>
 <summary>All that the study prints</summary>

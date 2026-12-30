@@ -35,18 +35,18 @@ their constants. What has to fit together, such as a day or the cars of a home, 
 
 ## What it gets right, and where it falls short
 
-![Of 100 rides of children to other places than school, someone of the home drives at that hour for 95 in the survey, 46 in the calibrated model and 87 in this example. For every 1,000 people a day, there are 128 tours only to take someone somewhere in the survey, 138 in the calibrated model and 148 in this example](_static/brisbane/tasha.svg)
+![Of 100 rides of children to other places than school, someone of the home drives at that hour for 95 in the survey, 38 in the calibrated model and 85 in this example. For every 1,000 people a day, there are 128 tours only to take someone somewhere in the survey, 139 in the calibrated model and 148 in this example](_static/brisbane/tasha.svg)
 
 Both models are compared with homes of the survey that neither has seen. Both share the cars of a home, so no home with a car has more out than it owns. And in both a parent
 really [takes the child to school](brisbane-lifts.md). But only here does somebody drive the child to sport, to a friend or to a shop too.
 
 - **It makes too many tours to drive someone.** So people make 1.11 tours a day, and 1.07 in the survey. A parent who takes a child to a shop or to sport
   stays there too 9 times out of 10 in the survey, and 7 times out of 10 here. The others drive home, and come back.
-- **When people leave is further from the survey**: the shares of the hours differ by 13%, where the calibrated model's differ by 10%. That one was calibrated
-  in six stages, hours included, and this one in two, without hours. How people travel is nearly as close: 8%, and 7% in the calibrated model.
+- **When people leave is further from the survey**: the shares of the half hours in which tours leave differ by 16%, where the calibrated model's differ by 13%. That one was calibrated
+  in six stages, hours included, and this one in two, without hours. How people travel is nearly as close: 9%, and 7% in the calibrated model.
 - **Its cars don't go on the roads.** It takes the travel times that people gave in the survey.
 
-All 3.78 million people take under 4 minutes and 8.7 GB of memory on 4 cores. With `--workers 4 --blocks 16` it is 4.7 GB, and 15 seconds more.
+All 3.78 million people take 4 and a half minutes and 7.7 GB of memory on 4 cores. With `--workers 4 --blocks 16` it is 4.9 GB, and hardly slower.
 
 ## Try it
 

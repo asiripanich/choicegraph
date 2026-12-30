@@ -525,7 +525,8 @@ function eachHour({ shape, text }, word, unit, name) {
 
 // A schedule: the hour of leaving, the hour of getting back and the hours away, each with a column for every hour
 function Hours({ sheet, hours, picked, cellsOf, numbers, number, rowOf, matches, words, range, switched }) {
-  const { clock, parts, pairs, rest, off, common } = hours;
+  const { clock, lasts, parts, pairs, rest, off, common } = hours;  // clock: a period -> the hour at which it begins; lasts: its hours
+  const unit = clock && lasts === 1 ? "hour" : clock && lasts === 0.5 ? "half hour" : "period", an = unit === "hour" ? "an" : "a";
   const cellOf = (t) => sheet.refs[t][0] ? cellsOf(sheet.refs[t][0]).filter((c) => c !== NO_CELL) : [];
   const valueOf = (t) => { const c = cellOf(t)[0]; return c >= 0 ? numbers.at(c).value || 0 : 0; };
   // the chances that the terms that hold for everyone give on their own, added up over the pairs of hours on offer
@@ -561,10 +562,11 @@ function Hours({ sheet, hours, picked, cellsOf, numbers, number, rowOf, matches,
     if (!rows.length) return null;
     some += rows.length;
     const top = chance ? Math.max(...Object.values(chance[p.by])) : 1;
-    const hour = p.by !== "duration" && clock, name = (h) => hour ? hourName(h) : String(h);
-    const heads = p.hours.map((h) => hour && h % 12 ? `${h % 12} ${h % 24 < 12 ? "am" : "pm"}` : name(h));  // each its own, where 6 is in the table twice
+    const away = p.by === "duration", known = away ? lasts : clock;
+    const name = (h) => !known ? String(h) : away ? String(h * lasts) : hourName(clock[h]);
+    const heads = p.hours.map((h) => !away && clock && clock[h] % 12 ? `${name(h).split(" ")[0]} ${clock[h] % 24 < 12 ? "am" : "pm"}` : name(h));  // each its own, where 6 is in the table twice
     return html`<section key=${p.by}>
-      <div class="tr th" style=${`grid-template-columns: ${cols}`} data-h=${range.count}><span></span><${Title} name=${clock ? word.title : word.title.replace(" at", ", period").replace("Hours away", "Periods away")} top=${p === parts.find(drawn)} />
+      <div class="tr th" style=${`grid-template-columns: ${cols}`} data-h=${range.count}><span></span><${Title} name=${known ? word.title : word.title.replace(" at", ", period").replace("Hours away", "Periods away")} top=${p === parts.find(drawn)} />
         ${p.hours.map((h) => html`<span class="hc mid">${name(h)}</span>`)}</div>
       ${chance && !words ? html`<div class="tr cbars" style=${`grid-template-columns: ${cols}`}><span></span><span class="sm mut barsay">Chance, from the terms that hold for ${common}</span>
         ${p.hours.map((h) => { const c = chance[p.by][h] || 0; return html`<span class="bar" title=${`${name(h)}: ${(c * 100).toFixed(1)}%`}><span style=${`height: ${Math.max(1, 30 * c / top).toFixed(1)}px`}></span></span>`; })}</div>` : null}
@@ -580,7 +582,7 @@ function Hours({ sheet, hours, picked, cellsOf, numbers, number, rowOf, matches,
           const v = valueOf(r.terms[0]);
           const cell = cellOf(r.terms[0]);
           const { factors, amounts } = r.each;
-          const says = `${eachHour(r.each, word, clock ? "hour" : "period", name)}${timesAmounts(amounts)}`;
+          const says = `${eachHour(r.each, word, unit, name)}${timesAmounts(amounts)}`;
           const how = { sign: 1, amounts };
           const sum = (f, i) => `${name(p.hours[i])}: ${fmt(v)} × ${fmt(f)} = ${fmt(v * f)}${timesAmounts(amounts)}`;
           body = html`<span class="td hourly" style=${`grid-column: span ${m}`}>
@@ -608,7 +610,7 @@ function Hours({ sheet, hours, picked, cellsOf, numbers, number, rowOf, matches,
   const apart = parts.flatMap((p) => p.rows).filter((r) => !r.common);
   const timesAmount = (r) => r.each ? r.each.amounts.length > 0 : r.runs.some((run) => run.amounts.length);
   const without = [apart.some((r) => !timesAmount(r)) && "the terms of some travellers only", apart.some(timesAmount) && `${apart.every(timesAmount) ? "the terms" : "those"} that multiply an amount`,
-    rest.length && `${rest.length === 1 ? "the one" : `the ${rest.length}`} at the end that no single ${clock ? "hour" : "period"} decides, such as travel time`].filter(Boolean);
+    rest.length && `${rest.length === 1 ? "the one" : `the ${rest.length}`} at the end that no single ${unit} decides, such as travel time`].filter(Boolean);
   const cols = `34px minmax(${nameWidth(280)}, 1fr) 120px`, heads = ["Value"];
   const loose = (title, terms, top) => terms.length ? html`<section><div class="tr th" style=${`grid-template-columns: ${cols}`} data-h=${range.count}><span></span><${Title} name=${title} top=${top} /><span class="hc">Value</span></div>
       ${terms.map((t) => {
@@ -620,9 +622,9 @@ function Hours({ sheet, hours, picked, cellsOf, numbers, number, rowOf, matches,
       })}</section>` : null;
   const others = [...rest, ...off].filter((t) => matches([t])), loosely = others.filter((t) => rest.includes(t));
   const chosen = hours.picks.map((i) => sheet.picks[i].options[picked[i] || 0].name).join(", ");
-  return html`${chance && !words ? html`<p class="note"><span>The bars show how likely each ${clock ? "hour" : "period"} would be if only the terms that hold for ${common} counted.${without.length ? ` They leave out ${without.length > 1 ? `${without.slice(0, -1).join(", ")}, and ${without[without.length - 1]}` : without[0]}.` : ""}</span></p>` : null}
+  return html`${chance && !words ? html`<p class="note"><span>The bars show how likely each ${unit} would be if only the terms that hold for ${common} counted.${without.length ? ` They leave out ${without.length > 1 ? `${without.slice(0, -1).join(", ")}, and ${without[without.length - 1]}` : without[0]}.` : ""}</span></p>` : null}
     ${tables}
-    ${loose(`Not tied to ${clock ? "an hour" : "a period"}`, loosely, !some)}
+    ${loose(`Not tied to ${an} ${unit}`, loosely, !some)}
     ${loose(`Always 0 for ${chosen}`, others.filter((t) => off.includes(t)), !some && !loosely.length)}
     ${switched.length ? html`<section><div class="tr th" style=${`grid-template-columns: ${cols}`}><span></span><${Title} name="Switched off" top=${!some && !others.length} /><span class="hc">Value</span></div>${switched}</section>` : null}
     ${words && !some && !others.length && !switched.length ? html`<p class="mut none">Nothing matches.</p>` : null}`;

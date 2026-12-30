@@ -8,7 +8,7 @@
 
 ![The Results tab on its map: tours by bike when bikes are faster, by the suburb of the home. Darker blue suburbs gained more, pale ones could be chance, and a list beside the map names the largest changes with their ranges](https://cg.amarin.dev/stable/_images/ui-map.png)
 
-Here bikes go at 25 km/h in place of 15, as electric ones do, and 100,000 households of [Brisbane](https://cg.amarin.dev/stable/brisbane.html) make 3,000 more tours by bike. The map says where
+Here bikes go at 25 km/h in place of 15, as electric ones do, and 100,000 households of [Brisbane](https://cg.amarin.dev/stable/brisbane.html) make 2,900 more tours by bike. The map says where
 they live.
 
 | Colour | What it says |

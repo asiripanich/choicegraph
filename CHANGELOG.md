@@ -3,13 +3,14 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
-## 0.6.0 (2026-12-29)
+## 0.6.0 (2026-12-30)
 
 ### Results that change
 
 No starter chooses otherwise than with 0.5.0. This does:
 
-- **The Brisbane example**, where a parent really drives the child to school, and which is estimated and calibrated again. So is [the one that follows TASHA](docs/brisbane-tasha.md).
+- **The Brisbane example.** A parent really drives the child to school, the day counts in half hours, the four ways by car are in one nest, and the mode of a trip knows what its tour is for. All its models are
+  estimated and calibrated again. So is [the one that follows TASHA](docs/brisbane-tasha.md).
 
 ### Scenarios
 
@@ -38,6 +39,8 @@ No starter chooses otherwise than with 0.5.0. This does:
   `estimations/NAME/specifications/`. `choicegraph estimate NAME --new SPEC` makes one, `--specification SPEC` fits it, and `--compare` says which explains better what people chose, with BIC and a test (a likelihood ratio when one is a
   special case of the other, else Vuong's test). `--specification SPEC --accept` puts it in place of the project's model, keeps the old one, and lists what to fit, calibrate and run again. `--keep-as SCENARIO` makes it a scenario.
   The estimation page of the app does all of it under **Specifications**, and tries one in a run first ([Compare specifications](docs/compare-specifications.md)).
+- **A calibration of schedules solves about three times as fast.** For a model that chooses in rounds, such as one that schedules the tours of a person one after another, each step of the solve also worked out why every tour chose as it did, and
+  threw that away. A step for the half hours of Brisbane's tours took 4.6 seconds and takes 1.5 (20,000 homes, 4 cores). The probabilities are the same.
 - **`choicegraph calibrate` can aim at traffic counts**: `counts: FILE.csv` under a target, with a row for each link and period, stands beside the vehicles that the road
   assignment puts there. `by:` adds the rows up, such as over a line across several roads, `error` says how sure a count is, and `objective: false` keeps some counts back to see whether the
   model came nearer to them too ([Calibrate to traffic counts](docs/calibration-counts.md)). Tried on made-up counts only so far.
@@ -68,6 +71,8 @@ No starter chooses otherwise than with 0.5.0. This does:
   drives to school at 6:40. They now leave and arrive at the same minute on the timeline, on the map and as the day plays, also in the runs that you have. No result changes.
 - **The browser app says which version it is, and the app in your browser opens the others.** Beside its name stands the number of a release, or `dev` and the commit, linked to it on GitHub. In the app in your browser a click on it
   lists the releases that have that page. Each opens in a new tab, so what you changed stays ([Which version you are on](docs/in-your-browser.md#which-version-you-are-on)).
+- **A schedule that counts in half hours shows the clock in the browser app.** With a derived column such as `clock: depart / 2` on the trips, the page of a scheduling model writes 8, 8:30 and 9 over its columns, and says
+  "for each half hour later" ([Schedules](docs/ui.md#schedules)).
 - **What picks a segment and what changes how formulas show no longer look the same in the browser app.** The buttons over a model's table say what they pick, such as **Purpose** or **Person type**, and the chosen one is violet.
   **Words**, **Names** and **Text** are a small grey switch in the head of the table, beside **Term**, and stay in sight as the table scrolls. What the colours mean stands in the bar under the table. On a phone each kind of
   segment is one row that scrolls sideways ([Reading a model](docs/ui.md#reading-a-model)).
@@ -76,8 +81,12 @@ No starter chooses otherwise than with 0.5.0. This does:
 ### The examples
 
 - **In the Brisbane example a parent really drives the child to school.** Each child under 18 goes with a parent on the way to work, with a parent who drives only for it, or with nobody of the home,
-  there and back. Two new models choose it, after the hours of the school and before the hours of work, so work fits around it, brothers and sisters share the car, and the car is out with that parent. For 93 of 100 rides of children to and from school someone of the home is on the road at that hour. It was 37, and the survey has 96.
+  there and back. Two new models choose it, after the hours of the school and before the hours of work, so work fits around it, brothers and sisters share the car, and the car is out with that parent. For 92 of 100 rides of children to and from school someone of the home is on the road at that time. It was 37, and the survey has 96.
   The example is estimated and calibrated again, with a stage of its own for these rides ([Who takes the children to school?](docs/brisbane-lifts.md)).
+- **The Brisbane example counts its day in half hours, and its mode choice is better in two ways.** A tour leaves in one of 40 half hours, and a school that starts 30 minutes later moves the whole
+  morning by one of them. Whoever takes a child home fetches the child after dropping them off: before, a few rides had it the other way round. The four ways by car are in one nest, so whoever can't have the car rides
+  with somebody more often than they take the bus. And the mode of each trip knows what the tour is for, in six groups. Each of these explains the survey clearly better. All the models are estimated and calibrated again
+  ([The day counts in half hours](docs/brisbane-estimates.md#the-day-counts-in-half-hours), [The ways by car are in a nest](docs/brisbane-estimates.md#the-ways-by-car-are-in-a-nest)).
 - **Two policies for schools to try in Brisbane.** `walk_to_school_km` keeps the pupils who live nearer than that out of the car, and `primary_schools_later` and `high_schools_later` move the school day of these schools by 15 minutes to an hour.
   A file of zones, `school_times`, moves it for some schools only. `calibrated/scenarios/` has one of each ([What a planner can try](docs/brisbane-lifts.md#what-a-planner-can-try)).
 - **ActivitySim's models can be read in the repository.** `examples/activitysim/NAME/model/` has the converted specs, coefficients and settings of
@@ -116,6 +125,8 @@ No starter chooses otherwise than with 0.5.0. This does:
   ([What people could choose](docs/ui-results.md#what-people-could-choose)).
 - **The panel of a person on Explain always says the time that the clock shows.** A time set in the instant that the panel opened was missed: the clock said 4:00, and the panel where the person is at 8:44, until the clock moved
   again.
+- **A map of the browser app that came up empty in Safari is drawn again.** Safari can end the process that holds what a map shows, above all on a phone while another page is open, and the map was empty until somebody moved it. It now
+  comes back as soon as the page is in sight.
 - **The browser app says "Taken out of the run" only of a step that you took out.** A project that looked like the MTC starter, such as Brisbane, had steps of that starter there which it never had. They are under
   **Add a step**, now also those that need no file, such as `school_escort_tour_modes`. The app keeps a note of what it took out of a package of your own (`.choicegraph/taken_out.json`), so **Put back** is there after a
   restart, with the place that the step had ([Settings and run order](docs/ui.md#settings-and-run-order)).

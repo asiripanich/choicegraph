@@ -7,7 +7,9 @@ import polars as pl
 import pytest
 
 import choicegraph
+from choicegraph.core.calibration.calibrate import _bound
 from choicegraph.core.steps.call import ModelCall
+from choicegraph.engine import BoundModel
 from choicegraph.errors import DataError
 from choicegraph.testing import LOG_DIGITS
 from sequence_project import make, make_group  # the scheduling project: work tours, then the other tours, in rounds
@@ -52,6 +54,21 @@ def test_a_call_before_the_step_has_run_is_refused_with_what_to_do(tmp_path):
         cg.model("other_schedule").probabilities()
     cg.finish()
     assert cg.model("other_schedule").probabilities().height > 0
+
+
+def test_a_calibration_goes_through_the_rounds_without_their_terms(done, monkeypatch):
+    """It asks for probabilities alone, hundreds of times, so no round's terms are kept and no choice's reasons worked out."""
+    whole = [
+        part
+        for name in ("work_schedule", "other_schedule")
+        for part in done.model(name)._each(lambda b: b.probabilities())
+    ]
+    made, init = [], BoundModel.__init__
+    seen = lambda self, *args: (init(self, *args), made.append(self.terms))[0]
+    monkeypatch.setattr(BoundModel, "__init__", seen)
+    rounds = [_bound(done.model(name)) for name in ("work_schedule", "other_schedule")]
+    assert len(made) > 2 and not any(made[1:])  # the first says how many choosers fit in a chunk
+    assert np.allclose(np.vstack([r.probabilities() for r in rounds]), np.vstack(whole), rtol=0, atol=1e-12)
 
 
 RENUMBER = """

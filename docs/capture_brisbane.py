@@ -28,6 +28,7 @@ CITY = ROOT / "examples/brisbane"
 OUT = ROOT / "docs/_static/brisbane"
 SEEN, MODEL = token("rest"), token("focus")  # what the survey says, and what the model does
 NEAR = token("focus-soft")
+ALTERNATIVES = CITY / "project/packages/activitysim/models/tour_departure_and_duration_alternatives.csv"
 WIDE = 720
 CAR = "DRIVEALONE", "SHARED2", "SHARED3"
 TRANSIT = "WALK_TRANSIT", "PARK_RIDE", "KISS_RIDE"
@@ -171,7 +172,7 @@ def car_times(zones: pl.DataFrame, skims) -> None:
         pl.col("minutes") > 0,
     )
     a, b = (trips[c].replace_strict(place).to_numpy() for c in ("origin", "destination"))
-    period = np.searchsorted([6, 9, 15, 19], trips["depart"].to_numpy(), side="right")
+    period = np.searchsorted([12, 18, 30, 38], trips["depart"].to_numpy(), side="right")
     took = np.zeros(len(trips))
     for i, p in enumerate(("EA", "AM", "MD", "PM", "EV")):
         took[period == i] = skims[f"CAR_TIME__{p}"][:][a[period == i], b[period == i]]
@@ -265,9 +266,27 @@ def full_roads(work: Path, run: Path, zones: pl.DataFrame) -> None:
 
 def shares(bundle: Bundle, values: np.ndarray) -> pl.DataFrame:
     """key, alternative, chosen, share: how likely each person is to choose each alternative, with these values."""
-    made = bundle.utilities(values)
-    best = pl.col("utility") - pl.col("utility").max().over(bundle.key)
-    return made.with_columns(share=best.exp() / best.exp().sum().over(bundle.key))
+    made = bundle.utilities(values).with_columns(
+        pl.col("alternative").cast(pl.String), scale=pl.lit(1.0), nest="alternative"
+    )
+    for nest in bundle.about["nests"]:  # none is in another
+        row = (pl.col("name") == "mu") & (pl.col("index") == nest["name"])
+        scale = values[bundle.coefficients.select(row.fill_null(False).arg_true()).item()]
+        inside = pl.when(pl.col("alternative").is_in(nest["members"]))
+        made = made.with_columns(
+            scale=inside.then(scale).otherwise("scale"), nest=inside.then(pl.lit(nest["name"])).otherwise("nest")
+        )
+    made = made.with_columns(own=pl.col("utility") / pl.col("scale"))
+    of = [bundle.key, "nest"]
+    made = made.with_columns(own=(pl.col("own") - pl.col("own").max().over(of)).exp(), top=pl.col("own").max().over(of))
+    made = made.with_columns(
+        within=pl.col("own") / pl.col("own").sum().over(of), all=pl.col("own").sum().over(of).log()
+    )
+    made = made.with_columns(all=(pl.col("top") + pl.col("all")) * pl.col("scale"))
+    made = made.with_columns(all=(pl.col("all") - pl.col("all").max().over(bundle.key)).exp())
+    whole = (pl.col("all") * pl.col("within")).sum().over(bundle.key)  # each nest once
+    made = made.with_columns(share=pl.col("all") * pl.col("within") / whole)
+    return made.drop("scale", "nest", "own", "top", "within", "all")
 
 
 def fitted(work: Path, estimation: str, model: str) -> tuple[Bundle, np.ndarray]:
@@ -354,6 +373,68 @@ def modes(work: Path, zones: pl.DataFrame, skims) -> None:
     )
 
 
+def nest(work: Path) -> None:
+    """Where tours go when driving alone gets a little worse: the ways by car are in one nest, so most of them stay in a car."""
+    bundle, values = fitted(work, "modes", "tour_mode_choice")
+    kept = bundle.utilities
+    before = shares(bundle, values).group_by(pl.col("alternative").cast(pl.String)).agg(pl.col("share").sum())
+    alone = pl.when(pl.col("alternative").cast(pl.String) == "DRIVEALONE").then(0.1).otherwise(0.0)
+    bundle.utilities = lambda x: kept(x).with_columns(pl.col("utility") - alone)  # type: ignore[method-assign]
+    after = shares(bundle, values).group_by(pl.col("alternative").cast(pl.String)).agg(now=pl.col("share").sum())
+    more = {a: now - was for a, was, now in before.join(after, on="alternative").iter_rows()}
+    ways = {"drive with others": CAR[1:], "ride along": ("RIDE",), "walk": ("WALK",), "go by transit": TRANSIT,
+            "cycle": ("BIKE",), "taxi, school bus": ("RIDEHAIL", "SCHOOL_BUS")}  # fmt: skip
+    exact = {name: 100 * sum(more[a] for a in members) / -more["DRIVEALONE"] for name, members in ways.items()}
+    whole = {
+        name: int(v) for name, v in exact.items()
+    }  # whole tours that add up to 100: the rest goes to the largest parts left
+    for name in sorted(exact, key=lambda name: whole[name] - exact[name])[: 100 - sum(whole.values())]:
+        whole[name] += 1
+    rows = {name: (float(v),) for name, v in whole.items()}
+    stay = whole["drive with others"] + whole["ride along"]
+    out = [f'<rect x="20" y="44" width="230" height="188" rx="8" fill="{token("wash")}"/>']
+    out.append(text(135, 64, f"{stay} stay in a car", "middle", f' font-weight="600" fill="{token("ink")}"'))
+    most = max(v for (v,) in rows.values())
+    out += pairs(20, 690, 90, 206, rows, most, lambda v: f"{v:.0f}", True, (MODEL,))
+    said = f"Of 100 tours that stop driving alone {stay} go on in a car: " + ", ".join(
+        f"{v:.0f} {name}" for name, (v,) in rows.items()
+    )
+    picture("by-car-nest", 246, "Driving alone gets a little worse, and 100 tours stop: how do they go now?", said, out)
+
+
+def half_hours(work: Path) -> None:
+    """When workers leave home and when children leave school, by the half hour: the survey and the model."""
+    out = legend({"Survey, 2017 to 2024": SEEN, "Model": MODEL})
+    top, base, wide = 104, 224, 336
+    for k, (title, estimation, model, end, halves) in enumerate(
+        (
+            ("Workers leave home", "work_times", "mandatory_tour_scheduling_work", "start", range(10, 20)),
+            ("Pupils leave school", "times", "mandatory_tour_scheduling_school", "end", range(28, 38)),
+        )
+    ):
+        bundle, values = fitted(work, estimation, model)
+        at = pl.read_csv(ALTERNATIVES).select(pl.int_range(pl.len()).alias("alternative"), half=end)
+        made = shares(bundle, values).with_columns(pl.col("alternative").cast(pl.Int64)).join(at, on="alternative")
+        if model.endswith("school"):  # up to 17: who studies later comes and goes at any time
+            made = made.join(bundle.choosers.filter(pl.col("segment") < 3), on=bundle.key, how="semi")
+        found = made.group_by("half").agg(pl.col("chosen").cast(pl.Float64).sum(), pl.col("share").sum())
+        rows = {half: (chosen, share) for half, chosen, share in found.iter_rows()}
+        total = sum(chosen for chosen, _ in rows.values())
+        most, x0, step = max(max(rows[h]) for h in halves), 16 + 352 * k, wide / len(halves)
+        out.append(text(x0, 78, title, more=f' fill="{token("ink")}" font-weight="600"'))
+        out.append(f'<path d="M{x0},{base}h{wide}" stroke="{token("edge")}"/>')
+        for i, half in enumerate(halves):
+            x, (seen, said) = x0 + step * i, (base - (base - top) * v / most for v in rows[half])
+            out += [bar(x + 2, seen, step - 4, base, SEEN), bar(x + 9, said, step - 18, base, MODEL)]
+            share = f"{100 * rows[half][0] / total:.0f}%"
+            out.append(text(x + step / 2, min(seen, said) - 5, share, "middle", ' font-size="11"'))
+            out.append(text(x + step / 2, base + 16, clock(half / 2), "middle", ' font-size="11"'))
+    said = (
+        "Share of workers who leave home, and of pupils who leave school, in each half hour: the survey and the model"
+    )
+    picture("half-hours", 252, "Two half hours of the same hour can be very different", said, out)
+
+
 GROUPS = {
     "Drive alone": ("DRIVEALONE",),
     "Drive with others": ("SHARED2", "SHARED3"),
@@ -436,8 +517,17 @@ def home_with_one_car(run: Path, km: np.ndarray) -> pl.DataFrame:
 
 
 Row = list[
-    tuple[int, int, list[str], bool]
-]  # of each time out: from and to, what to call it, the longest first, and whether with the car
+    tuple[float, float, list[str], bool]
+]  # of each time out: the hours from and to, what to call it, the longest first, and whether with the car
+
+
+def out_from(tour: dict) -> tuple[float, float]:
+    """The hours from and to which a tour is out. The model counts in half hours: 17 is 8:30."""
+    return tour["start"] / 2, max(tour["end"], tour["start"] + 1) / 2
+
+
+def clock(hour: float) -> str:
+    return f"{int(hour)}:{int(hour % 1 * 60):02d}"
 
 
 def day(name: str, title: str, said: list[str], rows: dict[str, Row], lifts: list[tuple[str, str, float]]) -> None:
@@ -483,12 +573,13 @@ def one_car(run: Path, zones: pl.DataFrame, km: np.ndarray) -> None:
     said, car = [], []
     for tour in made.iter_rows(named=True):
         name = ("Ann" if tour["sex"] == 2 else "Ben") if tour["licence"] else f"Aged {tour['age']}"
-        hours, taken = (tour["start"], max(tour["end"], tour["start"] + 1)), tour["car"] > 0
+        hours, taken = out_from(tour), tour["car"] > 0
         what, how, where = KINDS[tour["tour_type"]].lower(), HOW[tour["tour_mode"]], suburb[tour["destination_id"]]
         rows.setdefault(name, []).append((*hours, [f"{what}, {how}, {where}", f"{what}, {how}", what], taken))
         place = f"at {suburb[int(tour['station'])]} station" if tour["station"] else f"with {name}"
         said.append(
-            f"{name}, from {hours[0]}:00 to {hours[1]}:00: {what}, {how}, {where}" + f". The car is {place}" * taken
+            f"{name}, from {clock(hours[0])} to {clock(hours[1])}: {what}, {how}, {where}"
+            + f". The car is {place}" * taken
         )
         if taken:
             car.append((*hours, [place], True))
@@ -503,7 +594,7 @@ def suburbs(zones: pl.DataFrame) -> dict[int, str]:
 
 def home_with_a_school_run(run: Path, km: np.ndarray, walk: np.ndarray) -> int:
     """A home with one car, two parents who work and two children, who live within 2 km of their school. One parent takes both there from
-    8:00, on the way to work, and home again on the way back. The other found no car left, and goes by transit. Nobody does anything else.
+    8:00 or 8:30, on the way to work, and home again on the way back. The other found no car left, and goes by transit. Nobody does anything else.
     Of these homes, the one nearest to its school and its places of work."""
     made = lambda name: pl.read_parquet(run / f"outputs/activitysim/synthetic_{name}.parquet")
     homes = made("households").filter(auto_ownership=1, hhsize=4).drop_nulls("chauf2_id")
@@ -514,8 +605,8 @@ def home_with_a_school_run(run: Path, km: np.ndarray, walk: np.ndarray) -> int:
     tours = tours.filter(tours=4).join(children, on="household_id", how="semi")
     tours = tours.join(homes.select("household_id", "home_zone_id"), on="household_id")
     school = tours.filter(tour_type="school").unique("household_id").select("household_id", school="destination_id")
-    drives = tours.filter(num_escortees=2, start=8, stop_frequency="1out_1in", tour_mode="SHARED3").filter(
-        school_esc_outbound="ride_share", school_esc_inbound="ride_share"
+    drives = tours.filter(num_escortees=2, stop_frequency="1out_1in", tour_mode="SHARED3").filter(
+        pl.col("start").is_in([16, 17]), school_esc_outbound="ride_share", school_esc_inbound="ride_share"
     )
     rides = made("trips").filter(pl.col("trip_mode") != "WALK_TRANSIT")["tour_id"].implode()
     others = tours.filter(tour_type="work", tour_mode="WALK_TRANSIT", car_available=False)
@@ -543,7 +634,7 @@ def school_run(runs: Path, zones: pl.DataFrame, km: np.ndarray, walk: np.ndarray
         said, car, lifts = [], [], []
         for tour in tours.iter_rows(named=True):
             of, where = names[tour["person_id"]], suburb[tour["destination_id"]]
-            hours, taken = (tour["start"], max(tour["end"], tour["start"] + 1)), tour["car"] > 0
+            hours, taken = out_from(tour), tour["car"] > 0
             what, how = KINDS[tour["tour_type"]].lower(), HOW[tour["tour_mode"]]
             if tour["num_escortees"]:
                 how, driver = "by way of the school", of
@@ -552,7 +643,8 @@ def school_run(runs: Path, zones: pl.DataFrame, km: np.ndarray, walk: np.ndarray
                 lifts += [(driver, of, hours[0] + 0.25), (driver, of, hours[1] - 0.25)]
             rows[of].append((*hours, [f"{what}, {how}, {where}", f"{what}, {how}", what], taken))
             said.append(
-                f"{of}, from {hours[0]}:00 to {hours[1]}:00: {what}, {how}, {where}" + f". The car is with {of}" * taken
+                f"{of}, from {clock(hours[0])} to {clock(hours[1])}: {what}, {how}, {where}"
+                + f". The car is with {of}" * taken
             )
             if taken:
                 car.append((*hours, [f"with {of}", of], True))
@@ -600,10 +692,15 @@ def rides(check: pl.DataFrame) -> None:
 
 
 def school_policies(runs: Path) -> None:
-    """The cars that set out in each hour of the day, as it is and with each of two policies for schools. Who is only driven adds none."""
+    """The cars that set out in each half hour of the day, as it is and with each of two policies for schools. Who is only driven adds none."""
     policies = {"walk_to_school": "Pupils near their school walk or cycle", "high_schools_later": "High schools 30 minutes later"}  # fmt: skip
+    # the half hours that change most, and how each number stands over its bar: 16 is 8:00
+    told = {
+        "walk_to_school": {16: "middle", 29: "end", 30: "start"},
+        "high_schools_later": {15: "end", 17: "start", 29: "end", 31: "start"},
+    }
 
-    def by_hour(run: str) -> dict[int, int]:
+    def by_half_hour(run: str) -> dict[int, int]:
         made = lambda name: pl.scan_parquet(runs / run / f"outputs/activitysim/synthetic_{name}.parquet")
         drives = pl.all_horizontal(pl.col("tour_mode", "trip_mode").is_in([*CAR, "PARK_RIDE"]))
         trips = (
@@ -611,56 +708,56 @@ def school_policies(runs: Path) -> None:
             .select("tour_id", "trip_mode", "depart")
             .join(made("tours").select("tour_id", "tour_mode"), on="tour_id")
         )
-        trips = trips.filter(drives, pl.col("depart").is_between(5, 20))
+        trips = trips.filter(drives, pl.col("depart").is_between(11, 39))  # from 5:30 to 20:00
         return dict(trips.group_by("depart").len().sort("depart").collect().iter_rows())
 
-    today, then = by_hour("base"), {name: by_hour(name) for name in policies}
+    today, then = by_half_hour("base"), {name: by_half_hour(name) for name in policies}
     top, base, wide, most = 104, 224, 336, max(max(of.values()) for of in (today, *then.values()))
     out = legend({"Today": SEEN, "With the policy": MODEL})
     for k, (name, title) in enumerate(policies.items()):
         x0, step = 16 + 352 * k, wide / len(today)
+        up = lambda cars: base - (base - top) * cars / most
         out.append(text(x0, 78, title, more=f' fill="{token("ink")}" font-weight="600"'))
         out.append(f'<path d="M{x0},{base}h{wide}" stroke="{token("edge")}"/>')
-        for i, (hour, cars) in enumerate(today.items()):
-            x, y, new = x0 + step * i, base - (base - top) * cars / most, base - (base - top) * then[name][hour] / most
-            out += [bar(x + 2, y, step - 4, base, SEEN), bar(x + 6, new, step - 12, base, MODEL)]
-            if hour in (7, 8, 14, 15):
-                change = f"{(then[name][hour] / cars - 1) * 100:+.0f}%".replace("-", "\u2212")
-                look, up = f' font-size="11" fill="{MODEL}" font-weight="600"', min(y, new) - 5
-                left = hour in (
-                    7,
-                    14,
-                )  # the two labels of a pair stand apart: over the end of the one bar, and over the start of the other
-                out.append(text(x + step - 2 if left else x + 2, up, change, "end" if left else "start", look))
-            if hour % 3 == 2:
-                out.append(text(x + step / 2, base + 16, f"{hour}:00", "middle", ' font-size="11"'))
-    said = "Cars that set out in each hour of a school day, today and when pupils near their school walk or cycle, and today and when high schools start 30 minutes later"
-    picture("school-policies", 252, "Cars that set out in each hour, with two policies for schools", said, out)
+        for i, (half, cars) in enumerate(today.items()):
+            x, new = x0 + step * i, then[name][half]
+            out += [bar(x + 1, up(cars), step - 2, base, SEEN), bar(x + 3.5, up(new), step - 7, base, MODEL)]
+            if anchor := told[name].get(half):
+                change = f"{(new / cars - 1) * 100:+.0f}%".replace("-", "\u2212")
+                look = f' font-size="11" fill="{MODEL}" font-weight="600"'
+                at = {"end": x + step - 2, "middle": x + step / 2, "start": x + 2}[anchor]
+                out.append(text(at, min(up(cars), up(new)) - 5, change, anchor, look))
+            if half % 6 == 0:
+                out.append(text(x + step / 2, base + 16, clock(half / 2), "middle", ' font-size="11"'))
+    said = "Cars that set out in each half hour of a school day, today and when pupils near their school walk or cycle, and today and when high schools start 30 minutes later"
+    picture("school-policies", 252, "Cars that set out in each half hour, with two policies for schools", said, out)
 
 
 def through_the_day(check: pl.DataFrame) -> None:
-    """The share of trips that leave in each hour."""
-    rows = check.filter(pl.col("measure") == "hour a trip leaves").sort(pl.col("group").cast(pl.Int64))
+    """The share of trips that leave in each half hour."""
+    rows = check.filter(pl.col("measure") == "half hour a trip leaves").sort(pl.col("group").cast(pl.Int64))
     left, wide, top, base = 40, 664, 70, 220
     hours = rows["group"].cast(pl.Int64).to_list()
     most = max(rows["seen"].max(), rows["model"].max())
     px = lambda h: left + wide * (h - hours[0]) / (hours[-1] - hours[0])
     py = lambda v: base - (base - top) * v / most
     out = legend({"Survey, 2025 and 2026": SEEN, "Model": MODEL})
-    for share in (0.05, 0.10):
+    for share in (0.02, 0.04, 0.06, 0.08):
+        if share > most:
+            break
         out.append(f'<path d="M{left},{py(share):.1f}h{wide}" stroke="{token("edge")}" stroke-dasharray="2 4"/>')
         out.append(text(left - 6, py(share) + 4, f"{share:.0%}", "end", ' font-size="11"'))
     out.append(f'<path d="M{left},{base}h{wide}" stroke="{token("edge")}"/>')
     for side, colour in (("seen", SEEN), ("model", MODEL)):
         line = "L".join(f"{px(h):.1f},{py(v):.1f}" for h, v in zip(hours, rows[side], strict=True))
         out.append(f'<path d="M{line}" fill="none" stroke="{colour}" stroke-width="2.5" stroke-linejoin="round"/>')
-    for h in range(6, 24, 3):
-        out.append(text(px(h), base + 17, f"{h}:00", "middle", ' font-size="11"'))
+    for h in range(12, 48, 6):
+        out.append(text(px(h), base + 17, clock(h / 2), "middle", ' font-size="11"'))
     picture(
         "through-the-day",
         254,
-        "When trips leave, by the hour",
-        "Share of trips by hour of departure, in the survey and in the run",
+        "When trips leave, by the half hour",
+        "Share of trips by half hour of departure, in the survey and in the run",
         out,
     )
 
@@ -674,12 +771,12 @@ MEASURES = {  # not the cars of a household, which are calibrated to the census
     "own_tours_for": "what other tours are for",
     "tours_together": "tours made together",
     "km_of_tours": "distance of other tours",
-    "starts": "hour a tour leaves",
-    "ends": "hour a tour ends",
+    "starts": "when a tour leaves",
+    "ends": "when a tour ends",
     "modes": "mode of a tour",
     "stops": "stops on the way",
     "trip_modes": "mode of a trip",
-    "trip_hours": "hour a trip leaves",
+    "trip_hours": "when a trip leaves",
 }
 
 
@@ -715,15 +812,17 @@ def nearer(before: pl.DataFrame, after: pl.DataFrame) -> None:
 
 
 def hours(before: pl.DataFrame, after: pl.DataFrame) -> None:
-    """The share of trips that leave in each hour: the households kept aside, and the run before and after."""
+    """The share of trips that leave in each half hour: the households kept aside, and the run before and after."""
     rows = before.join(after.select("group", "measure", after="model"), on=["measure", "group"])
-    rows = rows.filter(pl.col("measure") == "hour a trip leaves").sort(pl.col("group").cast(pl.Int64))
+    rows = rows.filter(pl.col("measure") == "half hour a trip leaves").sort(pl.col("group").cast(pl.Int64))
     left, wide, top, base, at = 40, 664, 70, 220, rows["group"].cast(pl.Int64).to_list()
     most = max(rows["seen"].max(), rows["model"].max(), rows["after"].max())
     px, py = lambda h: left + wide * (h - at[0]) / (at[-1] - at[0]), lambda v: base - (base - top) * v / most
     colours = {"Survey, kept aside": token("ink"), "As estimated": SEEN, "Calibrated": MODEL}
     out = legend(colours)
-    for share in (0.05, 0.10):
+    for share in (0.02, 0.04, 0.06, 0.08):
+        if share > most:
+            break
         out.append(f'<path d="M{left},{py(share):.1f}h{wide}" stroke="{token("edge")}" stroke-dasharray="2 4"/>')
         out.append(text(left - 6, py(share) + 4, f"{share:.0%}", "end", ' font-size="11"'))
     out.append(f'<path d="M{left},{base}h{wide}" stroke="{token("edge")}"/>')
@@ -735,12 +834,10 @@ def hours(before: pl.DataFrame, after: pl.DataFrame) -> None:
         out.append(
             f'<path d="M{line}" fill="none" {style}{f" stroke-dasharray={chr(34)}{dash}{chr(34)}" if dash else ""}/>'
         )
-    for h in range(6, 24, 3):
-        out.append(text(px(h), base + 17, f"{h}:00", "middle", ' font-size="11"'))
-    said = (
-        "Share of trips by hour of departure, in the survey kept aside and in the run before and after the calibration"
-    )
-    picture("calibrated-hours", 254, "When trips leave, by the hour", said, out)
+    for h in range(12, 48, 6):
+        out.append(text(px(h), base + 17, clock(h / 2), "middle", ' font-size="11"'))
+    said = "Share of trips by half hour of departure, in the survey kept aside and in the run before and after the calibration"
+    picture("calibrated-hours", 254, "When trips leave, by the half hour", said, out)
 
 
 def boardings(before: pl.DataFrame, after: pl.DataFrame) -> None:
@@ -900,6 +997,8 @@ def main(work: Path) -> None:
     car_times(zones, skims)
     to_work(work, zones, skims)
     modes(work, zones, skims)
+    nest(work)
+    half_hours(work)
     check = pl.read_csv(CITY / "project/runs/base/check.csv", schema_overrides={"group": pl.String})
     first_run(check)
     through_the_day(check)

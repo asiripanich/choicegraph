@@ -88,7 +88,7 @@ def main() -> None:
         "tour mode",
         "trip mode",
         "middle distance of tours, km",
-        "hour a trip leaves",
+        "half hour a trip leaves",
     ]
     known = sides["calibrated"].rename({"seen": "survey", "model": "calibrated"})
     known = known.join(
