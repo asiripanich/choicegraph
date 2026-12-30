@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/c095db8ae7103682566ca38666dd92a6700be4ff">c095db8</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/83ca856e9afa4d8cb9643f4f60fff8cf8053f53a">83ca856</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -470,8 +470,10 @@
     <span class="n">Ref</span><span class="p">,</span>
     <span class="n">_refs</span><span class="p">,</span>
     <span class="n">attribute_key</span><span class="p">,</span>
+    <span class="n">is_list_read</span><span class="p">,</span>
     <span class="n">is_param_leaf</span><span class="p">,</span>
     <span class="n">leg_by_alternative</span><span class="p">,</span>
+    <span class="n">listed_name</span><span class="p">,</span>
     <span class="n">own_destination</span><span class="p">,</span>
     <span class="n">param_read</span><span class="p">,</span>
 <span class="p">)</span>
@@ -902,6 +904,9 @@
             <span class="k">return</span> <span class="n">node</span><span class="o">.</span><span class="n">value</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">List</span><span class="p">):</span>  <span class="c1"># after in and not in</span>
             <span class="k">return</span> <span class="n">ast</span><span class="o">.</span><span class="n">literal_eval</span><span class="p">(</span><span class="n">node</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">is_list_read</span><span class="p">(</span><span class="n">node</span><span class="p">):</span>
+            <span class="k">assert</span> <span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">constants</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">constants</span><span class="o">.</span><span class="n">values</span><span class="p">[</span><span class="n">listed_name</span><span class="p">(</span><span class="n">node</span><span class="p">)]</span>
         <span class="k">if</span> <span class="n">is_param_leaf</span><span class="p">(</span><span class="n">node</span><span class="p">):</span>
             <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_param</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">template</span><span class="p">)</span>
         <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">node</span><span class="p">,</span> <span class="n">ast</span><span class="o">.</span><span class="n">Attribute</span><span class="p">):</span>

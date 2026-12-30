@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/c095db8ae7103682566ca38666dd92a6700be4ff">c095db8</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/83ca856e9afa4d8cb9643f4f60fff8cf8053f53a">83ca856</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -860,16 +860,17 @@ found only by <code class="docutils literal notranslate"><span class="pre">level
 </section>
 <section id="constants">
 <h2>Constants<a class="headerlink" href="#constants" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code>, at the project root beside <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, holds named numbers that aren't estimated
+<p><code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code>, at the project root beside <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, holds named numbers and lists that aren't estimated
 (<a class="reference internal" href="../ui-project.html#constants"><span class="std std-ref">in the browser app</span></a>). A spec or a formula reads one as <code class="docutils literal notranslate"><span class="pre">c.name</span></code>:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">costPerMile</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">18.29</span><span class="w">                                                   </span><span class="c1"># cents per mile</span>
 <span class="nt">Taxi_waitTime_mean</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">1</span><span class="p">:</span><span class="w"> </span><span class="nv">5.5</span><span class="p p-Indicator">,</span><span class="nt"> 2</span><span class="p">:</span><span class="w"> </span><span class="nv">9.5</span><span class="p p-Indicator">,</span><span class="nt"> 3</span><span class="p">:</span><span class="w"> </span><span class="nv">13.3</span><span class="p p-Indicator">,</span><span class="nt"> 4</span><span class="p">:</span><span class="w"> </span><span class="nv">17.3</span><span class="p p-Indicator">,</span><span class="nt"> 5</span><span class="p">:</span><span class="w"> </span><span class="nv">26.5</span><span class="p p-Indicator">}</span><span class="w">      </span><span class="c1"># by area type</span>
 <span class="nt">fare_factor</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">WALK_LOC</span><span class="p">:</span><span class="w"> </span><span class="nv">1.0</span><span class="p p-Indicator">,</span><span class="nt"> WALK_HVY</span><span class="p">:</span><span class="w"> </span><span class="nv">1.0</span><span class="p p-Indicator">}</span><span class="w">                          </span><span class="c1"># by alternative</span>
+<span class="nt">nonmotorized</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">WALK</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">BIKE</span><span class="p p-Indicator">]</span><span class="w">                                           </span><span class="c1"># a list: is it one of these?</span>
 </pre></div>
 </div>
-<p>A value is a number, or a table of numbers keyed by a code (a whole number or a word). There is no
-text, no list and no nesting; a note is a YAML comment, and a list of modes or a purpose name stays
-in the spec. A table is read with an index, as a parameter is:</p>
+<p>A value is a number, a table of numbers keyed by a code (a whole number or a word), or a
+<a class="reference internal" href="#lists">list</a>. There is no single text and no nesting, so a purpose name stays in the spec; a note is a
+YAML comment. A table is read with an index, as a parameter is:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">utilities</span><span class="p">:</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.b_cost * od.DIST * c.costPerMile / 100</span><span class="w">       </span><span class="c1"># one number</span>
 <span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.b_wait * c.Taxi_waitTime_mean[chooser.area]</span><span class="w">  </span><span class="c1"># a table, by the data</span>
@@ -879,8 +880,38 @@ in the spec. A table is read with an index, as a parameter is:</p>
 <p>Where <code class="docutils literal notranslate"><span class="pre">c.name</span></code> can be read: spec utilities, attributes, availability, filters, the <code class="docutils literal notranslate"><span class="pre">supply:</span></code> of
 <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> and <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> formulas, and the derived columns and <code class="docutils literal notranslate"><span class="pre">checks:</span></code> of <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>. A table needs
 a value for each key the data or the alternatives take; one with no value is an error that names the key.</p>
+<section id="lists">
+<span id="id2"></span><h3>Lists<a class="headerlink" href="#lists" title="Link to this heading">¶</a></h3>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="../_static/video/list-constants.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/ed0a4027e7ee2afb56a37d7bea22be4526b12c8d/videos/list-constants.mp4" aria-label="Video: Give a list of codes a name, 0:41"></video>
+<figcaption><strong>Video, 0:41.</strong> A list in constants.yaml, asked with in and not in: change it in one place or in a scenario. Imported ActivitySim models keep their lists&#x27; names. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="../videos.html">All videos</a></figcaption>
+</figure>
+<p>A list names some codes, read with <code class="docutils literal notranslate"><span class="pre">in</span></code> or <code class="docutils literal notranslate"><span class="pre">not</span> <span class="pre">in</span></code>.</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># constants.yaml</span>
+<span class="nt">nonmotorized</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">WALK</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">BIKE</span><span class="p p-Indicator">]</span>
+<span class="nt">family_households</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">3</span><span class="p p-Indicator">]</span>
+</pre></div>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># in a spec or a formula</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.b_active * (trip.mode in c.nonmotorized)</span>
+</pre></div>
+</div>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">family</span><span class="p">:</span> <span class="n">HHT</span> <span class="ow">in</span> <span class="n">c</span><span class="o">.</span><span class="n">family_households</span>        <span class="c1"># a derived column, in entities.yaml</span>
+</pre></div>
+</div>
+<details>
+<summary>What a list holds, and where it can be read and changed</summary>
+<p>A list holds numbers or words, not both, and none twice. YAML reads <code class="docutils literal notranslate"><span class="pre">NO</span></code> and <code class="docutils literal notranslate"><span class="pre">ON</span></code> as false and true, so quote
+such a word. A list is read nowhere else: <code class="docutils literal notranslate"><span class="pre">c.nonmotorized</span> <span class="pre">*</span> <span class="pre">2</span></code> is an error. For a value for each code or option,
+use a table.</p>
+<p>A scenario gives a list whole, as <code class="docutils literal notranslate"><span class="pre">constants:</span> <span class="pre">{nonmotorized:</span> <span class="pre">[WALK,</span> <span class="pre">BIKE,</span> <span class="pre">SCOOTER]}</span></code>. A study, <code class="docutils literal notranslate"><span class="pre">find</span></code> and a
+group of a scenario change numbers only. A list is written into the compiled kernel, as a list in the formula is,
+so a model with a new list compiles its kernels once more.</p>
+</details>
 <p>A constant is not an estimate. Calibration changes coefficients, never a constant, and <code class="docutils literal notranslate"><span class="pre">p.</span></code> is the
-name of a number to calibrate. A constant is read at run time from the same array as the coefficients, so a
+name of a number to calibrate. A number is read at run time from the same array as the coefficients, so a
 model with a new value does not compile its kernels again.</p>
 <p>A project that <a class="reference internal" href="../concepts/changing-a-project.html#extending-another-project"><span class="std std-ref">extends</span></a> another uses every <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code> of the chain, and for a name
 given twice the nearest project wins; of a table, for a key. A project that holds only <code class="docutils literal notranslate"><span class="pre">costPerMile:</span> <span class="pre">25</span></code> is a variant of
@@ -891,6 +922,7 @@ nearest name, and a constant nothing reads. <code class="docutils literal notran
 a constant whose value changed, also in the formula of a derived column, and what depends on them. In Python,
 <code class="docutils literal notranslate"><span class="pre">m.with_constants({&quot;costPerMile&quot;:</span> <span class="pre">25})</span></code> gives the same call with another value, and works out
 again only what reads it.</p>
+</section>
 </section>
 <section id="scenarios">
 <h2>Scenarios<a class="headerlink" href="#scenarios" title="Link to this heading">¶</a></h2>
@@ -981,7 +1013,10 @@ has the whole page.</p>
 </ul>
 </li>
 <li><a class="reference internal" href="#input-checks">Input checks</a></li>
-<li><a class="reference internal" href="#constants">Constants</a></li>
+<li><a class="reference internal" href="#constants">Constants</a><ul>
+<li><a class="reference internal" href="#lists">Lists</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#scenarios">Scenarios</a></li>
 </ul>
 </li>

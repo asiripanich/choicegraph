@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/c095db8ae7103682566ca38666dd92a6700be4ff">c095db8</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/83ca856e9afa4d8cb9643f4f60fff8cf8053f53a">83ca856</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -448,6 +448,8 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>A list can be a constant.</strong> <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code> takes a list of numbers or words, such as <code class="docutils literal notranslate"><span class="pre">nonmotorized:</span> <span class="pre">[WALK,</span> <span class="pre">BIKE]</span></code>, and a formula asks <code class="docutils literal notranslate"><span class="pre">trip.mode</span> <span class="pre">in</span> <span class="pre">c.nonmotorized</span></code> or <code class="docutils literal notranslate"><span class="pre">not</span> <span class="pre">in</span></code>. A scenario can give it another list, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">status</span></code> marks the steps
+that read it. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">import</span> <span class="pre">activitysim</span></code> keeps the names of the lists that its specs and formulas ask about, such as <code class="docutils literal notranslate"><span class="pre">TRANSIT_MODES</span></code> and <code class="docutils literal notranslate"><span class="pre">HHT_FAMILY</span></code>, where it wrote their members out (<a class="reference internal" href="../models/inputs.html#id2"><span class="std std-ref">Lists</span></a>).</p></li>
 <li><p><strong>Who uses it says when there are too few sampled trips to tell.</strong> Where no road has enough at the time shown, the key and the list say so, and offer the whole day if that has enough. In the dark look, such roads are no longer
 nearly black on the map and nearly white in the key (<a class="reference internal" href="../ui-roads.html#who-uses-it"><span class="std std-ref">Who uses it</span></a>).</p></li>
 <li><p><strong>Explain lists every choice in the order it was made.</strong> Those with no real alternative, a chance of nearly 100%, stood folded at the end of their group. Each now stands in its place, in grey

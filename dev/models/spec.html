@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/c095db8ae7103682566ca38666dd92a6700be4ff">c095db8</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/83ca856e9afa4d8cb9643f4f60fff8cf8053f53a">83ca856</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -921,7 +921,7 @@ special ones first. They are also the names that
 <td><p>a parameter indexed by the data a <a class="reference internal" href="#keys">key</a> names</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">c.name</span></code>, <code class="docutils literal notranslate"><span class="pre">c.name[chooser.area]</span></code>, <code class="docutils literal notranslate"><span class="pre">c.name[alt]</span></code></p></td>
-<td><p>a named constant of <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code>: a number, or a table of numbers by code or by alternative (see <a class="reference internal" href="inputs.html#constants"><span class="std std-ref">constants</span></a>)</p></td>
+<td><p>a named constant of <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code>: a number, or a table of numbers by code or by alternative (see <a class="reference internal" href="inputs.html#constants"><span class="std std-ref">constants</span></a>). One that is a list is read after <code class="docutils literal notranslate"><span class="pre">in</span></code> and <code class="docutils literal notranslate"><span class="pre">not</span> <span class="pre">in</span></code></p></td>
 </tr>
 </tbody>
 </table>
@@ -936,7 +936,8 @@ Arithmetic is <code class="docutils literal notranslate"><span class="pre">+</sp
 <code class="docutils literal notranslate"><span class="pre">hh.cars</span> <span class="pre">==</span> <span class="pre">1</span></code> counts as 1 or 0 in a utility. So does a column of true and false in arithmetic,
 in <code class="docutils literal notranslate"><span class="pre">min</span></code>, <code class="docutils literal notranslate"><span class="pre">max</span></code>, <code class="docutils literal notranslate"><span class="pre">clip</span></code> and <code class="docutils literal notranslate"><span class="pre">abs</span></code>, and beside a number: <code class="docutils literal notranslate"><span class="pre">person.worker</span> <span class="pre">+</span> <span class="pre">person.student</span> <span class="pre">-</span> <span class="pre">person.retired</span></code>
 goes from -1 to 2. <code class="docutils literal notranslate"><span class="pre">x</span> <span class="pre">in</span> <span class="pre">[6,</span> <span class="pre">7,</span> <span class="pre">8]</span></code> and <code class="docutils literal notranslate"><span class="pre">x</span> <span class="pre">not</span> <span class="pre">in</span> <span class="pre">[...]</span></code>
-test a list of values: <code class="docutils literal notranslate"><span class="pre">p.b_child</span> <span class="pre">*</span> <span class="pre">(person.ptype</span> <span class="pre">in</span> <span class="pre">[6,</span> <span class="pre">7,</span> <span class="pre">8])</span></code>.</p>
+test a list of values: <code class="docutils literal notranslate"><span class="pre">p.b_child</span> <span class="pre">*</span> <span class="pre">(person.ptype</span> <span class="pre">in</span> <span class="pre">[6,</span> <span class="pre">7,</span> <span class="pre">8])</span></code>. A <a class="reference internal" href="inputs.html#id2"><span class="std std-ref">list with a name</span></a>, from
+<code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code>, is written the same way: <code class="docutils literal notranslate"><span class="pre">person.ptype</span> <span class="pre">in</span> <span class="pre">c.child_types</span></code>.</p>
 </section>
 <section id="for-alt-in">
 <h2><code class="docutils literal notranslate"><span class="pre">for</span> <span class="pre">alt</span> <span class="pre">in</span></code><a class="headerlink" href="#for-alt-in" title="Link to this heading">¶</a></h2>

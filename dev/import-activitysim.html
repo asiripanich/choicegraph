@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/c095db8ae7103682566ca38666dd92a6700be4ff">c095db8</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/83ca856e9afa4d8cb9643f4f60fff8cf8053f53a">83ca856</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -1065,20 +1065,22 @@ The report says which.</p>
 <p>A number in a model YAML's <code class="docutils literal notranslate"><span class="pre">CONSTANTS</span></code> (<code class="docutils literal notranslate"><span class="pre">costPerMile</span></code>) becomes an entry of <code class="docutils literal notranslate"><span class="pre">OUT_DIR/constants.yaml</span></code> and is read as
 <code class="docutils literal notranslate"><span class="pre">c.costPerMile</span></code> in the specs, so a fuel cost is one number to change.</p>
 <ul class="simple">
-<li><p>One entry serves every model that gives the name the same value.</p></li>
+<li><p>One entry serves every model giving the name the same value.</p></li>
 <li><p>Where two models disagree (MTC's <code class="docutils literal notranslate"><span class="pre">walkThresh</span></code> is 1.5 for tour mode choice and 1.0 for trip mode choice), each gets
 <code class="docutils literal notranslate"><span class="pre">&lt;name&gt;_&lt;model</span> <span class="pre">yaml&gt;</span></code>.</p></li>
-<li><p>A table of numbers is read as <code class="docutils literal notranslate"><span class="pre">c.name[column]</span></code> when a spec indexes it by a column.</p></li>
+<li><p>A table of numbers is read as <code class="docutils literal notranslate"><span class="pre">c.name[column]</span></code> when a spec indexes it by column.</p></li>
+<li><p>Lists keep names: <code class="docutils literal notranslate"><span class="pre">mode</span> <span class="pre">in</span> <span class="pre">c.TRANSIT_MODES</span></code>.</p></li>
 </ul>
 <details>
 <summary>What stays a plain value in the specs</summary>
 <ul class="simple">
-<li><p>the configs folder's own <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code> (<code class="docutils literal notranslate"><span class="pre">PTYPE_FULL</span></code> and other codes),</p></li>
-<li><p>lists, text, and tables of whole numbers named <code class="docutils literal notranslate"><span class="pre">*_MAP</span></code> (a mode name to its code),</p></li>
+<li><p>numbers in the folder's own <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code> (<code class="docutils literal notranslate"><span class="pre">PTYPE_FULL</span></code>),</p></li>
+<li><p>a list no row asks with <code class="docutils literal notranslate"><span class="pre">isin</span></code> or <code class="docutils literal notranslate"><span class="pre">in</span></code>,</p></li>
+<li><p>text, and tables of whole numbers named <code class="docutils literal notranslate"><span class="pre">*_MAP</span></code> (a mode name to its code),</p></li>
 <li><p>a table indexed by a computed value,</p></li>
 <li><p>a table in a row that gives a value to the keys it lacks (<code class="docutils literal notranslate"><span class="pre">df.area_type.map(WAIT).fillna(0)</span></code>), or asks for them (<code class="docutils literal notranslate"><span class="pre">.notna()</span></code>),</p></li>
 <li><p>a number the accessibility step reads (that step does not read <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code> yet),</p></li>
-<li><p>a constant a spec only compares with <code class="docutils literal notranslate"><span class="pre">==</span></code>, <code class="docutils literal notranslate"><span class="pre">!=</span></code> or <code class="docutils literal notranslate"><span class="pre">in</span></code> (<code class="docutils literal notranslate"><span class="pre">ID_SAN_FRANCISCO</span></code>).</p></li>
+<li><p>a number a spec only compares with <code class="docutils literal notranslate"><span class="pre">==</span></code>, <code class="docutils literal notranslate"><span class="pre">!=</span></code> or <code class="docutils literal notranslate"><span class="pre">in</span></code> (<code class="docutils literal notranslate"><span class="pre">ID_SAN_FRANCISCO</span></code>).</p></li>
 </ul>
 <p>The report's Constants section lists what was made, renamed and left as plain values.</p>
 </details>
