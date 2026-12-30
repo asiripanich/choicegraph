@@ -243,7 +243,7 @@ button.nofit { text-decoration: underline dotted; text-underline-offset: 3px; }
 .faults { list-style: none; margin: 0; padding: 0; font-size: var(--t-body); line-height: 1.45; overflow-wrap: anywhere; }
 .faults li + li { margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--thin); }
 .fit .faults { margin-top: 6px; }
-.top .menus { align-items: center; }
+.top .menus { display: inline-flex; align-items: center; }  /* beside the Help button, not over it */
 .tabbar { flex: none; display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 20px; padding: 0 20px; border-bottom: 1px solid var(--line); }
 .sht { border: 0; background: transparent; padding: 9px 0; border-bottom: 2px solid transparent; font-size: var(--t-body); }
 .sht .mut { font-weight: 400; }
@@ -1191,6 +1191,7 @@ details.summary summary { cursor: pointer; }
   .brand:has(~ .others) { display: none; }  /* else the header takes a row more */
 }
 @media (max-width: 500px) {
+  .fits .found { display: none; }  /* else a longer name of a project takes the header to a third row */
   .ver .sha { display: none; }  /* dev is the link to the commit, or opens the menu that says it */
   .ver > a { color: var(--acc); text-decoration: underline; }
   .top { position: relative; }

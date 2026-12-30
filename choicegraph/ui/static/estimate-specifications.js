@@ -177,7 +177,7 @@ function Write({ name, one, signature, order, done, cancel }) {
   const [way, setWay] = useState("replace"), [named, setNamed] = useState(null), [busy, setBusy] = useState(false);
   const got = useAsked(`${signature} ${one}`, () => ask("ahead", { name, specification: one }));
   const it = got.said, top = useRef(null);
-  useEffect(() => { top.current.scrollIntoView({ block: "start" }); }, []);
+  useEffect(() => { top.current.scrollIntoView({ block: "start" }); }, [Boolean(it)]);  // and when it has grown
   const node = (words, cls) => html`<span class=${`sp-node ${cls}`}>${soft(words)}</span>`, kid = (...x) => html`<span class="kid">${x}</span>`;
   const radio = (id, title, says, tree, end) => html`<button class="sp-way" role="radio" aria-checked=${way === id ? "true" : "false"} onClick=${() => setWay(id)}><h3>${title}</h3><span>${says}</span><span class="sp-tree">${tree}</span><span class="mut sm">${end}</span></button>`;
   const scenario = named === null ? it ? it.keep.name : "" : named, replaces = way === "replace";
