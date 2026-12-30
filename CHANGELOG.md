@@ -5,6 +5,8 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **Help on every screen of the browser app.** **? Help** at the top right, or the `?` key, opens a panel beside the work. It says what you can do on the screen that is open, in a few short lines, with its video, which plays large over the page, and
+  a link to its section of the docs. Its box searches all screens. Pictures and videos come from the docs' site and from GitHub, and only while the panel is open ([Help](docs/ui-help.md)).
 - **Every row of a model shows what its names stand for.** A term such as `jobs_auPkRetail` is only a name, and its formula, under `attributes:` or `prepare:`, showed once the row was opened. The browser app now has it under the term
   in every row, in words, names or text. A long one is cut off after two lines, three on a phone, and is whole in the open row. **Find a term** looks in these formulas too ([Reading a model](docs/ui.md#reading-a-model)).
 - **Getting a project's files in the browser app no longer warns of files that the project doesn't read.** After a good build of Brisbane's data, the app said that `tours`, `trips` and `joint_tour_participants` were still not there:

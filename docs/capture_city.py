@@ -1,5 +1,5 @@
-"""Take the pictures of the browser app that need a survey, or a small city of our own: docs/ui-estimate*.png of docs/ui-estimate.md, and
-docs/ui-summary.png, docs/ui-summary-new.png and docs/ui-segment-change.png of docs/ui-summaries.md.
+"""Take the pictures of the browser app that need a survey, or a small city of our own: docs/ui-estimate*.png of docs/ui-estimate.md,
+docs/ui-help.png of docs/ui-help.md, and docs/ui-summary.png, docs/ui-summary-new.png and docs/ui-segment-change.png of docs/ui-summaries.md.
 
     uv run --group browser python docs/capture_city.py OUT_DIR [CHROMIUM]
 
@@ -83,6 +83,17 @@ def part(page: Page, where: Locator, path: Path) -> None:
     print(path.stem)
 
 
+def helped(camera: Camera) -> None:
+    """The Help panel beside the result, with the pictures of its videos from this folder."""
+    page, pictures = camera.page, Path(__file__).parent / "_static/video"
+    page.route("https://cg.amarin.dev/**", lambda r: r.fulfill(path=pictures / r.request.url.rsplit("/", 1)[-1]))
+    page.get_by_role("button", name="Help").click()
+    page.wait_for_function("() => document.querySelector('.help img').naturalWidth > 0")
+    page.mouse.move(2, 400)
+    camera.shoot("ui-help")
+    page.get_by_role("button", name="Close").click()
+
+
 def estimation(camera: Camera, city: Path) -> None:
     """From the survey to the fitted numbers, and what a parameters file keeps from being fitted."""
     page = camera.page
@@ -104,6 +115,7 @@ def estimation(camera: Camera, city: Path) -> None:
     page.get_by_role("button", name="Start the fit").click()
     page.get_by_role("button", name=re.compile("^Accept")).wait_for(timeout=120_000)
     page.set_viewport_size({"width": 1360, "height": 700})
+    helped(camera)
     page.wait_for_timeout(700)
     whole(camera, "ui-estimate-result")
     (city / "packages/travel/models/tour_mode.parameters.yaml").write_text(HELD, encoding="utf-8")
