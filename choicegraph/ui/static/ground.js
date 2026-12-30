@@ -1,12 +1,12 @@
-// What lies under a map of zones, for somebody who wants to see where they are: a quiet map of choicegraph's own, light or dark (quiet.js),
+// What lies under a map of zones, for somebody who wants to see where they are: a quiet one, light or dark (quiet.js),
 // the map of OpenStreetMap, or one from an address of the reader's own. zone-map.js draws it for any screen whose zones say where on the
 // earth they are:
 //
 //     globe   {lon, lat, east, north}    of the point 0, 0 of the map, and how many of its units a degree has to the east and to the north
 //
-// Nothing is asked of anybody until somebody picks a map here, and the page's own server is the only one that the quiet one needs.
+// Nothing is asked of anybody until somebody picks a map here.
 //
-// A ground is {id, dark, land (the colour of a dark one's land), credit: {text, href}, deepest, make(z, x, y, done)}: make(...) calls done(picture) with one square of the world, as the
+// A ground is {id, dark, land (the colour of a dark one's land), credits: [{text, href}], deepest, make(z, x, y, done)}: make(...) calls done(picture) with one square of the world, as the
 // maps of web pages are cut, or done(null). OpenStreetMap's rules (operations.osmfoundation.org/policies/tiles) hold for any address: the
 // credit is always in sight, a request says which site it comes from, only what is in sight is asked for, and the browser keeps what it has.
 import { useState } from "./vendor/preact-htm.js";
@@ -54,11 +54,11 @@ export function wrong(address) {
 
 // ---------------------------------------------------------------------- the maps that come as pictures
 export const STREET_MAP = {
-  id: STREETS, dark: false, deepest: 19, credit: { text: "© OpenStreetMap contributors", href: "https://www.openstreetmap.org/copyright" },
+  id: STREETS, dark: false, deepest: 19, credits: [{ text: "© OpenStreetMap contributors", href: "https://www.openstreetmap.org/copyright" }],
   make: pictures("https://tile.openstreetmap.org/{z}/{x}/{y}.png", true),
 };
 
-export const ownMap = ({ address, credit, pale }) => ({ id: `${pale} ${address}`, dark: false, deepest: 22, credit: { text: credit }, make: pictures(address, pale) });
+export const ownMap = ({ address, credit, pale }) => ({ id: `${pale} ${address}`, dark: false, deepest: 22, credits: credit ? [{ text: credit }] : [], make: pictures(address, pale) });
 
 function pictures(address, pale) {
   return (z, x, y, done) => {
@@ -129,10 +129,10 @@ export function forgetLost() {
 }
 
 // ---------------------------------------------------------------------- the drawing
-export const across = (lon) => (lon + 180) / 360;  // from the west of the world to its east, 0 to 1
-export const down = (lat) => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2;
-const lonAt = (share) => share * 360 - 180;
-const latAt = (share) => Math.atan(Math.sinh(Math.PI * (1 - 2 * share))) * 180 / Math.PI;
+const across = (lon) => (lon + 180) / 360;  // from the west of the world to its east, 0 to 1
+const down = (lat) => (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2;
+export const lonAt = (share) => share * 360 - 180;
+export const latAt = (share) => Math.atan(Math.sinh(Math.PI * (1 - 2 * share))) * 180 / Math.PI;
 
 // Lay the ground over what a canvas has, as if both were printed on one sheet: white shows the ground, a colour stays under it. A dark one is laid
 // as if both were lamps: black shows the ground, and a colour shines through it.

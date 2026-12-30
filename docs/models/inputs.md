@@ -262,7 +262,7 @@ has no file of its own at that path. The [MTC starter](../quickstart.md) has a `
 (streets-under-the-map)=
 ### A map under the zones
 
-**Base map**, a button on every map of the app, lays a map of the place under the zones: a quiet one that is kept with the project, light or dark, OpenStreetMap, or one from an
+**Base map**, a button on every map of the app, lays a map of the place under the zones: a quiet one, light or dark, OpenStreetMap, or one from an
 address of your own ([A map under the results](../ui-base-map.md)). For that the app needs to know where on the earth the zones are. A file in degrees, or in the
 coordinates of web maps, says it by itself. For other flat maps, such as UTM or State Plane, install pyproj beside choicegraph: `pip install pyproj`.
 

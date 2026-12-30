@@ -971,7 +971,7 @@ VIDEOS = (
         "A quiet map under your results",
         "0:56",
         "ui-base-map",
-        "Lay a map of the place under a result, light or dark, that is got once and then works without the internet.",
+        "Lay a map of the place under a result, light or dark.",
         commit="b83df30d15f4e0f41e9cd5bc6d39dfa8a4a928b3",
         group="videos-app",
     ),
