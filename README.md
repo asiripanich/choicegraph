@@ -37,8 +37,8 @@ ActivitySim, change it in the browser app, or ask it questions from an AI chat.
 > against a model you trust before relying on them.
 
 <p align="center">
-  <a href="https://cg.amarin.dev/"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/video/promo.jpg" alt="Watch choicegraph in one minute" width="560"></a><br>
-  <a href="https://cg.amarin.dev/">Watch choicegraph in one minute</a>
+  <a href="https://cg.amarin.dev/"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/video/promo.jpg" alt="Watch: halve the fares and make driving dearer, who wins?" width="560"></a><br>
+  <a href="https://cg.amarin.dev/">Watch choicegraph in 90 seconds: who wins?</a>
 </p>
 
 ## Faster than ActivitySim, in less memory

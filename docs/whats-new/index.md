@@ -34,7 +34,7 @@ Until 1.0, names and file formats may change from one release to the next, with 
 
 ## New to choicegraph?
 
-Watch what it is for in one minute, then follow the [quickstart](../quickstart.md).
+Watch what it is for in 90 seconds, then follow the [quickstart](../quickstart.md).
 
 ```{clips} promo
 ```
