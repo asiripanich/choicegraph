@@ -957,6 +957,15 @@ VIDEOS = (
         commit="b83df30d15f4e0f41e9cd5bc6d39dfa8a4a928b3",
         group="videos-app",
     ),
+    Video(
+        "help-on-every-screen",
+        "Help on every screen",
+        "0:47",
+        "ui-help",
+        "Click Help or press the question mark key: what you can do on the open screen, with its video and a link to the docs.",
+        commit="186486767146a70f26e743e83d78e32e43bccf33",
+        group="videos-app",
+    ),
 )
 
 

@@ -2,6 +2,10 @@
 
 Not sure what to press? Click **? Help** at the top right of [the browser app](ui.md), or press `?`. A panel opens beside your work and says what you can do on the screen that is open.
 
+```{raw} html
+:file: _generated/showcase/video-help-on-every-screen.html
+```
+
 ![The Help panel beside an estimation: three short lines on how to fit a model to a survey, a video, and a link to the docs](ui-help.png)
 
 - **Each task** has up to three short lines. Click one to open it.
