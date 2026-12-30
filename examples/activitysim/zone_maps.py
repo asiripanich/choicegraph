@@ -8,7 +8,8 @@ PSRC's small zones are the blocks of the 2010 census, and a zone's number is the
 County, counted from 1. PSRC says so nowhere. It was found by trying: with it all 487 zones of the small data lie in the large
 zone (TAZ) that their table names, by the shapes that PSRC publishes of those.
 
-SEMCOG has no map. It publishes the shapes of its large zones, and not of the small ones, which are the zones of its model.
+MWCOG and SEMCOG have no map. MWCOG gives the shapes of its zones out on request, and says nowhere that others may pass them on. SEMCOG
+publishes those of its large zones, and not of the small ones, which are the zones of its model.
 """
 
 from __future__ import annotations
@@ -31,7 +32,7 @@ BENCH = Path(__file__).resolve().parents[2] / "benchmarks" / "aequilibrae"
 FILE = "zones.geojson"
 DECIMALS = 5  # of a degree: a metre
 KM_A_DEGREE = 111.32
-ACRE, SQUARE_MILE = 1 / 247.105, 2.58999  # in square kilometres
+ACRE = 1 / 247.105  # in square kilometres
 
 
 @dataclass(frozen=True)
@@ -40,8 +41,7 @@ class Source:
     credit: str
     id: str = ""  # the property with the zone's number; "": it is the row of the shape, from 1
     sha256: Mapping[str, str] = field(default_factory=dict)  # of the files, that with the shapes first
-    size: str = ""  # the column of the zones table with their size
-    unit: float = ACRE  # of that column, in square kilometres
+    size: str = ""  # the column of the zones table with their size, in acres
     share: float = 1.0  # of a zone's area that the column counts, for half the zones
 
 
@@ -65,18 +65,6 @@ SOURCES = {
         "MTAZ10",
         {"ZoneShape.GeoJSON": "114396f14296b2e212c7f7997cbf52579fd8806a4c05f2c7be02b0a815675207"},
         "acres",
-    ),
-    "mwcog": Source(
-        "https://raw.githubusercontent.com/MWCOG/Git_GitHub_Tutorial/8521b2aa1f4d021078bf68ee3d334b249d0738c8/TPBTAZ3722_TPBMod",
-        "Zones: Metropolitan Washington Council of Governments",
-        "TAZ",
-        {
-            "TPBTAZ3722_TPBMod.shp": "7a2e0433062c6fcc18e29bdac70074419f428c549e5a413a6473507d4384f8ed",
-            "TPBTAZ3722_TPBMod.dbf": "d31a81216feac4f110dabf9da69d8399957b25c939fbfc531b948a574ed9e4ab",
-            "TPBTAZ3722_TPBMod.prj": "e5c5ba8761a4ba3b3a9da8d5afe50d8c2a3975be22cc557f2d038bb7cb972e2c",
-        },
-        "LANDAREA",
-        unit=SQUARE_MILE,
     ),
     "psrc": Source(
         "https://www2.census.gov/geo/tiger/TIGER2010/TABBLOCK/2010",
@@ -118,7 +106,7 @@ def add(name: str, project: Path, cache: Path) -> None:
     except DataError as exc:  # pyproj is not here
         print(f"{name} gets no map: {exc}")
         return
-    check(shapes, dict(zip(numbers, (zones[source.size] * source.unit / source.share).to_list(), strict=True)))
+    check(shapes, dict(zip(numbers, (zones[source.size] * ACRE / source.share).to_list(), strict=True)))
     features = [
         {"type": "Feature", "properties": {"zone_id": zone}, "geometry": {"type": "MultiPolygon", "coordinates": shape}}
         for zone, shape in shapes.items()

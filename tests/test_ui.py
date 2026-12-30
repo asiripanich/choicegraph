@@ -277,13 +277,18 @@ def test_a_browser_that_hangs_up_is_not_an_error_on_the_console(app, capfd):
         assert bool(capfd.readouterr().err) is said
 
 
+@pytest.mark.parametrize("icon, mark", [("icon.svg", "mark-light.svg"), ("icon-dark.svg", "mark-dark.svg")])
+def test_the_app_has_the_mark_of_the_docs_logo(icon, mark):
+    docs = STATIC.parents[2] / "docs" / "_static" / "logo" / mark
+    assert (STATIC / icon).read_text(encoding="utf-8") == docs.read_text(encoding="utf-8")
+
+
 COLOUR = r"#[\da-fA-F]{3,8}\b|\brgba?\([^)]*\)"
 
 
 def test_every_colour_has_one_for_a_dark_page():
     """light-dark(LIGHT, DARK), or a name such as var(--ink) that is said so. One alone is for what is the same on both."""
     alone = {
-        "#7b2ff7 #ff2e7e #ffb21e": "the mark of choicegraph",
         "#000": "a mask, and what lies behind a film",
         "rgb(23 23 28 / .6)": "the page behind a film",
         "rgba(23, 23, 28, .38)": "the page behind a question",
