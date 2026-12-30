@@ -144,7 +144,7 @@ function Card({ view, ground, base, run, first, wanted, others, asks, go, slot, 
         return { size, colour: SHARES[k], over: k };
       };
       const says = (i) => `${name(i)}\n${enough(i) ? `${theirs.said}: ${part(share(i))} of ${onLines ? "riders" : "residents' vehicles"}, about ${whole(theirs.part[i])}` : "Too few sampled trips to tell"}`;
-      return { look, says, name, most: widest, now, was, share, enough };
+      return { look, says, name, most: widest, now, was, share, enough, none: !theirs.all.some((all, i) => all && enough(i)) };
     }
     const { look, most, moved } = looks({ now, was: compared ? was : null, full, kinds, type: it.type, usual: was });
     const says = (i) => [name(i), compared ? `${signed(moved[i], 0)} ${words.things} (${percent(change(was[i], now[i]))})` : `${whole(now[i])} ${words.things}${full && full[i] ? `, ${Math.round(full[i])}% full` : ""}`,
@@ -176,12 +176,13 @@ function Card({ view, ground, base, run, first, wanted, others, asks, go, slot, 
       <div class="cmap-both"><div>
         <div class="cmap-box"><${ZoneMap} zones=${zones} lines=${lines} ...${onHomes} pad=${sight ? PAD_ONE : PAD} frame=${sight} frameKey=${live && drawn ? "homes" : aim ? aim.key : ""}
           says=${live ? `Map of where the people on ${called} live ${words.when}. The list beside it says the same.` : `Map of the ${onLines ? "transit lines" : "roads"}: ${compared ? `how ${run} differs from ${base}` : group ? `where ${group.said} is of the people on them in ${shown}` : `what they carry in ${shown}`} ${words.when}. The list beside it says the same.`}>
-          ${live ? drawn && !drawn.few ? html`<${KeyOfHomes} paint=${drawn.paint} words=${{ alone: true, number: (b) => `${b}%`, less: "Few", more: "Many" }} />` : null : html`<${Key} words=${words} kinds=${kinds} most=${picture.most} own=${theirs && html`<div><span>Their share</span>${strip(SHARES, SHARE_ENDS.map((e) => part(e * theirs.average)))}</div><div class="cnet-kinds"><span><i style=${{ background: FEW }}></i>Too few sampled trips to tell</span></div>`} />`}<//></div>
+          ${live ? drawn && !drawn.few ? html`<${KeyOfHomes} paint=${drawn.paint} words=${{ alone: true, number: (b) => `${b}%`, less: "Few", more: "Many" }} />` : null : html`<${Key} words=${words} kinds=${kinds} most=${picture.most} own=${theirs && html`${picture.none ? null : html`<div><span>Their share</span>${strip(SHARES, SHARE_ENDS.map((e) => part(e * theirs.average)))}</div>`}
+            <div class="cnet-kinds"><span><i style=${{ background: onPage(FEW) }}></i>${picture.none ? `Too few sampled trips to tell on any ${onLines ? "line" : "road"}` : "Too few sampled trips to tell"}</span></div>`} />`}<//></div>
         <${Times} view=${view} run=${shown} measure=${onLines ? "boardings" : "vehicle_distance"} time=${time} pick=${(t) => go({ time: t === usual ? "" : t < 0 ? DAY : view.periods[t].name })} /></div>
       <div class="cmap-list cnet-side">${live ? html`<${Homes} asked=${homes} drawn=${drawn} name=${called} words=${words} group=${theirGroup} over=${setOver} back=${() => go({ live: "" })} />`
         : known ? html`<section class="cnet-card" aria-label="What was picked"><button class="link sm cnet-close" onClick=${() => { setAim(null); go({ pick: "" }); }}>Close</button>
           ${card || (kind === "link" ? html`<${Road} ...${inside} />` : kind === "piece" ? html`<${Piece} ...${inside} />` : html`<${Line} ...${inside} />`)}</section>`
-        : group ? users.error ? html`<p class="error">${users.error}</p>` : !theirs ? html`<${Working}>Reading who uses each ${onLines ? "line" : "road"}…<//>` : onLines ? html`<${TheirLines} ...${inside} theirs=${theirs} found=${(users.view.lines || {})[shown]} />` : html`<${TheirRoads} ...${inside} theirs=${theirs} />`
+        : group ? users.error ? html`<p class="error">${users.error}</p>` : !theirs ? html`<${Working}>Reading who uses each ${onLines ? "line" : "road"}…<//>` : onLines ? html`<${TheirLines} ...${inside} theirs=${theirs} found=${(users.view.lines || {})[shown]} day=${() => go({ time: DAY })} />` : html`<${TheirRoads} ...${inside} theirs=${theirs} found=${(users.view.links || {})[shown]} day=${() => go({ time: DAY })} />`
         : onLines ? html`<${BusyLines} ...${inside} kinds=${kinds} />` : html`<${FullRoads} ...${inside} />`}</div></div>
       ${view.lost ? html`<p class="mut sm">Not on the map: ${view.lost === 1 ? "1 link or piece of a line" : `${whole(view.lost)} links or pieces of lines`} with an end that the file of nodes does not have.</p>` : null}
       ${compared ? html`<p class="mut csmall">Part of a small change is chance, as the trips are those of the sampled households.</p>` : null}
@@ -259,25 +260,36 @@ function FullRoads({ view, words, time, it, picture, pick }) {
 
 const everywhere = (onLines) => onLines ? "all boardings" : "the distance that residents drive";
 
+// In the place of the list where no road or line has enough sampled trips. The whole day adds up those of its periods, which may be enough
+function TooFew({ view, words, time, theirs, found, at, day }) {
+  const { when, shown, onLines } = words, thing = onLines ? "line" : "road";
+  const many = time < 0 ? 0 : using(found, view.periods, -1, at, at.size).sampled.filter((n) => n >= ENOUGH).length;
+  return html`<h2 class="cnet-say">${theirs.said}: ${part(theirs.average)} of ${everywhere(onLines)} ${when}</h2><p class="mut sm">In ${shown}</p>
+    <h3>Too few sampled trips to tell on which ${thing}s</h3><p class="mut sm">A share needs ${ENOUGH} sampled trips on a ${thing}, and no ${thing} has as many ${when}.</p>
+    ${many ? html`<p class="sm"><button class="link" onClick=${day}>Show the whole day</button>, in which ${many === 1 ? `1 ${thing} has` : `${whole(many)} ${thing}s have`} enough.</p>` : html`<p class="mut sm">More sampled households would tell more.</p>`}`;
+}
+
 // where a group's share is the highest, on stretches of a kilometre or more
-function TheirRoads({ words, it, picture, pick, theirs }) {
+function TheirRoads({ view, words, time, it, picture, pick, theirs, found, day }) {
   const { unit, when, shown } = words, { long } = it.its, { share, enough, look, name } = picture;
+  if (picture.none) return html`<${TooFew} ...${{ view, words, time, theirs, found, day }} at=${it.at} />`;
   const much = it.id.map((_, i) => i).filter((i) => enough(i) && share(i) >= SHARE_ENDS[2] * theirs.average);
   const sum = (links, of) => links.reduce((all, i) => all + of(i), 0);
   const all = stretches(it, much).map((links) => ({ links, far: sum(links, (i) => long[i]), share: sum(links, (i) => theirs.part[i] * long[i]) / (sum(links, (i) => theirs.all[i] * long[i]) || 1) }));
   const far = all.filter((s) => s.far >= (unit === "feet" ? 3281 : 1000)), some = (far.length ? far : all).sort((a, b) => b.share - a.share).slice(0, MOST + 1);
   const rows = some.map(({ links, far, share }) => { const i = links.reduce((a, b) => theirs.part[b] > theirs.part[a] ? b : a); return { id: it.id[i], name: name(i), colour: look(i).colour, much: part(share), more: `up to ${whole(theirs.part[i])} vehicles${unit ? ` on ${distance(far, unit)}` : ""}`, go: () => pick(`link:${it.id[i]}`, links) }; });
   return html`<h2 class="cnet-say">${theirs.said}: ${part(theirs.average)} of ${everywhere(false)} ${when}</h2><p class="mut sm">In ${shown}. The colour says where their share is higher or lower than that.</p>
-    <h3>${far.length && unit ? `Their share is highest, on ${unit === "feet" ? "0.6 mi" : "1 km"} or more` : "Their share is highest"}</h3><${Rows} rows=${rows} none="Their share is about the same on every road." /><p class="mut sm">Click any road to see who uses it.</p>`;
+    <h3>${far.length && unit ? `Their share is highest, on ${unit === "feet" ? "0.6 mi" : "1 km"} or more` : "Their share is highest"}</h3><${Rows} rows=${rows} none="Their share is about the same on every road with enough sampled trips to tell." /><p class="mut sm">Click any road to see who uses it.</p>`;
 }
 
-function TheirLines({ view, words, time, it, pick, theirs, found }) {
+function TheirLines({ view, words, time, it, pick, theirs, found, day }) {
   const { when, shown } = words, { lines } = it;
   const own = useMemo(() => using(found, view.periods, time, new Map(lines.id.map((id, i) => [id, i])), lines.id.length), [found, time, it]), share = (i) => own.part[i] / own.all[i];
+  if (!own.sampled.some((n) => n >= ENOUGH)) return html`<${TooFew} ...${{ view, words, time, theirs, found, day }} at=${new Map(lines.id.map((id, i) => [id, i]))} />`;
   const rows = lines.id.map((_, i) => i).filter((i) => own.sampled[i] >= ENOUGH).sort((a, b) => share(b) - share(a)).slice(0, MOST + 1)
     .map((i) => ({ id: lines.id[i], name: lines.name[i], colour: SHARES[step(SHARE_ENDS, share(i) / theirs.average)], much: part(share(i)), more: `${it.types[lines.type[i]]}, ${whole(own.part[i])} of ${whole(own.all[i])} boardings`, go: () => pick(`line:${lines.id[i]}`) }));
   return html`<h2 class="cnet-say">${theirs.said}: ${part(theirs.average)} of ${everywhere(true)} ${when}</h2><p class="mut sm">In ${shown}. The colour says where their share is higher or lower than that.</p>
-    <h3>The lines where their share is highest</h3><${Rows} rows=${rows} none="No line has enough sampled riders to tell." /><p class="mut sm">Click any line, or a place on the map, to see who uses it.</p>`;
+    <h3>The lines where their share is highest</h3><${Rows} rows=${rows} none="" /><p class="mut sm">Click any line, or a place on the map, to see who uses it.</p>`;
 }
 
 function BusyLines({ view, words, time, it, kinds, pick }) {

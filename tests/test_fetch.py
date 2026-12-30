@@ -105,7 +105,7 @@ def test_a_download_that_breaks_off_goes_on_where_it_stopped(tmp_path, site, cap
     site.cuts = [40, 50, 60]
     assert main(["fetch", str(root)]) == 2
     assert "goes on where it stopped" in capsys.readouterr().err
-    assert len(body) > 60 and names(root / "inputs")[0].endswith(".part")
+    assert len(body) > 60 and any(name.endswith(".part") for name in names(root / "inputs"))
     assert main(["fetch", str(root)]) == 0
     assert site.asked[-1] == "bytes=60-" and names(root / "inputs") == [".fetched.json", "zones.csv"]
 

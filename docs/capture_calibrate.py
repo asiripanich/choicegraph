@@ -127,7 +127,7 @@ def set_up(camera: Camera) -> None:
     page.get_by_role("button", name="Make the calibration").click()
     page.get_by_text("Ready.").wait_for()
     page.get_by_role("button", name="Start it").click()
-    page.get_by_text("Coefficients to adjust").wait_for()
+    page.get_by_text("Coefficients to adjust").first.wait_for()
     page.set_viewport_size({"width": 1360, "height": 1000})
     page.locator(".cloop li").nth(2).wait_for()  # it has read what it will do
     camera.shoot("ui-calibrate-plan")
