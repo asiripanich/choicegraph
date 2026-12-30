@@ -1,5 +1,5 @@
 # South East Queensland, from open data: a model that ActivitySim has no example of (see README.md).
-# build.py makes inputs/. The people are households of the survey, repeated until they add up to the census of each zone
+# `choicegraph fetch` brings inputs/. The people are households of the survey, repeated until they add up to the census of each zone
 # (../population.py). The models are estimated on the survey itself, in ../survey.
 run: [activitysim]
 skims: skims.omx
@@ -12,12 +12,17 @@ map:                             # what the maps of `choicegraph ui` draw; no ru
   zones: inputs/zones.geojson
   id: zone_id
   credit: "Zones: Australian Bureau of Statistics, CC BY 4.0"
-fetch:                           # shown when a file is not there, in ../survey and ../calibrated too
-  the open data and all that is made of it:   # 430 MB
-    files: [zones, households, persons, skims.omx, zones.geojson, tours, trips, joint_tour_participants]
-    command: >
-      uv run --project {here}/../../.. --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0
-      --with fastexcel==0.22.0 python {here}/../build.py
+fetch:                           # `choicegraph fetch` brings them, for ../calibrated too; ../survey has the survey. ../build.py makes them again
+  the zones, people and travel times:        # 289 MB
+    files: [zones, school_times, households, persons, skims.omx, zones.geojson]
+    from: https://github.com/asiripanich/choicegraph-data/releases/download/brisbane-1/brisbane-run.tar.gz
+    sha256: 81358ec3da323333f17cb223991a173ece9d3c687a9ee84058fb30c9ff090e1f
+    to: "{here}/inputs"
+  the roads and the other traffic on them:   # 223 MB
+    files: [road_links, other_traffic.omx]
+    from: https://github.com/asiripanich/choicegraph-data/releases/download/brisbane-1/brisbane-roads.tar.gz
+    sha256: 67494002b7246f10d04a6e5e24ad71391552e943a6b9186fe30564faf5c75ea3
+    to: "{here}/inputs"
 coefficients:
   trip_destination: coefficients/trip_destination.csv
   mandatory_tour_scheduling_work: coefficients/mandatory_tour_scheduling_work.csv

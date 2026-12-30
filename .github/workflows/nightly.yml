@@ -3,7 +3,7 @@ name: nightly
 # Fits the 24 models of examples/mtc/estimate to ActivitySim's example survey and compares the estimates with the ones
 # ActivitySim publishes and with those in the example's README. It downloads 97 MB, so it is not part of tests.yml.
 # A night is skipped when nothing but documentation changed on main since the last run that passed, so a failed night is
-# run again until it passes. GitHub emails the last person who changed the schedule when a night fails.
+# run again until it passes. It also asks for the head of each data file that the examples download. GitHub emails the last person who changed the schedule when a night fails.
 on:
   schedule:
     - cron: "23 18 * * *"  # 18:23 UTC; GitHub is busiest on the hour
@@ -47,6 +47,21 @@ jobs:
           fi
         env:
           GH_TOKEN: ${{ github.token }}
+
+  addresses:  # every night: a file can go away with nothing changed here
+    if: github.event_name != 'schedule' || github.repository == 'asiripanich/choicegraph'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: The files that the examples and the docs name are still there
+        run: |
+          grep -rhoE 'https://github.com/[^" ]+/releases/download/[^" ]+' examples scripts --include=project.yaml --include=build.py | sort -u > addresses
+          test -s addresses
+          while read -r address; do echo "$address"; curl -sSfIL --retry 3 -o /dev/null "$address"; done < addresses
 
   estimation:
     needs: changed

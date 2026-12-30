@@ -14,6 +14,8 @@ It downloads the files, makes the tables (10 minutes), fits all the models in or
 lets them [make their own traffic](brisbane-roads.md) (20 minutes more), calibrates them on those travel times in six stages (70 minutes more), and prints the largest difference from the values in the repository, model by model.
 The errors of the new estimates are in `work/estimate/project/estimations/`, for [the study](how-sure.md#brisbane-a-forecast-with-its-range).
 
+**You only need the data?** `choicegraph fetch examples/brisbane/survey` downloads the tables that this command made for us, with the same numbers every time.
+
 ## Will the numbers be the same?
 
 | Files | Numbers |
@@ -37,6 +39,9 @@ SHA-256 checksum of each file that we used.
 | **Roads and places** | deletes a release after **about two months** |
 
 The timetable is read for one Wednesday when schools are open: 3 February 2027, or the first such day in a newer timetable.
+
+The files that we used, all but the survey, the areas, the ages and the commutes, are in `brisbane-sources.tar` of [the data's release](https://github.com/asiripanich/choicegraph-data/releases).
+Unpack it and give the folder with `--copies`.
 
 To get your own numbers again next year, keep `examples/brisbane/work/data/` and point the build at it:
 
