@@ -1,7 +1,7 @@
 # The estimates
 
 **The survey's people chose, and the fit finds the coefficients that make those choices most likely.** [`choicegraph estimate`](estimation.md)
-fitted 28 models on the years 2017 to 2024: 1,410 coefficients, in nine estimations that take 6 minutes together.
+fitted 28 models on the years 2017 to 2024: 1,707 coefficients, in nine estimations that take 15 minutes together.
 
 ![The mode choice models are fitted first, then the models of where people go, when they work and who drives the children, which read how easy each way is. The others can be fitted at any time](_static/brisbane/order.svg)
 
@@ -31,14 +31,77 @@ A coefficient by itself says little. Divided by the one of a minute on board, it
 | For a tour to work | feels like | likely between |
 | --- | ---: | ---: |
 | a minute walking to a stop or waiting there | 1.9 minutes on board | 1.4 and 2.6 |
-| a minute walking the whole way | 3.4 minutes | 2.7 and 4.5 |
-| 10 km of driving, beside its time | 11 minutes | 9 and 15 |
-| transit since Covid, to someone who walks to the stop | 31 minutes **more** | 21 and 46 |
-| fares of 50 cents, since August 2024 | 22 minutes **less** | 6 and 40 |
+| a minute walking the whole way | 3.3 minutes | 2.6 and 4.3 |
+| 10 km of driving, beside its time | 11 minutes | 9 and 14 |
+| transit since Covid, to someone who walks to the stop | 30 minutes **more** | 20 and 43 |
+| fares of 50 cents, since August 2024 | 20 minutes **less** | 5 and 38 |
 
 - **Some of these are uncertain.** [What that does to a forecast](how-sure.md#brisbane-a-forecast-with-its-range) is worked out too. The 50-cent fare has been there for the last five months of the years we fitted on, so its range is wide. The base
   year, which [the calibration](brisbane-calibration.md) uses, will tell more.
 - **Working from home** depends most on the industry: common in IT and finance, rare in transport, hotels and restaurants.
+
+## The ways by car are in a nest
+
+**Someone who can't drive alone today takes a lift sooner than the bus.** So the four ways by car share a *nest*: when one of them gets worse, most of its tours go to the
+other three.
+
+![Of 100 tours that stop driving alone when it gets a little worse, 69 go on in a car: 55 drive with others and 14 ride along. 14 walk, 11 go by transit, 4 cycle and 2 take a taxi or a school bus](_static/brisbane/by-car-nest.svg)
+
+With no nest the same survey gives 62 in place of 69. How much the four have in common is one more number, the scale of the nest: 0.71, give or take 0.05, where 1 would mean nothing. It makes the choices of the survey much more
+likely (log-likelihood -40,168, and -40,259 without it).
+
+```yaml
+# models/tour_mode_choice.yaml
+type: nested_logit
+nests:
+  by_car: car       # of sets: DRIVEALONE, SHARED2, SHARED3, RIDE
+```
+
+**This is how we found it:** [five ways to write the model](compare-specifications.md), each fitted to the same survey and set beside the others. A nest for bus, train and ferry added
+nothing, so there is none.
+
+## What the tour is for counts on every trip of it
+
+**Who drives with others is not with them all the way.** One trip may be alone, before a friend is picked up or after a child is dropped off. How often depends on what the tour is for, so on tours by
+car the model of each trip knows it too, in six groups: work, study, taking somebody, errands, leisure, and tours from work. These are the largest differences that it finds:
+
+| Of the trips on these tours | Survey | Model | Without the purpose |
+| --- | ---: | ---: | ---: |
+| from work, driving with one other person: driven alone | 17% | 17% | 43% |
+| to work, driving with two others or more: driven alone | 60% | 60% | 51% |
+| taking somebody somewhere, as a passenger: three or more in the car | 63% | 63% | 54% |
+
+```yaml
+# models/trip_mode_choice.yaml
+keys:
+  tour_for: {from: chooser.tour_for, values: [work, study, escort, errands, leisure, atwork]}
+utilities:
+- p.shared2_for[tour_for, alt] * (chooser.tour_mode == 'SHARED2')
+```
+
+Four more groups, one for each purpose, explain little more for the numbers that they add. By bus and train the purpose says too little, so it is not there.
+
+## The day counts in half hours
+
+**Of 100 pupils, one leaves school between 14:00 and 14:30, and 18 in the half hour after that.** To the hour they would look the same. So a tour leaves home in one of 40 half hours, from 4:00 in
+the morning to 23:30, and leaves for home in the same one or a later one.
+
+```{raw} html
+:file: _generated/showcase/video-half-hours.html
+```
+
+![Share of workers who leave home, and of pupils who leave school, in each half hour: the survey and the model](_static/brisbane/half-hours.svg)
+
+The models number them by twice the clock, so 17 is 8:30. One line tells the app, which then shows times:
+
+```yaml
+# entities.yaml, the derived columns of the trips
+clock: depart / 2
+```
+
+- **More numbers are fitted, and the survey carries them.** Where fewer than 10 people left in a half hour, it shares its number with the next ones.
+- **A run takes a little longer.** All 1.47 million homes choose their whole day in 4 and a half minutes on four cores, and in under 4 with whole hours. 100,000 homes take about 40 seconds either way.
+- **Minutes would be too fine.** People round when they answer: 46 of 100 trips are said to leave at a full or a half hour, and 91 at a multiple of five minutes.
 
 ## How well each model fits
 
@@ -59,8 +122,8 @@ gets a high one easily, so compare it only between versions of the same model.
 | Adults, children or both | `days` | 6,220 | 25 | 0.55 |
 | Who comes along | `days` | 6,220 | 10 | 0.26 |
 | Other tours | `days` | 55,723 | 88 | 0.77 |
-| Mode of a tour, also from work | `modes` | 58,690 | 216 | 0.58 |
-| Mode of a trip | `modes` | 113,077 | 62 | 0.34 |
+| Mode of a tour, also from work | `modes` | 58,690 | 217 | 0.59 |
+| Mode of a trip | `modes` | 113,077 | 87 | 0.35 |
 | Who drives a child to school | `rides` | 9,457 | 28 | 0.45 |
 | Who drives a child home | `rides` | 9,408 | 27 | 0.56 |
 | School | `destinations` | 12,264 | 24 | 0.56 |
@@ -68,12 +131,12 @@ gets a high one easily, so compare it only between versions of the same model.
 | Where other tours go, alone or together | `destinations` | 27,070 | 50 | 0.50 |
 | Where tours from work go | `destinations` | 859 | 16 | 0.58 |
 | Where stops are | `trips` | 15,526 | 41 | 0.41 |
-| Hours of school tours | `times` | 12,078 | 100 | 0.57 |
-| How long a drive to school and back takes | `times` | 5,357 | 10 | 0.42 |
-| Hours of joint tours | `times` | 5,879 | 119 | 0.21 |
-| Hours of other tours | `times` | 24,628 | 154 | 0.21 |
-| Hours of tours from work | `times` | 1,027 | 15 | 0.26 |
-| Hours of work tours | `work_times` | 22,375 | 46 | 0.29 |
+| Times of school tours | `times` | 12,078 | 149 | 0.50 |
+| How long a drive to school and back takes | `times` | 5,339 | 16 | 0.43 |
+| Times of joint tours | `times` | 5,879 | 184 | 0.19 |
+| Times of other tours | `times` | 24,628 | 278 | 0.20 |
+| Times of tours from work | `times` | 1,027 | 20 | 0.22 |
+| Times of work tours | `work_times` | 22,375 | 68 | 0.23 |
 | Tours from work | `stops` | 22,267 | 35 | 0.89 |
 | Stops on the way | `stops` | 70,804 | 48 | 0.73 |
 
@@ -92,7 +155,7 @@ gets a high one easily, so compare it only between versions of the same model.
 | "Only moves together with others" | two terms say the same thing | took one out, or left it at its starting value |
 | A long way makes a workplace a little more attractive | past 25 km few people work, and other terms say how far they go | held it at 0 |
 | How easy a place is to reach counts more than 1, or less than 0 | the model would react the wrong way to a new road | held it at 1 |
-| A nest's scale is 0 or 1 | the options are the same, or have nothing in common | took the nest out |
+| A nest's scale is 0 or 1, as for bus, train and ferry | the options are the same, or have nothing in common | took the nest out |
 
 ## What is not right yet
 

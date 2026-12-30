@@ -34,6 +34,8 @@ HERE = Path(__file__).resolve().parent
 TABLES = "households", "persons", "tours", "trips"
 WEEKDAYS = 22  # in October 2025, less the King's Birthday
 WORKERS = pl.col("pemploy") <= 2  # who is asked whether they work at home
+# the half hours that the skims' periods after the first begin with: 6:00, 9:00, 15:00 and 19:00
+PERIODS = 12, 18, 30, 38
 OWN_CAR = "DRIVEALONE", "SHARED2", "SHARED3", "PARK_RIDE"  # the modes of a tour that takes a car of the home
 RIDES = {"NOBODY": "nobody of the home", "WAY": "a parent on the way", "ONLY": "a parent only for it"}
 
@@ -81,7 +83,7 @@ class Side:
         return rows.group_by(group="kind", maintain_order=True).agg(n=pl.col("km").filter(half).first())
 
     def too_many_cars(self) -> pl.DataFrame:
-        """The share of the homes with a car that have more of them out at some hour than they own."""
+        """The share of the homes with a car that have more of them out in some half hour than they own."""
         homes = self.households.filter(pl.col("auto_ownership") > 0)
         out = self.tours.filter(pl.col("tour_mode").is_in(OWN_CAR), pl.col("tour_category") != "atwork")
         out = out.select("person_id", "start", "end").join(
@@ -110,7 +112,7 @@ class Side:
         return people.with_columns(pl.col("n") / pl.col("n").sum())
 
     def driver_on_the_road(self) -> pl.DataFrame:
-        """Of the trips by car that children make as passengers, the share in whose hour someone of the home drives."""
+        """Of the trips by car that children make as passengers, the share in whose half hour someone of the home drives."""
         homes = self.persons.select("person_id", "household_id", "age")
         drives = pl.col("tour_mode").is_in(OWN_CAR)
         tours = self.tours.join(homes, on="person_id").select(
@@ -122,8 +124,8 @@ class Side:
         school = (pl.col("tour_type") == "school") & pl.col("purpose").is_in(["school", "home"])
         where = pl.when(school).then(pl.lit("to and from school")).otherwise(pl.lit("elsewhere"))
         rides = trips.filter(pl.col("age") < 18, ~pl.col("drives")).with_columns(group=where)
-        hours = trips.filter("drives").select("household_id", "depart", driver=True).unique()
-        rides = rides.join(hours, on=["household_id", "depart"], how="left")
+        at_wheel = trips.filter("drives").select("household_id", "depart", driver=True).unique()
+        rides = rides.join(at_wheel, on=["household_id", "depart"], how="left")
         return rides.group_by("group").agg(n=pl.col("weight").filter("driver").sum() / pl.col("weight").sum())
 
 
@@ -161,22 +163,19 @@ def boardings(project: Path, trips: pl.DataFrame, weight: float) -> pl.DataFrame
     )  # fmt: skip
     zone = pl.read_parquet(project / "inputs/zones.parquet")["zone_id"].to_numpy()
     at = [np.searchsorted(zone, trips[c].to_numpy()) for c in ("origin", "destination")]
-    hour, way = trips["depart"].to_numpy(), trips["way"].to_numpy()
-    period = np.array(["EA", "AM", "MD", "PM", "EV"])[np.searchsorted([6, 9, 15, 19], hour, side="right")]
+    leave, way = trips["depart"].to_numpy(), trips["way"].to_numpy()  # in half hours: 17 is 8:30
+    period = np.array(["EA", "AM", "MD", "PM", "EV"])[np.searchsorted(PERIODS, leave, side="right")]
     boards = np.zeros(len(trips))  # by the trip's people together
     with omx.open_file(str(project / "inputs/skims.omx")) as f:
         for w, p in {*zip(way.tolist(), period.tolist(), strict=True)}:
             here = (way == w) & (period == p)
             boards[here] = np.asarray(f[f"{w}_BOARDS__{p}"])[at[0][here], at[1][here]]
     boards *= trips["people"].to_numpy()
-    # an hour's trips leave evenly through it, so half of those from 8 to 9 come before 8:30
-    early = np.where(hour < 8, 1.0, np.where(hour == 8, 0.5, 0.0))
-    day = np.where(hour < 15, 1.0 - early, 0.0)
     parts = {
-        "to 8:30": early,
-        "8:30 to 15:00": day,
-        "15:00 to 19:00": (hour >= 15) & (hour < 19),
-        "from 19:00": hour >= 19,
+        "to 8:30": leave < 17,
+        "8:30 to 15:00": (leave >= 17) & (leave < 30),
+        "15:00 to 19:00": (leave >= 30) & (leave < 38),
+        "from 19:00": leave >= 38,
     }
     return pl.DataFrame({"group": list(parts), "model": [weight * float(boards @ part) for part in parts.values()]})
 
@@ -246,7 +245,7 @@ def car_times(project: Path, run: Path) -> pl.DataFrame:
     )
     zone = pl.read_parquet(project / "inputs/zones.parquet")["zone_id"].to_numpy()
     at = tuple(np.searchsorted(zone, trips[c].to_numpy()) for c in ("origin", "destination"))
-    period = np.searchsorted([6, 9, 15, 19], trips["depart"].to_numpy(), side="right")
+    period = np.searchsorted(PERIODS, trips["depart"].to_numpy(), side="right")
     roads, model = SkimStore.open(passes[-1]), np.zeros(len(trips))
     with omx.open_file(str(project / "inputs/skims.omx")) as f:
         km, empty = np.asarray(f["CAR_DIST"])[at], np.asarray(f["CAR_TIME__EA"])[at] / SLOWER["EA"]
@@ -292,7 +291,7 @@ def compare(run: Path, work: Path) -> pl.DataFrame:
         "tour mode": lambda s: s.share("tours", "tour_mode"),
         "trip mode": lambda s: s.share("trips", "trip_mode"),
         "middle distance of tours, km": lambda s: s.middle(),
-        "hour a trip leaves": lambda s: s.share("trips", "depart"),
+        "half hour a trip leaves": lambda s: s.share("trips", "depart"),
         "children's rides while someone of the home drives": lambda s: s.driver_on_the_road(),
     }
     if "ride_there" in ran["persons"].columns:

@@ -7,8 +7,8 @@ Then the only fair question is how the model does on something that it was not a
 
 ## Is it better?
 
-**Yes, in 11 of the 14 things that we count.** The other three (tours made together, how far tours go that are not to work or school, and when tours leave) are up to a
-point further off than before the calibration. In 13 of the 14 the run is now within a point of how close the rest of the survey is, and in when tours leave it is 1.4 points
+**Yes, in 12 of the 14 things that we count.** The other two (tours made together, and how far tours go that are not to work or school) are up to a
+point further off than before the calibration. In 13 of the 14 the run is now within a point of how close the rest of the survey is, and in what other tours are for it is 1.2 points
 further. The largest gain is how far from home people work: half of the tours to work go further than 12.5 km. The survey says 12.4, and the estimated
 models said 15.4.
 
@@ -19,7 +19,7 @@ line is how far the *survey's own* other households are from the ones kept aside
 no model can be expected to get far left of it. (Some of the households of the run were copied from
 the ones kept aside, so this tests what people do, and not who they are.)
 
-![Share of trips by hour of departure, in the survey kept aside and in the run before and after the calibration](_static/brisbane/calibrated-hours.svg)
+![Share of trips by the half hour in which they leave, in the survey kept aside and in the run before and after the calibration](_static/brisbane/calibrated-hours.svg)
 
 ### On tickets, which are no survey at all
 
@@ -27,7 +27,7 @@ Translink publishes how often its cards and tickets are used. No target knows of
 
 ![Boardings of buses, trains, trams and ferries on a weekday, in thousands, by tickets and in the run before and after](_static/brisbane/boardings.svg)
 
-**The total is 10% too high**: 649,000 boardings, and 592,000 by the tickets. Before the calibration it was 20% too high. And the day has the
+**The total is 6% too high**: 629,000 boardings, and 592,000 by the tickets. Before the calibration it was 18% too high. And the day has the
 wrong shape: too many board in the two peaks, and too few in the middle of the day and in the evening. The survey has the same fault. It has 25% of its riders on
 transit between 8:30 and 15:00, and the tickets have 33%. A calibration to a survey copies what the survey misses, and only another
 source can show it. Visitors to the city are one group that no household survey asks.
@@ -41,7 +41,7 @@ The census counted the cars of every home in 2021.
 - **How many cars there are is a target, from the census.** The survey of 2025 and 2026 hears from too few homes with three cars or
   more: it has 9% of them, where the census has 20%. So a calibration to the survey would take them away.
 - **Where they are is still a test.** No model was given the cars of a suburb. From suburb to suburb the run goes up and down with the census (a correlation of
-  0.82 to 0.93, for each number of cars), and 6% of a suburb's homes have another number of cars than in the census.
+  0.81 to 0.93, for each number of cars), and 6% of a suburb's homes have another number of cars than in the census.
 
 **A calibration is as good as its targets.** Where a count of everyone exists, take it before a survey of 5,000 homes.
 
@@ -57,7 +57,7 @@ times. So a run of the calibrated models, which makes its own traffic, starts cl
 | `homes` | cars (to the census), who works at home and how often, how far work and school are | constants, and how a kilometre counts | 47 of 47 |
 | `rides` | [who drives the children](brisbane-lifts.md) to school, and home, at three ages | constants by who drives, on the way or only for it | 18 of 18 |
 | `day` | who goes to work, goes out or stays, how many tours for what | constants by kind of person and purpose | 57 of 57 |
-| `hours` | when tours leave, and leave for home | one number for each hour or group of hours | 158 of 168 |
+| `hours` | when tours leave, and leave for home | one number for each half hour or group of them | 316 of 320 |
 | `tours` | how far other tours go, and how all travel but the children whom a parent drives | constants by mode, and how a kilometre counts | 74 of 74 |
 | `trips` | stops on the way, and how each trip travels | constants by stop and mode | 47 of 49 |
 
@@ -76,16 +76,15 @@ $ uv run --extra aequilibrae python examples/brisbane/check.py examples/brisbane
 
 ## What did not come right
 
-12 of the 413 numbers stayed outside, and nothing that may move brings them all in. `calibrate` takes the smallest sum of squared gaps that it finds, so
-bringing one of them in would take others further from the survey. Most rest on few people or few hours. These say something:
+6 of the 565 numbers stayed outside, and nothing that may move brings them all in. `calibrate` takes the smallest sum of squared gaps that it finds, so
+bringing one of them in would take others further from the survey. Most rest on few people or few half hours. These say something:
 
-- **Two hours with one number.** Ten of the twelve are hours. Of the tours that people of a home make together, 12% start for home between 19:00 and 20:00 in the survey,
-  and 6% in the model, which then has too many an hour later. One number moves both hours, so what one gains the other loses.
+- **Two half hours with one number.** Four of the six are of tours that people of a home make together. In the survey 2% of them leave between 16:00 and 16:30, and 7% in the half hour after that.
+  The model has 5% and 4%. One number moves both half hours, so what one gains the other loses.
 - **Tours by kiss-and-ride and ridehail.** Some of their trips are by another mode than in the survey. Few people in the survey go this way.
-- **Numbers that the survey hardly holds.** `calibrate` warns of 44 of the 226 shifts, because the targets [would hardly show it](calibration-targets.md#does-anything-hold-this-shift) if they
-  were far off. Most are for modes that few people take, and for hours when few tours leave or end. School tours that leave after 17:00 are 0.2% of all in the survey, and in the
-  model almost none.
-- **Transit by the hour**, as the tickets show. We left it as it is, because the tickets are for the test.
+- **Numbers that the survey hardly holds.** `calibrate` warns of 60 of the 293 shifts, because the targets [would hardly show it](calibration-targets.md#does-anything-hold-this-shift) if they
+  were far off. Most are for modes that few people take, and for half hours when few tours leave or end.
+- **Transit through the day**, as the tickets show. We left it as it is, because the tickets are for the test.
 
 ## What is left to check against
 

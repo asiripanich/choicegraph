@@ -13,8 +13,8 @@ prepare:
     parent: person.adult and person.household.num_children > 0
     single: person.household.hhsize == 1
     other_tours: min(person.num_mand + person.num_non_mand + person.num_school_runs + person.num_joint_tours - 1, 3)
-    out_7_to_8: start == 7 or start == 8
-    back_after_18: end >= 19
+    out_7_to_8: 14 <= start < 18   # the day counts in half hours: 14 is 7:00
+    back_after_18: end >= 38
 alternatives: [0out_0in, 0out_1in, 0out_2in, 0out_3in, 1out_0in, 1out_1in, 1out_2in, 1out_3in,
                2out_0in, 2out_1in, 2out_2in, 2out_3in, 3out_0in, 3out_1in, 3out_2in, 3out_3in]
 sets:
@@ -48,10 +48,10 @@ utilities:
 - p.second_back * second_back
 - p.third_back * third_back
 - p.both * both
-- p.hours_out * (first_out * log(1 + chooser.duration))
-- p.hours_back * (first_back * log(1 + chooser.duration))
-- p.hours_more * ((second_out + second_back) * log(1 + chooser.duration))
-- p.hours_school_run * ((first_out + first_back) * chooser.only_for_school * log(1 + chooser.duration))   # nothing else takes it hours
+- p.hours_out * (first_out * log(1 + chooser.duration / 2))
+- p.hours_back * (first_back * log(1 + chooser.duration / 2))
+- p.hours_more * ((second_out + second_back) * log(1 + chooser.duration / 2))
+- p.hours_school_run * ((first_out + first_back) * chooser.only_for_school * log(1 + chooser.duration / 2))   # nothing else takes it hours
 - p.km_out * (out * log(1 + chooser.capped_km))
 - p.km_back * (back * log(1 + chooser.capped_km))
 - p.joint * (stops * chooser.is_joint)

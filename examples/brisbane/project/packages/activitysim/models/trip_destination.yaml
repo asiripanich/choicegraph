@@ -7,9 +7,9 @@ logsums: {mode_out: trip_mode_choice.yaml, mode_back: trip_mode_choice.yaml}
 sample: {size: 30}
 prepare:
   derived:
-    # the hour that this half of the tour starts or ends in: trips get their own hours later, in trip_scheduling
-    hour: where(outbound, tour.start, tour.end)
-    trip_period: where(hour < 6, 'EA', where(hour < 9, 'AM', where(hour < 15, 'MD', where(hour < 19, 'PM', 'EV'))))
+    # the half hour that this half of the tour starts or ends in: trips get their own later, in trip_scheduling
+    at: where(outbound, tour.start, tour.end)
+    trip_period: where(at < 12, 'EA', where(at < 18, 'AM', where(at < 30, 'MD', where(at < 38, 'PM', 'EV'))))
     # a tour by park and ride makes its stops by car, between home and the station
     from_zone: where(tour_mode == 'PARK_RIDE' and not outbound and first, station, origin)
     to_zone: where(tour_mode == 'PARK_RIDE' and outbound, station, tour_leg_dest)

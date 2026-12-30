@@ -1628,6 +1628,32 @@ def test_the_rows_of_a_schedule_stand_by_their_hour_and_go_to_its_end_when_they_
     sees(page, "No changes", ".savebar")
 
 
+@pytest.fixture
+def half_hours(tmp_path):
+    """A schedule that counts in half hours: 17 is half past eight, as a derived `clock` of the trips says."""
+    package = tmp_path / "packages" / "p"
+    (package / "models").mkdir(parents=True)
+    for name, text in {
+        "../../project.yaml": "name: small\nrun: [p]\n",
+        "package.yaml": "package: p\nsteps:\n  - model: models/m.yaml\n",
+        "entities.yaml": "entities:\n  zones: {key: zone_id}\n  tours: {key: tour_id}\n  trips:\n    key: trip_id\n"
+        "    attrs: {depart: int}\n    derived: {clock: 'depart / 2'}\n    links: {origin: {to: zones}}\n",
+        "models/m.yaml": "model: m\nunit: tours\nalternatives_from: tdd\nalternatives: [tdd]\nfiles: {tdd: tdd.csv}\n"
+        "coefficients: m.csv\nutilities:\n  - p.late * (alt.start >= 17)\n",
+        "models/m.csv": "name,index,value\nlate,,1\n",
+        "models/tdd.csv": "start,end\n16,17\n16,18\n17,18\n18,19\n",
+    }.items():
+        (package / name).write_text(text, encoding="utf-8")
+    yield from served(tmp_path)
+
+
+def test_a_schedule_in_half_hours_has_the_clock_over_its_columns(half_hours, page):
+    go(page, half_hours, "p.m")
+    leaving = page.locator(".hc.mid")
+    leaving.first.wait_for()
+    assert leaving.all_inner_texts()[:3] == ["8", "8:30", "9"]
+
+
 def test_a_comment_after_a_new_term_is_its_name(app, page, city):
     spec = city / "packages/travel/models/tour_mode.yaml"
     go(page, app, "travel.tour_mode")
@@ -4974,6 +5000,22 @@ def test_a_browser_tab_does_not_say_that_it_gets_the_quiet_map(shaped, page):
     go(page, shaped, "results?base=base&show=map&area=zones")
     lies_under(page, "Quiet")
     sees(page, "A browser tab can't fetch the quiet map", ".zm-credit")
+
+
+def test_a_map_that_the_browser_lost_is_drawn_again_when_somebody_comes_back_to_it(shaped, page):
+    """Safari may empty every canvas while the page is out of sight."""
+    page.emulate_media(reduced_motion="reduce")
+    go(page, shaped, address("base", WORKERS, 1, workplace(shaped)["id"]))
+    page.locator(".zm-mini").first.wait_for()
+    page.wait_for_timeout(300)
+    drawn = lambda: page.locator(".zm-ground, .zm-mini").evaluate_all("all => all.map((canvas) => canvas.toDataURL())")
+    before = drawn()
+    page.locator(".zm-ground, .zm-mini").evaluate_all(
+        "all => all.forEach((k) => k.getContext('2d').clearRect(0, 0, k.width, k.height))"
+    )
+    assert len(before) > 1 and not set(before) & set(drawn())
+    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    once(page, drawn, lambda now: now == before)
 
 
 def test_a_map_from_an_address_of_ones_own(shaped, browser):

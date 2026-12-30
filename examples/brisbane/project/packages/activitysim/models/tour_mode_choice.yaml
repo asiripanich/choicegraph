@@ -1,15 +1,15 @@
 # How a tour is made. atwork_subtour_mode_choice uses it too, and the location and scheduling models for how easy each
 # zone or hour is to reach (the logsum); they supply the columns under derived: in their own prepare: blocks.
 # Minutes and kilometres are out and back. The survey has no fares or fuel costs, so distance stands for them.
-type: mnl
+type: nested_logit
 unit: tours
 od: {orig: chooser.origin, dest: chooser.destination, period: chooser.out_period, back_period: chooser.in_period}
 prepare:
   derived:
     purpose: primary_purpose
     origin: tour_origin
-    out_period: where(start < 6, 'EA', where(start < 9, 'AM', where(start < 15, 'MD', where(start < 19, 'PM', 'EV'))))
-    in_period: where(end < 6, 'EA', where(end < 9, 'AM', where(end < 15, 'MD', where(end < 19, 'PM', 'EV'))))
+    out_period: where(start < 12, 'EA', where(start < 18, 'AM', where(start < 30, 'MD', where(start < 38, 'PM', 'EV'))))
+    in_period: where(end < 12, 'EA', where(end < 18, 'AM', where(end < 30, 'MD', where(end < 38, 'PM', 'EV'))))
     joint: tour_category == 'joint'
     party: number_of_participants
     parent_mode: where(tour_category == 'atwork', parent_tour.tour_mode, '')
@@ -86,6 +86,8 @@ utilities:
 - p.to_city[alt] * (dest.in_city or (chooser.purpose == 'atwork' and orig.in_city))
 - p.after_covid[alt] * chooser.after_covid
 - p.cheap_fares * (line * chooser.cheap_fares)   # 50 cents a trip since August 2024
+nests:   # the ways by car are more alike than any others: who gives one up takes another of them before the bus. How much more, p.mu[by_car] says
+  by_car: car
 labels:
   walking and waiting: [outside]
   travel time: [ride, walk, bike]

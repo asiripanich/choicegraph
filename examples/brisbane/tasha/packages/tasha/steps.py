@@ -101,14 +101,15 @@ def places(step, rows: pl.DataFrame, stream: str) -> np.ndarray:
     )
 
 
-def hour(of: str) -> pl.Expr:
-    """An hour as the survey counts them: 5 to 23, what is before with the first and what is after with the last."""
-    return (pl.col(of) // 60).cast(pl.Int64).clip(5, 23)
+def half_hour(of: str) -> pl.Expr:
+    """A half hour as the survey counts them: 8 to 47, what is before with the first and what is after with the last."""
+    return (pl.col(of) // 30).cast(pl.Int64).clip(8, 47)
 
 
-def hours(leaves: str = "leaves", homeward: str = "homeward") -> dict[str, pl.Expr]:
+def half_hours(leaves: str = "leaves", homeward: str = "homeward") -> dict[str, pl.Expr]:
     """When a tour leaves home, and when its last trip does, which is what `end` is in the other models too."""
-    return {"start": hour(leaves), "end": hour(homeward), "duration": hour(homeward) - hour(leaves)}
+    start, end = half_hour(leaves), half_hour(homeward)
+    return {"start": start, "end": end, "duration": end - start}
 
 
 def school_runs(step, tours: pl.DataFrame, who: pl.DataFrame) -> pl.DataFrame:
@@ -221,7 +222,7 @@ def work_and_school(step) -> None:
     out = tours.select(
         "tour_id", leaves=pl.Series(begin - there), returns=pl.Series(end + back), homeward=pl.Series(end)
     )
-    step.world.update("tours", out.select("tour_id", "leaves", "returns", **hours()))
+    step.world.update("tours", out.select("tour_id", "leaves", "returns", **half_hours()))
     acts = tours.select("person", activity_type="tour_type", tour="tour_id", zone="destination", together=pl.lit(False))
     acts = acts.with_columns(
         activity_id=pl.Series(step.new_keys("activities", keys)), begins=pl.Series(begin), lasts=pl.Series(end - begin)
@@ -400,7 +401,7 @@ def write_times(step, people: People, tours: pl.Series) -> None:
         {"tour_id": people.tour.ravel()[at]} | {c: x.ravel()[at].astype(np.float64) for c, x in of.items()}
     )
     found = found.unique("tour_id", maintain_order=True).filter(pl.col("tour_id").is_in(tours.implode()))
-    step.world.update("tours", found.select("tour_id", "leaves", "returns", **hours()))
+    step.world.update("tours", found.select("tour_id", "leaves", "returns", **half_hours()))
 
 
 def errand_runs(step, rows: pl.DataFrame, tours: pl.DataFrame, name: str) -> pl.DataFrame:
@@ -879,7 +880,7 @@ def write_travel(step, d, members, homes, tours, acts, ways, cost) -> None:
         "outbound": past == np.repeat(past[first], many), "purpose": kind[aim], "leaves": d.go[q].astype(np.float64), "arrives": d.come[q].astype(np.float64),
         "way": way.astype(str), "trip_mode": mode, "extra": cost[q], "driver_trip": np.where(d.on[q] >= 0, trip_id[car], -1), "aim": aim,
     }).with_columns(
-        depart=hour("leaves"), trip_num=pl.int_range(1, pl.len() + 1).over("tour", "outbound"), trip_count=pl.len().over("tour", "outbound").cast(pl.Int64),
+        depart=half_hour("leaves"), trip_num=pl.int_range(1, pl.len() + 1).over("tour", "outbound"), trip_count=pl.len().over("tour", "outbound").cast(pl.Int64),
         driver_trip=pl.when(pl.col("driver_trip") >= 0).then("driver_trip"), extra=pl.when(pl.col("extra").is_finite()).then("extra"), until=pl.col("leaves").shift(-1),
     )  # fmt: skip
     done = out.filter(pl.col("aim") >= 0)
@@ -891,7 +892,7 @@ def write_travel(step, d, members, homes, tours, acts, ways, cost) -> None:
     by = out.group_by("tour", maintain_order=True).agg(
         pl.col("person", "leaves").first(), destination=pl.col("destination").first(), returns=pl.col("arrives").last(), homeward=pl.col("leaves").last(),
         tour_mode=rank.replace_strict(dict(enumerate(plan.MODES)), return_dtype=pl.String),
-    ).with_columns(**hours(), takes=pl.Series(np.asarray(["NOTHING", "CAR", "PARK_RIDE", "BIKE"])[d.way[s[first]]]))  # fmt: skip
+    ).with_columns(**half_hours(), takes=pl.Series(np.asarray(["NOTHING", "CAR", "PARK_RIDE", "BIKE"])[d.way[s[first]]]))  # fmt: skip
     # whoever is driven all the way goes by RIDE, as in ../activitysim: SHARED2 and SHARED3 are the driver's
     driven = pl.col("tour_mode").is_in(plan.IN_CAR) & (pl.col("takes") != "CAR")
     by = by.with_columns(tour_mode=pl.when(driven).then(pl.lit("RIDE")).otherwise("tour_mode"))
@@ -940,7 +941,7 @@ def in_the_car(step, d, tours, ids, first, many, nth, car, ride, riders) -> np.n
 
 
 def trips_from_work(step) -> None:
-    """The two trips of each tour from work. ../calibrated's models say only in which hours they are made. Whoever rides along has one
+    """The two trips of each tour from work. ../calibrated's models say only in which half hours they are made. Whoever rides along has one
     driver."""
     tours = step.table("tours").filter(pl.col("tour_category") == "atwork")
     for k, out in enumerate((True, False)):

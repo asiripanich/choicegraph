@@ -1,4 +1,4 @@
-# When a tour from work leaves the workplace and gets back, within the hours of the work tour.
+# When a tour from work leaves the workplace and gets back, within those of the work tour.
 type: mnl
 unit: tours
 filter: chooser.tour_category == 'atwork'
@@ -9,19 +9,24 @@ prepare:
   derived:
     capped_km: min(skim('CAR_DIST', 'MD', parent_tour.destination, destination), 60)
 utilities:
-  - p.start_to_9 * (alt.start <= 9)
-  - p.start_10 * (alt.start == 10)
-  - p.start_11 * (alt.start == 11)
-  - p.start_13 * (alt.start == 13)
-  - p.start_14_up * (alt.start >= 14)
+  - p.start_to_0930 * (alt.start <= 19)
+  - p.start_1000_to_1030 * (20 <= alt.start <= 21)
+  - p.start_1100 * (alt.start == 22)
+  - p.start_1130 * (alt.start == 23)
+  - p.start_1230 * (alt.start == 25)
+  - p.start_1300 * (alt.start == 26)
+  - p.start_1330 * (alt.start == 27)
+  - p.start_1400_up * (alt.start >= 28)
+  - p.start_on_the_hour * ((alt.start < 22 or alt.start >= 28) and alt.start % 2 == 0)
   - p.hours_0 * (alt.duration == 0)
-  - p.hours_2 * (alt.duration == 2)
-  - p.hours_3 * (alt.duration == 3)
-  - p.hours_4_up * (alt.duration >= 4)
-  - p.long_tour * max(alt.duration - 4, 0)
+  - p.hours_1 * (alt.duration == 2)
+  - p.hours_1_half * (alt.duration == 3)
+  - p.hours_2_to_2_half * (4 <= alt.duration <= 5)
+  - p.hours_3_up * (alt.duration >= 6)
+  - p.long_tour * max(alt.duration - 6, 0)
   - p.business_start * ((chooser.tour_type == 'business') * alt.start)
   - p.business_duration * ((chooser.tour_type == 'business') * alt.duration)
-  - p.lunch * (chooser.tour_type == 'eat' and (alt.start == 12 or alt.start == 13))
+  - p.lunch * (chooser.tour_type == 'eat' and 24 <= alt.start < 28)
   - p.eat_duration * ((chooser.tour_type == 'eat') * alt.duration)
   - p.km_duration * (chooser.capped_km * alt.duration)
 labels:

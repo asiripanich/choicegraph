@@ -7,19 +7,19 @@
 <rect x="122" y="92" width="180.0" height="21" rx="3" fill="var(--cg-rest, #9a96a6)"/>
 <text x="309.0" y="107.0" text-anchor="start" fill="var(--cg-ink, #17141f)">95</text>
 <text x="16.0" y="137.0" text-anchor="start">Calibrated</text>
-<rect x="122" y="122" width="87.1" height="21" rx="3" fill="var(--cg-focus-soft, #bda6f6)"/>
-<text x="216.1" y="137.0" text-anchor="start" fill="var(--cg-ink, #17141f)">46</text>
+<rect x="122" y="122" width="71.6" height="21" rx="3" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="200.6" y="137.0" text-anchor="start" fill="var(--cg-ink, #17141f)">38</text>
 <text x="16.0" y="167.0" text-anchor="start">This example</text>
-<rect x="122" y="152" width="165.2" height="21" rx="3" fill="var(--cg-focus, #6d28e8)"/>
-<text x="294.2" y="167.0" text-anchor="start" fill="var(--cg-ink, #17141f)">87</text>
+<rect x="122" y="152" width="161.3" height="21" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+<text x="290.3" y="167.0" text-anchor="start" fill="var(--cg-ink, #17141f)">85</text>
 <text x="368.0" y="52.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">For every 1,000 people a day, the tours</text>
 <text x="368.0" y="70.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">only to take someone somewhere</text>
 <text x="368.0" y="107.0" text-anchor="start">Survey</text>
 <rect x="474" y="92" width="155.8" height="21" rx="3" fill="var(--cg-rest, #9a96a6)"/>
 <text x="636.8" y="107.0" text-anchor="start" fill="var(--cg-ink, #17141f)">128</text>
 <text x="368.0" y="137.0" text-anchor="start">Calibrated</text>
-<rect x="474" y="122" width="167.0" height="21" rx="3" fill="var(--cg-focus-soft, #bda6f6)"/>
-<text x="648.0" y="137.0" text-anchor="start" fill="var(--cg-ink, #17141f)">138</text>
+<rect x="474" y="122" width="168.1" height="21" rx="3" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="649.1" y="137.0" text-anchor="start" fill="var(--cg-ink, #17141f)">139</text>
 <text x="368.0" y="167.0" text-anchor="start">This example</text>
 <rect x="474" y="152" width="180.0" height="21" rx="3" fill="var(--cg-focus, #6d28e8)"/>
 <text x="661.0" y="167.0" text-anchor="start" fill="var(--cg-ink, #17141f)">148</text>

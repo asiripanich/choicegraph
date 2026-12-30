@@ -8,8 +8,8 @@ prepare:
   derived:
     purpose: where(primary_purpose == 'business', 'work', primary_purpose)
     home: person.home_zone_id
-    out_period: where(start < 6, 'EA', where(start < 9, 'AM', where(start < 15, 'MD', where(start < 19, 'PM', 'EV'))))
-    in_period: where(end < 6, 'EA', where(end < 9, 'AM', where(end < 15, 'MD', where(end < 19, 'PM', 'EV'))))
+    out_period: where(start < 12, 'EA', where(start < 18, 'AM', where(start < 30, 'MD', where(start < 38, 'PM', 'EV'))))
+    in_period: where(end < 12, 'EA', where(end < 18, 'AM', where(end < 30, 'MD', where(end < 38, 'PM', 'EV'))))
     has_car: may_drive and car_free
     age: person.age
     female: person.female

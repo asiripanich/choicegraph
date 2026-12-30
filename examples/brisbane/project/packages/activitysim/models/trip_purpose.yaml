@@ -3,7 +3,7 @@
 unit: trips
 prepare:
   derived:
-    early: tour.start < 9
+    early: tour.start < 18
     child: person.age < 18
 probabilities:
   table: ../../../inputs/stop_purposes.csv   # ../../../../build.py makes it from the survey

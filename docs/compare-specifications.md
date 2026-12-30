@@ -13,7 +13,8 @@
 
 ![Three steps. Copies of the project's tour mode model with other terms are each fitted to the same survey. They are compared by how well each explains the same choices. The one that is picked is written to the project: in its place, or as a scenario beside it](_static/compare-specifications.svg)
 
-You need [an estimation](estimation.md) that is set up. The pictures are of the [Brisbane example](brisbane-estimates.md): how 23,375 households travelled, 58,690 tours.
+You need [an estimation](estimation.md) that is set up. The pictures are of the [Brisbane example](brisbane-estimates.md): how 23,375 households travelled, 58,690 tours. They show
+how it came to [its nest of the ways by car](brisbane-estimates.md#the-ways-by-car-are-in-a-nest): the project's model in them has none, and `car_nest` is the one that was written to the project.
 
 ## In the browser app
 
@@ -29,7 +30,7 @@ Open the estimation from **Estimate it** on the Run tab. **Specifications** is b
 
 **4. Compare.** The list has the best one for its size at the top. Click one to see it beside the project's model, or pick another under **beside**:
 
-![the list of five specifications beside the project's model with how well each fits, and car_nest_one_minute beside the project's model: better, what differs in the terms, and the coefficients of both](ui-specifications.png)
+![the list of five specifications beside the project's model with how well each fits, and car_nest beside the project's model: better, what differs in the terms, and the coefficients of both](ui-specifications.png)
 
 **5. Try it in a run.** The whole model runs once with it, and **See what its run changes** compares that run with the project's. Nothing is written to the project.
 
@@ -64,20 +65,20 @@ estimations/modes/
 ```console
 $ choicegraph estimate modes --compare car_nest
                        fitted  log-likelihood        BIC
-  the project's model     278       -69,131.0  141,355.1
-  car_nest                279       -69,049.4  141,202.8
-  car_nest_one_minute     278       -69,050.1  141,193.3
-  log_minutes             278       -69,180.6  141,454.4
-  one_minute              277       -69,131.7  141,345.5
-  transit_nest            279       -69,131.0  141,366.1
+  the project's model     303       -68,608.0  140,600.1
+  car_nest                304       -68,516.3  140,427.6
+  car_nest_one_minute     303       -68,517.1  140,418.2
+  log_minutes             303       -68,656.9  140,697.8
+  one_minute              302       -68,608.7  140,590.5
+  transit_nest            304       -68,608.0  140,611.1
 
 tour_mode_choice and atwork_subtour_mode_choice: car_nest fits better than the project's model (chance alone makes as large a difference in less than 0.1% of surveys)
 trip_mode_choice: the two say the same of every choice
 
   the 15 that differ most, of 217 (standard error)   the project's model              car_nest
-  mu[by_car]                                                           -        0.7276 (0.024)
-  asc[work/SHARED2]                                         -2.5 (0.055)        -1.823 (0.071)
-  asc[work/SHARED3]                                         -3.86 (0.09)         -2.836 (0.11)
+  mu[by_car]                                                           -        0.7145 (0.023)
+  asc[work/SHARED2]                                         -2.5 (0.055)         -1.791 (0.07)
+  asc[work/SHARED3]                                        -3.861 (0.09)         -2.786 (0.11)
   ...
 ```
 

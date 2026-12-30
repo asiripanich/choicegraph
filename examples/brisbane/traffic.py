@@ -106,8 +106,8 @@ def towns(areas: gpd.GeoDataFrame, zones: pl.DataFrame, book: Path) -> pl.DataFr
 
 
 def driven(zones: pl.DataFrame, survey: dict[str, pl.DataFrame], km: np.ndarray) -> pl.DataFrame:
-    """The trips that somebody of the survey drives, `n` cars a day each when it stands for all of today's people, their `km` and the hour they
-    leave. A passenger's trip is in the car of who drives them, and a joint tour is one row here."""
+    """The trips that somebody of the survey drives, `n` cars a day each when it stands for all of today's people, their `km` and the half hour
+    they leave in. A passenger's trip is in the car of who drives them, and a joint tour is one row here."""
     asked = (
         survey["households"].filter(pl.col("weight") > 0).select("household_id", "weight")
     )  # the years whose homes have one
@@ -138,7 +138,7 @@ def how_often(zones: pl.DataFrame, cars: pl.DataFrame, km: np.ndarray):
         x = np.log(np.maximum(d, STEPS[0]))
         return np.exp(np.where(x > middle[-1], level + slope * x, np.interp(x, middle, often)))
 
-    when = np.histogram(cars["depart"].to_numpy()[far > 30], [0, 6, 9, 15, 19, 48], weights=n[far > 30])[0]
+    when = np.histogram(cars["depart"].to_numpy()[far > 30], [0, 12, 18, 30, 38, 48], weights=n[far > 30])[0]
     return at, when / when.sum()
 
 

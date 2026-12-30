@@ -32,6 +32,7 @@ from ...spec import ChoiceModel
 from ..choices import rounds
 from ..choices.choice import Tap, choosing, tapping
 from ..choices.chunks import chunked
+from ..choices.reasons import NONE, SCOPE, Scope, logging_reasons
 from ..packages.runplan import step_id
 from ..world.log import round_mark
 from .steps import ModelStep
@@ -40,10 +41,11 @@ if TYPE_CHECKING:
     from .call import ModelCall
 
 
-def replay(call: ModelCall, make: Callable[[Any], Any], keys: Any = None) -> list:
+def replay(call: ModelCall, make: Callable[[Any], Any], keys: Any = None, terms: bool = True) -> list:
     """make(bound) for each round's (or chunk's) bound model, in the order the rounds run. keys: the choosers asked about
     (None: all); the rounds have these and the choosers whose choices theirs read (core.choices.rounds.sharing), as
-    every choice is the logged one."""
+    every choice is the logged one. terms: False where make asks for no term of the utility, only for their sum: the rounds
+    are then bound without them, as in a run that keeps no reasons, which takes a fraction of the time."""
     from .step_context import StepContext
 
     p, model = call.project, call.spec
@@ -60,7 +62,8 @@ def replay(call: ModelCall, make: Callable[[Any], Any], keys: Any = None) -> lis
     out: list = []
     tap = Tap(see=lambda b: out.append(make(b)), logged=logged)
     mb = p._step_chunk_mb(call.step)
-    with call._skims_as_read(), call._columns_as_read(), tapping(tap), choosing(p.decl.method), chunked(mb):
+    reasons = logging_reasons(SCOPE.get() if terms else Scope(NONE, p.world))
+    with call._skims_as_read(), call._columns_as_read(), tapping(tap), choosing(p.decl.method), chunked(mb), reasons:
         rounds.rewind(ctx, model, _before(call))
         some = rows if keys is None else rounds.sharing(ctx, model, rows, keys)
         rounds.choose(ctx, model, call.compiled, some)

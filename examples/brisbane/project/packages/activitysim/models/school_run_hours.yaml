@@ -1,5 +1,5 @@
 # How long a parent's tour takes that is only to drive children to school or home. It leaves for school, or gets back home, in the
-# children's hour: only the other end is chosen here.
+# children's half hour: only the other end is chosen here.
 type: mnl
 unit: tours
 filter: chooser.only_for_school
@@ -17,10 +17,14 @@ keys:
   way: {from: chooser.school_escort_direction, values: [outbound, inbound]}
 utilities:
   - p.hours_0[way] * (alt.duration == 0)
-  - p.hours_2[way] * (alt.duration == 2)
-  - p.hours_3_to_4[way] * (3 <= alt.duration < 5)
-  - p.hours_5_up[way] * (alt.duration >= 5)
-  - p.minutes_hours_0[way] * (chooser.minutes * (alt.duration == 0))   # a long way is seldom there and back within the hour
+  - p.hours_1[way] * (alt.duration == 2)
+  - p.hours_1_half[way] * (alt.duration == 3)
+  - p.hours_2_to_2_half[way] * (4 <= alt.duration <= 5)
+  - p.hours_3_to_4_half[way] * (6 <= alt.duration <= 9)
+  - p.hours_5_up[way] * (alt.duration >= 10)
+  - p.start_1400 * (chooser.school_escort_direction == 'inbound' and alt.start == 28)
+  - p.start_1430 * (chooser.school_escort_direction == 'inbound' and alt.start == 29)   # to be there when school is out
+  - p.minutes_hours_0[way] * (chooser.minutes * (alt.duration == 0))   # a long way is seldom there and back within the half hour
 labels:
   duration: [duration]
 availability: >-

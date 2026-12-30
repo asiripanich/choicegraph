@@ -460,9 +460,10 @@ def build_tours(
     return days, home_based, subs
 
 
-def hour(minutes: str) -> pl.Expr:
-    """The hour of the day, 5 to 23, of minutes counted from four in the morning."""
-    return (4 + pl.col(minutes) // 60).clip(5, 23).cast(pl.Int64)
+def half_hour(minutes: str) -> pl.Expr:
+    """The half hour of the day of minutes counted from four in the morning, as the models count them: 8 is 4:00, 17 is 8:30, and 47,
+    from 23:30, has the few that leave after midnight too."""
+    return (8 + pl.col(minutes) // 30).clip(8, 47).cast(pl.Int64)
 
 
 def first_mode(modes: str = "trip_mode") -> pl.Expr:
@@ -515,8 +516,8 @@ def assemble(home_based: pl.DataFrame, subs: pl.DataFrame) -> tuple[pl.DataFrame
     tours = legs.group_by(key, maintain_order=True).agg(
         pl.col("HHID", "tour_type", "tour_category", "loop").first(),
         destination=pl.col("main_zone").first(), vague=pl.col("main_vague").first(),
-        # a run's last trip home leaves in the hour that the tour ends, so that is what `end` is, and not the hour of getting home
-        start=hour("leave").first(), end=hour("leave").last(), left=pl.col("leave").first(), back=pl.col("arrive").last(),
+        # a run's last trip home leaves in the half hour that the tour ends, so that is what `end` is, and not when it gets home
+        start=half_hour("leave").first(), end=half_hour("leave").last(), left=pl.col("leave").first(), back=pl.col("arrive").last(),
         tour_mode=first_mode(), drove=pl.col("drove").any(), run=pl.any_horizontal("drops", "picks").any(), out=pl.col("outbound").sum().cast(pl.Int64) - 1, into=(~pl.col("outbound")).sum().cast(pl.Int64) - 1,
         same=pl.format("{}@{}-{}", "DEST_sa1", "leave", "arrive").str.join("|"),
     )  # fmt: skip
@@ -653,7 +654,7 @@ def ride_columns(
     people: pl.DataFrame, homes: pl.DataFrame, tours: pl.DataFrame, kids: pl.DataFrame, rides: pl.DataFrame
 ) -> pl.DataFrame:
     """What the models of the school runs choose and write of each person: the ride of a child, known where everybody's day is, and the
-    hours that a parent's runs take."""
+    half hours that a parent's runs take."""
     known = people.join(homes.filter("day_known"), on="household_id", how="semi")
     given = rides.join(known, on="person_id", how="semi").pivot("there", index="person_id", values="ride")
     given = given.select("person_id", ride_there="true", ride_back="false")
@@ -680,26 +681,28 @@ def one_school(people: pl.DataFrame) -> pl.DataFrame:
 
 
 def bell(people: pl.DataFrame, tours: pl.DataFrame, trips: pl.DataFrame) -> pl.DataFrame:
-    """Of the pupils who leave home (`there`) or school (`back`) in an `hour`, the `share` who would leave in another one if their school
-    day moved by so many `minutes`: those who leave late, or early, enough in it. Who is there long before school, or stays, does not
-    follow the bell and leaves as before. The step `school_times` draws from it."""
+    """Of the pupils who leave home (`there`) or school (`back`) in a `half_hour`, the `share` who would leave so many `half_hours`
+    later, or earlier below 0, if their school day moved by so many `minutes`. By 30 minutes that is one for everybody who follows the
+    bell, and by 15 only for those who leave late, or early, enough in theirs. Who is there long before school, or stays, does not follow
+    the bell and leaves as before. The step `school_times` draws from it."""
     pupils = people.filter(pl.col("school_segment").is_in([1, 2])).select("person_id", "school_segment")
     school = tours.filter(pl.col("tour_category") == "mandatory", pl.col("tour_type") == "school", ~pl.col("around"))
     school = school.join(pupils, on="person_id").select("tour_id", "school_segment")
-    legs = trips.join(school, on="tour_id").with_columns(leave=pl.col("depart") * 60 + pl.col("minute"))
+    legs = trips.join(school, on="tour_id").with_columns(leave=pl.col("depart") * 30 + pl.col("minute"))
     there_by = legs.filter("outbound").group_by("tour_id").agg(there_by=(pl.col("leave") + pl.col("minutes")).max())
     legs = legs.filter(pl.col("trip_num") == pl.when("outbound").then(1).otherwise("trip_count"))
     legs = legs.join(there_by, on="tour_id")
     follows = pl.when("outbound").then(pl.col("there_by").is_between(*STARTS))
     follows = follows.otherwise(pl.col("leave").is_between(*ENDS) & (pl.col("trip_count") == 1))
     way = pl.when("outbound").then(pl.lit("there")).otherwise(pl.lit("back"))
-    moved = lambda by: (follows & ((pl.col("leave") % 60 + by) // 60 != 0)).mean().round(3).alias(str(by))
-    by = [by for by in range(-60, 61, 15) if by]
-    shares = legs.group_by("school_segment", way=way, hour=pl.col("leave") // 60).agg(map(moved, by))
-    keys = ["way", "school_segment", "hour"]
-    shares = shares.unpivot(index=keys, variable_name="minutes", value_name="share").cast({"minutes": pl.Int64})
-    from_five = pl.col("hour") + pl.col("minutes").sign() >= 5  # when a day begins
-    return shares.filter(from_five, pl.col("share") > 0).sort(*keys, "minutes").select(*keys, "minutes", "share")
+    legs = legs.select("school_segment", "minute", way=way, half_hour="depart", follows=follows)
+    by = pl.DataFrame({"minutes": [by for by in range(-60, 61, 15) if by]})
+    legs = legs.join(by, how="cross").with_columns(half_hours=(pl.col("minute") + pl.col("minutes")) // 30)
+    keys = ["way", "school_segment", "half_hour", "minutes"]
+    legs = legs.with_columns(of=pl.len().over(keys)).filter("follows", pl.col("half_hours") != 0)
+    shares = legs.group_by(*keys, "half_hours").agg(share=(pl.len() / pl.col("of").first()).round(3))
+    from_four = pl.col("half_hour") + pl.col("half_hours") >= 8  # when a day begins
+    return shares.filter(from_four, pl.col("share") > 0).sort(*keys, "half_hours")
 
 
 def choices(
@@ -930,9 +933,9 @@ def write(raw: dict[str, pl.DataFrame], zone: pl.DataFrame, alts: Path) -> dict[
     trips = ids.select(
         trip_id=pl.col("tour_id") * 100 + pl.col("k"), tour_id="tour_id", person_id="person_id", outbound="outbound", trip_num="trip_num",
         trip_count="trip_count", purpose=why, origin="ORIG_zone", destination="DEST_zone",
-        destination_seen=pl.when(~pl.col("vague")).then("DEST_zone"), depart=hour("leave"), trip_mode="trip_mode",
+        destination_seen=pl.when(~pl.col("vague")).then("DEST_zone"), depart=half_hour("leave"), trip_mode="trip_mode",
         mode_seen=pl.when(~vague & ~pl.col("run") & ~pl.col("open_ride")).then("trip_mode"),
-        minute=pl.col("leave") % 60, minutes=pl.col("arrive") - pl.col("leave"), km="CUMDIST", school_escort="run", num_escortees=pl.col("num_escortees").fill_null(0),
+        minute=pl.col("leave") % 30, minutes=pl.col("arrive") - pl.col("leave"), km="CUMDIST", school_escort="run", num_escortees=pl.col("num_escortees").fill_null(0),
     )  # fmt: skip
     party = party.sort("tour_id", "person_id").with_columns(
         participant_num=pl.int_range(1, pl.len() + 1).over("tour_id").cast(pl.Int64)
