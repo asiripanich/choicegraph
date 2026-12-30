@@ -32,6 +32,14 @@ ActivitySim SANDAG ABM3 example (https://github.com/ActivitySim/sandag-abm3-exam
   same text as below. The starter project in choicegraph/extensions/activitysim/projects/sandag/
   is ported from this repository's configurations.
 
+AequilibraE (https://github.com/AequilibraE/aequilibrae)
+  Copyright (c) 2014-, AequilibraE Developers. Licensed under the MIT License with an added clause:
+  "Reference to the software has to be made in all documentation for work developed with the software."
+  scripts/ui_tab/aequilibrae_wasm/aequilibrae-32bit.patch quotes and changes lines of its source. The docs
+  site serves a build of it, made from its source package on PyPI with that patch, for the example with road
+  traffic of the page that runs in a browser. The build holds its licence, aequilibrae/LICENSE.TXT, and
+  OpenMatrix 0.4.0 (https://pypi.org/project/OpenMatrix/) with its own.
+
 MTC Travel Model One 2015 base network (https://github.com/BayAreaMetro/TM1_2015_Base_Network)
   By the Metropolitan Transportation Commission (MTC).
   The source states no licence. The network files are not included: examples/mtc/loop-region downloads

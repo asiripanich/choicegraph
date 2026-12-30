@@ -21,6 +21,9 @@ can change between releases, and no compatibility shims are kept.
   in every row, in words, names or text. A long one is cut off after two lines, three on a phone, and is whole in the open row. **Find a term** looks in these formulas too ([Reading a model](docs/ui.md#reading-a-model)).
 - **Getting a project's files in the browser app no longer warns of files that the project doesn't read.** After a good build of Brisbane's data, the app said that `tours`, `trips` and `joint_tour_participants` were still not there:
   `examples/brisbane/survey` reads them, and the project that was open does not. It now names only a file that the open project lacked before the command and still lacks.
+- **The page that runs in your browser has an example with road traffic.** On a computer, **San Francisco Bay Area, with road traffic** puts the car trips on MTC's 2015 roads with AequilibraE, and gives the slower times back to
+  the models until the trips settle. A phone shows its saved run. Its traffic is made up. The docs site serves AequilibraE 2.0.0 for it, compiled from the source on PyPI with three lines changed
+  ([Traffic on the roads](docs/in-your-browser.md#traffic-on-the-roads)).
 - **A map of the browser app that came up empty in Safari is drawn again.** Safari can end the process that holds what a map shows, above all on a phone while another page is open, and the map was empty until somebody moved it. It now
   comes back as soon as the page is in sight.
 - **Roads and transit has its map also where the network is much larger than the model.** `examples/mtc/loop` has 25 zones of downtown San Francisco and the roads of the whole Bay Area, and the browser app said that the nodes

@@ -1,14 +1,15 @@
-"""Make the page that runs the browser app in a tab, with no server: Python, choicegraph and seven example projects.
+"""Make the page that runs the browser app in a tab, with no server: Python, choicegraph and eight example projects.
 
     python scripts/ui_tab/build.py                       into docs/_generated/in-your-browser, served at in-your-browser/ of the docs
     python scripts/ui_tab/build.py OUT --inputs FOLDER   with the input files that this folder has, and the others fetched
     python scripts/ui_tab/build.py OUT --brisbane FILE   with Brisbane's data from this file, not fetched
-    python scripts/ui_tab/build.py OUT --cache FOLDER    with ActivitySim's source package from this folder, or fetched into it
+    python scripts/ui_tab/build.py OUT --cache FOLDER    with what is downloaded and compiled kept in this folder
     python scripts/ui_tab/build.py OUT --pyodide ADDRESS with Pyodide from there, such as a copy beside the page
 
 The page opens with myregion, which is project/ beside this file: the MTC starter with ActivitySim's 25 zones and 5,000 households.
 In its bar a visitor picks another one. brisbane is the models of examples/brisbane/calibrated as they are now, with the files of
 brisbane/ beside this one and the small data that examples/brisbane/small.py cuts. Those data are fetched, as main holds none.
+bay-area-roads is the first one with its car trips on the roads, made by roads.py; aequilibrae_wasm/ compiles AequilibraE for it.
 The other five are examples of ActivitySim's own, made by agencies.py from its source package.
 Each comes with one saved run, `base`, made here, so that there are results to look at before a visitor runs anything.
 
@@ -17,6 +18,7 @@ Each comes with one saved run, `base`, made here, so that there are results to l
     worker.js             a Python in a worker, which is the app or a run
     code.zip              choicegraph, and tab.py and lacks.py, which run it there
     NAME.tar.gz           a project, its skims made ready, and the saved run. The page fetches that of the example it shows alone
+    aequilibrae.zip       AequilibraE, which only the example with roads fetches
     tab.json              where these are, and Pyodide
 
 Python, NumPy and Polars come from Pyodide's own address, not from here. tests/test_browser_tab.py runs the page.
@@ -42,6 +44,7 @@ from concurrent.futures import ProcessPoolExecutor
 from contextlib import contextmanager
 from functools import partial
 from importlib.metadata import distribution
+from multiprocessing import get_context
 from pathlib import Path
 from urllib.parse import urljoin
 
@@ -49,8 +52,10 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 
-import agencies  # this and lacks are found on the path set above
+import agencies  # these and lacks are found on the path set above
 import polars as pl
+import roads
+from aequilibrae_wasm import compile as wasm
 from lacks import as_here
 
 import choicegraph
@@ -82,8 +87,10 @@ EXAMPLES = {
         "Brisbane",
         "A small Brisbane: 327 suburbs, 5,000 homes, no road traffic and too few walks.",
     ),
+    roads.NAME: roads.LISTED,
     **agencies.EXAMPLES,
 }
+AEQUILIBRAE = "aequilibrae.zip"
 TOKEN = "tab"
 
 
@@ -256,13 +263,16 @@ def as_in_a_tab(project: Path) -> None:
                 path.write_text(now, encoding="utf-8")
 
 
-def build(out: Path, *projects: Path, pyodide: str = PYODIDE) -> None:
-    """The page for projects that have their inputs and their saved run: the first is the one that it opens with."""
+def build(out: Path, *projects: Path, pyodide: str = PYODIDE, aequilibrae: Path | None = None) -> None:
+    """The page for projects that have their inputs and their saved run: the first is the one that it opens with. aequilibrae: as
+    aequilibrae_wasm made it, for the one with roads."""
     out.mkdir(parents=True, exist_ok=True)
     with served(projects[0]) as app:
         copy_pages(app, out, "choicegraph in this tab", (HERE / "page.css", HERE / "page.js"))
     (out / "worker.js").write_bytes((HERE / "worker.js").read_bytes())
     pack_code(out / "code.zip")
+    if aequilibrae is not None:
+        shutil.copy(aequilibrae, out / AEQUILIBRAE)
     examples = []
     for project in projects:
         as_in_a_tab(project)
@@ -272,6 +282,8 @@ def build(out: Path, *projects: Path, pyodide: str = PYODIDE) -> None:
         name, says = EXAMPLES.get(project.name, (project.name, ""))
         group = agencies.GROUP if project.name in agencies.EXAMPLES else ""
         said = {"id": project.name, "name": name, "group": group, "says": says}
+        if project.name == roads.NAME and aequilibrae is not None:
+            said["assigns"] = {"zip": AEQUILIBRAE, "packages": wasm.PACKAGES}
         examples.append({**said, "stored": stored, "project": said_as(project)})
     about = {"pyodide": pyodide, "code": "code.zip", "examples": examples}
     (out / "tab.json").write_text(json.dumps(about), encoding="utf-8")
@@ -284,7 +296,7 @@ if __name__ == "__main__":
     )
     ap.add_argument("--inputs", type=Path, help="a folder that has some of the Bay Area's input files already")
     ap.add_argument("--brisbane", type=Path, metavar="FILE", help="what examples/brisbane/small.py made")
-    ap.add_argument("--cache", type=Path, help="where ActivitySim's source package is, or goes (55 MB)")
+    ap.add_argument("--cache", type=Path, help="where what is downloaded and compiled is, or goes (500 MB)")
     ap.add_argument(
         "--pyodide", default=PYODIDE, help="the folder of Pyodide's files, on the web or relative to the page"
     )
@@ -301,9 +313,16 @@ if __name__ == "__main__":
         (
             brisbane / "inputs" / "skims.omx"
         ).unlink()  # the store that the run made has the same numbers, and is the smaller
-        source = agencies.source((args.cache or within / "cache").resolve(), within / "source")
-        with ProcessPoolExecutor() as pool:
+        cache = (args.cache or within / "cache").resolve()
+        with_roads = within / roads.NAME
+        roads.make(with_roads, bay_area, cache)
+        run(with_roads)
+        aequilibrae = wasm.compiled(cache)
+        source = agencies.source(cache, within / "source")
+        # started afresh: a copy of this process would wait for ever for the threads of Polars, which it has not
+        with ProcessPoolExecutor(mp_context=get_context("spawn")) as pool:
             others = list(pool.map(partial(make_agency, within=within, examples=source), agencies.HOMES))
-        build(args.out.resolve(), bay_area, brisbane, *others, pyodide=args.pyodide)
+        projects = (bay_area, with_roads, brisbane, *others)
+        build(args.out.resolve(), *projects, pyodide=args.pyodide, aequilibrae=aequilibrae)
     size = sum(p.stat().st_size for p in args.out.rglob("*") if p.is_file())
     print(f"the page is in {args.out}: {size / 1e6:.0f} MB")

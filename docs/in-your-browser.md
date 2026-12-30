@@ -20,10 +20,10 @@ It is [the browser app](ui.md) as you would have it on your computer, with an ex
 ```
 
 (two-examples)=
-## Seven examples
+## Eight examples
 
-Pick one from the list **Example** on the black bar. The page fetches the data of that one alone. Two are there to start with, and
-[five more are ActivitySim's](#activitysims-examples).
+Pick one from the list **Example** on the black bar. The page fetches the data of that one alone. Two are there to start with,
+[one has traffic on its roads](#traffic-on-the-roads), and [five more are ActivitySim's](#activitysims-examples).
 
 | | San Francisco Bay Area | Brisbane |
 | --- | --- | --- |
@@ -41,6 +41,30 @@ every other mode stays within about 1 of 100.
 
 To estimate there, open **Run**, **Estimate it**, pick `long_term` or `rides`, and press **Start the fit**. Each takes about 15 seconds. The example's other seven estimations are left
 out: that of the modes had not ended after two and a half minutes in a browser.
+
+(traffic-on-the-roads)=
+### Traffic on the roads
+
+**See what the traffic does to people's choices, and what they do to the traffic.** <a href="in-your-browser/index.html?example=bay-area-roads">San Francisco Bay Area, with road traffic</a>
+is the first example with its car trips on real roads. Full roads get slower, the slower times go back to the models, and people choose again: three times in one run, until the trips settle.
+
+```{raw} html
+:file: _generated/showcase/video-roads-tab.html
+```
+
+![The Results tab in the browser tab, on a map of downtown San Francisco in the morning peak, when driving costs more: roads with fewer vehicles than in the saved run are orange](_static/in-your-browser-roads.png)
+
+**Try it:** open **Run**, tick `dearer_driving`, where a mile costs 25 cents in place of 18, and press **Start the run**. Then open **Roads and transit** under **Results**
+([how to read the map](ui-roads.md)).
+
+- **A run takes about 2 minutes on a computer,** and 2.3 GB of memory in Chrome or 3.4 GB in Safari's engine. The page downloads 15 MB for this example, and 18 MB more with its first run.
+- **A phone shows the saved run and starts none**, as it has too little memory.
+- **The traffic is made up.** The 5,000 homes would leave the roads empty, so each car trip counts as 1,170. It says nothing about San Francisco.
+- **Transit lines are left out:** they need more memory than a tab has. [The same example on a computer](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/loop) has them, and
+  [the loop with the roads](mtc-loop.md) shows the whole region.
+
+The roads are those of the [Metropolitan Transportation Commission](https://github.com/BayAreaMetro/TM1_2015_Base_Network). [AequilibraE](https://www.aequilibrae.com) puts the cars on them, as it does
+[on a computer](extensions/aequilibrae.md): name it in work that you make with this example, as its licence asks.
 
 (activitysims-examples)=
 ### ActivitySim's examples
@@ -89,7 +113,7 @@ version from the whole one.
 ## A change, start to finish
 
 1. **Change a number.** Under **Models**, open any step and click a number, such as the one for bikes in `tour_mode_choice`.
-2. **Run it.** Under **Run**, press **Start the run**. Every household chooses again, in about half a minute.
+2. **Run it.** Under **Run**, press **Start the run**. Every household chooses again, in about half a minute without roads.
 3. **Compare.** Under **Results**, tick your run beside `base`: who changed, and to what. For a scenario, [**Who gains**](who-gains.md) says it in money or minutes, after some seconds the first time.
 4. **Ask why.** Under **Explain**, follow one household through its day on a map, and click a trip to see why it was chosen.
 5. **Keep it.** Press **Download this project** on the black bar.
@@ -114,7 +138,7 @@ Each opens in a new tab, with the example as that version has it. Your changes s
 ![In the browser tab you change the model. Download this project gives myregion.zip, with the project and all your changes. Unzipped on your
 computer it is the same project, and makes the same choices](_static/in-your-browser-download.svg)
 
-**Download this project** is on the black bar, and under **Project**, **Files**. The zip has every file of the project as you left it, 1 to 6 MB in all. On a computer with
+**Download this project** is on the black bar, and under **Project**, **Files**. The zip has every file of the project as you left it, 1 to 13 MB in all. On a computer with
 [choicegraph installed](install.md):
 
 ```bash
@@ -139,20 +163,20 @@ worker, which does the run and sends its progress and results back. Stopping the
 | **Results** | worked out in the page | worked out on your computer |
 | **What you can change** | everything the app can change | everything |
 | **To start** | about 40 MB, some 10 seconds | an install |
-| **One run of an example** | about half a minute | about 10 seconds, after the first |
+| **One run of an example** | about half a minute, or 2 minutes with roads | about 10 seconds, after the first |
 
 ## What to know
 
 - **A reload forgets.** Your changes and runs last as long as the page is open. To keep your changes, [download the project](#download-this-project).
-- **It needs memory:** while a run goes, about 1.4 GB in Chrome and 2.2 GB in Safari. Use a recent Chrome, Edge, Firefox or Safari.
+- **It needs memory:** while a run goes, about 1.4 GB in Chrome and 2.2 GB in Safari, and more [with roads](#traffic-on-the-roads). Use a recent Chrome, Edge, Firefox or Safari.
 - **On a phone or a tablet** the app takes less, about 1 GB in Chrome and 1.7 GB in Safari, and waits while a run goes: the black bar names the step it is at, and a run can't be stopped.
   We tried the Bay Area on an iPhone, and Brisbane only at the size of a phone, where it took less memory. A phone ends a page that takes too much memory, so an older one may not finish a run.
 
   <img src="_static/in-your-browser-phone.png" width="520" alt="The Run screen on a phone: while a run goes, the black bar names the step it is at; after it, run-2 is finished, and each step has its time">
 
 - **The choices are the same** as those of an installed choicegraph: a test holds every share of all 45 steps to them.
-- **What is left out:** a run uses one core, so the form has no **Memory, cores, checkpoints**, and there is no road assignment. What makes many runs needs choicegraph on a computer: studies, other
-  seeds, [the value that meets a goal](find-a-value.md), and which change of a scenario did what. The project is one of the seven examples; you can't bring your own files yet.
+- **What is left out:** a run uses one core, so the form has no **Memory, cores, checkpoints**. What makes many runs needs choicegraph on a computer: studies, other
+  seeds, [the value that meets a goal](find-a-value.md), and which change of a scenario did what. The project is one of the eight examples; you can't bring your own files yet.
 
 <details>
 <summary>How it is made</summary>
@@ -161,5 +185,10 @@ Python, NumPy and Polars are those of [Pyodide](https://pyodide.org), which the 
 there, so NumPy works out the utilities and tables are kept as Arrow. `python scripts/ui_tab/build.py` makes the page, and the docs site makes it again at every build, with the models as they are then. Brisbane's
 data come from one small file, and the models and data of ActivitySim's examples from its source package on PyPI, whose checksums the build compares. If a file can't be
 fetched then, the build stops and the page stays as it was. If your browser can't fetch the file of an example, the black bar says so.
+
+**AequilibraE here is our own build of it.** Its makers publish version 2.0.0 for computers and none for browsers, so
+[a script](https://github.com/asiripanich/choicegraph/tree/main/scripts/ui_tab/aequilibrae_wasm) takes their source from PyPI, changes three lines and compiles it on GitHub's machines. The three lines are about whole
+numbers, which are shorter in a browser. In our tests its traffic is the same as that of the installed one. This site serves it as `aequilibrae.zip`, with
+[its licence](https://github.com/AequilibraE/aequilibrae/blob/develop/LICENSE.TXT), and only the example with roads fetches it. If something is wrong with it, tell us and not them.
 
 </details>
