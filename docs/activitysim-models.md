@@ -103,7 +103,7 @@ the sizes that the zones table has.
 | Model | Shapes from | Zones here |
 | --- | --- | --- |
 | MTC, MTC extended | [Metropolitan Transportation Commission](https://github.com/BayAreaMetro/travel-model-one) | 25 |
-| ARC | Atlanta Regional Commission, in the [data of ActivityViz](https://github.com/RSGInc/ActivityViz_Data) | 36 |
+| ARC | [Atlanta Regional Commission](https://www.arcgis.com/home/item.html?id=19ff581cec8340bebc12f6ebb23c98d1), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), cut to these zones | 36 |
 | MWCOG | [Metropolitan Washington Council of Governments](https://gis.mwcog.org/wa/rest/services/RTDC/TAZ/MapServer/0) | 53 |
 | PSRC | [U.S. Census Bureau](https://www2.census.gov/geo/tiger/TIGER2010/TABBLOCK/2010/): its small zones are the census blocks of 2010 | 487 |
 

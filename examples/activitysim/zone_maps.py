@@ -62,11 +62,11 @@ MTC = Source(
 SOURCES = {
     "mtc": MTC,
     "mtc-extended": MTC,
-    "arc": Source(
-        "https://raw.githubusercontent.com/RSGInc/ActivityViz_Data/6ac2d89b3f671081c214a26e9029b819a55d99af/data/atlanta",
-        "Zones: Atlanta Regional Commission",
-        "id",
-        {"ZoneShape.GeoJSON": "76d8b0c293d1d4ec91b5f263010d0816bb381ab96c2768e128176ac7c598d373"},
+    "arc": Source(  # of ABMVIZ, which the agency's open data gives under CC BY 4.0: arcgis.com/home/item.html?id=19ff581cec8340bebc12f6ebb23c98d1
+        "https://raw.githubusercontent.com/atlregional/ABMVIZ_MTP24TIP5/cee005ee8e8283e503cc81b7e499f7fc05c8a918/data",
+        "Zones: Atlanta Regional Commission, CC BY 4.0",
+        "MTAZ10",
+        {"ZoneShape.GeoJSON": "114396f14296b2e212c7f7997cbf52579fd8806a4c05f2c7be02b0a815675207"},
         "acres",
     ),
     "mwcog": Source(
@@ -152,7 +152,7 @@ def cut(file: Path, key: str, zones: list[int]) -> dict[int, list]:
         if (zone := int(float(number))) not in wanted:
             continue
         for line, sign in given.rings(i):
-            points = np.round(np.array(line, dtype=float)[:, :2], DECIMALS)  # ActivityViz writes its numbers as text
+            points = np.round(np.array(line, dtype=float)[:, :2], DECIMALS)
             keep = np.append(True, (np.diff(points, axis=0) != 0).any(axis=1))
             polygons = shapes.setdefault(zone, [])
             if sign > 0:
