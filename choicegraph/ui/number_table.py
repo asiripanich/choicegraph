@@ -306,7 +306,7 @@ def _table(names: Naming, lot: Lot) -> dict:
         "model": lot.names[0],
         "said": plain_name(lot.names[0]),
         "also": [plain_name(n) for n in lot.names[1:]],
-        "by": None if kind is None else "option" if kind == OPTION else _kind_said(names.words, kind),
+        "by": None if kind is None else "alternative" if kind == OPTION else _kind_said(names.words, kind),
         "columns": [names.value(kind or "", v) for v in values],
         "rows": [*rows.values()],
         "for_all": not names.member,  # whether a number without a key is for every column

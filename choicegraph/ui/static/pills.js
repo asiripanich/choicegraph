@@ -25,7 +25,7 @@ export const Icon = ({ is }) => is === "beta" ? html`<span class="beta" aria-hid
 export const Pill = ({ look, children, more = "", ...rest }) => html`<span class=${`pill w-${look.tint} ${more}`} ...${rest}><${Icon} is=${look.icon} />${children && html`<span>${children}</span>`}</span>`;
 
 export const GLYPH = { "*": "×", "==": "=", "!=": "≠", ">=": "≥", "<=": "≤", "-": "−" };
-const words = (key) => key === "alt" ? "option" : key.replace(/_/g, " ");
+const words = (key) => key === "alt" ? "alternative" : key.replace(/_/g, " ");
 
 // How the piece at i shows: {as: its kind on the page, text, title, look: whose it is, by: the key that a coefficient is read
 // by}. mean(i): what the name there is (vocab.js), or null. view: words or names

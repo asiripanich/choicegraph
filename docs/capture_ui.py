@@ -162,7 +162,7 @@ def edits(camera: Camera) -> None:
     camera.go("activitysim.cdap", height=760)
     page.get_by_role("button", name=re.compile("^Interactions")).click()
     page.get_by_role("button", name="Add a coefficient").click()
-    new = page.get_by_role("group", name="A new number")
+    new = page.get_by_role("group", name="A new coefficient")
     new.get_by_label("All of them choose").select_option("H")
     for n, who in enumerate(("1", "7", "8"), start=1):  # a worker, a school child and a preschool child
         new.get_by_label(f"Person {n}").select_option(who)
@@ -390,7 +390,7 @@ def few_need(camera: Camera, project: Path, data: Path) -> None:
     page.get_by_role("checkbox", name="The project as it is").uncheck()
     page.get_by_role("checkbox", name="dearer_second_car").check()
     page.get_by_label("Scenarios start from").select_option("last_week")
-    page.get_by_label("Choices").select_option("shares")
+    page.get_by_label("Result").select_option("probabilities")
     page.get_by_text("--base last_week --mode fractional").wait_for()
     page.get_by_role("button", name="Start the run").scroll_into_view_if_needed()
     camera.shoot("ui-run-rare")

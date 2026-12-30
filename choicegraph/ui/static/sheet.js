@@ -319,7 +319,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
   };
   // the options that a row of one number holds for, in a few words, and all of their names
   const whichOptions = (ref) => {
-    if (sheet.shape === "keys") return [`one coefficient, not by ${amountName(sheet.key)}`, ""];
+    if (sheet.shape === "keys") return [`one value, not by ${amountName(sheet.key)}`, ""];
     if (!ref.off.length) return ["one coefficient for the whole row", ""];
     const on = sheet.columns.filter((c) => !ref.off.includes(c.id)).map((c) => c.name);
     const off = sheet.columns.filter((c) => ref.off.includes(c.id)).map((c) => c.name);

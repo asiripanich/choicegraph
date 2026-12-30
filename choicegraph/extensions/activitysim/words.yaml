@@ -93,9 +93,9 @@ asks:
   non_mandatory_tour_frequency: Non-mandatory tour frequency
   non_mandatory_tour_destination: Non-mandatory tour destination
   non_mandatory_tour_scheduling: Non-mandatory tour scheduling
-  vehicle_allocation_1: Vehicle allocation, one person
-  vehicle_allocation_2: Vehicle allocation, two people
-  vehicle_allocation_3_5: Vehicle allocation, three or more people
+  vehicle_allocation_1: Vehicle allocation, 1 person
+  vehicle_allocation_2: Vehicle allocation, 2 people
+  vehicle_allocation_3_5: Vehicle allocation, 3 or more
   atwork_subtour_frequency: At-work subtour frequency
   atwork_subtour_destination: At-work subtour destination
   atwork_subtour_scheduling: At-work subtour scheduling

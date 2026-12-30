@@ -45,7 +45,7 @@ utilities:
 labels:
   distance: [DIST]
   places to go: [TOTHH, RETEMPN, HEREMPN, OTHEMPN, AGE0519, HSENROLL]
-  ease of travel: [mode_logsum]
+  mode choice logsum: [mode_logsum]
 availability: >
   where(chooser.tour_type == 'shopping', dest.RETEMPN,
     where(chooser.tour_type == 'othdiscr', dest.TOTHH + dest.RETEMPN + dest.HEREMPN + dest.OTHEMPN + dest.HSENROLL,
