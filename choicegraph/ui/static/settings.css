@@ -20,19 +20,19 @@
 .sfrom .own { color: var(--ink); }
 .sfrom .was { color: var(--bad); overflow-wrap: anywhere; }
 .sfrom .link { font-size: var(--t-small); }
-.sbox { width: 96px; max-width: 100%; border: 1px solid var(--edge); border-radius: 6px; background: #fff; padding: 5px 8px; text-align: right; font-size: var(--t-body); font-variant-numeric: tabular-nums; }
+.sbox { width: 96px; max-width: 100%; border: 1px solid var(--edge); border-radius: 6px; background: var(--page); padding: 5px 8px; text-align: right; font-size: var(--t-body); font-variant-numeric: tabular-nums; }
 .sbox.left { width: 150px; text-align: left; }
 .sbox.wide { width: 300px; }
 .sbox.mono { font: var(--t-code) var(--mono); }
 .sbox:hover, .settings select:hover { border-color: var(--edge-strong); }
-.sbox:focus, .snote input:focus { border-color: var(--acc); outline: 2px solid #d9c5fb; outline-offset: 0; background: #fff; }
+.sbox:focus, .snote input:focus { border-color: var(--acc); outline: 2px solid light-dark(#d9c5fb, #59418c); outline-offset: 0; background: var(--page); }
 .sbox.edited, .settings select.edited { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); }
-.sbox::placeholder, .snote input::placeholder { color: #74757f; opacity: 1; }
+.sbox::placeholder, .snote input::placeholder { color: light-dark(#74757f, #9294a1); opacity: 1; }
 .segs.framed { background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
 .segs.framed .seg { padding: 4px 10px; white-space: nowrap; }
 .sway { display: contents; }
-.switch { flex: none; width: 36px; height: 21px; border: 0; border-radius: 11px; background: #8d8f9d; position: relative; padding: 0; }
-.switch i { position: absolute; left: 2px; top: 2px; width: 17px; height: 17px; border-radius: 50%; background: #fff; }
+.switch { flex: none; width: 36px; height: 21px; border: 0; border-radius: 11px; background: light-dark(#8d8f9d, #747684); position: relative; padding: 0; }
+.switch i { position: absolute; left: 2px; top: 2px; width: 17px; height: 17px; border-radius: 50%; background: var(--page); }
 .switch[aria-checked="true"] { background: var(--acc); }
 .switch[aria-checked="true"] i { left: 17px; }
 .snote { display: flex; align-items: center; gap: 4px; flex: 1 0 100%; font: var(--t-code) var(--mono); color: var(--mut); }
@@ -50,7 +50,7 @@
 .sfixed dd { color: var(--mut); }
 .spage b { display: block; font-weight: 500; font-size: var(--t-body); }
 .spage small { display: block; font-size: var(--t-small); font-weight: 400; color: var(--mut); }
-.spage[aria-current="true"] small { color: #c9c9d3; }
+.spage[aria-current="true"] small { color: light-dark(#c9c9d3, #50515c); }
 @container settings (max-width: 1130px) {  /* what a setting does goes under its control */
   .srow { grid-template: auto 1fr / minmax(170px, 230px) minmax(0, 1fr) 116px; }
   .srow .sname, .srow .sfrom { grid-row: 1 / span 2; align-self: start; padding-top: 5px; }
@@ -79,7 +79,7 @@
 .stable.open { border-bottom: 0; }
 .stable .ssays .link { font-size: var(--t-small); }
 .sopen { border-bottom: 1px solid var(--thin); padding: 0 20px 14px; }
-.cmatch { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: #fff; }
+.cmatch { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--page); }
 .cm { display: grid; grid-template-columns: minmax(180px, 1.2fr) minmax(220px, 1.2fr) minmax(120px, 1fr); gap: 4px 16px; align-items: center; padding: 6px 12px; border-top: 1px solid var(--thin); }
 .cm > * { min-width: 0; }
 .cm.chd { border-top: 0; background: var(--soft); font-size: var(--t-small); color: var(--mut); padding: 5px 12px; }
@@ -108,7 +108,7 @@
 .tlist { padding: 2px 0 6px 10px; }
 .tlist .step { font-size: var(--t-small); padding: 3px 8px; }
 .tlist .step small { font-size: var(--t-small); }
-.tlist .step[aria-current="true"] small { color: #c9c9d3; }
+.tlist .step[aria-current="true"] small { color: light-dark(#c9c9d3, #50515c); }
 .tfind { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 14px; padding: 14px 20px 0; }
 .tthing { border-bottom: 1px solid var(--thin); }
 .tthing.ch { box-shadow: inset 3px 0 0 var(--acc); }

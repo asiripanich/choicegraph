@@ -11,13 +11,13 @@
 
 | Pick | What it is | Internet |
 |---|---|---|
-| **None** | the zones alone, as at first | no |
-| **Quiet** | choicegraph's own map: water, parks, roads and names in a few pale colours, so that the colours of a result stay what their key says | once, to get it |
-| **Quiet, dark** | the same at night: the largest numbers shine, and the key turns with the map | once, to get it |
+| **None** | the zones alone, as at first, light or dark as the app is | no |
+| **Quiet** | choicegraph's own map, light or dark as [the app](ui-look.md) is: water, parks, roads and names in a few pale colours, so that the colours of a result stay what their key says | once, to get it |
+| **Quiet, dark** | the same at night, in a light app: the largest numbers shine, and the key turns with the map. A dark app has **Quiet, light** here | once, to get it |
 | **OpenStreetMap** | its well-known map, made pale: more detail, and more colour under yours | while you look |
 | **Your own address** | a map that your office or a provider offers | while you look |
 
-The map stays off until you pick one, and your browser remembers which.
+The map stays off until you pick one, and your browser remembers which. OpenStreetMap and your own address stay light in a dark app, with the key and the list beside them.
 
 ## Get the quiet map
 

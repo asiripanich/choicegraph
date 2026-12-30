@@ -9,7 +9,7 @@
 //
 // Under them all lies the map that somebody picked, if any: ground.js, by the `globe` of the zones. `grounds`: the kinds there are to pick from,
 // all of them if it is left out. On a dark one the zones and the lines
-// have their colours turned round (ground.js, `turned`), and so has a key that lies over the map or beside it (zone-map.css).
+// have their colours turned round (look.js, `turned`), and so has a key that lies over the map or beside it (zone-map.css). With none, it is as the app is.
 //
 // A zone with a shape is an area. One without is a circle in its colour, or only a dot while it has none. Where no zone has a place,
 // `zones.box` is what there is to see: [left, bottom, right, top]. `zones.places`, if it is given, has the names that are written on the ground in
@@ -28,26 +28,31 @@
 //     home    {at}                       the round marker with a house
 //     person  {at, n, colour, says, go}  a numbered disc, on the way of its own path (the one with its number, or its colour) while it is on it
 //     label   {at, text, more, main, must, edge, gap, says, go}      left out where there is no room, unless it must be there
-import { drawGround, fetchSquares, forgetLost, NONE, OWN, ownMap, STREET_MAP, STREETS, turned, useGround, wrong } from "./ground.js";
+import { drawGround, fetchSquares, forgetLost, NONE, OWN, ownMap, paintedAs, STREET_MAP, STREETS, useGround, wrong } from "./ground.js";
 import { GroundPicker } from "./ground-picker.js";
-import { useQuiet } from "./quiet.js";
+import { turned, useDark } from "./look.js";
+import { DARK_LAND, useQuiet } from "./quiet.js";
 import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 
 // the classes of a chance, from none to the most
 export const VIOLET = ["#ffffff", "#e6dcfd", "#c4aef8", "#9a6cf0", "#5b21c9"];
 
-// the colours of :root in app.css, which a canvas cannot read by their names, and those of the ground
-const INK = "#17171c", QUIET = "#5d5f6b", EDGE = "#cfd0d9", EDGE_STRONG = "#8d8f9d", WHITE = "#ffffff";
+// the colours of a map in the light, of which some are those of :root in app.css: a canvas cannot read them by their names
+const INK = "#17171c", WHITE = "#ffffff";
 // away, land, border: with shapes, what is no zone, a zone, and the line between two; seam: between two of a colour; over: the border over a map
 // plain, spot, rim: without shapes, the ground, a zone that has no colour, and the line round a white one
 // name, halo: of a place, and on zones with colours
+// ink, paper, quiet, edge, strong: what is drawn over it all, its white edges, and a label with its small words, its edge and its line
+// of: what becomes of any other colour
 const LIGHT = {
   away: "#eef0f3", land: "#fcfcfd", border: "#dcdde5", seam: "rgba(255,255,255,.8)", over: "rgba(93, 95, 107, .45)", plain: "#f9f9fb", spot: "#d3d4dd", rim: "#cfd0d9",
-  name: ["#686a77", "#33343f"], halo: ["rgba(255,255,255,.85)", "rgba(255,255,255,.93)"], of: (colour) => colour,
+  name: ["#686a77", "#33343f"], halo: ["rgba(255,255,255,.85)", "rgba(255,255,255,.93)"],
+  ink: INK, paper: WHITE, quiet: "#5d5f6b", edge: "#cfd0d9", strong: "#8d8f9d", of: (colour) => colour,
 };
 const NIGHT = {
   away: "#000000", land: "#000000", border: "#2c2e38", seam: "rgba(0,0,0,.6)", over: "rgba(150, 153, 168, .4)", plain: "#000000", spot: "#4a4c58", rim: "#5a5c69",
-  name: ["#a9acba", "#e8e9ef"], halo: ["rgba(20,22,28,.85)", "rgba(20,22,28,.9)"], of: turned,
+  name: ["#a9acba", "#e8e9ef"], halo: ["rgba(20,22,28,.85)", "rgba(20,22,28,.9)"],
+  ink: "#efeff3", paper: "#16161b", quiet: "#a6a8b5", edge: "#484a56", strong: "#747684", of: turned,
 };
 const SANS = 'Inter, system-ui, -apple-system, "Segoe UI", sans-serif';
 const NAME_FONT = `500 11px ${SANS}`, PLAIN_FONT = `400 12px ${SANS}`, BOLD_FONT = `600 12px ${SANS}`, MAIN_FONT = `600 13px ${SANS}`;
@@ -255,6 +260,16 @@ function drawZones(c, g, v, r, shade, look, small, plain) {
   if (g.areas) drawAreas(c, g, v, r, seen.filter(({ i }) => isArea(g, i)), look, small, plain);
   if (plain) return;
   drawCircles(c, g, v, r, seen.filter(({ i }) => !isArea(g, i)), look, small);
+}
+
+// a dark map with nothing under it: the zones shine on the land of the quiet one, as they do with it
+function lit(c, v, r) {
+  c.save();
+  flat(c, r);
+  c.globalCompositeOperation = "screen";
+  c.fillStyle = DARK_LAND;
+  c.fillRect(0, 0, v.w + 1, v.h + 1);
+  c.restore();
 }
 
 function drawAreas(c, g, v, r, seen, look, small, plain) {
@@ -750,17 +765,17 @@ function trace(c, way) {
 
 const thick = ({ look, width = 4 }) => look === "transit" ? width + 1.2 : look === "walk" || look === "bike" ? width * 0.8 : width;
 
-function drawPath(c, way, item) {
+function drawPath(c, way, item, tone) {
   const { look, width = 4 } = item;
   trace(c, way);
   c.setLineDash(look === "walk" ? [0.01, width * 1.45] : look === "bike" ? [width * 1.8, width * 1.5] : []);
   c.lineWidth = thick(item);
-  c.strokeStyle = item.colour || INK;
+  c.strokeStyle = tone.of(item.colour) || tone.ink;
   c.stroke();
   c.setLineDash([]);
   if (look !== "transit") return;
   c.lineWidth = Math.max(1, width * 0.3);  // white inside: a double line
-  c.strokeStyle = WHITE;
+  c.strokeStyle = tone.paper;
   c.stroke();
 }
 
@@ -771,36 +786,36 @@ function circle(c, x, y, r, colour) {
   c.fill();
 }
 
-function disc(c, x, y, r, colour, n, edge = 2) {
-  circle(c, x, y, r + edge, WHITE);
-  circle(c, x, y, r, colour || INK);
+function disc(c, x, y, r, tone, colour, n, edge = 2) {
+  circle(c, x, y, r + edge, tone.paper);
+  circle(c, x, y, r, tone.of(colour) || tone.ink);
   if (n === undefined || n === null) return;
   c.font = `700 ${r * 1.24}px ${SANS}`;
   c.textAlign = "center";
-  c.fillStyle = WHITE;
+  c.fillStyle = tone.paper;
   c.fillText(n, x, y + r * 0.45);
 }
 
-function house(c, x, y) {
-  disc(c, x, y, HOME - 2);
+function house(c, x, y, tone) {
+  disc(c, x, y, HOME - 2, tone);
   c.beginPath();
   for (const [dx, dy] of [[0, -6.5], [6.8, -0.3], [4.5, -0.3], [4.5, 5.3], [-4.5, 5.3], [-4.5, -0.3], [-6.8, -0.3]]) c.lineTo(x + dx, y + dy);
   c.closePath();
-  c.fillStyle = WHITE;
+  c.fillStyle = tone.paper;
   c.fill();
 }
 
 // the rings of a place: 3.4 pixels from one to the next. Its size to the outside of the last
 const ringed = ({ colours }) => 6.8 + 3.4 * (Math.max(1, (colours || []).length) - 1);
 
-function drawPlace(c, x, y, item) {
+function drawPlace(c, x, y, item, tone) {
   const { colours } = item, outside = ringed(item);
-  circle(c, x, y, outside + 1, WHITE);
+  circle(c, x, y, outside + 1, tone.paper);
   c.lineWidth = 2.6;
   (colours && colours.length ? colours : [INK]).forEach((colour, j) => {
     c.beginPath();
     c.arc(x, y, 5.5 + 3.4 * j, 0, TURN);
-    c.strokeStyle = colour;
+    c.strokeStyle = tone.of(colour);
     c.stroke();
   });
 }
@@ -808,11 +823,11 @@ function drawPlace(c, x, y, item) {
 // filled: whether the zone has a colour, and so a circle, or is a dot
 const ringSize = (g, v, { zone, filled, width = 2.4 }) => Math.max(6, filled ? size(g, v, zone) + 1 : 0) + width / 2;
 
-function drawRing(c, g, v, r, item) {
+function drawRing(c, g, v, r, item, tone) {
   const { zone, colour, width = 2.4 } = item, shape = g.areas && g.areas[zone];
   if (!isPoint([g.x[zone], g.y[zone]])) return;
   if (shape) inUnits(c, v, r);
-  for (const [w, stroke] of [[width + 3, WHITE], [width, colour || INK]]) {
+  for (const [w, stroke] of [[width + 3, tone.paper], [width, tone.of(colour) || tone.ink]]) {
     c.lineWidth = shape ? w / v.k : w;
     c.strokeStyle = stroke;
     if (shape) c.stroke(shape.area);
@@ -826,8 +841,8 @@ function drawRing(c, g, v, r, item) {
 }
 
 // the line to a label that stands further away
-function drawLeader(c, line) {
-  for (const [width, colour] of [[3, "rgba(255,255,255,.9)"], [1, EDGE_STRONG]]) {
+function drawLeader(c, line, tone) {
+  for (const [width, colour] of [[3, `${tone.paper}e6`], [1, tone.strong]]) {
     trace(c, line);
     c.lineWidth = width;
     c.strokeStyle = colour;
@@ -838,49 +853,49 @@ function drawLeader(c, line) {
 // Firefox before 112 and Safari before 16 draw no round corners
 const rounded = (c, x, y, w, h, r) => c.roundRect ? c.roundRect(x, y, w, h, r) : c.rect(x, y, w, h);
 
-function drawLabel(c, { item, text: { bold, text, more, between, w, h }, at: { box: [x, y] } }) {
+function drawLabel(c, { item, text: { bold, text, more, between, w, h }, at: { box: [x, y] } }, tone) {
   const line = item.edge ? 1.5 : 1, base = y + h / 2 + 4.3;
   c.beginPath();
   rounded(c, x + line / 2, y + line / 2, w - line, h - line, 6);
-  c.fillStyle = "rgba(255,255,255,.97)";
+  c.fillStyle = `${tone.paper}f7`;
   c.fill();
   c.lineWidth = line;
-  c.strokeStyle = item.edge || EDGE;
+  c.strokeStyle = tone.of(item.edge) || tone.edge;
   c.stroke();
   c.textAlign = "left";
   c.font = bold;
-  c.fillStyle = INK;
+  c.fillStyle = tone.ink;
   c.fillText(text, x + 7, base);
   c.font = PLAIN_FONT;
-  c.fillStyle = QUIET;
+  c.fillStyle = tone.quiet;
   c.fillText(more, x + between, base);
 }
 
 // Draws the items in their order. It answers what the pointer can meet: {labels: [{item, box}], people: [{item, x, y}], places: [{item, box}],
 // ways: [{item, way}]}, the topmost last
-function drawItems(c, items, plan, g, v, r) {
+function drawItems(c, items, plan, g, v, r, tone) {
   const of = (kind) => items.filter((i) => i.kind === kind), at = (i) => [px(v, i.at[0]), py(v, i.at[1])];
   flat(c, r);
   c.clearRect(0, 0, v.w + 1, v.h + 1);
   c.lineCap = "round";
   c.lineJoin = "round";
-  for (const i of of("ring")) drawRing(c, g, v, r, i);
-  const paths = of("path"), ways = drawPaths(c, paths, plan), places = of("place");
-  for (const i of places) drawPlace(c, ...at(i), i);
-  for (const i of of("home")) house(c, ...at(i));
+  for (const i of of("ring")) drawRing(c, g, v, r, i, tone);
+  const paths = of("path"), ways = drawPaths(c, paths, plan, tone), places = of("place");
+  for (const i of places) drawPlace(c, ...at(i), i, tone);
+  for (const i of of("home")) house(c, ...at(i), tone);
   const now = new Map(of("label").map((i) => [i.key, i]));  // the plan may be older than what an item says or does
   const labels = plan.labels.map((l) => ({ ...l, item: now.get(l.item.key) || l.item }));
-  for (const l of labels) if (l.at.line) drawLeader(c, l.at.line);
+  for (const l of labels) if (l.at.line) drawLeader(c, l.at.line, tone);
   const people = seated(of("person"), paths, plan, v);
-  for (const p of people) disc(c, p.x, p.y, PERSON - 2, p.item.colour, p.item.n);
-  for (const l of labels) drawLabel(c, l);
+  for (const p of people) disc(c, p.x, p.y, PERSON - 2, tone, p.item.colour, p.item.n);
+  for (const l of labels) drawLabel(c, l, tone);
   return { people, ways, labels: labels.map((l) => ({ item: l.item, box: l.at.box })), places: places.map((item) => ({ item, box: square(...at(item), ringed(item) + 3) })) };
 }
 
 // the paths, as far as each is drawn, and the numbers on them
-function drawPaths(c, paths, plan) {
+function drawPaths(c, paths, plan, tone) {
   const ways = paths.filter((item) => (item.upto ?? 1) > 0).map((item) => ({ item, way: cut(plan.ways.get(item.key), item.upto ?? 1) }));
-  c.strokeStyle = WHITE;
+  c.strokeStyle = tone.paper;
   for (const { item, way } of ways) {  // the white edges first, so that paths side by side do not cut each other
     c.globalAlpha = 0.92 * (item.alpha ?? 1);
     c.lineWidth = thick(item) + 3;
@@ -889,12 +904,12 @@ function drawPaths(c, paths, plan) {
   }
   for (const { item, way } of ways) {
     c.globalAlpha = item.alpha ?? 1;
-    drawPath(c, way, item);
+    drawPath(c, way, item, tone);
   }
   for (const { item } of ways) {
     const at = plan.discs.get(item.key);
     c.globalAlpha = item.alpha ?? 1;
-    if (at && isNumbered(item) && at.share <= (item.upto ?? 1)) disc(c, at.x, at.y, 7, item.colour, item.n, 1.3);
+    if (at && isNumbered(item) && at.share <= (item.upto ?? 1)) disc(c, at.x, at.y, 7, tone, item.colour, item.n, 1.3);
   }
   c.globalAlpha = 1;
   return ways;
@@ -965,17 +980,18 @@ function start(box) {
       if (!flight) last = planned;
     }
     const words = planned.names.map((n) => Object.values(n).join()).join("|");
+    const night = props.dark ? NIGHT : LIGHT;
     if (whole || words !== written) {
       const c = ground.getContext("2d", { alpha: false });
-      const night = props.ground && props.ground.dark && props.zones.globe ? NIGHT : LIGHT;
       drawZones(c, g, v, r, props.shade, night, false, !!props.lines);
-      const named = under(night) && !props.ground.names;  // a map of pictures has names of its own
+      const laid = under(night), named = laid && !props.ground.names;  // a map of pictures has names of its own
+      if (props.dark && !laid) lit(c, v, r);
       if (props.lines) props.lines.draw(c, v, r, night.of);
       if (!named) drawNames(c, planned.names, !!props.shade || !!props.lines, night);
       drawScale();
       [whole, written] = [false, words];
     }
-    hits = drawItems(top.getContext("2d"), items, planned, g, v, r);
+    hits = drawItems(top.getContext("2d"), items, planned, g, v, r, night);
     if (pointer) point();
     if (flight) ask(true);
   }
@@ -1220,7 +1236,7 @@ function start(box) {
       if (unclock) unclock();
       unclock = props.clock ? props.clock.on(() => ask(false)) : null;
     }
-    ask(was.zones !== props.zones || was.ground !== props.ground || was.shadeKey !== props.shadeKey || was.lines !== props.lines || !was.shade !== !props.shade);
+    ask(was.zones !== props.zones || was.ground !== props.ground || was.dark !== props.dark || was.shadeKey !== props.shadeKey || was.lines !== props.lines || !was.shade !== !props.shade);
   }
 
   function stop() {
@@ -1248,9 +1264,10 @@ const icon = (d) => html`<svg viewBox="0 0 16 16" aria-hidden="true"><path d=${d
 export function ZoneMap(props) {
   const box = useRef(null), map = useRef(null), { credit, unit, why, globe, unplaced } = props.zones;
   const [chosen, choose] = useGround(), choice = !props.grounds || props.grounds.includes(chosen.kind) ? chosen : { ...chosen, kind: NONE }, [lost, setLost] = useState(false);  // lost: the last picture of a map did not come
-  const { kind } = choice, quiet = useQuiet(kind, useMemo(() => globe ? regionOf(props.zones) : "", [props.zones]));
+  const app = useDark(), { kind } = choice, quiet = useQuiet(paintedAs(kind, app), useMemo(() => globe ? regionOf(props.zones) : "", [props.zones]));
   const own = useMemo(() => wrong(choice.address) ? null : ownMap(choice), [choice.address, choice.credit, choice.pale]);
   const ground = kind === STREETS ? STREET_MAP : kind === OWN ? own : quiet.ground;
+  const dark = ground && globe ? ground.dark : app;  // a map that lies there says it, else the app
   useEffect(() => setLost(false), [ground]);
   const without = kind === NONE ? "" : !globe ? `no map under the zones: ${unplaced || "they do not say where on the earth they are"}` :
     lost ? `no map under the zones: ${kind === STREETS ? "OpenStreetMap" : "its address"} does not answer. Is there a connection to the internet?` :
@@ -1262,9 +1279,9 @@ export function ZoneMap(props) {
     map.current = start(box.current);
     return () => map.current.stop();
   }, []);
-  useLayoutEffect(() => { map.current.show({ ...props, ground, onGround: (came) => setLost(!came) }); });
+  useLayoutEffect(() => { map.current.show({ ...props, ground, dark, onGround: (came) => setLost(!came) }); });
   const button = (name, d, act) => html`<button type="button" aria-label=${name} title=${name} onClick=${act}>${icon(d)}</button>`;
-  return html`<div class=${`zm${ground && ground.dark && globe ? " zm-dark" : ""}`} ref=${box}>
+  return html`<div class=${dark ? "zm zm-dark" : "zm zm-light"} ref=${box}>
     <canvas class="zm-ground" aria-hidden="true"></canvas>
     <canvas class="zm-items" tabindex="0" role="application" aria-roledescription="map" aria-label=${props.says}></canvas>
     <div class="zm-over">${props.children}</div>
@@ -1292,7 +1309,7 @@ function regionOf(zones) {
 
 // A small still map with the same zones and colours, and a ring at one of them
 export function MiniMap({ zones, shade, frame, ring, width = 116, height = 74 }) {
-  const own = useRef(null), drawn = useRef({}), [, again] = useState(0);
+  const own = useRef(null), drawn = useRef({}), [, again] = useState(0), dark = useDark(), tone = dark ? NIGHT : LIGHT;
   useEffect(() => {
     const back = () => { if (!document.hidden) { drawn.current = {}; again((n) => n + 1); } };  // the canvas may be empty now (ground.js)
     document.addEventListener("visibilitychange", back);
@@ -1301,15 +1318,16 @@ export function MiniMap({ zones, shade, frame, ring, width = 116, height = 74 })
   useLayoutEffect(() => {
     const canvas = own.current, r = window.devicePixelRatio || 1, g = geometry(zones), v = { w: width, h: height };
     Object.assign(v, fit(g, frame, v, { left: 7, top: 7, right: 7, bottom: 7 }));
-    const picture = [Object.values(v), r, ring, ...(shade ? zones.ids.map((_, i) => shade(i)) : [])].join();
+    const picture = [Object.values(v), r, dark, ring, ...(shade ? zones.ids.map((_, i) => shade(i)) : [])].join();
     if (drawn.current.zones === zones && drawn.current.picture === picture) return;  // nothing has changed
     drawn.current = { zones, picture };
     canvas.width = Math.round(width * r);
     canvas.height = Math.round(height * r);
     const c = canvas.getContext("2d", { alpha: false });
-    drawZones(c, g, v, r, shade, LIGHT, true);
+    drawZones(c, g, v, r, shade, tone, true);
+    if (dark) lit(c, v, r);
     if (ring === undefined || ring === null || !isPoint([g.x[ring], g.y[ring]])) return;
-    for (const [w, stroke] of [[3.4, WHITE], [1.8, INK]]) {
+    for (const [w, stroke] of [[3.4, tone.paper], [1.8, tone.ink]]) {
       c.beginPath();
       c.arc(px(v, g.x[ring]), py(v, g.y[ring]), 4.5, 0, TURN);
       c.lineWidth = w;

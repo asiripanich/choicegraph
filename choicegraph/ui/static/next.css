@@ -2,9 +2,9 @@
 .next { position: sticky; top: 0; z-index: 3; margin: 4px 0 18px; padding: 12px 16px; border: 1px solid var(--acc); border-radius: 12px; background: var(--acc-bg); }
 .next ol { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0 0 10px; padding: 0; color: var(--mut); font-size: var(--t-small); }
 .next li { display: flex; align-items: center; gap: 6px; }
-.next li i { font-style: normal; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--edge-strong); background: #fff; }
+.next li i { font-style: normal; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--edge-strong); background: var(--page); }
 .next li.now { color: var(--ink); font-weight: 600; }
-.next li.now i { background: var(--acc); border-color: var(--acc); color: #fff; }
+.next li.now i { background: var(--acc); border-color: var(--acc); color: var(--page); }
 .next li.done i { color: var(--good); border-color: var(--good); }
 .next-do { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
 .next-do p { flex: 1 1 260px; margin: 0; }
@@ -13,7 +13,7 @@
 .next .btn.strong { background: var(--acc); border-color: var(--acc); padding: 9px 18px; }
 .next .btn.strong:disabled { opacity: .5; }
 .pointed { outline: 3px solid var(--acc); outline-offset: 4px; }
-.graph:has(.next) .r-right .btn.strong { background: #fff; color: var(--ink); border-color: var(--edge); }  /* one button stands out, that of the strip */
+.graph:has(.next) .r-right .btn.strong { background: var(--page); color: var(--ink); border-color: var(--edge); }  /* one button stands out, that of the strip */
 .calib > .next { max-width: 980px; }
 .g-panel .next { position: static; }
 .g-panel .next ol { gap: 4px 10px; }

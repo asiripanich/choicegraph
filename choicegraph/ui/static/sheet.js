@@ -1,7 +1,7 @@
 // The table of a choice model: a row for each term, a column for each option, and in each cell a number that can be
 // edited. The server lays it out (ui/sheet.py) and says which cell of the CSV each number is; this draws it.
 import { html, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
-import { bands, first, fmt, focusOn, hourName, labelOf, leave, plural, shade, Stopped, tint, useDraft, useKept } from "./common.js";
+import { bands, blue, first, fmt, focusOn, hourName, labelOf, leave, plural, shade, Stopped, tint, useDraft, useKept } from "./common.js";
 import { readNumber } from "./clipboard.js";
 import { copyOf, lined, MoveTools, OffLink, OffRow, placeOf, TermTools, useLines } from "./lines.js";
 import { Briefs, Made, madeIn, marked, pieceAt, useAsked } from "./names.js";
@@ -56,7 +56,7 @@ export function Legend({ model }) {
   const scale = scaleOf(model);
   const steps = [-1, -0.6, -0.3, -0.1, -0.02, 0, 0.02, 0.1, 0.3, 0.6, 1].map((k) => tint(k * scale, scale));
   const cap = fmt(scale, 1);
-  return html`<span class="legend"><span class="lgd" title=${`The colour stops growing at ${cap}: a number further from 0 looks the same`}><span>less likely<span class="far">, -${cap} or less</span></span><i class="ramp" style=${`background: linear-gradient(90deg, ${steps.join(", ")}) #fff`}></i><span><span class="far">${cap} or more, </span>more likely</span></span>
+  return html`<span class="legend"><span class="lgd" title=${`The colour stops growing at ${cap}: a number further from 0 looks the same`}><span>less likely<span class="far">, -${cap} or less</span></span><i class="ramp" style=${`background: linear-gradient(90deg, ${steps.join(", ")}) var(--page)`}></i><span><span class="far">${cap} or more, </span>more likely</span></span>
     ${refs.some((r) => r.sign && r.amounts.length) ? html`<span class="lgd" title="This number multiplies an amount, such as minutes, dollars or people. The colour says which way more of it works, not how much it matters"><i class="less"></i><i class="moreso"></i>pale: times an amount</span>` : null}</span>`;
 }
 
@@ -757,6 +757,6 @@ export function Fixed({ step }) {
     <div class="tr th" style=${`grid-template-columns: ${cols}`}><span></span><span class="bt">Fixed shares</span>${alternatives.map((a) => html`<span class="hc">${a.name}</span>`)}</div>
     <p class="note">The spec gives these shares as they are: nothing is weighed up.</p>
     ${rows.map((r) => html`<div class="tr plain" style=${`grid-template-columns: ${cols}`}><span></span><span class="tl pad">${r.name}</span>
-      ${r.shares.map((v) => html`<span class="td" style=${`background: rgba(30,99,214,${((v || 0) * 0.45).toFixed(2)})`}><span class="ct share">${v ? `${(v * 100).toFixed(1)}%` : ""}</span></span>`)}</div>`)}
+      ${r.shares.map((v) => html`<span class="td" style=${`background: ${blue(((v || 0) * 0.45).toFixed(2))}`}><span class="ct share">${v ? `${(v * 100).toFixed(1)}%` : ""}</span></span>`)}</div>`)}
     </section><${Files} model=${step.model} /></div></div>`;
 }

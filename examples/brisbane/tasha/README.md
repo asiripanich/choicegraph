@@ -8,11 +8,10 @@ It is here to learn from. For a forecast use [../calibrated](../calibrated), who
 
 ## Run it
 
-From the repository's folder, after [../build.py](../build.py) and [../targets.py](../targets.py):
+From the repository's folder, after `uv run choicegraph fetch examples/brisbane/survey` and then `uv run choicegraph fetch examples/brisbane/calibrated`, for the roads:
 
 ```bash
 P=examples/brisbane/tasha
-uv run --extra aequilibrae --with access-parser==0.0.6 python $P/days.py    # the survey's days as activities
 uv run choicegraph run $P --name base --sample 100000                       # a minute. For all 3.8 million people leave --sample out
 ```
 
@@ -27,9 +26,10 @@ All the people need 7.7 GB of memory. With `--workers 4 --blocks 16` it is 4.9 G
 
 ## Fit and calibrate it again
 
-Its coefficients are the result of these lines, so you need them only after a change:
+Its coefficients are the result of these lines, so you need them only after a change. They need what [../build.py](../build.py) and [../targets.py](../targets.py) make:
 
 ```bash
+uv run --extra aequilibrae --with access-parser==0.0.6 python $P/days.py    # the survey's days as activities
 uv run choicegraph estimate ways $P                   # once more with --accept to keep it. Then take, places and own
 uv run python $P/same_way.py                          # how often people come back the way they went
 uv run --extra aequilibrae --with access-parser==0.0.6 python $P/targets.py
