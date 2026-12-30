@@ -1,6 +1,6 @@
 # The roads and the transit lines, on a map
 
-**Press Roads and transit, at the top of the Results tab, to see what every road and every transit line carries, who uses it and where they live, and what a
+**Press Network, at the top of the Results tab, to see what every road and every transit line carries, who uses it and where they live, and what a
 scenario changes there.** This page shows how to read that map in [the browser app](ui.md).
 
 ```{raw} html

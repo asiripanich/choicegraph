@@ -1766,7 +1766,7 @@ def test_a_run_is_started_followed_and_opened(app, page, city):
     table = page.locator("details.summary", has=page.get_by_text("tour_count", exact=True))
     table.locator("summary").click()
     assert table.locator("td").inner_text() == f"{count:,.0f}"
-    page.get_by_role("button", name="How it ran").click()
+    page.get_by_role("button", name="Run details", exact=True).click()
     sees(page, "Nothing changed since")
     page.get_by_role("button", name="See the times on the graph").click()
     page.get_by_role("heading", name="from_the_app finished").wait_for()
@@ -2353,7 +2353,7 @@ def test_what_each_change_of_a_scenario_did(app, page, city):
     file.write_text("constants: {walk_limit: 0.5}\ncoefficients:\n  tour_mode: {b_cost: -1}\n")
     assert main(["run", str(city), "--scenario", "pricing", *dashboard_city.OPT]) == 0
     go(page, app, "results?base=base&runs=short_walks")
-    page.get_by_role("button", name="On a map").wait_for()
+    page.get_by_role("button", name="Map", exact=True).wait_for()
     assert not page.get_by_role("button", name="What did what").count()  # it changes one thing
     go(page, app, "results?base=base&runs=pricing")
     page.get_by_role("button", name="What did what").click()
@@ -2421,7 +2421,7 @@ def test_a_run_is_ticked_alone_or_beside_others(app, page, city):
     runs.get_by_role("button", name=re.compile("^half")).click()
     sees(page, "This run did not finish")
     page.get_by_role("cell", name="make_tours").wait_for()
-    assert page.get_by_role("button", name="What they chose").is_disabled()
+    assert page.get_by_role("button", name="Choices", exact=True).is_disabled()
 
 
 EACH_ITS_OWN = "each beside the one it starts from"
@@ -2472,7 +2472,7 @@ def test_a_scenario_of_a_study_stands_beside_the_one_that_it_starts_from(future,
 def test_a_map_and_the_roads_are_of_the_run_that_it_stands_beside(future, page):
     go(page, future, "results?base=base&runs=2050,2050_walks&show=map&of=2050_walks")
     page.get_by_role("article", name="Map").get_by_text("2050_walks beside 2050").wait_for()
-    page.get_by_role("button", name="Roads and transit").click()
+    page.get_by_role("button", name="Network", exact=True).click()
     which, side = page.get_by_role("group", name="Which run"), page.locator(".cnet-side")
     which.get_by_role("button", name="2050_walks").click()
     page.get_by_role("button", name="Change from 2050").click()
@@ -2659,7 +2659,7 @@ def test_what_people_could_choose_beside_what_they_chose(app, page, city):
     """The shares are those of the server, which tests/test_choice_sets.py counts; here: that they are in the right cells."""
     go(page, app, "results?base=base&runs=short_walks")
     page.get_by_role("heading", name="short_walks beside base").wait_for()
-    page.get_by_role("button", name="What they could choose").click()
+    page.get_by_role("button", name="Options", exact=True).click()
     card = page.get_by_role("article", name="tour_mode")
     row = lambda name: re.split(r"\s+", card.get_by_role("row", name=re.compile(f"^{name}")).inner_text())
     card.get_by_role(
@@ -2694,7 +2694,7 @@ def test_what_people_could_choose_beside_what_they_chose(app, page, city):
         assert part in page.url
     page.reload()
     card.get_by_role("columnheader", name=re.compile("^One car")).wait_for()  # the address has it all
-    page.get_by_role("button", name="What they chose").click()
+    page.get_by_role("button", name="Choices", exact=True).click()
     page.get_by_role("heading", name="short_walks beside base for low_income").wait_for()
 
 
@@ -2730,7 +2730,7 @@ def test_a_summary_that_is_open_makes_way_for_a_decision(app, page):
 
 @pytest.fixture(scope="module")
 def greys(tmp_path_factory):
-    """A project with a decision that What they could choose cannot show, and a table that a map cannot."""
+    """A project with a decision that Options cannot show, and a table that a map cannot."""
     models = dict(day_project.MODELS)
     models["workplace_location.yaml"] = models["workplace_location.yaml"].replace("od.MINUTES", "od.DIST")
     models["summaries.yaml"] = "summaries:\n  each_age: {python: steps.each_age, reads: [persons.age]}\n"
@@ -2766,7 +2766,7 @@ def test_where_a_run_differs_from_its_base_on_a_map(app, page, city):
     """The numbers are those of the server, which tests/test_dashboard_where.py counts; here: that they are in the right places."""
     go(page, app, "results?base=base&runs=short_walks")
     page.get_by_role("heading", name="short_walks beside base").wait_for()
-    page.get_by_role("button", name="On a map").click()
+    page.get_by_role("button", name="Map", exact=True).click()
     card = page.get_by_role("article", name="Map")
     page.get_by_role("combobox", name=re.compile("^Count")).select_option('["walk"]')
     card.get_by_role("heading", name="Tours: Walk").wait_for()
@@ -2881,7 +2881,7 @@ def test_who_gains_needs_a_scenario_beside_the_base(tolled, page):
 def test_who_gains_is_no_button_where_no_model_says_what_a_dollar_is(app, page):
     go(page, app, "results?base=base&runs=short_walks&show=gains")  # an address from elsewhere shows what they chose
     page.get_by_role("heading", name="short_walks beside base").wait_for()
-    assert page.get_by_role("button", name="What they could choose").count()
+    assert page.get_by_role("button", name="Options", exact=True).count()
     assert not page.get_by_role("button", name="Who gains").count()
 
 
@@ -2932,7 +2932,7 @@ def test_what_the_roads_and_the_lines_carry(app, page, city):
     """The numbers are those of network_runs.py; the second run has twice as many."""
     go(page, app, "results?base=base&runs=short_walks")
     page.get_by_role("heading", name="short_walks beside base").wait_for()
-    look = page.get_by_role("button", name="Roads and transit")
+    look = page.get_by_role("button", name="Network", exact=True)
     assert not look.count()  # no run put its trips on a network
     for run, scale in {"base": 1, "short_walks": 2}.items():
         network_runs.assigned(city / "runs" / run, scale)

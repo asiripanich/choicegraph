@@ -1191,7 +1191,7 @@ details.summary summary { cursor: pointer; }
   .ccommand { display: block; }
   .ccommand .link { margin-left: 8px; }
   .cwho-head .right { margin-left: 0; }
-  .compare .rlooks { display: grid; grid-template-columns: repeat(2, max-content); justify-items: start; }
+  .compare .rlooks { display: grid; grid-template-columns: repeat(3, max-content); justify-content: space-between; justify-items: start; }
 }
 
 @media (pointer: coarse) {

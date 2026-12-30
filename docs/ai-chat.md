@@ -46,7 +46,7 @@ Ask about traffic or riders, and the map comes into the chat: *Which roads are f
 
 - **The colours are those of the [browser app](ui-roads.md)**: a wider line carries more, and a darker one is fuller. For a change, blue is more and orange is less.
 - **It shows up to 6,000 roads or pieces of lines, those that carry or change the most**, as a chat has little room. The app has them all.
-- **Your runs must put their trips on roads or lines**, and the project must say where the nodes are. [Roads and transit](ui-roads.md) says how.
+- **Your runs must put their trips on roads or lines**, and the project must say where the nodes are. [Network](ui-roads.md) says how.
 
 ## Who gains, and which change did what
 
@@ -168,7 +168,7 @@ Ask for a road, a transit line or a place in the app, and it opens on the map of
 | Show me in the app where more people take transit | the [map of the areas](ui-map.md) where they live |
 
 - **Say a road or a line as you know it**, or by its number. When the words fit several, the map goes to the one that carries most, and the chat names the others.
-- **The chat says so when there is no map**, such as for a run that put no trips on roads. [Roads and transit](ui-roads.md) says what a project needs for one.
+- **The chat says so when there is no map**, such as for a run that put no trips on roads. [Network](ui-roads.md) says what a project needs for one.
 - **The AI only learns which map it opened**, and none of its numbers.
 
 ## Where the chart shows

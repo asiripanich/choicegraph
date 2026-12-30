@@ -5,13 +5,13 @@
 | You want to know | Go to |
 |---|---|
 | what a run gave | [Results](#results) |
-| what a scenario changes, and for whom | [What they chose](#compare) |
-| where it changes something | [On a map](ui-map.md) |
+| what a scenario changes, and for whom | [Choices](#compare) |
+| where it changes something | [Map](ui-map.md) |
 | which change did what | [What did what](what-did-what.md) |
 | who gains, in dollars and minutes | [Who gains](who-gains.md) |
-| which roads are full | [Roads and transit](ui-roads.md) |
+| which roads are full | [Network](ui-roads.md) |
 | why few people take the bus | [What people could choose](#what-people-could-choose) |
-| how long each step took, and what an edit makes out of date | [How it ran](#how-it-ran) |
+| how long each step took, and what an edit makes out of date | [Run details](#run-details) |
 | whether a calibration met its targets | [The report of a calibration](#the-report-of-a-calibration) |
 | why one person chose this | [Explain](#explain) |
 | why few take an option | [A whole model](ui-whole-model.md) |
@@ -40,7 +40,8 @@
 The tab opens with `base` beside one other run. The address holds all you picked.
 
 (compare)=
-## What they chose
+(what-they-chose)=
+## Choices
 
 ![a scenario beside its base for poorer households of two counties: the runs and the decisions on the left, what is counted at each level, and the headline figures](ui-compare.png)
 
@@ -105,9 +106,10 @@ study: how far the result goes when that input goes from low to high, and its sh
 
 ![the transit row, open: a dot for each draw of two studies, with and without free transit, and bars for the inputs that move it](ui-compare-runs.png)
 
-## What people could choose
+(what-people-could-choose)=
+## Options: what people could choose
 
-Few people take the bus. Is there none for them, or do they prefer something else? Press **What they could choose**, under the title. The light
+Few people take the bus. Is there none for them, or do they prefer something else? Press **Options**, under the title. The light
 bar is how many an option was **available** to, and the dark bar on it how many **chose** it.
 
 ![tour_mode_choice by the kind of person: for each mode, a light bar for the tours it was available to and a dark one for those that chose it, for everyone and for each group](ui-could.png)
@@ -136,7 +138,8 @@ Working the options out takes a few seconds for each decision.
 
 </details>
 
-## How it ran
+(how-it-ran)=
+## Run details
 
 ![Three runs side by side: when each ran, how long it took, its memory and disk, how many of its steps are out of date, and the seconds of every step with the difference from the base](ui-results-how.png)
 

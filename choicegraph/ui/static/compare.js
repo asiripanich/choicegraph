@@ -137,7 +137,7 @@ export function Waiting() {
 }
 
 // ---------------------------------------------------------------------- what no filter reaches: roads, transit, trips in the matrices, time and memory
-const TABLES = { roads: "Roads", transit: "Transit", trips: "Trips in the matrices" };  // `runs`, time and memory, is under How it ran
+const TABLES = { roads: "Roads", transit: "Transit", trips: "Trips in the matrices" };  // `runs`, time and memory, is under Run details
 
 // baseOf(run): what it stands beside
 export function Beside({ baseOf, made, columns, anyway, filtered }) {
