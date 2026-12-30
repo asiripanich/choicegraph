@@ -107,10 +107,6 @@ study: how far the result goes when that input goes from low to high, and its sh
 
 ## What people could choose
 
-```{raw} html
-:file: _generated/showcase/video-app-could.html
-```
-
 Few people take the bus. Is there none for them, or do they prefer something else? Press **What they could choose**, under the title. The light
 bar is how many an option was **available** to, and the dark bar on it how many **chose** it.
 
@@ -152,10 +148,6 @@ Working the options out takes a few seconds for each decision.
 A line under the title says when an edit has made a run out of date, whichever part you look at.
 
 ## The report of a calibration
-
-```{raw} html
-:file: _generated/showcase/video-app-calibration.html
-```
 
 ![the report of a calibration: 24 of 27 target rows met, 16 before, the three that are still off, a button that accepts the new numbers, and every row before and after beside its target](ui-calibration.png)
 
@@ -255,10 +247,6 @@ works in zone 19, the 22nd likeliest of 25. Click the choice to see why.
 **How has a line for each mode**, so that a short trip says how it was made. This woman walks to three places, takes transit to work and back, and walks again. On a busier day:
 
 ![A day with 14 trips, each on the line of its mode: walk, transit, car or taxi](ui-household-modes.png)
-
-```{raw} html
-:file: _generated/showcase/video-every-trips-mode.html
-```
 
 ### One choice
 
