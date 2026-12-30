@@ -4199,7 +4199,9 @@ def test_what_is_taken_out_of_an_estimation_goes_at_once_and_comes_back_when_it_
     mine.write_text(f"survey: ../../../survey\nmodels:\n  tour_mode: {{observed: tours.said}}\nparameters:\n{each}")
     go(page, surveyed, "estimation/modes")
     page.get_by_text("Ready.").wait_for()
-    entries = page.get_by_role("region", name="What is fitted").get_by_role("group")
+    entries = page.get_by_role("region", name="What is fitted").locator(
+        ".cs-card"
+    )  # a group is in its list of coefficients too
     asked = []
     page.on("request", lambda r: asked.append(r.url) if "estimation/setup" in r.url else None)
     with held_back(page, "/api/estimation$"):
