@@ -380,7 +380,10 @@ def test_data_with_an_address_of_their_own_are_not_in_what_the_page_has_of_the_p
 
 
 # ---------------------------------------------------------------------------- the example with road traffic
-def test_the_example_with_roads_has_no_transit_lines_and_its_network_as_csv(tmp_path, monkeypatch, capsys):
+@pytest.fixture
+def with_roads(tmp_path, monkeypatch):
+    """The example with road traffic, with one link for its network."""
+
     def write(files, out: Path) -> None:
         out.parent.mkdir()
         pl.DataFrame({"link_id": [1], "distance": [1 / 3]}).write_parquet(out)
@@ -391,16 +394,24 @@ def test_the_example_with_roads_has_no_transit_lines_and_its_network_as_csv(tmp_
     (tmp_path / "myregion" / "inputs").mkdir(parents=True)
     project = tmp_path / roads.NAME
     roads.make(project, tmp_path / "myregion", tmp_path)
+    return project
+
+
+def test_the_example_with_roads_has_no_transit_lines_and_its_network_as_csv(with_roads):
+    project = with_roads
     assert sorted(f.name for f in (project / "inputs" / "network").iterdir()) == ["links.csv", "nodes.csv"]
     assert (project / "inputs" / "network" / "links.csv").read_text() == "link_id,distance\n1,0.33333333\n"
-    assert main(["lint", str(project)]) == 0
-    said = capsys.readouterr().out
-    assert "aequilibrae.assign] → aequilibrae.users → activitysim.outputs" in said
     settings = [f for f in project.rglob("*.yaml") if f.name != "entities.yaml"]
     assert not [f for f in settings if "transit_" in f.read_text(encoding="utf-8")]
     assert "transit_segments" not in (project / "packages" / "aequilibrae" / "entities.yaml").read_text(
         encoding="utf-8"
     )
+
+
+@pytest.mark.slow  # it reads every model of the MTC starter
+def test_the_example_with_roads_can_run_without_its_transit_lines(with_roads, capsys):
+    assert main(["lint", str(with_roads)]) == 0
+    assert "aequilibrae.assign] → aequilibrae.users → activitysim.outputs" in capsys.readouterr().out
 
 
 def test_only_the_example_with_roads_says_what_assigns(tmp_path):
