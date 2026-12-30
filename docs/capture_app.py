@@ -130,7 +130,7 @@ GROUPS = {
     ),
     "tab": Group(
         (("capture_tab.py", str(SMALL), "OUT"),),
-        "_static/in-your-browser _static/in-your-browser-brisbane _static/in-your-browser-phone _static/in-your-browser-versions _static/in-your-browser-washington _static/in-your-browser-gains in-your-browser-roads",
+        "_static/in-your-browser _static/in-your-browser-brisbane _static/in-your-browser-phone _static/in-your-browser-versions _static/in-your-browser-washington _static/in-your-browser-gains _static/in-your-browser-roads",
     ),
     "compare": Group(
         (("capture_compare.py", "DATA", "OUT", "WORK/compare/my_region"),),
