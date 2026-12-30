@@ -3195,7 +3195,8 @@ def test_a_constant_is_changed_added_and_taken_back_on_the_project_tab(app, page
     sees(page, "2 numbers changed", ".savebar")
     page.get_by_role("button", name="Revert this page", exact=True).click()
     sees(page, "Everything is back as it was", ".savebar")
-    assert file.read_text(encoding="utf-8") == text and fuel.input_value() == "18.29"
+    once(page, fuel.input_value, lambda v: v == "18.29")  # the page reads its settings again after the bar says so
+    assert file.read_text(encoding="utf-8") == text
 
 
 @pytest.fixture
