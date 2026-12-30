@@ -63,8 +63,9 @@ dev = [
     "cg-av",   # examples/own_code/cg_av: the extension that the own_code example's av.target_share kind comes from
     "mcp>=2.4.1,<3",   # so that CI tests `choicegraph mcp`
 ]
-browser = ["playwright>=1.63"]   # tests/test_browser.py; then `playwright install firefox`, or --browser chrome for the one you have
-docs = ["sphinx>=8", "myst-parser>=4", "furo>=2024.8", "sphinx-copybutton>=0.5"]
+tab = ["cython>=3.1"]   # what compiles AequilibraE for the app in a browser tab (scripts/ui_tab/aequilibrae_wasm)
+browser = ["playwright>=1.63", { include-group = "tab" }]   # tests/test_browser.py; then `playwright install firefox`, or --browser chrome for the one you have
+docs = ["sphinx>=8", "myst-parser>=4", "furo>=2024.8", "sphinx-copybutton>=0.5", { include-group = "tab" }]
 
 [tool.uv.sources]
 cg-av = { path = "examples/own_code/cg_av", editable = true }   # a dev install, so that the tests find its entry point

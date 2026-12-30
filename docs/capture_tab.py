@@ -4,7 +4,7 @@
 
 DATA is the folder with the inputs of examples/mtc/loop (its README fetches them), and CHROMIUM a browser to use instead of Playwright's own. The page
 is made as the docs make it (scripts/ui_tab/build.py), and Python comes from its address on the web, about 40 MB. Two runs are made in the tab, in
-about 3 minutes.
+about 5 minutes, one of them with the roads.
 """
 
 import json
@@ -131,6 +131,25 @@ def washington(browser: Browser, address: str, out: Path) -> None:
     page.close()
 
 
+def with_roads(browser: Browser, address: str, out: Path) -> None:
+    """The example with road traffic: what dearer driving takes off the roads in the morning."""
+    page = browser.new_page(viewport={"width": 1440, "height": 860}, device_scale_factor=2)
+    page.set_default_timeout(60_000)
+    opened(page, f"{address}?example=bay-area-roads")
+    page.evaluate("location.hash = 'run'")
+    page.get_by_label("dearer_driving").check()
+    page.get_by_label("The project as it is").uncheck()
+    page.get_by_role("button", name="Start the run").click()
+    ended(page, "dearer_driving")
+    page.evaluate("location.hash = 'results?base=base&runs=dearer_driving&show=roads&see=change&time=AM'")
+    page.get_by_role("button", name="Change from base").wait_for()
+    page.mouse.move(2, 855)
+    page.wait_for_timeout(2500)
+    page.screenshot(path=out / "_static/in-your-browser-roads.png")
+    print("in-your-browser-roads")
+    page.close()
+
+
 def versions(browser: Browser, address: str, out: Path) -> None:
     """The menu of the versions beside the name of the app, at the top left."""
     page = browser.new_page(viewport={"width": 1440, "height": 860}, device_scale_factor=2)
@@ -163,6 +182,7 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         versions(browser, address, out)
         brisbane(browser, address, out)
         washington(browser, address, out)
+        with_roads(browser, address, out)
         more_bikes(browser, address, out)
         on_a_phone(browser, address, out)
         browser.close()

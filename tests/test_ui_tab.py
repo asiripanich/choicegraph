@@ -28,7 +28,8 @@ TAB = Path(__file__).resolve().parents[1] / "scripts" / "ui_tab"
 sys.path.insert(0, str(TAB))
 import agencies
 import build
-import lacks  # these four are found on the path set above
+import lacks  # these five are found on the path set above
+import roads
 import tab
 
 
@@ -292,6 +293,55 @@ def test_data_of_brisbane_that_are_not_there_or_are_others_stop_the_build(tmp_pa
     monkeypatch.setattr(build, "fetch", gone)
     with pytest.raises(SystemExit, match="can't be fetched from https.*404.*small.py"):
         build.small_brisbane(tmp_path / "data")
+
+
+# ---------------------------------------------------------------------------- the example with road traffic
+def test_the_example_with_roads_has_no_transit_lines_and_its_network_as_csv(tmp_path, monkeypatch, capsys):
+    def write(files, out: Path) -> None:
+        out.parent.mkdir()
+        pl.DataFrame({"link_id": [1], "distance": [1 / 3]}).write_parquet(out)
+        pl.DataFrame({"node": [1]}).write_parquet(out.with_name("nodes.parquet"))
+
+    monkeypatch.setattr(roads.network, "fetch", lambda *asked: {})
+    monkeypatch.setattr(roads.network, "write", write)
+    (tmp_path / "myregion" / "inputs").mkdir(parents=True)
+    project = tmp_path / roads.NAME
+    roads.make(project, tmp_path / "myregion", tmp_path)
+    assert sorted(f.name for f in (project / "inputs" / "network").iterdir()) == ["links.csv", "nodes.csv"]
+    assert (project / "inputs" / "network" / "links.csv").read_text() == "link_id,distance\n1,0.33333333\n"
+    assert main(["lint", str(project)]) == 0
+    said = capsys.readouterr().out
+    assert "aequilibrae.assign] → aequilibrae.users → activitysim.outputs" in said
+    settings = [f for f in project.rglob("*.yaml") if f.name != "entities.yaml"]
+    assert not [f for f in settings if "transit_" in f.read_text(encoding="utf-8")]
+    assert "transit_segments" not in (project / "packages" / "aequilibrae" / "entities.yaml").read_text(
+        encoding="utf-8"
+    )
+
+
+def test_only_the_example_with_roads_says_what_assigns(tmp_path):
+    made = tmp_path / "made.zip"
+    made.write_bytes(b"compiled")
+    projects = [day_project.make(tmp_path / name) for name in ("myregion", roads.NAME)]
+    build.build(tmp_path / "page", *projects, aequilibrae=made)
+    first, second = json.loads((tmp_path / "page" / "tab.json").read_text())["examples"]
+    assert "assigns" not in first
+    assert (tmp_path / "page" / second["assigns"]["zip"]).read_bytes() == b"compiled"
+
+
+def test_what_aequilibrae_only_names_can_be_imported_and_not_used():
+    pytest.importorskip("pandas")
+    code = f"import sys; sys.path.insert(0, {str(TAB)!r}); import lacks\n"
+    code += "lacks.ONLY_NAMED = frozenset({'maps'}); lacks.roads()\n"
+    code += "from maps.shapes import Point\n"
+    code += "class Mine(Point): pass\n"
+    code += "assert Point.origin\n"
+    code += "try: Mine()\n"
+    code += "except NotImplementedError as exc: print(exc)\n"
+    code += "import nothing_like_it"
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, encoding="utf-8")
+    assert done.stdout == "__main__.Mine is not in a browser tab\n"
+    assert "No module named 'nothing_like_it'" in done.stderr
 
 
 # ---------------------------------------------------------------------------- ActivitySim's examples

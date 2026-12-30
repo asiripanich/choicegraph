@@ -109,7 +109,7 @@ function Card({ view, ground, base, run, first, wanted, others, asks, go, slot, 
   const asked = view.periods.findIndex((p) => p.name === asks.time), time = asks.time === DAY ? -1 : asked >= 0 ? asked : usual;
   const splits = (view.splits || {})[onLines ? "transit" : "roads"] || [], group = asks.see === "who" ? groupOf(splits, asks.who) : null;
   const [kind, ...rest] = asks.pick.split(":"), id = rest.join(":"), known = kind === "line" ? onLines : kind === (onLines ? "piece" : "link") && it.at.has(id);
-  const follows = (r) => !view.own && !!((view.homes || {})[r] || {})[onLines ? "transit" : "roads"], live = !!asks.live && known && follows(run && asks.of === run ? run : base);
+  const follows = (r) => !view.own && !(window.inTab && window.inTab.looks) && !!((view.homes || {})[r] || {})[onLines ? "transit" : "roads"], live = !!asks.live && known && follows(run && asks.of === run ? run : base);
   const compared = !!run && asks.see === "change" && !live, shown = run && (compared || asks.of === run) ? run : base;
   const measure = onLines ? "load" : "volume", kinds = useMemo(() => transit ? kindsOf(transit.types, transit.type, transit.of(base, "load", -1), transit.its.long) : [], [transit]);
   const unit = view.own ? view.own.unit : ground.unit;

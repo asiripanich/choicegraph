@@ -1,5 +1,5 @@
 // A Python of the tab: the app, or one run (tab.py). page.js makes the worker, tells it which of the two it is, and gives it work.
-let python, project, app, tab;
+let python, project, app, tab, packages;
 
 const say = (stage) => postMessage({ stage });
 const bytes = async (address, more) => {
@@ -61,6 +61,10 @@ async function begin({ pyodide, ...first }) {
   if (!first.polars) postMessage({ polars: made });
   say("Reading the project");
   python.unpackArchive(await code, "zip");
+  if (first.assigns) {
+    packages = first.assigns.packages;
+    python.unpackArchive(await bytes(first.assigns.zip), "zip", { extractDir: python.runPython("import site; site.getsitepackages()[0]") });
+  }
   python.globals.set("post", python.runPython("lambda js: lambda **more: js(more)")(post));
   tab = python.runPython(`
 import lacks
@@ -71,11 +75,20 @@ tab`);
   tab.unpack(python.toPy(await stored), project, !first.polars);  // a run's Python is the one that gets Polars
 }
 
+// AequilibraE is there from the beginning where the example has it, so that the app knows that it can run. What it needs of Pyodide,
+// 18 MB, comes when something is assigned
+let ready;
+const assigns = () => (ready ||= (async () => {
+  await python.loadPackage(packages, { messageCallback: () => {} });
+  python.runPython("import lacks; lacks.roads()");
+})());
+
 const work = {
   app() {
     app = tab.App(project, python.globals.get("post"));
   },
-  ask({ id, route, query, body }) {
+  async ask({ id, route, query, body }) {
+    if (packages && route === "network/homes") await assigns();
     const answer = app.answer(route, python.toPy(query), body);
     const [status, text] = answer.toJs();
     answer.destroy();
@@ -93,7 +106,8 @@ const work = {
   runHere({ run, argv }) {
     tab.run_here(app, run, python.toPy(argv), python.globals.get("post"));
   },
-  run({ argv, files, gone }) {
+  async run({ argv, files, gone }) {
+    if (packages) await assigns();
     tab.run(project, python.toPy(argv), python.toPy(files), python.toPy(gone), python.globals.get("post"));
   },
 };
