@@ -47,8 +47,11 @@ No starter chooses otherwise than with 0.5.0. This does:
 
 ### The browser app and the AI chat
 
+- **The browser app says No problems found when `choicegraph lint` finds nothing wrong**, in place of Every step fits, which read like the fit of an estimation. A step says No problems or how many it has ([The browser app](docs/ui.md)).
 - **Help on every screen of the browser app.** **? Help** at the top right, or the `?` key, opens a panel beside the work. It says what you can do on the screen that is open, in a few short lines, with its video, which plays large over the page, and
   a link to its section of the docs. Its box searches all screens. Pictures and videos come from the docs' site and from GitHub, and only while the panel is open ([Help](docs/ui-help.md)).
+- **Estimate and Calibrate say what to press next.** A box at the top of their pages has the five steps, where you are in them, one line on what to do now, and one button for it: **Start the fit**, for example, and then **Run with them**.
+  **Show me where** goes to what is still empty. **Make the estimation**, **Make the calibration** and **Start the calibration** moved there from the end of their pages ([Estimate in the app](docs/ui-estimate.md)).
 - **Every row of a model shows what its names stand for.** A term such as `jobs_auPkRetail` is only a name, and its formula, under `attributes:` or `prepare:`, showed once the row was opened. The browser app now has it under the term
   in every row, in words, names or text. A long one is cut off after two lines, three on a phone, and is whole in the open row. **Find a term** looks in these formulas too ([Reading a model](docs/ui.md#reading-a-model)).
 - **The numbers that an estimation fits are a table.** The Estimate page listed them by the names of the files, such as *School_location: \*: Km 0 2, 0, -*. Each model now has a table: a row for each number in words, a column for each segment

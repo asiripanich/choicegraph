@@ -56,8 +56,8 @@ Pick a step on the left. One table is its model:
 - **The violet button over the table** is the segment that you see, such as Purpose: Work. Its row has the others.
 - **A nest is one column** until you open it with ▸. **1 of 5** under a number says that only one option of the closed nest has one.
   A row with one number for every column shows it once, and says so when it is only for some.
-- **Fits** or **Does not fit** is what [`choicegraph lint`](https://cg.amarin.dev/stable/cli.html#lint) says about the step. Click it to see why. **2 problems found**, at the top
-  right, lists all problems of the project. **Reads a step that does not fit** links to the spec to mend.
+- **No problems** or **2 problems** is what [`choicegraph lint`](https://cg.amarin.dev/stable/cli.html#lint) says about the step. Click it to see why. **No problems found** or **3 problems found**, at the top
+  right, is about the whole project. **Reads a step with a problem** links to the spec to mend.
 - **Reads 14 steps, read by 7** links to them.
 - **The address is where you are**, so Back, a reload and a bookmark work.
 
@@ -214,7 +214,7 @@ hand. In a project that owns its files, it is any difference from what the file 
 
 - **Settings** has a row for each thing the step can be told, with what it does and where its value comes from ([Settings of a step](ui-model.md#settings-of-a-step)).
 - **Move a step**: drag it to another place in its package, or use **Move up** and **Move down** in its **⋯** menu. The steps it cannot go beside
-  fade. A step that then reads a column before it is written does not fit.
+  fade. A step that then reads a column before it is written has a problem.
 - **Move whole stages, or change a loop**: press **Arrange** ([The order of the run](ui-model.md#the-order-of-the-run)). **Add a step** [puts in one more](ui-model.md#add-a-step).
 - **Take out**, in the same menu, takes a step out of the run. It is then listed under the run order, with **Put back**, which also brings its
   settings back. A step that `steps:` in project.yaml adds comes back with **Undo**.
