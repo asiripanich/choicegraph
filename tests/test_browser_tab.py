@@ -22,7 +22,8 @@ from choicegraph.ui.answers import Answers
 from choicegraph.ui.workspace import Workspace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "ui_tab"))
-import build  # these two are found on the path set above
+import build  # these three are found on the path set above
+import packed
 import roads
 
 pytestmark = pytest.mark.browser
@@ -267,6 +268,7 @@ def test_another_example_is_a_page_of_its_own_with_its_own_data(opened, tmp_path
 
 def test_data_with_an_address_of_their_own_are_fetched_once_and_not_on_a_phone(opened, tmp_path):
     small, whole = (day_project.make(tmp_path / name) for name in ("brisbane", build.WHOLE))
+    day_project.run(whole)
     store = whole / "inputs" / "skims"
     packed.pack(store, packed.beside(store))
     with tarfile.open(web := tmp_path / "web.tar.gz", "w:gz") as tar:
@@ -281,7 +283,8 @@ def test_data_with_an_address_of_their_own_are_fetched_once_and_not_on_a_phone(o
     assert "brisbane-web.tar.gz" in asked
     asked.clear()
     start(page)  # the Python of a run has them from what the browser kept
-    ends(page, "base")
+    ends(page, "run-2")
+    assert page.evaluate(SAME, "run-2")[1] == []
     assert "brisbane-web.tar.gz" not in asked
 
     opened.page.add_init_script(PHONE)
