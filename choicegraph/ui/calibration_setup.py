@@ -407,7 +407,7 @@ def constants_entry(project: "Project", model: str, s: "Summary", has: Own) -> d
 def numbers(ws: "Workspace", loaded: "_Loaded", model: str = "") -> dict:
     """The models whose numbers may move and, of one of them, its coefficients: how many cells each name has, what its keys
     can be, and whether it is a constant."""
-    project, words = light(ws, loaded), loaded.words
+    project, words = loaded.project(), loaded.words
     models = _models(project)
     out: dict = {"models": [{"name": m, "said": plain_name(m)} for m in models]}
     if not model:
@@ -448,12 +448,12 @@ def picked(ws: "Workspace", loaded: "_Loaded", raw: Any, estimates: bool = False
     from ..core.settings import parameters
 
     how: dict[str, Any] = {"move": NO_LIMIT} if estimates else {"extra_keys": ("link",)}
-    project = light(ws, loaded)
+    project = loaded.project()
     out: list[dict] = []
     for entry in raw if isinstance(raw, list) else [raw]:
         try:
             parsed = parameters.parse([entry], "it", **how)
-            out.append(_entry(project, loaded.words, parsed[0]))
+            out.append(_entry(ws, loaded, project, parsed[0]))
         except (ChoicegraphError, ValueError) as exc:
             out.append({"error": _plain(str(exc)), "groups": [], "cells": 0})
     return out
@@ -463,22 +463,24 @@ def _plain(why: str) -> str:
     return re.sub(r"^(it(\[0\])?: )+(rows\.[^:]*: )?", "", why)
 
 
-def _entry(project: "Project", words: Words, entry: Any) -> dict:
+def _entry(ws: "Workspace", loaded: "_Loaded", project: "Project", entry: Any) -> dict:
     """The groups that an entry makes, each with its numbers as they are now and how far they may go."""
     from ..core.settings import parameters
+    from .number_table import naming
 
     groups, notes = parameters.groups((entry,), tables_of(project, entry.rows))
+    said = {c: naming(ws, loaded, c.model).cell(c) for g in groups for c in g.cells}
     return {
         "error": None,
         "cells": sum(len(g.cells) for g in groups),
         "groups": [
             {
-                "said": _shift_said(g.name, words),
+                "said": said[g.cells[0]] if len(g.cells) == 1 else _shift_said(g.name, loaded.words),
                 "lowest": g.lo,
                 "highest": g.hi,
                 "cells": [
                     {
-                        "said": _cell_said({"model": c.model, "name": c.name, "index": c.index, "alt": c.alt}, words),
+                        "said": said[c],
                         "name": c.shown,
                         "value": c.value,
                     }

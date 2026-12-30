@@ -4,6 +4,7 @@ import { html, render, useEffect, useRef, useState } from "./vendor/preact-htm.j
 import { api, focusOn, plural } from "./common.js";
 import { whole } from "./compare-numbers.js";
 import { FolderBox, Folders, useAsked, Why } from "./folders.js";
+import { HelpPanel, useHelp } from "./help.js";
 import "./typed.js";
 import { Version } from "./version.js";
 
@@ -11,11 +12,12 @@ const MINE = "mine";  // in place of a starter: a project of one's own to start 
 const NEXT = "#run";  // where a new project opens: the page says what is missing before a run
 
 function StartPage() {
-  const [start, setStart] = useState(null), [error, setError] = useState("");
+  const [start, setStart] = useState(null), [error, setError] = useState(""), [helps, setHelps, helpButton] = useHelp();
   useEffect(() => { api("start").then(setStart, (e) => setError(e.message)); }, []);
   if (error) return html`<div class="app"><div class="stopped"><h1>The first page can't be shown</h1><p class="error">${error}</p></div></div>`;
   if (!start) return html`<p class="loading">Looking for your projects…</p>`;
-  return html`<div class="app"><header class="top"><span class="mark" aria-hidden="true"></span><span class="brand">choicegraph</span><${Version} version=${start.version} commit=${start.commit} /></header>
+  return html`<div class=${helps ? "app helped" : "app"}><header class="top"><span class="mark" aria-hidden="true"></span><span class="brand">choicegraph</span><${Version} version=${start.version} commit=${start.commit} /><span class="right">${helpButton}</span></header>
+    ${helps ? html`<${HelpPanel} at="start" version=${start.version} commit=${start.commit} close=${() => setHelps(false)} />` : null}
     <main class="st"><div class="st-cols"><${Open} start=${start} /><section aria-labelledby="st-new"><h1 id="st-new">Make a new one</h1>
       <${New} start=${start} /><${Import} start=${start} /></section></div></main></div>`;
 }

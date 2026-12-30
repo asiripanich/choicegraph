@@ -7,7 +7,8 @@
     order        the models in the order they are fitted: {models: [names]}
     parameter    an entry of `parameters:`, in place of entry `index`, or put in after the last (own_folders.py)
     here         a model said in the estimation itself: what its `.parameters.yaml` says is copied (beside_model.py)
-    free         a number that the `.parameters.yaml` of a model holds, fitted from now on: {model, pattern}
+    fit          numbers of a model that are fitted, or keep their value: {model, cells: [as the files write them], fit}
+                 (number_table.py)
     no_parameter entry `index` taken out
     key          any other key: {path, value}; null takes it out
     delete       the estimation: its files
@@ -30,9 +31,9 @@ from typing import TYPE_CHECKING, Any
 
 from ..core.estimation import estimate, estimation, specifications as core
 from ..errors import ChoicegraphError, SpecError
-from . import specifications
-from .beside_model import every, free, here, items, told
-from .calibration_setup import from_page, light, tables_of
+from . import number_table, specifications
+from .beside_model import every, here, items, told
+from .calibration_setup import from_page, tables_of
 from .edits import Change, EditError
 from .entries import with_entry, without_entry
 from .estimation_setup import folder_of, models as offered
@@ -72,7 +73,7 @@ def _reads(ws: "Workspace", loaded: "_Loaded", name: str) -> str | None:
 
     try:
         est = estimation.read(loaded.decl.chain, name)
-        project = light(ws, loaded)
+        project = loaded.project()
         parameters.groups(est.parameters, tables_of(project, {m for e in est.parameters for m in e.rows}))
     except (ChoicegraphError, OSError, KeyError, ValueError) as exc:
         return str(exc.args[0] if exc.args else exc)
@@ -93,7 +94,7 @@ def _survey_of(ws: "Workspace", folder: Path, path: object) -> str:
 
 def _without_own(ws: "Workspace", loaded: "_Loaded", names: Iterable[str]) -> list[str]:
     """Those of the models that have no parameters file beside their spec, and coefficients to fit."""
-    known = {m["name"]: m for m in offered(light(ws, loaded), loaded.words)}
+    known = {m["name"]: m for m in offered(loaded.project(), loaded.words)}
     return [n for n in names if (m := known.get(n.rpartition(".")[2])) is not None and m["beside"] is None]
 
 
@@ -185,17 +186,17 @@ def _key(ws, loaded, texts: Texts, folder: Path, body: Mapping[str, Any]) -> Non
 
 def _here(ws, loaded, texts: Texts, folder: Path, body: Mapping[str, Any]) -> None:
     model = str(body.get("model") or "")
-    here(light(ws, loaded), texts, folder, [model])
+    here(loaded.project(), texts, folder, [model])
     if model not in told(raw(texts, folder).get("parameters")):  # the file holds all it names
         texts.edit(main_file(folder), lambda text: with_entry(text, ("parameters",), every(model)))
 
 
-def _free(ws, loaded, texts: Texts, folder: Path, body: Mapping[str, Any]) -> None:
-    free(ws, light(ws, loaded), texts, str(body.get("model") or ""), body.get("pattern"))
+def _fit(ws, loaded, texts: Texts, folder: Path, body: Mapping[str, Any]) -> None:
+    number_table.put(ws, loaded.project(), texts, folder, body)
 
 
 def _parameter(ws, loaded, texts: Texts, folder: Path, body: Mapping[str, Any]) -> None:
-    here(light(ws, loaded), texts, folder, sorted(told(body.get("entry"))))
+    here(loaded.project(), texts, folder, sorted(told(body.get("entry"))))
     OF_ANY["parameter"](ws, loaded, texts, folder, body)
 
 
@@ -238,7 +239,7 @@ OPS: dict[str, Op] = {
     "describe": _describe,
     "unspecify": _unspecify,
     "here": _here,
-    "free": _free,
+    "fit": _fit,
     "parameter": _parameter,
     "survey": _survey,
     "model": _model,

@@ -726,6 +726,15 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "choose-the-numbers",
+        "Choose the numbers that a survey fits",
+        "0:47",
+        "ui-estimate",
+        "Read the table of a model's numbers, and say with a tick which of them the survey fits and which keep their value.",
+        commit="c0ea73385d78e9419a821b99693e2f043bc1ed84",
+        group="videos-app",
+    ),
+    Video(
         "ask-your-own-question",
         "Ask your own question of a run",
         "0:57",
@@ -955,6 +964,15 @@ VIDEOS = (
         "ui-base-map",
         "Lay a map of the place under a result, light or dark, that is got once and then works without the internet.",
         commit="b83df30d15f4e0f41e9cd5bc6d39dfa8a4a928b3",
+        group="videos-app",
+    ),
+    Video(
+        "help-on-every-screen",
+        "Help on every screen",
+        "0:47",
+        "ui-help",
+        "Click Help or press the question mark key: what you can do on the open screen, with its video and a link to the docs.",
+        commit="186486767146a70f26e743e83d78e32e43bccf33",
         group="videos-app",
     ),
 )

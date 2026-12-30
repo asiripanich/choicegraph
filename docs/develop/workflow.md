@@ -111,18 +111,30 @@ then lead nowhere. It downloads ActivitySim's example data (18 MB) and the shape
 
 1. **Open the release pull request:** the version in `pyproject.toml`, the date in `CHANGELOG.md`, and the release's description in
    `.github/release-notes/X.Y.Z.md`, a copy of `TEMPLATE.md` beside it.
-2. **Merge it, and wait for the full tests** on that commit, macOS too. When only documentation changed last, start them by hand (Actions > tests > Run
-   workflow). Merge nothing else until the release is out.
-3. **The maintainer starts the workflow** [release draft](https://github.com/asiripanich/choicegraph/actions/workflows/release-draft.yml)
-   on `main`, with the version. It makes a draft release from the notes and prints its address. It stops when `pyproject.toml` has
-   another version or the tests have not passed, and it never publishes.
-4. **The maintainer reads the draft and presses Publish.** The upload to PyPI and the release's docs start by themselves.
+2. **Merge it, and merge nothing else until the release is out.** The full tests, macOS too, and the browser tests run on that commit. When a
+   job is red or got no machine, repair it or run it again.
+3. **The draft release makes itself** once both have passed, with the notes as its description ([release draft](https://github.com/asiripanich/choicegraph/actions/workflows/release-draft.yml)).
+   It never publishes.
+4. **The maintainer reads the draft** on the [releases page](https://github.com/asiripanich/choicegraph/releases) **and presses Publish.** The
+   upload to PyPI and the release's docs start by themselves. PyPI never takes the same version twice, so a mistake after this needs a new version.
+
+**Something wrong in the draft?** Merge the repair. New notes change its description at once, and new code moves the draft when its tests have
+passed. Don't edit it on GitHub: the next update writes over that.
+
+<details>
+<summary>Which commit is released</summary>
+
+The newest commit of `main` with the version of `pyproject.toml` on which the tests and the browser tests passed. While that version is out
+already, as between two releases, the workflow does nothing. A push of only the changelog or other documentation starts no tests, so the draft stays on the
+commit before it. To release such a push too, start both by hand (Actions > tests, and Actions > browser > Run workflow).
+
+</details>
 
 <https://cg.amarin.dev> opens the docs of `dev`, which follow `main`, until 1.0 is released. From then on it opens `stable`, the latest
 release (`scripts/publish_docs.py`). The links in `README.md` name `dev` too: change `/dev/` to `/stable/` there in the release pull request of 1.0.
 The list of versions at the top left of a page leads to every other one.
 
-To correct the description of any release, change its file, merge, and run the same workflow with its version.
+To correct the description of a release that is out, change its file, merge, and start the same workflow by hand with its version.
 
 <details>
 <summary>What the notes look like</summary>

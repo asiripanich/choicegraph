@@ -1,6 +1,6 @@
 // What the names of a formula are: each in a few words, all there is to say of the one that is clicked, and the parts of a spec
 // that hold a formula, one to a row.
-import { html, useContext, useEffect, useRef, useState } from "./vendor/preact-htm.js";
+import { html, useContext, useEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 import { labelOf } from "./common.js";
 import { Formula, ofTokens, Pill, readerOf } from "./pills.js";
 import { Spec } from "./vocab.js";
@@ -14,10 +14,39 @@ function NamePill({ model, name, on }) {
   const { view } = useContext(Spec), n = readerOf(model).entry(name, model.names[name]), words = view === "words";
   return html`<${Pill} look=${n.look} more=${`${on ? "on" : ""}${words ? "" : " mono"}`} title=${n.label}>${words ? n.word : n.label.replace(/^chooser\./, "")}<//>`;
 }
+// What a formula reads that the spec works out itself, attributes and prepared columns: [{ref, one: its formula, null where each
+// option has its own}]. One that is another name with the same words, people = people, says nothing and is left out
+export function madeIn(model, one) {
+  const refs = [...new Set(one.tokens.map((t) => t.ref).filter(Boolean))];
+  return refs.map((ref) => ({ ref, one: madeAs(model, ref) })).filter((x) => x.one !== undefined && !echoes(model, x));
+}
+const echoes = (model, { ref, one }) => one && one.tokens.length === 1 && one.tokens[0].ref && model.names[one.tokens[0].ref].word === model.names[ref].word;
+function madeAs(model, ref) {
+  const m = model.names[ref], parts = m ? m.parts.map((i) => model.parts[i]).filter((p) => ["attributes", "prepare"].includes(p.section) && p.tokens.length) : [];
+  if (parts.length) return parts.every((p) => p.text === parts[0].text) ? parts[0] : null;
+  return m && m.kind === "column made for this step" && m.formula.length ? ofTokens(m) : undefined;  // the step's own spec makes it for this one
+}
+const MADE = 3;  // so many under a term; its open row has all of them
+// These under a term, so that no row has to be opened to read them: a line for each, cut off where it is long. A term that is such a
+// name and nothing else goes on with its formula. open: opens the row
+export function Made({ model, one, open }) {
+  const { view } = useContext(Spec), all = useMemo(() => madeIn(model, one), [model, one]);
+  if (!all.length) return null;
+  const alone = one.text.trim() === model.names[all[0].ref].label;
+  return html`<span class="made" onClick=${open && (() => { if (!marked()) open(); })}>${all.slice(0, MADE).map(({ ref, one: its }) => html`<span class="mline" key=${ref} title=${its ? `${model.names[ref].label} = ${its.text}` : null}>
+      ${alone ? null : view === "text" ? html`<code class="raw">${model.names[ref].label}</code>` : html`<${NamePill} model=${model} name=${ref} />`}<span class="k-op">${alone ? "= " : ": "}</span>${its ? html`<${Formula} model=${model} one=${its} />` : html`<span class="mut">a formula for each option</span>`}</span>`)}
+    ${all.length > MADE ? html`<span class="mut">and ${all.length - MADE} more</span>` : null}</span>`;
+}
+
+// a name in a few words, and the formula of one that the spec works out
+function Brief({ model, name }) {
+  const made = madeAs(model, name), one = made && !echoes(model, { ref: name, one: made }) ? made : null, says = model.brief[name];
+  return html`${one && (says === one.text || model.names[name].parts.length > 1) ? null : html`<span class="mut">${says}</span>`}${one ? html`<span class="k-op">: </span><${Formula} model=${model} one=${one} />` : null}`;
+}
 // the names that some formulas read, each with what it is. ask(name): shows all there is to say; on: the one that is told
 export function Briefs({ model, refs, ask, on }) {
   const [more, setMore] = useState(false), shown = more || refs.length < 10 ? refs : refs.slice(0, 8);
-  return refs.length ? html`<div class="names">${shown.map((r) => html`<span class="sm" key=${r}><button class="asks" aria-expanded=${r === on ? "true" : "false"} aria-label=${`${model.names[r].label}: show what it is`} onClick=${() => ask(r)}><${NamePill} model=${model} name=${r} on=${r === on} /></button> <span class="mut">${model.brief[r]}</span></span>`)}
+  return refs.length ? html`<div class="names">${shown.map((r) => html`<span class="sm" key=${r}><button class="asks" aria-expanded=${r === on ? "true" : "false"} aria-label=${`${model.names[r].label}: show what it is`} onClick=${() => ask(r)}><${NamePill} model=${model} name=${r} on=${r === on} /></button> <${Brief} model=${model} name=${r} /></span>`)}
     ${shown.length < refs.length ? html`<button class="link sm" onClick=${() => setMore(true)}>and ${refs.length - shown.length} more</button>` : null}</div>` : null;
 }
 
