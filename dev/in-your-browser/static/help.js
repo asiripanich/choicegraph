@@ -61,7 +61,8 @@ export function HelpPanel({ at, version, commit, close }) {
   const [looked, setLooked] = useState(""), [picked, setPicked] = useState({}), [film, setFilm] = useState(null);
   const head = useRef(null), list = useRef(null);
   useEffect(() => { if (head.current) head.current.focus(); }, []);
-  useEffect(() => { setLooked(""); setPicked({}); if (list.current) list.current.scrollTop = 0; }, [at]);
+  const shown = useRef(at);  // on another screen it begins again; not as it opens, when a word may be typed already
+  useEffect(() => { if (shown.current === at) return; shown.current = at; setLooked(""); setPicked({}); if (list.current) list.current.scrollTop = 0; }, [at]);
   const finds = Boolean(looked.trim()), topics = finds ? found(looked) : topicsAt(at);
   const open = "name" in picked ? picked.name : topics.length ? topics[0].name : null;  // the first, till one is picked
   const link = (page, words) => html`<a href=${`${site}${page.replace(/(#|$)/, ".html$1")}`} target="_blank" rel="noopener">${words} ↗</a>`;
