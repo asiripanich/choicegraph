@@ -88,7 +88,7 @@
 .cs-how span { color: var(--mut); font-size: var(--t-small); margin-top: 3px; }
 .cs-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line); font-size: var(--t-body); }
 .cs-foot label { display: flex; align-items: center; gap: 8px; }
-.cs-foot .cbox, .cs-foot input { width: 190px; border: 1px solid var(--edge); border-radius: 7px; padding: 6px 9px; }
+.cs-foot .cbox, .cs-foot input { width: 270px; max-width: 100%; border: 1px solid var(--edge); border-radius: 7px; padding: 6px 9px; }
 
 @media (max-width: 800px) {
   .cs-in { padding: 16px 14px 60px; }
@@ -101,3 +101,6 @@
   .cs-table .cs-bar { min-width: 54px; width: 22%; }
   .cs-in .cs-card, .cs-in .cs-pick { padding: 11px 12px; }
 }
+
+/* why an edit was not written: in sight wherever on the page it was asked for */
+.cs-refused { position: sticky; top: 8px; z-index: 5; box-shadow: 0 4px 14px rgb(0 0 0 / .18); }

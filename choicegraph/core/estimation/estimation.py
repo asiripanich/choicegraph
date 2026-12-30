@@ -336,10 +336,11 @@ def survey(root: str | Path, name: str, specification: str | None = None) -> Sur
             packages[owners[0]] = (*packages.get(owners[0], ()), label)
             where[w.model] = owners[0], label
     decl, plain = replace(decl, estimated=packages), None if plain is None else replace(plain, estimated=packages)
+    models = {package: _models_of(decl, package) for package in packages}
     wrong += [
         Problem(f"{est.at('models', w)}: {label} is no model but a step that computes")
         for w, (package, label) in where.items()
-        if not _is_model(decl, package, label)
+        if (its := models[package]) is not None and label not in its
     ]
     graph = describe(decl.root, decl=decl)
     decl = replace(decl, inputs=surveys.inputs_used(decl, surveys.own_layers(decl, here), graph))
@@ -461,11 +462,12 @@ def _some(names: list[str], most: int = 5) -> str:
     return ", ".join(names[:most]) + (f" and {len(names) - most} more" if len(names) > most else "")
 
 
-def _is_model(decl: ProjectDecl, package: str, label: str) -> bool:
+def _models_of(decl: ProjectDecl, package: str) -> set[str] | None:
+    """The steps of a package that are models, None where it does not read: describe() says what is wrong with it."""
     try:
-        return any(s.label == label and isinstance(s, ModelStep) for s in decl.load_package(package).steps)
-    except (SpecError, OSError):  # describe() says what is wrong with the package
-        return True
+        return {s.label for s in decl.load_package(package).steps if isinstance(s, ModelStep)}
+    except (SpecError, OSError):
+        return None
 
 
 def _chooses(step: StepDecl) -> bool:

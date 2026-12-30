@@ -89,8 +89,8 @@ and how to try it. The docs build stops when a video of that table is on none of
 What the Help panel of the browser app says is in `docs/_help.yaml`: a new screen gets its topics there, and so does a new thing to do. `python scripts/update_help.py` writes them for the app, also after a change of `docs/_videos.py` (`tests/test_help.py`).
 A docs page shows at most 2,500 words outside code and folds (`tests/test_docs_length.py`): split it, and leave `(old-heading)=` where a section was, so that links to it still work.
 
-A release's description is `.github/release-notes/X.Y.Z.md`, in the layout of `TEMPLATE.md` there (`scripts/release_notes.py check`, held by `tests/test_release_notes.py`). The maintainer
-puts it on GitHub with `release-draft.yml` and presses Publish; never publish a release or start that workflow for them ([steps](docs/develop/workflow.md#making-a-release)).
+A release's description is `.github/release-notes/X.Y.Z.md`, in the layout of `TEMPLATE.md` there (`scripts/release_notes.py check`, held by `tests/test_release_notes.py`). `release-draft.yml` makes
+the draft release by itself once the tests and the browser tests of `main` pass; the maintainer presses Publish. Never publish a release for them ([steps](docs/develop/workflow.md#making-a-release)).
 
 Agent skills (`choicegraph/skills/<name>/SKILL.md`, in the wheel) are for the agents of people who use choicegraph, not for working on this repo. A change to what a user types
 or reads updates the SKILL.md that speaks of it, in the same PR; a test fails for a command that no SKILL.md names. `reference/` holds
