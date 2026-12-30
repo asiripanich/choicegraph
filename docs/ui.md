@@ -31,7 +31,7 @@ In a folder without a project, it opens on [a page that opens or makes one](ui-s
 | **Results** | [one saved run, or several side by side](ui-results.md#results), [where they differ](ui-map.md), [what people could choose](ui-results.md#what-people-could-choose), [summaries of your own](ui-summaries.md), and the [report of a calibration](ui-results.md#the-report-of-a-calibration) |
 | **Explain** | [the day of one household](ui-results.md#explain), and [a whole model](ui-whole-model.md): why people chose what they did |
 
-**Not sure what to press?** Click [**? Help**](ui-help.md), or press `?`.
+**Not sure what to press?** Click [**? Help**](ui-help.md), or press `?`. Dark at night? [Pick a look](ui-look.md).
 
 On other pages:
 
@@ -72,7 +72,7 @@ Pick a step on the left. One table is its model:
   less likely, such as a divisor, has no colour.
 - **The formula is under the name of its term.** Each name in it is a pill in plain words, with a colour for whose data it is. The switch
   beside **Term** shows the **Names** of the files instead, or their **Text**.
-- **What the model works out itself** has its formula below. Click the term's name to see all. **Find** keeps the rows with a word.
+- **A dotted name** is worked out by the model. Point at it, or tap it, for its formula. **Find** keeps the rows with a word.
 - **The violet button over the table** is the segment that you see, such as Purpose: Work. Its row has the others.
 - **A nest is one column** until you open it with ▸. **1 of 5** under a number says that only one option of the closed nest has one.
   A row with one number for every column shows it once, and says so when it is only for some.
@@ -288,7 +288,7 @@ When the app stops, the page says so. Start it again and open the new address. E
 
 ## Safety
 
-Nothing goes to the internet, unless you pick a [base map](ui-base-map.md#what-is-sent) on a map.
+Nothing of your model goes to the internet. A map asks openfreemap.org for the place that it shows, unless you pick **None** under [**Base map**](ui-base-map.md#what-is-sent).
 
 The server listens on 127.0.0.1 only, and every request carries the token in the address it prints, so other pages in your browser and other people on
 your network cannot reach it. To use it on another machine, run it there and forward the port over SSH:
@@ -314,6 +314,7 @@ Then open the address it prints on your own machine.
 :hidden:
 
 ui-help
+ui-look
 ui-start
 ui-project
 ui-model

@@ -110,7 +110,7 @@ def specifications(work: Path) -> None:
 GROUPS = {
     "app": Group(
         (("capture_ui.py", str(SMALL), "OUT"),),
-        """_static/ui-formula-phone _static/ui-many-numbers-phone _static/ui-phone ui ui-add-step ui-against ui-against-model ui-arrange ui-edit ui-formula ui-graph
+        """_static/ui-formula-phone _static/ui-many-numbers-phone _static/ui-phone ui ui-add-step ui-against ui-against-model ui-arrange ui-dark ui-edit ui-formula ui-graph
         ui-graph-table ui-hours ui-loop ui-many-numbers ui-match ui-names ui-nests ui-nests-edit ui-project ui-project-data ui-project-files
         ui-project-files-refused ui-project-keep ui-project-machine ui-project-run ui-run ui-run-asked ui-run-done ui-run-failed ui-run-form
         ui-run-only-changed ui-run-rare ui-saved-tables ui-scenarios ui-scenarios-add ui-scenarios-numbers ui-scenarios-table ui-start ui-start-import ui-step-settings ui-steps

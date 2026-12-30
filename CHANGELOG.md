@@ -5,6 +5,17 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **The browser app shows the logo of choicegraph** at the top left, on the first page too, where a plain square in its colours stood. It has the mark of the docs' logo, one for a light page and one for a dark one.
+- **The browser app says which step uses a number.** A model's page listed every row of its coefficients file that none of its terms names under *numbers no term uses*, also one that another step reads from the same file, such as the two walking
+  numbers that the peak accessibility step shares with the off-peak one. Such a number is now listed apart, with **Used by** and the step, and has no **Delete** button, which would have broken that step. *No term uses* is now only for numbers
+  that nothing in the project reads ([The browser app](docs/ui.md)).
+- **ActivitySim's Atlanta and Seattle examples have maps of their zones.** Their data give each zone a number and no place, so the browser app had no map for them. `examples/activitysim/build.py` and the
+  examples in the browser tab now get the shapes from the agencies that drew them, and check them against the sizes in the zones table ([Where the maps come from](docs/activitysim-models.md#where-the-maps-come-from)).
+- **The Estimate and Calibrate pages keep the reason why an edit was refused.** When the answer to the edit before it arrived later, the message went away, and the page took the edit back with nothing said.
+- **`choicegraph fetch` downloads a project's data.** An entry of `fetch:` in `project.yaml` can give the address of an archive (`from:`) and its checksum (`sha256:`) in place of a command. `choicegraph fetch` and **Get it** in the browser app
+  bring the files that are missing, go on with a download that broke off, and refuse a file with another checksum. `choicegraph lint` says when the files on this computer are of an older archive than the project names
+  ([Say where the files come from](docs/models/inputs.md#say-where-the-files-come-from)). The data of the
+  Brisbane example come this way, ready-made, from [a repository of their own](https://github.com/asiripanich/choicegraph-data).
 - **The heading of a household on the Explain tab is shorter.** A figure with a number stands for the adults, a child with a balloon for the children, and the place follows, so more of its people fit beside it. A pointer over it, and a screen reader, get the whole sentence, such as *3 adults and 2 children in zone 13* ([Explain](docs/ui-results.md#explain)).
 - **The browser app has a short address, [cg.amarin.dev/app](https://cg.amarin.dev/app/).** `cg.amarin.dev/app/?example=brisbane` starts with Brisbane. The long addresses still work ([Run a model in your browser](docs/in-your-browser.md)).
 - **The browser app says No problems found when `choicegraph lint` finds nothing wrong**, in place of Every step fits, which read like the fit of an estimation. A step says No problems or how many it has ([The browser app](docs/ui.md)).
@@ -18,8 +29,10 @@ can change between releases, and no compatibility shims are kept.
 - **An edit on the Estimate page shows at once.** On a project as large as the Brisbane example, **Take out**, **Earlier**, **Later** and every other edit of an estimation took about 14 seconds to show, with no sign that the press was taken, as the whole
   project was read again several times. What is taken out, put in or moved now shows in less than 0.1 seconds, and the rest of the page follows within half a second. An edit that is refused is put back, with the reason in sight wherever the page
   stands. An edit of a calibration no longer has the project read again either. The **Name** box of **Another specification** holds a whole name.
-- **Every row of a model shows what its names stand for.** A term such as `jobs_auPkRetail` is only a name, and its formula, under `attributes:` or `prepare:`, showed once the row was opened. The browser app now has it under the term
-  in every row, in words, names or text. A long one is cut off after two lines, three on a phone, and is whole in the open row. **Find a term** looks in these formulas too ([Reading a model](docs/ui.md#reading-a-model)).
+- **Point at a name in a formula to see how the model works it out.** A term such as `jobs_auPkRetail` is only a name, and its formula, under `attributes:` or `prepare:`, showed once the row was opened. In the browser app such a name now has
+  a dotted line under it, and its formula shows beside it when you point at it, or tap it on a phone. Where options have their own, it says which has what. **Find a term** looks in these formulas too ([Reading a model](docs/ui.md#reading-a-model)).
+- **The browser app tells the way there from the way back in an accessibility model.** `od.SOVTOLL_TIME + do.SOVTOLL_TIME` read "minutes by toll road + minutes by toll road". It now says "there" and "back", as in the other models, and
+  the box that a formula is written in offers the columns of the zones and the skims there.
 - **Getting a project's files in the browser app no longer warns of files that the project doesn't read.** After a good build of Brisbane's data, the app said that `tours`, `trips` and `joint_tour_participants` were still not there:
   `examples/brisbane/survey` reads them, and the project that was open does not. It now names only a file that the open project lacked before the command and still lacks.
 - **A map of the browser app that came up empty in Safari is drawn again.** Safari can end the process that holds what a map shows, above all on a phone while another page is open, and the map was empty until somebody moved it. It now
@@ -40,8 +53,9 @@ can change between releases, and no compatibility shims are kept.
   another time of day. It has the look of the browser app's own, and no numbers by zone or of fewer than 20 vehicles or riders ([Roads and lines on a map](docs/ai-chat.md#roads-and-lines-on-a-map)).
 - **An AI chat opens the browser app straight on a map.** Ask it for a road, a transit line or where people change, and the app opens on that map, close to the road or line, in the time of day that you named
   ([Straight to a map](docs/ai-chat.md#straight-to-a-map)).
-- **A quiet map under every map of the browser app.** **Base map** takes the place of **Streets** and offers five: none, a quiet map in light or dark, OpenStreetMap, or the address of a map
-  of your own. The quiet one is cut once from the open files of Overture Maps and kept in the project's folder (`.choicegraph/quiet_map.json.gz`), so it works without the internet after that.
+- **A quiet map under every map of the browser app.** It is there at first, where the zones say where on the earth they are, and asks openfreemap.org for the place in sight; pick **None** and nobody is asked. **Base map** takes the place of **Streets** and offers five: none, a quiet map in light or dark, OpenStreetMap, or the address of a map
+  of your own. The quiet one is painted from OpenFreeMap's open tiles for any place, with more streets and names as you zoom in. It works in a browser tab, on a phone and in the map of an AI chat too, and needs the internet
+  while you look.
   No result changes ([A map under the results](docs/ui-base-map.md)).
 - **The page that runs in your browser has five of ActivitySim's own examples.** The list **Example** on the black bar has San Francisco with vehicles, Atlanta, Washington, Seattle and Southeast Michigan, each with 2,000 or 5,000 homes and
   a policy to try. Each is a small part of its region and says nothing about the whole ([ActivitySim's examples](docs/in-your-browser.md#activitysims-examples)).
@@ -138,6 +152,9 @@ can change between releases, and no compatibility shims are kept.
 - **A calibration stopped with Ctrl-C at an unlucky moment can always be carried on.** Stopped in the instant that it wrote the scenario of a pass, it left an empty `scenarios/NAME.yaml`. Every later calibration of that name,
   and `--resume`, then said that the project has a scenario of its own there, until the file was deleted.
 - **`choicegraph list` shows the sample of the runs behind a question**, such as `choicegraph compare NAME --parts`. It said `all` also where they had 1,000 households.
+- **The browser app has a dark look.** It is light or dark as the computer is, and the half circle beside **? Help** picks one for good: **As this device**, **Light** or **Dark**. On a phone the choice is at the foot of the Help panel. Tables, charts, the graph
+  and the maps have colours of their own for it, in `choicegraph ui` and in a browser tab. **Quiet** under **Base map** is as the app is, and the other look of it is beside it ([Light or dark](docs/ui-look.md)).
+- **? Help is whole in a window about 1,150 pixels wide.** The header of the browser app was cut off at the right there.
 
 ## 0.5.0 (2026-12-29)
 

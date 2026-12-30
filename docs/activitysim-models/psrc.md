@@ -35,7 +35,7 @@ between small zones, so there is no large zone to draw first.
 
 ### Two zone levels
 
-People choose among 487 small zones. Most skims are between the 27 large zones that hold them.
+People choose among 487 small zones, which are blocks of the 2010 census. Most skims are between the 27 large zones that hold them.
 
 ![The sample's 27 large zones, each with a dot for each of its small zones](../_static/activitysim-models/psrc-zones.svg)
 
