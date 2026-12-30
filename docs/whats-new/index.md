@@ -11,7 +11,7 @@ from a policy, future years beside today, answers in an AI chat](../_static/what
 
 | Release | In one line |
 | --- | --- |
-| [**0.7**](0.7.md), not released yet | An example with traffic on its roads runs in a browser tab. |
+| [**0.7**](0.7.md), not released yet | An example with traffic on its roads runs in a browser tab. A project says where its data is, and one command brings it. |
 | [**0.6**](0.6.md), not released yet | A change can be for one group of people, one number of a coefficient or one model alone. Compare several ways to write a model, and calibrate to counted traffic. In the Brisbane example a parent really drives the child to school. Quiet maps in the app, and your roads and lines on a map in an AI chat. |
 | [**0.5**](0.5.md), 29 December 2026 | Change the whole model in the browser app, see who gains from a scenario, and get a range on every forecast. Ask it from an AI chat. |
 | [**0.4**](0.4.md), 28 December 2026 | A map from the zone file that you have, with the streets under it, a model that runs inside a browser tab, blocks for each step, and repairs. |

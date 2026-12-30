@@ -36,6 +36,7 @@ uv run choicegraph copy STEPS                                      # copy one st
 uv run choicegraph promote SCENARIO                                # make a scenario the project, and keep what the project is now as a scenario: every one keeps its numbers
 uv run choicegraph import TOOL                                     # turn another tool's configs into a project: import activitysim CONFIGS OUT
 uv run choicegraph trace COLUMN PROJECT                            # where a column comes from and which steps use it: trace tours.cars
+uv run choicegraph fetch PROJECT                                   # download the data files that the project lacks, from the addresses in its project.yaml
 uv run choicegraph status RUN PROJECT                              # which steps of a saved run an edit made stale; no data is loaded
 uv run choicegraph compile PROJECT                                 # build the kernels the project's models need, so that runs start warm; no data is loaded
 uv run choicegraph run PROJECT                                     # run the project in its run order

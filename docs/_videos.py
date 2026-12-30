@@ -994,6 +994,15 @@ VIDEOS = (
         commit="186486767146a70f26e743e83d78e32e43bccf33",
         group="videos-app",
     ),
+    Video(
+        "project-data",
+        "Get a project's data with one command",
+        "0:49",
+        "models/inputs",
+        "Name where a project's data files are, and bring them with choicegraph fetch: the download is checked, and another file is refused.",
+        section="#say-where-the-files-come-from",
+        commit="beb4da7a1d4ec629ed1e4f7b68185788fdb8b1b4",
+    ),
 )
 
 
