@@ -41,6 +41,7 @@ class ToGet:
     command: str = ""
     steps: tuple[tuple[str, int], ...] | None = None  # (package, index) of those that need it; None: the whole run
     fetch: Fetch | None = None  # the entry of fetch: that the command is of; None for that of a Python package
+    files: tuple[Path, ...] = ()  # where the files that are not there were looked for
 
     def __str__(self) -> str:
         return f"{self.text}. {self.how}:\n      {self.command}" if self.command else self.text
@@ -89,9 +90,8 @@ def files_to_get(
         either = "" if fetch else ".parquet or .csv"  # its command says which it brings
         tables = {p for p in paths if p in gone[:n_tables] and not p.suffix}
         text = f"missing: {and_([_shown(p, pdecl.root) + (either if p in tables else '') for p in paths])}"
-        out.append(
-            ToGet(text, f"To bring {fetch.name}, run", fetch.shown(inputs), fetch=fetch) if fetch else ToGet(text)
-        )
+        how, command = (f"To bring {fetch.name}, run", fetch.shown(inputs)) if fetch else ("", "")
+        out.append(ToGet(text, how, command, fetch=fetch, files=tuple(paths)))
     return out
 
 
@@ -146,7 +146,9 @@ def _nodes_notes(pdecl: ProjectDecl, given: zone_map.ZoneMap, options: dict) -> 
 def _with_command(pdecl: ProjectDecl, text: str, file: Path, inputs: Path) -> ToGet:
     """The text, with the command of fetch: that brings the file, where there is one."""
     fetch = bringing(pdecl.fetch, file, inputs)
-    return ToGet(text, f"To bring {fetch.name}, run", fetch.shown(inputs), fetch=fetch) if fetch else ToGet(text)
+    if fetch is None:
+        return ToGet(text, files=(file,))
+    return ToGet(text, f"To bring {fetch.name}, run", fetch.shown(inputs), fetch=fetch, files=(file,))
 
 
 def _zones_notes(pdecl: ProjectDecl, given: zone_map.ZoneMap, options: dict) -> list[ToGet]:
