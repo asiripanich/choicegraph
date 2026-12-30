@@ -19,7 +19,7 @@ from choicegraph.ui.model import ModelView, Row
 from choicegraph.ui.sheet import _Cells
 from choicegraph.ui.words import Words, plain_name, words_for
 from choicegraph.ui.workspace import Workspace
-from citydata import copy_city
+from citydata import add_step, copy_city
 
 STEP = "travel.tour_mode"
 
@@ -89,6 +89,21 @@ def test_the_tree_of_nests_has_a_scale_for_each_and_the_scales_are_not_called_un
     assert [c["code"] for c in tree["children"][1]["children"]] == ["train", "bus", "ferry"]
     assert all(value(model, c["cell"]) for c in tree["children"][:2]) and tree["cell"] is None
     assert model["sheet"]["unused"] == []
+
+
+def test_a_row_that_another_step_reads_from_the_same_csv_is_not_unused(tmp_path):
+    city = copy_city(tmp_path / "city")
+    models = city / "packages" / "travel" / "models"
+    spec = (models / "tour_mode.yaml").read_text(encoding="utf-8")
+    assert "\nutilities:\n" in spec
+    other = spec.replace("\nutilities:\n", "\nutilities:\n  - p.b_theirs\n", 1)
+    add_step(city, "  - model: models/other_mode.yaml\n", models={"other_mode.yaml": other})
+    with (models / "tour_mode.csv").open("a", encoding="utf-8") as csv_file:
+        csv_file.write("b_theirs,,1.0,\nb_nobody,,2.0,\n")
+    model = Workspace(city).step(STEP)["model"]
+    names = [row["name"] for row in model["rows"]]
+    assert [names[i] for i in model["sheet"]["unused"]] == ["b_nobody"]
+    assert [(names[x["row"]], x["steps"]) for x in model["sheet"]["elsewhere"]] == [("b_theirs", ["travel.other_mode"])]
 
 
 HOURS = hours_of([(a, b) for a in range(5, 9) for b in range(a, 9)])

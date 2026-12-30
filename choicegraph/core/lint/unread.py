@@ -156,18 +156,26 @@ def _reads(model, seen: set[int]) -> Iterator[tuple[Path, set[str]]]:
         yield from _reads(sub, seen)
 
 
+def row_readers(models: Iterable[tuple[str, Any]]) -> dict[Path, dict[str, list[str]]]:
+    """coefficients file -> name -> the steps that read it, from each step's id and model. Several steps can share one
+    CSV. A file is there also when none of its names is read."""
+    read: dict[Path, dict[str, list[str]]] = {}
+    for step, model in models:
+        for path, names in _reads(model, set()):
+            of_file = read.setdefault(path, {})
+            for name in names:
+                if step not in (steps := of_file.setdefault(name, [])):
+                    steps.append(step)
+    return read
+
+
 def unread_rows(models: Iterable, root: Path) -> list[str]:
     """A note for each coefficients CSV with rows that no term reads. Several models can share one CSV, so a row counts
     as read when any of them reads it."""
     from ...engine import load_coefficients
 
-    read: dict[Path, set[str]] = {}
-    seen: set[int] = set()
-    for model in models:
-        for path, names in _reads(model, seen):
-            read.setdefault(path, set()).update(names)
     out = []
-    for path, names in read.items():
+    for path, names in row_readers(("", model) for model in models).items():
         try:
             rows = load_coefficients(path)["name"].unique(maintain_order=True).to_list()
         except (*BAD_SPEC, pl.exceptions.PolarsError):

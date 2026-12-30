@@ -5,6 +5,9 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **The browser app says which step uses a number.** A model's page listed every row of its coefficients file that none of its terms names under *numbers no term uses*, also one that another step reads from the same file, such as the two walking
+  numbers that the peak accessibility step shares with the off-peak one. Such a number is now listed apart, with **Used by** and the step, and has no **Delete** button, which would have broken that step. *No term uses* is now only for numbers
+  that nothing in the project reads ([The browser app](docs/ui.md)).
 - **ActivitySim's Atlanta, Washington and Seattle examples have maps of their zones.** Their data give each zone a number and no place, so the browser app had no map for Atlanta and Seattle, and dots for Washington. `examples/activitysim/build.py` and the
   examples in the browser tab now get the shapes from the agencies that drew them, and check them against the sizes in the zones table ([Where the maps come from](docs/activitysim-models.md#where-the-maps-come-from)).
 - **The Estimate and Calibrate pages keep the reason why an edit was refused.** When the answer to the edit before it arrived later, the message went away, and the page took the edit back with nothing said.
