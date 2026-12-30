@@ -27,7 +27,7 @@ ActivitySim, change it in the browser app, or ask it questions from an AI chat.
   <a href="https://cg.amarin.dev/dev/videos.html">Videos</a>
 </p>
 
-**[Try it in your browser](https://cg.amarin.dev/dev/in-your-browser.html)**: change a number and run a real model, with nothing to install.
+**Try it in your browser at [cg.amarin.dev/app](https://cg.amarin.dev/app/)**: change a number and run a real model, with nothing to install.
 
 > **Early release.** Until 1.0, names and file formats may change between releases, with no upgrade steps. For a project that
 > must stay the same, pin the version you use: `choicegraph==X.Y.Z`. [What works today](https://cg.amarin.dev/dev/status.html).
