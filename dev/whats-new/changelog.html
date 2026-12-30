@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/438adb2a93e875d96ccd6e9c105ab456676a0f5e">438adb2</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/2700d4aaff3b7c3c010abd25516c7c5263469791">2700d4a</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -446,6 +446,8 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>A press on Replace the model is no longer lost.</strong> Within two seconds of a fit, the page asks again what the replacement would write, and the button was off for that moment, so that a press just then did nothing and said nothing. The press now waits
+for the answer. <strong>Make the scenario</strong> and <strong>Start the run</strong> of a specification do the same.</p></li>
 <li><p><strong>The accessibility model of the Brisbane example is one formula.</strong> Its three options, by car, by transit and on foot, share <code class="docutils literal notranslate"><span class="pre">places</span> <span class="pre">*</span> <span class="pre">exp(-travel</span> <span class="pre">/</span> <span class="pre">p.reach[alt])</span></code>, and each says how far a place is for it, where each had a formula of its own
 and an attribute that switched it on. The coefficients <code class="docutils literal notranslate"><span class="pre">car_minutes</span></code>, <code class="docutils literal notranslate"><span class="pre">transit_minutes</span></code> and <code class="docutils literal notranslate"><span class="pre">walk_km</span></code> are now the columns of <code class="docutils literal notranslate"><span class="pre">reach</span></code>. The choices are the same.</p></li>
 <li><p><strong>The browser app writes the whole utility of each option in one line.</strong> On the <strong>Attributes</strong> tab, Brisbane's <em>Reach by car</em> read <code class="docutils literal notranslate"><span class="pre">by_car</span> <span class="pre">=</span> <span class="pre">places</span></code>, and the car minutes that count against those places were in the term, on the <strong>Utility</strong> tab.

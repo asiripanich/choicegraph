@@ -1,6 +1,6 @@
 // The numbers of an estimation's models as tables: a row for each in words, a column for each segment or option, and a tick
 // for what is fitted. No tick: it keeps the value it has. What they hold comes from ui/number_table.py, which writes a tick too.
-import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
+import { html, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { first, plural, useKept, useSent } from "./common.js";
 import { MINUS } from "./estimate-report.js";
 
@@ -64,6 +64,6 @@ function Row({ r, t, fit, send }) {
 // a box to tick for several numbers: some of them make it neither on nor off, and a click then fits them all
 function Mixed({ label, on, of, set }) {
   const box = useRef(null);
-  useEffect(() => { box.current.indeterminate = on > 0 && on < of; });
+  useLayoutEffect(() => { box.current.indeterminate = on > 0 && on < of; });
   return html`<label><input ref=${box} type="checkbox" aria-label=${label} checked=${on === of} onChange=${() => set(on < of)} /></label>`;
 }
