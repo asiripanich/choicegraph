@@ -4869,6 +4869,14 @@ def test_a_household_leads_to_a_person_and_a_choice_and_back(days, page):
     house, one, why = (panel(page, name) for name in ("The household", "The person", "The choice"))
     house.get_by_role("button", name=re.compile(f"^1 {person['name']}")).click()
     one.get_by_role("heading", name=person["name"]).wait_for()
+    mine = [c for c in its["choices"] if person["n"] in c["who"]]
+    rows = one.locator(".hh-ch")  # every choice where it was made, none of them folded away
+    assert [label.split(":")[0] for label in rows.evaluate_all("all => all.map((e) => e.title)")] == [
+        c["title"] for c in mine
+    ]
+    sure = [c["chance"] > 0.9995 for c in mine]  # no real alternative: grey, in its place
+    assert rows.evaluate_all("all => all.map((e) => e.classList.contains('hh-sure') && e.checkVisibility())") == sure
+    assert one.get_by_text("no real alternative").count() == any(sure)
     one.get_by_role("button", name=re.compile(f"^{choice['title']}: {choice['took']}")).first.click()
 
     def on_the_choice() -> None:
