@@ -51,6 +51,7 @@ Skims are not inputs here: `skims:` in `project.yaml` names the run's store
 
 ### Say where the files come from
 
+
 Data files are not kept with a project. `fetch:` in `project.yaml` says where they come from, so that whoever opens the project next
 gets the same ones. Put them in one `.tar.gz` or `.zip`, and give its address and its checksum:
 
