@@ -1,4 +1,2 @@
-name,index,value
-car_minutes,,10
-transit_minutes,,30
-walk_km,,0.7
+name,index,value,reach_by_car,reach_by_transit,reach_on_foot,note
+reach,,,10,30,0.7,"minutes, minutes, km"

@@ -102,6 +102,8 @@ utilities:
   `lint` notes an attribute that only one alternative has, as that is often a
   misspelt name, and `choicegraph spec show SPEC` prints the grid of alternatives by
   attributes, where a blank is such a gap.
+- **Give an attribute the data that differs, not a switch.** Where the formulas of several alternatives have one shape, give each its
+  own `travel: od.CAR_TIME` or `travel: od.WALK_DIST`, and write the formula once: `places * exp(-travel / p.reach[alt])`.
 - An attribute may read skims, chooser and zone columns, numbers and other
   attributes, in any order; not parameters.
 - `utilities:` and `availability:` read any attribute. `filter:` and `shadow_pricing:`
