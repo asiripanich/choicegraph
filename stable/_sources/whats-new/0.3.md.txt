@@ -46,7 +46,7 @@ and choose the tab **Explain** ([how to read it](../ui-results.md#explain)).
 Few people take the bus. Is there none for them, or do they prefer something else? The Results tab shows, for each option and each group of
 people, how many it was available to beside how many chose it.
 
-```{clips} app-could
+```{clips} app-results
 ```
 
 **Try it:** open a run on the Results tab and press **What they could choose** ([how to read it](../ui-results.md#what-people-could-choose)). The
@@ -120,7 +120,7 @@ With `--passes` it also gives more passes to a calibration that used them up
 See what a calibration will move before it starts, follow each pass, stop it and carry it on. Its report draws every target before
 and after. Click a target to see which changes moved it.
 
-```{clips} app-calibrate app-calibration
+```{clips} app-calibrate
 ```
 
 **Try it:** open the project with `choicegraph ui`, and choose **Calibrate it** on the Run tab ([how](../ui-run.md#a-calibration)).

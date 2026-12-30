@@ -27,7 +27,7 @@ steps:
   my_tour_purpose: {after: mandatory_tour_frequency}   # not in package.yaml: this adds it
 ```
 
-`examples/mtc_small` takes shadow pricing out of the starter's two location models this way.
+`examples/mtc/loop` takes shadow pricing out of the starter's two location models this way.
 
 - **Change a setting:** write only that setting. The step's other settings, which are in [its file](packages.md#packages), stay. A mapping
   merges key by key, a list or a value replaces, and `null` takes the key out. A `null` for a setting that the step does not have is an
@@ -72,6 +72,7 @@ project.yaml:33: coefficients: changed rows go over the CSV beside the model: wo
 **A value** is for a number that the model's CSV has, named as in a [study](../studies.md#what-can-vary):
 
 - A name alone is its one number. When it has several, name one, or write `coef_ivt[*]` for all of them.
+- **The more exact name counts**, whatever the order: `coef_ivt[*]: -0.02` with `coef_ivt[work]: -0.03` is -0.03 for work and -0.02 for the rest.
 - `*` leaves a -999 as it is, since that switches an alternative off.
 - Between `{` and `}`, a name with brackets needs quotes: `{"coef_ivt[work]": -0.02}`.
 

@@ -1,0 +1,1303 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="What&#39;s new in 0.4" href="0.4.html"><link rel="prev" title="What&#39;s new in 0.6" href="0.6.html">
+        <link rel="canonical" href="https://cg.amarin.dev/stable/whats-new/0.5.html">
+        <link rel="prefetch" href="../_static/logo/choicegraph-light.svg" as="image">
+        <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
+
+    <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
+        <title>What&#39;s new in 0.5 - choicegraph 0.6.0</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=a5c12d78" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../index.html"><div class="brand">choicegraph 0.6.0</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><div class="sidebar-scroll"><a class="sidebar-brand" href="../index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo only-light" src="../_static/logo/choicegraph-light.svg" alt="Light Logo"/>
+    <img class="sidebar-logo only-dark" src="../_static/logo/choicegraph-dark.svg" alt="Dark Logo"/>
+  </div>
+  
+  
+</a><p class="cg-version">Version 0.6.0</p>
+<div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../quickstart.html">Quickstart</a><input aria-label="Toggle navigation of Quickstart" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../install.html">Install</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../in-your-browser.html">Run a model in your browser</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../activitysim-users.html">Coming from ActivitySim</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../videos.html">Videos</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../agent-skills.html">Agent skills</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-chat.html">Ask from an AI chat</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Examples</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../examples.html">All examples</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../bay-area.html">The Bay Area</a><input aria-label="Toggle navigation of The Bay Area" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../mtc-loop.html">Run it with the roads</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../bay-area-counts.html">Traffic counts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../bay-area-targets.html">Targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../bay-area-calibration.html">Calibration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../bay-area-policies.html">Policies</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../brisbane.html">Brisbane, from open data</a><input aria-label="Toggle navigation of Brisbane, from open data" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-survey.html">Survey</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-network.html">Network</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-estimates.html">Estimates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-run.html">Run</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-cars.html">Cars</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-lifts.html">School</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-calibration.html">Calibration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-roads.html">Traffic</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-reproduce.html">Reproduce</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-tasha.html">The TASHA way</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../activitysim-models.html">ActivitySim's models</a><input aria-label="Toggle navigation of ActivitySim's models" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../activitysim-models/mtc.html">MTC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../activitysim-models/mtc-extended.html">MTC extended</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../activitysim-models/arc.html">ARC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../activitysim-models/mwcog.html">MWCOG</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../activitysim-models/psrc.html">PSRC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../activitysim-models/semcog.html">SEMCOG</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../activitysim-models/sandag.html">SANDAG</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../import-activitysim.html">Import your ActivitySim configs</a><input aria-label="Toggle navigation of Import your ActivitySim configs" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../import-check.html">Check that it chooses the same</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../concepts/packages.html">Projects and packages</a><input aria-label="Toggle navigation of Projects and packages" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/changing-a-project.html">Change a project without editing its models</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../models/spec.html">Choice model specs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/coefficients.html">Coefficients</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/prepare.html">Preparing data for a model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/group-and-scheduling.html">Group choices and scheduling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/shadow-pricing.html">Shadow pricing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/summaries.html">Summaries and targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/write-your-own-step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/steps.html">Python steps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/call.html">Calling one model</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Estimation</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../estimation.html">Fit a model to a survey</a><input aria-label="Toggle navigation of Fit a model to a survey" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../estimation-models.html">Fit destinations, schedules and vehicles</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../compare-specifications.html">Compare specifications</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Run it</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../ui.html">The browser app</a><input aria-label="Toggle navigation of The browser app" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../ui-help.html">Help inside the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-look.html">Light or dark</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-start.html">Open or make a project in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-project.html">Project settings in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-model.html">Build a model in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-scenarios.html">Scenarios side by side</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-studies.html">Studies in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-run.html">Run and calibrate in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-estimate.html">Estimate in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-results.html">Results and Explain</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-whole-model.html">Explain a whole model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-summaries.html">Your own summaries and groups</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-map.html">Where it changes, on a map</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-roads.html">The roads and the transit lines, on a map</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-base-map.html">A map under the results</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../run-output.html">What a run writes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../models/loops.html">Demand and supply loops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../workers-memory-chunks.html">Workers, memory and chunks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../explain.html">Explain a choice</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Calibration</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../calibration.html">Match observed targets</a><input aria-label="Toggle navigation of Match observed targets" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../calibration-targets.html">Targets, and how far to trust them</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../calibration-counts.html">Calibrate to traffic counts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../calibration-file.html">The calibration file</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../scenarios.html">Set up and run a scenario</a><input aria-label="Toggle navigation of Set up and run a scenario" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../future-years.html">A future year</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../one-group.html">One group of people</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../other-terms.html">Other model terms</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../find-a-value.html">A value that meets a goal</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../new-base.html">Make it the project</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../segments.html">Who is affected, and why?</a><input aria-label="Toggle navigation of Who is affected, and why?" class="toctree-checkbox" id="toctree-checkbox-12" name="toctree-checkbox-12" role="switch" type="checkbox"/><label for="toctree-checkbox-12"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../who-gains.html">Who gains</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../what-did-what.html">What did what</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../how-sure.html">How sure is it?</a><input aria-label="Toggle navigation of How sure is it?" class="toctree-checkbox" id="toctree-checkbox-13" name="toctree-checkbox-13" role="switch" type="checkbox"/><label for="toctree-checkbox-13"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../studies.html">Studies</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../cli.html">Command line</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-14" name="toctree-checkbox-14" role="switch" type="checkbox"/><label for="toctree-checkbox-14"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/location-models.html">Location models and accessibility</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/household-cars.html">Cars of a household</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/telework.html">Telework</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/park-and-ride.html">Park and ride</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/school-escorting.html">School escorting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/final-tables.html">Final tables</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/kinds.html">Kinds</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/model.html">Compute one model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/extend.html">Write an extension</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/skims.html">Skim store</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/engine.html">Engine</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-16" name="toctree-checkbox-16" role="switch" type="checkbox"/><label for="toctree-checkbox-16"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/entities.html">Entities and links</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/choice-log.html">The choice log</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/micro-fractional.html">Micro and fractional runs</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../skims.html">The skim store</a><input aria-label="Toggle navigation of The skim store" class="toctree-checkbox" id="toctree-checkbox-17" name="toctree-checkbox-17" role="switch" type="checkbox"/><label for="toctree-checkbox-17"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../two-zone.html">Two zone levels</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../performance.html">Speed and memory</a><input aria-label="Toggle navigation of Speed and memory" class="toctree-checkbox" id="toctree-checkbox-18" name="toctree-checkbox-18" role="switch" type="checkbox"/><label for="toctree-checkbox-18"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../why-faster.html">Why choicegraph is faster</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../parity.html">Match with ActivitySim</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Developer guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../develop/index.html">Developer guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../develop/kernels.html">Kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../develop/skims.html">How skims are stored and read</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../develop/workflow.html">Making a change</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../develop/extensions.html">Writing an extension</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../status.html">Status</a></li>
+<li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">What's new</a><input aria-label="Toggle navigation of What's new" checked="" class="toctree-checkbox" id="toctree-checkbox-19" name="toctree-checkbox-19" role="switch" type="checkbox"/><label for="toctree-checkbox-19"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="0.6.html">0.6</a></li>
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">0.5</a></li>
+<li class="toctree-l2"><a class="reference internal" href="0.4.html">0.4</a></li>
+<li class="toctree-l2"><a class="reference internal" href="0.3.html">0.3</a></li>
+<li class="toctree-l2"><a class="reference internal" href="0.2.html">0.2</a></li>
+<li class="toctree-l2"><a class="reference internal" href="0.1.html">0.1</a></li>
+<li class="toctree-l2"><a class="reference internal" href="changelog.html">Every change</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../roadmap.html">Roadmap</a></li>
+</ul>
+
+</div>
+</div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/blob/main/docs/whats-new/0.5.md?plain=true" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="edit-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/edit/main/docs/whats-new/0.5.md" rel="edit" title="Edit this page">
+    <svg><use href="#svg-pencil"></use></svg>
+    <span class="visually-hidden">Edit this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section class="tex2jax_ignore mathjax_ignore" id="what-s-new-in-0-5">
+<span id="whats-new-in-05"></span><h1>What's new in 0.5<a class="headerlink" href="#what-s-new-in-0-5" title="Link to this heading">¶</a></h1>
+<p><strong>A forecast says how sure it is, and the browser app does the whole job: set a project up, change a model, compare scenarios, calibrate, estimate, run it all in one go and
+read the results on charts and maps, for any ActivitySim region. And Brisbane makes its own traffic.</strong> Version 0.5 came out on
+29 December 2026. <a class="reference internal" href="changelog.html"><span class="std std-doc">Every change</span></a> says which results can differ.</p>
+<section id="a-range-on-every-forecast">
+<h2>A range on every forecast<a class="headerlink" href="#a-range-on-every-forecast" title="Link to this heading">¶</a></h2>
+<p>Compare a scenario with its base, and every change shows how far chance could move it: in the terminal, in the files and in the browser app. One run of each
+side is enough, so it costs no time. Only traffic, the riders of a transit line and the trips in the matrices need several seeds.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../how-sure.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/range-on-forecasts.mp4" aria-label="Play the video: A range on every forecast, 1:37">
+<img src="../_static/video/range-on-forecasts.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>A range on every forecast</strong> <span>1:37</span></figcaption></figure>
+</div>
+<div class="cg-figure">
+<svg role="img" aria-label="Three doubts of a forecast. Chance is shown by itself, by choicegraph compare. The errors of the coefficients and the inputs take a study, made when you ask. The model itself is in no range: test it on what it has not seen" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 232" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
+  <rect width="720" height="232" rx="6" fill="var(--cg-paper, #ffffff)"/>
+  <text class="cg-title" x="14" y="26" font-weight="600" font-size="15" fill="var(--cg-ink, #17141f)">Three doubts, and where you see them</text>
+  <rect x="14" y="44" width="220" height="98" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="124.0" y="68" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Chance</text>
+  <text x="124.0" y="90" text-anchor="middle">Other random numbers, or other</text>
+  <text x="124.0" y="107" text-anchor="middle">households like these, would</text>
+  <text x="124.0" y="124" text-anchor="middle">give another answer.</text>
+  <path d="M124.0 142V160" stroke="var(--cg-mid, #5e596b)"/>
+  <rect x="14" y="160" width="220" height="58" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="124.0" y="184" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Shown by itself</text>
+  <text x="124.0" y="204" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12">choicegraph compare</text>
+  <rect x="250" y="44" width="220" height="98" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="360.0" y="68" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Coefficients and inputs</text>
+  <text x="360.0" y="90" text-anchor="middle">The survey asked some people and</text>
+  <text x="360.0" y="107" text-anchor="middle">not all. Travel times and prices</text>
+  <text x="360.0" y="124" text-anchor="middle">are not known exactly.</text>
+  <path d="M360.0 142V160" stroke="var(--cg-mid, #5e596b)"/>
+  <rect x="250" y="160" width="220" height="58" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="360.0" y="184" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Made when you ask</text>
+  <text x="360.0" y="204" text-anchor="middle" font-family="JetBrains Mono, ui-monospace, monospace" font-size="12">choicegraph study</text>
+  <rect x="486" y="44" width="220" height="98" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="596.0" y="68" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">The model itself</text>
+  <text x="596.0" y="90" text-anchor="middle">What it leaves out, and how it</text>
+  <text x="596.0" y="107" text-anchor="middle">puts together what it has.</text>
+  <path d="M596.0 142V160" stroke="var(--cg-mid, #5e596b)"/>
+  <rect x="486" y="160" width="220" height="58" rx="6" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-rest, #9a96a6)" stroke-dasharray="4 4"/>
+  <text x="596.0" y="184" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">In no range</text>
+  <text x="596.0" y="204" text-anchor="middle">test it on what it has not seen</text>
+</svg>
+</div>
+<p>For the other doubts, a study draws the coefficients that you estimated, all together, as far from their estimates as the survey allows.</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">vary</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">estimations</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">modes</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">destinations</span><span class="p p-Indicator">]</span>
+</pre></div>
+</div>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">NAME</span></code> on any scenario that you have run. <a class="reference internal" href="../how-sure.html"><span class="std std-doc">How sure is a forecast?</span></a> says what each range holds.</p>
+</section>
+<section id="one-place-for-your-results">
+<h2>One place for your results<a class="headerlink" href="#one-place-for-your-results" title="Link to this heading">¶</a></h2>
+<p>Tick a saved run on the Results tab to see what it gave, or several to see them side by side: the headline
+figures, every decision and the time of each step.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-results.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/app-results.mp4" aria-label="Play the video: Read your results in the browser, 1:38">
+<img src="../_static/video/app-results.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Read your results in the browser</strong> <span>1:38</span></figcaption></figure>
+</div>
+<p><img alt="Three runs side by side: time, memory, disk and the seconds of every step" src="../_images/ui-results-how.png" /></p>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Results</strong>, or <a class="reference internal" href="../in-your-browser.html"><span class="std std-doc">run a model in your browser</span></a> first (<a class="reference internal" href="../ui-results.html"><span class="std std-doc">more</span></a>).</p>
+</section>
+<section id="a-change-on-a-map">
+<h2>A change on a map<a class="headerlink" href="#a-change-on-a-map" title="Link to this heading">¶</a></h2>
+<p>A scenario adds 2,867 tours by bike. Where do these people live, and where do they go? The Results tab draws the change on your zones, or on suburbs,
+counties or any areas in a column of the zones: blue for more, orange for less, pale where it could be chance.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-map.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/app-map.mp4" aria-label="Play the video: See where a scenario changes something, 1:09">
+<img src="../_static/video/app-map.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>See where a scenario changes something</strong> <span>1:09</span></figcaption></figure>
+</div>
+<p><img alt="The map of the Results tab: tours by bike when bikes are faster, by the suburb of the home" src="../_images/ui-map.png" /></p>
+<p><strong>Try it:</strong> press <strong>On a map</strong> at the top of the Results tab (<a class="reference internal" href="../ui-map.html"><span class="std std-doc">more</span></a>).</p>
+</section>
+<section id="what-each-change-of-a-scenario-did">
+<h2>What each change of a scenario did<a class="headerlink" href="#what-each-change-of-a-scenario-did" title="Link to this heading">¶</a></h2>
+<p>Driving costs more, transit is free, and it is faster too: 32,417 car trips go. Which of the three did it? Each change gets its share, with the range that chance leaves it. The page
+says how many more runs it takes.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../what-did-what.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/27ea6318b01e6489010b7b77890427b111495df6/videos/what-did-what.mp4" aria-label="Play the video: What did what?, 1:17">
+<img src="../_static/video/what-did-what.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>What did what?</strong> <span>1:17</span></figcaption></figure>
+</div>
+<p><img alt="Car trips as steps from the base to the scenario: dearer driving takes 11,378 of them away, free transit 18,101 and faster transit 2,938" src="../_images/ui-parts.png" /></p>
+<p><strong>Try it:</strong> press <strong>What did what</strong> at the top of the Results tab, or type <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">NAME</span> <span class="pre">--parts</span></code> (<a class="reference internal" href="../what-did-what.html"><span class="std std-doc">more</span></a>).</p>
+</section>
+<section id="who-gains-and-how-much">
+<h2>Who gains, and how much<a class="headerlink" href="#who-gains-and-how-much" title="Link to this heading">¶</a></h2>
+<p>Driving costs half as much again: a household loses $4.08 a day, or 46 minutes. The rich lose most in dollars, the poorest as a share of income.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../who-gains.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/f304a1d5a956be46d071b0a48106f3ecb86fe113/videos/app-gains.mp4" aria-label="Play the video: Who gains, and how much, 1:17">
+<img src="../_static/video/app-gains.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Who gains, and how much</strong> <span>1:17</span></figcaption></figure>
+</div>
+<p><img alt="Who gains, by income" src="../_images/ui-gains.png" /></p>
+<p><strong>Try it:</strong> with <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code>, press <strong>Who gains</strong> on the Results tab (<a class="reference internal" href="../who-gains.html"><span class="std std-doc">more</span></a>).</p>
+</section>
+<section id="the-roads-and-the-transit-lines-on-a-map">
+<h2>The roads and the transit lines on a map<a class="headerlink" href="#the-roads-and-the-transit-lines-on-a-map" title="Link to this heading">¶</a></h2>
+<p>Which roads are full in the evening, and which does a scenario empty? The Results tab draws every road as wide as its traffic and as dark as it is full, and every
+transit line as wide as its riders, at any time of day. Click one for its numbers in both runs.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-roads.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/app-roads.mp4" aria-label="Play the video: See what the roads and transit lines carry, 1:13">
+<img src="../_static/video/app-roads.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>See what the roads and transit lines carry</strong> <span>1:13</span></figcaption></figure>
+</div>
+<p><img alt="The roads of the Bay Area in the evening peak, with the longest full stretches beside the map" src="../_images/ui-roads.png" /></p>
+<p><strong>Try it:</strong> open a run that assigns its trips, and press <strong>Roads and transit</strong> at the top of the Results tab. It needs a file with the places of your
+network's nodes (<a class="reference internal" href="../ui-roads.html"><span class="std std-doc">more</span></a>).</p>
+<section id="who-uses-each-road">
+<h3>Who uses each road<a class="headerlink" href="#who-uses-each-road" title="Link to this heading">¶</a></h3>
+<p>Which roads do people with a low income drive on? Press <strong>Who uses it</strong> and pick a group: the map draws where they are more, or less, than their usual share, on every road and
+transit line. A road's card has a bar for each income group and purpose.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-roads.html#who-uses-it" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/app-who.mp4" aria-label="Play the video: See who uses each road and transit line, 1:09">
+<img src="../_static/video/app-who.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>See who uses each road and transit line</strong> <span>1:09</span></figcaption></figure>
+</div>
+<p><img alt="The roads of the Bay Area by the share of low income people on them in the morning peak" src="../_images/ui-roads-who.png" /></p>
+<p><strong>Try it:</strong> <a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/v0.5.0/examples/mtc/loop"><code class="docutils literal notranslate"><span class="pre">examples/mtc/loop</span></code></a> splits its trips by income and purpose (<a class="reference internal" href="../extensions/aequilibrae.html#who-uses-each-road-and-line"><span class="std std-ref">more</span></a>).</p>
+</section>
+<section id="where-they-live">
+<h3>Where they live<a class="headerlink" href="#where-they-live" title="Link to this heading">¶</a></h3>
+<p>Whose road is it? Click any road or transit line, then <strong>Show where they live</strong>: the map shades the homes of all who use it, or of one group.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-roads.html#where-they-live" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/app-homes.mp4" aria-label="Play the video: See where the people on a road live, 1:05">
+<img src="../_static/video/app-homes.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>See where the people on a road live</strong> <span>1:05</span></figcaption></figure>
+</div>
+<p><img alt="Where the people live who drive over the Bay Bridge in the morning" src="../_images/ui-roads-homes.png" /></p>
+<p><strong>Try it:</strong> click a road (<a class="reference internal" href="../ui-roads.html#where-they-live"><span class="std std-ref">more</span></a>).</p>
+</section>
+</section>
+<section id="the-model-and-its-times-on-one-page">
+<h2>The model and its times on one page<a class="headerlink" href="#the-model-and-its-times-on-one-page" title="Link to this heading">¶</a></h2>
+<p>The Run tab shows every step of your model with its time as the run goes. The step that runs is yellow, and a longer bar is more
+time. A run in blocks counts them (<code class="docutils literal notranslate"><span class="pre">2/4</span></code>), a loop has a button for each pass, and a step that failed is red, with the
+reason beside it.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-run.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/run-tab.mp4" aria-label="Play the video: Run your model and see where the time goes, 1:08">
+<img src="../_static/video/run-tab.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Run your model and see where the time goes</strong> <span>1:08</span></figcaption></figure>
+</div>
+<p><img alt="A finished run: every step has its time" src="../_images/ui-run-done.png" /></p>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Run</strong>, and press <strong>Start the run</strong> (<a class="reference internal" href="../ui-run.html"><span class="std std-doc">more</span></a>).</p>
+</section>
+<section id="run-the-project-and-its-scenarios-in-one-go">
+<h2>Run the project and its scenarios in one go<a class="headerlink" href="#run-the-project-and-its-scenarios-in-one-go" title="Link to this heading">¶</a></h2>
+<p>Tick the project as it is, your scenarios and a study, and press Start. They go one after the other, each with its time and a Stop. Then
+<strong>Compare them</strong> puts them side by side. After an edit, <strong>Only what changed</strong> takes the steps before it from a saved run, and runs the rest.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-run.html#start-a-run" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/0e693c02af3e911a481c8a0ae1c09f1da7fa02af/videos/run-in-one-go.mp4" aria-label="Play the video: Run the project and its scenarios in one go, 1:05">
+<img src="../_static/video/run-in-one-go.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Run the project and its scenarios in one go</strong> <span>1:05</span></figcaption></figure>
+<figure class="cg-clip">
+<a href="../ui-run.html#run-only-what-changed" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/053178c08274b9cd5facdbc06d3af1f5f909337a/videos/run-only-what-changed.mp4" aria-label="Play the video: Run only what changed, 0:50">
+<img src="../_static/video/run-only-what-changed.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Run only what changed</strong> <span>0:50</span></figcaption></figure>
+<figure class="cg-clip">
+<a href="../ui-run.html#rarely-needed" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/027663bf68cd671c91ac3a7f06e7aaaca2215f29/videos/rarely-needed.mp4" aria-label="Play the video: What few runs need, 0:42">
+<img src="../_static/video/rarely-needed.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>What few runs need</strong> <span>0:42</span></figcaption></figure>
+</div>
+<p><img alt="Two runs: base is done, and dearer_driving goes" src="../_images/ui-run-asked.png" /></p>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Run</strong>, tick a scenario too, and press <strong>Start 2 runs</strong> (<a class="reference internal" href="../ui-run.html#start-a-run"><span class="std std-ref">more</span></a>).</p>
+</section>
+<section id="change-every-number-of-a-model">
+<h2>Change every number of a model<a class="headerlink" href="#change-every-number-of-a-model" title="Link to this heading">¶</a></h2>
+<p>Click a number and type a new one, in every model. Drag over many to multiply, fill or paste them, as in a spreadsheet. A starter's files stay as they are:
+your project keeps only your changes, so later improvements still reach you.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui.html#editing-a-model" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/app-edit.mp4" aria-label="Play the video: Change a model, and take it back, 0:53">
+<img src="../_static/video/app-edit.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Change a model, and take it back</strong> <span>0:53</span></figcaption></figure>
+<figure class="cg-clip">
+<a href="../ui-model.html#change-many-numbers-at-once" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/many-numbers.mp4" aria-label="Play the video: Change many numbers at once, 1:05">
+<img src="../_static/video/many-numbers.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Change many numbers at once</strong> <span>1:05</span></figcaption></figure>
+</div>
+<p><img alt="The table of the car ownership model, and under it each change, with Undo" src="../_images/ui-edit.png" /></p>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then open a model (<a class="reference internal" href="../ui.html#which-file-an-edit-goes-to"><span class="std std-ref">more</span></a>).</p>
+</section>
+<section id="formulas-in-plain-words">
+<h2>Formulas in plain words<a class="headerlink" href="#formulas-in-plain-words" title="Link to this heading">¶</a></h2>
+<p>Click a formula and type <code class="docutils literal notranslate"><span class="pre">p.</span></code>: the model's numbers show, fewer as you type. Every name is a pill in plain words, coloured by whose data
+it is. Drag, copy or switch off a term.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-model.html#write-a-formula" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/write-a-formula.mp4" aria-label="Play the video: Write a formula in the app, 1:12">
+<img src="../_static/video/write-a-formula.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Write a formula in the app</strong> <span>1:12</span></figcaption></figure>
+<figure class="cg-clip">
+<a href="../ui-model.html#move-copy-and-switch-off-terms" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/term-lines.mp4" aria-label="Play the video: Move, copy and switch off terms, 1:02">
+<img src="../_static/video/term-lines.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Move, copy and switch off terms</strong> <span>1:02</span></figcaption></figure>
+</div>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Models</strong>, and click a formula (<a class="reference internal" href="../ui-model.html#write-a-formula"><span class="std std-ref">more</span></a>).</p>
+</section>
+<section id="the-settings-of-your-project-in-the-app">
+<h2>The settings of your project in the app<a class="headerlink" href="#the-settings-of-your-project-in-the-app" title="Link to this heading">¶</a></h2>
+<p>The cost of a mile, the random seed, how many households run: the Project tab has a row for each. Type your own value, and the row says what it was, with Undo beside it. Each constant names the models that read it.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-project.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/project-settings.mp4" aria-label="Play the video: Change the settings of your project, 0:58">
+<img src="../_static/video/project-settings.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Change the settings of your project</strong> <span>0:58</span></figcaption></figure>
+</div>
+<p><img alt="The Constants page: costPerMile is 21, it was 18.29, and the models that read it are beside it" src="../_images/ui-project.png" /></p>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Project</strong> (<a class="reference internal" href="../ui-project.html"><span class="std std-doc">more</span></a>).</p>
+<p><strong>Files</strong>, the last page, shows every file of the project with your lines marked. <strong>Edit as text</strong> changes a whole file, and refuses what would not load, naming the
+line.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-project.html#files" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/7af846b11c3f6865d354822ad5ced7e0cbafcb94/videos/project-files.mp4" aria-label="Play the video: See and edit the files of your project, 0:43">
+<img src="../_static/video/project-files.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>See and edit the files of your project</strong> <span>0:43</span></figcaption></figure>
+</div>
+<p><img alt="The Files page: project.yaml with its new lines marked" src="../_images/ui-project-files.png" /></p>
+</section>
+<section id="your-own-data-whatever-its-columns-are-called">
+<h2>Your own data, whatever its columns are called<a class="headerlink" href="#your-own-data-whatever-its-columns-are-called" title="Link to this heading">¶</a></h2>
+<p>Your survey calls it <code class="docutils literal notranslate"><span class="pre">hh_id</span></code>, and the models read <code class="docutils literal notranslate"><span class="pre">household_id</span></code>. Pick your file on the <strong>Data</strong> page of the Project tab, and the app puts the two side by side.
+One button takes all that look right, and the run reads your file as it is.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-project.html#data" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/bdcdc2aad5e85f3ea2fc5043889d98353e8a91f6/videos/your-own-data.mp4" aria-label="Play the video: Bring your own data, 0:44">
+<img src="../_static/video/your-own-data.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Bring your own data</strong> <span>0:44</span></figcaption></figure>
+</div>
+<p><img alt="The Data page: each column that the models need, beside yours" src="../_images/ui-project-data.png" /></p>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Project</strong> and <strong>Data</strong> (<a class="reference internal" href="../ui-project.html#data"><span class="std std-ref">more</span></a>).</p>
+</section>
+<section id="scenarios-side-by-side">
+<h2>Scenarios side by side<a class="headerlink" href="#scenarios-side-by-side" title="Link to this heading">¶</a></h2>
+<p>The Scenarios tab is one sheet: a row for each change, and a column for each scenario. Type in a cell and it is saved, or empty it to go back.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-scenarios.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/8487e6ecf8230e834f2b278822d6c8c7047fb873/videos/scenarios-side-by-side.mp4" aria-label="Play the video: Scenarios side by side, 0:51">
+<img src="../_static/video/scenarios-side-by-side.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Scenarios side by side</strong> <span>0:51</span></figcaption></figure>
+</div>
+<p><img alt="Four scenarios side by side, a column each" src="../_images/ui-scenarios.png" /></p>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Scenarios</strong> (<a class="reference internal" href="../ui-scenarios.html"><span class="std std-doc">more</span></a>).</p>
+</section>
+<section id="a-future-year-and-what-you-try-in-it">
+<h2>A future year, and what you try in it<a class="headerlink" href="#a-future-year-and-what-you-try-in-it" title="Link to this heading">¶</a></h2>
+<p>2050 is one scenario, with its own people, land use and roads. Each policy of that year starts from it with one line, <code class="docutils literal notranslate"><span class="pre">extends:</span> <span class="pre">2050</span></code>, and is compared with it, not
+with today. The Scenarios tab draws the tree, and each value as a band over all that take it. When 2050 is what you work from, <a class="reference internal" href="../new-base.html"><span class="std std-doc">make it the project</span></a>:
+every scenario and saved run keeps its numbers.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../future-years.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/e5c7568ba68fda6e239dc8b9cc843cdcde3ee684/videos/future-years.mp4" aria-label="Play the video: Future years, 1:08">
+<img src="../_static/video/future-years.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Future years</strong> <span>1:08</span></figcaption></figure>
+<figure class="cg-clip">
+<a href="../ui-scenarios.html#read-it" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/8487e6ecf8230e834f2b278822d6c8c7047fb873/videos/a-tree-of-scenarios.mp4" aria-label="Play the video: A tree of scenarios, 1:01">
+<img src="../_static/video/a-tree-of-scenarios.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>A tree of scenarios</strong> <span>1:01</span></figcaption></figure>
+<figure class="cg-clip">
+<a href="../future-years.html#in-the-browser-app" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/b5a6b5356f1545ed7be93a44e8421ff39f7d672f/videos/policy-beside-its-year.mp4" aria-label="Play the video: Compare a policy with its own year, 1:23">
+<img src="../_static/video/policy-beside-its-year.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Compare a policy with its own year</strong> <span>1:23</span></figcaption></figure>
+<figure class="cg-clip">
+<a href="../new-base.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/37345c138980b7a841c381df3404ffd0237fa8d5/videos/new-base.mp4" aria-label="Play the video: Make a scenario the project, 1:10">
+<img src="../_static/video/new-base.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Make a scenario the project</strong> <span>1:10</span></figcaption></figure>
+</div>
+<p><img alt="The tree over the sheet: the files of 2050 are bands over its two policies" src="../_images/ui-future-years.png" /></p>
+<div class="cg-figure">
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 152" role="img" aria-label="Vehicle miles of a weekday. Today: 2.44 million; 2050: 2.75 million, +12.4% beside today: the years; 2050, driving dearer: 2.53 million, −7.7% beside 2050: the policy, +3.7% beside today: both">
+<text class="cg-title" x="0.0" y="16.0" text-anchor="start">Vehicle miles: what the years bring, and what the policy does</text>
+<text class="cg-label" x="0.0" y="49.0" text-anchor="start">Today</text>
+<rect class="cg-f-rest" x="178.0" y="34.0" width="233.2" height="22" rx="2"/>
+<text class="cg-value" x="419.2" y="49.0" text-anchor="start">2.44 million</text>
+<text class="cg-label" x="0.0" y="85.0" text-anchor="start">2050</text>
+<rect class="cg-f-rest" x="178.0" y="70.0" width="262.0" height="22" rx="2"/>
+<text class="cg-value" x="448.0" y="85.0" text-anchor="start">2.75 million</text>
+<text class="cg-label" x="546.0" y="85.0" text-anchor="start">+12.4% beside today: the years</text>
+<text class="cg-label" x="0.0" y="121.0" text-anchor="start">2050, driving dearer</text>
+<rect class="cg-bar" x="178.0" y="106.0" width="241.8" height="22" rx="2"/>
+<text class="cg-value" x="427.8" y="121.0" text-anchor="start">2.53 million</text>
+<text class="cg-label" x="546.0" y="121.0" text-anchor="start">−7.7% beside 2050: the policy</text>
+<text class="cg-value" x="546.0" y="139.0" text-anchor="start">+3.7% beside today: both</text>
+</svg>
+</div>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, <strong>Scenarios</strong>, <strong>⋯</strong>, then <strong>New scenario from it</strong> (<a class="reference internal" href="../future-years.html"><span class="std std-doc">more</span></a>).</p>
+</section>
+<section id="find-the-value-that-meets-a-goal">
+<h2>Find the value that meets a goal<a class="headerlink" href="#find-the-value-that-meets-a-goal" title="Link to this heading">¶</a></h2>
+<p>What must a mile cost, for 5% fewer car trips? Your model runs until it knows, and says how far chance could move the answer.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../find-a-value.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/b074bfbac301b76dd88d0ab06bcab876f2723c02/videos/find-a-value.mp4" aria-label="Play the video: Find the value that meets a goal, 0:51">
+<img src="../_static/video/find-a-value.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Find the value that meets a goal</strong> <span>0:51</span></figcaption></figure>
+</div>
+<p><img alt="Four runs on a curve, and the value found" src="../_images/ui-find.png" /></p>
+<p><strong>Try it:</strong> press <strong>Find a value</strong> on the Scenarios tab (<a class="reference internal" href="../find-a-value.html"><span class="std std-doc">more</span></a>).</p>
+</section>
+<section id="ask-from-an-ai-chat">
+<h2>Ask from an AI chat<a class="headerlink" href="#ask-from-an-ai-chat" title="Link to this heading">¶</a></h2>
+<p>&quot;What if transit cost half as much?&quot; Ask the Claude desktop app or another AI program: it writes the scenario, runs your model on your own computer, and shows the result.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ai-chat.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/187e30dfe8039c96ad1ef6ad720ecb2e43b1dd01/videos/ask-from-an-ai-chat.mp4" aria-label="Play the video: Ask your model from an AI chat, 1:51">
+<img src="../_static/video/ask-from-an-ai-chat.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Ask your model from an AI chat</strong> <span>1:51</span></figcaption></figure>
+</div>
+<p><img alt="Vehicle miles fall by 5.9%, and walk to bus gains most" src="../_images/chat-chart.png" /></p>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;choicegraph[mcp]&quot;</span></code>, then <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">mcp</span></code> (<a class="reference internal" href="../ai-chat.html"><span class="std std-doc">more</span></a>).</p>
+</section>
+<section id="how-sure-is-your-forecast-ask-in-the-app">
+<h2>How sure is your forecast? Ask in the app<a class="headerlink" href="#how-sure-is-your-forecast-ask-in-the-app" title="Link to this heading">¶</a></h2>
+<p>Type <code class="docutils literal notranslate"><span class="pre">-20%</span> <span class="pre">to</span> <span class="pre">+50%</span></code> for next year's price of fuel: the app runs your model many times, and shows how far each result can move.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-studies.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/how-sure-is-your-forecast.mp4" aria-label="Play the video: How sure is your forecast?, 0:54">
+<img src="../_static/video/how-sure-is-your-forecast.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>How sure is your forecast?</strong> <span>0:54</span></figcaption></figure>
+</div>
+<p><img alt="The Scenarios tab with a study beside two scenarios: its cells are ranges, and it makes 20 runs" src="../_images/ui-study-sheet.png" /></p>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Scenarios</strong> and <strong>New study</strong> (<a class="reference internal" href="../ui-studies.html"><span class="std std-doc">more</span></a>).</p>
+</section>
+<section id="set-up-a-calibration-with-no-file-to-write">
+<h2>Set up a calibration with no file to write<a class="headerlink" href="#set-up-a-calibration-with-no-file-to-write" title="Link to this heading">¶</a></h2>
+<p>Say what your model should match, and see at once how far it is: each row has the model's own share and a box for your target. One button makes the new numbers your model's own.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-run.html#a-calibration" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/app-calibrate.mp4" aria-label="Play the video: Calibrate in the browser, 1:36">
+<img src="../_static/video/app-calibrate.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Calibrate in the browser</strong> <span>1:36</span></figcaption></figure>
+</div>
+<p><img alt="A new calibration: each mode with its share now and a box for its target" src="../_images/ui-calibrate-new.png" /></p>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Run</strong>, <strong>Calibrate it</strong> and <strong>+ New calibration</strong> (<a class="reference internal" href="../ui-run.html#set-one-up"><span class="std std-ref">more</span></a>).</p>
+</section>
+<section id="fit-a-model-to-your-survey-and-see-what-changed">
+<h2>Fit a model to your survey, and see what changed<a class="headerlink" href="#fit-a-model-to-your-survey-and-see-what-changed" title="Link to this heading">¶</a></h2>
+<p>Pick a survey and a model, and one button finds the numbers that explain best what people chose, with how sure each one is.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-estimate.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/fit-a-model-to-a-survey.mp4" aria-label="Play the video: Fit a model to a survey in the browser, 1:33">
+<img src="../_static/video/fit-a-model-to-a-survey.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Fit a model to a survey in the browser</strong> <span>1:33</span></figcaption></figure>
+</div>
+<p><img alt="The result of an estimation: the share of each mode, and each number with a band" src="../_images/ui-estimate-result.png" /></p>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Run</strong>, <strong>Estimate it</strong> and <strong>+ New estimation</strong> (<a class="reference internal" href="../ui-estimate.html"><span class="std std-doc">more</span></a>).</p>
+</section>
+<section id="ask-your-own-question-of-a-run">
+<h2>Ask your own question of a run<a class="headerlink" href="#ask-your-own-question-of-a-run" title="Link to this heading">¶</a></h2>
+<p>Which income group takes the train more? Say which rows to count, and every run that you have made shows the table at once.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-summaries.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/62f55c9b0696aebaa7ef0fef39823a8bfe58e33f/videos/ask-your-own-question.mp4" aria-label="Play the video: Ask your own question of a run, 0:57">
+<img src="../_static/video/ask-your-own-question.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Ask your own question of a run</strong> <span>0:57</span></figcaption></figure>
+</div>
+<p><img alt="A table of the project's own: the change in the share of each mode, within each income group" src="../_images/ui-summary.png" /></p>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Results</strong> and <strong>+ New summary</strong> (<a class="reference internal" href="../ui-summaries.html"><span class="std std-doc">more</span></a>).</p>
+</section>
+<section id="why-so-few-take-an-option">
+<h2>Why so few take an option<a class="headerlink" href="#why-so-few-take-an-option" title="Link to this heading">¶</a></h2>
+<p>Press <strong>A whole model</strong> on the <strong>Explain</strong> tab: how many could have driven alone and did not, what sets them apart, and how many would if parking counted half.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-whole-model.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/86c4dd343e23ce3bb7dbdc266fd283a4131c69d1/videos/explain-a-whole-model.mp4" aria-label="Play the video: Explain a whole model, 0:58">
+<img src="../_static/video/explain-a-whole-model.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Explain a whole model</strong> <span>0:58</span></figcaption></figure>
+</div>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Explain</strong> (<a class="reference internal" href="../ui-whole-model.html"><span class="std std-doc">more</span></a>).</p>
+</section>
+<section id="every-trip-s-mode">
+<span id="every-trips-mode"></span><h2>Every trip's mode<a class="headerlink" href="#every-trip-s-mode" title="Link to this heading">¶</a></h2>
+<p>Open one person on the <strong>Explain</strong> tab. <strong>How</strong> has a line for each mode that they use, with its icon and name.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-results.html#explain" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/households.mp4" aria-label="Play the video: Follow a household through its day, 1:47">
+<img src="../_static/video/households.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Follow a household through its day</strong> <span>1:47</span></figcaption></figure>
+</div>
+<p><img alt="A day with 14 trips: a line each for walking, transit, car and taxi, and every trip on the line of its mode" src="../_images/ui-household-modes.png" /></p>
+<p><strong>Try it:</strong> click a person (<a class="reference internal" href="../ui-results.html#one-person"><span class="std std-ref">more</span></a>).</p>
+</section>
+<section id="start-without-a-terminal">
+<h2>Start without a terminal<a class="headerlink" href="#start-without-a-terminal" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, in a folder without a project, lists your projects, makes new ones, imports ActivitySim's configs, and gets the data.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-start.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/da7d3b0e2719f93a155ab8286df5de913a6f957d/videos/start-without-a-terminal.mp4" aria-label="Play the video: Start without a terminal, 0:51">
+<img src="../_static/video/start-without-a-terminal.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Start without a terminal</strong> <span>0:51</span></figcaption></figure>
+<figure class="cg-clip">
+<a href="../ui-run.html#when-the-button-is-grey" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/010bbf6372eff8f725490fecbc34ca7dd98b2eb8/videos/get-the-data.mp4" aria-label="Play the video: Get the data, 0:44">
+<img src="../_static/video/get-the-data.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Get the data</strong> <span>0:44</span></figcaption></figure>
+</div>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> in an empty folder (<a class="reference internal" href="../ui-start.html"><span class="std std-doc">more</span></a>).</p>
+</section>
+<section id="check-an-import-against-activitysim">
+<h2>Check an import against ActivitySim<a class="headerlink" href="#check-an-import-against-activitysim" title="Link to this heading">¶</a></h2>
+<p>On <strong>Results</strong>, <strong>Against ActivitySim</strong> says which models differ, and why (<a class="reference internal" href="../import-check.html#in-the-browser-app"><span class="std std-ref">more</span></a>).</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../import-check.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/cc5702a9143361b1be763833dc8c3d51768d8f59/videos/find-the-model-that-differs.mp4" aria-label="Play the video: Find the model that differs, 1:13">
+<img src="../_static/video/find-the-model-that-differs.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Find the model that differs</strong> <span>1:13</span></figcaption></figure>
+</div>
+</section>
+<section id="your-region-in-the-app">
+<h2>Your region in the app<a class="headerlink" href="#your-region-in-the-app" title="Link to this heading">¶</a></h2>
+<p>Import a project from ActivitySim and run it. <strong>Explain</strong> plays each day by the clock, also where the region counts in half hours, with a trip
+as long as it takes and an icon for each mode.</p>
+<p><img alt="A student of ARC's example by the hour: public transport at 7:52, then the university, and two outings" src="../_images/ui-other-region.png" /></p>
+<p>Name a mode of your own in <code class="docutils literal notranslate"><span class="pre">packages/activitysim/words.yaml</span></code>:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">names</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">WALK_BRT</span><span class="p">:</span><span class="w"> </span><span class="nv">Rapid line</span><span class="p p-Indicator">}</span>
+<span class="nt">looks</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">WALK_BRT</span><span class="p">:</span><span class="w"> </span><span class="nv">transit</span><span class="p p-Indicator">}</span><span class="w">      </span><span class="c1"># or walk, bike, car, taxi</span>
+</pre></div>
+</div>
+<p><strong>Try it:</strong> <a class="reference internal" href="../import-activitysim.html"><span class="std std-doc">Import your ActivitySim configs</span></a>, then <a class="reference internal" href="../ui-results.html#explain"><span class="std std-ref">see a household's day</span></a>.</p>
+</section>
+<section id="build-a-model-in-the-app">
+<h2>Build a model in the app<a class="headerlink" href="#build-a-model-in-the-app" title="Link to this heading">¶</a></h2>
+<p>No file needs to be opened.</p>
+<ul class="simple">
+<li><p><strong>Its rules, options and nests</strong> change as terms and numbers do. Drag an option to another nest, or add an e-bike that starts with the numbers of the bike.</p></li>
+<li><p><strong>Add a step</strong> for a choice that the starter does not have, such as who owns an e-bike.</p></li>
+<li><p><strong>Arrange</strong> shows what runs when as one list. Drag a stage into a loop or out of it.</p></li>
+<li><p><strong>What a household does together</strong> can have a new number, such as for a worker who stays home with two children.</p></li>
+<li><p><strong>Settings</strong> of a step ask in plain words, such as how many zones are sampled for each worker.</p></li>
+<li><p><strong>Tables and columns</strong>, on the <strong>Project</strong> tab, says what each column holds: its type, limits, codes and unit.</p></li>
+</ul>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-model.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/app-model.mp4" aria-label="Play the video: Change the rules, nests and options of a model, 0:53">
+<img src="../_static/video/app-model.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Change the rules, nests and options of a model</strong> <span>0:53</span></figcaption></figure>
+<figure class="cg-clip">
+<a href="../ui-model.html#add-a-step" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/app-add-step.mp4" aria-label="Play the video: Add a step, 0:50">
+<img src="../_static/video/app-add-step.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Add a step</strong> <span>0:50</span></figcaption></figure>
+<figure class="cg-clip">
+<a href="../ui-model.html#the-order-of-the-run" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/cab51c06761de525e3f76291068a970b38ef7119/videos/app-arrange.mp4" aria-label="Play the video: Arrange the run, 0:48">
+<img src="../_static/video/app-arrange.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Arrange the run</strong> <span>0:48</span></figcaption></figure>
+<figure class="cg-clip">
+<a href="../ui-model.html#what-a-household-does-together" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/app-household.mp4" aria-label="Play the video: What a household does together, 0:41">
+<img src="../_static/video/app-household.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>What a household does together</strong> <span>0:41</span></figcaption></figure>
+<figure class="cg-clip">
+<a href="../ui-model.html#settings-of-a-step" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/app-step-settings.mp4" aria-label="Play the video: Settings of a step, 0:48">
+<img src="../_static/video/app-step-settings.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Settings of a step</strong> <span>0:48</span></figcaption></figure>
+<figure class="cg-clip">
+<a href="../ui-model.html#tables-and-columns" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/da79ac912043d57b5aa76dfd9fc4417076e7f2c4/videos/app-tables.mp4" aria-label="Play the video: Tables and columns, 0:47">
+<img src="../_static/video/app-tables.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Tables and columns</strong> <span>0:47</span></figcaption></figure>
+<figure class="cg-clip">
+<a href="../ui-model.html#save-as-a-page" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/5fabd93045db39b5149950633593f4538dce0948/videos/save-as-a-page.mp4" aria-label="Play the video: Save as a page, 0:41">
+<img src="../_static/video/save-as-a-page.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Save as a page</strong> <span>0:41</span></figcaption></figure>
+</div>
+<p><img alt="The stages of a run from top to bottom, with a box around those that the loop repeats" src="../_images/ui-arrange.png" /></p>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, then <strong>Models</strong> (<a class="reference internal" href="../ui-model.html"><span class="std std-doc">more</span></a>).</p>
+</section>
+<section id="take-your-model-home-from-the-browser">
+<h2>Take your model home from the browser<a class="headerlink" href="#take-your-model-home-from-the-browser" title="Link to this heading">¶</a></h2>
+<p><strong>Download this project</strong> turns what you changed in <a class="reference internal" href="../in-your-browser.html#take-your-model-home"><span class="std std-ref">the browser tab</span></a> into a zip for your own computer.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../in-your-browser.html#download-this-project" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/download-this-project.mp4" aria-label="Play the video: Take your model home from the browser, 0:50">
+<img src="../_static/video/download-this-project.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Take your model home from the browser</strong> <span>0:50</span></figcaption></figure>
+</div>
+</section>
+<section id="activitysim-s-models-of-six-regions-to-try">
+<span id="activitysims-models-of-six-regions-to-try"></span><h2>ActivitySim's models of six regions to try<a class="headerlink" href="#activitysim-s-models-of-six-regions-to-try" title="Link to this heading">¶</a></h2>
+<div class="cg-figure">
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 386" role="img" aria-label="Share of the trips in each model. MTC: 2% by car, 27% by transit, 68% on foot or by bike, 2% taxi, ride hail or school bus. MTC extended: 1% by car, 26% by transit, 70% on foot or by bike, 2% taxi, ride hail or school bus. ARC: 86% by car, 0% by transit, 10% on foot or by bike, 4% taxi, ride hail or school bus. MWCOG: 17% by car, 10% by transit, 69% on foot or by bike, 4% taxi, ride hail or school bus. PSRC: 52% by car, 0% by transit, 41% on foot or by bike, 6% taxi, ride hail or school bus. SEMCOG: 36% by car, 3% by transit, 60% on foot or by bike, 1% taxi, ride hail or school bus. SANDAG: 39% by car, 1% by transit, 60% on foot or by bike, 1% taxi, ride hail or school bus.">
+<text class="cg-title" x="10.0" y="20.0" text-anchor="start">How people travel in each model</text>
+<rect class="cg-f1" x="10" y="34" width="12" height="12" rx="2"/>
+<text class="cg-label" x="28.0" y="45.0" text-anchor="start">by car</text>
+<rect class="cg-f2" x="94" y="34" width="12" height="12" rx="2"/>
+<text class="cg-label" x="111.6" y="45.0" text-anchor="start">by transit</text>
+<rect class="cg-f-rest" x="204" y="34" width="12" height="12" rx="2"/>
+<text class="cg-label" x="221.6" y="45.0" text-anchor="start">on foot or by bike</text>
+<rect class="cg-within" x="366" y="34" width="12" height="12" rx="2"/>
+<text class="cg-label" x="384.4" y="45.0" text-anchor="start">taxi, ride hail or school bus</text>
+<text class="cg-name" x="10.0" y="75.0" text-anchor="start">MTC</text>
+<text class="cg-value" x="10.0" y="91.0" text-anchor="start">San Francisco</text>
+<rect class="cg-f1" x="196.0" y="64.0" width="13.8" height="16"><title>MTC, by car: 2.5%</title></rect>
+<rect class="cg-f2" x="209.8" y="64.0" width="150.7" height="16"><title>MTC, by transit: 27.2%</title></rect>
+<text class="cg-value" x="209.8" y="95.0" text-anchor="start">27%</text>
+<rect class="cg-f-rest" x="360.5" y="64.0" width="378.4" height="16"><title>MTC, on foot or by bike: 68.3%</title></rect>
+<text class="cg-value" x="360.5" y="95.0" text-anchor="start">68%</text>
+<rect class="cg-within" x="738.9" y="64.0" width="11.1" height="16"><title>MTC, taxi, ride hail or school bus: 2.0%</title></rect>
+<text class="cg-name" x="10.0" y="121.0" text-anchor="start">MTC extended</text>
+<text class="cg-value" x="10.0" y="137.0" text-anchor="start">San Francisco</text>
+<rect class="cg-f1" x="196.0" y="110.0" width="7.1" height="16"><title>MTC extended, by car: 1.3%</title></rect>
+<rect class="cg-f2" x="203.1" y="110.0" width="146.5" height="16"><title>MTC extended, by transit: 26.4%</title></rect>
+<text class="cg-value" x="203.1" y="141.0" text-anchor="start">26%</text>
+<rect class="cg-f-rest" x="349.6" y="110.0" width="389.4" height="16"><title>MTC extended, on foot or by bike: 70.3%</title></rect>
+<text class="cg-value" x="349.6" y="141.0" text-anchor="start">70%</text>
+<rect class="cg-within" x="738.9" y="110.0" width="11.1" height="16"><title>MTC extended, taxi, ride hail or school bus: 2.0%</title></rect>
+<text class="cg-name" x="10.0" y="167.0" text-anchor="start">ARC</text>
+<text class="cg-value" x="10.0" y="183.0" text-anchor="start">Atlanta</text>
+<rect class="cg-f1" x="196.0" y="156.0" width="473.7" height="16"><title>ARC, by car: 85.5%</title></rect>
+<text class="cg-value" x="196.0" y="187.0" text-anchor="start">86%</text>
+<rect class="cg-f2" x="669.7" y="156.0" width="2.6" height="16"><title>ARC, by transit: 0.5%</title></rect>
+<rect class="cg-f-rest" x="672.3" y="156.0" width="53.9" height="16"><title>ARC, on foot or by bike: 9.7%</title></rect>
+<text class="cg-value" x="672.3" y="187.0" text-anchor="start">10%</text>
+<rect class="cg-within" x="726.2" y="156.0" width="23.8" height="16"><title>ARC, taxi, ride hail or school bus: 4.3%</title></rect>
+<text class="cg-name" x="10.0" y="213.0" text-anchor="start">MWCOG</text>
+<text class="cg-value" x="10.0" y="229.0" text-anchor="start">Washington, DC</text>
+<rect class="cg-f1" x="196.0" y="202.0" width="95.5" height="16"><title>MWCOG, by car: 17.2%</title></rect>
+<text class="cg-value" x="196.0" y="233.0" text-anchor="start">17%</text>
+<rect class="cg-f2" x="291.5" y="202.0" width="53.2" height="16"><title>MWCOG, by transit: 9.6%</title></rect>
+<text class="cg-value" x="291.5" y="233.0" text-anchor="start">10%</text>
+<rect class="cg-f-rest" x="344.8" y="202.0" width="384.8" height="16"><title>MWCOG, on foot or by bike: 69.5%</title></rect>
+<text class="cg-value" x="344.8" y="233.0" text-anchor="start">69%</text>
+<rect class="cg-within" x="729.5" y="202.0" width="20.5" height="16"><title>MWCOG, taxi, ride hail or school bus: 3.7%</title></rect>
+<text class="cg-name" x="10.0" y="259.0" text-anchor="start">PSRC</text>
+<text class="cg-value" x="10.0" y="275.0" text-anchor="start">Seattle</text>
+<rect class="cg-f1" x="196.0" y="248.0" width="290.0" height="16"><title>PSRC, by car: 52.3%</title></rect>
+<text class="cg-value" x="196.0" y="279.0" text-anchor="start">52%</text>
+<rect class="cg-f-rest" x="486.0" y="248.0" width="229.6" height="16"><title>PSRC, on foot or by bike: 41.4%</title></rect>
+<text class="cg-value" x="486.0" y="279.0" text-anchor="start">41%</text>
+<rect class="cg-within" x="715.6" y="248.0" width="34.4" height="16"><title>PSRC, taxi, ride hail or school bus: 6.2%</title></rect>
+<text class="cg-value" x="715.6" y="279.0" text-anchor="start">6%</text>
+<text class="cg-name" x="10.0" y="305.0" text-anchor="start">SEMCOG</text>
+<text class="cg-value" x="10.0" y="321.0" text-anchor="start">Southeast Michigan</text>
+<rect class="cg-f1" x="196.0" y="294.0" width="200.4" height="16"><title>SEMCOG, by car: 36.2%</title></rect>
+<text class="cg-value" x="196.0" y="325.0" text-anchor="start">36%</text>
+<rect class="cg-f2" x="396.4" y="294.0" width="15.5" height="16"><title>SEMCOG, by transit: 2.8%</title></rect>
+<rect class="cg-f-rest" x="411.9" y="294.0" width="334.3" height="16"><title>SEMCOG, on foot or by bike: 60.3%</title></rect>
+<text class="cg-value" x="411.9" y="325.0" text-anchor="start">60%</text>
+<rect class="cg-within" x="746.2" y="294.0" width="3.8" height="16"><title>SEMCOG, taxi, ride hail or school bus: 0.7%</title></rect>
+<text class="cg-name" x="10.0" y="351.0" text-anchor="start">SANDAG</text>
+<text class="cg-value" x="10.0" y="367.0" text-anchor="start">San Diego</text>
+<rect class="cg-f1" x="196.0" y="340.0" width="213.3" height="16"><title>SANDAG, by car: 38.5%</title></rect>
+<text class="cg-value" x="196.0" y="371.0" text-anchor="start">39%</text>
+<rect class="cg-f2" x="409.3" y="340.0" width="4.4" height="16"><title>SANDAG, by transit: 0.8%</title></rect>
+<rect class="cg-f-rest" x="413.7" y="340.0" width="329.9" height="16"><title>SANDAG, on foot or by bike: 59.5%</title></rect>
+<text class="cg-value" x="413.7" y="371.0" text-anchor="start">60%</text>
+<rect class="cg-within" x="743.6" y="340.0" width="6.4" height="16"><title>SANDAG, taxi, ride hail or school bus: 1.2%</title></rect>
+</svg>
+</div>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">python</span> <span class="pre">examples/activitysim/build.py</span> <span class="pre">arc</span> <span class="pre">WORK</span></code>, then <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">WORK/arc</span> <span class="pre">--sample</span> <span class="pre">2000</span></code>.
+<a class="reference internal" href="../activitysim-models.html"><span class="std std-doc">Compare them</span></a>, also with 100,000 households.</p>
+</section>
+<section id="a-car-is-in-one-place-at-a-time">
+<h2>A car is in one place at a time<a class="headerlink" href="#a-car-is-in-one-place-at-a-time" title="Link to this heading">¶</a></h2>
+<p>The people of a home share its cars: each goes where the home gains most, and whoever finds none chooses again.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../extensions/activitysim/household-cars.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/94b859c02a663f1985fc70653a1eb4c6d3150263/videos/household-cars.mp4" aria-label="Play the video: Cars of a household, 1:29">
+<img src="../_static/video/household-cars.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Cars of a household</strong> <span>1:29</span></figcaption></figure>
+<figure class="cg-clip">
+<a href="../brisbane-cars.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/7d01e70e854c7757123cbb0187a65de2e7dc6b75/videos/brisbane-cars.mp4" aria-label="Play the video: Whose car is it?, 1:06">
+<img src="../_static/video/brisbane-cars.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Whose car is it?</strong> <span>1:06</span></figcaption></figure>
+</div>
+<div class="cg-figure">
+<svg role="img" aria-label="Who gets a home&#x27;s only car" class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 306">
+  <style>.cg-flow .cg-grid { stroke: var(--cg-edge); stroke-width: 1; } .cg-flow .cg-clash { fill: var(--cg-second); fill-opacity: 0.12; } .cg-flow .cg-warn { fill: var(--cg-low); font-weight: 600; }</style>
+  <text class="cg-name" x="20" y="18">1. Everybody chooses as if the car were there</text>
+  <text class="cg-name" x="640" y="18">What the car is worth</text>
+  <rect class="cg-clash" x="166" y="28" width="39" height="92" rx="0"/>
+  <text class="cg-name" x="20" y="56">Ann</text>
+  <text class="cg-name" x="20" y="100">Ben</text>
+  <rect class="cg-e2" x="127" y="36" width="351" height="30" rx="4"/>
+  <text class="cg-sub cg-strong" x="302.5" y="55" text-anchor="middle">drives to work</text>
+  <rect class="cg-e2" x="166" y="80" width="39" height="30" rx="4"/>
+  <text class="cg-sub cg-strong" x="213" y="99">drives a child to school</text>
+  <rect class="cg-e2" x="517" y="80" width="39" height="30" rx="4"/>
+  <text class="cg-sub cg-strong" x="564" y="99">shops</text>
+  <text class="cg-sub cg-warn" x="185.5" y="136" text-anchor="middle">one car, two places</text>
+  <text class="cg-sub" x="640" y="55">to Ann's work</text>
+  <rect class="cg-c2" x="728" y="45" width="24.3" height="12" rx="2"/>
+  <text class="cg-sub" x="758.8" y="55">0.9</text>
+  <text class="cg-sub" x="640" y="90">to school</text>
+  <rect class="cg-c2" x="728" y="80" width="86.4" height="12" rx="2"/>
+  <text class="cg-sub" x="820.9" y="90">3.2</text>
+  <text class="cg-sub" x="640" y="110">to the shops</text>
+  <rect class="cg-c2" x="728" y="100" width="29.7" height="12" rx="2"/>
+  <text class="cg-sub" x="764.2" y="110">1.1</text>
+  <text class="cg-name" x="20" y="176">2. The car goes where the home gains the most</text>
+  <text class="cg-name" x="640" y="176">What the home gains</text>
+  <text class="cg-name" x="20" y="214">Ann</text>
+  <text class="cg-name" x="20" y="258">Ben</text>
+  <rect class="cg-box" x="127" y="194" width="351" height="30" rx="4"/>
+  <text class="cg-sub cg-strong" x="302.5" y="213" text-anchor="middle">chooses again, without the car: by bus</text>
+  <rect class="cg-c1" x="166" y="238" width="39" height="30" rx="4"/>
+  <text class="cg-sub cg-strong" x="213" y="257">drives a child to school</text>
+  <rect class="cg-c1" x="517" y="238" width="39" height="30" rx="4"/>
+  <text class="cg-sub cg-strong" x="564" y="257">shops</text>
+  <text class="cg-sub" x="640" y="213">work, shops</text>
+  <rect class="cg-f-rest" x="728" y="203" width="24.3" height="12" rx="2"/>
+  <rect class="cg-f-rest" x="753.8" y="203" width="29.7" height="12" rx="2"/>
+  <text class="cg-sub" x="790" y="213">2.0</text>
+  <text class="cg-sub cg-strong" x="640" y="257">school, shops</text>
+  <rect class="cg-c1" x="728" y="247" width="86.4" height="12" rx="2"/>
+  <rect class="cg-c1" x="815.9" y="247" width="29.7" height="12" rx="2"/>
+  <text class="cg-sub cg-strong" x="852.1" y="257">4.3</text>
+  <path class="cg-grid" d="M88,284 H595"/>
+  <text class="cg-sub" x="88" y="300" text-anchor="middle">6:00</text>
+  <text class="cg-sub" x="166" y="300" text-anchor="middle">8:00</text>
+  <text class="cg-sub" x="244" y="300" text-anchor="middle">10:00</text>
+  <text class="cg-sub" x="322" y="300" text-anchor="middle">12:00</text>
+  <text class="cg-sub" x="400" y="300" text-anchor="middle">14:00</text>
+  <text class="cg-sub" x="478" y="300" text-anchor="middle">16:00</text>
+  <text class="cg-sub" x="556" y="300" text-anchor="middle">18:00</text>
+</svg>
+</div>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">{cars:</span> <span class="pre">...}</span></code> on the tour mode choice (<a class="reference internal" href="../extensions/activitysim/household-cars.html"><span class="std std-doc">more</span></a>). In <a class="reference internal" href="../brisbane-cars.html"><span class="std std-doc">Brisbane</span></a> every car
+comes home.</p>
+</section>
+<section id="every-core-with-nothing-to-set">
+<h2>Every core, with nothing to set<a class="headerlink" href="#every-core-with-nothing-to-set" title="Link to this heading">¶</a></h2>
+<p>A run divides the households over every core, and stays within the memory. 500,000 households of the MTC starter take 2 minutes 19 seconds on 4 cores and 4 minutes 54 seconds in one process, with
+the same choices.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../workers-memory-chunks.html#what-a-run-picks" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/3625bfb758f5aef2113ae4f56e321389cdfa4763/videos/every-core.mp4" aria-label="Play the video: Every core, with nothing to set, 1:07">
+<img src="../_static/video/every-core.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Every core, with nothing to set</strong> <span>1:07</span></figcaption></figure>
+</div>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 432" role="img" aria-label="With nothing set, a run looks at the cores, the free memory and the number of households, and picks one number of blocks for the whole run. A large run on 4 cores goes in 4 blocks at once. Less memory makes the blocks smaller, still 4 at once. A small run stays in one piece. Below, the seconds of a run in one piece and with every core: 18 for 5,000 households, which stay in one piece; 43 and 34 for 50,000; 71 and 45 for 100,000; 294 and 139 for 500,000.">
+  <defs><marker id="cg-echead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-box" x="16" y="34" width="150" height="150" rx="10"/>
+  <text class="cg-name" x="30" y="60" text-anchor="start">The run looks at</text>
+  <text class="cg-sub cg-strong" x="30" y="90" text-anchor="start">cores: 4</text>
+  <text class="cg-sub cg-strong" x="30" y="114" text-anchor="start">free memory: 14 GB</text>
+  <text class="cg-sub cg-strong" x="30" y="138" text-anchor="start">households: 500,000</text>
+  <text class="cg-sub" x="30" y="166" text-anchor="start">and picks, once</text>
+  <path class="cg-arrow" d="M170,109 L200,109" marker-end="url(#cg-echead)"/>
+  <text class="cg-name" x="290.0" y="24" text-anchor="middle">Large run</text>
+  <rect class="cg-cmd" x="210" y="34.0" width="160" height="34.5" rx="5"/>
+  <rect class="cg-cmd" x="210" y="72.5" width="160" height="34.5" rx="5"/>
+  <rect class="cg-cmd" x="210" y="111.0" width="160" height="34.5" rx="5"/>
+  <rect class="cg-cmd" x="210" y="149.5" width="160" height="34.5" rx="5"/>
+  <text class="cg-sub cg-strong" x="290.0" y="204" text-anchor="middle">4 blocks, 4 at once</text>
+  <text class="cg-sub" x="290.0" y="221" text-anchor="middle">one for each core</text>
+  <text class="cg-name" x="475.0" y="24" text-anchor="middle">Large run, less memory</text>
+  <rect class="cg-cmd" x="395" y="34.0" width="160" height="15.2" rx="5"/>
+  <rect class="cg-cmd" x="395" y="53.2" width="160" height="15.2" rx="5"/>
+  <rect class="cg-cmd" x="395" y="72.5" width="160" height="15.2" rx="5"/>
+  <rect class="cg-cmd" x="395" y="91.8" width="160" height="15.2" rx="5"/>
+  <rect class="cg-wait" x="395" y="111.0" width="160" height="15.2" rx="5"/>
+  <rect class="cg-wait" x="395" y="130.2" width="160" height="15.2" rx="5"/>
+  <rect class="cg-wait" x="395" y="149.5" width="160" height="15.2" rx="5"/>
+  <rect class="cg-wait" x="395" y="168.8" width="160" height="15.2" rx="5"/>
+  <text class="cg-sub cg-strong" x="475.0" y="204" text-anchor="middle">8 blocks, 4 at once</text>
+  <text class="cg-sub" x="475.0" y="221" text-anchor="middle">smaller blocks, every core</text>
+  <text class="cg-name" x="660.0" y="24" text-anchor="middle">Small run</text>
+  <rect class="cg-cmd" x="580" y="34.0" width="160" height="150.0" rx="5"/>
+  <text class="cg-sub cg-strong" x="660.0" y="204" text-anchor="middle">one piece</text>
+  <text class="cg-sub" x="660.0" y="221" text-anchor="middle">blocks would save little</text>
+  <text class="cg-name" x="16" y="262" text-anchor="start">Seconds of a run, 4 cores</text>
+  <text class="cg-sub cg-strong" x="150" y="295" text-anchor="end">5,000 households</text>
+  <rect x="160" y="278" width="28.8" height="13" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+  <rect x="160" y="293" width="28.8" height="13" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-sub" x="194.77551020408163" y="289" text-anchor="start">18</text>
+  <text class="cg-sub cg-strong" x="194.77551020408163" y="304" text-anchor="start">18 (stays in one piece)</text>
+  <text class="cg-sub cg-strong" x="150" y="332" text-anchor="end">50,000</text>
+  <rect x="160" y="315" width="68.7" height="13" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+  <rect x="160" y="330" width="54.4" height="13" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-sub" x="234.74149659863946" y="326" text-anchor="start">43</text>
+  <text class="cg-sub cg-strong" x="220.35374149659864" y="341" text-anchor="start">34</text>
+  <text class="cg-sub cg-strong" x="150" y="369" text-anchor="end">100,000</text>
+  <rect x="160" y="352" width="113.5" height="13" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+  <rect x="160" y="367" width="71.9" height="13" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-sub" x="279.5034013605442" y="363" text-anchor="start">71</text>
+  <text class="cg-sub cg-strong" x="237.9387755102041" y="378" text-anchor="start">45</text>
+  <text class="cg-sub cg-strong" x="150" y="406" text-anchor="end">500,000</text>
+  <rect x="160" y="389" width="470.0" height="13" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+  <rect x="160" y="404" width="222.2" height="13" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-sub" x="636.0" y="400" text-anchor="start">294 in one piece</text>
+  <text class="cg-sub cg-strong" x="388.2108843537415" y="415" text-anchor="start">139 with every core</text>
+</svg>
+</div>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span> <span class="pre">PROJECT</span> <span class="pre">--blocks</span></code> says what a run would pick, without running (<a class="reference internal" href="../workers-memory-chunks.html#what-a-run-picks"><span class="std std-ref">more</span></a>).</p>
+</section>
+<section id="six-policies-on-the-whole-bay-area">
+<h2>Six policies on the whole Bay Area<a class="headerlink" href="#six-policies-on-the-whole-bay-area" title="Link to this heading">¶</a></h2>
+<p>Close a bridge, charge cars downtown, build a rail line, move jobs and homes: <a class="reference internal" href="../bay-area-policies.html"><span class="std std-doc">what each one does</span></a> to 2.9 million households, beside what
+a planner expected.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../bay-area-policies.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/15bce1be94c535e5235124888b9fdacd3e34b0f6/videos/policies.mp4" aria-label="Play the video: Test policies on a whole region, 1:52">
+<img src="../_static/video/policies.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Test policies on a whole region</strong> <span>1:52</span></figcaption></figure>
+</div>
+</section>
+<section id="brisbane-makes-its-own-traffic">
+<h2>Brisbane makes its own traffic<a class="headerlink" href="#brisbane-makes-its-own-traffic" title="Link to this heading">¶</a></h2>
+<p>Everybody in <a class="reference internal" href="../brisbane.html"><span class="std std-doc">Brisbane</span></a> chooses, their cars go on the roads, and they choose again with the new travel times, until they agree.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../brisbane-roads.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/own-traffic.mp4" aria-label="Play the video: A city that makes its own traffic, 1:17">
+<img src="../_static/video/own-traffic.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>A city that makes its own traffic</strong> <span>1:17</span></figcaption></figure>
+</div>
+<div class="cg-figure">
+<svg role="img" aria-label="A loop: everybody chooses, the roads fill and get slower, and everybody chooses again" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 246" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
+  <defs><marker id="own-roads-own" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--cg-focus, #6d28e8)"/></marker><marker id="own-roads-own-in" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--cg-mid, #5e596b)"/></marker></defs>
+  <rect width="720" height="246" rx="6" fill="var(--cg-paper, #ffffff)"/>
+  <g fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"><rect x="158" y="14" width="194" height="52" rx="6"/><rect x="368" y="14" width="194" height="52" rx="6"/></g>
+  <g text-anchor="middle"><text x="255" y="36" font-weight="600" fill="var(--cg-ink, #17141f)">Vans and trucks</text><text x="255" y="54">the same in every pass</text><text x="465" y="36" font-weight="600" fill="var(--cg-ink, #17141f)">Cars from outside</text><text x="465" y="54">the towns around the region</text></g>
+  <g fill="none" stroke="var(--cg-mid, #5e596b)"><path d="M255 66V80H360M465 66V80H360V96" marker-end="url(#own-roads-own-in)"/></g>
+  <g fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"><rect x="16" y="98" width="176" height="82" rx="6"/><rect x="272" y="98" width="176" height="82" rx="6"/><rect x="528" y="98" width="176" height="82" rx="6"/></g>
+  <g text-anchor="middle" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)"><text x="104" y="124">Everybody chooses</text><text x="360" y="124">Cars on the roads</text><text x="616" y="124">New travel times</text></g>
+  <g text-anchor="middle"><text x="104" y="146">where to go, when,</text><text x="104" y="164">and how</text><text x="360" y="146">each takes the way that</text><text x="360" y="164">is quickest in the traffic</text><text x="616" y="146">longer where the</text><text x="616" y="164">roads are full</text></g>
+  <g fill="none" stroke="var(--cg-focus, #6d28e8)" stroke-width="1.5"><path d="M192 139h78" marker-end="url(#own-roads-own)"/><path d="M448 139h78" marker-end="url(#own-roads-own)"/><path d="M616 180v34H104v-32" marker-end="url(#own-roads-own)"/></g>
+  <text x="360" y="234" text-anchor="middle" fill="var(--cg-ink, #17141f)">again, until under 1% of the car trips change</text>
+</svg>
+</div>
+<p><strong>For all 3.78 million people it takes 32 minutes and 3.7 GB of memory</strong> on 4 cores, and a car trip takes about as long as people
+said.</p>
+<p><strong>Try it:</strong> <a class="reference internal" href="../brisbane-roads.html"><span class="std std-doc">Its own traffic</span></a>.</p>
+</section>
+<section id="brisbane-the-tasha-way">
+<h2>Brisbane, the TASHA way<a class="headerlink" href="#brisbane-the-tasha-way" title="Link to this heading">¶</a></h2>
+<p>A home plans its day together: what they do, who has the car, and who drives whom.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../brisbane-tasha.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/8a84f41de841ae24fb6ad459787b10feda91d4e1/videos/brisbane-tasha.mp4" aria-label="Play the video: Brisbane, the TASHA way, 7:19">
+<img src="../_static/video/brisbane-tasha.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Brisbane, the TASHA way</strong> <span>7:19</span></figcaption></figure>
+</div>
+<p><strong>Try it:</strong> <a class="reference internal" href="../brisbane-tasha.html"><span class="std std-doc">Brisbane, the TASHA way</span></a>.</p>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="0.4.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">What's new in 0.4</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="0.6.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">What's new in 0.6</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2026, Amarin
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">What's new in 0.5</a><ul>
+<li><a class="reference internal" href="#a-range-on-every-forecast">A range on every forecast</a></li>
+<li><a class="reference internal" href="#one-place-for-your-results">One place for your results</a></li>
+<li><a class="reference internal" href="#a-change-on-a-map">A change on a map</a></li>
+<li><a class="reference internal" href="#what-each-change-of-a-scenario-did">What each change of a scenario did</a></li>
+<li><a class="reference internal" href="#who-gains-and-how-much">Who gains, and how much</a></li>
+<li><a class="reference internal" href="#the-roads-and-the-transit-lines-on-a-map">The roads and the transit lines on a map</a><ul>
+<li><a class="reference internal" href="#who-uses-each-road">Who uses each road</a></li>
+<li><a class="reference internal" href="#where-they-live">Where they live</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#the-model-and-its-times-on-one-page">The model and its times on one page</a></li>
+<li><a class="reference internal" href="#run-the-project-and-its-scenarios-in-one-go">Run the project and its scenarios in one go</a></li>
+<li><a class="reference internal" href="#change-every-number-of-a-model">Change every number of a model</a></li>
+<li><a class="reference internal" href="#formulas-in-plain-words">Formulas in plain words</a></li>
+<li><a class="reference internal" href="#the-settings-of-your-project-in-the-app">The settings of your project in the app</a></li>
+<li><a class="reference internal" href="#your-own-data-whatever-its-columns-are-called">Your own data, whatever its columns are called</a></li>
+<li><a class="reference internal" href="#scenarios-side-by-side">Scenarios side by side</a></li>
+<li><a class="reference internal" href="#a-future-year-and-what-you-try-in-it">A future year, and what you try in it</a></li>
+<li><a class="reference internal" href="#find-the-value-that-meets-a-goal">Find the value that meets a goal</a></li>
+<li><a class="reference internal" href="#ask-from-an-ai-chat">Ask from an AI chat</a></li>
+<li><a class="reference internal" href="#how-sure-is-your-forecast-ask-in-the-app">How sure is your forecast? Ask in the app</a></li>
+<li><a class="reference internal" href="#set-up-a-calibration-with-no-file-to-write">Set up a calibration with no file to write</a></li>
+<li><a class="reference internal" href="#fit-a-model-to-your-survey-and-see-what-changed">Fit a model to your survey, and see what changed</a></li>
+<li><a class="reference internal" href="#ask-your-own-question-of-a-run">Ask your own question of a run</a></li>
+<li><a class="reference internal" href="#why-so-few-take-an-option">Why so few take an option</a></li>
+<li><a class="reference internal" href="#every-trip-s-mode">Every trip's mode</a></li>
+<li><a class="reference internal" href="#start-without-a-terminal">Start without a terminal</a></li>
+<li><a class="reference internal" href="#check-an-import-against-activitysim">Check an import against ActivitySim</a></li>
+<li><a class="reference internal" href="#your-region-in-the-app">Your region in the app</a></li>
+<li><a class="reference internal" href="#build-a-model-in-the-app">Build a model in the app</a></li>
+<li><a class="reference internal" href="#take-your-model-home-from-the-browser">Take your model home from the browser</a></li>
+<li><a class="reference internal" href="#activitysim-s-models-of-six-regions-to-try">ActivitySim's models of six regions to try</a></li>
+<li><a class="reference internal" href="#a-car-is-in-one-place-at-a-time">A car is in one place at a time</a></li>
+<li><a class="reference internal" href="#every-core-with-nothing-to-set">Every core, with nothing to set</a></li>
+<li><a class="reference internal" href="#six-policies-on-the-whole-bay-area">Six policies on the whole Bay Area</a></li>
+<li><a class="reference internal" href="#brisbane-makes-its-own-traffic">Brisbane makes its own traffic</a></li>
+<li><a class="reference internal" href="#brisbane-the-tasha-way">Brisbane, the TASHA way</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="../_static/documentation_options.js?v=8fa8b3e9"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=a5fa425f"></script>
+    <script src="../_static/clips.js?v=9508b7da"></script>
+    <script src="../_static/versions.js?v=312e0c1a"></script>
+    </body>
+</html>

@@ -40,7 +40,7 @@ looks, nor how it works on a phone. WebKit is the engine of Safari, not Safari i
 command line only, so no browser is part of its tests. The survey of the estimation test and the estimates it is held to are
 in `tests/data/asim_estimation/`.
 
-The nightly job fits, when code changed, the 24 models of [`examples/mtc_estimation`](../examples.md#mtc_estimation). ActivitySim publishes estimates to
+The nightly job fits, when code changed, the 24 models of [`examples/mtc/estimate`](../examples.md#mtcestimate). ActivitySim publishes estimates to
 compare with for cars, parking and four of the destination models. The log-likelihoods of all 24 must stay as recorded in
 `tests/test_example_mtc_estimation.py`: when a change moves them on purpose, change them there and in the example's README.
 
@@ -56,6 +56,9 @@ It is one job, on Python 3.14, that also clicks through the browser app in WebKi
 To test a branch on macOS first, start the run by hand (Actions > tests > Run workflow). A release needs a green macOS job on its exact commit.
 For a pull request, the tests on Linux and Windows are split over two and four machines, so each job runs a part of them. `uv run pytest --runslow --part 2/4` runs the same part on yours.
 The browser app has jobs of its own on Linux and Windows (`browser.yml`).
+On a pull request the first job that fails stops the others of its workflow: lint and the tests are one workflow, the browsers another. GitHub shows a stopped job
+as cancelled, which is not a pass: repair the one that failed, or press "Re-run failed jobs", which runs the stopped ones again too. On `main` every job goes on to
+the end. A new push to a pull request stops the round of the one before.
 `nightly.yml` fits the estimation example at night. It skips a night when nothing but documentation changed on `main` since the last
 run that passed, so a failed night is run again until it passes. You can also start it by hand (Actions > nightly > Run workflow).
 A pull request that changes only documentation gets the strict docs build, the lint and the tests that read the docs instead.
@@ -108,18 +111,30 @@ then lead nowhere. It downloads ActivitySim's example data (18 MB) and the shape
 
 1. **Open the release pull request:** the version in `pyproject.toml`, the date in `CHANGELOG.md`, and the release's description in
    `.github/release-notes/X.Y.Z.md`, a copy of `TEMPLATE.md` beside it.
-2. **Merge it, and wait for the full tests** on that commit, macOS too. When only documentation changed last, start them by hand (Actions > tests > Run
-   workflow). Merge nothing else until the release is out.
-3. **The maintainer starts the workflow** [release draft](https://github.com/asiripanich/choicegraph/actions/workflows/release-draft.yml)
-   on `main`, with the version. It makes a draft release from the notes and prints its address. It stops when `pyproject.toml` has
-   another version or the tests have not passed, and it never publishes.
-4. **The maintainer reads the draft and presses Publish.** The upload to PyPI and the release's docs start by themselves.
+2. **Merge it, and merge nothing else until the release is out.** The full tests, macOS too, and the browser tests run on that commit. When a
+   job is red or got no machine, repair it or run it again.
+3. **The draft release makes itself** once both have passed, with the notes as its description ([release draft](https://github.com/asiripanich/choicegraph/actions/workflows/release-draft.yml)).
+   It never publishes.
+4. **The maintainer reads the draft** on the [releases page](https://github.com/asiripanich/choicegraph/releases) **and presses Publish.** The
+   upload to PyPI and the release's docs start by themselves. PyPI never takes the same version twice, so a mistake after this needs a new version.
+
+**Something wrong in the draft?** Merge the repair. New notes change its description at once, and new code moves the draft when its tests have
+passed. Don't edit it on GitHub: the next update writes over that.
+
+<details>
+<summary>Which commit is released</summary>
+
+The newest commit of `main` with the version of `pyproject.toml` on which the tests and the browser tests passed. While that version is out
+already, as between two releases, the workflow does nothing. A push of only the changelog or other documentation starts no tests, so the draft stays on the
+commit before it. To release such a push too, start both by hand (Actions > tests, and Actions > browser > Run workflow).
+
+</details>
 
 <https://cg.amarin.dev> opens the docs of `dev`, which follow `main`, until 1.0 is released. From then on it opens `stable`, the latest
 release (`scripts/publish_docs.py`). The links in `README.md` name `dev` too: change `/dev/` to `/stable/` there in the release pull request of 1.0.
 The list of versions at the top left of a page leads to every other one.
 
-To correct the description of any release, change its file, merge, and run the same workflow with its version.
+To correct the description of a release that is out, change its file, merge, and start the same workflow by hand with its version.
 
 <details>
 <summary>What the notes look like</summary>
@@ -165,7 +180,33 @@ image, `![what it shows](../_static/NAME.svg)`: the build puts it into the page,
 them from `docs/_look.py`: `token("focus")`. For a picture in the README, which has no style sheet, `alone(svg, dark=True)` writes the
 colours out.
 
+**A label over lines or on a map** needs an outline in the colour of the page, or the lines cut through it. Draw it as two texts, the outline below and the
+label on top: `over(label)` in `docs/_look.py` does it. Don't use one text with `paint-order="stroke"`. Safari draws that letter by letter, and the
+outline of each letter covers a part of the one before it: "drives" looks like "dr ves" on an iPhone.
+
 Look at it in both themes before you open the pull request, and check that no text runs out of its box.
+
+</details>
+
+<details>
+<summary>Take the pictures of the app again</summary>
+
+When a screen of the browser app changes, its pictures are out of date. One command takes them all: it makes the projects, runs them, opens
+the app and clicks to each screen.
+
+```console
+$ scripts/data_pack.sh use DATA skims region-5k region-50k region-full
+$ uv run --group browser --extra mcp --extra aequilibrae --with pillow python docs/capture_app.py DATA WORK
+```
+
+`DATA` and `WORK` are folders outside the repository. For some of the pictures, name their groups: `docs/capture_app.py DATA WORK calibration city`.
+`--list` says which pictures are in each group, and `--out DIR` puts them somewhere else, so that you can look at them first. Projects that are in
+`WORK` already are not run again.
+
+What the pages show of a command is kept the same way: each `docs/capture_*.py` says at its top which pages it is for and what it needs.
+
+**Read the page beside a new picture**: its numbers may be in the words. A new picture goes in the list of `docs/capture_app.py`, or
+`tests/test_docs_pictures.py` fails.
 
 </details>
 

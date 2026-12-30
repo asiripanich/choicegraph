@@ -1,0 +1,32 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 250" role="img" aria-label="The last three releases in order, 0.4, 0.5 and 0.6, each with what it brought.">
+  <defs><marker id="cg-wnhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-box" x="6" y="10" width="264" height="230" rx="10"/>
+  <text class="cg-title" x="26" y="44">0.4</text>
+  <text class="cg-sub" x="250" y="44" text-anchor="end">28 December 2026</text>
+  <text class="cg-name" x="26" y="76">Easier to try, safer to trust</text>
+  <text class="cg-label" x="26" y="112">A model in a browser tab</text>
+  <text class="cg-label" x="26" y="138">A map from your zone file</text>
+  <text class="cg-label" x="26" y="164">A whole region on Windows</text>
+  <text class="cg-label" x="26" y="190">Silent faults repaired</text>
+  <text class="cg-label" x="26" y="216">Blocks for each step</text>
+  <path class="cg-arrow" d="M273,125 L295,125" marker-end="url(#cg-wnhead)"/>
+  <rect class="cg-box" x="298" y="10" width="264" height="230" rx="10"/>
+  <text class="cg-title" x="318" y="44">0.5</text>
+  <text class="cg-sub" x="542" y="44" text-anchor="end">29 December 2026</text>
+  <text class="cg-name" x="318" y="76">The whole job in a browser</text>
+  <text class="cg-label" x="318" y="112">Change any part of a model</text>
+  <text class="cg-label" x="318" y="138">A range on every forecast</text>
+  <text class="cg-label" x="318" y="164">Who gains from a policy</text>
+  <text class="cg-label" x="318" y="190">Future years beside today</text>
+  <text class="cg-label" x="318" y="216">Answers in an AI chat</text>
+  <path class="cg-arrow" d="M565,125 L587,125" marker-end="url(#cg-wnhead)"/>
+  <rect class="cg-cmd" x="590" y="10" width="264" height="230" rx="10"/>
+  <text class="cg-title" x="610" y="44" style="fill: var(--cg-focus, #6d28e8)">0.6</text>
+  <text class="cg-sub" x="834" y="44" text-anchor="end">30 December 2026</text>
+  <text class="cg-name" x="610" y="76">Finer scenarios, more maps</text>
+  <text class="cg-label" x="610" y="112">A change for one group alone</text>
+  <text class="cg-label" x="610" y="138">Compare specifications</text>
+  <text class="cg-label" x="610" y="164">Calibrate to traffic counts</text>
+  <text class="cg-label" x="610" y="190">A parent drives to school</text>
+  <text class="cg-label" x="610" y="216">Maps in the app and in a chat</text>
+</svg>

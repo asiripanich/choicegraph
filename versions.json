@@ -10,6 +10,11 @@
   "app": true
  },
  {
+  "name": "0.6.0",
+  "label": "0.6.0",
+  "app": true
+ },
+ {
   "name": "0.5.0",
   "label": "0.5.0",
   "app": true

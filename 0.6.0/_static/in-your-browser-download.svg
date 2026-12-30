@@ -1,0 +1,19 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 170" role="img" aria-label="From the browser tab, a zip of the project goes to your computer, where choicegraph opens it.">
+  <defs><marker id="cg-ziphead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-box" x="4" y="20" width="230" height="130" rx="10"/>
+  <text class="cg-title" x="119" y="62" text-anchor="middle">Your browser tab</text>
+  <text class="cg-sub" x="119" y="92" text-anchor="middle">change the model,</text>
+  <text class="cg-sub" x="119" y="112" text-anchor="middle">run it, look at it</text>
+  <rect class="cg-cmd" x="335" y="20" width="190" height="130" rx="10"/>
+  <text class="cg-title" x="430" y="62" text-anchor="middle" style="fill: var(--cg-focus, #6d28e8)">myregion.zip</text>
+  <text class="cg-sub" x="430" y="92" text-anchor="middle">the project and</text>
+  <text class="cg-sub" x="430" y="112" text-anchor="middle">all your changes</text>
+  <rect class="cg-box" x="626" y="20" width="230" height="130" rx="10"/>
+  <text class="cg-title" x="741" y="62" text-anchor="middle">Your computer</text>
+  <text class="cg-sub" x="741" y="92" text-anchor="middle">the same project, with</text>
+  <text class="cg-sub" x="741" y="112" text-anchor="middle">the same choices</text>
+  <path class="cg-arrow" d="M238,85 L331,85" marker-end="url(#cg-ziphead)"/>
+  <text class="cg-label" x="284" y="76" text-anchor="middle">download</text>
+  <path class="cg-arrow" d="M529,85 L622,85" marker-end="url(#cg-ziphead)"/>
+  <text class="cg-label" x="575" y="76" text-anchor="middle">unzip</text>
+</svg>

@@ -9,7 +9,7 @@ scenario changes there.** This page shows how to read that map in [the browser a
 
 ![The Results tab on its map of the roads in the evening peak: a wider road carries more vehicles and a darker one is fuller. A list beside the map names the longest full stretches, and bars under it pick the time of day](ui-roads.png)
 
-This is the [whole Bay Area](bay-area.md) in the evening peak: 352 km of road are at least 90% full. When driving costs 25 cents a mile in place of 18, it is 305 km.
+This is the [whole Bay Area](bay-area.md) in the evening peak: 360 km of road are at least 90% full. When driving costs 25 cents a mile in place of 18, it is 302 km.
 
 | Map | Width | Colour |
 |---|---|---|
@@ -18,8 +18,10 @@ This is the [whole Bay Area](bay-area.md) in the evening peak: 352 km of road ar
 | **Who uses it** | how many of the group that you picked | their share there: grey for much less than on the whole network, then darker violet for more |
 | **Change from** the base | how many more or fewer | blue for more, orange for less, grey within 2% |
 
-The two ways of a street lie side by side, each on the right of its middle line. **Streets** lays the map of OpenStreetMap under them
-([Streets under the map](models/inputs.md#streets-under-the-map)).
+From an [AI chat](ai-chat.md#straight-to-a-map), ask for a road or a line by its name, and this map opens there.
+
+The two ways of a street lie side by side, each on the right of its middle line. **Base map** lays a map of the place under them
+([A map under the results](ui-base-map.md)).
 
 ## Pick what it shows
 
@@ -56,14 +58,14 @@ A row of the list also takes the map to its road or line.
 Which roads do people with a low income drive on? Press **Who uses it** and pick the group. A road is as wide as their vehicles, and the darker its violet, the higher
 their share. The list names where it is highest.
 
-![The card of a road in Oakland: 39% of its morning traffic has a low income, where all roads together have 11%](ui-roads-who-link.png)
+![The card of a road in Oakland: 40% of its morning traffic has a low income, where all roads together have 11%](ui-roads-who-link.png)
 
 A click on a road or a line says who uses it. The mark on each bar is that group's share of the whole network.
 
 - **Pale** means under 30 sampled trips: too few to tell. A larger sample has fewer pale roads.
 - **Residents only.** Traffic that comes from a file, such as trucks and cars from outside, has no group, and the shares leave it out.
 - **Your own groups.** A project says what its trips are split by, with `by:` in the step that sums them
-  ([Who uses each road and line](extensions/aequilibrae.md#who-uses-each-road-and-line)). `examples/mtc_small` has income and purpose.
+  ([Who uses each road and line](extensions/aequilibrae.md#who-uses-each-road-and-line)). `examples/mtc/loop` has income and purpose.
 
 ## Where they live
 

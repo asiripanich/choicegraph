@@ -1,0 +1,189 @@
+# What's new in 0.3
+
+**Follow a whole city from downloads to a calibrated model, follow a household through its day, and see how far to trust each
+calibrated number.** Version 0.3 came out on
+27 December 2026. The [roadmap](../roadmap.md) says what comes next.
+
+| New | What you can do with it |
+| --- | --- |
+| [Brisbane from open data](#build-a-model-of-your-city-from-open-data) | copy each step for a city of your own |
+| [A household's day](#see-a-household-s-day-on-a-map) | follow a family through its day on a map, and ask why |
+| [What people could choose](#see-what-people-could-choose) | tell "they can't" from "they'd rather not" |
+| [Targets from a survey](#calibrate-to-your-survey) | calibrate with no target file to prepare |
+| [Any number as a target](#calibrate-to-any-number) | calibrate to what no model's probabilities give |
+| [How sure is it?](#see-how-far-to-trust-a-calibration) | see which targets and which results rest on little |
+| [Carry on](#carry-on-a-calibration-that-stopped) | lose nothing when a calibration stops |
+| [Calibrate in the browser](#calibrate-in-the-browser) | start one, follow it and read its report |
+| [Studies side by side](#compare-studies-in-the-browser) | see which decision is the surer one |
+| [Limits of a loop](#set-how-long-a-loop-runs) | change them in the browser app |
+| [More of `explain`](#ask-why-about-choices-that-hang-together) | ask why someone stays at home, or stops where they do |
+| [Park and ride](#park-and-ride) | import it from ActivitySim, and let destinations see the lots |
+
+## Build a model of your city from open data
+
+The new example is a model of South East Queensland, made only from files that anyone can download: a travel survey, a map, a
+timetable and the census. Its pages say what we did at each step and why, so that you can do the same for your city.
+
+```{clips} brisbane
+```
+
+**Try it:** [Brisbane, step by step](../brisbane.md) has the commands. It takes 3 GB of disk and 16 GB of memory.
+
+## See a household's day on a map
+
+Open one household of a run and follow its people through the day, on a map and a timeline. Click a trip or a place to see why it was
+chosen: how likely it was, what else was available, and what would have changed it. So you can see whether a day makes sense before you trust
+the totals.
+
+```{clips} households
+```
+
+**Try it:** click through the households of [the model in your browser](../in-your-browser.md), with nothing to install. For a run of your own, open the project with `choicegraph ui`
+and choose the tab **Explain** ([how to read it](../ui-results.md#explain)).
+
+## See what people could choose
+
+Few people take the bus. Is there none for them, or do they prefer something else? The Results tab shows, for each option and each group of
+people, how many it was available to beside how many chose it.
+
+```{clips} app-results
+```
+
+**Try it:** open a run on the Results tab and press **What they could choose** ([how to read it](../ui-results.md#what-people-could-choose)). The
+[model in your browser](../in-your-browser.md) has it too, with nothing to install.
+
+## Calibrate to your survey
+
+Name the survey, and choicegraph works out the targets from it. It counts them with the same summary as the run's, so both sides
+mean the same thing.
+
+```{clips} calibrate-to-your-survey
+```
+
+**Try it:** add `survey:` to `calibration.yaml` and leave out the target's `file:`.
+
+```yaml
+# calibrations/work_modes/calibration.yaml
+survey: ../../../survey
+targets:
+  work_modes:
+    summary: {from: tours, where: tour_type == 'work', share_of: tour_mode}
+    tolerance: 0.01
+```
+
+[Targets from a survey](../calibration-targets.md#targets-from-a-survey) says what the survey project needs.
+
+## Calibrate to any number
+
+Some numbers follow from no model's probabilities, such as the share of households where everybody stays at home. They can be
+targets too. choicegraph runs the models again in each pass, counts the number, and learns how strongly each shift moves it.
+
+```{clips} calibrate-to-any-number
+```
+
+**Try it:** count the number in a summary, and name the shift that moves it with `link:`
+([how](../calibration-targets.md#any-number-a-run-gives)).
+
+## See how far to trust a calibration
+
+A calibration can meet every target and still end in a wrong number. Two checks tell you when.
+
+- **How sure is a target?** Put the number of observations behind each row in an `n` column. A row from a few people then pulls less,
+  and you are warned.
+- **Does anything hold this shift?** The report says how far each shift could move before the targets showed it.
+
+```{clips} how-sure-is-a-target can-you-trust
+```
+
+**Try it:** the second needs nothing from you. For the first, add `n` to the target's CSV
+([how](../calibration-targets.md#how-sure-is-a-target)).
+
+## Carry on a calibration that stopped
+
+After Ctrl-C, a full disk or a shutdown, a calibration goes on from its last pass. It ends in the same coefficients as one that
+never stopped.
+
+```{clips} carry-on-a-calibration
+```
+
+**Try it:**
+
+```console
+$ choicegraph calibrate work_modes --resume
+```
+
+With `--passes` it also gives more passes to a calibration that used them up
+([how](../calibration.md#carry-on-a-calibration-that-stopped)).
+
+## Calibrate in the browser
+
+See what a calibration will move before it starts, follow each pass, stop it and carry it on. Its report draws every target before
+and after. Click a target to see which changes moved it.
+
+```{clips} app-calibrate
+```
+
+**Try it:** open the project with `choicegraph ui`, and choose **Calibrate it** on the Run tab ([how](../ui-run.md#a-calibration)).
+
+## Compare studies in the browser
+
+Put two uncertainty studies side by side: what each takes as uncertain, the range of every result, and each run as a dot.
+
+```{clips} compare-studies
+```
+
+**Try it:** pick the studies on the Results tab ([how](../ui-results.md#how-sure-the-numbers-are)).
+
+## Set how long a loop runs
+
+A demand and supply loop has a page of its own in the browser app. Set the most passes it may take, and how little demand may still move
+when it stops early.
+
+```{clips} loop-limits
+```
+
+**Try it:** click the loop in the run order ([how](../ui-run.md#the-limits-of-a-loop)).
+
+## Ask why about choices that hang together
+
+Some choices are part of a larger one, such as the day that a household's people plan together. `explain` answers for them too: the
+daily activity pattern, joint tours, stops, the hours of tours and trips, and the vehicle taken.
+
+```{clips} explain-more
+```
+
+**Try it:** ask about one person's day in a run of your own ([more to ask](../explain.md#choices-that-hang-together)).
+
+```console
+$ choicegraph explain base cdap --where person=42
+```
+
+## Park and ride
+
+A tour can drive to a lot and ride from there. Three choices know about the lots: where to go, which lot, and which mode. A full lot
+sends tours elsewhere. On ActivitySim's example with made-up lots, all 5,000 households choose what they choose in ActivitySim.
+
+```{clips} park-and-ride
+```
+
+**Try it:** import your ActivitySim configs. The import takes the park and ride settings with it
+([how](../extensions/activitysim/park-and-ride.md)).
+
+## Also new
+
+- **A run says at once what is missing**: an input file, the skims or a Python package, with the command that brings it
+  ([how](../models/inputs.md#say-where-the-files-come-from)).
+- **`lint` finds mistakes** that would give other results than you meant.
+- **A small choice log**: 1.34 GB for the whole Bay Area ([what it holds](../concepts/choice-log.md)).
+- **A run in blocks** refuses at the start what it cannot do.
+- **Faults are fixed**, in runs in blocks, the ActivitySim import, estimation, transit and more ([every change](changelog.md)).
+- **Cars count to the zone they park in** in the trip matrices ([how](../import-activitysim.md#where-a-trip-parks)).
+
+## Results that can differ
+
+- A calibration may give other shifts than in 0.2, most of all where its targets cannot all be met or its CSV already has an `n` column.
+- Some results differ because a fault is fixed: transit where zones share a stop, two-zone models that sample with `via: alt`, zones
+  that choose among zones, a weighted run with `skip_failed_households` in percent, and an estimated nest that holds every alternative.
+- The choice log's `margin` column is empty unless a run asks for it with `save: {margin: true}`.
+
+[Every change of 0.3](changelog.md) has the details.

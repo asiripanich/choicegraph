@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 236" width="720" height="236" role="img" aria-label="Two people of a household over a day. Their trips to the shops and back have the same times, places and mode, so they are one joint tour. The trips to work and to school stay their own." font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
+  <defs><marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--cg-mid, #5e596b)"/></marker></defs>
+  <rect width="720" height="236" rx="6" fill="var(--cg-paper, #ffffff)"/>
+  <path d="M104 34v128" stroke="var(--cg-line, #e6e3ec)"/><text x="104" y="26" text-anchor="middle" font-size="11.5">7:00</text>
+  <path d="M188 34v128" stroke="var(--cg-line, #e6e3ec)"/><text x="188" y="26" text-anchor="middle" font-size="11.5">9:00</text>
+  <path d="M272 34v128" stroke="var(--cg-line, #e6e3ec)"/><text x="272" y="26" text-anchor="middle" font-size="11.5">11:00</text>
+  <path d="M356 34v128" stroke="var(--cg-line, #e6e3ec)"/><text x="356" y="26" text-anchor="middle" font-size="11.5">13:00</text>
+  <path d="M440 34v128" stroke="var(--cg-line, #e6e3ec)"/><text x="440" y="26" text-anchor="middle" font-size="11.5">15:00</text>
+  <path d="M524 34v128" stroke="var(--cg-line, #e6e3ec)"/><text x="524" y="26" text-anchor="middle" font-size="11.5">17:00</text>
+  <path d="M608 34v128" stroke="var(--cg-line, #e6e3ec)"/><text x="608" y="26" text-anchor="middle" font-size="11.5">19:00</text>
+  <path d="M692 34v128" stroke="var(--cg-line, #e6e3ec)"/><text x="692" y="26" text-anchor="middle" font-size="11.5">21:00</text>
+  <rect x="533.2" y="42" width="158.0" height="116" rx="8" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="16" y="76.5" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Parent</text>
+  <text x="16" y="132.5" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Child</text>
+  <path d="M125.0 72H503.0" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/>
+  <rect x="145.0" y="58" width="338.0" height="28" rx="5" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <circle cx="125.0" cy="72" r="5" fill="var(--cg-rest, #9a96a6)"/><circle cx="503.0" cy="72" r="5" fill="var(--cg-rest, #9a96a6)"/>
+  <text x="314.0" y="76.5" text-anchor="middle" fill="var(--cg-ink, #17141f)">work, drives alone</text>
+  <path d="M162.8 128H452.6" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/>
+  <rect x="182.8" y="114" width="249.8" height="28" rx="5" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <circle cx="162.8" cy="128" r="5" fill="var(--cg-rest, #9a96a6)"/><circle cx="452.6" cy="128" r="5" fill="var(--cg-rest, #9a96a6)"/>
+  <text x="307.70000000000005" y="132.5" text-anchor="middle" fill="var(--cg-ink, #17141f)">school, walks</text>
+  <path d="M549.2 72H675.2" stroke="var(--cg-focus, #6d28e8)" stroke-width="1.5"/>
+  <rect x="569.2" y="58" width="86.0" height="28" rx="5" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-focus, #6d28e8)"/>
+  <circle cx="549.2" cy="72" r="5" fill="var(--cg-focus, #6d28e8)"/><circle cx="675.2" cy="72" r="5" fill="var(--cg-focus, #6d28e8)"/>
+  <text x="612.2" y="76.5" text-anchor="middle" fill="var(--cg-ink, #17141f)">shops, car</text>
+  <path d="M549.2 128H675.2" stroke="var(--cg-focus, #6d28e8)" stroke-width="1.5"/>
+  <rect x="569.2" y="114" width="86.0" height="28" rx="5" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-focus, #6d28e8)"/>
+  <circle cx="549.2" cy="128" r="5" fill="var(--cg-focus, #6d28e8)"/><circle cx="675.2" cy="128" r="5" fill="var(--cg-focus, #6d28e8)"/>
+  <text x="612.2" y="132.5" text-anchor="middle" fill="var(--cg-ink, #17141f)">shops, car</text>
+  <text x="612.2" y="184" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">one joint tour of two people</text>
+  <text x="592.2" y="206" text-anchor="middle">same start, end, places and mode</text>
+  <text x="314" y="184" text-anchor="middle">each their own tour</text>
+</svg>

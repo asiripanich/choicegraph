@@ -157,7 +157,7 @@ function Bar({ place, visit, h, n, list, finder, setFinder, open, rerun, moving 
   return html`<div class="hh-bar">
     <${Halves} place=${place} visit=${visit} />
     <div class="hh-step" role="group" aria-label="The list of households">${stepper(-1, "‹", "The household before")}${stepper(1, "›", "The next household")}</div>
-    <h1>${h ? h.title : place.id ? `Household ${place.id}` : "Explain"}</h1>
+    ${h ? html`<${Heading} h=${h} />` : html`<h1>${place.id ? `Household ${place.id}` : "Explain"}</h1>`}
     <div class="hh-chips" role="group" aria-label="Whose day" ref=${chips} onWheel=${(e) => { if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY; }}>
       ${h && h.people.length ? html`${chip(0, "Everyone")}${h.people.map((p) => chip(p.n, html`<${Disc} n=${p.n} /> ${p.name}`))}` : null}</div>
     <div class="hh-right">
@@ -165,6 +165,17 @@ function Bar({ place, visit, h, n, list, finder, setFinder, open, rerun, moving 
         ${its ? null : html`<option value=${run}>${run} (gone)</option>`}${runs.map((r) => html`<option value=${r.name}>${r.name}</option>`)}</select>` : null}
       ${all && all.refused ? null : html`<${Finder} place=${place} list=${list} finder=${finder} setFinder=${setFinder} open=${open} />`}</div>
   </div>`;
+}
+
+// who lives in the household and where, short: a figure with a number for the adults, a child with a balloon for the children, and the place.
+// The whole sentence is what a pointer over it and a screen reader get
+function Heading({ h }) {
+  const known = h.people.every((p) => p.adult !== null);  // else one figure counts everybody, as the sentence does
+  const children = known ? h.people.filter((p) => !p.adult).length : 0, adults = h.people.length - children;
+  const some = (is, of) => of ? html`<span class="hh-some"><${Icon} is=${is} />${of}</span>` : null;
+  return html`<h1 class="hh-title" title=${h.title}><span class="unseen">${h.title}</span>
+    <span class="hh-who" aria-hidden="true">${h.people.length ? html`${some("adult", adults)}${some("child", children)}` : "Nobody"}</span>
+    <span class="hh-town" aria-hidden="true">${first(h.place(h.home))}</span></h1>`;
 }
 
 // the button that opens the list of the run's households, and the list
@@ -303,7 +314,8 @@ function drawingOf(h, n, choice, zones, open) {
   const who = n ? [h.people[n - 1]] : h.people, home = at(h.home);
   const paths = pathsOf(h, n, choice, who, at, open), strong = paths.filter((p) => p.hot);
   const stops = stopsOf(h, n, choice, who, at, new Set(strong.flatMap(({ trip }) => [trip.from, trip.to])), open);
-  const own = choice && choice.zone !== null ? at(choice.zone) : null;  // the place that was chosen, also when nobody goes there on this day
+  // the place that was chosen, also when nobody goes there on this day, and the one that a later step put in its stead
+  const own = choice ? [choice.zone, choice.now && choice.now.zone].filter((zone) => zone !== null).map(at).filter(Boolean) : [];
   const still = [...stops.marks, home && { kind: "home", at: home }, ...stops.labels].filter(Boolean);
   const discs = choice || !h.timed ? [] : who.map((p) => ({ p, item: { kind: "person", n: p.n, colour: colourOf(p.n),
     says: n ? p.name : `See the day of ${lower(p.name)}`, go: n ? undefined : () => open({ n: p.n }) } }));
@@ -313,7 +325,7 @@ function drawingOf(h, n, choice, zones, open) {
   };
   // what is about no trip or tour, such as where to work, is seen from home
   const fromHome = !choice || choice.trip === null && choice.tour === null || !strong.length;
-  const frame = [...(strong.length || own ? strong : paths).flatMap(({ item }) => [item.from, item.to]), own, fromHome ? home : null].filter(Boolean);
+  const frame = [...(strong.length || own.length ? strong : paths).flatMap(({ item }) => [item.from, item.to]), ...own, fromHome ? home : null].filter(Boolean);
   return { frame, key: `${h.run}|${JSON.stringify(frame)}`, items };
 }
 
@@ -369,7 +381,7 @@ function stopsOf(h, n, choice, who, at, ends, open) {
       marks.set(zone, mark);
       if (!ends.has(zone)) continue;
       mark.colours = [...new Set([...mark.colours, colourOf(p.n)])];
-      if (choice && zone === choice.zone) continue;
+      if (choice && (zone === choice.zone || choice.now && zone === choice.now.zone)) continue;
       const what = `${zone}|${says}`;
       const label = labels.get(what) || { kind: "label", at: at(zone), text: says || "Stop", more: h.place(zone), says: `${says || "Stop"}, ${h.place(zone)}`, go: why(trip), times: [] };
       labels.set(what, label);
@@ -445,9 +457,9 @@ function Choice({ h, c, who, open }) {
   const trip = c.trip === null ? null : h.trip(c.trip), rare = c.below >= RARE && c.chance <= 0.5 && c.chance > 0;
   const when = trip && h.timed && c.kind !== "when" ? `, the trip at ${timeSays(trip.leave)}` : "";
   const chance = c.chance ? `Chance ${chanceSays(c.chance)}${rare ? ", in the least likely 1% of its kind" : ""}` : notDrawn(c);
-  const says = `${c.title}: ${c.took}. ${whoseSays(h, c)}${when}. ${chance}`;
+  const says = `${c.title}: ${c.took}${c.now ? `, which a later step changed to ${c.now.says}` : ""}. ${whoseSays(h, c)}${when}. ${chance}`;
   return html`<button class="hh-ch" title=${says} aria-label=${says} onClick=${() => open({ choice: c.id })}><${Icon} is=${kindIcon(c)} />
-    <span class="hh-took"><b>${c.took}</b> <span class="mut">${lower(c.title)}</span></span>${who && c.who.length ? html`<${Whose} who=${c.who} />` : null}
+    <span class="hh-took"><b>${c.took}</b> <span class="mut">${c.now ? `then ${c.now.says}, ` : ""}${lower(c.title)}</span></span>${who && c.who.length ? html`<${Whose} who=${c.who} />` : null}
     ${c.chance ? html`<span class="hh-meter"><i style=${{ width: `${Math.max(2, c.chance * 100)}%` }}></i></span>` : null}
     <span class="hh-chance">${rare ? html`<i class="hh-rare"></i>` : null}${c.chance ? chanceSays(c.chance) : html`<span class="mut">not drawn</span>`}</span></button>`;
 }

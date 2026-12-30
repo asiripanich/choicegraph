@@ -9,10 +9,11 @@ does that with choicegraph, for the people of [Brisbane](brisbane.md).
 :file: _generated/showcase/video-brisbane-tasha.html
 ```
 
-![One home from 5 in the morning to 5 in the afternoon. Ben has the car until ten, for work and a shop. Anna goes to work by bicycle. Leo rides to school with somebody else, and Anna fetches him with the car at half past three](_static/brisbane/tasha-day.svg)
+![One home from 5 in the morning to 5 in the afternoon. Before six, Anna drives Ben to work and comes home again. Later she takes Leo to school and goes on to her own work. Ben walks from work to a shop, and rides home with somebody else. At half past three Anna fetches Leo with the car](_static/brisbane/tasha-day.svg)
 
-*A home of the model, with names that we made up.* Ben and Anna both want the car in the morning, and it is worth most to Ben. In the
-afternoon it is at home, and so is Anna: she fetches Leo.
+*A home of the model, with names that we made up.* Ben and Anna both want the car in the morning, and it is worth most to Anna. But when Ben leaves, she and
+the car are still at home, so she drives him. Then she drives to work herself, and to take Leo to school first costs her only nine more minutes. When Ben goes home, the car
+is at Anna's work, and he rides with somebody else.
 
 **It is here to learn from, and to take parts from.** For a forecast of Brisbane use [the calibrated model](brisbane-calibration.md), which is closer to the
 survey.
@@ -34,18 +35,18 @@ their constants. What has to fit together, such as a day or the cars of a home, 
 
 ## What it gets right, and where it falls short
 
-![Of 100 children driven to or from school, someone of the home drives at that hour for 98 in the survey, 37 in the calibrated model and 95 in this example. For every 1,000 people a day, there are 118 tours only to take someone somewhere in the survey, 126 in the calibrated model and 142 in this example](_static/brisbane/tasha.svg)
+![Of 100 rides of children to other places than school, someone of the home drives at that hour for 95 in the survey, 38 in the calibrated model and 85 in this example. For every 1,000 people a day, there are 128 tours only to take someone somewhere in the survey, 139 in the calibrated model and 148 in this example](_static/brisbane/tasha.svg)
 
-Both models are compared with homes of the survey that neither has seen. Both share the cars of a home, so no home with a car has more out than it owns.
-But only here does somebody drive the child: the calibrated model knows that the child rides along, and not with whom.
+Both models are compared with homes of the survey that neither has seen. Both share the cars of a home, so no home with a car has more out than it owns. And in both a parent
+really [takes the child to school](brisbane-lifts.md). But only here does somebody drive the child to sport, to a friend or to a shop too.
 
 - **It makes too many tours to drive someone.** So people make 1.11 tours a day, and 1.07 in the survey. A parent who takes a child to a shop or to sport
   stays there too 9 times out of 10 in the survey, and 7 times out of 10 here. The others drive home, and come back.
-- **When people leave is further from the survey**: the shares of the hours differ by 12%, where the calibrated model's differ by 9%. That one was calibrated
-  in five stages, hours included, and this one in two, without hours. How people travel is nearly as close: 7%, and 6% in the calibrated model.
+- **When people leave is further from the survey**: the shares of the half hours in which tours leave differ by 16%, where the calibrated model's differ by 13%. That one was calibrated
+  in six stages, hours included, and this one in two, without hours. How people travel is nearly as close: 9%, and 7% in the calibrated model.
 - **Its cars don't go on the roads.** It takes the travel times that people gave in the survey.
 
-All 3.78 million people take under 4 minutes and 8.8 GB of memory on 4 cores. With `--workers 4 --blocks 16` it is 4.9 GB, and 23 seconds more.
+All 3.78 million people take 4 and a half minutes and 7.7 GB of memory on 4 cores. With `--workers 4 --blocks 16` it is 4.9 GB, and hardly slower.
 
 ## Try it
 

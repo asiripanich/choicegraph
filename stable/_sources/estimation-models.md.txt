@@ -127,7 +127,7 @@ models:
 ```
 
 - **The survey needs the number of each tour** that `rounds:` names (`tour_num`): the order in which a person's tours are
-  scheduled. [`examples/mtc_estimation`](examples.md#mtc_estimation) makes it from the tours' types, in `survey/adapters.py`.
+  scheduled. [`examples/mtc/estimate`](examples.md#mtcestimate) makes it from the tours' types, in `survey/adapters.py`.
 - **The hours of a joint tour are those of everyone on it.** They come from the survey's `joint_tour_participants`, a row
   for each person on each joint tour. Lint asks for the table when a model needs it.
 

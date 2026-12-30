@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 254" width="720" height="254" role="img" aria-label="Share of trips by half hour of departure, in the survey and in the run" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="254" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">When trips leave, by the half hour</text>
+<rect x="16" y="38" width="11" height="11" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text x="33.0" y="48.0" text-anchor="start">Survey, 2025 and 2026</text>
+<rect x="191" y="38" width="11" height="11" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="207.6" y="48.0" text-anchor="start">Model</text>
+<path d="M40,193.0h664" stroke="var(--cg-edge, #c9c4d4)" stroke-dasharray="2 4"/>
+<text x="34.0" y="197.0" text-anchor="end" font-size="11">2%</text>
+<path d="M40,166.0h664" stroke="var(--cg-edge, #c9c4d4)" stroke-dasharray="2 4"/>
+<text x="34.0" y="170.0" text-anchor="end" font-size="11">4%</text>
+<path d="M40,139.1h664" stroke="var(--cg-edge, #c9c4d4)" stroke-dasharray="2 4"/>
+<text x="34.0" y="143.1" text-anchor="end" font-size="11">6%</text>
+<path d="M40,112.1h664" stroke="var(--cg-edge, #c9c4d4)" stroke-dasharray="2 4"/>
+<text x="34.0" y="116.1" text-anchor="end" font-size="11">8%</text>
+<path d="M40,220h664" stroke="var(--cg-edge, #c9c4d4)"/>
+<path d="M40.0,216.0L57.0,213.0L74.1,206.9L91.1,201.4L108.1,189.8L125.1,187.0L142.2,150.3L159.2,142.1L176.2,70.0L193.2,164.8L210.3,176.7L227.3,191.2L244.3,184.8L261.3,199.8L278.4,194.9L295.4,198.2L312.4,190.4L329.4,201.0L346.5,198.8L363.5,202.4L380.5,181.6L397.5,134.3L414.6,100.6L431.6,157.6L448.6,153.2L465.6,154.0L482.7,170.2L499.7,176.8L516.7,191.0L533.7,205.7L550.8,208.0L567.8,211.9L584.8,206.9L601.8,215.5L618.9,213.6L635.9,217.6L652.9,217.7L669.9,218.3L687.0,217.5L704.0,219.5" fill="none" stroke="var(--cg-rest, #9a96a6)" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M40.0,214.1L57.0,212.7L74.1,203.8L91.1,200.9L108.1,186.8L125.1,184.8L142.2,159.8L159.2,145.4L176.2,101.6L193.2,158.6L210.3,184.5L227.3,192.4L244.3,186.9L261.3,193.2L278.4,190.5L295.4,195.1L312.4,193.7L329.4,197.8L346.5,194.1L363.5,197.1L380.5,184.0L397.5,152.6L414.6,116.8L431.6,167.6L448.6,154.8L465.6,161.5L482.7,154.9L499.7,173.0L516.7,185.1L533.7,193.9L550.8,201.3L567.8,204.9L584.8,206.8L601.8,209.8L618.9,211.2L635.9,213.5L652.9,216.2L669.9,217.0L687.0,216.4L704.0,215.7" fill="none" stroke="var(--cg-focus, #6d28e8)" stroke-width="2.5" stroke-linejoin="round"/>
+<text x="108.1" y="237.0" text-anchor="middle" font-size="11">6:00</text>
+<text x="210.3" y="237.0" text-anchor="middle" font-size="11">9:00</text>
+<text x="312.4" y="237.0" text-anchor="middle" font-size="11">12:00</text>
+<text x="414.6" y="237.0" text-anchor="middle" font-size="11">15:00</text>
+<text x="516.7" y="237.0" text-anchor="middle" font-size="11">18:00</text>
+<text x="618.9" y="237.0" text-anchor="middle" font-size="11">21:00</text>
+</svg>

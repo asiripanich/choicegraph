@@ -75,15 +75,16 @@ export function drawing(its, { look, marked = [], says, go }) {
   }
 
   return {
-    draw(c, v, r) {
+    // of: what becomes of a colour (#rrggbb) on the ground that lies there; on a dark one light and dark change places
+    draw(c, v, r, of = (colour) => colour) {
       const grown = growth(its, v), shown = marked.filter((i) => !Number.isNaN(wide[i]));
       c.setTransform(r, 0, 0, r, 0, 0);
       c.lineCap = "round";
       c.globalAlpha = shown.length > 1 ? 0.3 : 1;
-      for (const set of inOrder) stroke(c, v, set.links, Math.max(0.5 / r, set.wide * grown), set.colour);
+      for (const set of inOrder) stroke(c, v, set.links, Math.max(0.5 / r, set.wide * grown), of(set.colour));
       c.globalAlpha = 1;
-      for (const [edge, colour] of [[7, "rgba(255,255,255,.95)"], [3.4, CASING]]) for (const i of shown) stroke(c, v, [i], wide[i] * grown + edge, colour, edge);
-      for (const i of shown) stroke(c, v, [i], wide[i] * grown + 0.4, look(i).colour);
+      for (const [edge, colour] of [[7, "#ffffff"], [3.4, CASING]]) for (const i of shown) stroke(c, v, [i], wide[i] * grown + edge, of(colour), edge);
+      for (const i of shown) stroke(c, v, [i], wide[i] * grown + 0.4, of(look(i).colour));
       c.lineCap = "butt";
     },
     // the nearest link at a pixel. slack: the pixels that a finger may be off

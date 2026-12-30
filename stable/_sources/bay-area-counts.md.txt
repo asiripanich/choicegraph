@@ -66,7 +66,7 @@ You need a clone of the repository (`uv sync --extra aequilibrae`), about 10 GB 
 downloads 1.0 GB. `WORK` is a folder of your choosing.
 
 ```console
-$ uv run python examples/mtc_region/build.py WORK --households all --shadow-pricing --other-traffic --transit
+$ uv run python examples/mtc/loop-region/build.py WORK --households all --shadow-pricing --other-traffic --transit
 $ uv run choicegraph run WORK/project --name region --workers 4 --blocks 12
 $ uv run --with pyreadr python benchmarks/aequilibrae/counts.py WORK/cache WORK/counts.parquet
 $ uv run python benchmarks/aequilibrae/compare_counts.py WORK/counts.parquet WORK/project/runs/region
@@ -96,7 +96,7 @@ The steps after the last pass were run apart from the others.
   the other direction, or a count far from its neighbours'. That leaves half of the freeway miles, and few other roads.
 - **Cars of the region's households** are the models' own trips.
 - **Trucks, and vehicles from outside the region**, are not modelled person by person. They follow the equations and totals of MTC's
-  Travel Model One ([what is in them](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#with-the-other-traffic)).
+  Travel Model One ([what is in them](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/loop-region#with-the-other-traffic)).
 - **Trips by mode and boardings** are the figures MTC calibrated its model to, from the 2012 California Household Travel Survey, the
   on-board surveys and the operators' counts of 2015.
 

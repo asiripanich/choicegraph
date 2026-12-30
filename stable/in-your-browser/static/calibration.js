@@ -2,6 +2,8 @@
 // target, and what the calibration changed. The numbers come from ui/calibration.py.
 import { html, useState } from "./vendor/preact-htm.js";
 import { api, first, labelOf, plural } from "./common.js";
+import { BASE } from "./compare-numbers.js";
+import { CALIBRATE, Next, point } from "./next.js";
 import { Table } from "./runs.js";
 
 const LONG = 12;  // a target with more rows than this shows those that were or are off
@@ -30,7 +32,12 @@ const off = (r) => r.after === null ? 0 : Math.abs(r.after - r.target) / r.toler
 export function Calibration({ c, open, compare, accepted }) {
   const calibrated = c.targets.filter((t) => t.calibrated);
   const only = c.targets.filter((t) => !t.calibrated);
+  const { is } = c.standing, left = c.rows - c.met;
   return html`<div class="calib">
+    ${is === "kept" ? html`<${Next} way=${CALIBRATE} at=${3} says=${left ? `decide about the ${plural(left, "row")} still off` : "see what else the new numbers move"}
+      more=${left ? "Why it ended is below. Change the calibration and run it again, or accept the numbers as they are." : "If you like them, accept them: only then does your project change."}>
+      <button class="link" onClick=${() => point(".vnext .btn.strong")}>Where do I accept?</button>${compare ? html`<button class="btn strong" onClick=${compare}>Compare the runs</button>` : null}</${Next}>` :
+      is === "accepted" ? html`<${Next} way=${CALIBRATE} at=${5} says="go on with your project" more="Every new run and scenario uses these numbers now." />` : null}
     <${Verdict} c=${c} targets=${calibrated} compare=${compare} accepted=${accepted} />
     <section class="card wide" aria-label="Targets">
       <h2>Before and after</h2>
@@ -87,7 +94,7 @@ function Standing({ c, compare, accepted }) {
 }
 
 // ---------------------------------------------------------------------- the targets
-const Dot = ({ met, before }) => before ? html`<svg class="cmark" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="#fff" stroke="#5b616e" stroke-width="1.6" /></svg>` :
+const Dot = ({ met, before }) => before ? html`<svg class="cmark" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="var(--page)" stroke=${BASE} stroke-width="1.6" /></svg>` :
   met ? html`<svg class="cmark" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.6" fill="var(--good)" /></svg>` :
   html`<svg class="cmark" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 .8 11.2 6 6 11.2 .8 6Z" fill="var(--bad)" /></svg>`;
 
@@ -162,7 +169,7 @@ function Why({ r, t, shifts }) {
   return html`<div class="vdetail">
     <p>${r.before === null || r.after === null ? null : html`From ${value(r.before, t)} to <b>${value(r.after, t)}</b>. The target is ${value(r.target, t)}, give or take ${apart(r.tolerance, t, false)}.`}
       ${r.drawn !== null ? html` <span class="mut">The run itself drew ${value(r.drawn, t)}: chance moves it a little.</span>` : null}</p>
-    ${r.error !== null ? html`<p class=${r.few || wider ? "" : "mut"}>The target rests on ${ofAll(r) || `a sample of ${group(r.sample, 0)}`}, so it may itself be ${apart(2 * r.error * Math.abs(r.target), t, false)} off, by the chance of who was asked.
+    ${r.error !== null ? html`<p class=${r.few || wider ? "" : "mut"}>${r.sample === null ? html`The count may itself be ${apart(2 * r.error * Math.abs(r.target), t, false)} off.` : html`The target rests on ${ofAll(r) || `a sample of ${group(r.sample, 0)}`}, so it may itself be ${apart(2 * r.error * Math.abs(r.target), t, false)} off, by the chance of who was asked.`}
       ${wider ? ` That is why its tolerance is ${apart(r.tolerance, t, false)}, not the ${apart(r.asked, t, false)} asked for.` : null}
       ${r.few ? html` One standard error is ${group(100 * r.error, 0)}% of the target. To leave the row out, write <span class="mono">no</span> under a <span class="mono">use</span> column of the target's CSV.` : null}</p>` : null}
     ${seen.length ? html`<table class="vmoves"><thead><tr><th>What moved it</th><th></th><th class="r">by about</th></tr></thead><tbody>${seen.map((m) => html`<tr>

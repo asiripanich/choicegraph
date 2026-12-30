@@ -4,13 +4,14 @@
 // Here too is what the map, the timeline and the panel say alike: a person's colour, an icon, a time and a chance.
 import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 import { first } from "./common.js";
+import { onPage } from "./look.js";
 
 // ---------------------------------------------------------------------- what every part of the screen shows alike
 // by the number of a person, which always stands beside it; 0 is the household as one, and what a number without a colour of its own gets
 const COLOURS = ["#5d5f6b", "#1f62cc", "#cd3b80", "#0a6b43", "#a86800", "#0080a0"];
-const PALE = ["#e9e9ef", "#dfe9fa", "#f9e1ec", "#d9ece3", "#f5e8d0", "#d6ecf2"];
+const PALE = ["#e9e9ef", "#dfe9fa", "#f9e1ec", "#d9ece3", "#f5e8d0", "#d6ecf2"].map((pale, n) => `light-dark(${pale}, ${["#2f3039", "#1a2f52", "#4a2036", "#143828", "#43300f", "#113a47"][n]})`);
 export const colourOf = (n) => COLOURS[n] || COLOURS[0];
-export const Disc = ({ n, small }) => html`<span class=${small ? "hh-n hh-small" : "hh-n"} style=${{ background: colourOf(n) }}>${n}</span>`;
+export const Disc = ({ n, small }) => html`<span class=${small ? "hh-n hh-small" : "hh-n"} style=${{ background: onPage(colourOf(n)) }}>${n}</span>`;
 
 const LOOKS = { car: "car", taxi: "taxi", transit: "bus", bike: "bike", walk: "walk" };  // how a mode is drawn -> its icon
 export const iconOf = (look) => LOOKS[look] || "dot";
@@ -134,11 +135,16 @@ export function makeClock(t) {
 
 // what of(clock) gives, for words that follow a clock: rendered again only when it changes, at most five times a second
 export function useClock(clock, of) {
-  const [, show] = useState(null);
-  const now = useRef(of);
+  const [, draw] = useState(null);
+  const now = useRef(of), says = of(clock), drawn = useRef(says);
   now.current = of;
-  useEffect(() => clock.slowly(() => show(now.current(clock))), [clock]);
-  return of(clock);
+  drawn.current = says;
+  useEffect(() => {
+    const hear = () => { if (now.current(clock) !== drawn.current) draw({}); };
+    hear();  // the clock may have been set after this was drawn and before it could be heard
+    return clock.slowly(hear);
+  }, [clock]);
+  return says;
 }
 
 // ---------------------------------------------------------------------- the timeline
@@ -263,7 +269,7 @@ export function Timeline({ h, n, choice, clock, open, skip }) {
     const px = wide * ((b.clear || b.to) - b.from) / (to - from), trip = b.kind === "trip";
     const go = b.choice ? () => open({ choice: b.choice }) : n ? null : () => open({ n: b.n });
     const props = { key: `${b.kind}${b.from}`, title: b.says, class: `hh-b hh-${b.kind}${marked.has(b) ? " hh-sel" : later(b) ? " hh-later" : ""}`,
-      style: { left: at(b.from), width: `${(100 * ((trip ? Math.max(b.to, b.from + SHORT) : b.to) - b.from) / (to - from)).toFixed(3)}%`, [trip ? "background" : "--hh-own"]: colourOf(b.n), "--hh-pale": PALE[b.n] || PALE[0] } };
+      style: { left: at(b.from), width: `${(100 * ((trip ? Math.max(b.to, b.from + SHORT) : b.to) - b.from) / (to - from)).toFixed(3)}%`, [trip ? "background" : "--hh-own"]: onPage(colourOf(b.n)), "--hh-pale": PALE[b.n] || PALE[0] } };
     const body = trip ? px > 17 && !laned ? html`<${Icon} is=${iconOf(b.look)} />` : null : fit(px, ...b.text);
     return go ? html`<button ...${props} aria-label=${b.says} aria-current=${marked.has(b) ? "true" : null} onClick=${go}>${body}</button>` : html`<span ...${props}>${body}</span>`;
   };
@@ -277,7 +283,7 @@ export function Timeline({ h, n, choice, clock, open, skip }) {
   };
   return html`<section class=${`hh-time${n ? " hh-single" : rows.length > 6 ? " hh-many" : ""}`} aria-label="The day, hour by hour">
     <button class="skip" onClick=${skip}>Skip to the ${choice ? "choice" : "choices"}</button>
-    <div class="hh-hours"><div class="hh-lab">${choice ? n ? html`<i class="hh-faded" style=${{ background: colourOf(n) }}></i><span class="mut"><span class="unseen">Faded: </span>chosen later</span>` : html`<span class="mut">Faded: chosen later</span>` : n && !h.people[n - 1].trips.length ? null : html`<${Play} clock=${clock} />`}</div>
+    <div class="hh-hours"><div class="hh-lab">${choice ? n ? html`<i class="hh-faded" style=${{ background: onPage(colourOf(n)) }}></i><span class="mut"><span class="unseen">Faded: </span>chosen later</span>` : html`<span class="mut">Faded: chosen later</span>` : n && !h.people[n - 1].trips.length ? null : html`<${Play} clock=${clock} />`}</div>
       <${Axis} clock=${clock} still=${!!choice} from=${from} to=${to} at=${at} marks=${marks} near=${36 * (to - from) / wide} /></div>
     <div class="hh-rows">
       ${rows.map((row) => html`<div class=${row.thin ? "hh-row hh-lane" : "hh-row"} key=${row.person ? row.person.n : row.id || row.name}>${label(row)}

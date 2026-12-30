@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>mtc_small: model system</title>
+<title>loop: model system</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 /* The drawing of graph.js, on the page of `choicegraph graph -o page.html` and in `choicegraph ui`. Dark where the page
@@ -139,7 +139,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
 <body>
 <div class="first">
 <header>
-<h1>mtc_small</h1>
+<h1>loop</h1>
 <div class="muted">21 tables, 33 models, 19 python steps. <span class="order">Run order aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → aequilibrae.transit → aequilibrae.users → activitysim.outputs. </span><a href="#lint">No lint problems</a></div>
 </header>
 <main id="graph"></main>
@@ -148,7 +148,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
 <h2 id="lint">Lint</h2>
 <ul><li>none</li></ul>
 <details><summary>Mermaid text</summary><pre>flowchart LR
-  %% mtc_small: aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → aequilibrae.transit → aequilibrae.users → activitysim.outputs
+  %% loop: aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → aequilibrae.transit → aequilibrae.users → activitysim.outputs
   subgraph entities [&quot;Entities&quot;]
     e_links[(&quot;&lt;b&gt;links&lt;/b&gt;&lt;br/&gt;key link_id&lt;br/&gt;attrs: distance, free_flow_time, capacity, alpha, cost_DA_EA, closed_DA_PAY_EA, closed_DA_FREE_EA, cost_S2_EA, closed_S2_PAY_EA, closed_S2_FREE_EA, cost_S3_EA, closed_S3_PAY_EA, closed_S3_FREE_EA, cost_SML_EA, closed_SML_EA, cost_LRG_EA, closed_LRG_EA, cost_DA_AM, closed_DA_PAY_AM, closed_DA_FREE_AM, cost_S2_AM, closed_S2_PAY_AM, closed_S2_FREE_AM, cost_S3_AM, closed_S3_PAY_AM, closed_S3_FREE_AM, cost_SML_AM, closed_SML_AM, cost_LRG_AM, closed_LRG_AM, cost_DA_MD, closed_DA_PAY_MD, closed_DA_FREE_MD, cost_S2_MD, closed_S2_PAY_MD, closed_S2_FREE_MD, cost_S3_MD, closed_S3_PAY_MD, closed_S3_FREE_MD, cost_SML_MD, closed_SML_MD, cost_LRG_MD, closed_LRG_MD, cost_DA_PM, closed_DA_PAY_PM, closed_DA_FREE_PM, cost_S2_PM, closed_S2_PAY_PM, closed_S2_FREE_PM, cost_S3_PM, closed_S3_PAY_PM, closed_S3_FREE_PM, cost_SML_PM, closed_SML_PM, cost_LRG_PM, closed_LRG_PM, cost_DA_EV, closed_DA_PAY_EV, closed_DA_FREE_EV, cost_S2_EV, closed_S2_PAY_EV, closed_S2_FREE_EV, cost_S3_EV, closed_S3_PAY_EV, closed_S3_FREE_EV, cost_SML_EV, closed_SML_EV, cost_LRG_EV, closed_LRG_EV, from_node, to_node&quot;)]
     e_transit_segments[(&quot;&lt;b&gt;transit_segments&lt;/b&gt;&lt;br/&gt;key segment_id&lt;br/&gt;attrs: mode, distance, road_link, delay, headway_EA, headway_AM, headway_MD, headway_PM, headway_EV, line, type, seq, from_node, to_node, board, alight, minutes&quot;)]
@@ -473,7 +473,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
 </pre></details>
 </footer>
 <script type="application/json" id="data">{
- "name": "mtc_small",
+ "name": "loop",
  "run_order": "aequilibrae.free_flow \u2192 loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] \u2192 aequilibrae.transit \u2192 aequilibrae.users \u2192 activitysim.outputs",
  "packages": [
   "aequilibrae",
@@ -1235,7 +1235,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
     "writes tours rows",
     "in loop demand_supply: repeats up to 10 times until demand changes under 0.01"
    ],
-   "stage": "daily_pattern",
+   "stage": "mandatory_tours",
    "writes": [
     "persons.mandatory_tour_frequency",
     "tours rows"
@@ -1258,7 +1258,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
     "keeps start, end, duration",
     "in loop demand_supply: repeats up to 10 times until demand changes under 0.01"
    ],
-   "stage": "daily_pattern",
+   "stage": "mandatory_tours",
    "writes": [
     "persons time windows",
     "tours.duration",
@@ -1283,7 +1283,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
     "keeps start, end, duration",
     "in loop demand_supply: repeats up to 10 times until demand changes under 0.01"
    ],
-   "stage": "daily_pattern",
+   "stage": "mandatory_tours",
    "writes": [
     "persons time windows",
     "tours.duration",
@@ -9237,6 +9237,7 @@ export function drawGraph(root, data, { picked = null, onPick = () => {}, open =
   const reaches = [["Direct", false], ["All the way", true]].map(([name, on]) => el("button", { ariaPressed: on === far, onclick: () => { far = on; for (const b of reaches) b.ariaPressed = b.textContent === name; light(); } }, name));
   const key = el("div", { className: "g-key", role: "group", ariaLabel: "Tables" });
   const draw = el("div", { className: "g-draw" });
+  const wide = el("div");  // as wide as there is room for the cards, and of no height
   const panel = el("div", { className: "g-panel", role: "region", ariaLabel: "What is picked" });
   root.classList.add("graph");
   root.replaceChildren(
@@ -9297,7 +9298,7 @@ export function drawGraph(root, data, { picked = null, onPick = () => {}, open =
       on.dataset.id = t;
       return on;
     }), ...(m.steps.some((s) => !m.main.get(s.id)) ? [el("span", {}, square(), "other")] : []));
-    draw.replaceChildren(...m.data.loops.map(about), ...(parts.under ? [parts.under] : []), page);
+    draw.replaceChildren(wide, ...m.data.loops.map(about), ...(parts.under ? [parts.under] : []), page);
     if (ran) tell();
     light();
     if (focused) rows.get(focused)?.focus({ preventScroll: true });
@@ -9468,11 +9469,13 @@ export function drawGraph(root, data, { picked = null, onPick = () => {}, open =
     if (now !== narrow || !page) { narrow = now; build(); }
     else lay();
   }
-  const sized = new ResizeObserver(size);
+  // In the next frame: drawing here can change the size again, which browsers report as an error. They do so too when a height changes twice
+  // in a frame, so only the width is watched.
+  const sized = new ResizeObserver(() => requestAnimationFrame(() => { if (draw.isConnected) size(); }));
   fill();
   size();
   pick(picked, true, false);
-  sized.observe(draw);
+  sized.observe(wide);
   document.fonts?.ready.then(lay);  // the page's own font moves the steps
   return {
     find: (text) => { find.value = text; search(); },

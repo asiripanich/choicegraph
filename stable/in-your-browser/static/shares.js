@@ -1,7 +1,8 @@
 // A step drawn from a table of shares: the strip of keys the table is matched by, where each key's value comes from
 // and how to change it, and the table itself.
 import { html, useRef, useState } from "./vendor/preact-htm.js";
-import { hourName, labelOf, leave, percent, plural, soft, useDraft, useTall } from "./common.js";
+import { blue, hourName, labelOf, leave, percent, plural, soft, useDraft, useTall } from "./common.js";
+import { Segments } from "./segments.js";
 import { Files } from "./sheet.js";
 
 const ROWS_SHOWN = 40;
@@ -48,7 +49,7 @@ export function Shares({ step, edit, undo, open, find, finder, changes }) {
   const mine = changes.groups.flatMap((g) => g.items).filter((c) => c.kind === "entry" && c.steps.includes(step.id));
   const changeOf = (k) => mine.find((c) => c.name === `match by ${k.key}`);
   return html`
-    <div class="toolbar">${finder}${pick === null ? null : html`<div class="segs" role="group" aria-label=${keys[0].name}>${lead.map((v) => html`<button class=${`seg${v === pick ? " on" : ""}`} aria-pressed=${v === pick ? "true" : "false"} onClick=${() => { setOnly(v); setEverything(false); }}>${keys[0].names[v] || v}</button>`)}</div>`}</div>
+    <div class="toolbar"><div class="picks">${pick === null ? null : html`<${Segments} name=${keys[0].said} options=${lead.map((v) => ({ id: v, name: keys[0].names[v] || v }))} on=${pick} pick=${(v) => { setOnly(v); setEverything(false); }} />`}</div>${finder}</div>
     <div class="mstrip"><span class="ml"><b>Match by</b><span class="sm mut">Click one to see or change where its value comes from</span></span>
       ${keys.map((k) => html`<button key=${k.name} class=${`mk${k.name === chosen ? " on" : ""}${changeOf(k) ? " mch" : ""}`} aria-expanded=${k.name === chosen ? "true" : "false"} onClick=${() => flip(k.name)}>
         <span class="mn">${soft(k.name)}</span><span class="mf" title=${k.source}>from <span class="mono">${brief(k.source)}</span></span></button>`)}</div>
@@ -61,7 +62,7 @@ export function Shares({ step, edit, undo, open, find, finder, changes }) {
         ${sheet.columns.map((c) => html`<span class="hc" title=${c.id}>${sheet.clock ? hourName(c.hour) : c.name}</span>`)}</div>
       ${rows.map((r, i) => html`<div class="tr" key=${i} style=${`grid-template-columns: ${cols}`}><span class="stick" style="left: 0"></span>
         ${r.slice(0, n).map((v, j) => html`<span class=${`kc stick ${mark(j)}`} style=${`left: ${from[j]}px`} title=${keys[j].names[v] || ""}>${v === "" ? "any" : v}</span>`)}
-        ${r.slice(n).map((v) => html`<span class="sc" style=${`background: rgba(30,99,214,${(Math.sqrt(Math.max(v || 0, 0)) * 0.45).toFixed(3)})`}>${percent(v)}</span>`)}</div>`)}
+        ${r.slice(n).map((v) => html`<span class="sc" style=${`background: ${blue((Math.sqrt(Math.max(v || 0, 0)) * 0.45).toFixed(3))}`}>${percent(v)}</span>`)}</div>`)}
       ${rows.length ? null : html`<p class="mut none">Nothing matches.</p>`}
       ${left ? html`<div class="below"><button class="link" onClick=${() => setEverything(true)}>Show the other ${plural(left, "row")}</button></div>` : null}
       <div class="where"><p><span class="mono">${sheet.file}</span> <span>the shares; edit them there and this page follows</span></p></div>

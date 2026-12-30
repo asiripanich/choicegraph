@@ -1,0 +1,33 @@
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 190" role="img" aria-label="Inside a loop: the demand models read the skims, their trips are summed into origin-destination matrices and averaged with the earlier iterations, an assignment step turns the average into new skims, and the demand models run again on those until demand stops moving.">
+  <defs><marker id="cg-loophead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+
+  <rect class="cg-box" x="10" y="20" width="130" height="60" rx="10"/>
+  <text class="cg-name" x="75" y="46" text-anchor="middle">Skims</text>
+  <text class="cg-sub" x="75" y="64" text-anchor="middle">times and costs</text>
+
+  <rect class="cg-cmd" x="190" y="20" width="150" height="60" rx="10"/>
+  <text class="cg-name" x="265" y="46" text-anchor="middle">Demand models</text>
+  <text class="cg-sub" x="265" y="64" text-anchor="middle">destination, mode</text>
+
+  <rect class="cg-box" x="390" y="20" width="130" height="60" rx="10"/>
+  <text class="cg-mono" x="455" y="46" text-anchor="middle">od_matrices</text>
+  <text class="cg-sub" x="455" y="64" text-anchor="middle">trips by class, period</text>
+
+  <rect class="cg-box" x="570" y="20" width="110" height="60" rx="10"/>
+  <text class="cg-name" x="625" y="46" text-anchor="middle">Average</text>
+  <text class="cg-sub" x="625" y="64" text-anchor="middle">with earlier ones</text>
+
+  <rect class="cg-cmd" x="730" y="20" width="120" height="60" rx="10"/>
+  <text class="cg-name" x="790" y="46" text-anchor="middle">Assignment</text>
+  <text class="cg-sub" x="790" y="64" text-anchor="middle">yours or shipped</text>
+
+  <path class="cg-arrow" d="M140,50 L188,50" marker-end="url(#cg-loophead)"/>
+  <path class="cg-arrow" d="M340,50 L388,50" marker-end="url(#cg-loophead)"/>
+  <path class="cg-arrow" d="M520,50 L568,50" marker-end="url(#cg-loophead)"/>
+  <path class="cg-arrow" d="M680,50 L728,50" marker-end="url(#cg-loophead)"/>
+  <path class="cg-arrow" d="M790,80 L790,140 Q790,150 780,150 L85,150 Q75,150 75,140 L75,82" marker-end="url(#cg-loophead)"/>
+  <text class="cg-sub" x="432" y="142" text-anchor="middle">new skims: the next iteration reads them</text>
+  <text class="cg-sub" x="432" y="174" text-anchor="middle">The loop stops when demand moved less than until:, or after max_iterations</text>
+</svg>
+</div>

@@ -1,0 +1,771 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="./">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Build a model in the app" href="ui-model.html"><link rel="prev" title="Open or make a project in the app" href="ui-start.html">
+        <link rel="canonical" href="https://cg.amarin.dev/stable/ui-project.html">
+        <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
+        <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
+
+    <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
+        <title>Project settings in the app - choicegraph 0.6.0</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=a5c12d78" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="index.html"><div class="brand">choicegraph 0.6.0</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><div class="sidebar-scroll"><a class="sidebar-brand" href="index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo only-light" src="_static/logo/choicegraph-light.svg" alt="Light Logo"/>
+    <img class="sidebar-logo only-dark" src="_static/logo/choicegraph-dark.svg" alt="Dark Logo"/>
+  </div>
+  
+  
+</a><p class="cg-version">Version 0.6.0</p>
+<div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="quickstart.html">Quickstart</a><input aria-label="Toggle navigation of Quickstart" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="install.html">Install</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="in-your-browser.html">Run a model in your browser</a></li>
+<li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
+<li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
+<li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ai-chat.html">Ask from an AI chat</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Examples</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">All examples</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="bay-area.html">The Bay Area</a><input aria-label="Toggle navigation of The Bay Area" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="mtc-loop.html">Run it with the roads</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-counts.html">Traffic counts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-targets.html">Targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-calibration.html">Calibration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-policies.html">Policies</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="brisbane.html">Brisbane, from open data</a><input aria-label="Toggle navigation of Brisbane, from open data" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-survey.html">Survey</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-network.html">Network</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-estimates.html">Estimates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-run.html">Run</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-cars.html">Cars</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-lifts.html">School</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-calibration.html">Calibration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-roads.html">Traffic</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-reproduce.html">Reproduce</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-tasha.html">The TASHA way</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="activitysim-models.html">ActivitySim's models</a><input aria-label="Toggle navigation of ActivitySim's models" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/mtc.html">MTC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/mtc-extended.html">MTC extended</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/arc.html">ARC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/mwcog.html">MWCOG</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/psrc.html">PSRC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/semcog.html">SEMCOG</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/sandag.html">SANDAG</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a><input aria-label="Toggle navigation of Import your ActivitySim configs" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="import-check.html">Check that it chooses the same</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/packages.html">Projects and packages</a><input aria-label="Toggle navigation of Projects and packages" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="concepts/changing-a-project.html">Change a project without editing its models</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="models/spec.html">Choice model specs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/coefficients.html">Coefficients</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/prepare.html">Preparing data for a model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/group-and-scheduling.html">Group choices and scheduling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/shadow-pricing.html">Shadow pricing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/summaries.html">Summaries and targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/write-your-own-step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/steps.html">Python steps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/call.html">Calling one model</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Estimation</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="estimation.html">Fit a model to a survey</a><input aria-label="Toggle navigation of Fit a model to a survey" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="estimation-models.html">Fit destinations, schedules and vehicles</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="compare-specifications.html">Compare specifications</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Run it</span></p>
+<ul class="current">
+<li class="toctree-l1 current has-children"><a class="reference internal" href="ui.html">The browser app</a><input aria-label="Toggle navigation of The browser app" checked="" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="ui-help.html">Help inside the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-look.html">Light or dark</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-start.html">Open or make a project in the app</a></li>
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Project settings in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-model.html">Build a model in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-scenarios.html">Scenarios side by side</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-studies.html">Studies in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-run.html">Run and calibrate in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-estimate.html">Estimate in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-results.html">Results and Explain</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-whole-model.html">Explain a whole model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-summaries.html">Your own summaries and groups</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-map.html">Where it changes, on a map</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-roads.html">The roads and the transit lines, on a map</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-base-map.html">A map under the results</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="run-output.html">What a run writes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Calibration</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="calibration.html">Match observed targets</a><input aria-label="Toggle navigation of Match observed targets" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="calibration-targets.html">Targets, and how far to trust them</a></li>
+<li class="toctree-l2"><a class="reference internal" href="calibration-counts.html">Calibrate to traffic counts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="calibration-file.html">The calibration file</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="scenarios.html">Set up and run a scenario</a><input aria-label="Toggle navigation of Set up and run a scenario" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="future-years.html">A future year</a></li>
+<li class="toctree-l2"><a class="reference internal" href="one-group.html">One group of people</a></li>
+<li class="toctree-l2"><a class="reference internal" href="other-terms.html">Other model terms</a></li>
+<li class="toctree-l2"><a class="reference internal" href="find-a-value.html">A value that meets a goal</a></li>
+<li class="toctree-l2"><a class="reference internal" href="new-base.html">Make it the project</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="segments.html">Who is affected, and why?</a><input aria-label="Toggle navigation of Who is affected, and why?" class="toctree-checkbox" id="toctree-checkbox-12" name="toctree-checkbox-12" role="switch" type="checkbox"/><label for="toctree-checkbox-12"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="who-gains.html">Who gains</a></li>
+<li class="toctree-l2"><a class="reference internal" href="what-did-what.html">What did what</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="how-sure.html">How sure is it?</a><input aria-label="Toggle navigation of How sure is it?" class="toctree-checkbox" id="toctree-checkbox-13" name="toctree-checkbox-13" role="switch" type="checkbox"/><label for="toctree-checkbox-13"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="studies.html">Studies</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-14" name="toctree-checkbox-14" role="switch" type="checkbox"/><label for="toctree-checkbox-14"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/location-models.html">Location models and accessibility</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/household-cars.html">Cars of a household</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/telework.html">Telework</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/park-and-ride.html">Park and ride</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/school-escorting.html">School escorting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/final-tables.html">Final tables</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/kinds.html">Kinds</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/extend.html">Write an extension</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/skims.html">Skim store</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/engine.html">Engine</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-16" name="toctree-checkbox-16" role="switch" type="checkbox"/><label for="toctree-checkbox-16"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="concepts/entities.html">Entities and links</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/choice-log.html">The choice log</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/micro-fractional.html">Micro and fractional runs</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="skims.html">The skim store</a><input aria-label="Toggle navigation of The skim store" class="toctree-checkbox" id="toctree-checkbox-17" name="toctree-checkbox-17" role="switch" type="checkbox"/><label for="toctree-checkbox-17"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="two-zone.html">Two zone levels</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="performance.html">Speed and memory</a><input aria-label="Toggle navigation of Speed and memory" class="toctree-checkbox" id="toctree-checkbox-18" name="toctree-checkbox-18" role="switch" type="checkbox"/><label for="toctree-checkbox-18"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="why-faster.html">Why choicegraph is faster</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="parity.html">Match with ActivitySim</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Developer guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="develop/index.html">Developer guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/kernels.html">Kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/skims.html">How skims are stored and read</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/workflow.html">Making a change</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/extensions.html">Writing an extension</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-19" name="toctree-checkbox-19" role="switch" type="checkbox"/><label for="toctree-checkbox-19"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.6.html">0.6</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.5.html">0.5</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.4.html">0.4</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.2.html">0.2</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.1.html">0.1</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/changelog.html">Every change</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="roadmap.html">Roadmap</a></li>
+</ul>
+
+</div>
+</div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/blob/main/docs/ui-project.md?plain=true" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="edit-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/edit/main/docs/ui-project.md" rel="edit" title="Edit this page">
+    <svg><use href="#svg-pencil"></use></svg>
+    <span class="visually-hidden">Edit this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section class="tex2jax_ignore mathjax_ignore" id="project-settings-in-the-app">
+<h1>Project settings in the app<a class="headerlink" href="#project-settings-in-the-app" title="Link to this heading">¶</a></h1>
+<p><strong>The Project tab has the settings that hold for every run: the files of your data and what their columns are, the constants of the formulas, how a choice is made, what a
+run keeps, what this computer gives it, and the settings files themselves.</strong> Change one there, and it is saved in the file that has it. This page shows how to read a row, and what is on each page of the tab, in
+<a class="reference internal" href="ui.html"><span class="std std-doc">the browser app</span></a>.</p>
+<p><strong>Coming from ActivitySim:</strong> the tab stands for <code class="docutils literal notranslate"><span class="pre">settings.yaml</span></code>, the <code class="docutils literal notranslate"><span class="pre">CONSTANTS:</span></code> of each model's YAML, and options such as <code class="docutils literal notranslate"><span class="pre">chunk_size</span></code>.</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/project-settings.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/project-settings.mp4" aria-label="Video: Change the settings of your project, 0:58"></video>
+<figcaption><strong>Video, 0:58.</strong> A constant and the models that read it, how a run goes, what it keeps, and what this computer gives it. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="The Constants page: costPerMile is 21, with &quot;was 18.29&quot; and Undo beside it. The other constants are grey, each with the models that read it" src="_images/ui-project.png" /></p>
+<section id="read-a-row">
+<h2>Read a row<a class="headerlink" href="#read-a-row" title="Link to this heading">¶</a></h2>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>You see</p></th>
+<th class="head"><p>It means</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>a grey value</strong></p></td>
+<td><p>your project says nothing here. This is what holds: the value of the starter (<code class="docutils literal notranslate"><span class="pre">activitysim/mtc</span></code>), or the <strong>standard value</strong></p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>a black value</strong></p></td>
+<td><p>your project says it, or this machine</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>was 18.29</strong>, and <strong>Undo</strong></p></td>
+<td><p>you changed it, and Undo brings the old value back</p></td>
+</tr>
+<tr class="row-odd"><td><p>the small name, such as <code class="docutils literal notranslate"><span class="pre">seed</span></code></p></td>
+<td><p>the key in the file</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Type a value and press Enter, or pick one: it is saved at once. <strong>Empty the box</strong>, and the grey value holds again. A value that the file cannot take is refused, with
+the reason.</p>
+<p>The bar at the bottom counts these changes together with <a class="reference internal" href="ui.html#undo-and-revert"><span class="std std-ref">those of the models</span></a>. <strong>Revert this page</strong> takes back the open page.</p>
+</section>
+<section id="which-value-holds">
+<h2>Which value holds<a class="headerlink" href="#which-value-holds" title="Link to this heading">¶</a></h2>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 190" role="img" aria-label="Which value of a setting holds, with the number of households as the example. The starter says all. Your project, in project.yaml, says 5000. This machine, in local.yaml, says 1000, and that one holds, because the Run tab says nothing for one run: the last that says something holds. On every other computer the run takes 5,000.">
+  <defs><marker id="cg-wvhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+
+  <rect class="cg-box" x="10" y="10" width="180" height="72" rx="10"/>
+  <text class="cg-name" x="100" y="38" text-anchor="middle">The starter</text>
+  <text class="cg-sub" x="100" y="60" text-anchor="middle">that your project extends</text>
+  <rect class="cg-box" x="230" y="10" width="180" height="72" rx="10"/>
+  <text class="cg-name" x="320" y="38" text-anchor="middle">Your project</text>
+  <text class="cg-code" x="320" y="60" text-anchor="middle">project.yaml</text>
+  <rect class="cg-on" x="450" y="10" width="180" height="72" rx="10"/>
+  <text class="cg-name" x="540" y="38" text-anchor="middle">This machine</text>
+  <text class="cg-code" x="540" y="60" text-anchor="middle">local.yaml</text>
+  <rect class="cg-box" x="670" y="10" width="180" height="72" rx="10"/>
+  <text class="cg-name" x="760" y="38" text-anchor="middle">One run</text>
+  <text class="cg-sub" x="760" y="60" text-anchor="middle">on the Run tab</text>
+
+  <path class="cg-arrow" d="M190,46 L228,46" marker-end="url(#cg-wvhead)"/>
+  <path class="cg-arrow" d="M410,46 L448,46" marker-end="url(#cg-wvhead)"/>
+  <path class="cg-arrow" d="M630,46 L668,46" marker-end="url(#cg-wvhead)"/>
+
+  <text class="cg-code" x="100" y="112" text-anchor="middle">all</text>
+  <text class="cg-code" x="320" y="112" text-anchor="middle">5000</text>
+  <text class="cg-code cg-strong" x="540" y="112" text-anchor="middle">1000</text>
+  <text class="cg-sub" x="760" y="112" text-anchor="middle">says nothing</text>
+
+  <text class="cg-label" x="430" y="150" text-anchor="middle">The last one that says something holds: 1,000 households run here,</text>
+  <text class="cg-label" x="430" y="170" text-anchor="middle">and 5,000 on every other computer.</text>
+</svg>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">config</span></code> prints every value with the file that it came from.</p>
+</section>
+<section id="data">
+<h2>Data<a class="headerlink" href="#data" title="Link to this heading">¶</a></h2>
+<p><strong>Bring your own files, whatever their columns are called.</strong> Pick the file of a table, and the app puts each column that the models need beside the one of your file that
+looks like it.</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/your-own-data.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/bdcdc2aad5e85f3ea2fc5043889d98353e8a91f6/videos/your-own-data.mp4" aria-label="Video: Bring your own data, 0:44"></video>
+<figcaption><strong>Video, 0:44.</strong> Pick a household file whose columns have other names, match them, and run it. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="The Data page: households is my_households.csv, and six of the seven columns that the models need are matched with columns of the file, each with some of its values" src="_images/ui-project-data.png" /></p>
+<ol class="arabic simple">
+<li><p>Put the file in the project's <code class="docutils literal notranslate"><span class="pre">inputs/</span></code> folder, a CSV or a Parquet file.</p></li>
+<li><p>Pick it beside its table. A file that needs matching opens at once.</p></li>
+<li><p>Press <strong>Use the 6 that look right</strong>, check them by the values beside them, and pick the rest from the list.</p></li>
+</ol>
+<p>Every column is matched when the row says so in green. The file itself never changes: <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> gets the name of the file, and
+<a class="reference internal" href="models/inputs.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">rename:</span></code> and <code class="docutils literal notranslate"><span class="pre">links:</span></code></span></a> for the columns that are called otherwise. Only the columns that some step of your run reads are listed.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Also on the page</p></th>
+<th class="head"><p>What it does</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>Before a run</strong></p></td>
+<td><p>the files that are not there yet, each with <a class="reference internal" href="models/inputs.html#say-where-the-files-come-from"><span class="std std-ref">the command that brings it</span></a>. <a class="reference internal" href="ui-run.html#when-the-button-is-grey"><span class="std std-ref"><strong>Get it</strong></span></a> runs it</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>More about this file</strong></p></td>
+<td><p>Python that reads it, lines to pass over, and numbers for rows that have no ids</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Skims</strong></p></td>
+<td><p>the OMX files or the store, other skims over them, and <a class="reference internal" href="scenarios.html#scale-skims"><span class="std std-ref">some read times a number</span></a>: <code class="docutils literal notranslate"><span class="pre">*_FAR</span></code> × 1.2 makes every fare a fifth dearer</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Shapes of the zones and the network</strong></p></td>
+<td><p>what <a class="reference internal" href="ui-map.html"><span class="std std-doc">the maps</span></a> draw. No run reads them</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Data from Python</strong></p></td>
+<td><p>a function that fills tables itself, for data that is in no file</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Commands that bring files</strong></p></td>
+<td><p>what the project shows to someone who opens it without its data</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A skim that a step of the run writes, such as the car times of a road assignment, cannot be read times a number, and the row says which step writes it.</p>
+</section>
+<section id="constants">
+<h2>Constants<a class="headerlink" href="#constants" title="Link to this heading">¶</a></h2>
+<p>Numbers that the formulas read by name, such as <code class="docutils literal notranslate"><span class="pre">c.costPerMile</span></code>, saved in <a class="reference internal" href="models/inputs.html#constants"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code></span></a>.</p>
+<ul class="simple">
+<li><p><strong>Used by</strong> names the models that read it. Click one to open it, and see where.</p></li>
+<li><p><strong>A table</strong>, such as a fare for each mode, has a row for each of its keys.</p></li>
+<li><p><strong>Add a constant</strong> asks for its name, its number, and a note: the unit, and what it means. A constant of your own can be deleted while no model reads it.</p></li>
+</ul>
+</section>
+<section id="how-it-runs">
+<h2>How it runs<a class="headerlink" href="#how-it-runs" title="Link to this heading">¶</a></h2>
+<p><img alt="How it runs: explicit error terms are picked in place of Monte Carlo draws, and the project runs 200 households" src="_images/ui-project-run.png" /></p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Setting</p></th>
+<th class="head"><p>What it does</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>How a choice is made</strong></p></td>
+<td><p><a class="reference internal" href="concepts/packages.html#how-choices-are-drawn"><span class="std std-ref">explicit error terms, or Monte Carlo draws</span></a>. The first settles a loop sooner; the second draws as ActivitySim does</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Random seed</strong></p></td>
+<td><p>the same seed makes the same choices again</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Households</strong></p></td>
+<td><p>all, a number, a share, or those whose ids you type or list in a CSV (<a class="reference internal" href="models/inputs.html#run-on-a-sample"><span class="std std-ref">more</span></a>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Someone with no possible choice</strong></p></td>
+<td><p>stops the run, or leaves the household out, up to a limit (<a class="reference internal" href="models/spec.html#when-a-chooser-can-t-choose"><span class="std std-ref">more</span></a>)</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Options of the project's own code</strong></p></td>
+<td><p>values that your Python reads, and <code class="docutils literal notranslate"><span class="pre">{name}</span></code> in the file of a table. <strong>Add an option</strong> makes one</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>They are saved in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>.</p>
+</section>
+<section id="what-a-run-keeps">
+<h2>What a run keeps<a class="headerlink" href="#what-a-run-keeps" title="Link to this heading">¶</a></h2>
+<p><img alt="What a run keeps: whose reasons, the tables and choices, how close each choice was, and the places to carry on from, set to the latest step" src="_images/ui-project-keep.png" /></p>
+<p>A run always writes its results. These say what it keeps beside them, in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Setting</p></th>
+<th class="head"><p>What it is for</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>Whose reasons</strong></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">explain</span></code>, for the <a class="reference internal" href="explain.html#what-explain-cannot-say"><span class="std std-ref">few models</span></a> that it cannot ask again. Most need none</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Tables and choices</strong></p></td>
+<td><p>the Explain tab, <code class="docutils literal notranslate"><span class="pre">explain</span></code>, and to carry the run on. Without them a run takes <a class="reference internal" href="run-output.html#keep-the-results-only"><span class="std std-ref">a fraction of the disk</span></a></p></td>
+</tr>
+<tr class="row-even"><td><p><strong>How close each choice was</strong></p></td>
+<td><p>how far ahead of the second best the choice came, with explicit error terms (<a class="reference internal" href="concepts/choice-log.html#how-big-it-is"><span class="std std-ref">more</span></a>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Places to carry on from</strong></p></td>
+<td><p><a class="reference internal" href="models/call.html#checkpoints-as-the-run-goes"><span class="std std-ref">a checkpoint</span></a> after the steps you pick, so that after an edit <a class="reference internal" href="ui-run.html#run-only-what-changed"><span class="std std-ref">only what changed runs again</span></a>. Such a run is <a class="reference internal" href="workers-memory-chunks.html#what-a-run-picks"><span class="std std-ref">in one piece</span></a></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="this-machine">
+<h2>This machine<a class="headerlink" href="#this-machine" title="Link to this heading">¶</a></h2>
+<p><img alt="This machine: a run may use 80% of the memory, the folders are those of the project, and this computer runs 1,000 households" src="_images/ui-project-machine.png" /></p>
+<p>Saved in <a class="reference internal" href="cli.html#local-yaml"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">local.yaml</span></code></span></a>, which stays on this computer: Git leaves it out, so nobody else gets your folders.</p>
+<ul class="simple">
+<li><p><strong>Power</strong>: the memory and the cores that a run may use. Leave them empty, and a run uses every core and the memory that is free (<a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">what they do</span></a>).</p></li>
+<li><p><strong>Folders</strong>: where the input files, the skims and the runs are, when they are not in the project. A folder that is not there says so.</p></li>
+<li><p><strong>To try things here</strong>: other households, or other values of the project's options, on this computer only.</p></li>
+</ul>
+</section>
+<section id="files">
+<h2>Files<a class="headerlink" href="#files" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/project-files.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/7af846b11c3f6865d354822ad5ced7e0cbafcb94/videos/project-files.mp4" aria-label="Video: See and edit the files of your project, 0:43"></video>
+<figcaption><strong>Video, 0:43.</strong> Every line that the app wrote, and a whole file changed as text, checked before it is saved. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="The Files page: project.yaml is open. sample: 200 is crossed out in orange, with sample: 1000 in purple under it, and the new lines after it are purple too" src="_images/ui-project-files.png" /></p>
+<p>Every setting of the app is a line in one of these files, and this page shows them all. Your data and your runs are not among them.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>You see</p></th>
+<th class="head"><p>It means</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>a number beside a file</strong></p></td>
+<td><p>how many of its lines are not as they were before you changed them in the app. A copy of a starter's file is compared with the starter's</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>a purple line</strong></p></td>
+<td><p>a line that is new, or that says something else now</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>an orange line</strong>, crossed out</p></td>
+<td><p>what stood there before</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>Next change</strong> goes from one to the next. In the list of changes at the bottom of the app, click the name of a file to see its lines here.</p>
+<p><strong>Edit as text</strong> opens the whole file, for the rare thing that no page has a place for. <strong>Check and save</strong> reads it first, as a run would:</p>
+<p><img alt="A text that is refused: line 27 is picked, and the message above it says that explicit is no method" src="_images/ui-project-files-refused.png" /></p>
+<ul class="simple">
+<li><p>A text that does not load is refused with its line, and nothing is written.</p></li>
+<li><p>So is a file that someone else changed after you opened it. Yours stays in the box, so that you can copy it.</p></li>
+<li><p>A file with a mistake from before does not stop you: mend it here, and the app goes on.</p></li>
+</ul>
+<p>Python files can only be read here.</p>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="ui-model.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Build a model in the app</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="ui-start.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Open or make a project in the app</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2026, Amarin
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Project settings in the app</a><ul>
+<li><a class="reference internal" href="#read-a-row">Read a row</a></li>
+<li><a class="reference internal" href="#which-value-holds">Which value holds</a></li>
+<li><a class="reference internal" href="#data">Data</a></li>
+<li><a class="reference internal" href="#constants">Constants</a></li>
+<li><a class="reference internal" href="#how-it-runs">How it runs</a></li>
+<li><a class="reference internal" href="#what-a-run-keeps">What a run keeps</a></li>
+<li><a class="reference internal" href="#this-machine">This machine</a></li>
+<li><a class="reference internal" href="#files">Files</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="_static/documentation_options.js?v=8fa8b3e9"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="_static/copybutton.js?v=a5fa425f"></script>
+    <script src="_static/clips.js?v=9508b7da"></script>
+    <script src="_static/versions.js?v=312e0c1a"></script>
+    </body>
+</html>

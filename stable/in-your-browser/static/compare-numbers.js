@@ -2,12 +2,14 @@
 // filter's expression taken apart and put together again. Nothing here touches the page or the server.
 import { html } from "./vendor/preact-htm.js";
 import { first } from "./common.js";
+import { onPage } from "./look.js";
+import { group, MINUS, signed, whole } from "./numbers.js";
 
 // ---------------------------------------------------------------------- runs
 // Four colours that a colour-blind reader can tell apart, in this order. The fifth to eighth run have them again with
 // another shape, and so on, so no two runs of up to sixteen look the same.
-export const COLORS = ["#1f5fb0", "#d97706", "#8a2f86", "#10a37f"];
-export const BASE = "#5b616e";
+export const COLORS = ["#1f5fb0", "#d97706", "#8a2f86", "#10a37f"].map(onPage);
+export const BASE = onPage("#5b616e");
 const SHAPES = [
   html`<circle cx="6" cy="6" r="4.1" />`,
   html`<rect x="2.2" y="2.2" width="7.6" height="7.6" />`,
@@ -22,13 +24,11 @@ export function Mark({ slot, hollow, size = 12 }) {
   if (slot < 0) return html`<span class="cbase" aria-hidden="true"></span>`;
   const color = colorOf(slot);
   return html`<svg class="cmark" width=${size} height=${size} viewBox="0 0 12 12" aria-hidden="true">
-    <g fill=${hollow ? "#fff" : color} stroke=${color} stroke-width="2" stroke-linejoin="round">${shapeOf(slot)}</g></svg>`;
+    <g fill=${hollow ? "var(--page)" : color} stroke=${color} stroke-width="2" stroke-linejoin="round">${shapeOf(slot)}</g></svg>`;
 }
 
 // ---------------------------------------------------------------------- numbers
-const MINUS = "\u2212";
-const group = (x, d = 0) => x.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
-export const whole = (x) => group(Math.round(x));
+export { signed, whole };
 
 // a value of a panel as people write it: a share in percent, a count whole, any other number to three digits or so
 export function shown(value, panel) {
@@ -38,13 +38,6 @@ export function shown(value, panel) {
   const a = Math.abs(value);
   if (panel.whole || a >= 1000 || value === 0) return whole(value).replace("-", MINUS);
   return group(value, a >= 100 ? 0 : a >= 10 ? 1 : a >= 1 ? 2 : 3).replace("-", MINUS);
-}
-
-export function signed(x, d) {
-  const a = Math.abs(x);
-  const digits = d !== undefined ? d : a >= 100 ? 0 : a >= 0.05 || a < 0.005 ? 1 : 2;
-  const said = group(a, digits);
-  return (Number(said.replace(/,/g, "")) === 0 ? "" : x > 0 ? "+" : MINUS) + said;
 }
 
 export const isShare = (panel) => panel.value === "share";

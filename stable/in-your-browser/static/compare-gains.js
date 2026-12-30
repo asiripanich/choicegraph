@@ -61,9 +61,10 @@ export function Gains({ base, runs, run, asks, found, go, some, clear }) {
 }
 
 function GroupBy({ view, pick }) {
-  const now = view.by ? `${view.by.table}.${view.by.column}` : "", tables = [...new Set(view.can_by.map((c) => c.table))];
+  const now = !view.by ? "" : view.by.column ? `${view.by.table}.${view.by.column}` : view.by.table, tables = [...new Set(view.can_by.map((c) => c.table))];
   return html`<label class="cask-one"><span>Group by</span><select value=${now} onChange=${(e) => pick(e.target.value)}>
     ${now ? null : html`<option value="">nothing</option>`}
+    ${view.theirs ? html`<option value="groups">whom it changes something for</option>` : null}
     ${tables.map((t) => html`<optgroup label=${levelName(t)}>${view.can_by.filter((c) => c.table === t).map((c) => html`<option value=${`${t}.${c.column}`}>${c.column}${c.says ? `: ${c.says}` : ""}</option>`)}</optgroup>`)}</select></label>`;
 }
 
@@ -77,6 +78,7 @@ function Card({ view, ground, go }) {
     <div class="cpanel-head"><div><h2>${says}</h2>
       <p class="mut sm"><span class="mono">${view.run}</span> beside <span class="mono">${view.base}</span>${view.prices && view.in_money ? `, in ${view.prices}` : ""}.${all.low === null ? "" : all.clear ? html` Chance leaves it between ${least} and ${most}${per}.` : html` It could be chance: it lies between ${least} and ${most}${per}.`}</p></div>
       ${minutes ? html`<p class="cmap-total"><strong>${amount(view, "minutes", total.minutes.value, "+")}</strong><span class="mut sm">minutes a day</span></p>` : null}</div>
+    ${view.uncounted ? html`<p class="cwarn sm">${sentence(view.uncounted)}. <a class="link" href=${`${GUIDE}#what-only-another-choice-reads`} target="_blank" rel="noreferrer">Why</a></p>` : null}
     ${view.map ? html`<${OnGround} view=${view} ground=${ground} main=${main} go=${go} />` : view.groups.length ? html`<${Table} view=${view} main=${main} />` : null}
     <${Note} view=${view} main=${main} per=${per} />
   </article>`;
@@ -124,11 +126,12 @@ function OnGround({ view, ground, main, go }) {
 function Note({ view, main, per }) {
   const { total, homes, value_of_time: vot } = view, unit = people(view), [asked, there] = homes, all = total[main].value;
   // what they have of the trips that are made in both: the rest is from the trips that they changed
+  const way = (m) => /[1-9]/.test(amount(view, m, total[m].value)) ? Math.sign(total[m].value) : 0, does = (m) => way(m) < 0 ? "lose" : "gain";
   const kept = all < 0 ? total.as_now.value : total.as_before.value, same = kept !== null && all && kept / all > 0 && kept / all < 1;
   return html`<div class="cgain-note">
     <p>${first(ofPeople(total.lose))} of the ${whole(total.rows)} ${unit} lose, and ${ofPeople(total.gain)} gain.
       ${same ? ` Of the ${amount(view, main, Math.abs(all))}${per}, ${amount(view, main, Math.abs(kept))} is what ${all < 0 ? "the trips they still make got worse by" : "the trips they made anyway got better by"}. The rest is from trips that they changed.` : ""}</p>
-    ${view.in_money ? html`<p class="mut">A dollar is worth less to those who have more of them. A minute counts the same for everybody.${vot ? ` Here an hour is ${view.currency}${vot.value} for everyone: ${vot.source}.` : ""}</p>` : null}
+    ${view.in_money ? html`<p class="mut">A dollar is worth less to those who have more of them. A minute counts the same for everybody.${way("money") * way("minutes") < 0 ? ` So all of them together ${does("money")} money here, but ${does("minutes")} time.` : ""}${vot ? ` Here an hour is ${view.currency}${vot.value} for everyone: ${vot.source}.` : ""}</p>` : null}
     ${asked < there ? html`<p class="mut">Worked out for ${whole(asked)} of the ${whole(there)} households, evenly spread.</p>` : null}
     ${view.notes.map((n) => html`<p class="mut" key=${n}>${sentence(n)}</p>`)}
     <p class="mut">Not in here: what the scenario costs to build and run, what tolls, fares and fuel tax bring in, crashes and emissions. <a class="link" href=${GUIDE} target="_blank" rel="noreferrer">How it is worked out</a></p>

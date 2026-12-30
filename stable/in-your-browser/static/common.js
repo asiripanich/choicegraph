@@ -47,13 +47,14 @@ export function useDraft(text, what = "term", save = null) {
 
 // What a control shows while its edit is on the way: [what is sent, or else `value`; send it]. save(v): resolves once the
 // page has read the edit, or was told no
+// how: what saves this one, where a part of the page has several ways to change the value
 export function useSent(value, save) {
   const [sent, setSent] = useState(null);  // {v}; null: nothing is on its way
   const saves = useRef(0);
-  const put = async (v) => {
+  const put = async (v, how = save) => {
     const mine = ++saves.current;
     setSent({ v });
-    const out = await save(v);
+    const out = await how(v);
     if (saves.current === mine) setSent(null);
     return out;
   };
@@ -65,18 +66,29 @@ export const Pick = ({ value, save, children, ...more }) => { const [now, put] =
 export const Tick = ({ value, save, ...more }) => { const [now, put] = useSent(value, save); return html`<input type="checkbox" checked=${now} onChange=${(e) => put(e.target.checked)} ...${more} />`; };
 
 // A box of text: Enter, or leaving it, saves what is typed, and Escape drops it. As a number of the sheet (Num): what is typed
-// stays there when an answer or another's edit of the file comes in. begins: told when the typing starts
-export function Box({ value, save, begins, tag = "input", ...more }) {
+// stays there when an answer or another's edit of the file comes in. begins: told when the typing starts. number: how
+// a number shows while the keyboard is elsewhere. A click on it takes the whole number, so that what is typed replaces it, and the next one
+// puts the caret in it
+export function Box({ value, save, begins, number, tag = "input", ...more }) {
   const [text, setText] = useState(null);  // what is typed and not confirmed yet; null when nothing is
   const [now, send] = useSent(value, save);
   const own = useRef(null);
   const locked = useContext(Stopped);
+  const [inside, setInside] = useState(false);
+  const press = (e) => {
+    if (locked || document.activeElement === e.target) return;
+    e.preventDefault();
+    e.target.focus();
+  };
+  const enter = (e) => { if (locked) return; e.target.value = text === null ? now : text; setInside(true); e.target.select(); };
   const type = (e) => { if (text === null && begins) begins(); setText(e.target.value); };
   const put = () => {
     setText(null);
+    setInside(false);
     if (text !== null && text.trim() !== now) send(text.trim());
   };
-  return html`<${tag} ref=${own} readonly=${locked} value=${text === null ? now : text} onInput=${type} onBlur=${put}
+  return html`<${tag} ref=${own} readonly=${locked} value=${text !== null ? text : number && !inside ? number(now) : now} onInput=${type} onBlur=${put}
+    onMouseDown=${number ? press : null} onFocus=${number ? enter : null}
     onKeyDown=${(e) => { if (e.key === "Enter") e.target.blur(); if (e.key === "Escape") { setText(null); requestAnimationFrame(() => own.current && own.current.blur()); } }} ...${more} />`;
 }
 
@@ -97,10 +109,22 @@ export function useKept(key, start) {
   return [value, (v) => { kept.set(key, v); set(v); }];
 }
 
-// closes a menu when Escape is pressed or something outside it is clicked
+const phone = matchMedia("(max-width: 760px)");
+export function usePhone() {
+  const [is, set] = useState(phone.matches);
+  useEffect(() => {
+    const on = () => set(phone.matches);
+    on();  // the window may have changed since this was drawn
+    phone.addEventListener("change", on);
+    return () => phone.removeEventListener("change", on);
+  }, []);
+  return is;
+}
+
+// closes a menu when Escape is pressed or something outside it is clicked: close(whether it was Escape)
 export function useAway(box, close) {
   useEffect(() => {
-    const away = (e) => { if (e.type === "keydown" ? e.key === "Escape" : box.current && !box.current.contains(e.target)) close(); };
+    const away = (e) => { if (e.type === "keydown" ? e.key === "Escape" : box.current && !box.current.contains(e.target)) close(e.type === "keydown"); };
     addEventListener("pointerdown", away);
     addEventListener("keydown", away);
     return () => { removeEventListener("pointerdown", away); removeEventListener("keydown", away); };
@@ -118,8 +142,15 @@ export const giveKeyboard = (find) => {
   const to = find();
   if (to) to.focus();
 };
-// the same once the page shows the last change, for what is not there yet
-export const focusOn = (find) => requestAnimationFrame(() => giveKeyboard(find));
+let taken = 0;  // how often somebody took the keyboard elsewhere. A press says so in every browser: in Safari a button that is pressed has no keyboard
+addEventListener("pointerdown", () => { taken += 1; }, true);
+addEventListener("keydown", (e) => { if (e.key === "Tab") taken += 1; }, true);
+// the same once the page shows the last change, for what is not there yet. Not when somebody went elsewhere since: the form that a
+// button is in may close as the keyboard leaves it, and the click is lost
+export const focusOn = (find) => {
+  const was = taken;
+  requestAnimationFrame(() => { if (taken === was) giveKeyboard(find); });
+};
 
 // the box that has the keyboard when a form opens: ref=${useFirst()}
 export function useFirst() {
@@ -142,25 +173,30 @@ const short = (v) => Math.abs(v) >= 1 ? String(Number(v.toFixed(Math.abs(v) >= 1
 
 export const percent = (v) => v ? `${(v * 100).toFixed(v < 0.0995 ? 1 : 0)}%` : "";
 
+// the two colours of a table of numbers, a: how strong. A dark page needs them lighter
+export const blue = (a) => `light-dark(rgba(30,99,214,${a}), rgba(90,150,255,${a * 1.25}))`;
+const orange = (a) => `light-dark(rgba(226,98,20,${a}), rgba(240,130,50,${a * 1.25}))`;
+
 // blue for a number that makes a choice more likely, orange for less; scale: the number that gets the full colour
 export function tint(v, scale) {
   if (!v || Number.isNaN(v)) return "transparent";
   const a = (Math.sqrt(Math.min(Math.abs(v) / scale, 1)) * 0.42).toFixed(3);
-  return v > 0 ? `rgba(30,99,214,${a})` : `rgba(226,98,20,${a})`;
+  return v > 0 ? blue(a) : orange(a);
 }
 
 // The colour of a number as its term uses it (ui/effects.py): turned round where the term takes it away, none where
 // more or less likely has no meaning, and a pale one that says only which way when it multiplies an amount
 export function shade(v, how, scale) {
   if (!v || !how.sign) return "transparent";
-  return how.amounts.length ? v * how.sign > 0 ? "rgba(30,99,214,.12)" : "rgba(226,98,20,.13)" : tint(v * how.sign, scale);
+  return how.amounts.length ? v * how.sign > 0 ? blue(0.12) : orange(0.13) : tint(v * how.sign, scale);
 }
 
 // one cell over several columns of one width, each with its own colour
 export const bands = (colours) => `linear-gradient(90deg, ${colours.map((c, i) => `${c} ${(100 * i / colours.length).toFixed(3)}% ${(100 * (i + 1) / colours.length).toFixed(3)}%`).join(", ")})`;
 
 export function hourName(h) {
-  const at = h % 24;
+  const at = h % 24, minutes = Math.round(at % 1 * 60);
+  if (minutes) return `${Math.floor(at) % 12 || 12}:${String(minutes).padStart(2, "0")}`;
   if (at === 12) return "noon";
   if (at === 0) return "midnight";
   return at < 12 ? `${at}${at === 5 ? " am" : ""}` : `${at - 12}${at === 13 ? " pm" : ""}`;

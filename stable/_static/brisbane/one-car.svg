@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 302" width="720" height="302" role="img" aria-label="Ben, from 6:00 to 7:00: leisure, drives, Kedron - Gordon Park. The car is with Ben. Ann, from 8:00 to 16:00: work, park and ride, Brisbane City. The car is at Keperra station. Ben, from 8:00 to 9:00: leisure, on foot, The Hills District. Aged 16, from 8:00 to 15:00: school, somebody drives, Wilston. Ben, from 16:00 to 17:00: bring someone, drives, Brisbane Airport. The car is with Ben" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
-<rect width="720" height="302" rx="6" fill="var(--cg-paper, #ffffff)"/>
-<text class="cg-title" x="16" y="24">One car and two drivers, a home in The Hills District</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 250" width="720" height="250" role="img" aria-label="Ben, from 7:00 to 14:00: work, by bike, Albion. Ann, from 7:00 to 15:00: work, park and ride, Brisbane City. The car is at Clayfield station. Ben, from 15:30 to 20:00: work, drives, Albion. The car is with Ben" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="250" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">One car and two drivers, a home in Hendra</text>
 <rect x="16" y="38" width="11" height="11" rx="2" fill="var(--cg-focus, #6d28e8)"/>
 <text x="33.0" y="48.0" text-anchor="start">out with the car</text>
 <rect x="158" y="38" width="11" height="11" rx="2" fill="var(--cg-focus-soft, #bda6f6)"/>
@@ -16,37 +16,29 @@
 <text x="531.5" y="78.0" text-anchor="middle" font-size="11">18:00</text>
 <text x="598.5" y="78.0" text-anchor="middle" font-size="11">20:00</text>
 <text x="665.5" y="78.0" text-anchor="middle" font-size="11">22:00</text>
-<path d="M129.5,86V294" stroke="var(--cg-line, #e6e3ec)"/>
-<path d="M196.5,86V294" stroke="var(--cg-line, #e6e3ec)"/>
-<path d="M263.5,86V294" stroke="var(--cg-line, #e6e3ec)"/>
-<path d="M330.5,86V294" stroke="var(--cg-line, #e6e3ec)"/>
-<path d="M397.5,86V294" stroke="var(--cg-line, #e6e3ec)"/>
-<path d="M464.5,86V294" stroke="var(--cg-line, #e6e3ec)"/>
-<path d="M531.5,86V294" stroke="var(--cg-line, #e6e3ec)"/>
-<path d="M598.5,86V294" stroke="var(--cg-line, #e6e3ec)"/>
-<path d="M665.5,86V294" stroke="var(--cg-line, #e6e3ec)"/>
+<path d="M129.5,86V242" stroke="var(--cg-line, #e6e3ec)"/>
+<path d="M196.5,86V242" stroke="var(--cg-line, #e6e3ec)"/>
+<path d="M263.5,86V242" stroke="var(--cg-line, #e6e3ec)"/>
+<path d="M330.5,86V242" stroke="var(--cg-line, #e6e3ec)"/>
+<path d="M397.5,86V242" stroke="var(--cg-line, #e6e3ec)"/>
+<path d="M464.5,86V242" stroke="var(--cg-line, #e6e3ec)"/>
+<path d="M531.5,86V242" stroke="var(--cg-line, #e6e3ec)"/>
+<path d="M598.5,86V242" stroke="var(--cg-line, #e6e3ec)"/>
+<path d="M665.5,86V242" stroke="var(--cg-line, #e6e3ec)"/>
 <text x="16.0" y="110.0" text-anchor="start" font-weight="600" fill="var(--cg-ink, #17141f)">Ann</text>
 <rect x="96.0" y="96" width="603.0" height="18" rx="4" fill="var(--cg-wash, #f3edfe)"/>
-<rect x="196.5" y="96" width="267.0" height="18" rx="4" fill="var(--cg-focus, #6d28e8)"/>
-<text x="196.5" y="129.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)" stroke="var(--cg-paper, #ffffff)" stroke-width="5" paint-order="stroke">work, park and ride, Brisbane City</text>
+<rect x="163.0" y="96" width="267.0" height="18" rx="4" fill="var(--cg-focus, #6d28e8)"/>
+<text aria-hidden="true" style="fill: var(--cg-paper, #ffffff); stroke: var(--cg-paper, #ffffff); stroke-width: 5px; stroke-linejoin: round" x="163.0" y="129.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)">work, park and ride, Brisbane City</text><text x="163.0" y="129.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)">work, park and ride, Brisbane City</text>
 <text x="16.0" y="162.0" text-anchor="start" font-weight="600" fill="var(--cg-ink, #17141f)">Ben</text>
 <rect x="96.0" y="148" width="603.0" height="18" rx="4" fill="var(--cg-wash, #f3edfe)"/>
-<rect x="129.5" y="148" width="32.5" height="18" rx="4" fill="var(--cg-focus, #6d28e8)"/>
-<text x="129.5" y="181.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)" stroke="var(--cg-paper, #ffffff)" stroke-width="5" paint-order="stroke">leisure</text>
-<rect x="196.5" y="148" width="32.5" height="18" rx="4" fill="var(--cg-focus-soft, #bda6f6)"/>
-<text x="196.5" y="181.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)" stroke="var(--cg-paper, #ffffff)" stroke-width="5" paint-order="stroke">leisure, on foot, The Hills District</text>
-<rect x="464.5" y="148" width="32.5" height="18" rx="4" fill="var(--cg-focus, #6d28e8)"/>
-<text x="464.5" y="181.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)" stroke="var(--cg-paper, #ffffff)" stroke-width="5" paint-order="stroke">bring someone, drives, Brisbane Airport</text>
-<text x="16.0" y="214.0" text-anchor="start" font-weight="600" fill="var(--cg-ink, #17141f)">Aged 16</text>
+<rect x="163.0" y="148" width="233.5" height="18" rx="4" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text aria-hidden="true" style="fill: var(--cg-paper, #ffffff); stroke: var(--cg-paper, #ffffff); stroke-width: 5px; stroke-linejoin: round" x="163.0" y="181.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)">work, by bike, Albion</text><text x="163.0" y="181.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)">work, by bike, Albion</text>
+<rect x="447.8" y="148" width="149.8" height="18" rx="4" fill="var(--cg-focus, #6d28e8)"/>
+<text aria-hidden="true" style="fill: var(--cg-paper, #ffffff); stroke: var(--cg-paper, #ffffff); stroke-width: 5px; stroke-linejoin: round" x="447.8" y="181.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)">work, drives, Albion</text><text x="447.8" y="181.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)">work, drives, Albion</text>
+<text x="16.0" y="214.0" text-anchor="start" font-weight="600" fill="var(--cg-ink, #17141f)">Their car</text>
 <rect x="96.0" y="200" width="603.0" height="18" rx="4" fill="var(--cg-wash, #f3edfe)"/>
-<rect x="196.5" y="200" width="233.5" height="18" rx="4" fill="var(--cg-focus-soft, #bda6f6)"/>
-<text x="196.5" y="233.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)" stroke="var(--cg-paper, #ffffff)" stroke-width="5" paint-order="stroke">school, somebody drives, Wilston</text>
-<text x="16.0" y="266.0" text-anchor="start" font-weight="600" fill="var(--cg-ink, #17141f)">Their car</text>
-<rect x="96.0" y="252" width="603.0" height="18" rx="4" fill="var(--cg-wash, #f3edfe)"/>
-<rect x="129.5" y="252" width="32.5" height="18" rx="4" fill="var(--cg-focus, #6d28e8)"/>
-<text x="129.5" y="285.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)" stroke="var(--cg-paper, #ffffff)" stroke-width="5" paint-order="stroke">with Ben</text>
-<rect x="196.5" y="252" width="267.0" height="18" rx="4" fill="var(--cg-focus, #6d28e8)"/>
-<text x="196.5" y="285.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)" stroke="var(--cg-paper, #ffffff)" stroke-width="5" paint-order="stroke">at Keperra station</text>
-<rect x="464.5" y="252" width="32.5" height="18" rx="4" fill="var(--cg-focus, #6d28e8)"/>
-<text x="464.5" y="285.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)" stroke="var(--cg-paper, #ffffff)" stroke-width="5" paint-order="stroke">with Ben</text>
+<rect x="163.0" y="200" width="267.0" height="18" rx="4" fill="var(--cg-focus, #6d28e8)"/>
+<text aria-hidden="true" style="fill: var(--cg-paper, #ffffff); stroke: var(--cg-paper, #ffffff); stroke-width: 5px; stroke-linejoin: round" x="163.0" y="233.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)">at Clayfield station</text><text x="163.0" y="233.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)">at Clayfield station</text>
+<rect x="447.8" y="200" width="149.8" height="18" rx="4" fill="var(--cg-focus, #6d28e8)"/>
+<text aria-hidden="true" style="fill: var(--cg-paper, #ffffff); stroke: var(--cg-paper, #ffffff); stroke-width: 5px; stroke-linejoin: round" x="447.8" y="233.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)">with Ben</text><text x="447.8" y="233.0" text-anchor="start" font-size="12" fill="var(--cg-ink, #17141f)">with Ben</text>
 </svg>

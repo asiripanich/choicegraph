@@ -44,7 +44,7 @@ $ choicegraph estimate modes my_project --accept          # make them the projec
 | day patterns, or who goes on a joint tour | [Choices made together](estimation-models.md#choices-made-together) |
 | vehicle types, or the vehicle of a tour | [Vehicles](estimation-models.md#vehicles) |
 
-To see a fit before you write your own, run [`examples/mtc_estimation`](examples.md#mtc_estimation): it fetches a survey and
+To see a fit before you write your own, run [`examples/mtc/estimate`](examples.md#mtcestimate): it fetches a survey and
 fits 24 models in about a minute and a half.
 
 ## Estimate a model
@@ -248,6 +248,10 @@ It refuses, and writes nothing, when:
 
 </details>
 
+### 7. Try another way to write the model
+
+[Compare specifications](compare-specifications.md): copies of the model with other terms or nests, fitted to the same survey, and the best one written to your project.
+
 ## Several models, in order
 
 A destination model reads the logsum of tour mode choice: how easy each zone is to reach by all the modes together. So
@@ -360,7 +364,10 @@ entities:
 
 ## The files
 
-`runs/modes/estimation/` holds the result, with a folder for each model:
+`runs/modes/estimation/` holds the result, with a folder for each model, and `runs/modes/specifications/NAME/` that of a specification.
+
+<details>
+<summary>What each file holds</summary>
 
 | File | A row per | Holds |
 | --- | --- | --- |
@@ -370,7 +377,9 @@ entities:
 | `shares.csv` | alternative of a model | how many chose it, and its share as observed, by the present values and by the fitted ones |
 | `covariance.csv` | number with a standard error | how it goes with the others of its fit, for a [study](studies.md#coefficients-that-you-estimated) |
 | `fit.json` | | log-likelihoods, steps, whether each fit settled, and what the models were, for `--accept` |
-| `<model>/` | | the bundle it was fitted to |
+| `<model>/` | | the bundle it was fitted to, and `likelihood.parquet`: how likely each choice is by the fit |
+
+</details>
 
 <details>
 <summary>The files of a bundle, and how to use one in a fit of your own</summary>
@@ -429,20 +438,22 @@ line the two agree:
   So they check the tool, and say nothing about how far people travel.
 - **Tour and trip modes** are not in the chart. ActivitySim's tool fits them a little differently from how ActivitySim runs them.
   With the same model and the same coefficients the two agree within 0.005 standard errors.
-  [The example's README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_estimation#readme) says what differs.
+  [The example's README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/estimate#readme) says what differs.
 - ActivitySim made this survey with a model run. It checks the tool, not how San Francisco travels.
 
 </details>
 
 For a fit to a real survey, see [the estimates of South East Queensland](brisbane-estimates.md).
 
-## What it cannot do yet
+## Two traps
 
-- **Escorted schoolchildren.** In a project with ActivitySim's school escorting, a step after tour mode choice gives a child who is
-  driven to school the driver's mode. So give those tours an empty weight: otherwise the fit takes the ride for the child's
-  own choice, and the school coefficients come out wrong.
-- **A Python function of `prepare:`** reads the survey's tables whole. The hours that later models choose are empty for
-  it, as in a run, but the tours they make are there. Lint names the models that have one.
+- **A child who is driven to school did not choose the car.** In a project with ActivitySim's school escorting, a later step gives the child the mode of
+  the parent who drives. The survey says "car" for that child, and the fit would take it for the child's own choice: the school coefficients come out
+  too much in favour of the car. *What to do:* give those tours an empty [weight](#weights-of-the-survey), which leaves them out.
+- **Your own Python in `prepare:` can see too much.** A survey holds the whole day from the start. At work tours, a run has made no shopping tours
+  yet, but the survey's table has them. A function that counts a person's other tours finds 3 in the survey and 0 in a run, and the fitted coefficient
+  is wrong. *What to do:* have the function keep only the rows that earlier steps make, such as those of one `tour_category`. Lint names each model
+  that has such a function. The hours that later models choose are empty in both.
 
 ```{toctree}
 :hidden:

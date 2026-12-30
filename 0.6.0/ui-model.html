@@ -1,0 +1,1048 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="./">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Scenarios side by side" href="ui-scenarios.html"><link rel="prev" title="Project settings in the app" href="ui-project.html">
+        <link rel="canonical" href="https://cg.amarin.dev/stable/ui-model.html">
+        <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
+        <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
+
+    <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
+        <title>Build a model in the app - choicegraph 0.6.0</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=a5c12d78" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="index.html"><div class="brand">choicegraph 0.6.0</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><div class="sidebar-scroll"><a class="sidebar-brand" href="index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo only-light" src="_static/logo/choicegraph-light.svg" alt="Light Logo"/>
+    <img class="sidebar-logo only-dark" src="_static/logo/choicegraph-dark.svg" alt="Dark Logo"/>
+  </div>
+  
+  
+</a><p class="cg-version">Version 0.6.0</p>
+<div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="quickstart.html">Quickstart</a><input aria-label="Toggle navigation of Quickstart" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="install.html">Install</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="in-your-browser.html">Run a model in your browser</a></li>
+<li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
+<li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
+<li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ai-chat.html">Ask from an AI chat</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Examples</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">All examples</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="bay-area.html">The Bay Area</a><input aria-label="Toggle navigation of The Bay Area" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="mtc-loop.html">Run it with the roads</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-counts.html">Traffic counts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-targets.html">Targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-calibration.html">Calibration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="bay-area-policies.html">Policies</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="brisbane.html">Brisbane, from open data</a><input aria-label="Toggle navigation of Brisbane, from open data" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-survey.html">Survey</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-network.html">Network</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-estimates.html">Estimates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-run.html">Run</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-cars.html">Cars</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-lifts.html">School</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-calibration.html">Calibration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-roads.html">Traffic</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-reproduce.html">Reproduce</a></li>
+<li class="toctree-l2"><a class="reference internal" href="brisbane-tasha.html">The TASHA way</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="activitysim-models.html">ActivitySim's models</a><input aria-label="Toggle navigation of ActivitySim's models" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/mtc.html">MTC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/mtc-extended.html">MTC extended</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/arc.html">ARC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/mwcog.html">MWCOG</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/psrc.html">PSRC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/semcog.html">SEMCOG</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim-models/sandag.html">SANDAG</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a><input aria-label="Toggle navigation of Import your ActivitySim configs" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="import-check.html">Check that it chooses the same</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/packages.html">Projects and packages</a><input aria-label="Toggle navigation of Projects and packages" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="concepts/changing-a-project.html">Change a project without editing its models</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="models/spec.html">Choice model specs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/coefficients.html">Coefficients</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/prepare.html">Preparing data for a model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/group-and-scheduling.html">Group choices and scheduling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/shadow-pricing.html">Shadow pricing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/summaries.html">Summaries and targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/write-your-own-step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/steps.html">Python steps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/call.html">Calling one model</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Estimation</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="estimation.html">Fit a model to a survey</a><input aria-label="Toggle navigation of Fit a model to a survey" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="estimation-models.html">Fit destinations, schedules and vehicles</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="compare-specifications.html">Compare specifications</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Run it</span></p>
+<ul class="current">
+<li class="toctree-l1 current has-children"><a class="reference internal" href="ui.html">The browser app</a><input aria-label="Toggle navigation of The browser app" checked="" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="ui-help.html">Help inside the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-look.html">Light or dark</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-start.html">Open or make a project in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-project.html">Project settings in the app</a></li>
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Build a model in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-scenarios.html">Scenarios side by side</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-studies.html">Studies in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-run.html">Run and calibrate in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-estimate.html">Estimate in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-results.html">Results and Explain</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-whole-model.html">Explain a whole model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-summaries.html">Your own summaries and groups</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-map.html">Where it changes, on a map</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-roads.html">The roads and the transit lines, on a map</a></li>
+<li class="toctree-l2"><a class="reference internal" href="ui-base-map.html">A map under the results</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="run-output.html">What a run writes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="explain.html">Explain a choice</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Calibration</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="calibration.html">Match observed targets</a><input aria-label="Toggle navigation of Match observed targets" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="calibration-targets.html">Targets, and how far to trust them</a></li>
+<li class="toctree-l2"><a class="reference internal" href="calibration-counts.html">Calibrate to traffic counts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="calibration-file.html">The calibration file</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="scenarios.html">Set up and run a scenario</a><input aria-label="Toggle navigation of Set up and run a scenario" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="future-years.html">A future year</a></li>
+<li class="toctree-l2"><a class="reference internal" href="one-group.html">One group of people</a></li>
+<li class="toctree-l2"><a class="reference internal" href="other-terms.html">Other model terms</a></li>
+<li class="toctree-l2"><a class="reference internal" href="find-a-value.html">A value that meets a goal</a></li>
+<li class="toctree-l2"><a class="reference internal" href="new-base.html">Make it the project</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="segments.html">Who is affected, and why?</a><input aria-label="Toggle navigation of Who is affected, and why?" class="toctree-checkbox" id="toctree-checkbox-12" name="toctree-checkbox-12" role="switch" type="checkbox"/><label for="toctree-checkbox-12"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="who-gains.html">Who gains</a></li>
+<li class="toctree-l2"><a class="reference internal" href="what-did-what.html">What did what</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="how-sure.html">How sure is it?</a><input aria-label="Toggle navigation of How sure is it?" class="toctree-checkbox" id="toctree-checkbox-13" name="toctree-checkbox-13" role="switch" type="checkbox"/><label for="toctree-checkbox-13"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="studies.html">Studies</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-14" name="toctree-checkbox-14" role="switch" type="checkbox"/><label for="toctree-checkbox-14"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/location-models.html">Location models and accessibility</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/household-cars.html">Cars of a household</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/telework.html">Telework</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/park-and-ride.html">Park and ride</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/school-escorting.html">School escorting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/final-tables.html">Final tables</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/kinds.html">Kinds</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/extend.html">Write an extension</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/skims.html">Skim store</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/engine.html">Engine</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-16" name="toctree-checkbox-16" role="switch" type="checkbox"/><label for="toctree-checkbox-16"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="concepts/entities.html">Entities and links</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/choice-log.html">The choice log</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/micro-fractional.html">Micro and fractional runs</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="skims.html">The skim store</a><input aria-label="Toggle navigation of The skim store" class="toctree-checkbox" id="toctree-checkbox-17" name="toctree-checkbox-17" role="switch" type="checkbox"/><label for="toctree-checkbox-17"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="two-zone.html">Two zone levels</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="performance.html">Speed and memory</a><input aria-label="Toggle navigation of Speed and memory" class="toctree-checkbox" id="toctree-checkbox-18" name="toctree-checkbox-18" role="switch" type="checkbox"/><label for="toctree-checkbox-18"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="why-faster.html">Why choicegraph is faster</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="parity.html">Match with ActivitySim</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Developer guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="develop/index.html">Developer guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/kernels.html">Kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/skims.html">How skims are stored and read</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/workflow.html">Making a change</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/extensions.html">Writing an extension</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-19" name="toctree-checkbox-19" role="switch" type="checkbox"/><label for="toctree-checkbox-19"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.6.html">0.6</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.5.html">0.5</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.4.html">0.4</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.3.html">0.3</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.2.html">0.2</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.1.html">0.1</a></li>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/changelog.html">Every change</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="roadmap.html">Roadmap</a></li>
+</ul>
+
+</div>
+</div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/blob/main/docs/ui-model.md?plain=true" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="edit-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/edit/main/docs/ui-model.md" rel="edit" title="Edit this page">
+    <svg><use href="#svg-pencil"></use></svg>
+    <span class="visually-hidden">Edit this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section class="tex2jax_ignore mathjax_ignore" id="build-a-model-in-the-app">
+<h1>Build a model in the app<a class="headerlink" href="#build-a-model-in-the-app" title="Link to this heading">¶</a></h1>
+<p><strong>Change the rules, formulas and nests of a model, every setting of a step, what the columns hold and what runs when, and add steps, without opening a file.</strong>
+This page is about the models of <a class="reference internal" href="ui.html"><span class="std std-doc">the browser app</span></a>, whose first page shows how to read one, and change a number.</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-model.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/app-model.mp4" aria-label="Video: Change the rules, nests and options of a model, 0:53"></video>
+<figcaption><strong>Video, 0:53.</strong> Change when an option can be chosen, make a nest, and add an option that starts from another one. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<section id="formulas">
+<span id="write-a-formula"></span><h2>Write a formula<a class="headerlink" href="#formulas" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/write-a-formula.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/write-a-formula.mp4" aria-label="Video: Write a formula in the app, 1:12"></video>
+<figcaption><strong>Video, 1:12.</strong> Every name is a pill in plain words, and a list shows what fits as you type. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="A term of auto_ownership open in its row, with p. typed: the numbers of the model in a list, and beside it the values of the first" src="_images/ui-formula.png" /></p>
+<p>Click a formula and type. A list shows what fits, what each name is and its values, and a name that is done turns into a pill. Terms, rules of
+<strong>Availability</strong>, <strong>Prepared columns</strong> and <strong>Attributes</strong> are all written this way.</p>
+<details>
+<summary>What the list has for what you type</summary>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Type</p></th>
+<th class="head"><p>The list has</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">p.</span></code></p></td>
+<td><p>the numbers of the model, each with its values</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">hh.</span></code>, <code class="docutils literal notranslate"><span class="pre">person.</span></code>, <code class="docutils literal notranslate"><span class="pre">tour.</span></code></p></td>
+<td><p>what is known of the household, the person or the tour</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">workers</span></code>, or <code class="docutils literal notranslate"><span class="pre">work</span></code></p></td>
+<td><p>every name with that word, whosever data it is</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ptype</span> <span class="pre">==</span></code></p></td>
+<td><p>the values it can have, with what each code means</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">p.new_name</span></code></p></td>
+<td><p>a new number with that name, at 0</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</details>
+<ul class="simple">
+<li><p><strong>Enter</strong> takes the marked line, and saves the formula when there is nothing to take. A click elsewhere saves too, and <strong>Esc</strong> drops what you wrote.</p></li>
+<li><p><strong>Short names are for typing.</strong> <code class="docutils literal notranslate"><span class="pre">hh.num_workers</span></code> goes into the file by its long name, such as <code class="docutils literal notranslate"><span class="pre">chooser.num_workers</span></code> where a household chooses.</p></li>
+<li><p><strong>A term without a number gets one of its own</strong> in front, at 0, so nothing changes yet: one for each option when the rest of the term
+is the same for all.</p></li>
+<li><p><strong>A slip of the pen</strong> is underlined, and the line below says what it may be: <em>There is no hh.num_wrkers. Did you mean workers?</em></p></li>
+<li><p><strong>The name of a term</strong> stands over its formula. Type in it, or put a <code class="docutils literal notranslate"><span class="pre">#</span></code> and the name after the formula.</p></li>
+</ul>
+<details>
+<summary>All the keys</summary>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Key</p></th>
+<th class="head"><p>Does</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>↑ and ↓</p></td>
+<td><p>move in the list</p></td>
+</tr>
+<tr class="row-odd"><td><p>Enter or Tab</p></td>
+<td><p>take the marked line, or save</p></td>
+</tr>
+<tr class="row-even"><td><p>← and →</p></td>
+<td><p>step over a name as over one letter</p></td>
+</tr>
+<tr class="row-odd"><td><p>Backspace</p></td>
+<td><p>take out the sign before the caret, or open the name there to type it again</p></td>
+</tr>
+<tr class="row-even"><td><p>Home and End</p></td>
+<td><p>go to an end of the formula</p></td>
+</tr>
+<tr class="row-odd"><td><p>Ctrl+A, then Ctrl+C</p></td>
+<td><p>copy all of it, as the file has it. A formula that you paste turns into pills</p></td>
+</tr>
+<tr class="row-even"><td><p>Ctrl+Z</p></td>
+<td><p>take back the last step</p></td>
+</tr>
+<tr class="row-odd"><td><p>Ctrl+Space</p></td>
+<td><p>open the list again after Esc has closed it</p></td>
+</tr>
+<tr class="row-even"><td><p>Ctrl+Enter</p></td>
+<td><p>save, whatever is said of a name</p></td>
+</tr>
+<tr class="row-odd"><td><p>F2, on the name of a term</p></td>
+<td><p>write its formula</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</details>
+<p>On a phone, a formula has a page of its own, with keys for <code class="docutils literal notranslate"><span class="pre">p.</span></code>, <code class="docutils literal notranslate"><span class="pre">hh.</span></code>, <code class="docutils literal notranslate"><span class="pre">×</span></code> and brackets over the keyboard.</p>
+<p><img alt="Three phone screens: the list while a name is typed, what can come after it, and the new term in the table" src="_images/ui-formula-phone.png" /></p>
+<section id="rules-attributes-and-prepared-columns">
+<h3>Rules, attributes and prepared columns<a class="headerlink" href="#rules-attributes-and-prepared-columns" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>Add a rule</strong>, <strong>Add an attribute</strong> or <strong>Add a column</strong> at the top of the tab. Say which options it holds for: one, a group of them, or every option.</p></li>
+<li><p><strong>Limit who makes this choice</strong> keeps the step to the choosers that a formula is true for.</p></li>
+<li><p><strong>Delete</strong> is in the editor. A formula that another one still names stays, and the message says which.</p></li>
+</ul>
+</section>
+</section>
+<section id="many-numbers">
+<span id="change-many-numbers-at-once"></span><h2>Change many numbers at once<a class="headerlink" href="#many-numbers" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/many-numbers.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/many-numbers.mp4" aria-label="Video: Change many numbers at once, 1:05"></video>
+<figcaption><strong>Video, 1:05.</strong> Drag over them and multiply, fill, or paste them back from a spreadsheet, and take it back whole. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="Nine numbers of auto_ownership in one frame, and the bar under the table: multiply by 0.9 gives 2.395 to 8.623" src="_images/ui-many-numbers.png" /></p>
+<p>Drag over the numbers, as in a spreadsheet. The bar under the table says what they are, and what they would become.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>To</p></th>
+<th class="head"><p>Do</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>choose a block</p></td>
+<td><p>drag, or hold Shift and click</p></td>
+</tr>
+<tr class="row-odd"><td><p>choose a row, or a column</p></td>
+<td><p>click its number at the left, or its name at the top</p></td>
+</tr>
+<tr class="row-even"><td><p>multiply all of them, or add to them</p></td>
+<td><p>use the bar, or type <code class="docutils literal notranslate"><span class="pre">×0.9</span></code> and press Enter</p></td>
+</tr>
+<tr class="row-odd"><td><p>give all of them the same number</p></td>
+<td><p>type it, and press Ctrl+Enter</p></td>
+</tr>
+<tr class="row-even"><td><p>fill down, or to the right</p></td>
+<td><p>Ctrl+D or Ctrl+R</p></td>
+</tr>
+<tr class="row-odd"><td><p>take back your last edit, whole</p></td>
+<td><p>Ctrl+Z, or <strong>Undo</strong> at the bottom</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<details>
+<summary>Copy to a spreadsheet, and paste back</summary>
+<ul class="simple">
+<li><p><strong>Whole rows take their names with them</strong>, and those of the columns. Pasted back, each number goes to the row and the column of its name, in any order.</p></li>
+<li><p><strong>Numbers alone</strong> go in from the number that you clicked. One number, pasted on many, goes to all of them.</p></li>
+<li><p><strong>All of it is pasted, or nothing.</strong> A name that the table does not have, or a word where a number should be, is said, and no number changes.</p></li>
+<li><p><strong>Numbers are read as your spreadsheet shows them</strong>, such as <code class="docutils literal notranslate"><span class="pre">1,234.5</span></code>, <code class="docutils literal notranslate"><span class="pre">0,5</span></code> or <code class="docutils literal notranslate"><span class="pre">(0.5)</span></code> for less than 0. A blank cell is pasted as a blank.</p></li>
+</ul>
+</details>
+<details>
+<summary>All the keys</summary>
+<p>On a Mac, press ⌘ for Ctrl.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Key</p></th>
+<th class="head"><p>Does</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Shift+arrow</p></td>
+<td><p>choose one more, or one less. With Ctrl too, up to the end</p></td>
+</tr>
+<tr class="row-odd"><td><p>Shift+Space, or Ctrl+Space</p></td>
+<td><p>choose the whole row, or the whole column</p></td>
+</tr>
+<tr class="row-even"><td><p>Ctrl+A</p></td>
+<td><p>choose the whole table, also the rows that it does not show yet</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">×0.9</span></code>, <code class="docutils literal notranslate"><span class="pre">x0.9</span></code> or <code class="docutils literal notranslate"><span class="pre">/2</span></code>, then Enter</p></td>
+<td><p>multiply or divide what is chosen, or the one number that you are in</p></td>
+</tr>
+<tr class="row-even"><td><p>a number, then Enter</p></td>
+<td><p>change this one alone, and go to the one below</p></td>
+</tr>
+<tr class="row-odd"><td><p>a number, then Ctrl+Enter</p></td>
+<td><p>change all that are chosen</p></td>
+</tr>
+<tr class="row-even"><td><p>Delete</p></td>
+<td><p>make them blank</p></td>
+</tr>
+<tr class="row-odd"><td><p>Ctrl+C, Ctrl+X and Ctrl+V</p></td>
+<td><p>copy, cut and paste</p></td>
+</tr>
+<tr class="row-even"><td><p>Ctrl+Z, then Ctrl+Shift+Z</p></td>
+<td><p>take back the last edit of the page, then make it again</p></td>
+</tr>
+<tr class="row-odd"><td><p>Esc</p></td>
+<td><p>choose nothing</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</details>
+<p>On a phone, a number has keys of its own, with a ±. Tap the number of a row, or drag the round corner, to choose more.</p>
+<p><img alt="Three phone screens: a number with its keys under the table, a chosen row with ×0.9 typed, and the row after it" src="_images/ui-many-numbers-phone.png" /></p>
+</section>
+<section id="term-lines">
+<span id="move-copy-and-switch-off-terms"></span><h2>Move, copy and switch off terms<a class="headerlink" href="#term-lines" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/term-lines.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/term-lines.mp4" aria-label="Video: Move, copy and switch off terms, 1:02"></video>
+<figcaption><strong>Video, 1:02.</strong> Drag a term by its name, copy it with a number of its own, or switch it off and see what it does. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="The table of auto_ownership: the term 2 drivers switched off, in grey, and a copy of 3 drivers being written for 5 drivers" src="_images/ui-term-lines.png" /></p>
+<p>Click the name of a term to open it.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>To</p></th>
+<th class="head"><p>Do</p></th>
+<th class="head"><p>Or press</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>move it</p></td>
+<td><p>drag it by its name</p></td>
+<td><p>Alt+↑ or Alt+↓</p></td>
+</tr>
+<tr class="row-odd"><td><p>copy it, with a number of its own</p></td>
+<td><p><strong>Copy</strong></p></td>
+<td><p>Alt+Shift+↓</p></td>
+</tr>
+<tr class="row-even"><td><p>switch it off, and on again</p></td>
+<td><p><strong>Switch off</strong>, <strong>Switch on</strong></p></td>
+<td><p>Ctrl+/</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>What does a term do? Switch it off, and run. It keeps its numbers, and stays in the file as a comment:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">utilities</span><span class="p">:</span>
+<span class="w">  </span><span class="c1"># - p.coef_drivers_2[alt] * (chooser.num_drivers == 2)   # 2 drivers</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.coef_drivers_3[alt] * (chooser.num_drivers == 3)</span><span class="w">   </span><span class="c1"># 3 drivers</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>A copy starts with the same numbers</strong>, as numbers of its own. Change what it is about, such as 3 drivers to 5, and press Enter.</p></li>
+<li><p><strong>Several terms</strong> move or go off together: choose their rows by number.</p></li>
+<li><p><strong>The order is for reading</strong>, and changes no utility. <strong>Undo</strong> takes a move back.</p></li>
+</ul>
+</section>
+<section id="options-and-nests">
+<h2>Options and nests<a class="headerlink" href="#options-and-nests" title="Link to this heading">¶</a></h2>
+<p><img alt="The nests of two and of three or more in a car, picked on the Nests tab, with the bar that moves them or puts them in a new nest" src="_images/ui-nests-edit.png" /></p>
+<ul class="simple">
+<li><p><strong>Move an option</strong>: drag it onto a nest, or click it and pick one under <strong>Move to</strong>. A nest moves the same way, with all that is in it.</p></li>
+<li><p><strong>Make a nest</strong>: click the options it is to hold, type a name and press <strong>Make a nest of them</strong>. It starts at the scale of the nest around it, which
+changes no choice, so you see what your own number does.</p></li>
+<li><p><strong>Take out the nest</strong> leaves its options in the nest around it.</p></li>
+<li><p><strong>Add an option</strong>, on <strong>Alternatives</strong>: give it a name, and an option to <strong>start from</strong>. The new one then has the same coefficients, rules, attributes and
+nest, and you change what differs. <strong>Take out</strong> removes an option from all of them.</p></li>
+</ul>
+</section>
+<section id="option-formula">
+<span id="the-whole-utility-of-an-option"></span><h2>The whole utility of an option<a class="headerlink" href="#option-formula" title="Link to this heading">¶</a></h2>
+<p><img alt="The Alternatives tab of auto_ownership: under each number of cars, its utility on one line, with the numbers in place of the names of the coefficients" src="_images/ui-option-formula.png" /></p>
+<p>On <strong>Alternatives</strong> and <strong>Attributes</strong>, each option has its terms added up, as one formula.</p>
+<details>
+<summary>What is left out, filled in and picked</summary>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>In the table</p></th>
+<th class="head"><p>In the option's formula</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>a term whose number is 0 or blank for the option</p></td>
+<td><p>left out</p></td>
+</tr>
+<tr class="row-odd"><td><p>a term that multiplies an attribute the option doesn't have</p></td>
+<td><p>left out</p></td>
+</tr>
+<tr class="row-even"><td><p>a coefficient, such as <code class="docutils literal notranslate"><span class="pre">p.car_minutes</span></code></p></td>
+<td><p>its number, such as 10</p></td>
+</tr>
+<tr class="row-odd"><td><p>an attribute that differs by option, such as <code class="docutils literal notranslate"><span class="pre">by_car</span></code></p></td>
+<td><p>what the option has, such as <code class="docutils literal notranslate"><span class="pre">places</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A long formula shows its first terms and <strong>+ 17 more terms</strong>: press it to see them all. Where numbers differ by a key, such as the purpose of a tour,
+pick it at the top of the tab. To change a formula, change its terms on <strong>Utility</strong>.</p>
+</details>
+</section>
+<section id="what-a-household-does-together">
+<h2>What a household does together<a class="headerlink" href="#what-a-household-does-together" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-household.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/app-household.mp4" aria-label="Video: What a household does together, 0:41"></video>
+<figcaption><strong>Video, 0:41.</strong> Add what a worker and two children gain by staying home together, which the model had no number for. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="The Together tab of cdap, with a new number: 0.6 for a full-time worker who stays home with a school child and a preschool child" src="_images/ui-together.png" /></p>
+<p>In <code class="docutils literal notranslate"><span class="pre">cdap</span></code>, the members of a household choose <a class="reference internal" href="models/group-and-scheduling.html"><span class="std std-doc">their day together</span></a>. <strong>Together</strong> has what they gain by doing the same: two people, three, or
+all of them. Click a number to change it. <strong>Add a number</strong>, under the tables, is for a group that has none yet: pick who they are and the kind of day.</p>
+<ul class="simple">
+<li><p><strong>To leave a group out</strong>, make its number 0.</p></li>
+<li><p><strong>How many people choose together</strong>, and which column has their type, is under <strong>Settings</strong>. So is a choice that all of them make at once, such as a tour together.</p></li>
+</ul>
+</section>
+<section id="settings-of-a-step">
+<h2>Settings of a step<a class="headerlink" href="#settings-of-a-step" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-step-settings.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/app-step-settings.mp4" aria-label="Video: Settings of a step, 0:48"></video>
+<figcaption><strong>Video, 0:48.</strong> Sample more zones, change how shadow prices are found, and give a step memory of its own, each with a control. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="The Settings tab of workplace_location: 50 zones sampled for each worker, which was 30, with Undo beside it, and under it how the shadow prices are found" src="_images/ui-step-settings.png" /></p>
+<p><strong>Settings</strong>, the last tab of a model, has a row for each thing that the step can be told. A row says what the setting does and where its value comes from: the
+starter, this project, or the standard value that holds when nobody says another. A step that is not a model has them under <strong>Reads</strong> and <strong>Writes</strong>.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Under</p></th>
+<th class="head"><p>You set</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>Which zones</strong></p></td>
+<td><p>whether each person chooses among all zones or a sample, its size, and how it is drawn (<a class="reference internal" href="models/spec.html#sampling-alternatives"><span class="std std-ref">sampling</span></a>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Shadow prices</strong></p></td>
+<td><p>whether everyone has to fit, the places in each zone, and how the prices are found (<a class="reference internal" href="models/shadow-pricing.html"><span class="std std-doc">shadow pricing</span></a>)</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Time windows</strong></p></td>
+<td><p>whose hours a tour or trip takes up, and what it knows of the one before</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Its own settings</strong></p></td>
+<td><p>what this kind of step takes, such as the person types that count as workers</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>The model</strong></p></td>
+<td><p>whether it has nests, what happens to a row with no option available, and whose reasons a run keeps</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>The step</strong></p></td>
+<td><p><a class="reference internal" href="workers-memory-chunks.html#blocks-for-one-step-blocks"><span class="std std-ref">blocks</span></a> and <a class="reference internal" href="workers-memory-chunks.html#chunks-chunk-mb"><span class="std std-ref">memory</span></a> of its own, and the sentence that says what it does</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p><strong>A value in grey</strong> comes from the starter, or is the standard one. Type over it to set your own, and empty the box to have it back.</p></li>
+<li><p><strong>More settings</strong> opens those that one hardly ever changes. One that you change stays in view.</p></li>
+<li><p><strong>Set by the extension</strong> lists what the step's code needs as it is.</p></li>
+<li><p><strong>Add a setting</strong> is for one that has no row yet. A misspelt one, or one that the step does not take, shows under <strong>1 problem</strong>, at the top of the page.</p></li>
+</ul>
+</section>
+<section id="add-a-step">
+<h2>Add a step<a class="headerlink" href="#add-a-step" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-add-step.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/app-add-step.mp4" aria-label="Video: Add a step, 0:50"></video>
+<figcaption><strong>Video, 0:50.</strong> Add a new yes or no model, give it a term and a rule, and run it, with no file opened. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="The page Add a step with the form of a new yes or no model open: its name, what it decides, who chooses and the step it runs after" src="_images/ui-add-step.png" /></p>
+<p><strong>Add a step</strong>, over the run order on the <strong>Models</strong> tab, puts a model or a calculation into the run, after the step that you pick. There are three places to take one from.</p>
+<ul class="simple">
+<li><p><strong>A new one.</strong> Pick its kind and give it a name. The app writes its files with one term or an even share in them, and opens its page for you to fill in.</p></li>
+<li><p><strong>Ready, and not in the run.</strong> The starter has it, or it is a file of your own <code class="docutils literal notranslate"><span class="pre">models/</span></code> folder. One that you took out has <strong>Put back</strong> instead.</p></li>
+<li><p><strong>From another starter.</strong> Its files are copied into your project.</p></li>
+</ul>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>A new one</p></th>
+<th class="head"><p>What each row gets</p></th>
+<th class="head"><p>It starts with</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Yes or no</p></td>
+<td><p>true or false</p></td>
+<td><p>one constant, 0</p></td>
+</tr>
+<tr class="row-odd"><td><p>One of a list</p></td>
+<td><p>one of the options you name</p></td>
+<td><p>a constant for each option, 0</p></td>
+</tr>
+<tr class="row-even"><td><p>One of the zones</p></td>
+<td><p>a zone, or a row of another table</p></td>
+<td><p>the size of each zone, by the column you pick</p></td>
+</tr>
+<tr class="row-odd"><td><p>Shares from a table</p></td>
+<td><p>one of the options you name</p></td>
+<td><p>the same share for each, or a row of shares for each code of a column</p></td>
+</tr>
+<tr class="row-even"><td><p>Python code of your own</p></td>
+<td><p>a column</p></td>
+<td><p><a class="reference internal" href="models/write-your-own-step.html"><span class="std std-doc">a function</span></a> that you fill in, in <code class="docutils literal notranslate"><span class="pre">packages/&lt;package&gt;/&lt;name&gt;.py</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Before you add a step that is ready, the app says what would not fit, such as a column that your households do not have. You can add it all the same and put that right
+after: until then it has a mark in the run order. <strong>Undo</strong> takes the step out again, with the files that the app made for it.</p>
+<p>A step runs in the stage of the one it comes after. So one that is put after a step in a loop runs in each pass of the loop.</p>
+</section>
+<section id="tables-and-columns">
+<h2>Tables and columns<a class="headerlink" href="#tables-and-columns" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-tables.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/da79ac912043d57b5aa76dfd9fc4417076e7f2c4/videos/app-tables.mp4" aria-label="Video: Tables and columns, 0:47"></video>
+<figcaption><strong>Video, 0:47.</strong> Say what a column holds: its limits, its codes and its unit, and add a check that every row has to pass. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="The table persons on the Project tab: the column age open, with its type, its limits and its unit, and 110 as the largest age, which was 120" src="_images/ui-tables.png" /></p>
+<p><strong>Tables and columns</strong>, on the <strong>Project</strong> tab, says what each column of a table holds. A run checks its inputs against it before the first model, and lint checks the
+formulas. Pick a table at the left, and a column to open its settings.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Under</p></th>
+<th class="head"><p>You set</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>Columns</strong></p></td>
+<td><p>what a column holds (a whole number, a number, yes or no, text, or one of some codes), its limits, unit and meaning, and whether it may be empty</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Worked out by a formula</strong></p></td>
+<td><p><a class="reference internal" href="concepts/entities.html#entities"><span class="std std-ref">columns</span></a> that every model can read, such as <code class="docutils literal notranslate"><span class="pre">income_in_thousands</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Links</strong></p></td>
+<td><p><a class="reference internal" href="concepts/entities.html#links"><span class="std std-ref">which row of another table</span></a> each row belongs to, or which several rows</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Checks</strong></p></td>
+<td><p>a formula that every row should meet, and whether the run stops when one does not</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p><strong>Your region has other codes?</strong> Open the column, and change a code or what it means. Lint then finds the formulas that ask for a code that is gone.</p></li>
+<li><p><strong>Add</strong> a column, a formula, a link, a check or a table at the end of each part. One that you added has <strong>Delete</strong>, once nothing reads it.</p></li>
+<li><p><strong>A check of the starter</strong> that does not suit your data can be turned off: <strong>Not checked</strong>.</p></li>
+</ul>
+<p>Your project's <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> gets only what is new or other than in the starter (<a class="reference internal" href="concepts/changing-a-project.html#package-files"><span class="std std-ref">how the two go together</span></a>).</p>
+</section>
+<section id="save-as-a-page">
+<h2>Save as a page<a class="headerlink" href="#save-as-a-page" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/save-as-a-page.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/5fabd93045db39b5149950633593f4538dce0948/videos/save-as-a-page.mp4" aria-label="Video: Save as a page, 0:41"></video>
+<figcaption><strong>Video, 0:41.</strong> The graph of a model, or what its tables hold, becomes one file that opens in any browser, for someone who has no choicegraph. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><strong>Save as a page</strong> puts what you see into one file, for someone who has no choicegraph. It opens in any browser, on a phone too, and needs no network.</p>
+<p><img alt="the page of the tables of a project, with income typed in its search box: the columns of households and persons that have it, what each holds, and a mark on those that the input files must have" src="_images/ui-saved-tables.png" /></p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>The button is on</p></th>
+<th class="head"><p>The file has</p></th>
+<th class="head"><p>In a terminal</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>Run</strong>, beside the search box of <a class="reference internal" href="ui-run.html#the-graph"><span class="std std-ref">the graph</span></a></p></td>
+<td><p>the steps of the model, and what feeds each. <a href="graphs/mtc-loop.html">Open one</a></p></td>
+<td><p><a class="reference internal" href="cli.html#graph"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">graph</span> <span class="pre">-o</span> <span class="pre">page.html</span></code></span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Project</strong>, on <strong>Tables and columns</strong></p></td>
+<td><p>every table: what its columns hold, its formulas, links and checks. <a href="graphs/mtc-loop-tables.html">Open one</a></p></td>
+<td><p><a class="reference internal" href="cli.html#tables"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">tables</span> <span class="pre">-o</span> <span class="pre">page.html</span></code></span></a></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The mark <strong>input</strong> is on each column that the input files must have, with the first step that reads it: a list for whoever prepares your data. Save again after a change.</p>
+</section>
+<section id="the-order-of-the-run">
+<h2>The order of the run<a class="headerlink" href="#the-order-of-the-run" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-arrange.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/cab51c06761de525e3f76291068a970b38ef7119/videos/app-arrange.mp4" aria-label="Video: Arrange the run, 0:48"></video>
+<figcaption><strong>Video, 0:48.</strong> Move a stage into a loop, and give the project a second flow without it. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="The page Arrange the run: a stage to a row, and a box around those that the loop demand_supply repeats, with its two limits" src="_images/ui-arrange.png" /></p>
+<p><strong>Arrange</strong>, over the run order on the <strong>Models</strong> tab, shows the stages of your packages from top to bottom, as
+<a class="reference internal" href="concepts/packages.html#the-order-of-the-run"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">run:</span></code></span></a> in project.yaml has them.</p>
+<ul class="simple">
+<li><p><strong>Move a stage</strong> by its arrows, or drag it. Over the edge of a loop, it goes in or comes out. <strong>Steps</strong> opens a stage, to move the steps within it.</p></li>
+<li><p><strong>A loop</strong> is a box around the stages it repeats, with <a class="reference internal" href="ui-run.html#the-limits-of-a-loop"><span class="std std-ref">the two limits that end it</span></a>. It moves as one. <strong>Take out the loop</strong>
+leaves its stages in the run, each run once. <strong>Put stages in a loop</strong> makes a new one.</p></li>
+<li><p><strong>Take out</strong> a stage, and it is listed under <strong>Not in this run</strong>, with <strong>Put in</strong>.</p></li>
+<li><p><strong>Add a flow</strong> for another way to run the project, such as one without the loop for <a class="reference internal" href="calibration-targets.html#a-project-with-a-demand-and-supply-loop"><span class="std std-ref">a calibration</span></a>.
+It starts as a copy of the one that shows. Each flow is a tab, and the <a class="reference internal" href="ui-run.html"><span class="std std-doc">Run tab</span></a> runs any of them.</p></li>
+</ul>
+<p>Lint checks each new order: a stage that reads a column before it is written gets a mark in the run order at the left, and its step says what is missing.</p>
+</section>
+<section id="what-an-edit-writes">
+<h2>What an edit writes<a class="headerlink" href="#what-an-edit-writes" title="Link to this heading">¶</a></h2>
+<p>Every edit is saved at once to <a class="reference internal" href="ui.html#which-file-an-edit-goes-to"><span class="std std-ref">the files of your project</span></a>, and <a class="reference internal" href="ui.html#undo-and-revert"><span class="std std-ref">Undo</span></a> takes it back. One that
+the model would not load with is refused with the reason, and nothing is written.</p>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="ui-scenarios.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Scenarios side by side</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="ui-project.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Project settings in the app</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2026, Amarin
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Build a model in the app</a><ul>
+<li><a class="reference internal" href="#formulas">Write a formula</a><ul>
+<li><a class="reference internal" href="#rules-attributes-and-prepared-columns">Rules, attributes and prepared columns</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#many-numbers">Change many numbers at once</a></li>
+<li><a class="reference internal" href="#term-lines">Move, copy and switch off terms</a></li>
+<li><a class="reference internal" href="#options-and-nests">Options and nests</a></li>
+<li><a class="reference internal" href="#option-formula">The whole utility of an option</a></li>
+<li><a class="reference internal" href="#what-a-household-does-together">What a household does together</a></li>
+<li><a class="reference internal" href="#settings-of-a-step">Settings of a step</a></li>
+<li><a class="reference internal" href="#add-a-step">Add a step</a></li>
+<li><a class="reference internal" href="#tables-and-columns">Tables and columns</a></li>
+<li><a class="reference internal" href="#save-as-a-page">Save as a page</a></li>
+<li><a class="reference internal" href="#the-order-of-the-run">The order of the run</a></li>
+<li><a class="reference internal" href="#what-an-edit-writes">What an edit writes</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="_static/documentation_options.js?v=8fa8b3e9"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="_static/copybutton.js?v=a5fa425f"></script>
+    <script src="_static/clips.js?v=9508b7da"></script>
+    <script src="_static/versions.js?v=312e0c1a"></script>
+    </body>
+</html>

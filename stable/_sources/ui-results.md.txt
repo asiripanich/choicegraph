@@ -1,7 +1,6 @@
 # Results and Explain
 
-**The Results tab shows what a saved run gave, and puts several runs beside each other. The Explain tab shows why its people chose what they did.**
-This page shows how to read these two tabs of [the browser app](ui.md).
+**The Results tab of [the browser app](ui.md) shows what a saved run gave, and puts several runs beside each other. The Explain tab shows why its people chose what they did.**
 
 | You want to know | Go to |
 |---|---|
@@ -39,7 +38,6 @@ This page shows how to read these two tabs of [the browser app](ui.md).
 - **A run of several seeds** is one run in the list. Click its name to have its seeds under it.
 
 The tab opens with `base` beside one other run. The address holds all you picked.
-The row under the title says what to see of these runs.
 
 (compare)=
 ## What they chose
@@ -65,6 +63,8 @@ A filter keeps the rows on its own level and what belongs to them on the levels 
 
 **Save as segment** gives the filters a [name](segments.md) for the command line too, and [**Change**](ui-summaries.md#save-a-group) renames or deletes it.
 A study can show everyone, and the segments saved before its runs.
+
+Where a scenario changes something [for one group of people](one-group.md), a line names the group, and **See these people** counts them alone.
 
 ### The panels
 
@@ -107,10 +107,6 @@ study: how far the result goes when that input goes from low to high, and its sh
 
 ## What people could choose
 
-```{raw} html
-:file: _generated/showcase/video-app-could.html
-```
-
 Few people take the bus. Is there none for them, or do they prefer something else? Press **What they could choose**, under the title. The light
 bar is how many an option was **available** to, and the dark bar on it how many **chose** it.
 
@@ -134,8 +130,8 @@ Working the options out takes a few seconds for each decision.
 
 - Of more than 100,000 households it reads 100,000, evenly picked, and says so.
 - When a later step changed what a choice had read, a line counts the choices that do not fit any more.
-- Two kinds of decision are grey in the list: a choice of a zone, as every zone has its own answer (follow it on [Explain](#explain)), and one with
-  more than 64 options.
+- Some decisions are grey in the list: a choice of a zone, as every zone has its own answer (follow it on [Explain](#explain)), one with more than
+  64 options, and one that chooses several times for the same chooser. Click a grey name, and the page says why.
 - A fractional run, and one saved without its tables, cannot be shown.
 
 </details>
@@ -152,10 +148,6 @@ Working the options out takes a few seconds for each decision.
 A line under the title says when an edit has made a run out of date, whichever part you look at.
 
 ## The report of a calibration
-
-```{raw} html
-:file: _generated/showcase/video-app-calibration.html
-```
 
 ![the report of a calibration: 24 of 27 target rows met, 16 before, the three that are still off, a button that accepts the new numbers, and every row before and after beside its target](ui-calibration.png)
 
@@ -199,15 +191,16 @@ When a number is no longer what the calibration started from, the page says whic
 
 ## Explain
 
-![The day of a household of three: a map with a line for each trip, a timeline with a row for each person, and a panel that says what each of them does at 7:27 and which choices of the day were the least likely](ui-household.png)
+![The day of a household of three: a map with a line for each trip, a timeline with a row for each person, and a panel that says what each of them does at 7:29 and which choices of the day were the least likely](ui-household.png)
 
-<span id="households"></span>The **Explain** tab follows one simulated household through its day. Look at a few before you trust a run, or to explain a result.
+<span id="households"></span>The **Explain** tab follows one simulated household through its day. Look at a few before you trust a run.
 In a terminal, use [`choicegraph explain`](explain.md).
 
 ```{raw} html
 :file: _generated/showcase/video-households.html
 ```
 
+- **The bar** counts adults and, by the child with a balloon, children. Point at it for words.
 - **The map** has a line for each trip in the colour of the person who makes it, and [streets](models/inputs.md#streets-under-the-map) below.
 - **The timeline** has a row for each person: a dark block is a trip, a pale one a stay, and an upright line joins those who go out together. **Play the day** moves everybody.
 - **The panel** says what each person does at that time, and which choices were the least likely.
@@ -219,6 +212,7 @@ In a terminal, use [`choicegraph explain`](explain.md).
 <summary>What is only drawn, and why more cars can be out than a household owns</summary>
 
 **What is only drawn.** A run knows the zones of a trip and the hour in which it begins. The minutes inside the hour and the straight lines are the page's.
+A parent and the children in the car leave and arrive at the same minute.
 
 **2 cars out, owns 1** is no mistake of the page: each person chooses how to travel without asking who else has the car, unless the model
 lets a household [share its cars](extensions/activitysim/household-cars.md). The row counts
@@ -254,10 +248,6 @@ works in zone 19, the 22nd likeliest of 25. Click the choice to see why.
 
 ![A day with 14 trips, each on the line of its mode: walk, transit, car or taxi](ui-household-modes.png)
 
-```{raw} html
-:file: _generated/showcase/video-every-trips-mode.html
-```
-
 ### One choice
 
 ![Where the woman goes to work: the map with the chance of every zone, dark around her home, and her work outside of it; the panel with the zone she took and the likeliest others](ui-household-choice.png)
@@ -272,7 +262,16 @@ works in zone 19, the 22nd likeliest of 25. Click the choice to see why.
 - **What would have changed it** says how much more or less one part must count for another choice.
 - **What the chance is made of** has a small map for each part. Click one to see it on the large map.
 
-A choice of **when** has a table of hours, and one of **how** a bar for each option. When a later step changed what was chosen, the panel says what it became.
+A choice of **when** has a table of hours, and one of **how** a bar for each option.
+
+<details>
+<summary>A choice that a later step changed</summary>
+
+![This boy went to school in a shared car, says the box, as a parent drove the child. Below a line: alone, the child would have chosen the school bus, with a 90% chance](ui-household-changed.png)
+
+The box begins with what it became and why. What was chosen first is below the line, and the rest of the panel explains that.
+
+</details>
 
 ### What a run must have
 
@@ -314,10 +313,12 @@ The page needs none of these, and says more with them:
 | a column of text among the `attrs:` of the zones table | the name of each place; the first such column counts | *zone 614* |
 | `looks:` in a [`words.yaml`](ui.md#plain-names) | how a mode is drawn: `walk`, `bike`, `car`, `taxi` or `transit` | the page goes by its plain name, such as *Walk to bus*, and for a mode without one by the nest that it is in |
 | `asks:` in a [`words.yaml`](ui.md#plain-names) | what a step decides, such as *Where to go to school* | the [plain name](ui.md#plain-names) of the step |
+| `changes:` in a [`words.yaml`](ui.md#plain-names) | why a step changes a choice, such as *A parent drove the child.* | the name of the step |
 | `labels:` in a model | the [parts of its utility](models/spec.md#labels), for the bars and the small maps | a part for each coefficient, with its plain name |
 | `minutes`, a derived column of the trips | how long each trip takes | every trip is drawn ten minutes long |
 | `uses_car`, a derived column of the trips | whether a trip takes a car of the household for certain; `tour.car > 0` where a household [shares its cars](extensions/activitysim/household-cars.md) | no row for the cars |
-| `clock`, a derived column of the trips | the hour at which a period begins, where the periods are not hours | no times and no timeline: the trips are a list |
+| `escort_participants`, a column of the trips | the children in the car, the same on the driver's trip and on theirs. The [school escorting steps](extensions/activitysim/school-escorting.md) write it | driver and children leave at different minutes of the hour |
+| `clock`, a derived column of the trips | the hour at which a period begins, where the periods are not hours | no times and no timeline: the trips are a list, and [a schedule's page](ui.md#reading-a-model) numbers its periods |
 
 The steps and modes of ActivitySim have their words already. For a step or a mode of your own, write them in `packages/activitysim/words.yaml`:
 
@@ -328,6 +329,10 @@ names:
   WALK_BRT: Rapid line
 looks:
   WALK_BRT: transit
+changes:
+  share_a_bike:
+    why: A friend had a bike to share.
+    first: Alone, they would have chosen
 ```
 
 The three columns stand in `packages/activitysim/entities.yaml`, and no model reads them:

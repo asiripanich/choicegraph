@@ -1,0 +1,833 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Import your ActivitySim configs" href="../import-activitysim.html"><link rel="prev" title="SEMCOG: Southeast Michigan" href="semcog.html">
+        <link rel="canonical" href="https://cg.amarin.dev/stable/activitysim-models/sandag.html">
+        <link rel="prefetch" href="../_static/logo/choicegraph-light.svg" as="image">
+        <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
+
+    <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
+        <title>SANDAG: San Diego - choicegraph 0.6.0</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=a5c12d78" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../index.html"><div class="brand">choicegraph 0.6.0</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><div class="sidebar-scroll"><a class="sidebar-brand" href="../index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo only-light" src="../_static/logo/choicegraph-light.svg" alt="Light Logo"/>
+    <img class="sidebar-logo only-dark" src="../_static/logo/choicegraph-dark.svg" alt="Dark Logo"/>
+  </div>
+  
+  
+</a><p class="cg-version">Version 0.6.0</p>
+<div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../quickstart.html">Quickstart</a><input aria-label="Toggle navigation of Quickstart" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../install.html">Install</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../in-your-browser.html">Run a model in your browser</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../activitysim-users.html">Coming from ActivitySim</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../videos.html">Videos</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../agent-skills.html">Agent skills</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-chat.html">Ask from an AI chat</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Examples</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../examples.html">All examples</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../bay-area.html">The Bay Area</a><input aria-label="Toggle navigation of The Bay Area" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../mtc-loop.html">Run it with the roads</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../bay-area-counts.html">Traffic counts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../bay-area-targets.html">Targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../bay-area-calibration.html">Calibration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../bay-area-policies.html">Policies</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../brisbane.html">Brisbane, from open data</a><input aria-label="Toggle navigation of Brisbane, from open data" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-survey.html">Survey</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-network.html">Network</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-estimates.html">Estimates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-run.html">Run</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-cars.html">Cars</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-lifts.html">School</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-calibration.html">Calibration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-roads.html">Traffic</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-reproduce.html">Reproduce</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-tasha.html">The TASHA way</a></li>
+</ul>
+</li>
+<li class="toctree-l1 current has-children"><a class="reference internal" href="../activitysim-models.html">ActivitySim's models</a><input aria-label="Toggle navigation of ActivitySim's models" checked="" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="mtc.html">MTC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="mtc-extended.html">MTC extended</a></li>
+<li class="toctree-l2"><a class="reference internal" href="arc.html">ARC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="mwcog.html">MWCOG</a></li>
+<li class="toctree-l2"><a class="reference internal" href="psrc.html">PSRC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="semcog.html">SEMCOG</a></li>
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">SANDAG</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../import-activitysim.html">Import your ActivitySim configs</a><input aria-label="Toggle navigation of Import your ActivitySim configs" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../import-check.html">Check that it chooses the same</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../concepts/packages.html">Projects and packages</a><input aria-label="Toggle navigation of Projects and packages" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/changing-a-project.html">Change a project without editing its models</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../models/spec.html">Choice model specs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/coefficients.html">Coefficients</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/prepare.html">Preparing data for a model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/group-and-scheduling.html">Group choices and scheduling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/shadow-pricing.html">Shadow pricing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/summaries.html">Summaries and targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/write-your-own-step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/steps.html">Python steps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/call.html">Calling one model</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Estimation</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../estimation.html">Fit a model to a survey</a><input aria-label="Toggle navigation of Fit a model to a survey" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../estimation-models.html">Fit destinations, schedules and vehicles</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../compare-specifications.html">Compare specifications</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Run it</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../ui.html">The browser app</a><input aria-label="Toggle navigation of The browser app" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../ui-help.html">Help inside the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-look.html">Light or dark</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-start.html">Open or make a project in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-project.html">Project settings in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-model.html">Build a model in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-scenarios.html">Scenarios side by side</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-studies.html">Studies in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-run.html">Run and calibrate in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-estimate.html">Estimate in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-results.html">Results and Explain</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-whole-model.html">Explain a whole model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-summaries.html">Your own summaries and groups</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-map.html">Where it changes, on a map</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-roads.html">The roads and the transit lines, on a map</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-base-map.html">A map under the results</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../run-output.html">What a run writes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../models/loops.html">Demand and supply loops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../workers-memory-chunks.html">Workers, memory and chunks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../explain.html">Explain a choice</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Calibration</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../calibration.html">Match observed targets</a><input aria-label="Toggle navigation of Match observed targets" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../calibration-targets.html">Targets, and how far to trust them</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../calibration-counts.html">Calibrate to traffic counts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../calibration-file.html">The calibration file</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../scenarios.html">Set up and run a scenario</a><input aria-label="Toggle navigation of Set up and run a scenario" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../future-years.html">A future year</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../one-group.html">One group of people</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../other-terms.html">Other model terms</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../find-a-value.html">A value that meets a goal</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../new-base.html">Make it the project</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../segments.html">Who is affected, and why?</a><input aria-label="Toggle navigation of Who is affected, and why?" class="toctree-checkbox" id="toctree-checkbox-12" name="toctree-checkbox-12" role="switch" type="checkbox"/><label for="toctree-checkbox-12"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../who-gains.html">Who gains</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../what-did-what.html">What did what</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../how-sure.html">How sure is it?</a><input aria-label="Toggle navigation of How sure is it?" class="toctree-checkbox" id="toctree-checkbox-13" name="toctree-checkbox-13" role="switch" type="checkbox"/><label for="toctree-checkbox-13"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../studies.html">Studies</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../cli.html">Command line</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-14" name="toctree-checkbox-14" role="switch" type="checkbox"/><label for="toctree-checkbox-14"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/location-models.html">Location models and accessibility</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/household-cars.html">Cars of a household</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/telework.html">Telework</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/park-and-ride.html">Park and ride</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/school-escorting.html">School escorting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/final-tables.html">Final tables</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/kinds.html">Kinds</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/model.html">Compute one model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/extend.html">Write an extension</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/skims.html">Skim store</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/engine.html">Engine</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-16" name="toctree-checkbox-16" role="switch" type="checkbox"/><label for="toctree-checkbox-16"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/entities.html">Entities and links</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/choice-log.html">The choice log</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/micro-fractional.html">Micro and fractional runs</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../skims.html">The skim store</a><input aria-label="Toggle navigation of The skim store" class="toctree-checkbox" id="toctree-checkbox-17" name="toctree-checkbox-17" role="switch" type="checkbox"/><label for="toctree-checkbox-17"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../two-zone.html">Two zone levels</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../performance.html">Speed and memory</a><input aria-label="Toggle navigation of Speed and memory" class="toctree-checkbox" id="toctree-checkbox-18" name="toctree-checkbox-18" role="switch" type="checkbox"/><label for="toctree-checkbox-18"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../why-faster.html">Why choicegraph is faster</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../parity.html">Match with ActivitySim</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Developer guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../develop/index.html">Developer guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../develop/kernels.html">Kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../develop/skims.html">How skims are stored and read</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../develop/workflow.html">Making a change</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../develop/extensions.html">Writing an extension</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../status.html">Status</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-19" name="toctree-checkbox-19" role="switch" type="checkbox"/><label for="toctree-checkbox-19"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.6.html">0.6</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.5.html">0.5</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.4.html">0.4</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.3.html">0.3</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.2.html">0.2</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.1.html">0.1</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/changelog.html">Every change</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../roadmap.html">Roadmap</a></li>
+</ul>
+
+</div>
+</div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/blob/main/docs/activitysim-models/sandag.md?plain=true" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="edit-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/edit/main/docs/activitysim-models/sandag.md" rel="edit" title="Edit this page">
+    <svg><use href="#svg-pencil"></use></svg>
+    <span class="visually-hidden">Edit this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section class="tex2jax_ignore mathjax_ignore" id="sandag-san-diego">
+<h1>SANDAG: San Diego<a class="headerlink" href="#sandag-san-diego" title="Link to this heading">¶</a></h1>
+<p><strong>SANDAG's resident model (ABM3) on a sample of the San Diego region. It is the largest of these examples, and the one to open
+for travel that leaves the region, for what a household owns besides cars, and for parking.</strong></p>
+<div class="cg-figure">
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 304" role="img" aria-label="SANDAG: 874 small zones in 385 large, 55,269 households in the data, 62 steps in a run, 12,008 trips made, 0.9 GB of memory at most. Trips by mode: WALK 57.1%, DRIVEALONE 30.2%, SHARED2 5.4%, SHARED3 3.0%, BIKE 2.5%, TNC_SINGLE 0.6%.">
+<text class="cg-title" x="10.0" y="20.0" text-anchor="start">SANDAG, San Diego: 2,000 households in 34 seconds</text>
+<text class="cg-title" x="10.0" y="56.0" text-anchor="start">874</text>
+<text class="cg-value" x="10.0" y="73.0" text-anchor="start">small zones in 385 large</text>
+<text class="cg-title" x="158.0" y="56.0" text-anchor="start">55,269</text>
+<text class="cg-value" x="158.0" y="73.0" text-anchor="start">households in the data</text>
+<text class="cg-title" x="306.0" y="56.0" text-anchor="start">62</text>
+<text class="cg-value" x="306.0" y="73.0" text-anchor="start">steps in a run</text>
+<text class="cg-title" x="454.0" y="56.0" text-anchor="start">12,008</text>
+<text class="cg-value" x="454.0" y="73.0" text-anchor="start">trips made</text>
+<text class="cg-title" x="602.0" y="56.0" text-anchor="start">0.9 GB</text>
+<text class="cg-value" x="602.0" y="73.0" text-anchor="start">of memory at most</text>
+<line class="cg-grid" x1="10.0" y1="90.0" x2="750.0" y2="90.0"/>
+<text class="cg-title" x="10.0" y="116.0" text-anchor="start">Its trips by mode</text>
+<rect class="cg-f1" x="160" y="105" width="12" height="12" rx="2"/>
+<text class="cg-label" x="178.0" y="116.0" text-anchor="start">by car</text>
+<rect class="cg-f-rest" x="244" y="105" width="12" height="12" rx="2"/>
+<text class="cg-label" x="261.6" y="116.0" text-anchor="start">on foot or by bike</text>
+<rect class="cg-within" x="406" y="105" width="12" height="12" rx="2"/>
+<text class="cg-label" x="424.4" y="116.0" text-anchor="start">taxi, ride hail or school bus</text>
+<text class="cg-label" x="150.0" y="145.0" text-anchor="end">WALK</text>
+<rect class="cg-f-rest" x="160.0" y="132.0" width="530.0" height="16" rx="2"/>
+<text class="cg-value" x="698.0" y="145.0" text-anchor="start">57.1%</text>
+<text class="cg-label" x="150.0" y="169.0" text-anchor="end">DRIVEALONE</text>
+<rect class="cg-f1" x="160.0" y="156.0" width="280.5" height="16" rx="2"/>
+<text class="cg-value" x="448.5" y="169.0" text-anchor="start">30.2%</text>
+<text class="cg-label" x="150.0" y="193.0" text-anchor="end">SHARED2</text>
+<rect class="cg-f1" x="160.0" y="180.0" width="49.7" height="16" rx="2"/>
+<text class="cg-value" x="217.7" y="193.0" text-anchor="start">5.4%</text>
+<text class="cg-label" x="150.0" y="217.0" text-anchor="end">SHARED3</text>
+<rect class="cg-f1" x="160.0" y="204.0" width="27.5" height="16" rx="2"/>
+<text class="cg-value" x="195.5" y="217.0" text-anchor="start">3.0%</text>
+<text class="cg-label" x="150.0" y="241.0" text-anchor="end">BIKE</text>
+<rect class="cg-f-rest" x="160.0" y="228.0" width="23.1" height="16" rx="2"/>
+<text class="cg-value" x="191.1" y="241.0" text-anchor="start">2.5%</text>
+<text class="cg-label" x="150.0" y="265.0" text-anchor="end">TNC_SINGLE</text>
+<rect class="cg-within" x="160.0" y="252.0" width="5.6" height="16" rx="2"/>
+<text class="cg-value" x="173.6" y="265.0" text-anchor="start">0.6%</text>
+<text class="cg-value" x="160.0" y="288.0" text-anchor="start">7 more modes have 1.3% of the trips</text>
+</svg>
+</div>
+<section id="get-it-and-run-it">
+<h2>Get it and run it<a class="headerlink" href="#get-it-and-run-it" title="Link to this heading">¶</a></h2>
+<p>SANDAG's model ships with choicegraph as a starter, so nothing is imported. <code class="docutils literal notranslate"><span class="pre">build.py</span></code> downloads its data, 330 MB, from
+<a class="reference external" href="https://github.com/ActivitySim/sandag-abm3-example">sandag-abm3-example</a> and makes a project in <code class="docutils literal notranslate"><span class="pre">WORK/sandag</span></code>, where <code class="docutils literal notranslate"><span class="pre">WORK</span></code>
+is a folder of your choosing. From a clone of the repository:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">sync</span>
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/activitysim/build.py sandag WORK
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> WORK/sandag <span class="na">--sample</span> <span class="m">2000</span>
+</pre></div>
+</div>
+<p>The run prints every step with its time and memory:</p>
+<div class="cg-tall highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> WORK/sandag <span class="na">--sample</span> <span class="m">2000</span>
+<span class="go">memory: 14.5 GB (16.2 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB); 2,000 households in one piece (about 0.5 GB): with so few, blocks on 4 cores would save little time</span>
+<span class="go">replacing the run in WORK/sandag/runs/base from 2026-12-28 11:30 (finished)</span>
+<span class="go">running sandag (micro)</span>
+<span class="go">run order: activitysim</span>
+<span class="go">activitysim, 62 steps</span>
+<span class="go">    time      step                                        seconds       rows    memory      peak  engine  chunks</span>
+<span class="go">    11:31:19    1  accessibility_peak                         0.8              0.24 GB   0.24 GB  numpy         </span>
+<span class="go">    11:31:20    2  accessibility_offpeak                      0.3              0.24 GB   0.36 GB  numpy         </span>
+<span class="go">    11:31:20    3  nearest_external_station                   0.0              0.25 GB   0.36 GB                </span>
+<span class=" -Cg -Cg-Care">note:</span><span class="go"> workplace_location asks for shadow prices and the run has none yet; it has its utilities computed without them (shadow=None says so)</span>
+<span class="go">    11:31:30    4  disaggregate_accessibility             running</span>
+<span class="go">    11:31:40    4  disaggregate_accessibility                20.0              0.38 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:40    5  av_ownership                               0.0      2,000   0.38 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:40    6  auto_ownership                             0.0      2,000   0.38 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:40    7  work_from_home                             0.0      2,072   0.39 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:40    8  external_worker_identification             0.0      1,906   0.39 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:40    9  external_workplace_location                0.1         12   0.38 GB   0.95 GB  numpy         </span>
+<span class=" -Cg -Cg-Care">note:</span><span class="go"> school_location: its sample model school_location_sample computes utilities for all 874 zones for every chooser, not the large zones: '(dest.collegeenroll &gt; 5000) * miles' mixes od.DIST with dest.collegeenroll</span>
+<span class="go">    11:31:40   10  school_location                            0.3        371   0.38 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:41   11  workplace_location                         1.1      1,894   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:41   12  transit_pass_subsidy                       0.0      1,872   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:41   13  transit_pass_ownership                     0.0      3,146   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:41   14  initialize_vehicles                        0.0              0.36 GB   0.95 GB                </span>
+<span class="go">    11:31:42   15  vehicle_type_choice                        0.1      2,104   0.36 GB   0.95 GB  kernel        </span>
+<span class="go">    11:31:42   16  scale_operating_cost                       0.0              0.36 GB   0.95 GB                </span>
+<span class="go">    11:31:42   17  transponder_ownership                      0.0      2,000   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:42   18  free_parking                               0.0      1,906   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:42   19  telecommute_frequency                      0.0      1,906   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:42   20  telecommute_status                         0.0      2,072   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:42   21  cdap                                       0.1      3,146   0.36 GB   0.95 GB                </span>
+<span class="go">    11:31:42   22  mandatory_tour_frequency                   0.0      1,095   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:42   23  mandatory_tour_scheduling_work             0.6      1,057   0.36 GB   0.95 GB  mixed         </span>
+<span class="go">    11:31:42   24  mandatory_tour_scheduling_school           0.1        185   0.36 GB   0.95 GB  kernel        </span>
+<span class="go">    11:31:42   25  mandatory_tour_scheduling_univ             0.1         22   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:42   26  school_escort_participants                 0.0              0.36 GB   0.95 GB                </span>
+<span class="go">    11:31:43   27  school_escorting_outbound                  0.1         85   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:43   28  school_escorting_inbound                   0.1         85   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:43   29  school_escorting_outbound_cond             0.1         85   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:43   30  school_escort_tours                        0.0              0.36 GB   0.95 GB                </span>
+<span class="go">    11:31:43   31  joint_tour_frequency_composition           0.1        154   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:43   32  external_joint_tour_identification         0.0        201   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:43   33  joint_tour_participation                   0.1        503   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:43   34  joint_tour_destination                     0.1        199   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:43   35  external_joint_tour_destination            0.1          2   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:43   36  joint_tour_scheduling                      0.1        201   0.36 GB   0.95 GB  kernel        </span>
+<span class="go">    11:31:43   37  non_mandatory_tour_frequency               0.1      2,652   0.36 GB   0.95 GB  kernel        </span>
+<span class="go">    11:31:43   38  renumber_tours                             0.0              0.36 GB   0.95 GB                </span>
+<span class="go">    11:31:43   39  external_non_mandatory_identification      0.0      2,549   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:44   40  non_mandatory_tour_destination             0.8      2,333   0.38 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:44   41  external_non_mandatory_destination         0.1         53   0.37 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:46   42  non_mandatory_tour_scheduling              1.2      2,549   0.36 GB   0.95 GB  mixed        2</span>
+<span class="go">    11:31:46   43  vehicle_allocation                         0.1              0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:46   44  tour_mode_choice                           0.2      4,014   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:46   45  school_escort_tour_modes                   0.0              0.36 GB   0.95 GB                </span>
+<span class="go">    11:31:46   46  atwork_subtour_frequency                   0.1      1,057   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:46   47  atwork_subtour_destination                 0.2        367   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:46   48  atwork_subtour_scheduling                  0.1        367   0.36 GB   0.95 GB  kernel       2</span>
+<span class="go">    11:31:46   49  atwork_subtour_mode_choice                 0.1        367   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:46   50  stop_frequency                             0.1      4,381   0.36 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:46   51  school_escort_trips                        0.0              0.36 GB   0.95 GB                </span>
+<span class="go">    11:31:46   52  trip_purpose                               0.0      3,169   0.37 GB   0.95 GB  numpy         </span>
+<span class=" -Cg -Cg-Care">note:</span><span class="go"> trip_destination: its sample model trip_destination_sample computes utilities for all 874 zones for every chooser, not the large zones: od.BIKE_LOGSUM is a skim between pairs of small zones</span>
+<span class="go">    11:31:49   53  trip_destination                           2.7      3,169   0.50 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:49   54  trip_purpose_and_destination               0.0              0.50 GB   0.95 GB                </span>
+<span class="go">    11:31:49   55  trip_scheduling                            0.1     11,522   0.49 GB   0.95 GB                </span>
+<span class="go">    11:31:50   56  trip_mode_choice                           0.4     12,008   0.49 GB   0.95 GB  numpy         </span>
+<span class="go">    11:31:50   57  school_escort_trip_modes                   0.0              0.49 GB   0.95 GB                </span>
+<span class="go">    11:31:50   58  parking_location_choice                    0.1      2,431   0.49 GB   0.95 GB  numpy        4</span>
+<span class="go">    11:31:50   59  od_matrices.trip_matrices                  0.1              0.49 GB   0.95 GB                </span>
+<span class="go">    11:31:50   60  write_trip_matrices                        0.3              0.50 GB   0.95 GB                </span>
+<span class="go">    11:31:50   61  trip_distances                             0.0              0.50 GB   0.95 GB                </span>
+<span class="go">    11:31:51   62  write_tables                               0.4              0.53 GB   0.95 GB                </span>
+<span class=" -Cg -Cg-Good">done in 33.6 s</span><span class="go">: 97,311 choice rows, 0.95 GB peak</span>
+<span class="go">slowest: disaggregate_accessibility 20.0 s, trip_destination 2.7 s, non_mandatory_tour_scheduling 1.2 s</span>
+<span class="go">saved the world and the choice log and 8 tables, with steps.csv, to WORK/sandag/runs/base</span>
+</pre></div>
+</div>
+<p>On 4 cores of a 16 GB cloud machine a run takes 35 to 45 s and under 1 GB of memory, and about 85 s the first time, while its
+kernels compile. Trips are between 874 small zones, with road and transit skims between 385 large ones
+(<a class="reference internal" href="../two-zone.html"><span class="std std-doc">two zone levels</span></a>).</p>
+</section>
+<section id="what-is-special-here">
+<h2>What is special here<a class="headerlink" href="#what-is-special-here" title="Link to this heading">¶</a></h2>
+<section id="travel-that-leaves-the-region">
+<h3>Travel that leaves the region<a class="headerlink" href="#travel-that-leaves-the-region" title="Link to this heading">¶</a></h3>
+<div class="cg-figure">
+<svg role="img" aria-label="The sample region with 874 small zones and 12 external stations on its edge. Of 1,906 people who work away from home, 12 workoutside the region. Of 4,381 tours, 63 end at a station." class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 300">
+  <defs>
+    <marker id="sandag-leaving-cg-leave" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="sandag-leaving-cg-leave-far" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path fill="var(--cg-focus, #6d28e8)" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="cg-zone" x="20" y="40" width="560" height="240" rx="18"/>
+  <text class="cg-name" x="36" y="28">The sample region: 874 small zones</text>
+
+  <rect class="cg-box" x="60" y="128" width="130" height="64" rx="10"/>
+  <text class="cg-name" x="125" y="165" text-anchor="middle">home</text>
+
+  <rect class="cg-box" x="300" y="64" width="190" height="64" rx="10"/>
+  <text class="cg-name" x="395" y="92" text-anchor="middle">a place inside</text>
+  <text class="cg-sub" x="395" y="112" text-anchor="middle">1,894 workplaces</text>
+
+  <path class="cg-arrow" d="M194,142 L294,108" marker-end="url(#sandag-leaving-cg-leave)"/>
+  <path d="M194,180 C300,236 440,236 572,190" fill="none" stroke="var(--cg-focus, #6d28e8)" stroke-width="3" marker-end="url(#sandag-leaving-cg-leave-far)"/>
+  <text class="cg-sub" x="340" y="252" text-anchor="middle">12 workplaces, and 63 of 4,381 tours, end at a station</text>
+
+  <g fill="var(--cg-focus, #6d28e8)">
+    <rect x="573" y="56" width="14" height="14" rx="3"/><rect x="573" y="74" width="14" height="14" rx="3"/><rect x="573" y="92" width="14" height="14" rx="3"/><rect x="573" y="110" width="14" height="14" rx="3"/>
+    <rect x="573" y="128" width="14" height="14" rx="3"/><rect x="573" y="146" width="14" height="14" rx="3"/><rect x="573" y="164" width="14" height="14" rx="3"/><rect x="573" y="182" width="14" height="14" rx="3"/>
+    <rect x="573" y="200" width="14" height="14" rx="3"/><rect x="573" y="218" width="14" height="14" rx="3"/><rect x="573" y="236" width="14" height="14" rx="3"/><rect x="573" y="254" width="14" height="14" rx="3"/>
+  </g>
+  <text class="cg-name" x="610" y="140">12 external stations</text>
+  <text class="cg-sub" x="610" y="162">the ways out, on the edge</text>
+  <text class="cg-sub" x="610" y="188">8 work tours and</text>
+  <text class="cg-sub" x="610" y="206">55 other tours go there</text>
+</svg>
+</div>
+<p>Before a worker chooses a workplace, they choose whether to work inside the region or outside it. A tour that is not to work
+can leave too. Either way it ends at one of 12 <strong>external stations</strong>, chosen instead of a zone:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># packages/activitysim/models/external_worker_identification.yaml</span>
+<span class="nt">alternatives</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">work_external</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">work_internal</span><span class="p p-Indicator">]</span>
+<span class="nt">utilities</span><span class="p">:</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.coef_dist_to_nearest_ext_station[alt] * chooser.dist_to_external_zone</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.coef_size_of_nearest_ext_station[alt] * log(1 + chooser.nearest_external_work)</span>
+</pre></div>
+</div>
+</section>
+<section id="what-a-household-owns-besides-cars">
+<h3>What a household owns, besides cars<a class="headerlink" href="#what-a-household-owns-besides-cars" title="Link to this heading">¶</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>In the 2,000 households</p></th>
+<th class="head text-right"><p>How many</p></th>
+<th class="head"><p>Where it counts</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>with a toll transponder</p></td>
+<td class="text-right"><p>260</p></td>
+<td><p>which road, time and toll a drive alone reads</p></td>
+</tr>
+<tr class="row-odd"><td><p>with an e-bike</p></td>
+<td class="text-right"><p>13</p></td>
+<td><p>no rent to pay when they ride one</p></td>
+</tr>
+<tr class="row-even"><td><p>with a self-driving car</p></td>
+<td class="text-right"><p>0</p></td>
+<td><p>the kinds of vehicle they can own</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Nobody owns a self-driving car, as in ABM3's 2022 base year. Its constant in <code class="docutils literal notranslate"><span class="pre">av_ownership.csv</span></code> is -999:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>coef_av_target_share,,,-999
+</pre></div>
+</div>
+<p>A higher value gives households self-driving cars, and a transponder with them. Mode choice here leaves out ABM3's faster and
+cheaper ride in such a car, so their trips hardly change.</p>
+</section>
+<section id="where-to-park">
+<h3>Where to park<a class="headerlink" href="#where-to-park" title="Link to this heading">¶</a></h3>
+<p>A drive to a small zone that charges for parking chooses <strong>where to leave the car</strong>, and the rest is walked. Here 2,431 trips
+choose, and the median walk on is 0.17 miles.</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># packages/activitysim/models/parking_location_choice.yaml</span>
+<span class="nt">utilities</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.parking_size * log(max(alt.parking_spaces, 1))</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.walk_distance * vd.DISTWALK</span>
+</pre></div>
+</div>
+<p>The run ends by writing <strong>25 matrix files</strong> with 205 tables, for road and transit assignment: by time of day, value of time and
+transponder. They are in <code class="docutils literal notranslate"><span class="pre">WORK/sandag/runs/base/outputs/activitysim/</span></code>.</p>
+</section>
+<section id="full-jobs-send-workers-elsewhere">
+<h3>Full jobs send workers elsewhere<a class="headerlink" href="#full-jobs-send-workers-elsewhere" title="Link to this heading">¶</a></h3>
+<p>Where more workers pick a zone than it has jobs, some of them choose again. In ActivitySim's own example this step never
+moves anyone: <a class="reference external" href="https://github.com/asiripanich/choicegraph/blob/main/choicegraph/extensions/activitysim/projects/sandag/README.md#workplace-shadow-pricing">the starter's README says why and shows the
+difference</a>.</p>
+</section>
+</section>
+<section id="try-a-change-free-transit">
+<h2>Try a change: free transit<a class="headerlink" href="#try-a-change-free-transit" title="Link to this heading">¶</a></h2>
+<p>The project has a scenario that reads every transit fare skim times 0:</p>
+<div class="literal-block-wrapper docutils container" id="id1">
+<div class="code-block-caption"><span class="caption-text">scenarios/free_transit.yaml</span><a class="headerlink" href="#id1" title="Link to this code">¶</a></div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">transit is free</span>
+<span class="nt">skims</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">times</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="s">"*_FARE"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="nv">0</span><span class="p p-Indicator">}</span>
+</pre></div>
+</div>
+</div>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> WORK/sandag <span class="na">--sample</span> <span class="m">2000</span> <span class="na">--scenario</span> free_transit
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">compare</span> free_transit WORK/sandag <span class="na">--models</span>
+</pre></div>
+</div>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> free_transit WORK/sandag <span class="na">--models</span>
+<span class="go">free_transit beside base</span>
+
+<span class="go">                              base  free_transit           change               range</span>
+<span class="go">seconds                       42.4          43.3     +0.9 (+2.1%)                   -  </span>
+<span class="go">peak memory (GB)             0.952          0.95   -0.002 (-0.2%)                   -  </span>
+<span class="go">trips in the matrices      327,563       326,919   -643.9 (-0.2%)                   - *</span>
+<span class="go">tours                        4,381         4,387       +6 (+0.1%)      -0.7% to +0.9% ?</span>
+<span class="go">trips                       12,008        11,982      -26 (-0.2%)      -1.0% to +0.6% ?</span>
+<span class="go">person_tours                 4,634         4,639       +5 (+0.1%)      -0.7% to +1.0% ?</span>
+<span class="go">person_trips                12,698        12,667      -31 (-0.2%)      -1.1% to +0.6% ?</span>
+<span class="go">total_vmt                   11,786        11,671   -115.1 (-1.0%)      -2.0% to +0.1% ?</span>
+<span class="go">vmt_per_capita                3.75          3.71  -0.0366 (-1.0%)      -2.0% to +0.1% ?</span>
+<span class="go">tours_per_household_count     2.32          2.32  +0.0025 (+0.1%)      -0.7% to +1.0% ?</span>
+<span class="go">trips_per_household_count     6.35          6.33  -0.0155 (-0.2%)      -1.1% to +0.6% ?</span>
+
+<span class="go">trip_mode_choice (share): 12,008 trips by trip_mode</span>
+<span class="go">  AUTO                       38.5%         37.8%         -0.7 pts    -1.1 to -0.3 pts  </span>
+<span class="go">    DRIVEALONE               30.2%         29.6%         -0.6 pts    -1.0 to -0.2 pts  </span>
+<span class="go">  NONMOTORIZED               59.5%         60.0%         +0.5 pts   -0.02 to +1.0 pts ?</span>
+<span class="go">    BIKE                      2.5%          2.4%         -0.1 pts    -0.3 to +0.1 pts ?</span>
+<span class="go">    WALK                     57.1%         57.6%         +0.5 pts   +0.03 to +1.0 pts  </span>
+<span class="go">  TRANSIT                     0.8%          1.0%         +0.2 pts    +0.1 to +0.4 pts  </span>
+<span class="go">    WALK_PRM                  0.4%          0.6%         +0.1 pts    0.00 to +0.3 pts ?</span>
+<span class="go">  RIDEHAIL                    0.8%          0.9%        +0.03 pts    -1.0 to +1.0 pts ?</span>
+<span class="go">  SCH_BUS                     0.3%          0.3%        -0.02 pts    -0.2 to +0.2 pts ?</span>
+<span class="go">  and 10 alternatives that changed less</span>
+</pre></div>
+</div>
+<p>Transit goes from 0.8% to 1.0% of trips, and driving alone from 30.2% to 29.6%. Where some people work changes too, further
+down in what <code class="docutils literal notranslate"><span class="pre">compare</span></code> prints. The numbers are small at this size, and a <code class="docutils literal notranslate"><span class="pre">?</span></code> marks a change that may be chance.</p>
+</section>
+<section id="how-far-it-matches-activitysim">
+<h2>How far it matches ActivitySim<a class="headerlink" href="#how-far-it-matches-activitysim" title="Link to this heading">¶</a></h2>
+<p>With ActivitySim's own random draws on 100 households, the starter's models were checked one by one against the results in
+SANDAG's repository. Every choice is the same, apart from what the <a class="reference external" href="https://github.com/asiripanich/choicegraph/blob/main/choicegraph/extensions/activitysim/projects/sandag/README.md#models-so-far">starter's
+README</a>
+names for each model, and the workplace of external workers, which those households could not check. For run time and memory on
+50,000 households, see <a class="reference internal" href="../performance.html"><span class="std std-doc">performance</span></a>.</p>
+</section>
+<section id="what-it-is-not">
+<h2>What it is not<a class="headerlink" href="#what-it-is-not" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p><strong>Not San Diego's travel.</strong> It is a small sample cut out of the region, so its numbers say nothing about the city. For
+example, only 284 of the 148,225 pairs of large zones have a toll, so a dearer toll changes nothing here.</p></li>
+<li><p><strong>Not all of ABM3.</strong> Terms that do nothing in the 2022 base year are left out; each spec says which at its top.</p></li>
+<li><p><strong>Not the full-size data.</strong> SANDAG's repository has a script, <code class="docutils literal notranslate"><span class="pre">exercise.py</span></code>, that downloads it; this example has not been run
+on it.</p></li>
+</ul>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="../import-activitysim.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Import your ActivitySim configs</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="semcog.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">SEMCOG: Southeast Michigan</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2026, Amarin
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">SANDAG: San Diego</a><ul>
+<li><a class="reference internal" href="#get-it-and-run-it">Get it and run it</a></li>
+<li><a class="reference internal" href="#what-is-special-here">What is special here</a><ul>
+<li><a class="reference internal" href="#travel-that-leaves-the-region">Travel that leaves the region</a></li>
+<li><a class="reference internal" href="#what-a-household-owns-besides-cars">What a household owns, besides cars</a></li>
+<li><a class="reference internal" href="#where-to-park">Where to park</a></li>
+<li><a class="reference internal" href="#full-jobs-send-workers-elsewhere">Full jobs send workers elsewhere</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#try-a-change-free-transit">Try a change: free transit</a></li>
+<li><a class="reference internal" href="#how-far-it-matches-activitysim">How far it matches ActivitySim</a></li>
+<li><a class="reference internal" href="#what-it-is-not">What it is not</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="../_static/documentation_options.js?v=8fa8b3e9"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=a5fa425f"></script>
+    <script src="../_static/clips.js?v=9508b7da"></script>
+    <script src="../_static/versions.js?v=312e0c1a"></script>
+    </body>
+</html>

@@ -15,7 +15,6 @@ export function SomethingElse({ offers, ranges, there, add, close }) {
   const [model, setModel] = useKept("scenarios model", "");
   const [numbers, setNumbers] = useState(null);
   const [find, setFind] = useState("");
-  const [name, setName] = useState("");  // the coefficient whose numbers show one by one
   const [error, setError] = useState(null);
   const box = useRef(null);
   const models = offers.coefficients;
@@ -31,26 +30,28 @@ export function SomethingElse({ offers, ranges, there, add, close }) {
   }, [kind, of]);
   const step = (models.find((m) => m.model === of) || {}).step;
   const coefficient = (n) => row("coefficients", n.name, { model: of, step, path: ["coefficients", of, n.name], base: n.base, unit: n.n > 1 ? `${n.n} numbers` : "" });
-  const skim = (n) => row("skims", n, { path: ["skims", "times", n], base: "1", unit: "times" });
+  const skim = (n) => row("skims", n, { path: ["skims", "times", n], base: "1", unit: "times", whose: true });
   const words = find.trim().toLowerCase();
   const fits = (...texts) => texts.some((t) => (t || "").toLowerCase().includes(words));
   let all;
-  if (kind === "coefficients") all = (numbers ? numbers.coefficients : []).filter((c) => fits(c.name)).flatMap((c) => name === c.name ? [{ c, up: true }, ...c.rows.map((n) => ({ r: coefficient(n) }))] : c.rows.length === 1 ? [{ r: coefficient(c.rows[0]) }] : [{ c }]);
+  if (kind === "coefficients") all = (numbers ? numbers.coefficients : []).filter((c) => fits(c.name)).map((c) => c.rows.length === 1 ? { r: coefficient(c.rows[0]) } : { c });
   else if (kind === "skims") all = offers.skims.filter((n) => fits(n)).map((n) => ({ r: skim(n) }));
   else all = (offers[kind] || []).filter((o) => fits(o.name, o.says)).map((o) => ({ r: { ...o, cells: {} } }));
-  const left = all.filter(({ r }) => !r || !there.includes(r.id));
+  const whole = (c) => `coefficients/${of}/${c.name}`;
+  const left = all.filter(({ r, c }) => !there.includes(r ? r.id : whole(c)));
+  const several = (c) => api(`scenarios/row?id=${encodeURIComponent(whole(c))}`).then((r) => add({ ...r, cells: {}, below: {} }), (e) => setError(String(e.message || e)));
   const typed = kind === "skims" && find.trim() && !offers.skims.includes(find.trim()) ? find.trim() : "";
   return html`<section class="scn-else" aria-label="Change something else" ref=${box} onKeyDown=${(e) => { if (e.key === "Escape") close(); }}>
-    <div class="scn-kinds"><div class="segs framed" role="group" aria-label="What to change">${kinds.map(([k, word]) => html`<button class=${`seg${k === kind ? " on" : ""}`} aria-pressed=${k === kind ? "true" : "false"} onClick=${() => { setKind(k); setFind(""); setName(""); }}>${word}</button>`)}</div>
+    <div class="scn-kinds"><div class="segs framed" role="group" aria-label="What to change">${kinds.map(([k, word]) => html`<button class=${`seg${k === kind ? " on" : ""}`} aria-pressed=${k === kind ? "true" : "false"} onClick=${() => { setKind(k); setFind(""); }}>${word}</button>`)}</div>
       <button class="link" onClick=${close}>Close</button></div>
-    <div class="scn-find">${kind === "coefficients" ? html`<label>of <select aria-label="The model" value=${of} onChange=${(e) => { setModel(e.target.value); setName(""); }}>${models.map((m) => html`<option value=${m.model}>${m.model}</option>`)}</select></label>` : null}
+    <div class="scn-find">${kind === "coefficients" ? html`<label>of <select aria-label="The model" value=${of} onChange=${(e) => setModel(e.target.value)}>${models.map((m) => html`<option value=${m.model}>${m.model}</option>`)}</select></label>` : null}
       <input class="sbox left wide" type="search" aria-label="Find" placeholder=${kind === "skims" ? "a name, or *_WAIT for all that end so" : "find by name"} value=${find} onInput=${(e) => setFind(e.target.value)}
         onKeyDown=${(e) => { if (e.key === "Enter" && typed) add(skim(typed)); }} /></div>
     ${error ? html`<p class="warn">${error}</p>` : null}
     <div class="scn-offers">
       ${typed ? html`<button class="scn-offer" onClick=${() => add(skim(typed))}><span class="mono">${soft(typed)}</span><small>every skim of this name, times a number</small></button>` : null}
-      ${left.slice(0, MOST).map(({ r, c, up }) => c ? html`<button class="scn-offer group" key=${c.name} aria-expanded=${up ? "true" : "false"} onClick=${() => setName(up ? "" : c.name)}><span class="mono">${soft(c.name)}</span><small>${c.rows[0].n > 1 ? `${c.rows[0].base}, ` : ""}${c.rows[0].n > 1 ? c.rows[0].n : c.rows.length} numbers</small></button>` :
-        html`<button class=${`scn-offer${name && r.name.startsWith(name) ? " in" : ""}`} key=${r.id} onClick=${() => add(r)}><span class="mono">${soft(r.name)}</span><small>${[r.unit === "times" ? "" : r.base, r.unit === "times" ? "" : r.unit, r.says].filter(Boolean).join(", ")}</small></button>`)}
+      ${left.slice(0, MOST).map(({ r, c }) => c ? html`<button class="scn-offer" key=${c.name} onClick=${() => several(c)}><span class="mono">${soft(c.name)}</span><small>${c.rows[0].n > 1 ? `${c.rows[0].base}, ` : ""}${c.rows[0].n > 1 ? c.rows[0].n : c.rows.length} numbers</small></button>` :
+        html`<button class="scn-offer" key=${r.id} onClick=${() => add(r)}><span class="mono">${soft(r.name)}</span><small>${[r.unit === "times" ? "" : r.base, r.unit === "times" ? "" : r.unit, r.says].filter(Boolean).join(", ")}</small></button>`)}
       ${left.length > MOST ? html`<p class="mut sm">and ${left.length - MOST} more: type a part of the name</p>` : null}
       ${kind === "coefficients" && !numbers && !error ? html`<p class="mut sm">Reading the coefficients…</p>` : !left.length && !typed ? html`<p class="mut sm">${kind === "skims" && !find ? "The skims are not made here yet, so type the name of one." : words ? "Nothing has this in its name." : "Each of them has a row already."}</p>` : null}</div></section>`;
 }

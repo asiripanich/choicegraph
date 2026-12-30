@@ -1,0 +1,51 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 330" role="img" aria-label="A work tour with two stops on the way out and one on the way back makes five trips: three outbound, numbered 1 to 3, and two inbound, numbered 1 and 2. Four models make and fill them in order: stop frequency, trip purpose, trip destination, then trip scheduling and trip mode.">
+  <defs><marker id="cg-tthead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="cg-tthead1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-c1" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="cg-tthead2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-c2" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+
+  <text class="cg-name" x="10" y="20">One work tour, 2 stops out and 1 back: 5 trips</text>
+
+  <path class="cg-path1" d="M120,118 L268,66" marker-end="url(#cg-tthead1)"/>
+  <path class="cg-path1" d="M388,56 L478,56" marker-end="url(#cg-tthead1)"/>
+  <path class="cg-path1" d="M598,66 L712,118" marker-end="url(#cg-tthead1)"/>
+  <path class="cg-path2" d="M720,160 L520,206" marker-end="url(#cg-tthead2)"/>
+  <path class="cg-path2" d="M398,206 L120,160" marker-end="url(#cg-tthead2)"/>
+
+  <rect class="cg-cmd" x="10" y="112" width="110" height="54" rx="10"/>
+  <text class="cg-name" x="65" y="135" text-anchor="middle">Home</text>
+  <text class="cg-sub" x="65" y="153" text-anchor="middle">tour origin</text>
+  <rect class="cg-box" x="270" y="34" width="118" height="46" rx="10"/>
+  <text class="cg-name" x="329" y="53" text-anchor="middle">Stop: escort</text>
+  <text class="cg-sub" x="329" y="70" text-anchor="middle">a stop's zone</text>
+  <rect class="cg-box" x="480" y="34" width="118" height="46" rx="10"/>
+  <text class="cg-name" x="539" y="53" text-anchor="middle">Stop: shop</text>
+  <text class="cg-sub" x="539" y="70" text-anchor="middle">a stop's zone</text>
+  <rect class="cg-cmd" x="714" y="112" width="136" height="54" rx="10"/>
+  <text class="cg-name" x="782" y="135" text-anchor="middle">Work</text>
+  <text class="cg-sub" x="782" y="153" text-anchor="middle">primary destination</text>
+  <rect class="cg-box" x="400" y="186" width="118" height="46" rx="10"/>
+  <text class="cg-name" x="459" y="205" text-anchor="middle">Stop: eat out</text>
+  <text class="cg-sub" x="459" y="222" text-anchor="middle">a stop's zone</text>
+
+  <text class="cg-sub" x="172" y="80" text-anchor="middle">out, trip 1 of 3</text>
+  <text class="cg-sub" x="433" y="46" text-anchor="middle">out, 2 of 3</text>
+  <text class="cg-sub" x="690" y="80" text-anchor="middle">out, 3 of 3</text>
+  <text class="cg-sub" x="640" y="214" text-anchor="middle">back, trip 1 of 2</text>
+  <text class="cg-sub" x="245" y="208" text-anchor="middle">back, 2 of 2</text>
+
+  <rect class="cg-box" x="10" y="262" width="196" height="56" rx="8"/>
+  <text class="cg-code cg-strong" x="20" y="283">stop_frequency</text>
+  <text class="cg-sub" x="20" y="303">how many stops each way</text>
+  <rect class="cg-box" x="226" y="262" width="196" height="56" rx="8"/>
+  <text class="cg-code cg-strong" x="236" y="283">trip_purpose</text>
+  <text class="cg-sub" x="236" y="303">each stop's purpose</text>
+  <rect class="cg-box" x="442" y="262" width="196" height="56" rx="8"/>
+  <text class="cg-code cg-strong" x="452" y="283">trip_destination</text>
+  <text class="cg-sub" x="452" y="303">each stop's zone, trip by trip</text>
+  <rect class="cg-box" x="658" y="262" width="192" height="56" rx="8"/>
+  <text class="cg-code cg-strong" x="668" y="283">trip_scheduling + mode</text>
+  <text class="cg-sub" x="668" y="303">when each trip leaves, by what</text>
+  <path class="cg-arrow" d="M206,290 L224,290" marker-end="url(#cg-tthead)"/>
+  <path class="cg-arrow" d="M422,290 L440,290" marker-end="url(#cg-tthead)"/>
+  <path class="cg-arrow" d="M638,290 L656,290" marker-end="url(#cg-tthead)"/>
+</svg>

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 262" width="720" height="262" role="img" aria-label="One home and its car from 5 in the morning to 5 in the afternoon. Before six, Anna drives Ben to work and comes home again. At ten to eight she takes Leo to school, goes on to her own work, and is back before two. Ben walks from work to a shop, and rides home with somebody else before ten. At half past three Anna fetches Leo with the car" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="262" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<path d="M159.5 34V250" stroke="var(--cg-line, #e6e3ec)"/><text x="159.5" y="24" text-anchor="middle">6 am</text>
+<path d="M302.0 34V250" stroke="var(--cg-line, #e6e3ec)"/><text x="302.0" y="24" text-anchor="middle">9 am</text>
+<path d="M444.5 34V250" stroke="var(--cg-line, #e6e3ec)"/><text x="444.5" y="24" text-anchor="middle">noon</text>
+<path d="M587.0 34V250" stroke="var(--cg-line, #e6e3ec)"/><text x="587.0" y="24" text-anchor="middle">3 pm</text>
+<text x="16" y="66" font-size="15" font-weight="600" fill="var(--cg-ink, #17141f)">Anna</text>
+<text x="16" y="112" font-size="15" font-weight="600" fill="var(--cg-ink, #17141f)">Ben</text>
+<text x="16" y="158" font-size="15" font-weight="600" fill="var(--cg-ink, #17141f)">Leo</text>
+<text x="16" y="218" font-size="15" font-weight="600" fill="var(--cg-focus, #6d28e8)">Their car</text>
+<text x="129.7" y="66" text-anchor="end" fill="var(--cg-focus, #6d28e8)">drives Ben</text>
+<path d="M140.2 61H177.3" stroke="var(--cg-focus, #6d28e8)" stroke-width="5" stroke-linecap="round"/>
+<path d="M248.0 61H262.1" stroke="var(--cg-focus, #6d28e8)" stroke-width="5" stroke-linecap="round"/>
+<rect x="264.6" y="46" width="251.4" height="30" rx="5" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+<text x="390.3" y="66" text-anchor="middle" fill="var(--cg-ink, #17141f)">Work</text>
+<path d="M518.5 61H525.7" stroke="var(--cg-focus, #6d28e8)" stroke-width="5" stroke-linecap="round"/>
+<path d="M607.3 61H614.9" stroke="var(--cg-focus, #6d28e8)" stroke-width="5" stroke-linecap="round"/>
+<text x="624.4" y="66" fill="var(--cg-focus, #6d28e8)">fetches Leo</text>
+<text x="129.7" y="112" text-anchor="end" fill="var(--cg-focus, #6d28e8)">with Anna</text>
+<path d="M140.2 107H157.0" stroke="var(--cg-focus, #6d28e8)" stroke-width="5" stroke-linecap="round"/>
+<rect x="159.5" y="92" width="126.7" height="30" rx="5" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+<text x="222.9" y="112" text-anchor="middle" fill="var(--cg-ink, #17141f)">Work</text>
+<path d="M288.7 107H302.4" stroke="var(--cg-mid, #5e596b)" stroke-width="5" stroke-linecap="round"/>
+<rect x="304.9" y="92" width="20.3" height="30" rx="5" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+<text x="315.0" y="87" text-anchor="middle" font-size="12" fill="var(--cg-ink, #17141f)">Shop</text>
+<path d="M327.6 107H346.9" stroke="var(--cg-mid, #5e596b)" stroke-width="5" stroke-linecap="round"/>
+<text x="357.4" y="112" fill="var(--cg-mid, #5e596b)">with somebody else</text>
+<text x="238.5" y="158" text-anchor="end" fill="var(--cg-focus, #6d28e8)">with Anna</text>
+<path d="M248.0 153H250.1" stroke="var(--cg-focus, #6d28e8)" stroke-width="5" stroke-linecap="round"/>
+<rect x="252.6" y="138" width="357.4" height="30" rx="5" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+<text x="431.3" y="158" text-anchor="middle" fill="var(--cg-ink, #17141f)">School</text>
+<path d="M612.5 153H614.9" stroke="var(--cg-focus, #6d28e8)" stroke-width="5" stroke-linecap="round"/>
+<text x="624.4" y="158" fill="var(--cg-focus, #6d28e8)">with Anna</text>
+<rect x="139.7" y="198" width="38.1" height="30" rx="5" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+<rect x="247.5" y="198" width="278.6" height="30" rx="5" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+<text x="386.8" y="218" text-anchor="middle" fill="var(--cg-ink, #17141f)">with Anna</text>
+<rect x="606.8" y="198" width="8.6" height="30" rx="5" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+<text x="566.5" y="218" text-anchor="middle">at home</text>
+</svg>

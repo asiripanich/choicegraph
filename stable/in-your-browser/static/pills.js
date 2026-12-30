@@ -2,6 +2,7 @@
 // pieces stand in the box that a formula is written in (write.js). The person picks how the names show (Views): in words, as
 // the file names them, or the text of the file as it is.
 import { html, useContext, useMemo } from "./vendor/preact-htm.js";
+import { usePhone } from "./common.js";
 import { comparedWith, pieces } from "./syntax.js";
 import { bare, COEF, Names, Spec } from "./vocab.js";
 
@@ -12,13 +13,15 @@ const PATHS = {
   arrow: "M2.5 8h11M9.5 4l4 4-4 4",
   car: "M2.5 11.5V8.3L4.3 4.5h7.4l1.8 3.8v3.2h-11ZM2.5 8.3h11M5 11.5V13M11 11.5V13",
   pin: "M8 14.5S3.2 10 3.2 6.4a4.8 4.8 0 0 1 9.6 0C12.8 10 8 14.5 8 14.5ZM8 8a1.7 1.7 0 1 0 0-3.4A1.7 1.7 0 0 0 8 8Z",
+  pins: "M4.7 14.4S.9 10.9.9 8a3.8 3.8 0 0 1 7.6 0c0 2.9-3.8 6.4-3.8 6.4ZM15.9 8.6S13 5.9 13 3.7a2.9 2.9 0 0 1 5.8 0c0 2.2-2.9 4.9-2.9 4.9ZM8 14.7h1.1M11.6 14.5l1.1-.3M15 12.9c.4-.4.7-.9.8-1.5",
   clock: "M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12ZM8 4.8V8l2.3 1.5",
   lock: "M4 7.5h8V13H4V7.5ZM5.5 7.5V5.3a2.5 2.5 0 0 1 5 0v2.2",
   spark: "M8 2.2 9.5 6.5 13.8 8 9.5 9.5 8 13.8 6.5 9.5 2.2 8l4.3-1.5L8 2.2Z",
   table: "M2.5 3.5h11v9h-11v-9ZM2.5 7h11M6.5 7v5.5",
 };
+const WIDE = "pins";  // from one zone to another: two pins and the way between them need more room
 export const Icon = ({ is }) => is === "beta" ? html`<span class="beta" aria-hidden="true">β</span>` :
-  html`<svg class="pic" viewBox="0 0 16 16" aria-hidden="true"><path d=${PATHS[is] || PATHS.table} /></svg>`;
+  html`<svg class=${is === WIDE ? "pic wide" : "pic"} viewBox=${is === WIDE ? "0 1.15 20 13.7" : "0 0 16 16"} aria-hidden="true"><path d=${PATHS[is] || PATHS.table} /></svg>`;
 export const Pill = ({ look, children, more = "", ...rest }) => html`<span class=${`pill w-${look.tint} ${more}`} ...${rest}><${Icon} is=${look.icon} />${children && html`<span>${children}</span>`}</span>`;
 
 export const GLYPH = { "*": "×", "==": "=", "!=": "≠", ">=": "≥", "<=": "≤", "-": "−" };
@@ -47,8 +50,8 @@ export function shown(names, ps, i, view, mean) {
 
 // one piece on the page. at: its place, for a click; more: other classes; tiny: its picture alone, where there is no room
 export function piece(x, at, more = "", tiny = false) {
-  const { as, text, title, look, by } = x;
-  if (as === "pill") return html`<${Pill} look=${look} more=${more} data-at=${at} title=${title}>${tiny ? null : text}${by && !tiny ? html`<i>${by}</i>` : null}<//>`;
+  const { as, text, title, look, by, made } = x;
+  if (as === "pill") return html`<${Pill} look=${look} more=${more} data-at=${at} data-made=${made} title=${title}>${tiny ? null : text}${by && !tiny ? html`<i>${by}</i>` : null}<//>`;
   return html`<span class=${`k-${as}${look ? ` w-${look.tint}` : ""} ${more}`} data-at=${at} title=${title}>${text}</span>`;
 }
 
@@ -85,25 +88,35 @@ function groups(ps) {
 
 // The formula of a term or of a part, to be read. A click on a piece says which one it is by data-at. narrow: there is little room,
 // so the coefficient in front, whose number stands beside it, is its sign alone. ask(ref): what a name is is asked instead, and
-// on is the one that is told
+// on is the one that is told. made: the names in it that show their formula when they are pointed at (names.js), by what they are
 export function Formula({ model, one, ask, on }) {
   const { view } = useContext(Spec);
   return useMemo(() => formulaOf(model, one, view, { ask, on }), [model, one, view, ask && on]);
 }
-export function formulaOf(model, one, view = "words", { narrow = false, ask = null, on = null } = {}) {
-  const have = !ask && drawn.get(one), how = `${view}${narrow}`;
+// hide: the pieces that are left out; said: a piece -> {text, title} of the number that stands in its place
+export function formulaOf(model, one, view = "words", { narrow = false, ask = null, on = null, made = null, hide = null, said = null } = {}) {
+  const plain = !ask && !hide && !said;
+  const have = plain && drawn.get(one), how = `${view}${narrow}${!!made}`;
   if (have && have.how === how) return have.it;
-  if (view === "text") return html`<code class="raw">${one.text}</code>`;
+  if (view === "text") return html`<code class="raw">${made && made.size ? one.tokens.map((t) => t.ref && made.has(t.ref) ? html`<span class="made" data-made=${t.ref}>${t.text}</span>` : t.text) : one.text}</code>`;
   const names = readerOf(model), { ps, means } = cut(names, one), missing = one.missing || [];
   const draw = (i) => {
-    const x = shown(names, ps, i, view, (j) => means[j]), it = piece(x, i, `${view === "names" ? "mono" : ""}${ps[i].k === "coef" ? missing.includes(ps[i].name) ? " gone" : "" : means[i] && means[i].nowhere ? " gone" : ""}${ask && means[i] && means[i].ref === on ? " on" : ""}`, narrow && !i && x.look === COEF && view === "words");
+    const x = said && said.has(i) ? { as: "num", ...said.get(i) } : shown(names, ps, i, view, (j) => means[j]), its = made && means[i] && made.has(means[i].ref) ? means[i].ref : null;
+    if (its) Object.assign(x, { title: undefined, made: its });  // the box says it
+    const it = piece(x, i, `${its ? "made " : ""}${view === "names" ? "mono" : ""}${ps[i].k === "coef" ? missing.includes(ps[i].name) ? " gone" : "" : means[i] && means[i].nowhere ? " gone" : ""}${ask && means[i] && means[i].ref === on ? " on" : ""}`, narrow && !i && x.look === COEF && view === "words");
     return ask && means[i] ? html`<button class="asks" aria-expanded=${means[i].ref === on ? "true" : "false"} aria-label=${`${ps[i].t}: show what it is`} onClick=${() => ask(means[i].ref)}>${it}</button>` : it;
   };
-  const it = html`<span class="fx">${groups(ps).map((g) => g.length > 1 ? html`<span class="tied">${g.map(draw)}</span>` : draw(g[0]))}</span>`;
-  if (!ask) drawn.set(one, { how, it });
+  const kept = groups(ps).map((g) => hide ? g.filter((i) => !hide.has(i)) : g).filter((g) => g.length);
+  const it = html`<span class="fx">${kept.map((g) => g.length > 1 ? html`<span class="tied">${g.map(draw)}</span>` : draw(g[0]))}</span>`;
+  if (plain) drawn.set(one, { how, it });
   return it;
 }
 
 export const VIEWS = [["words", "Words", "What each name is, in a word or two"], ["names", "Names", "The names as the file has them"], ["text", "Text", "The text of the file, as it is"]];
-export const Views = ({ view, pick }) => html`<div class="segs" role="group" aria-label="How the names show" data-writes>${VIEWS.map(([id, name, says]) =>
-  html`<button class=${`seg${view === id ? " on" : ""}`} aria-pressed=${view === id ? "true" : "false"} title=${says} onClick=${() => pick(id)}>${name}</button>`)}</div>`;
+// the switch between them: beside the head of the table of the formulas, or over formulas that stand in no table
+export function Views() {
+  const { view, pick } = useContext(Spec), small = usePhone();
+  if (small) return html`<select class="views" aria-label="How the names show" data-writes value=${view} onChange=${(e) => pick(e.target.value)}>${VIEWS.map(([id, name]) => html`<option value=${id}>${name}</option>`)}</select>`;
+  return html`<span class="views" role="group" aria-label="How the names show" data-writes>${VIEWS.map(([id, name, says]) =>
+    html`<button class=${view === id ? "on" : ""} aria-pressed=${view === id ? "true" : "false"} title=${says} onClick=${() => pick(id)}>${name}</button>`)}</span>`;
+}
