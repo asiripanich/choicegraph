@@ -4811,7 +4811,8 @@ def test_a_household_is_found_by_its_number_and_the_next_is_one_click_away(days,
     rows.first.click()
     box.wait_for(state="detached")
     arrives(page, address("base", WORKERS))
-    sees(page, "3 adults in North", "main h1")
+    sees(page, "3 adults in North", "main h1")  # in full for a screen reader, and short on the screen
+    assert page.locator("main h1 .hh-some").all_inner_texts() == ["3"] and words(page, "main h1 .hh-town") == "North"
 
     # from the last one of a page of the list to the first of the page after it, and back
     button.click()
