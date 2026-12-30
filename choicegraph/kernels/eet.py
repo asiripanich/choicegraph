@@ -26,6 +26,7 @@ _M1 = np.uint64(0xBF58476D1CE4E5B9)
 _M2 = np.uint64(0x94D049BB133111EB)
 _INV53 = 1.0 / float(1 << 53)
 _BELOW_ONE = 1.0 - 2.0**-53  # the largest draw, as in rng
+_MAX_GUMBEL_BOUND = -math.log(-math.log(_BELOW_ONE)) + 1e-6  # safe ceiling for the largest possible Gumbel draw
 
 
 @numba.njit(inline="always")
@@ -42,6 +43,29 @@ def unit(row_key, alt_key):
     return min((np.float64(_mix(row_key + alt_key * _M1) >> np.uint64(11)) + 0.5) * _INV53, _BELOW_ONE)
 
 
+@numba.njit(inline="always")
+def _gumbel_if_above(u, scale, second, row_key, alt_key):
+    """Return u + scale * Gumbel(0, 1) if it can beat `second`, else -inf.
+
+    Since u + scale * (-log(-log(r))) > second  <=>  -log(r) < exp((u - second) / scale)
+    and -log(r) = -log(1 - (1 - r)) > 1 - r for r in (0, 1), draws with
+    1 - r >= exp((u - second) / scale) cannot affect `best`, `second`, or `arg` and skip
+    the two logarithms. Subtracting r from 1 avoids rounding away the margin near 1
+    (1 - r is exact for r >= 0.5 by Sterbenz's lemma). When (u - second) / scale is below
+    -_MAX_GUMBEL_BOUND, no draw can beat `second`, so unit() is skipped too.
+    """
+    if math.isfinite(second) and scale > 0.0:
+        diff = (u - second) / scale
+        if diff < -_MAX_GUMBEL_BOUND:
+            return -np.inf
+        r = unit(row_key, alt_key)
+        if diff < 0.0 and 1.0 - r >= math.exp(diff) * (1.0 + 1e-12):
+            return -np.inf
+    else:
+        r = unit(row_key, alt_key)
+    return u - scale * math.log(-math.log(r))
+
+
 @every_core
 def argmax_with_errors(U, ids, keys, step_key, out, margin):
     n, J = U.shape
@@ -52,7 +76,7 @@ def argmax_with_errors(U, ids, keys, step_key, out, margin):
             u = U[i, j]
             if u == -np.inf:
                 continue
-            t = u - math.log(-math.log(unit(row, keys[j])))
+            t = _gumbel_if_above(u, 1.0, second, row, keys[j])
             if t > best:
                 second, best, arg = best, t, j
             elif t > second:
@@ -100,9 +124,11 @@ def argmax_with_nested_errors(U, ids, keys, step_key, nest_parent, nest_mu, nest
             u = U[i, j]
             if u == -np.inf:
                 continue
-            g = -math.log(-math.log(unit(row, keys[j])))
             k = leaf_nest[j]
-            t = u + g if k < 0 else u + shared[k] + nest_mu[i, k] * g
+            if k < 0:
+                t = _gumbel_if_above(u, 1.0, second, row, keys[j])
+            else:
+                t = _gumbel_if_above(u + shared[k], nest_mu[i, k], second, row, keys[j])
             if t > best:
                 second, best, arg = best, t, j
             elif t > second:
