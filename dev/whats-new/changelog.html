@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/7b74bf14150ee3620f1be5afb8afc3bdf0786ece">7b74bf1</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/f4066498372e9ae6a4f85a77e043effbc75fe44a">f406649</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -446,6 +446,8 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>choicegraph needs Polars 2.2 or later, below 3.</strong> It accepted 1.36.1 and later, while its tests run on 2.2.0. The choices are the same. A run of 500,000 households of the MTC starter took 4.2 GB
+at its highest with Polars 2.2.0, and 7.2 GB with 1.36.1.</p></li>
 <li><p><strong>The browser app shows the logo of choicegraph</strong> at the top left, on the first page too, where a plain square in its colours stood. It has the mark of the docs' logo, one for a light page and one for a dark one.</p></li>
 <li><p><strong>The browser app says which step uses a number.</strong> A model's page listed every row of its coefficients file that none of its terms names under <em>numbers no term uses</em>, also one that another step reads from the same file, such as the two walking
 numbers that the peak accessibility step shares with the off-peak one. Such a number is now listed apart, with <strong>Used by</strong> and the step, and has no <strong>Delete</strong> button, which would have broken that step. <em>No term uses</em> is now only for numbers
