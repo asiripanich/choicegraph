@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/852e8a9aca9a28feab25d15a6e1f6165c75c593a">852e8a9</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/bb5186b2783217d2a6d6da7f2d05d2ed79a10f89">bb5186b</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -656,6 +656,8 @@ commit before it. To release such a push too, start both by hand (Actions &gt; t
 <p><a class="reference external" href="https://cg.amarin.dev">https://cg.amarin.dev</a> opens the docs of <code class="docutils literal notranslate"><span class="pre">dev</span></code>, which follow <code class="docutils literal notranslate"><span class="pre">main</span></code>, until 1.0 is released. From then on it opens <code class="docutils literal notranslate"><span class="pre">stable</span></code>, the latest
 release (<code class="docutils literal notranslate"><span class="pre">scripts/publish_docs.py</span></code>). The links in <code class="docutils literal notranslate"><span class="pre">README.md</span></code> name <code class="docutils literal notranslate"><span class="pre">dev</span></code> too: change <code class="docutils literal notranslate"><span class="pre">/dev/</span></code> to <code class="docutils literal notranslate"><span class="pre">/stable/</span></code> there in the release pull request of 1.0.
 The list of versions at the top left of a page leads to every other one.</p>
+<p>GitHub Pages allows a site of 1 GB. So the latest release is published once: its files are under <code class="docutils literal notranslate"><span class="pre">stable</span></code>, and the pages of
+<code class="docutils literal notranslate"><span class="pre">https://cg.amarin.dev/X.Y.Z/</span></code> forward there. At the next release its folder gets the files back.</p>
 <p>To correct the description of a release that is out, change its file, merge, and start the same workflow by hand with its version.</p>
 <details>
 <summary>What the notes look like</summary>

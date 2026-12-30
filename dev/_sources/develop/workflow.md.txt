@@ -134,6 +134,9 @@ commit before it. To release such a push too, start both by hand (Actions > test
 release (`scripts/publish_docs.py`). The links in `README.md` name `dev` too: change `/dev/` to `/stable/` there in the release pull request of 1.0.
 The list of versions at the top left of a page leads to every other one.
 
+GitHub Pages allows a site of 1 GB. So the latest release is published once: its files are under `stable`, and the pages of
+`https://cg.amarin.dev/X.Y.Z/` forward there. At the next release its folder gets the files back.
+
 To correct the description of a release that is out, change its file, merge, and start the same workflow by hand with its version.
 
 <details>
