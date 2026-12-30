@@ -50,6 +50,7 @@ ELSEWHERE = {
     "agencies-tab",
     "roads-tab",
     "chat-map",
+    "chat-who-gains",
     "help-on-every-screen",
 }
 

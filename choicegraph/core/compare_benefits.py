@@ -76,7 +76,8 @@ def _short(path: Path) -> Path:
 DOES = {1: "gain", -1: "lose", 0: "neither gain nor lose"}
 
 
-def lines(said: Mapping, segment: str | None = None) -> list[str]:
+def lines(said: Mapping, segment: str | None = None, few: int = 0) -> list[str]:
+    """few: a count of those who gain or lose that is above 0 and under it is not said (an AI chat hears of no handful)."""
     total, money = said["total"], said["in_money"]
     unit = "people" if said["unit"] == "persons" else said["unit"]
     measure = "money" if money else "minutes"
@@ -95,8 +96,9 @@ def lines(said: Mapping, segment: str | None = None) -> list[str]:
     if one["low"] is not None:
         between = " and ".join(_amount(said, measure, v) for v in (one["low"], one["high"]))
         out.append(f"Chance leaves it between {between}, 95 times in 100.")
+    lose, gain = (f"fewer than {few}" if 0 < total[k] * all_ < few else _share(total[k]) for k in ("lose", "gain"))
     out.append(
-        f"{_share(total['lose']).capitalize()} of the {all_:,.0f} {unit} lose, and {_share(total['gain'])} gain. Everyone together: "
+        f"{lose.capitalize()} of the {all_:,.0f} {unit} lose, and {gain} gain. Everyone together: "
         f"{_amount(said, measure, total['sum'], whole=True)} a day."
     )
     if said["groups"]:

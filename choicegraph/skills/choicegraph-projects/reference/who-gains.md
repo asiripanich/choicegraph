@@ -27,6 +27,10 @@ All three are right, and they don't say the same. A model gives a dollar less we
 minute counts the same for everybody.** Look at the minutes and at the share of income before you call a scenario fair.
 Where some gain and others lose, all of them together can even lose money and gain time, as with cheaper transit and dearer driving at once. The page and the command then say both.
 
+## Ask for it in a chat
+
+Connect your project to an [AI chat](https://cg.amarin.dev/stable/ai-chat.html#who-gains-and-which-change-did-what), and ask *"who gains from that?"* It answers with the same numbers and draws them by group.
+
 ## Pick the groups
 
 1. Tick a run beside the base. With several, buttons above the table pick one.

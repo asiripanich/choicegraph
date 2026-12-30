@@ -251,7 +251,7 @@ changed, from a run that kept checkpoints. It works on the project's own files. 
 
 The command serves until it is stopped, so run it in the background, with `--no-open` if the user's browser is not on
 this machine, and give the user the whole address it prints, token included. It listens on 127.0.0.1 only: to use it from
-another machine, pick a port with `--port N` and forward that port over SSH. `choicegraph mcp PROJECT` gives a chat without a shell tools to write, run and read scenarios.
+another machine, pick a port with `--port N` and forward that port over SSH. `choicegraph mcp PROJECT` gives a chat without a shell tools to write, run and read scenarios, and to say who gains and which change did what.
 
 ## A big run
 

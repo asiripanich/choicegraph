@@ -1,13 +1,19 @@
 """Take the pictures of docs/ai-chat.md: the chart that a chat shows (docs/_static/chat-chart.png), and the app that it opens on the same run
 (docs/_static/chat-open-app.png).
 
-    uv run --extra mcp --group browser python docs/capture_chat.py PROJECT OUT_DIR [CHROMIUM]
+    uv run --extra mcp --group browser python docs/capture_chat.py PROJECT OUT_DIR DATA [CHROMIUM]
 
 PROJECT is the project of docs/quickstart.md, with its run `base` (docs/capture_households.py makes one: WORK/quickstart/myregion), and CHROMIUM
 a browser to use instead of Playwright's own. What the AI would ask for is asked for here: a scenario in which transit costs half as much is written and
 run, unless the project has it. The words of the page's example come from the same run.
+
+The charts of who gains and of which change did what (docs/_static/chat-gains.png and chat-parts.png) need trips as long as a region's, or dearer
+driving costs next to nothing. They are of a project made beside PROJECT, PROJECT-gains: the MTC starter on 50,000 households of the whole
+region, with explicit error terms and no shadow prices (docs/who-gains.md). DATA holds `region-50k/` and `skims/`, as
+`scripts/data_pack.sh use DATA region-50k skims` copies them.
 """
 
+import shutil
 import sys
 import time
 from importlib.resources import files
@@ -20,6 +26,17 @@ from choicegraph.chat.chat import Chat
 
 HALF = "half_fares"
 SAYS = "Transit costs half of what it does today; nothing else changes"
+BOTH = "cheaper_transit"  # half fares, and driving a tenth dearer
+TWO = [{"id": "skims/*_FAR", "value": "-50%"}, {"id": "constants/costPerMile", "value": "+10%"}]
+NAMED = 'parts:\n  half fares: "*_FAR"\n  dearer driving: costPerMile\n'
+REGION = """\
+name: bay_area
+extends: activitysim/mtc
+method: eet
+steps:
+  activitysim.school_location: {shadow_pricing: null}
+  activitysim.workplace_location: {shadow_pricing: null}
+"""
 FRAME = '<!doctype html><body style="margin: 0"><iframe style="width: 100%; border: 0"></iframe>'
 # what an AI program does for a chart: it shows the page in a frame, answers its first message, and gives it the result
 PROGRAM = """([page, result]) => new Promise((yes) => {
@@ -33,7 +50,42 @@ PROGRAM = """([page, result]) => new Promise((yes) => {
 })"""
 
 
-def main(project: Path, out: Path, chromium: str | None = None) -> None:
+def finish(chat: Chat, scenario: str = "") -> None:
+    """Run a scenario, or the project as it is, to its end."""
+    name = scenario or "base"
+    if (chat.workspace.root / "runs" / name / "run.json").exists():
+        return
+    print(chat.run_scenario(scenario))
+    while chat._goes(name):
+        time.sleep(1)
+    print(chat.run_status(name))
+
+
+def told_apart(project: Path, data: Path) -> dict[str, dict]:
+    """The charts of who gains and of which change did what, by the name of their picture."""
+    region = project.with_name(f"{project.name}-gains")
+    if not region.exists():
+        (region / "inputs").mkdir(parents=True)
+        for table in ("households", "persons", "land_use"):
+            shutil.copy(data / "region-50k" / f"{table}.parquet", region / "inputs")
+        (region / "project.yaml").write_text(REGION, encoding="utf-8")
+        (region / "local.yaml").write_text(f"skims_dir: {data}\n", encoding="utf-8")
+    chat = Chat(region, wait=1800)
+    finish(chat)
+    scenario = region / "scenarios" / f"{BOTH}.yaml"
+    if not scenario.exists():
+        print(chat.write_scenario(BOTH, "Half the transit fares, and driving 10% dearer a mile", TWO))
+        scenario.write_text(scenario.read_text(encoding="utf-8") + NAMED, encoding="utf-8")
+    finish(chat, BOTH)
+    charts = {}
+    for name, told in (("chat-gains", chat.who_gains(BOTH)), ("chat-parts", chat.what_did_what(BOTH))):
+        assert not isinstance(told, str), told
+        print(told.text)
+        charts[name] = told.chart
+    return charts
+
+
+def main(project: Path, out: Path, data: Path, chromium: str | None = None) -> None:
     chat = Chat(project)
     if not (project / "runs" / HALF).exists():
         print(chat.write_scenario(HALF, SAYS, [{"id": "skims/*_FAR", "value": "-50%"}]))
@@ -43,12 +95,16 @@ def main(project: Path, out: Path, chromium: str | None = None) -> None:
             print(chat.run_status(HALF))
     told = chat.results(HALF)
     print(told.text)
+    charts = told_apart(project, data)
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=chromium)
-        page = browser.new_page(viewport={"width": 760, "height": 900}, device_scale_factor=2)
-        page.set_content(FRAME)
-        page.evaluate(PROGRAM, [(files("choicegraph.chat") / "chart.html").read_text(encoding="utf-8"), told.chart])
-        page.locator("iframe").screenshot(path=out / "_static/chat-chart.png")
+        chart = (files("choicegraph.chat") / "chart.html").read_text(encoding="utf-8")
+        for name, result in {"chat-chart": told.chart, **charts}.items():
+            page = browser.new_page(viewport={"width": 760, "height": 900}, device_scale_factor=2)
+            page.set_content(FRAME)
+            page.evaluate(PROGRAM, [chart, result])
+            page.locator("iframe").screenshot(path=out / f"_static/{name}.png")
+            page.close()
         camera = Camera(browser.new_page(device_scale_factor=2), out, width=1200)
         camera.serve(project)
         camera.go(f"results?base=base&runs={HALF}", height=660)
@@ -59,4 +115,4 @@ def main(project: Path, out: Path, chromium: str | None = None) -> None:
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]).resolve(), Path(sys.argv[2]), *sys.argv[3:4])
+    main(Path(sys.argv[1]).resolve(), Path(sys.argv[2]), Path(sys.argv[3]).resolve(), *sys.argv[4:5])

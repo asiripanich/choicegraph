@@ -17,11 +17,15 @@ import numpy as np
 import polars as pl
 import pytest
 
+import dashboard_city
 import dashboard_project
 import network_runs
-from choicegraph.chat import app, connect, maps, network, results
+import toll_city
+from choicegraph.chat import app, connect, gains, maps, network, results
 from choicegraph.chat.chat import Chat, _without
 from choicegraph.chat.page import _first, page
+from choicegraph.cli import main
+from choicegraph.core.dashboard import apart
 from choicegraph.errors import ChoicegraphError
 from choicegraph.ui import running
 from choicegraph.ui.server import App
@@ -496,7 +500,7 @@ def test_the_server_answers_as_the_protocol_has_it(ran):
 
     tools, page, wrong, plain = asyncio.run(talk())
     writes = [name for name, tool in tools.items() if not tool.annotations.read_only_hint]
-    assert writes == ["write_scenario", "name_group", "run_scenario", "stop_run", "open_app"]
+    assert writes == ["what_did_what", "write_scenario", "name_group", "run_scenario", "stop_run", "open_app"]
     assert page.mime_type == "text/html;profile=mcp-app" and "ui/initialize" in page.text
     assert wrong.is_error and SECRET not in wrong.content[0].text
     assert plain.structured_content is None and "draw each change as a dot" in plain.content[0].text
@@ -556,3 +560,66 @@ def test_a_person_who_starts_it_reads_how_to_connect_a_program(tmp_path, monkeyp
     assert (
         '"mcpServers"' in said and "claude mcp add choicegraph -- " in said and str(root) in said.replace("\\\\", "\\")
     )
+
+
+# --------------------------------------------------------------------------- who gains, and which change did what
+def test_a_chat_hears_who_gains_from_a_scenario_and_of_no_handful(tmp_path, monkeypatch):
+    monkeypatch.setattr(apart, "PROCESSES", False)  # worked out here, as a process of its own takes a second to start
+    root = toll_city.make(tmp_path / SECRET)
+    toll_city.run(root, "base")
+    toll_city.run(root, "fares", "fares")
+    chat = Chat(root)
+    told = chat.who_gains("fares")
+    assert not isinstance(told, str)
+    assert "fares beside base: what a day is worth to people" in told.text and "households.income" in told.text
+    tiles, groups = told.chart["parts"]
+    assert tiles["kind"] == "tiles" and groups["rows"][-1]["label"] == "Everyone"
+    assert groups["rows"][-1]["by"].startswith("\u2212$") or groups["rows"][-1]["by"].startswith("-$")
+    assert "persons.age" in chat.who_gains("fares", by="persons.age").text
+    assert SECRET not in told.text
+    for wrong, why in (
+        ({"run": "fares", "by": "households.home_zone"}, "nothing of single places"),
+        ({"run": "base"}, "a benefit is of a change"),
+        ({"run": "none"}, "no finished run"),
+    ):
+        with pytest.raises(ChoicegraphError, match=why):
+            chat.who_gains(**wrong)
+
+
+def test_an_answer_that_takes_long_says_to_ask_again(monkeypatch):
+    done = threading.Event()
+
+    def slow(*_):
+        done.wait()
+        return {"why": "nobody travels", "run": "fares"}
+
+    view = SimpleNamespace(gains=slow)
+    monkeypatch.setattr(results, "_finished", lambda *_: {"a": {"ended": 1}, "b": {"ended": 2}})
+    monkeypatch.setattr(results, "base_of", lambda *_: "b")
+    worker = gains.Gains(view, wait=0)
+    assert "Ask who_gains again" in worker.of("a")
+    done.set()
+    worker.wait = 10
+    with pytest.raises(ChoicegraphError, match="nobody travels"):
+        worker.of("a")
+
+
+@pytest.mark.slow
+def test_a_chat_hears_which_change_did_what_once_the_runs_are_made(tmp_path):
+    root = dashboard_city.make(tmp_path / SECRET)
+    (root / "scenarios" / "pricing.yaml").write_text(
+        "constants: {walk_limit: 0.5}\ncoefficients:\n  tour_mode: {b_cost: -1}\nparts:\n  dearer: b_cost\n",
+        encoding="utf-8",
+    )
+    assert main(["run", str(root), "--scenario", "pricing", "--option", "households=80", "-q", "--no-compile"]) == 0
+    chat = Chat(root, wait=120)
+    told = chat.what_did_what("pricing")  # makes the run that has one part alone
+    assert not isinstance(told, str)
+    assert "- the part dearer is b_cost: -1" in told.text and "of which walk_limit: " in told.text
+    one = told.chart["parts"][0]
+    assert [r["label"] for r in one["rows"]] == ["All together", "dearer", "walk_limit"]
+    assert one["rows"][0]["x"] == pytest.approx(one["rows"][1]["x"] + one["rows"][2]["x"])
+    assert "Tour mode, Bike" in chat.what_did_what("pricing", table="tour_mode").text
+    assert SECRET not in told.text
+    with pytest.raises(ChoicegraphError, match="stands beside no other run"):
+        chat.what_did_what("base")
