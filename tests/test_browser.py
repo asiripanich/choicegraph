@@ -5725,9 +5725,12 @@ HELPED = {  # places of the app (their hash), and the topic that Help opens ther
 
 @pytest.fixture
 def helped(page, monkeypatch):
-    """A page that may ask for the pictures and videos of the docs, and gets a small picture. A video never comes."""
+    """A page that may ask for the pictures and videos of the docs, and gets a small picture. A video never comes. With a route
+    set, WebKit also tells of the pieces that a map makes of its own (blob:)."""
     monkeypatch.setattr(
-        sys.modules[__name__], "OURS", (*OURS, "https://cg.amarin.dev/", "https://raw.githubusercontent.com/")
+        sys.modules[__name__],
+        "OURS",
+        (*OURS, "blob:http://127.0.0.1:", "https://cg.amarin.dev/", "https://raw.githubusercontent.com/"),
     )
     dot = "<svg xmlns='http://www.w3.org/2000/svg' width='16' height='9'/>"
     page.route("https://cg.amarin.dev/**", lambda r: r.fulfill(body=dot, content_type="image/svg+xml"))
