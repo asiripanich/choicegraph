@@ -76,7 +76,7 @@ A click on a road or a line says who uses it. The mark on each bar is that group
 ![Where the people live who drive over the bridge from San Francisco to Oakland in the morning peak: most of them in San Francisco and just south of it. The bridge is a black line on the map](ui-roads-homes.png)
 
 Whose road is it? Click a road or a line, then **Show where they live**. The map shades the places where the people who use it live: the darker, the more of them. This is the
-bridge from San Francisco to Oakland in the morning peak, and 83% of its drivers live in five districts of the city or just south of it.
+bridge from San Francisco to Oakland in the morning peak, and 84% of its drivers live in five districts of the city or just south of it.
 
 - **Of** picks one group, such as people with a low income.
 - **Homes by** picks larger or smaller areas. A project with over 100 zones starts with larger ones, because a single zone has few sampled trips.

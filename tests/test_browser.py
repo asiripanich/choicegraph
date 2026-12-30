@@ -445,6 +445,16 @@ def test_the_keyboard_that_an_edit_gives_back_late_takes_no_click(app, page):
     page.locator(".savebar:not(.dirty)").wait_for()
 
 
+def test_each_option_shows_its_whole_utility_with_its_numbers(app, page):
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("navigation", name="Parts of the model").get_by_role("button", name="Alternatives").click()
+    walk = page.get_by_role("group", name="Utility of Walk")
+    sees(page, "1.6", '[aria-label="Utility of Walk"]')  # its own number for walking, in the place of the name
+    assert "cost" not in words(page, '[aria-label="Utility of Walk"]')  # it has no cost, so no term of cost
+    assert walk.locator(".wt").count() == 2  # its constant and the distance walked
+    page.get_by_role("group", name="Utility of Drive alone").wait_for()
+
+
 def test_formulas_are_edited_added_and_taken_out_with_the_names_that_fit(app, page, city):
     spec = city / "packages/travel/models/tour_mode.yaml"
     was = spec.read_text(encoding="utf-8")
@@ -4288,7 +4298,14 @@ def test_a_specification_is_made_fitted_compared_and_written_with_no_file_opened
     page.get_by_role("radio", name="Keep it as a scenario").click()
     page.get_by_text("Compare a policy only with a run on the same model").wait_for()
     page.get_by_role("radio", name="Replace the project's model").click()
-    page.get_by_role("button", name="Replace the model").click()
+    ahead = first_late(page, "/api/estimation/ahead")
+    # a file of the project changes, as when a fit ends, and the page asks again
+    with (city / "project.yaml").open("a") as file:
+        file.write("# a note\n")
+    once(page, lambda: ahead)
+    page.get_by_role("button", name="Replace the model").click()  # before the answer
+    ahead[0][0].fulfill(response=ahead[0][1])
+    page.unroute(re.compile("/api/estimation/ahead"))
     page.get_by_text("active_nest is the project's model now").wait_for()
     assert "mu,active," in (city / CSV).read_text()
     page.get_by_role("status", name="Written").get_by_role("button", name="Undo").click()
