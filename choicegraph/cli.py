@@ -815,6 +815,70 @@ def cmd_trace(args) -> int:
     return 0
 
 
+def add_fetch(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "fetch", help="download the data files that the project lacks, from the addresses in its project.yaml"
+    )
+    p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
+    p.add_argument("--only", metavar="NAME", help="one entry of fetch:, by its name, also when no run needs its files")
+    p.add_argument("--again", action="store_true", help="bring files that are there too, and write over them")
+    p.add_argument(
+        "--file", metavar="ARCHIVE", help="take the archive from this file and download nothing (with --only NAME)"
+    )
+    p.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
+    _folder_flags(p)
+    p.set_defaults(fn=cmd_fetch)
+
+
+def cmd_fetch(args) -> int:
+    """Download what fetch: has an address for. A command under fetch: is the project's own code, so it is shown, not run."""
+    from .core.lint.ready import files_to_get, map_says
+    from .core.settings import archive
+    from .core.world.catalog import inputs_folder
+
+    decl = ProjectDecl.load(args.project)
+    given = option_pairs(args.option, "--option")
+    check_options(given, decl, "--option")
+    options = {**decl.options, **given}
+    inputs = inputs_folder(decl.root, options)
+    if args.file and not args.only:
+        raise SpecError("--file ARCHIVE needs --only NAME, the entry of fetch: that it is of")
+    if args.only:
+        chosen = [f for f in decl.fetch if f.name == args.only]
+        if not chosen:
+            has = ", ".join(f.name for f in decl.fetch) or "none"
+            raise SpecError(f"fetch: has no entry {args.only!r}; it has: {has}")
+        wanted = chosen
+    else:
+        lacks = files_to_get(decl, decl.inputs, options)
+        shapes = [t for notes in map_says(decl, options) for t in notes]
+        wanted = [t.fetch for t in [*lacks, *shapes] if t.fetch]
+        if args.again:
+            wanted += [f for f in decl.fetch if archive.has_any(f, inputs)]
+        for t in (t for t in lacks if t.fetch is None):
+            show(f"{problem(t.text)}, and fetch: does not say where from")
+        if not wanted:
+            print("nothing to bring" if lacks else "every file is there")
+            return 1 if lacks else 0
+    left = 0
+    for fetch in dict.fromkeys(wanted):
+        if not fetch.address:
+            left += 1
+            show(f"{fetch.name} comes with a command of the project's own. Run it if you trust who wrote it:")
+            show(f"      {mark('next', fetch.shown(inputs))}")
+            continue
+        came = archive.bring(
+            fetch, inputs, say=print, again=args.again, file=args.file and Path(args.file).expanduser()
+        )
+        folder = fetch.folder(inputs)
+        show(
+            f"{mark('good', 'got')} {fetch.name}: {_many(len(came), 'file')} in {folder}"
+            if came
+            else f"{fetch.name}: every file is in {folder}"
+        )
+    return 1 if left else 0
+
+
 def add_status(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser("status", help="which steps of a saved run an edit made stale; no data is loaded")
     p.add_argument("run", nargs="?", default="base", help="a saved run: its folder or its name (default base)")
@@ -1902,6 +1966,7 @@ def build_parser() -> argparse.ArgumentParser:
         add_promote,
         add_import,
         add_trace,
+        add_fetch,
         add_status,
         add_compile,
         add_run,

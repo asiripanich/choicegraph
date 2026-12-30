@@ -22,6 +22,7 @@ prints the same options.
 | [`study`](#study) | everything | runs the project many times with uncertain numbers drawn, and says how far its results can move and why |
 | [`find`](#find) | everything | runs the project until a result is what you want, and gives the value of one number at which it is |
 | [`new`](#new) | a starter | makes a project folder with every file of a starter, yours to change |
+| [`fetch`](#fetch) | YAML only | downloads the data files that the project lacks, and compares their checksums |
 | [`copy`](#copy) | YAML only | in a project that extends another, brings one model's files into it, to edit there |
 | [`promote`](#promote) | the YAML and the skim names | makes a scenario the project, and what the project was a scenario |
 | [`import`](#import) | another tool's configs | turns an ActivitySim configs folder into a project |
@@ -200,6 +201,30 @@ extends activitysim/mtc: .../extensions/activitysim/projects/mtc
 Each option, each `inputs:` entry and each [constant](models/inputs.md#constants) (`constants.<name>`) has a row. The last column is the
 project's own project.yaml, a parent, `local.yaml`, a scenario, the command, or `(default)`. It takes `--scenario`, `--option`, `--sample`,
 `--inputs-dir` and `--skims-dir`, to show the project as a run with them would see it ([shared flags](#every-command)).
+
+## fetch
+
+Downloads the data files that the project lacks, from the addresses under [`fetch:`](models/inputs.md#say-where-the-files-come-from) in its
+`project.yaml`, and compares each download with the checksum there.
+
+```console
+$ choicegraph fetch my_city
+downloading https://example.org/survey-1.tar.gz
+  24.1 of 240.6 MB
+  ...
+got the survey: 4 files in my_city/inputs
+```
+
+| option | meaning |
+|---|---|
+| `--only NAME` | one entry of `fetch:`, also when no run needs its files |
+| `--again` | bring files that are there too, and write over them |
+| `--file ARCHIVE` | with `--only`: take the archive from this file, on a computer without the internet. Its checksum is compared all the same |
+| `--option`, `--inputs-dir`, `--skims-dir` | [as in every command](#every-command): what decides where the files are looked for |
+
+- **A download that broke off goes on** where it stopped when you give the command again.
+- **A file that is there is left as it is**, also when you changed it, unless you say `--again`.
+- **An entry with a command** is shown and not run, as it is code of the project's own. The exit code is 1 then.
 
 ## new
 
