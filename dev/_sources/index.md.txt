@@ -33,6 +33,7 @@ been reviewed by a person. Check results against a model you trust before relyin
 | see a whole region modelled, step by step | [The Bay Area](bay-area.md), or [Brisbane](brisbane.md) from open data only |
 | see what a policy changes, and how sure that is | [Scenarios](scenarios.md), and [How sure is a forecast?](how-sure.md) |
 | know what a toll or a fare must be to reach a goal | [Find a value](find-a-value.md) |
+| see what Python, the command line, the app and an AI chat can each do | [What you can do, and where](features.md) |
 | know what works today | [Status](status.md) |
 
 The menu has everything else, in the order you need it: build a model, run it, calibrate it, compare scenarios.
@@ -143,6 +144,7 @@ How sure is it? <how-sure>
 :hidden:
 :caption: Reference
 
+features
 cli
 extensions/activitysim/index
 extensions/aequilibrae
