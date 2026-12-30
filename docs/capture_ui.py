@@ -202,7 +202,7 @@ def settings(camera: Camera, project: Path) -> None:
     camera.go("project/constants", height=800)
     type_number(page, "costPerMile", "21")
     camera.shoot("ui-project")
-    camera.go("project/simulation", height=600)
+    camera.go("project/simulation", height=660)
     page.get_by_role("button", name="Explicit error terms").click()
     page.get_by_text("was Monte Carlo draws").wait_for()
     camera.shoot("ui-project-simulation")
