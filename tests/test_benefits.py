@@ -1,6 +1,7 @@
 """Who gains from a scenario (core.dashboard.benefits and gains): the city with a toll on every kilometre that is driven, whose
 money is counted here again from the tours, the distances and the ways they went."""
 
+import json
 import shutil
 
 import numpy as np
@@ -200,6 +201,22 @@ def test_a_change_that_the_model_does_not_read_is_named_and_never_shown_as_a_0(m
     assert "a day on average, worth" in out and "note: retire_at is not in these numbers" in out
     assert "not shown: retired: the benefit counts what changes for tours in tour_mode" in out
     assert not (more_runs / "runs/retired/compare/benefits.csv").exists()
+
+
+def test_a_base_that_another_computer_ran_differs_by_no_file(more_runs, tmp_path):
+    """Its files have other paths there, and are the same. One that is not the same is still named."""
+    project = shutil.copytree(more_runs, tmp_path / "city")
+    file = project / "runs/base/run.json"
+    said = json.loads(file.read_text(encoding="utf-8"))
+    reads = said["state"]["reads"]
+    said["state"]["reads"] = {step: {f"/there/{f}": d for f, d in files.items()} for step, files in reads.items()}
+    file.write_text(json.dumps(said), encoding="utf-8")
+    left = Board(project).gains("base", ["both"], run="both")["uncounted"]
+    assert left.startswith("retire_at is not in these numbers")
+    for files in said["state"]["reads"].values():
+        files.update(dict.fromkeys(files, "another"))
+    file.write_text(json.dumps(said), encoding="utf-8")
+    assert "steps.py" in Board(project).gains("base", ["toll"], run="toll")["uncounted"].lower()
 
 
 def test_what_makes_the_skims_of_the_model_counts_and_what_makes_its_people_does_not():
