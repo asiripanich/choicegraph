@@ -238,10 +238,10 @@ def run(project: Path) -> None:
     subprocess.run([sys.executable, "-c", plain, "run", str(project), "--name", RUN], check=True)
 
 
-def make_agency(name: str, within: Path, examples: Path) -> Path:
+def make_agency(name: str, within: Path, examples: Path, cache: Path) -> Path:
     """One of ActivitySim's examples with its saved run."""
     project = within / name
-    agencies.make(name, project, examples, [within / "myregion" / "inputs" / part for part in SHAPEFILE])
+    agencies.make(name, project, examples, cache)
     run(project)
     return project
 
@@ -304,9 +304,10 @@ if __name__ == "__main__":
         (
             brisbane / "inputs" / "skims.omx"
         ).unlink()  # the store that the run made has the same numbers, and is the smaller
-        source = agencies.source((args.cache or within / "cache").resolve(), within / "source")
+        cache = (args.cache or within / "cache").resolve()
+        source = agencies.source(cache, within / "source")
         with ProcessPoolExecutor() as pool:
-            others = list(pool.map(partial(make_agency, within=within, examples=source), agencies.HOMES))
+            others = list(pool.map(partial(make_agency, within=within, examples=source, cache=cache), agencies.HOMES))
         build(args.out.resolve(), bay_area, brisbane, *others, pyodide=args.pyodide)
     size = sum(p.stat().st_size for p in args.out.rglob("*") if p.is_file())
     print(f"the page is in {args.out}: {size / 1e6:.0f} MB")

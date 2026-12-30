@@ -7,7 +7,7 @@
 // `lines` is a network that lies on the ground, {draw(c, v, r), at(v, x, y, slack)} (network-map.js): it is drawn over the zones, which then
 // have no lines between them, and `at` answers what is at a pixel as an item does, {says, go}, or null. Another object is another drawing.
 //
-// Under them all lies the map that somebody picked, if any: ground.js, by the `globe` of the zones. `grounds`: the kinds there are to pick from,
+// Under them all lies a map of the place, the quiet one until somebody picks another or none: ground.js, by the `globe` of the zones. `grounds`: the kinds there are to pick from,
 // all of them if it is left out. On a dark one the zones and the lines
 // have their colours turned round (look.js, `turned`), and so has a key that lies over the map or beside it (zone-map.css). With none, it is as the app is.
 //
@@ -28,10 +28,10 @@
 //     home    {at}                       the round marker with a house
 //     person  {at, n, colour, says, go}  a numbered disc, on the way of its own path (the one with its number, or its colour) while it is on it
 //     label   {at, text, more, main, must, edge, gap, says, go}      left out where there is no room, unless it must be there
-import { drawGround, fetchSquares, forgetLost, NONE, OWN, ownMap, paintedAs, STREET_MAP, STREETS, useGround, wrong } from "./ground.js";
+import { drawGround, fetchSquares, forgetLost, kindOf, latAt, lonAt, NONE, OWN, ownMap, paintedAs, STREET_MAP, STREETS, useGround, wrong } from "./ground.js";
 import { GroundPicker } from "./ground-picker.js";
 import { turned, useDark } from "./look.js";
-import { DARK_LAND, useQuiet } from "./quiet.js";
+import { DARK_LAND, QUIET_MAPS } from "./quiet.js";
 import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 
 // the classes of a chance, from none to the most
@@ -185,7 +185,7 @@ function places(here, x, y, names) {
 }
 
 // the names of places that a map on the earth has, where the zones are: the most prominent first
-const placed = (names, { lon, lat, east, north }) => names.map((p) => ({ name: p.name, x: (p.lon - lon) * east, y: (p.lat - lat) * north }));
+const placed = (names, { lon, lat, east, north }) => names.map((p) => ({ name: p.name, x: (lonAt(p.across) - lon) * east, y: (latAt(p.down) - lat) * north }));
 
 // ---------------------------------------------------------------------- the view: {x, y (its middle), k (pixels in a unit), w, h}
 const viewOf = (v) => [v.x, v.y, v.k, v.w, v.h].join();  // to tell one from another
@@ -1002,7 +1002,7 @@ function start(box) {
     const { ground: its, zones: { globe } } = props;
     if (!its || !globe) return false;
     const c = ground.getContext("2d", { alpha: false }), { some, missing } = drawGround(c, v, r, globe, its);
-    if (missing.length) asking = setTimeout(() => fetchSquares(its, missing, (there) => came(its, there)), its.large ? 0 : 120);
+    if (missing.length) asking = setTimeout(() => fetchSquares(its, missing, (there) => came(its, there)), 120);
     if (some && !props.shade && !props.lines) drawBorders(c, g, v, r, look);
     if (some && props.shade) drawGroundOnDark(c, g, v, r, props.shade, look, globe, its);
     return some;
@@ -1011,7 +1011,9 @@ function start(box) {
   function came(its, there) {
     if (!g || props.ground !== its) return;  // the map is gone, or another was picked since
     props.onGround(there);
-    if (there) ask(true);
+    if (!there) return;
+    name();
+    ask(true);
   }
 
   // the boxes over the map, where no label goes
@@ -1220,14 +1222,19 @@ function start(box) {
   }
   watch.observe(over);
 
+  // the places whose names are written: those of the map under the zones, which has more of them with each square, or else of the zones
+  function name() {
+    const names = props.ground && props.ground.names && props.zones.globe ? props.ground.names() : null;
+    if (g && names === named) return;
+    g = names ? { ...geometry(props.zones), places: placed(names, props.zones.globe) } : geometry(props.zones);
+    [named, planned] = [names, null];
+  }
+
   function show(next) {
     const was = props || {};
     [props, kept] = [next, null];
-    const names = props.ground && props.zones.globe ? props.ground.names : null;
-    if (was.zones !== props.zones || names !== named) {
-      g = names ? { ...geometry(props.zones), places: placed(names, props.zones.globe) } : geometry(props.zones);
-      [named, planned] = [names, null];
-    }
+    if (was.zones !== props.zones) g = null;
+    name();
     if (was.zones !== props.zones) {
       [free, last, planned] = [false, null, null];
       if (v.w) land(goal());
@@ -1263,18 +1270,17 @@ const icon = (d) => html`<svg viewBox="0 0 16 16" aria-hidden="true"><path d=${d
 
 export function ZoneMap(props) {
   const box = useRef(null), map = useRef(null), { credit, unit, why, globe, unplaced } = props.zones;
-  const [chosen, choose] = useGround(), choice = !props.grounds || props.grounds.includes(chosen.kind) ? chosen : { ...chosen, kind: NONE }, [lost, setLost] = useState(false);  // lost: the last picture of a map did not come
-  const app = useDark(), { kind } = choice, quiet = useQuiet(paintedAs(kind, app), useMemo(() => globe ? regionOf(props.zones) : "", [props.zones]));
+  const [chosen, choose] = useGround(), choice = { ...chosen, kind: kindOf(chosen, globe, props.grounds) }, [lost, setLost] = useState(false);  // lost: the last picture of a map did not come
+  const app = useDark(), { kind } = choice;
   const own = useMemo(() => wrong(choice.address) ? null : ownMap(choice), [choice.address, choice.credit, choice.pale]);
-  const ground = kind === STREETS ? STREET_MAP : kind === OWN ? own : quiet.ground;
+  const ground = kind === STREETS ? STREET_MAP : kind === OWN ? own : QUIET_MAPS[paintedAs(kind, app)] || null;
   const dark = ground && globe ? ground.dark : app;  // a map that lies there says it, else the app
   useEffect(() => setLost(false), [ground]);
-  const without = kind === NONE ? "" : !globe ? `no map under the zones: ${unplaced || "they do not say where on the earth they are"}` :
-    lost ? `no map under the zones: ${kind === STREETS ? "OpenStreetMap" : "its address"} does not answer. Is there a connection to the internet?` :
-    kind === STREETS || kind === OWN || quiet.asking || quiet.here ? "" : quiet.going ? "getting the quiet map of this region…" : !quiet.can ? "a browser tab can't fetch the quiet map" : "the quiet map of this region is not here yet: Base map gets it";
-  // whose shapes they are, which are missing, and whose map lies under them
-  const foot = [credit, ...[why, without].map((line) => line && line[0].toUpperCase() + line.slice(1))].filter(Boolean);
-  if (ground && globe && ground.credit.text) foot.unshift(html`Map: ${ground.credit.href ? html`<a href=${ground.credit.href} target="_blank" rel="noreferrer">${ground.credit.text}</a>` : ground.credit.text}`);
+  const without = kind === NONE ? "" : !globe ? `No map under the zones: ${unplaced || "they do not say where on the earth they are"}` :
+    lost ? `No map under the zones: ${kind === STREETS ? "OpenStreetMap" : kind === OWN ? "its address" : "OpenFreeMap"} does not answer. Is there a connection to the internet?` : "";
+  // whose shapes they are, which are missing, and whose map lies under them. That a map does not come is said here to somebody who picked it, else in the menu
+  const foot = [credit, why && why[0].toUpperCase() + why.slice(1), chosen.kind && without].filter(Boolean);
+  if (ground && globe && ground.credits.length) foot.unshift(html`Map: ${ground.credits.map(({ text, href }, i) => html`${i ? " " : ""}${href ? html`<a href=${href} target="_blank" rel="noreferrer">${text}</a>` : text}`)}`);
   useLayoutEffect(() => {
     map.current = start(box.current);
     return () => map.current.stop();
@@ -1291,7 +1297,7 @@ export function ZoneMap(props) {
       ${button("Zoom out", "M3 8h10", () => map.current.zoom(1 / 1.5))}
       ${button("Show it all", "M3 6V3h3M10 3h3v3M13 10v3h-3M6 13H3v-3", () => map.current.all())}
     </div>
-    <${GroundPicker} choice=${choice} choose=${choose} quiet=${quiet} globe=${globe} kinds=${props.grounds} />
+    <${GroundPicker} choice=${choice} choose=${choose} globe=${globe} kinds=${props.grounds} why=${chosen.kind ? "" : without} />
     </div>
     <div class="zm-foot">
       ${foot.length ? html`<div class="zm-credit">${foot.map((line) => html`<div>${line}</div>`)}</div>` : null}
@@ -1299,12 +1305,6 @@ export function ZoneMap(props) {
     </div>
     <div class="zm-tip" aria-hidden="true" hidden></div>
   </div>`;
-}
-
-// where the zones are on the earth: "west,south,east,north"
-function regionOf(zones) {
-  const { globe: { lon, lat, east, north } } = zones, [x0, y0, x1, y1] = geometry(zones).box;
-  return [lon + x0 / east, lat + y0 / north, lon + x1 / east, lat + y1 / north].map((side) => side.toFixed(4)).join();
 }
 
 // A small still map with the same zones and colours, and a ring at one of them

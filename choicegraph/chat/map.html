@@ -55,11 +55,11 @@ p { margin: 0; color: var(--out-mut); font-size: 12.5px; }
 <script>
 // The map that `choicegraph mcp` sends with the answer of network_map, for chat apps that show one (the MCP Apps extension). It is the map of
 // the part Roads and transit of the Results screen, with the same code (chat/page.py puts it in). It asks the server for another time of day or
-// for the browser app, through the chat app, and nothing else: only the map of OpenStreetMap comes from there, once somebody picks it.
+// for the browser app, through the chat app, and nothing else: only a map under the roads comes from elsewhere, once somebody picks one.
 "use strict";
 // THE PARTS OF THE APP
 import { html, render, useEffect, useMemo, useState } from "./vendor/preact-htm.js";
-import { NONE, STREETS } from "./ground.js";
+import { NONE, QUIET, STREETS } from "./ground.js";
 import { change, coloured, Key, looks, OTHER, percent } from "./network-look.js";
 import { drawing, network } from "./network-map.js";
 import { signed, whole } from "./numbers.js";
@@ -102,7 +102,7 @@ function read(d) {
 }
 
 // ---- the page
-const GROUNDS = [NONE, STREETS];  // the quiet map needs the app's server, and an address of one's own is not let through by a chat app
+const GROUNDS = [NONE, QUIET, STREETS];  // an address of one's own is not let through by a chat app
 const NAMED = 5;  // roads with their names on the map, not two that are close together
 const PAD = { left: 24, top: 24, right: 24, bottom: 24 }, NEAR = { left: 60, top: 90, right: 60, bottom: 60 };
 

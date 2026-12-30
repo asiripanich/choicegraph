@@ -403,7 +403,7 @@ select { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; fo
 .none { padding: 20px 42px; }
 .unused { padding: 6px 42px 4px; }
 .un { display: flex; align-items: baseline; gap: 14px; padding: 5px 0; border-bottom: 1px solid var(--thin); font-size: var(--t-small); }
-.un .link { margin-left: auto; }
+.un .link, .un .used { margin-left: auto; }
 .cbars { height: 38px; }
 .cbars > * { border-right-color: transparent; }
 .barsay { align-self: center; padding-left: 8px; }
