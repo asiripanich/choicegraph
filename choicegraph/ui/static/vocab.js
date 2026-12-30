@@ -148,7 +148,7 @@ export class Names {
       const add = (name) => out.get(name) || out.set(name, { name, key: null, terms: [], rows: [] }).get(name);
       for (const t of terms) for (const p of pieces(t.text)) if (p.k === "coef") { const c = add(p.name); c.key = c.key || p.key; if (c.terms.at(-1) !== t.index) c.terms.push(t.index); }
       for (const t of off) for (const p of pieces(t.text)) if (p.k === "coef") { const c = add(p.name); c.key = c.key || p.key; }  // that is switched off
-      for (const i of (sheet && sheet.unused) || []) add(rows[i].name);  // not the scale of a nest, which a term does not read
+      for (const i of [...((sheet && sheet.unused) || []), ...((sheet && sheet.elsewhere) || []).map((x) => x.row)]) add(rows[i].name);  // not the scale of a nest, which a term does not read
       for (const r of rows) if (out.has(r.name)) out.get(r.name).rows.push(r);
       const keys = new Map();
       for (const c of out.values()) if (c.key) keys.set(c.key.join(", "), (keys.get(c.key.join(", ")) || 0) + 1);

@@ -90,6 +90,7 @@ class _Loaded:
     words: Words  # plain names, from the extensions the project's packages are of
     _names: "dict[str, Names] | None" = None
     _files: dict[Path, list[str]] | None = None
+    _readers: dict[Path, dict[str, list[str]]] | None = None
     _writers: dict[str, list[str]] | None = None
     _listed: dict[str, set[str]] = field(default_factory=dict)  # a package -> Workspace.lists' answer for it
     given: "Given | None" = None  # what coefficients: says (given.py), once it is asked for
@@ -142,6 +143,20 @@ class _Loaded:
             self._files = files_of(ws, self)
             ws.session.steps_of.update(self._files)
         return self._files
+
+    def readers(self) -> dict[Path, dict[str, list[str]]]:
+        """Coefficients file -> name -> the steps that read it, as lint counts them."""
+        if self._readers is None:
+            from ..core.lint.unread import row_readers
+            from ..core.steps.step_checks import BAD_SPEC
+
+            models = []
+            for package, pkg in self.declarations.packages.items():
+                for step in pkg.models:
+                    with suppress(*BAD_SPEC):  # one of lint's problems
+                        models.append((f"{package}.{step.label}", step.load()))
+            self._readers = row_readers(models)
+        return self._readers
 
     def below(self) -> dict:
         """What project.yaml of the project that this one extends says, over those it extends itself; {} for none."""
@@ -662,6 +677,15 @@ class Workspace:
         model["brief"] = {k: self._brief(loaded, view.parts, k, v) for k, v in names_in.found.items()}
         model["tree"] = nests_of(view, words, step.label)
         csv = Path(view.coefficients_path).resolve() if view.coefficients_path else None
+        if sheet is not None and csv and sheet.get("unused"):
+            # a row that no term of this spec names may be read all the same: by another step that shares the CSV, or
+            # by this one outside its terms (no other step then)
+            read = loaded.readers().get(csv, {})
+            names = {i: view.rows[i].name for i in sheet["unused"]}
+            sheet["elsewhere"] = [
+                {"row": i, "steps": [s for s in read[n] if s != step_id]} for i, n in names.items() if n in read
+            ]
+            sheet["unused"] = [i for i, n in names.items() if n not in read]
         belongs = loaded.files(self)
         model["shared_with"] = [s for s in belongs.get(csv, []) if s != step_id] if csv else []
         model["spec_shared_with"] = [s for s in belongs.get(wanted.resolve(), []) if s != step_id]

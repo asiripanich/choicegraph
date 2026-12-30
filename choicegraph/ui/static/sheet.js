@@ -204,6 +204,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
   const [everything, setEverything] = useKept(`${here}|everything`, false);
   const [zeros, setZeros] = useKept(`${here}|zeros`, false);
   const [extra, setExtra] = useState(false);  // the coefficients no term uses
+  const [theirs, setTheirs] = useState(false);  // those no term of this spec names, that are read all the same
   const [block, setBlock] = useKept(`${here}|block`, "");
   const { view } = useContext(Spec);  // how the names of the formulas show
   const locked = useContext(Stopped);
@@ -473,7 +474,8 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
     if (words && !kept.length) tables = html`${tables}<p class="mut none">Nothing matches.</p>`;
   }
   range.showAll = left ? () => setEverything(true) : null;
-  const unused = sheet.unused || [];
+  const unused = sheet.unused || [], elsewhere = sheet.elsewhere || [];
+  const others = elsewhere.every((x) => x.steps.length) ? `other steps use` : `used elsewhere`;
   const longest = hours ? Math.max(0, ...hours.parts.map((p) => p.hours.length)) : 0;
   const least = longest ? `${Math.max(1090, longest > 20 ? 274 + longest * 48 : 0)}px` : minWidth;
   return html`<${Chosen.Provider} value=${range}><div class="sheet" tabindex="-1" ...${lined(lines)}><div style=${`min-width: ${least}`}>
@@ -485,9 +487,11 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
       ${left ? html`<button class="link" onClick=${() => setEverything(true)}>Show the other ${left} rows</button>` : null}
       ${hidden ? html`<button class="link" onClick=${() => setZeros(!zeros)}>${zeros ? "Hide" : "Show"} ${plural(hidden, "row")} that ${hidden === 1 ? "is" : "are"} all 0</button>` : null}
       ${model.key && !isNew ? html`<button class="link addterm" onClick=${() => start(null)}>Add a term</button>` : null}
+      ${elsewhere.length ? html`<button class="link" aria-expanded=${theirs ? "true" : "false"} onClick=${() => setTheirs(!theirs)}>${theirs ? "Hide" : "Show"} ${plural(elsewhere.length, "number")} ${others}</button>` : null}
       ${unused.length ? html`<button class="link" aria-expanded=${extra ? "true" : "false"} onClick=${() => setExtra(!extra)}>${extra ? "Hide" : "Show"} ${plural(unused.length, "number")} no term uses</button>` : null}
     </div>
     <${Legend} model=${model} />
+    ${theirs ? html`<${Elsewhere} model=${model} list=${elsewhere} />` : null}
     ${extra ? html`<${Unused} model=${model} rows=${unused.map((i) => model.rows[i])} edit=${edit} />` : null}
     <${Files} model=${model} />
     <${Grip} range=${range} />
@@ -631,10 +635,20 @@ function Hours({ sheet, hours, picked, cellsOf, numbers, number, rowOf, matches,
     ${words && !some && !others.length && !switched.length ? html`<p class="mut none">Nothing matches.</p>` : null}`;
 }
 
+// A row of the CSV that no term names: its name and numbers
+const unnamed = (model, r) => html`<span class="mono">${r.name}${r.index ? ` / ${r.index}` : ""}</span>
+  <span class="mut sm">${model.columns.filter((c) => r.values[c]).slice(0, 6).map((c) => `${c === "value" ? "" : `${c} `}${r.values[c]}`).join(", ") || "blank"}</span>`;
+
+// Those that are read all the same, by another step or by this one outside its terms: no Delete, which would break it
+function Elsewhere({ model, list }) {
+  return html`<div class="unused"><p class="mut sm">Rows of ${model.coefficients_shown} that no term of this spec names, but that are used.</p>
+    ${list.map(({ row, steps }) => html`<div class="un" key=${model.rows[row].key}>${unnamed(model, model.rows[row])}
+      <span class="used sm">${steps.length ? `Used by ${steps.map(labelOf).join(" and ")}` : "Used elsewhere in this model"}</span></div>`)}</div>`;
+}
+
 function Unused({ model, rows, edit }) {
-  return html`<div class="unused"><p class="mut sm">Rows of ${model.coefficients_shown} that no term of this spec names.</p>
-    ${rows.map((r) => html`<div class="un" key=${r.key}><span class="mono">${r.name}${r.index ? ` / ${r.index}` : ""}</span>
-      <span class="mut sm">${model.columns.filter((c) => r.values[c]).slice(0, 6).map((c) => `${c === "value" ? "" : `${c} `}${r.values[c]}`).join(", ") || "blank"}</span>
+  return html`<div class="unused"><p class="mut sm">Rows of ${model.coefficients_shown} that nothing in the project reads.</p>
+    ${rows.map((r) => html`<div class="un" key=${r.key}>${unnamed(model, r)}
       <button class="link sm" aria-label=${`Delete row ${r.key}`} onClick=${() => edit("delete_row", { line: r.line, expect: r.key })}>Delete</button></div>`)}</div>`;
 }
 
