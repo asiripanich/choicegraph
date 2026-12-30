@@ -44,6 +44,7 @@ from concurrent.futures import ProcessPoolExecutor
 from contextlib import contextmanager
 from functools import partial
 from importlib.metadata import distribution
+from multiprocessing import get_context
 from pathlib import Path
 from urllib.parse import urljoin
 
@@ -318,7 +319,8 @@ if __name__ == "__main__":
         run(with_roads)
         aequilibrae = wasm.compiled(cache)
         source = agencies.source(cache, within / "source")
-        with ProcessPoolExecutor() as pool:
+        # started afresh: a copy of this process would wait for ever for the threads of Polars, which it has not
+        with ProcessPoolExecutor(mp_context=get_context("spawn")) as pool:
             others = list(pool.map(partial(make_agency, within=within, examples=source), agencies.HOMES))
         projects = (bay_area, with_roads, brisbane, *others)
         build(args.out.resolve(), *projects, pyodide=args.pyodide, aequilibrae=aequilibrae)
