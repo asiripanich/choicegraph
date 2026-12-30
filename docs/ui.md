@@ -263,9 +263,9 @@ A starter's files are never written. Each edit changes only its own lines, and e
 | how shadow prices are found | `steps:` in project.yaml | `steps:` in project.yaml |
 | the place of a step | the list in `package.yaml`, inside its stage | one line of `steps:` in project.yaml: `after:`, `first_in:`, or `null` to take it out |
 | [the order of the run](ui-model.md#the-order-of-the-run), its loops and their [limits](ui-run.md#the-limits-of-a-loop), a flow | `run:` in project.yaml | a copy of `run:` in your project.yaml |
-| [a constant](ui-project.md#constants) | its line in constants.yaml | a line in your constants.yaml |
+| [a constant](ui-project.md#constants-and-options) | its line in constants.yaml | a line in your constants.yaml |
 | [how it runs, or what a run keeps](ui-project.md) | its key in project.yaml | its key in your project.yaml |
-| [this machine](ui-project.md#this-machine) | local.yaml, which Git leaves out | the same |
+| [this computer only](ui-project.md#this-computer-only) | local.yaml, which Git leaves out | the same |
 
 - **The CSV in `coefficients/`** has only the numbers you changed, in rows such as `coef_drivers_2,1,5.2`. The starter's later changes to all others still
   reach your project.
@@ -281,7 +281,7 @@ A starter's files are never written. Each edit changes only its own lines, and e
 
 ## The files stay the truth
 
-Every edit is a change to a file that you could make by hand, and one made by hand or by an agent shows in the app within a few seconds. A file that does not read is named with its line, and can be mended on [Files](ui-project.md#files).
+Every edit is a change to a file that you could make by hand, and one made by hand or by an agent shows in the app within a few seconds. A file that does not read is named with its line, and can be mended on [Settings files](ui-project.md#settings-files).
 
 When the app stops, the page says so. Start it again and open the new address. Everything is also on the
 [command line](cli.md), but for the maps, the day of a household and what people could choose.

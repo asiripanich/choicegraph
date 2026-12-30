@@ -61,14 +61,16 @@ OUT = ("place", "in the run", "runs", "taken out")  # what is said of a step tak
 # what is no step's and no loop's is listed under a page of the app -> what the list calls it, {} the rest of the name, and
 # what kind of thing it is. The first of these are listed before the steps, a scenario and those below it after them
 GROUPS = {
-    "page:run": ("How it runs", "page"),
-    "page:keep": ("What a run keeps", "page"),
-    "page:machine": ("This machine", "page"),
-    "page:data": ("Data", "page"),
+    "page:data": ("Input tables", "page"),
+    "page:skims": ("Skims", "page"),
+    "page:maps": ("Map layers", "page"),
+    "page:constants": ("Constants and options", "page"),
     "page:tables": ("Tables and columns", "page"),
-    "page:constants": ("Constants", "page"),
+    "page:simulation": ("Choice simulation", "page"),
+    "page:size": ("Run size and speed", "page"),
+    "page:keep": ("Saved outputs", "page"),
     "page:segments": ("Segments", "page"),
-    "page:files": ("Files", "page"),
+    "page:files": ("Settings files", "page"),
     "page:scenarios/": ("Scenario {}", "scenario"),
     "page:studies/": ("Study {}", "study"),
     "page:calibrations/": ("Calibration {}", "calibration"),

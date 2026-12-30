@@ -22,13 +22,21 @@ STATIC = Path(pages.__file__).parent / "static"
 # (kinds of file, pattern of the key, where the app changes it): #project/... is a page of the Project tab, the others are
 # parts of a step on Models, or a page of their own
 IN_THE_APP = [
-    ("project", r"(data|inputs|fetch|map|skims)(\..*)?", "#project/data"),
+    ("project", r"(data|inputs|fetch)(\..*)?", "#project/data"),
+    ("project", r"skims(\..*)?", "#project/skims"),
+    ("project", r"map(\..*)?", "#project/maps"),
     ("scenario", r"parts.*", "Results, What did what"),
     ("scenario", r"(?!parts).*", "#scenarios"),
     ("project", r"description", "#scenarios"),
-    ("project", r"method|seed|sample|skip_failed_households|options", "#project/run"),
+    ("project", r"method|seed|skip_failed_households", "#project/simulation"),
+    ("project", r"sample", "#project/size"),
+    ("project", r"options", "#project/constants"),
     ("project", r"save.*", "#project/keep"),
-    ("local", r".*", "#project/machine"),
+    ("local", r"sample|memory|cores|chunk_mb|heartbeat", "#project/size"),
+    ("local", r"options", "#project/constants"),
+    ("local", r"inputs_dir", "#project/data"),
+    ("local", r"skims_dir", "#project/skims"),
+    ("local", r"runs_dir", "#project/keep"),
     ("constants", r"\*", "#project/constants"),
     ("package|entities", r"entities.*", "Project, Tables and columns"),
     ("project", r"coefficients.*", "Models, a number"),
@@ -77,7 +85,7 @@ IN_THE_APP = [
     ("segments", r".*", "Results, a saved segment"),
 ]
 NOT = [
-    ("project", r"name|extends", "shown on the Files page: another starter is another project"),
+    ("project", r"name|extends", "shown on the page Settings files: another starter is another project"),
     ("project", r"run\.loop\.average", "there is one way so far"),
     ("project|package", r"steps\.(use|model)", "what the step is: another model is another step, by Add a step"),
     ("model", r"use", "what the step is: another model is another step, by Add a step"),
@@ -176,7 +184,7 @@ def on_pages(tmp_path_factory) -> dict[str, list[tuple[str, tuple[str, ...]]]]:
         for row in (row for part in parts for row in part["rows"]):
             kind, path = settings.kind_of(row["file"]), tuple(row["path"])
             yield kind, path[:1] + path[2:] if path[0] in ("inputs", "fetch") else path  # a name of the user's own
-        for key in ("inputs.file", "inputs.rename", "inputs.links", "skims") if page == "data" else ():
+        for key in {"data": ("inputs.file", "inputs.rename", "inputs.links"), "skims": ("skims",)}.get(page, ()):
             yield "project", tuple(key.split("."))  # by data_page.set_table and set_skims, which are no rows
 
     return {page: list(rows(page)) for page in pages.PAGES}
@@ -194,8 +202,7 @@ def test_the_pages_of_the_project_tab_have_a_row_for_each_key_that_is_said_to_be
 
 def test_the_app_lists_a_page_for_all_that_the_server_has_pages_of():
     listed = re.findall(r'^  \["(\w+)", "', (STATIC / "project-screen.js").read_text(encoding="utf-8"), re.MULTILINE)
-    first, *others = pages.PAGES
-    assert listed == [first, "tables", *others, "files"]
+    assert sorted(listed) == sorted(["tables", *pages.PAGES, "files"])
 
 
 def test_every_key_has_a_title_which_the_rows_and_the_list_of_changes_show():

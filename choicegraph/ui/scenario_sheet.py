@@ -302,7 +302,7 @@ class Project:
 
     @property
     def constants(self) -> dict[str, dict]:
-        """The rows of the Constants page, by the name of a row here.
+        """The constants of the page Constants and options, by the name of a row here.
 
         No cached_property: up to Python 3.11 that holds one lock for every Project while it works, and this waits for the
         workspace's. An edit takes the two the other way round, and both would wait for ever."""
@@ -310,7 +310,7 @@ class Project:
 
         if self._constants is None:
             groups = page(self.ws, "constants")["groups"]
-            self._constants = {row["name"]: row for group in groups for row in group["rows"]}
+            self._constants = {row["name"]: row for row in groups[0]["rows"]}
         return self._constants
 
     @cached_property

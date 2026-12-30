@@ -16,7 +16,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | Make a project from a starter | ○ | ✅ `new` | ✅ first page | ○ |
 | Bring in ActivitySim configs | ○ | ✅ `import activitysim` | ✅ first page | ○ |
 | Check it against an ActivitySim run | ○ | ✅ `compare activitysim` | ✅ Against ActivitySim | ○ |
-| Use your own data files | ✅ `cg.open` | ✅ `run --inputs-dir` | ✅ Project › Data | ✕ it never changes the project |
+| Use your own data files | ✅ `cg.open` | ✅ `run --inputs-dir` | ✅ Project › Input tables | ✕ it never changes the project |
 | Download the data that is missing | ○ | ✅ `fetch` | ✅ Project, Run | ○ |
 
 ## Look at the model
@@ -25,7 +25,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | --- | --- | --- | --- | --- |
 | See what the project holds | ✅ `Project`, `Project.plan`, `Project.models` | ✅ `config` | ✅ Project, Models | ✅ `about_project` |
 | Read a model's terms and coefficients | ✅ `load_spec`, `load_coefficients` | ✅ `spec show`, `coefficients` | ✅ Models | ✅ `coefficients` |
-| See the tables and their columns | ✅ `Project.view` | ✅ `tables` | ✅ Project › Tables | ○ |
+| See the tables and their columns | ✅ `Project.view` | ✅ `tables` | ✅ Project › Tables and columns | ○ |
 | See what feeds what | ✅ `Project.graph` | ✅ `graph`, `trace` | ✅ Run, Models | ○ |
 | Check for mistakes before a run | ○ | ✅ `lint` | ✅ Models, Run | ○ |
 
@@ -51,7 +51,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | Choose the seed, cores and memory | ✅ `cg.run`, cores in local.yaml | ✅ `run` | ✅ Run | ○ |
 | Follow a run, and stop it | ○ | ✅ `run`, and Ctrl-C | ✅ Run | ✅ `run_status`, `stop_run` |
 | Carry on from the middle of a run | ✅ `run_until`, `finish`, `cg.resume`, `checkpoint_to` | ✅ `run --from` | ✅ Run › Only what changed | ○ |
-| Keep each pass of a loop, to debug it | ✅ `Project` | ✅ `run --option save.passes=all`, `explain --pass` | ✅ Project › What a run keeps | ○ |
+| Keep each pass of a loop, to debug it | ✅ `Project` | ✅ `run --option save.passes=all`, `explain --pass` | ✅ Project › Saved outputs | ○ |
 | See what an edit put out of date | ○ | ✅ `status` | ✅ Results | ○ |
 | Build the kernels before a run | ✕ a run builds them | ✅ `compile` | ✕ stays in the terminal | ✕ a run builds them |
 

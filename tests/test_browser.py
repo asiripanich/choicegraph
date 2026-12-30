@@ -3241,7 +3241,7 @@ def test_columns_are_matched_one_by_one_and_taken_back(filed, page, width):
 def test_skims_are_read_times_a_number_and_a_command_is_added(filed, page):
     root = filed.answers.workspace.root
     before = (root / "project.yaml").read_text(encoding="utf-8")
-    go(page, filed, "project/data")
+    go(page, filed, "project/skims")
     page.get_by_role("button", name="Read some times a number").click()
     page.locator("input:focus").wait_for()
     page.keyboard.type("*_fare")
@@ -3258,6 +3258,7 @@ def test_skims_are_read_times_a_number_and_a_command_is_added(filed, page):
     page.get_by_label("Which skims 1").wait_for(state="detached")
     assert (root / "project.yaml").read_text(encoding="utf-8") == before
 
+    go(page, filed, "project/data")
     page.get_by_role("button", name="Add a command").click()
     for label, typed in (
         ("What it brings", "the survey"),
@@ -3786,7 +3787,7 @@ def test_scenarios_on_a_phone_keep_the_names_in_sight(app, page, city):
 def test_a_setting_with_several_forms_is_written_as_the_one_that_is_picked(app, page, city):
     file = city / "project.yaml"
     before = file.read_text(encoding="utf-8")
-    go(page, app, "project/run")
+    go(page, app, "project/size")
     households = page.get_by_role("group", name="Households")
     households.get_by_role("button", name="A number").click()
     assert households.get_by_role("button", name="A number").get_attribute("aria-pressed") == "true"  # at once
@@ -3808,7 +3809,7 @@ def test_a_setting_with_several_forms_is_written_as_the_one_that_is_picked(app, 
     page.get_by_role("button", name="Undo Households").wait_for(state="detached")
     assert file.read_text(encoding="utf-8") == before
 
-    page.get_by_role("complementary").get_by_role("button", name="What a run keeps").click()
+    page.get_by_role("complementary").get_by_role("button", name="Saved outputs").click()
     page.get_by_role("switch", name="Tables and choices").click()
     sees(page, "Only the results stay.")
     sees(page, "was Kept")
@@ -3816,9 +3817,9 @@ def test_a_setting_with_several_forms_is_written_as_the_one_that_is_picked(app, 
     sees(page, "checkpoints need the tables and the choices")  # it is refused, and shows as it was
     none = page.get_by_role("group", name="Places to carry on from").get_by_role("button", name="None")
     assert none.get_attribute("aria-pressed") == "true"
-    page.get_by_role("complementary").get_by_role("button", name="This machine").click()
-    page.get_by_label("Households, on this machine only").select_option("share")
-    page.get_by_role("button", name="Undo Households, on this machine only").wait_for()
+    page.get_by_role("complementary").get_by_role("button", name="Run size and speed").click()
+    page.get_by_label("Households here").select_option("share")
+    page.get_by_role("button", name="Undo Households here").wait_for()
     assert (city / "local.yaml").read_text(encoding="utf-8") == "sample: 10%\n"
     page.get_by_role("button", name="Revert all").click()
     sees(page, "Everything is back as it was", ".savebar")
@@ -3827,7 +3828,7 @@ def test_a_setting_with_several_forms_is_written_as_the_one_that_is_picked(app, 
 
 def test_the_links_of_the_bar_keep_still_while_an_edit_is_saved(app, page):
     """Else a click on one is lost when the save ends in the middle of it."""
-    go(page, app, "project/run")
+    go(page, app, "project/simulation")
     seed = page.get_by_role("textbox", name="Random seed")
     seed.fill("7")
     page.keyboard.press("Enter")
@@ -3847,7 +3848,7 @@ def test_the_links_of_the_bar_keep_still_while_an_edit_is_saved(app, page):
 def test_a_file_shows_its_changed_lines_and_is_changed_as_text(app, page, city):
     file = city / "project.yaml"
     before = file.read_text(encoding="utf-8")
-    go(page, app, "project/run")
+    go(page, app, "project/simulation")
     page.get_by_label("Random seed").fill("7")
     page.keyboard.press("Enter")
     page.get_by_role("button", name="Undo Random seed").wait_for()
@@ -3872,7 +3873,7 @@ def test_a_file_shows_its_changed_lines_and_is_changed_as_text(app, page, city):
     )  # the line is picked
     assert file.read_text(encoding="utf-8") == text
     page.once("dialog", lambda d: d.dismiss())  # what is written is not left without a question
-    page.get_by_role("button", name="How it runs").click()
+    page.get_by_role("button", name="Choice simulation").click()
     assert box.is_visible()
     box.fill(text + "method: monte_carlo\n")
     view.get_by_role("button", name="Check and save").click()
@@ -6021,9 +6022,11 @@ HELPED = {  # places of the app (their hash), and the topic that Help opens ther
     "project/data": "Use your own data",
     "project/tables": "Describe a column",
     "project/constants": "Change a constant",
-    "project/run": "Try fewer households",
+    "project/skims": "Read your own skims",
+    "project/maps": "Draw your zones on the maps",
+    "project/simulation": "Choose how a choice is drawn",
+    "project/size": "Try fewer households",
     "project/keep": "Choose what a run keeps",
-    "project/machine": "Limit memory and cores",
     "project/files": "See what you changed in the files",
     "scenarios": "Read the scenarios side by side",
     "scenarios/find": "Find the value that meets a goal",

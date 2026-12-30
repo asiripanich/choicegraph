@@ -1469,8 +1469,8 @@ LOCAL = obj(
             "seconds between the lines in which a run in blocks says how far it is (120; 0 for none)",
             "Say how far a run in blocks is every",
         ),
-        "sample": {**PROJECT["properties"]["sample"], "title": "Households, on this machine only"},
-        "options": {**PROJECT["properties"]["options"], "title": "Options, on this machine only"},
+        "sample": {**PROJECT["properties"]["sample"], "title": "Households, on this computer only"},
+        "options": {**PROJECT["properties"]["options"], "title": "Options, on this computer only"},
     }
 )
 

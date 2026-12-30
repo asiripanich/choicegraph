@@ -443,7 +443,7 @@ VIDEOS = (
         "ui-project",
         "Pick a household file whose columns have other names, match them, and run it.",
         commit="bdcdc2aad5e85f3ea2fc5043889d98353e8a91f6",
-        section="#data",
+        section="#input-tables",
         group="videos-app",
     ),
     Video(
@@ -453,7 +453,7 @@ VIDEOS = (
         "ui-project",
         "Every line that the app wrote, and a whole file changed as text, checked before it is saved.",
         commit="7af846b11c3f6865d354822ad5ced7e0cbafcb94",
-        section="#files",
+        section="#settings-files",
         group="videos-app",
     ),
     Video(

@@ -46,7 +46,8 @@ export function Setting({ row, changes, set, undo, open }) {
   const note = (at) => html`<label class="snote"># <${Box} aria-label=${`The note beside ${row.name}`} placeholder=${at} value=${row.note} save=${(text) => set(row, undefined, { note: text })} /></label>`;
   return html`<div class=${`srow${mine.length ? " ch" : ""}${row.first === false ? " under" : ""}`}>
     <div class="sname"><span class=${row.mono ? "mono" : ""}>${row.name}</span>
-      ${row.own && row.first !== false && row.written ? note("what it is, and its unit") : row.about || row.key ? html`<small class=${row.about ? "" : "mono"}>${row.about || row.key}</small>` : null}</div>
+      ${row.own && row.first !== false && row.written ? note("what it is, and its unit") : row.about || row.key ? html`<small class=${row.about ? "" : "mono"}>${row.about || row.key}</small>` : null}
+      ${row.here ? html`<span class="shere">This computer only</span>` : null}</div>
     <div class="sctl"><${Control} control=${row.control} value=${row.value} text=${row.text} written=${row.written} edited=${mine.length && !noted} label=${row.name} save=${put} />
       ${row.written && row.note && !row.own ? note("") : null}</div>
     <div class="ssays">${row.says}${row.used ? html`<${Readers} used=${row.used} open=${open} />` : null}

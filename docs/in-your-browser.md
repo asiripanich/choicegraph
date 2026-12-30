@@ -165,7 +165,7 @@ Each opens in a new tab, with the example as that version has it. Your changes s
 ![In the browser tab you change the model. Download this project gives myregion.zip, with the project and all your changes. Unzipped on your
 computer it is the same project, and makes the same choices](_static/in-your-browser-download.svg)
 
-**Download this project** is on the black bar, and under **Project**, **Files**. The zip has every file of the project as you left it, 1 to 13 MB in all, or 152 MB for Brisbane with all its zones. On a computer with
+**Download this project** is on the black bar, and under **Project**, **Settings files**. The zip has every file of the project as you left it, 1 to 13 MB in all, or 152 MB for Brisbane with all its zones. On a computer with
 [choicegraph installed](install.md):
 
 ```bash
