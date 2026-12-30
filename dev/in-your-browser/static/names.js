@@ -1,6 +1,6 @@
 // What the names of a formula are: each in a few words, all there is to say of the one that is clicked, and the parts of a spec
 // that hold a formula, one to a row.
-import { html, useContext, useEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
+import { html, useContext, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { labelOf } from "./common.js";
 import { Formula, ofTokens, Pill, readerOf } from "./pills.js";
 import { Spec } from "./vocab.js";
@@ -14,35 +14,89 @@ function NamePill({ model, name, on }) {
   const { view } = useContext(Spec), n = readerOf(model).entry(name, model.names[name]), words = view === "words";
   return html`<${Pill} look=${n.look} more=${`${on ? "on" : ""}${words ? "" : " mono"}`} title=${n.label}>${words ? n.word : n.label.replace(/^chooser\./, "")}<//>`;
 }
-// What a formula reads that the spec works out itself, attributes and prepared columns: [{ref, one: its formula, null where each
-// option has its own}]. One that is another name with the same words, people = people, says nothing and is left out
+// What a formula reads that the spec works out itself, attributes and prepared columns: a map from the name to its formulas, each once,
+// more than one where they differ by option. One that is another name with the same words, people = people, says nothing and is left out
+const found = new WeakMap();
 export function madeIn(model, one) {
-  const refs = [...new Set(one.tokens.map((t) => t.ref).filter(Boolean))];
-  return refs.map((ref) => ({ ref, one: madeAs(model, ref) })).filter((x) => x.one !== undefined && !echoes(model, x));
+  if (!found.has(one)) {
+    const all = [...new Set(one.tokens.map((t) => t.ref).filter(Boolean))].map((ref) => [ref, madeAs(model, ref)]);
+    found.set(one, new Map(all.filter(([ref, its]) => its.length && !echoes(model, ref, its))));
+  }
+  return found.get(one);
 }
-const echoes = (model, { ref, one }) => one && one.tokens.length === 1 && one.tokens[0].ref && model.names[one.tokens[0].ref].word === model.names[ref].word;
+const echoes = (model, ref, [one, more]) => !more && one.tokens.length === 1 && one.tokens[0].ref && model.names[one.tokens[0].ref].word === model.names[ref].word;
 function madeAs(model, ref) {
   const m = model.names[ref], parts = m ? m.parts.map((i) => model.parts[i]).filter((p) => ["attributes", "prepare"].includes(p.section) && p.tokens.length) : [];
-  if (parts.length) return parts.every((p) => p.text === parts[0].text) ? parts[0] : null;
-  return m && m.kind === "column made for this step" && m.formula.length ? ofTokens(m) : undefined;  // the step's own spec makes it for this one
+  if (parts.length) return parts.filter((p, i) => parts.findIndex((q) => q.text === p.text) === i);
+  return m && m.kind === "column made for this step" && m.formula.length ? [ofTokens(m)] : [];  // the step's own spec makes it for this one
 }
-const MADE = 3;  // so many under a term; its open row has all of them
-// These under a term, so that no row has to be opened to read them: a line for each, cut off where it is long. A term that is such a
-// name and nothing else goes on with its formula. open: opens the row
-export function Made({ model, one, open }) {
-  const { view } = useContext(Spec), all = useMemo(() => madeIn(model, one), [model, one]);
-  if (!all.length) return null;
-  const alone = one.text.trim() === model.names[all[0].ref].label;
-  return html`<span class="made" onClick=${open && (() => { if (!marked()) open(); })}>${all.slice(0, MADE).map(({ ref, one: its }) => html`<span class="mline" key=${ref} title=${its ? `${model.names[ref].label} = ${its.text}` : null}>
-      ${alone ? null : view === "text" ? html`<code class="raw">${model.names[ref].label}</code>` : html`<${NamePill} model=${model} name=${ref} />`}<span class="k-op">${alone ? "= " : ": "}</span>${its ? html`<${Formula} model=${model} one=${its} />` : html`<span class="mut">a formula for each option</span>`}</span>`)}
-    ${all.length > MADE ? html`<span class="mut">and ${all.length - MADE} more</span>` : null}</span>`;
+
+// ------------------------------------------------------------------ a name's formula, where the name stands in a term
+// Such a name is dotted (pills.js). Its formula shows in a box beside it while the mouse is on it, or once it is tapped; a second tap
+// goes on to what a click there does. It stands in the sheet, whose names it is about.
+const WAIT = 120, LINES = 6;  // ms, so that a mouse on its way opens nothing; and so many options in the box, each on its line
+export function Pointed({ model }) {
+  const own = useRef(null), again = useRef(null), [at, setAt] = useState(null), { view } = useContext(Spec);
+  useLayoutEffect(() => {
+    const sheet = own.current.closest(".sheet"), named = (e) => e.target.closest && e.target.closest("[data-made]");
+    let on = null, shown = null, wait = 0, touch = false, finger = -1e9;
+    const touched = () => { finger = performance.now(); };
+    const isMouse = (e) => e.pointerType === "mouse" && performance.now() - finger > 700;  // some browsers send those of a mouse after a tap
+    const show = (it) => { if (!it.isConnected) return; on = it; setAt(shown = { name: it.dataset.made, box: it.getClientRects()[0] }); };
+    const hide = () => { clearTimeout(wait); if (on) { on = null; setAt(null); } };
+    // a scroll that moved the name closes the box; when the step is read again the box follows its name, as long as that is there.
+    // Neither stops one that is about to open: a mouse at rest does not ask twice
+    const scrolled = () => {
+      const now = on && on.getClientRects()[0];
+      if (on && !(now && Math.abs(now.top - shown.box.top) <= 1 && Math.abs(now.left - shown.box.left) <= 1)) hide();
+    };
+    again.current = () => { if (on && on.isConnected && on.dataset.made) show(on); else if (on) hide(); };
+    const over = (e) => {
+      if (!isMouse(e) || e.buttons) return;
+      const it = named(e);
+      if (it === on) return;
+      hide();
+      if (it) wait = setTimeout(show, WAIT, it);
+    };
+    const away = (e) => { if (e.target === sheet && isMouse(e)) hide(); };  // not from one thing in it to the next, nor when a finger is lifted
+    const down = (e) => { touch = !isMouse(e); if (!touch || named(e) !== on) hide(); };
+    const click = (e) => {
+      const it = touch && e.detail && named(e);  // detail: 0 for a key
+      if (it && it !== on) { e.preventDefault(); e.stopPropagation(); show(it); } else hide();
+    };
+    const key = (e) => { if (on && e.key === "Escape") e.stopPropagation(); hide(); };
+    const all = [[sheet, "pointerover", over], [sheet, "pointerleave", away], [sheet, "click", click], [window, "touchstart", touched], [window, "pointerdown", down], [window, "keydown", key], [window, "scroll", scrolled], [window, "hashchange", hide]];
+    all.forEach(([where, what, does]) => where.addEventListener(what, does, true));
+    return () => { clearTimeout(wait); all.forEach(([where, what, does]) => where.removeEventListener(what, does, true)); };
+  }, []);
+  useEffect(() => again.current(), [model, view]);
+  return html`<span ref=${own} hidden></span>${at && model.names[at.name] ? html`<${MadeBox} model=${model} ...${at} />` : null}`;
 }
+function MadeBox({ model, name, box }) {
+  const { view } = useContext(Spec), own = useRef(null), m = model.names[name], its = madeAs(model, name), [spot, setSpot] = useState(null);
+  useLayoutEffect(() => {
+    const { width, height } = own.current.getBoundingClientRect(), under = box.bottom + 6;
+    setSpot({ left: `${Math.max(8, Math.min(box.left, innerWidth - width - 8))}px`, top: `${under + height > innerHeight - 8 && box.top > height + 14 ? box.top - height - 6 : under}px` });
+  }, [name, box]);
+  const heads = (model.sheet && model.sheet.columns) || [], called = (id) => (heads.find((c) => c.id === id) || { name: id }).name;
+  const who = (one) => m.parts.map((i) => model.parts[i]).filter((p) => p.text === one.text).flatMap((p) => p.alternatives).map(called).join(", ");
+  return html`<div class="madebox" role="tooltip" ref=${own} style=${spot || { visibility: "hidden" }}>
+    <div class="madehead"><strong>${view === "words" ? readerOf(model).entry(name, m).word : m.label}</strong>${view === "words" ? html` <span class="mono mut">${m.label}</span>` : null}</div>
+    ${its.length === 1 ? html`<${Plain} model=${model} one=${its[0]} />` : its.slice(0, LINES).map((one) => html`<div class="madeby" key=${one.index}><span class="mut">${who(one)}</span><${Plain} model=${model} one=${one} /></div>`)}
+    ${its.length > LINES ? html`<div class="mut">and ${its.length - LINES} more</div>` : null}</div>`;
+}
+// a formula in grey, with no pills: it is read beside one that has them
+const Plain = ({ model, one }) => html`<span class="plainly"><${Formula} model=${model} one=${one} /></span>`;
 
 // a name in a few words, and the formula of one that the spec works out
 function Brief({ model, name }) {
-  const made = madeAs(model, name), one = made && !echoes(model, { ref: name, one: made }) ? made : null, says = model.brief[name];
-  return html`${one && (says === one.text || model.names[name].parts.length > 1) ? null : html`<span class="mut">${says}</span>`}${one ? html`<span class="k-op">: </span><${Formula} model=${model} one=${one} />` : null}`;
+  const its = madeAs(model, name), made = its.length && !echoes(model, name, its) ? its : [], says = model.brief[name];
+  if (made.length > 3) return html`<span class="k-op">: </span><span class="mut">a formula for each option</span>`;
+  if (made.length > 1) return html`<span class="k-op">: </span>${made.map((one, i) => html`${i ? html`<span class="mut"> or </span>` : null}<${Plain} model=${model} one=${one} />`)}<span class="mut">, by option</span>`;
+  const [one] = made;
+  return html`${one && (says === one.text || model.names[name].parts.length > 1) ? null : html`<span class="mut">${says}</span>`}${one ? html`<span class="k-op">: </span><${Plain} model=${model} one=${one} />` : null}`;
 }
+
 // the names that some formulas read, each with what it is. ask(name): shows all there is to say; on: the one that is told
 export function Briefs({ model, refs, ask, on }) {
   const [more, setMore] = useState(false), shown = more || refs.length < 10 ? refs : refs.slice(0, 8);

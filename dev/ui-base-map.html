@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8b13fc96a4653890e80190354351e8224bc04ea8">8b13fc9</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/db0f75161f00e71ad8cb15f64bc3fc1f2c967ba6">db0f751</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -441,12 +441,12 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="a-map-under-the-results">
 <h1>A map under the results<a class="headerlink" href="#a-map-under-the-results" title="Link to this heading">¶</a></h1>
-<p><strong>Press Base map, on any map of the <a class="reference internal" href="ui.html"><span class="std std-doc">browser app</span></a>, to see where the zones and the roads are.</strong> The choice holds for every map: <a class="reference internal" href="ui-map.html"><span class="std std-doc">where a scenario changes something</span></a>,
+<p><strong>A quiet map of the place lies under every map of the <a class="reference internal" href="ui.html"><span class="std std-doc">browser app</span></a>, so you see where the zones and the roads are.</strong> Press <strong>Base map</strong> to pick another, or none. The choice holds for every map: <a class="reference internal" href="ui-map.html"><span class="std std-doc">where a scenario changes something</span></a>,
 <a class="reference internal" href="ui-roads.html"><span class="std std-doc">the roads and the transit lines</span></a> and <a class="reference internal" href="ui-results.html"><span class="std std-doc">the day of a household</span></a>.</p>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/base-map.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/b83df30d15f4e0f41e9cd5bc6d39dfa8a4a928b3/videos/base-map.mp4" aria-label="Video: A quiet map under your results, 0:56"></video>
-<figcaption><strong>Video, 0:56.</strong> Lay a map of the place under a result, light or dark, that is got once and then works without the internet. Recorded with the development version, December 2026; the voice is computer-generated,
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/8ebd1324a735ddb0fc57b2e14bf53b1fe3133808/videos/base-map.mp4" aria-label="Video: A quiet map under your results, 0:59"></video>
+<figcaption><strong>Video, 0:59.</strong> Lay a map of the place under a result, light or dark. Recorded with the development version, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
 <p><img alt="The Results tab on its map of Brisbane with the quiet map under it: pale water, parks and roads, the names of places over the blue suburbs, and the menu Base map with its five choices" src="_images/ui-base-map.png" /></p>
@@ -455,68 +455,39 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <thead>
 <tr class="row-odd"><th class="head"><p>Pick</p></th>
 <th class="head"><p>What it is</p></th>
-<th class="head"><p>Internet</p></th>
+<th class="head"><p>Who is asked for it</p></th>
 </tr>
 </thead>
 <tbody>
 <tr class="row-even"><td><p><strong>None</strong></p></td>
-<td><p>the zones alone, as at first, light or dark as the app is</p></td>
-<td><p>no</p></td>
+<td><p>the zones alone, light or dark as the app is</p></td>
+<td><p>nobody</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Quiet</strong></p></td>
-<td><p>choicegraph's own map, light or dark as <a class="reference internal" href="ui-look.html"><span class="std std-doc">the app</span></a> is: water, parks, roads and names in a few pale colours, so that the colours of a result stay what their key says</p></td>
-<td><p>once, to get it</p></td>
+<tr class="row-odd"><td><p><strong>Quiet</strong>, at first</p></td>
+<td><p>water, parks, roads and names in a few pale colours, so that the colours of a result stay what their key says; light or dark as <a class="reference internal" href="ui-look.html"><span class="std std-doc">the app</span></a> is</p></td>
+<td><p>openfreemap.org</p></td>
 </tr>
 <tr class="row-even"><td><p><strong>Quiet, dark</strong></p></td>
 <td><p>the same at night, in a light app: the largest numbers shine, and the key turns with the map. A dark app has <strong>Quiet, light</strong> here</p></td>
-<td><p>once, to get it</p></td>
+<td><p>openfreemap.org</p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>OpenStreetMap</strong></p></td>
 <td><p>its well-known map, made pale: more detail, and more colour under yours</p></td>
-<td><p>while you look</p></td>
+<td><p>openstreetmap.org</p></td>
 </tr>
 <tr class="row-even"><td><p><strong>Your own address</strong></p></td>
 <td><p>a map that your office or a provider offers</p></td>
-<td><p>while you look</p></td>
+<td><p>that address</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>The map stays off until you pick one, and your browser remembers which. OpenStreetMap and your own address stay light in a dark app, with the key and the list beside them.</p>
-<section id="get-the-quiet-map">
-<h2>Get the quiet map<a class="headerlink" href="#get-the-quiet-map" title="Link to this heading">¶</a></h2>
-<p>Pick <strong>Quiet</strong> and press <strong>Get the map</strong>. choicegraph cuts your region, and some room around it, out of the open files of <a class="reference external" href="https://overturemaps.org">Overture Maps</a>, which are made from
-OpenStreetMap, and keeps it in the project's folder as <code class="docutils literal notranslate"><span class="pre">.choicegraph/quiet_map.json.gz</span></code>. From then on it works without the internet, and nobody is asked for anything.</p>
-<div class="table-wrapper colwidths-auto docutils container">
-<table class="docutils align-default">
-<thead>
-<tr class="row-odd"><th class="head"><p>Region</p></th>
-<th class="head"><p>Reads</p></th>
-<th class="head"><p>Keeps</p></th>
-<th class="head"><p>Time</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p>Brisbane and its surroundings</p></td>
-<td><p>410 MB</p></td>
-<td><p>4 MB</p></td>
-<td><p>21 to 28 s</p></td>
-</tr>
-<tr class="row-odd"><td><p>The whole San Francisco Bay Area</p></td>
-<td><p>660 MB</p></td>
-<td><p>8 MB</p></td>
-<td><p>33 to 38 s</p></td>
-</tr>
-</tbody>
-</table>
-</div>
-<p>These are of a machine in the cloud with a fast connection. At home the reading takes as long as a download of that size.</p>
-<ul class="simple">
-<li><p><strong>A computer without the internet</strong> can have it too: copy the file from another one into the same folder of the project.</p></li>
-<li><p><strong>A project that extends another</strong> shows the map of the other one, while it has none of its own.</p></li>
-<li><p><strong>For newer roads</strong>, delete the file and get it again. It is no part of the model: no run reads it, and none becomes stale.</p></li>
-<li><p><strong>A region of more than 100,000 square kilometres</strong> has no small streets on it, so that the page stays quick.</p></li>
-</ul>
+<p>Your browser remembers what you pick, <strong>None</strong> too. OpenStreetMap and your own address stay light in a dark app, with the key and the list beside them.</p>
+<section id="the-quiet-map">
+<h2>The quiet map<a class="headerlink" href="#the-quiet-map" title="Link to this heading">¶</a></h2>
+<p>It covers the whole world, shows more as you zoom in, down to the smallest streets, and needs no key. Its shapes are OpenStreetMap's, which
+<a class="reference external" href="https://openfreemap.org">OpenFreeMap</a> gives away as map tiles, and choicegraph paints them in colours that leave yours alone. It works in the app on your computer,
+<a class="reference internal" href="in-your-browser.html"><span class="std std-doc">in a browser tab</span></a>, on a phone and <a class="reference internal" href="ai-chat.html#roads-and-lines-on-a-map"><span class="std std-ref">in an AI chat</span></a>.</p>
 <p><img alt="The same map at night: suburbs with a larger change shine in a lighter blue on a dark city, and so does the key" src="_images/ui-base-map-dark.png" /></p>
 </section>
 <section id="a-map-from-your-own-address">
@@ -530,18 +501,18 @@ The address stays in this browser, with any key in it, and is in no file of the 
 </section>
 <section id="when-there-is-no-map">
 <h2>When there is no map<a class="headerlink" href="#when-there-is-no-map" title="Link to this heading">¶</a></h2>
-<p>The corner of the map says why.</p>
+<p>The corner of the map says why once you have picked one. Before that, the zones are there without a map, and the menu <strong>Base map</strong> says why.</p>
 <ul class="simple">
 <li><p><strong>It has to know where on the earth the zones are.</strong> A file in degrees, or in the coordinates of web maps, says that by itself. For other flat maps, such as UTM or
 State Plane, install pyproj beside choicegraph: <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">pyproj</span></code>.</p></li>
-<li><p><strong>OpenStreetMap, or your address, does not answer</strong>: is there a connection to the internet?</p></li>
-<li><p><strong><a class="reference internal" href="in-your-browser.html"><span class="std std-doc">In a browser tab</span></a></strong> the quiet map can't be fetched, as a tab can't read such files. The others work.</p></li>
+<li><p><strong>OpenFreeMap, OpenStreetMap or your address does not answer</strong>: is there a connection to the internet? All three need one, and the free two promise no
+service. Your results stay on the screen without a map.</p></li>
 </ul>
 </section>
 <section id="what-is-sent">
 <h2>What is sent<a class="headerlink" href="#what-is-sent" title="Link to this heading">¶</a></h2>
-<p>Nothing of your model. For the quiet map, the store of Overture Maps sees which parts of its files are read, so about where your region is. For the other two, their
-server sees which place you look at.</p>
+<p>Nothing of your model. The server of the map sees which place you look at, as with any map on the web: openfreemap.org as soon as a map opens, as the quiet map is there at first. Pick <strong>None</strong>, and nobody is
+asked for anything.</p>
 </section>
 </section>
 
@@ -601,7 +572,7 @@ server sees which place you look at.</p>
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">A map under the results</a><ul>
-<li><a class="reference internal" href="#get-the-quiet-map">Get the quiet map</a></li>
+<li><a class="reference internal" href="#the-quiet-map">The quiet map</a></li>
 <li><a class="reference internal" href="#a-map-from-your-own-address">A map from your own address</a></li>
 <li><a class="reference internal" href="#when-there-is-no-map">When there is no map</a></li>
 <li><a class="reference internal" href="#what-is-sent">What is sent</a></li>

@@ -4,7 +4,7 @@ import { html, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState
 import { bands, blue, first, fmt, focusOn, hourName, labelOf, leave, plural, shade, Stopped, tint, useDraft, useKept } from "./common.js";
 import { readNumber } from "./clipboard.js";
 import { copyOf, lined, MoveTools, OffLink, OffRow, placeOf, TermTools, useLines } from "./lines.js";
-import { Briefs, Made, madeIn, marked, pieceAt, useAsked } from "./names.js";
+import { Briefs, madeIn, marked, pieceAt, Pointed, useAsked } from "./names.js";
 import { onPhone, Pad } from "./pad.js";
 import { formulaOf, Views } from "./pills.js";
 import { boxOf, Chosen, Grip, RangeBar, ranged, timesIn, timesOf, useRange } from "./range.js";
@@ -204,6 +204,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
   const [everything, setEverything] = useKept(`${here}|everything`, false);
   const [zeros, setZeros] = useKept(`${here}|zeros`, false);
   const [extra, setExtra] = useState(false);  // the coefficients no term uses
+  const [theirs, setTheirs] = useState(false);  // those no term of this spec names, that are read all the same
   const [block, setBlock] = useKept(`${here}|block`, "");
   const { view } = useContext(Spec);  // how the names of the formulas show
   const locked = useContext(Stopped);
@@ -370,7 +371,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
     if (ref && ref.span === "each") return heads.map((h) => still(cells.slice(h.from, h.from + h.count)));
     return html`${still(cells.filter((c) => c !== NO_CELL).slice(0, 1))}${n > 1 ? html`<${Empty} span=${n - 1} />` : null}`;
   };
-  const offRow = (k) => html`<${OffRow} key=${`off ${k}`} lines=${lines} k=${k} label=${sheet.off[k].label} formula=${formulaOf(model, model.off[k], view)} made=${html`<${Made} model=${model} one=${model.off[k]} />`} cols=${cols}>${stillOf(sheet.off[k].refs)}<//>`;
+  const offRow = (k) => html`<${OffRow} key=${`off ${k}`} lines=${lines} k=${k} label=${sheet.off[k].label} formula=${formulaOf(model, model.off[k], view, { made: madeIn(model, model.off[k]) })} cols=${cols}>${stillOf(sheet.off[k].refs)}<//>`;
   const isZero = (ref) => {
     const cells = cellsOf(ref);  // a number that was just emptied keeps its row in sight
     return cells.some((c) => c >= 0) && cells.filter((c) => c !== NO_CELL).map(numbers.at).every((c) => !c.value && c.was === undefined);
@@ -378,7 +379,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
 
   // ---- rows
   const has = (...said) => said.join(" ").toLowerCase().includes(words);
-  const matches = (some, label) => !words || some.includes(writing) || some.includes(copying) || some.some((t) => has(sheet.labels[t], label || "", terms[t].text, ...madeIn(model, terms[t]).map((x) => x.one ? x.one.text : "")));
+  const matches = (some, label) => !words || some.includes(writing) || some.includes(copying) || some.some((t) => has(sheet.labels[t], label || "", terms[t].text, ...[...madeIn(model, terms[t]).values()].flat().map((x) => x.text)));
   const rowOf = (some, cells, label, subs) => {
     lines.row(some);
     const t = terms[some[0]];
@@ -391,7 +392,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
         ${alone && writing === some[0] ? html`<span class="rh writes">${writer({ term: writing, title: `Term ${writing + 1}`, save: change })}</span>` : html`<span class="rh">
           <button class="tb" onClick=${(e) => { e.currentTarget.focus(); flipRow(some, on); }} onKeyDown=${(e) => { if (e.key === "F2") { e.preventDefault(); if (alone) start(some[0]); } }} aria-expanded=${on ? "true" : "false"}>
             <span class="tl" title=${lines.moves(some) ? "Click to open, drag to move" : null}>${name}${alone ? null : html`<span class="chip">${some.length} terms</span>`}</span></button>
-          <span class="ft" onClick=${opens}>${formulaOf(model, t, view, { narrow: !!cells.cols })}</span>${on ? null : html`<${Made} model=${model} one=${t} open=${() => flipRow(some, on)} />`}
+          <span class="ft" onClick=${opens}>${formulaOf(model, t, view, { narrow: !!cells.cols, made: madeIn(model, t) })}</span>
           ${alone ? null : html`<span class="moreterms" onClick=${opens}>and ${plural(some.length - 1, "more term")}</span>`}</span>`}
         ${missing.length ? html`<span class="td" style="grid-column: 3 / -1"><span class="warn">p.${missing[0]} has no number yet</span>
           <button class="link sm" onClick=${() => edit("add_rows", { rows: newRows(model, missing[0], t.text) })}>Add it</button></span>` : cells.body}
@@ -473,7 +474,8 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
     if (words && !kept.length) tables = html`${tables}<p class="mut none">Nothing matches.</p>`;
   }
   range.showAll = left ? () => setEverything(true) : null;
-  const unused = sheet.unused || [];
+  const unused = sheet.unused || [], elsewhere = sheet.elsewhere || [];
+  const others = elsewhere.every((x) => x.steps.length) ? `other steps use` : `used elsewhere`;
   const longest = hours ? Math.max(0, ...hours.parts.map((p) => p.hours.length)) : 0;
   const least = longest ? `${Math.max(1090, longest > 20 ? 274 + longest * 48 : 0)}px` : minWidth;
   return html`<${Chosen.Provider} value=${range}><div class="sheet" tabindex="-1" ...${lined(lines)}><div style=${`min-width: ${least}`}>
@@ -485,12 +487,14 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
       ${left ? html`<button class="link" onClick=${() => setEverything(true)}>Show the other ${left} rows</button>` : null}
       ${hidden ? html`<button class="link" onClick=${() => setZeros(!zeros)}>${zeros ? "Hide" : "Show"} ${plural(hidden, "row")} that ${hidden === 1 ? "is" : "are"} all 0</button>` : null}
       ${model.key && !isNew ? html`<button class="link addterm" onClick=${() => start(null)}>Add a term</button>` : null}
+      ${elsewhere.length ? html`<button class="link" aria-expanded=${theirs ? "true" : "false"} onClick=${() => setTheirs(!theirs)}>${theirs ? "Hide" : "Show"} ${plural(elsewhere.length, "number")} ${others}</button>` : null}
       ${unused.length ? html`<button class="link" aria-expanded=${extra ? "true" : "false"} onClick=${() => setExtra(!extra)}>${extra ? "Hide" : "Show"} ${plural(unused.length, "number")} no term uses</button>` : null}
     </div>
     <${Legend} model=${model} />
+    ${theirs ? html`<${Elsewhere} model=${model} list=${elsewhere} />` : null}
     ${extra ? html`<${Unused} model=${model} rows=${unused.map((i) => model.rows[i])} edit=${edit} />` : null}
     <${Files} model=${model} />
-    <${Grip} range=${range} />
+    <${Grip} range=${range} /><${Pointed} model=${model} />
   </div></div><${RangeBar} range=${range} rows=${() => html`<${OffLink} lines=${lines} />`} /><${Pad} range=${range} turns=${{ undo: step.undo, turn }} /><//>`;
 }
 
@@ -504,7 +508,7 @@ function Detail({ model, some, asked, lines, start, notes, writing, writer }) {
   const tools = (i) => html`<${TermTools} lines=${lines} i=${i} start=${start}>${alone ? moves : null}<//>`;
   return html`<div class="det" data-writes ref=${own}>
     ${alone ? null : some.map((i) => writing === i ? html`<div class="dl" key=${i}><span class="mut sm">${i + 1}</span>${writer()}</div>` :
-      html`<div class="dl" key=${i}><span class="mut sm">${i + 1}</span><span class="ft" onClick=${(e) => { if (!marked()) start(i, pieceAt(e)); }}>${formulaOf(model, model.terms[i], view)}</span>${tools(i)}</div>`)}
+      html`<div class="dl" key=${i}><span class="mut sm">${i + 1}</span><span class="ft" onClick=${(e) => { if (!marked()) start(i, pieceAt(e)); }}>${formulaOf(model, model.terms[i], view, { made: madeIn(model, model.terms[i]) })}</span>${tools(i)}</div>`)}
     <${Briefs} model=${model} refs=${refs} ask=${asked.ask(at)} on=${asked.on(at)} />
     ${asked.answer(at)}
     ${notes.map((t) => html`<p class="sm why">${t}</p>`)}
@@ -631,10 +635,20 @@ function Hours({ sheet, hours, picked, cellsOf, numbers, number, rowOf, matches,
     ${words && !some && !others.length && !switched.length ? html`<p class="mut none">Nothing matches.</p>` : null}`;
 }
 
+// A row of the CSV that no term names: its name and numbers
+const unnamed = (model, r) => html`<span class="mono">${r.name}${r.index ? ` / ${r.index}` : ""}</span>
+  <span class="mut sm">${model.columns.filter((c) => r.values[c]).slice(0, 6).map((c) => `${c === "value" ? "" : `${c} `}${r.values[c]}`).join(", ") || "blank"}</span>`;
+
+// Those that are read all the same, by another step or by this one outside its terms: no Delete, which would break it
+function Elsewhere({ model, list }) {
+  return html`<div class="unused"><p class="mut sm">Rows of ${model.coefficients_shown} that no term of this spec names, but that are used.</p>
+    ${list.map(({ row, steps }) => html`<div class="un" key=${model.rows[row].key}>${unnamed(model, model.rows[row])}
+      <span class="used sm">${steps.length ? `Used by ${steps.map(labelOf).join(" and ")}` : "Used elsewhere in this model"}</span></div>`)}</div>`;
+}
+
 function Unused({ model, rows, edit }) {
-  return html`<div class="unused"><p class="mut sm">Rows of ${model.coefficients_shown} that no term of this spec names.</p>
-    ${rows.map((r) => html`<div class="un" key=${r.key}><span class="mono">${r.name}${r.index ? ` / ${r.index}` : ""}</span>
-      <span class="mut sm">${model.columns.filter((c) => r.values[c]).slice(0, 6).map((c) => `${c === "value" ? "" : `${c} `}${r.values[c]}`).join(", ") || "blank"}</span>
+  return html`<div class="unused"><p class="mut sm">Rows of ${model.coefficients_shown} that nothing in the project reads.</p>
+    ${rows.map((r) => html`<div class="un" key=${r.key}>${unnamed(model, r)}
       <button class="link sm" aria-label=${`Delete row ${r.key}`} onClick=${() => edit("delete_row", { line: r.line, expect: r.key })}>Delete</button></div>`)}</div>`;
 }
 

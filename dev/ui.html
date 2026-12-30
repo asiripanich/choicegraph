@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8b13fc96a4653890e80190354351e8224bc04ea8">8b13fc9</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/db0f75161f00e71ad8cb15f64bc3fc1f2c967ba6">db0f751</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -552,7 +552,7 @@ multiplies an amount, such as minutes or dollars, so its size does not say how m
 less likely, such as a divisor, has no colour.</p></li>
 <li><p><strong>The formula is under the name of its term.</strong> Each name in it is a pill in plain words, with a colour for whose data it is. The switch
 beside <strong>Term</strong> shows the <strong>Names</strong> of the files instead, or their <strong>Text</strong>.</p></li>
-<li><p><strong>What the model works out itself</strong> has its formula below. Click the term's name to see all. <strong>Find</strong> keeps the rows with a word.</p></li>
+<li><p><strong>A dotted name</strong> is worked out by the model. Point at it, or tap it, for its formula. <strong>Find</strong> keeps the rows with a word.</p></li>
 <li><p><strong>The violet button over the table</strong> is the segment that you see, such as Purpose: Work. Its row has the others.</p></li>
 <li><p><strong>A nest is one column</strong> until you open it with ▸. <strong>1 of 5</strong> under a number says that only one option of the closed nest has one.
 A row with one number for every column shows it once, and says so when it is only for some.</p></li>
@@ -888,7 +888,7 @@ the line of another step is refused, and says which step to move instead.</p></l
 </section>
 <section id="safety">
 <h2>Safety<a class="headerlink" href="#safety" title="Link to this heading">¶</a></h2>
-<p>Nothing goes to the internet, unless you pick a <a class="reference internal" href="ui-base-map.html#what-is-sent"><span class="std std-ref">base map</span></a> on a map.</p>
+<p>Nothing of your model goes to the internet. A map asks openfreemap.org for the place that it shows, unless you pick <strong>None</strong> under <a class="reference internal" href="ui-base-map.html#what-is-sent"><span class="std std-ref"><strong>Base map</strong></span></a>.</p>
 <p>The server listens on 127.0.0.1 only, and every request carries the token in the address it prints, so other pages in your browser and other people on
 your network cannot reach it. To use it on another machine, run it there and forward the port over SSH:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">ssh</span> <span class="na">-L</span> 8765:127.0.0.1:8765 big-machine choicegraph ui project <span class="na">--port</span> <span class="m">8765</span> <span class="na">--no-open</span>
