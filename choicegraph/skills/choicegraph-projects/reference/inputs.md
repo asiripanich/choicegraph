@@ -51,8 +51,30 @@ Skims are not inputs here: `skims:` in `project.yaml` names the run's store
 
 ### Say where the files come from
 
-Data files are not kept with a project. `fetch:` in `project.yaml` holds the command that brings them, so that whoever
-opens the project next is told what to run:
+Data files are not kept with a project. `fetch:` in `project.yaml` says where they come from, so that whoever opens the project next
+gets the same ones. Put them in one `.tar.gz` or `.zip`, and give its address and its checksum:
+
+```yaml
+fetch:
+  the survey:                                  # what it brings, in your words
+    files: [households, persons, skims.omx]    # as inputs: and skims: name them
+    from: https://example.org/survey-1.tar.gz
+    sha256: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+```
+
+![project.yaml names an address and a checksum. The file is downloaded, by choicegraph fetch or by Get it in the app, and its checksum compared. The same: the files go to inputs/ and a run can start. Another: it stops, and no file is changed](https://cg.amarin.dev/stable/_images/fetch.svg)
+
+[`choicegraph fetch`](https://cg.amarin.dev/stable/cli.html#fetch) downloads what is missing, and so does **Get it** in [the browser app](ui-run.md#when-the-button-is-grey).
+
+- **Everybody gets the same files.** A file with another checksum is refused. To print the checksum of yours: `shasum -a 256 FILE`, or `certutil -hashfile FILE SHA256` on Windows.
+- **New data gets a new address and a new checksum.** Whoever has the files of the old ones is told so by `choicegraph lint`.
+- **The files go to the inputs folder.** `to: "{here}/data"` names another one; `{here}` is the folder of this `project.yaml`.
+- **The address may be of one file** that is no archive, such as `https://example.org/skims.omx`.
+
+<details>
+<summary>With a command of your own</summary>
+
+Where the files have to be made, or come from several places, give a command in place of the address:
 
 ```yaml
 fetch:
@@ -61,13 +83,15 @@ fetch:
     command: curl -fsSL --create-dirs --output-dir {inputs} --remote-name-all "https://example.org/{land_use.csv,...}"
 ```
 
-While one of the files is not there, `choicegraph lint`, a run and [the browser app](ui-run.md#when-the-button-is-grey) name it with this
-command. Only the app runs it, when you press **Get it**.
+While one of the files is not there, `choicegraph lint`, a run and the browser app name it with this
+command. Only the app runs it, when you press **Get it**: `choicegraph fetch` shows it, as it is code of the project's own.
 
 In the command, `{inputs}` is the folder that the run reads its inputs from, `{here}` the folder of this `project.yaml`
 and `{python}` the Python that choicegraph runs on. They are filled in as whole paths, so the command works from any folder.
 Every other brace stays as you wrote it. A project that extends another keeps its commands, also for the files that it reads from the
 other's `inputs/`, and `NAME: null` takes one out.
+
+</details>
 
 ### Over another project's inputs
 

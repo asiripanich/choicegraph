@@ -72,14 +72,19 @@ def page(ws: "Workspace", loaded: "_Loaded") -> dict:
 
 
 def _fetches(project: "_File") -> list[dict]:
-    """The commands of this project's own fetch:, each with the files that it brings."""
+    """The commands and addresses of this project's own fetch:, each with the files that it brings."""
     rows = []
     for name, entry in (project.own.get("fetch") or {}).items():
         if not isinstance(entry, dict):
             continue
         at, wide = ("fetch", str(name)), {"kind": "text", "wide": True}
         rows += [
-            project.row(*at, "command", name=str(name), key="", control=wide, says=""),
+            project.row(*at, "from" if "from" in entry else "command", name=str(name), key="", control=wide, says=""),
+            *(
+                [project.row(*at, "sha256", name="Its checksum", key="", control=wide, says="", first=False)]
+                if "from" in entry
+                else []
+            ),
             project.row(*at, "files", name="Its files", key="", control={"kind": "names"}, says="", first=False),
         ]
     return rows

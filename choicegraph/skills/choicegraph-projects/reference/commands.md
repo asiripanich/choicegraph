@@ -9,13 +9,13 @@ Each command with its options, as `choicegraph COMMAND --help` prints them.
 ```text
 usage: choicegraph [-h] [--version]
                    {graph,ui,mcp,lint,estimate,config,list,compare,compare
-                   activitysim,calibrate,new,copy,promote,import,trace,status,compile,run,study,find,explain,coefficients,spec,tables,schema,skills}
+                   activitysim,calibrate,new,copy,promote,import,trace,fetch,status,compile,run,study,find,explain,coefficients,spec,tables,schema,skills}
                    ...
 
 Declare, check, draw, run and explain choice models.
 
 positional arguments:
-  {graph,ui,mcp,lint,estimate,config,list,compare,compare activitysim,calibrate,new,copy,promote,import,trace,status,compile,run,study,find,explain,coefficients,spec,tables,schema,skills}
+  {graph,ui,mcp,lint,estimate,config,list,compare,compare activitysim,calibrate,new,copy,promote,import,trace,fetch,status,compile,run,study,find,explain,coefficients,spec,tables,schema,skills}
     graph               draw the model system: entities, links, models, inputs and run order
     ui                  open the project in a local browser app: the run order, each model's
                         utilities and coefficients
@@ -43,6 +43,8 @@ positional arguments:
                         scenario: every one keeps its numbers
     import              turn another tool's configs into a project: import activitysim CONFIGS OUT
     trace               where a column comes from and which steps use it: trace tours.cars
+    fetch               download the data files that the project lacks, from the addresses in its
+                        project.yaml
     status              which steps of a saved run an edit made stale; no data is loaded
     compile             build the kernels the project's models need, so that runs start warm; no
                         data is loaded
@@ -456,6 +458,28 @@ options:
   -h, --help           show this help message and exit
   --packages PACKAGES  comma-separated subset of packages
   --json               print the steps as JSON
+```
+
+### choicegraph fetch
+
+```text
+usage: choicegraph fetch [-h] [--only NAME] [--again] [--file ARCHIVE] [--option OPTION]
+                         [--inputs-dir FOLDER] [--skims-dir FOLDER]
+                         [project]
+
+positional arguments:
+  project              project folder (default: the project this folder is in)
+
+options:
+  -h, --help           show this help message and exit
+  --only NAME          one entry of fetch:, by its name, also when no run needs its files
+  --again              bring files that are there too, and write over them
+  --file ARCHIVE       take the archive from this file and download nothing (with --only NAME)
+  --option OPTION      one of the project's own options, name=value (repeatable)
+  --inputs-dir FOLDER  the folder of the input files (default: inputs/ in the project; inputs_dir:
+                       in local.yaml keeps another)
+  --skims-dir FOLDER   the folder of the skim stores (default: the inputs folder; skims_dir: in
+                       local.yaml keeps another)
 ```
 
 ### choicegraph status
