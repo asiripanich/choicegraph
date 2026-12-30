@@ -141,6 +141,15 @@ The Brisbane example counts its day in half hours, so a school that starts 30 mi
 
 **Try it:** open a schedule of `examples/brisbane/calibrated` in the app: it says 8, 8:30 and 9 over its columns ([more](../brisbane-estimates.md#the-day-counts-in-half-hours)).
 
+## Data with one command
+
+A project names the address of its data files and their checksum, and `choicegraph fetch` brings them. Another file than the one named is refused.
+
+```{clips} project-data
+```
+
+**Try it:** `uv run choicegraph fetch examples/brisbane/survey` brings the data of the Brisbane example, ready-made ([more](../models/inputs.md#say-where-the-files-come-from)).
+
 ## Brisbane in your browser
 
 The page that runs a model in your browser has Brisbane too. Pick it from the list on the black bar: follow a home through its day, see what a later start of high schools does to the

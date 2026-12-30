@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/e422daf621e6ca1379e059428df87c914c8193c8">e422daf</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/91858c68da6b86836dcc03fcf8c0fd728892ce5c">91858c6</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -499,20 +499,70 @@ the table doesn't declare is left out. A declared column the file lacks starts e
 (see <a class="reference internal" href="../skims.html"><span class="std std-doc">the skims catalog</span></a>).</p>
 <section id="say-where-the-files-come-from">
 <h3>Say where the files come from<a class="headerlink" href="#say-where-the-files-come-from" title="Link to this heading">¶</a></h3>
-<p>Data files are not kept with a project. <code class="docutils literal notranslate"><span class="pre">fetch:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> holds the command that brings them, so that whoever
-opens the project next is told what to run:</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="../_static/video/project-data.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/beb4da7a1d4ec629ed1e4f7b68185788fdb8b1b4/videos/project-data.mp4" aria-label="Video: Get a project&#x27;s data with one command, 0:49"></video>
+<figcaption><strong>Video, 0:49.</strong> Name where a project&#x27;s data files are, and bring them with choicegraph fetch: the download is checked, and another file is refused. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="../videos.html">All videos</a></figcaption>
+</figure>
+<p>Data files are not kept with a project. <code class="docutils literal notranslate"><span class="pre">fetch:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> says where they come from, so that whoever opens the project next
+gets the same ones. Put them in one <code class="docutils literal notranslate"><span class="pre">.tar.gz</span></code> or <code class="docutils literal notranslate"><span class="pre">.zip</span></code>, and give its address and its checksum:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">fetch</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">the survey</span><span class="p">:</span><span class="w">                                  </span><span class="c1"># what it brings, in your words</span>
+<span class="w">    </span><span class="nt">files</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">households</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">persons</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">skims.omx</span><span class="p p-Indicator">]</span><span class="w">    </span><span class="c1"># as inputs: and skims: name them</span>
+<span class="w">    </span><span class="nt">from</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://example.org/survey-1.tar.gz</span>
+<span class="w">    </span><span class="nt">sha256</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08</span>
+</pre></div>
+</div>
+<div class="cg-figure">
+<svg role="img" aria-label="project.yaml names an address and a checksum. The file is downloaded, by choicegraph fetch or by Get it in the app, and its checksum compared. The same: the files go to inputs/ and a run can start. Another: it stops, and no file is changed" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 210" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
+  <defs><marker id="fetch-fetch-tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--cg-mid, #5e596b)"/></marker></defs>
+  <rect width="720" height="210" rx="6" fill="var(--cg-paper, #ffffff)"/>
+  <rect x="12" y="24" width="150" height="62" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="87.0" y="50" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">project.yaml</text>
+  <text x="87.0" y="70" text-anchor="middle">address and checksum</text>
+  <rect x="198" y="24" width="150" height="62" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="273.0" y="50" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Download</text>
+  <text x="273.0" y="70" text-anchor="middle">fetch, or Get it</text>
+  <rect x="384" y="24" width="140" height="62" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="454.0" y="50" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Same checksum?</text>
+  <text x="454.0" y="70" text-anchor="middle">SHA-256</text>
+  <rect x="570" y="24" width="138" height="62" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="639.0" y="50" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">inputs/</text>
+  <text x="639.0" y="70" text-anchor="middle">a run can start</text>
+  <rect x="384" y="134" width="140" height="62" rx="6" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-second, #e8641b)"/>
+  <text x="454.0" y="160" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Stop</text>
+  <text x="454.0" y="180" text-anchor="middle">no file is changed</text>
+  <path d="M162 55H196" fill="none" stroke="var(--cg-mid, #5e596b)" marker-end="url(#fetch-fetch-tip)"/>
+  <path d="M348 55H382" fill="none" stroke="var(--cg-mid, #5e596b)" marker-end="url(#fetch-fetch-tip)"/>
+  <path d="M524 55H568" fill="none" stroke="var(--cg-mid, #5e596b)" marker-end="url(#fetch-fetch-tip)"/>
+  <path d="M454 86V132" fill="none" stroke="var(--cg-mid, #5e596b)" marker-end="url(#fetch-fetch-tip)"/>
+  <text x="544" y="47" text-anchor="middle">yes</text><text x="465" y="114">no</text>
+</svg>
+</div>
+<p><a class="reference internal" href="../cli.html#fetch"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">fetch</span></code></span></a> downloads what is missing, and so does <strong>Get it</strong> in <a class="reference internal" href="../ui-run.html#when-the-button-is-grey"><span class="std std-ref">the browser app</span></a>.</p>
+<ul class="simple">
+<li><p><strong>Everybody gets the same files.</strong> A file with another checksum is refused. To print the checksum of yours: <code class="docutils literal notranslate"><span class="pre">shasum</span> <span class="pre">-a</span> <span class="pre">256</span> <span class="pre">FILE</span></code>, or <code class="docutils literal notranslate"><span class="pre">certutil</span> <span class="pre">-hashfile</span> <span class="pre">FILE</span> <span class="pre">SHA256</span></code> on Windows.</p></li>
+<li><p><strong>New data gets a new address and a new checksum.</strong> Whoever has the files of the old ones is told so by <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code>.</p></li>
+<li><p><strong>The files go to the inputs folder.</strong> <code class="docutils literal notranslate"><span class="pre">to:</span> <span class="pre">&quot;{here}/data&quot;</span></code> names another one; <code class="docutils literal notranslate"><span class="pre">{here}</span></code> is the folder of this <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>.</p></li>
+<li><p><strong>The address may be of one file</strong> that is no archive, such as <code class="docutils literal notranslate"><span class="pre">https://example.org/skims.omx</span></code>.</p></li>
+</ul>
+<details>
+<summary>With a command of your own</summary>
+<p>Where the files have to be made, or come from several places, give a command in place of the address:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">fetch</span><span class="p">:</span>
 <span class="w">  </span><span class="l l-Scalar l-Scalar-Plain">the example's data</span><span class="p p-Indicator">:</span><span class="w">                          </span><span class="c1"># what the command brings, in your words</span>
 <span class="w">    </span><span class="nt">files</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">land_use</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">households</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">persons</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">skims.omx</span><span class="p p-Indicator">]</span><span class="w">   </span><span class="c1"># as inputs: and skims: name them</span>
 <span class="w">    </span><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">curl -fsSL --create-dirs --output-dir {inputs} --remote-name-all "https://example.org/{land_use.csv,...}"</span>
 </pre></div>
 </div>
-<p>While one of the files is not there, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code>, a run and <a class="reference internal" href="../ui-run.html#when-the-button-is-grey"><span class="std std-ref">the browser app</span></a> name it with this
-command. Only the app runs it, when you press <strong>Get it</strong>.</p>
+<p>While one of the files is not there, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code>, a run and the browser app name it with this
+command. Only the app runs it, when you press <strong>Get it</strong>: <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">fetch</span></code> shows it, as it is code of the project's own.</p>
 <p>In the command, <code class="docutils literal notranslate"><span class="pre">{inputs}</span></code> is the folder that the run reads its inputs from, <code class="docutils literal notranslate"><span class="pre">{here}</span></code> the folder of this <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>
 and <code class="docutils literal notranslate"><span class="pre">{python}</span></code> the Python that choicegraph runs on. They are filled in as whole paths, so the command works from any folder.
 Every other brace stays as you wrote it. A project that extends another keeps its commands, also for the files that it reads from the
 other's <code class="docutils literal notranslate"><span class="pre">inputs/</span></code>, and <code class="docutils literal notranslate"><span class="pre">NAME:</span> <span class="pre">null</span></code> takes one out.</p>
+</details>
 </section>
 <section id="over-another-project">
 <span id="over-another-project-s-inputs"></span><span id="over-another-projects-inputs"></span><h3>Over another project's inputs<a class="headerlink" href="#over-another-project" title="Link to this heading">¶</a></h3>

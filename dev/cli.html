@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/e422daf621e6ca1379e059428df87c914c8193c8">e422daf</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/91858c68da6b86836dcc03fcf8c0fd728892ce5c">91858c6</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -505,75 +505,79 @@ prints the same options.</p>
 <td><p>a starter</p></td>
 <td><p>makes a project folder with every file of a starter, yours to change</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#copy"><code class="docutils literal notranslate"><span class="pre">copy</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#fetch"><code class="docutils literal notranslate"><span class="pre">fetch</span></code></a></p></td>
+<td><p>YAML only</p></td>
+<td><p>downloads the data files that the project lacks, and compares their checksums</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#copy"><code class="docutils literal notranslate"><span class="pre">copy</span></code></a></p></td>
 <td><p>YAML only</p></td>
 <td><p>in a project that extends another, brings one model's files into it, to edit there</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#promote"><code class="docutils literal notranslate"><span class="pre">promote</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#promote"><code class="docutils literal notranslate"><span class="pre">promote</span></code></a></p></td>
 <td><p>the YAML and the skim names</p></td>
 <td><p>makes a scenario the project, and what the project was a scenario</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#import"><code class="docutils literal notranslate"><span class="pre">import</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#import"><code class="docutils literal notranslate"><span class="pre">import</span></code></a></p></td>
 <td><p>another tool's configs</p></td>
 <td><p>turns an ActivitySim configs folder into a project</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#list"><code class="docutils literal notranslate"><span class="pre">list</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#list"><code class="docutils literal notranslate"><span class="pre">list</span></code></a></p></td>
 <td><p>each run's run.json</p></td>
 <td><p>lists the project's saved runs</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#status"><code class="docutils literal notranslate"><span class="pre">status</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#status"><code class="docutils literal notranslate"><span class="pre">status</span></code></a></p></td>
 <td><p>a saved run and the YAML</p></td>
 <td><p>says which steps of a saved run an edit made stale</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#compare"><code class="docutils literal notranslate"><span class="pre">compare</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#compare"><code class="docutils literal notranslate"><span class="pre">compare</span></code></a></p></td>
 <td><p>saved runs</p></td>
 <td><p>puts the results of scenarios beside their base run's</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#compare-activitysim"><code class="docutils literal notranslate"><span class="pre">compare</span> <span class="pre">activitysim</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#compare-activitysim"><code class="docutils literal notranslate"><span class="pre">compare</span> <span class="pre">activitysim</span></code></a></p></td>
 <td><p>a finished ActivitySim run</p></td>
 <td><p>lists the choices that differ from ActivitySim's, model by model</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#calibrate"><code class="docutils literal notranslate"><span class="pre">calibrate</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#calibrate"><code class="docutils literal notranslate"><span class="pre">calibrate</span></code></a></p></td>
 <td><p>everything</p></td>
 <td><p>moves coefficients until the summaries you name meet their targets</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#estimate"><code class="docutils literal notranslate"><span class="pre">estimate</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#estimate"><code class="docutils literal notranslate"><span class="pre">estimate</span></code></a></p></td>
 <td><p>a survey project</p></td>
 <td><p>experimental: fits the models' coefficients to what its people chose</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#trace"><code class="docutils literal notranslate"><span class="pre">trace</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#trace"><code class="docutils literal notranslate"><span class="pre">trace</span></code></a></p></td>
 <td><p>YAML only</p></td>
 <td><p>says where a column comes from and which steps use it</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#compile"><code class="docutils literal notranslate"><span class="pre">compile</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#compile"><code class="docutils literal notranslate"><span class="pre">compile</span></code></a></p></td>
 <td><p>YAML and the skims</p></td>
 <td><p>builds the kernels the project's models need, so that runs start warm</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#explain"><code class="docutils literal notranslate"><span class="pre">explain</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#explain"><code class="docutils literal notranslate"><span class="pre">explain</span></code></a></p></td>
 <td><p>a saved run</p></td>
 <td><p>says why choosers chose what they chose</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#coefficients"><code class="docutils literal notranslate"><span class="pre">coefficients</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#coefficients"><code class="docutils literal notranslate"><span class="pre">coefficients</span></code></a></p></td>
 <td><p>one spec and its CSV</p></td>
 <td><p>prints coefficients by key and alternative</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#spec-show"><code class="docutils literal notranslate"><span class="pre">spec</span> <span class="pre">show</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#spec-show"><code class="docutils literal notranslate"><span class="pre">spec</span> <span class="pre">show</span></code></a></p></td>
 <td><p>one spec</p></td>
 <td><p>prints the joined terms and attributes</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#tables"><code class="docutils literal notranslate"><span class="pre">tables</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#tables"><code class="docutils literal notranslate"><span class="pre">tables</span></code></a></p></td>
 <td><p>YAML only</p></td>
 <td><p>describes every table: its columns, units, ranges, codes and links</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#schema"><code class="docutils literal notranslate"><span class="pre">schema</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#schema"><code class="docutils literal notranslate"><span class="pre">schema</span></code></a></p></td>
 <td><p>nothing</p></td>
 <td><p>writes JSON Schemas so editors check and complete the YAML</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#skills"><code class="docutils literal notranslate"><span class="pre">skills</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#skills"><code class="docutils literal notranslate"><span class="pre">skills</span></code></a></p></td>
 <td><p>nothing</p></td>
 <td><p>puts the agent skills choicegraph ships into a folder an AI agent reads</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mcp"><code class="docutils literal notranslate"><span class="pre">mcp</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mcp"><code class="docutils literal notranslate"><span class="pre">mcp</span></code></a></p></td>
 <td><p>everything</p></td>
 <td><p>lets an AI program on this computer read totals, write scenarios and run them</p></td>
 </tr>
@@ -853,6 +857,46 @@ the file it came from. It loads no data.</p>
 <p>Each option, each <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> entry and each <a class="reference internal" href="models/inputs.html#constants"><span class="std std-ref">constant</span></a> (<code class="docutils literal notranslate"><span class="pre">constants.&lt;name&gt;</span></code>) has a row. The last column is the
 project's own project.yaml, a parent, <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code>, a scenario, the command, or <code class="docutils literal notranslate"><span class="pre">(default)</span></code>. It takes <code class="docutils literal notranslate"><span class="pre">--scenario</span></code>, <code class="docutils literal notranslate"><span class="pre">--option</span></code>, <code class="docutils literal notranslate"><span class="pre">--sample</span></code>,
 <code class="docutils literal notranslate"><span class="pre">--inputs-dir</span></code> and <code class="docutils literal notranslate"><span class="pre">--skims-dir</span></code>, to show the project as a run with them would see it (<a class="reference internal" href="#every-command">shared flags</a>).</p>
+</section>
+<section id="fetch">
+<h2>fetch<a class="headerlink" href="#fetch" title="Link to this heading">¶</a></h2>
+<p>Downloads the data files that the project lacks, from the addresses under <a class="reference internal" href="models/inputs.html#say-where-the-files-come-from"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">fetch:</span></code></span></a> in its
+<code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, and compares each download with the checksum there.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">fetch</span> my_city
+<span class="go">downloading https://example.org/survey-1.tar.gz</span>
+<span class="go">  24.1 of 240.6 MB</span>
+<span class="go">  ...</span>
+<span class="go">got the survey: 4 files in my_city/inputs</span>
+</pre></div>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>option</p></th>
+<th class="head"><p>meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--only</span> <span class="pre">NAME</span></code></p></td>
+<td><p>one entry of <code class="docutils literal notranslate"><span class="pre">fetch:</span></code>, also when no run needs its files</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--again</span></code></p></td>
+<td><p>bring files that are there too, and write over them</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--file</span> <span class="pre">ARCHIVE</span></code></p></td>
+<td><p>with <code class="docutils literal notranslate"><span class="pre">--only</span></code>: take the archive from this file, on a computer without the internet. Its checksum is compared all the same</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--option</span></code>, <code class="docutils literal notranslate"><span class="pre">--inputs-dir</span></code>, <code class="docutils literal notranslate"><span class="pre">--skims-dir</span></code></p></td>
+<td><p><a class="reference internal" href="#every-command">as in every command</a>: what decides where the files are looked for</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul class="simple">
+<li><p><strong>A download that broke off goes on</strong> where it stopped when you give the command again.</p></li>
+<li><p><strong>A file that is there is left as it is</strong>, also when you changed it, unless you say <code class="docutils literal notranslate"><span class="pre">--again</span></code>.</p></li>
+<li><p><strong>An entry with a command</strong> is shown and not run, as it is code of the project's own. The exit code is 1 then.</p></li>
+</ul>
 </section>
 <section id="new">
 <h2>new<a class="headerlink" href="#new" title="Link to this heading">¶</a></h2>
@@ -2115,6 +2159,7 @@ same command by itself and talks to it over standard input and output. Nothing l
 <li><a class="reference internal" href="#colours">Colours</a></li>
 <li><a class="reference internal" href="#lint">lint</a></li>
 <li><a class="reference internal" href="#config">config</a></li>
+<li><a class="reference internal" href="#fetch">fetch</a></li>
 <li><a class="reference internal" href="#new">new</a><ul>
 <li><a class="reference internal" href="#hold-only-what-you-change">Hold only what you change</a></li>
 </ul>

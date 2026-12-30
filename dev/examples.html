@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/e422daf621e6ca1379e059428df87c914c8193c8">e422daf</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/91858c68da6b86836dcc03fcf8c0fd728892ce5c">91858c6</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -566,13 +566,13 @@ its roads. No traffic count has tested them yet, so nothing here is a forecast.<
 <a class="reference internal" href="how-sure.html#brisbane-a-forecast-with-its-range"><span class="std std-ref">a study of how sure it is</span></a>. <code class="docutils literal notranslate"><span class="pre">tasha/</span></code> is <a class="reference internal" href="brisbane-tasha.html"><span class="std std-doc">another way to model the same
 people</span></a>: a home plans its day together, as in TASHA, the model of Toronto.</p>
 <p><strong>How to run it.</strong></p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="na">--extra</span> <span class="k">aequilibrae</span> <span class="na">--with</span> access-parser==0.0.6 <span class="na">--with</span> rdata==1.1.0 <span class="na">--with</span> fastexcel==0.22.0 \
-    <span class="k">python</span> examples/brisbane/build.py
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">fetch</span> examples/brisbane/survey
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">fetch</span> examples/brisbane/calibrated    <span class="c"># and the roads</span>
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">estimate</span> modes examples/brisbane/project
 <span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="na">--extra</span> <span class="k">aequilibrae</span> choicegraph run examples/brisbane/calibrated <span class="na">--sample</span> <span class="m">100000</span> <span class="na">--flow</span> models    <span class="c"># without the loop</span>
 </pre></div>
 </div>
-<p><strong>Expected output.</strong> The build downloads 430 MB and takes about 10 minutes on 4 cores, the estimation 40 seconds and the run a
+<p><strong>Expected output.</strong> The first two commands download 521 MB, the estimation takes 40 seconds on 4 cores and the run a
 minute. <a class="reference internal" href="brisbane.html"><span class="std std-doc">Brisbane, step by step</span></a> explains each part, and <a class="reference internal" href="brisbane-calibration.html"><span class="std std-doc">this page</span></a> sets the region beside
 households, tickets and a census it has not seen.</p>
 </section>

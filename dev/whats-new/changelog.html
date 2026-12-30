@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/e422daf621e6ca1379e059428df87c914c8193c8">e422daf</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/91858c68da6b86836dcc03fcf8c0fd728892ce5c">91858c6</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -445,6 +445,10 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">fetch</span></code> downloads a project's data.</strong> An entry of <code class="docutils literal notranslate"><span class="pre">fetch:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> can give the address of an archive (<code class="docutils literal notranslate"><span class="pre">from:</span></code>) and its checksum (<code class="docutils literal notranslate"><span class="pre">sha256:</span></code>) in place of a command. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">fetch</span></code> and <strong>Get it</strong> in the browser app
+bring the files that are missing, go on with a download that broke off, and refuse a file with another checksum. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> says when the files on this computer are of an older archive than the project names
+(<a class="reference internal" href="../models/inputs.html#say-where-the-files-come-from"><span class="std std-ref">Say where the files come from</span></a>). The data of the
+Brisbane example come this way, ready-made, from <a class="reference external" href="https://github.com/asiripanich/choicegraph-data">a repository of their own</a>.</p></li>
 <li><p><strong>The heading of a household on the Explain tab is shorter.</strong> A figure with a number stands for the adults, a child with a balloon for the children, and the place follows, so more of its people fit beside it. A pointer over it, and a screen reader, get the whole sentence, such as <em>3 adults and 2 children in zone 13</em> (<a class="reference internal" href="../ui-results.html#explain"><span class="std std-ref">Explain</span></a>).</p></li>
 <li><p><strong>The browser app has a short address, <a class="reference external" href="https://cg.amarin.dev/app/">cg.amarin.dev/app</a>.</strong> <code class="docutils literal notranslate"><span class="pre">cg.amarin.dev/app/?example=brisbane</span></code> starts with Brisbane. The long addresses still work (<a class="reference internal" href="../in-your-browser.html"><span class="std std-doc">Run a model in your browser</span></a>).</p></li>
 <li><p><strong>The browser app says No problems found when <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> finds nothing wrong</strong>, in place of Every step fits, which read like the fit of an estimation. A step says No problems or how many it has (<a class="reference internal" href="../ui.html"><span class="std std-doc">The browser app</span></a>).</p></li>
