@@ -47,6 +47,8 @@ No starter chooses otherwise than with 0.5.0. This does:
 
 ### The browser app and the AI chat
 
+- **The browser app has a short address, [cg.amarin.dev/app](https://cg.amarin.dev/app/).** `cg.amarin.dev/app/?example=brisbane` starts with Brisbane. The long addresses still work ([Run a model in your browser](docs/in-your-browser.md)).
+- **The heading of a household on the Explain tab is shorter.** A figure with a number stands for the adults, a child with a balloon for the children, and the place follows, so more of its people fit beside it. A pointer over it, and a screen reader, get the whole sentence, such as *3 adults and 2 children in zone 13* ([Explain](docs/ui-results.md#explain)).
 - **The browser app says No problems found when `choicegraph lint` finds nothing wrong**, in place of Every step fits, which read like the fit of an estimation. A step says No problems or how many it has ([The browser app](docs/ui.md)).
 - **Help on every screen of the browser app.** **? Help** at the top right, or the `?` key, opens a panel beside the work. It says what you can do on the screen that is open, in a few short lines, with its video, which plays large over the page, and
   a link to its section of the docs. Its box searches all screens. Pictures and videos come from the docs' site and from GitHub, and only while the panel is open ([Help](docs/ui-help.md)).
