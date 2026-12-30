@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/82624dac045b25e060fc8b900156b6b6f61ff673">82624da</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/71a47cbd6e708ec23652b32353153f0ef5d127f6">71a47cb</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -438,6 +438,8 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>A map of the browser app that came up empty in Safari is drawn again.</strong> Safari can end the process that holds what a map shows, above all on a phone while another page is open, and the map was empty until somebody moved it. It now
+comes back as soon as the page is in sight.</p></li>
 <li><p><strong>Roads and transit has its map also where the network is much larger than the model.</strong> <code class="docutils literal notranslate"><span class="pre">examples/mtc/loop</span></code> has 25 zones of downtown San Francisco and the roads of the whole Bay Area, and the browser app said that the nodes
 &quot;are not where the zones are&quot;, as most of them are far from any zone. It now asks whether the zones have nodes near them, so a file in other coordinates is still refused.</p></li>
 <li><p><strong>The four MTC examples are in one folder, <code class="docutils literal notranslate"><span class="pre">examples/mtc</span></code>.</strong> <code class="docutils literal notranslate"><span class="pre">mtc_small</span></code> is now <code class="docutils literal notranslate"><span class="pre">examples/mtc/loop</span></code>, <code class="docutils literal notranslate"><span class="pre">mtc_region</span></code> is <code class="docutils literal notranslate"><span class="pre">examples/mtc/loop-region</span></code>, <code class="docutils literal notranslate"><span class="pre">mtc_estimation</span></code> is <code class="docutils literal notranslate"><span class="pre">examples/mtc/estimate</span></code>
