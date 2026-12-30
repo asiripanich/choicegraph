@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 200" font-family="Inter, system-ui, sans-serif" font-size="13" role="img">
+<rect width="720" height="200" rx="10" fill="#fff"/>
+<g fill="#f3f3f7" stroke="#e3e3e9">
+<rect x="16" y="26" width="180" height="54" rx="8"/><rect x="16" y="120" width="180" height="54" rx="8"/></g>
+<g fill="#eef0fb" stroke="#1c5fb5">
+<rect x="250" y="26" width="200" height="54" rx="8"/><rect x="250" y="120" width="200" height="54" rx="8"/></g>
+<g fill="#fff" stroke="#8d8f9d"><rect x="504" y="26" width="200" height="54" rx="8"/><rect x="504" y="120" width="200" height="54" rx="8"/></g>
+<g fill="#17171c" text-anchor="middle">
+<text x="106" y="50">"Who gains from</text><text x="106" y="68">that?"</text>
+<text x="106" y="144">"Which change</text><text x="106" y="162">did it?"</text>
+<text x="350" y="50" font-weight="600">who_gains</text><text x="350" y="68">asks each person's trips again</text>
+<text x="350" y="144" font-weight="600">what_did_what</text><text x="350" y="162">runs each change by itself too</text>
+<text x="604" y="50">dollars and minutes a day,</text><text x="604" y="68">by group</text>
+<text x="604" y="144">the share of each change</text><text x="604" y="162">in every total</text></g>
+<g stroke="#5d5f6b" stroke-width="1.5" fill="none">
+<path d="M196 53h50m-7-5l7 5-7 5M450 53h50m-7-5l7 5-7 5M196 147h50m-7-5l7 5-7 5M450 147h50m-7-5l7 5-7 5"/></g>
+</svg>

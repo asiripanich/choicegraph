@@ -46,12 +46,12 @@ class Video:
 VIDEOS = (
     Video(
         "promo",
-        "choicegraph in one minute",
-        "1:02",
+        "Who wins? choicegraph in 90 seconds",
+        "1:32",
         "index",
-        "What it is for: fast runs, reasons for every choice, a range for every forecast, and your ActivitySim model.",
-        "Made in December 2026, with the run times of 0.1.0",
-        commit="27b90180c0669423a8090651f2a5369b5ce126a1",
+        "Halve the fares and make driving dearer across the Bay Area: how fast it runs, who gains, how sure that is.",
+        "Made in December 2026, with choicegraph 0.6",
+        commit="c2708471dc0a9e60ac0d89bb3098634d0853859e",
     ),
     Video(
         "getting-started",
@@ -876,6 +876,17 @@ VIDEOS = (
         commit="c6c05422da530fff4652574e547adf043ae73631",
         group="videos-app",
         section="#roads-and-lines-on-a-map",
+    ),
+    Video(
+        "chat-who-gains",
+        "Ask your AI chat who gains",
+        "0:57",
+        "ai-chat",
+        "Half fares and dearer driving: the chat says what each income group gains a day, and how much of the change each of the two did.",
+        "Recorded with the development version, December 2026, with ActivitySim's Bay Area example",
+        commit="cc0a3bfecc2a9f6e217db9781cb9638d1aa36837",
+        group="videos-app",
+        section="#who-gains-and-which-change-did-what",
     ),
     Video(
         "in-your-browser",

@@ -48,6 +48,35 @@ Ask about traffic or riders, and the map comes into the chat: *Which roads are f
 - **It shows up to 6,000 roads or pieces of lines, those that carry or change the most**, as a chat has little room. The app has them all.
 - **Your runs must put their trips on roads or lines**, and the project must say where the nodes are. [Roads and transit](ui-roads.md) says how.
 
+## Who gains, and which change did what
+
+Two more questions that have an answer of their own. Here transit costs half as much and driving a tenth more a mile, for 50,000 households of
+the whole Bay Area:
+
+```{raw} html
+:file: _generated/showcase/video-chat-who-gains.html
+```
+
+![You ask who gains, and the chat calls who_gains: it asks the model about each person's trips again. You ask which change did it, and the chat calls what_did_what: it runs each change by itself too, then splits the total between them](_static/chat-two-questions.svg)
+
+**"Who gains from that?"** On average a household ends about where it was: it loses a cent a day, which may be chance, and gains 1.2 minutes.
+The average hides people. Those with the lowest incomes gain 26 cents a day, and those with the highest lose 19:
+
+![The chart of who gains: on average a household loses $0.01 a day, which may be chance, and gains 1.2 minutes. Under $20,000 a year it gains $0.26, which is 1.2% of a day's income. From $20,000 it gains $0.12, and above $40,000 it loses: $0.04, $0.17 and, from $110,000, $0.19](_static/chat-gains.png)
+
+**"Which of the two changes did it?"** The dearer driving and the cheaper transit each take about half of the fall in vehicle miles. The new tours that drive to commuter rail are mostly the fares' doing:
+
+![The chart of what did what. Vehicle miles fall by 97,505 in all, 49,299 of them by the dearer driving and 48,206 by the half fares. Tours that drive to commuter rail rise by 192, of which the fares did 176](_static/chat-parts.png)
+
+| | Who gains | Which change did what |
+| --- | --- | --- |
+| It takes | a run of the scenario and of what it is beside | a scenario that changes [two things or more](what-did-what.md) |
+| What it costs | under a minute for 50,000 households, and no new run | more runs: 4 runs in all for two changes, 8 for three. The chat starts them |
+| It needs | `method: eet` and a [model that says what a dollar is worth](who-gains.md#what-a-run-needs) | nothing more |
+| Ask for more | by age, cars or another column, or a segment | one table in full, or a segment |
+
+The numbers are those of [Who gains](who-gains.md) and [What did what](what-did-what.md), which say how they are worked out and what they leave out. A group under 20 is not shown, and the chat gets no map of who gains.
+
 ## Connect it
 
 Install choicegraph with what the protocol needs, then start the command once by hand, in a terminal:
@@ -108,6 +137,8 @@ $ choicegraph mcp models/bay-area --name bay-area
 | What if transit were free from age 65? | names [the group](one-group.md), and writes a scenario with a number for these people alone |
 | What if time and cost weighed 20% more when people choose how to travel? | the same with a coefficient, **in the scenario only** |
 | How does that differ by income? | reads another table of the same run |
+| Who gains from that, and who loses? | says [what a day is worth](#who-gains-and-which-change-did-what) to each group, in dollars and minutes |
+| Which of the changes mattered? | splits the change [between them](#who-gains-and-which-change-did-what), making the runs that it needs |
 | How far is it? Stop it. | follows a long run, or stops one that the chat started |
 | Open it in the app | starts the [browser app](ui.md) on your computer and opens your browser on the results of that run |
 | Which roads are full? Which lines gain riders? | shows [a map in the chat](#roads-and-lines-on-a-map) |
@@ -167,6 +198,7 @@ The answers go to the company behind your AI program, like all that you type the
 values of the settings. A [map](#roads-and-lines-on-a-map) holds roads and lines with their names, places and what they carry in all. They never hold:
 
 - a household, a person or a zone, or a table by zone
+- a map of who gains
 - a count under 20, or a road that fewer than 20 vehicles use
 - the name of the project's folder or a path on your computer. The AI knows a project only by the `--name` that you gave it. When a run fails, the chat only learns at which step, as the message could quote your data
 

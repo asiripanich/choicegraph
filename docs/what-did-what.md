@@ -35,6 +35,8 @@ A project of the MTC starter with 50,000 households prints:
 
 The runs are kept in `runs/NAME-parts/`, and the next question needs no new ones. Edit the scenario, and only the runs that the edit touches are made again.
 
+In an [AI chat](ai-chat.md#who-gains-and-which-change-did-what), ask *"which of the changes did it?"* The chat makes the runs and draws the shares.
+
 ## Why it takes more runs
 
 Two changes can help each other. A free bus takes more people out of their car when driving is dear as well. So a change does one thing alone and another beside the
