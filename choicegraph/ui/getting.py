@@ -7,17 +7,20 @@ changes the Python that the app itself runs on.
     status()        that of a child process, with
                     size: the bytes of its files that are new, so far
                     left: of one that was stopped or failed, the files that it wrote, which may not be whole
-                    lacking: of one that finished, those of its files that are still not there
+                    lacking: of one that finished, those of its files that the project lacked when it began and still does. An
+                             entry may have files that only a project that extends this one reads
 """
 
 from __future__ import annotations
 
+import os
 import sys
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ..core.settings.fetch import TABLES
 from ..errors import SpecError
 from .child import Child, refuse_beside
 from .runner import Runner
@@ -36,9 +39,11 @@ class Getting(Child):
         self.lacks: list[ToGet] = []  # what a run lacked when it began, for as long as it goes
         self.files: dict[str, list[Path]] = {}  # each of its files -> where it may be
         self.before: dict[Path, tuple[int, int]] = {}  # those that were there when it began
+        self.needs: dict[str, list[Path]] = {}  # those that the project lacked then -> where it did
 
     def start(self, ws: "Workspace", asked: Mapping) -> dict:
         """asked: name, of an entry of fetch:, and command, as the page showed it."""
+        from ..core.lint.ready import map_says
         from ..core.world.catalog import inputs_folder
 
         name, state = str(asked.get("name") or ""), ws.state()
@@ -51,6 +56,8 @@ class Getting(Child):
             raise SpecError(f"the project's command for {name or 'these files'} is another one now: look at it again")
         refuse_beside(self.beside)
         self.lacks, self.files = state.lacks, fetch.paths(inputs)
+        zones, nodes = map_says(loaded.decl, loaded.decl.options)  # no run needs them, so they are not in lacks
+        self.needs = _needs(self.files, (p for t in (*state.lacks, *zones, *nodes) for p in t.files))
         self.before = self._there()
         return self.begin(name, _in_its_shell(fetch, inputs), fetch.shown(inputs))
 
@@ -83,7 +90,7 @@ class Getting(Child):
             **out,
             "size": sum(size for _, size in new.values()),
             "left": [self._shown(p) for p in new] if over else [],
-            "lacking": [f for f, places in self.files.items() if not any(p.exists() for p in places)]
+            "lacking": [f for f, places in self.needs.items() if not all(_is_there(p) for p in places)]
             if out["status"] == "finished"
             else [],
         }
@@ -105,6 +112,21 @@ class Getting(Child):
 
     def _shown(self, path: Path) -> str:
         return path.relative_to(self.root).as_posix() if path.is_relative_to(self.root) else path.as_posix()
+
+
+def _needs(files: Mapping[str, list[Path]], lacked: Iterable[Path]) -> dict[str, list[Path]]:
+    """Which of an entry's files the project lacks, and where."""
+    out: dict[str, list[Path]] = {}
+    for path in dict.fromkeys(lacked):
+        for name, places in files.items():
+            if any(os.path.abspath(path) == os.path.abspath(p) for p in places):
+                out.setdefault(name, []).append(path)
+    return out
+
+
+def _is_there(path: Path) -> bool:
+    """A table may have been lacked without its .csv or .parquet."""
+    return any(Path(f"{path}{end}").exists() for end in ("", *TABLES))
 
 
 def said(ws: "Workspace", t: "ToGet") -> dict:
