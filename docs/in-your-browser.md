@@ -20,10 +20,10 @@ It is [the browser app](ui.md) as you would have it on your computer, with an ex
 ```
 
 (two-examples)=
-## Eight examples
+## Nine examples
 
-Pick one from the list **Example** on the black bar. The page fetches the data of that one alone. Two are there to start with,
-[one has traffic on its roads](#traffic-on-the-roads), and [five more are ActivitySim's](#activitysims-examples).
+Pick one from the list **Example** on the black bar. The page fetches the data of that one alone. Two are there to start with, [one is
+Brisbane with all its zones](#brisbane-all-zones), [one has traffic on its roads](#traffic-on-the-roads), and [five more are ActivitySim's](#activitysims-examples).
 
 | | San Francisco Bay Area | Brisbane |
 | --- | --- | --- |
@@ -35,12 +35,39 @@ Pick one from the list **Example** on the black bar. The page fetches the data o
 :file: _generated/showcase/video-brisbane-tab.html
 ```
 
-**Brisbane is small here, so use it to learn and not to forecast.** Its zones are whole suburbs, where the [example itself](brisbane.md) has 2,121 small ones, and its cars
+**This Brisbane is small, so use it to learn and not to forecast.** Its zones are whole suburbs, where the [example itself](brisbane.md) has 2,121 small ones, and its cars
 stay off the roads, so no trip gets slower. **Too few people walk:** 5 of 100 tours, and 7 in the whole example, because a suburb is too large for a short walk to show. The share of
 every other mode stays within about 1 of 100.
 
 To estimate there, open **Run**, **Estimate it**, pick `long_term` or `rides`, and press **Start the fit**. Each takes about 15 seconds. The example's other seven estimations are left
 out: that of the modes had not ended after two and a half minutes in a browser.
+
+(brisbane-all-zones)=
+### Brisbane with all its zones
+
+**The same models, on the small zones of the whole example.** On a computer, pick <a href="in-your-browser/index.html?example=brisbane-all-zones">Brisbane, all zones</a>.
+
+```{raw} html
+:file: _generated/showcase/video-brisbane-all-zones.html
+```
+
+| | Brisbane | Brisbane, all zones | [Installed](brisbane.md) |
+| --- | --- | --- | --- |
+| **Zones** | 327 suburbs | 2,121 | 2,121 |
+| **Homes** | 5,000 | 20,000 | 1.5 million |
+| **Traffic on the roads** | none | none | the run's own cars |
+| **Tours on foot** | 5 of 100 | 7 of 100 | 7 of 100 |
+| **One run** | 25 seconds | 2 minutes | 33 minutes |
+
+![Who gains, in the browser tab: with quicker buses and trains a household gains 3.2 minutes a day on average, and one of four people or more gains 6.7](_static/in-your-browser-gains.png)
+
+**Try it:** open **Run**, tick `faster_transit`, where every bus, train, tram and ferry is 20% quicker, and press **Start the run**. Then open **Who gains** under **Results**.
+
+- **It downloads 57 MB of data,** from [the repository of our example data](https://github.com/asiripanich/choicegraph-data). Your browser keeps them, so the next visit doesn't download them again.
+- **It takes about 3 GB of memory** in Chrome while a run goes. **A phone gets the small Brisbane** in its place.
+- **The travel times are rounded** to a tenth of a minute, which makes them small enough to download.
+- **A project that you take home is 152 MB,** nearly all of it travel times.
+- **It can't forecast either:** no trip gets slower when more people drive, and [the example itself](brisbane.md) says what else is missing.
 
 (traffic-on-the-roads)=
 ### Traffic on the roads
@@ -92,9 +119,9 @@ zones are, so [the maps come from the agencies](activitysim-models.md#where-the-
 [SANDAG's model](activitysim-models/sandag.md) is not here: its travel times alone are a download of 180 MB. It runs on a computer.
 
 <details>
-<summary>Whose data Brisbane is made from</summary>
+<summary>Whose data the two Brisbanes are made from</summary>
 
-All of it was changed on the way: sampled, repeated and joined to suburbs.
+All of it was changed on the way: sampled, repeated and, for the small one, joined to suburbs.
 
 | Data | Publisher | Licence |
 | --- | --- | --- |
@@ -105,15 +132,15 @@ All of it was changed on the way: sampled, repeated and joined to suburbs.
 | Roads and paths, behind the times by car and on foot | © OpenStreetMap contributors, through the Overture Maps Foundation | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), and so are the travel times made from them |
 | Schools, shops and other places | Overture Maps Foundation | [CDLA Permissive 2.0](https://cdla.dev/permissive-2-0/) |
 
-[sources.csv](https://github.com/asiripanich/choicegraph/blob/main/examples/brisbane/sources.csv) has every address, and `python examples/brisbane/small.py` cuts the small
-version from the whole one.
+[sources.csv](https://github.com/asiripanich/choicegraph/blob/main/examples/brisbane/sources.csv) has every address, and `small.py` and `web.py` in
+[examples/brisbane](https://github.com/asiripanich/choicegraph/tree/main/examples/brisbane) cut the two versions from the whole one.
 
 </details>
 
 ## A change, start to finish
 
 1. **Change a number.** Under **Models**, open any step and click a number, such as the one for bikes in `tour_mode_choice`.
-2. **Run it.** Under **Run**, press **Start the run**. Every household chooses again, in about half a minute without roads.
+2. **Run it.** Under **Run**, press **Start the run**. Every household chooses again, in about half a minute in most examples.
 3. **Compare.** Under **Results**, tick your run beside `base`: who changed, and to what. For a scenario, [**Who gains**](who-gains.md) says it in money or minutes, after some seconds the first time.
 4. **Ask why.** Under **Explain**, follow one household through its day on a map, and click a trip to see why it was chosen.
 5. **Keep it.** Press **Download this project** on the black bar.
@@ -138,7 +165,7 @@ Each opens in a new tab, with the example as that version has it. Your changes s
 ![In the browser tab you change the model. Download this project gives myregion.zip, with the project and all your changes. Unzipped on your
 computer it is the same project, and makes the same choices](_static/in-your-browser-download.svg)
 
-**Download this project** is on the black bar, and under **Project**, **Files**. The zip has every file of the project as you left it, 1 to 13 MB in all. On a computer with
+**Download this project** is on the black bar, and under **Project**, **Files**. The zip has every file of the project as you left it, 1 to 13 MB in all, or 152 MB for Brisbane with all its zones. On a computer with
 [choicegraph installed](install.md):
 
 ```bash
@@ -163,12 +190,12 @@ worker, which does the run and sends its progress and results back. Stopping the
 | **Results** | worked out in the page | worked out on your computer |
 | **What you can change** | everything the app can change | everything |
 | **To start** | about 40 MB, some 10 seconds | an install |
-| **One run of an example** | about half a minute, or 2 minutes with roads | about 10 seconds, after the first |
+| **One run of an example** | about half a minute, or 2 minutes with roads or all of Brisbane's zones | about 10 seconds, after the first |
 
 ## What to know
 
 - **A reload forgets.** Your changes and runs last as long as the page is open. To keep your changes, [download the project](#download-this-project).
-- **It needs memory:** while a run goes, about 1.4 GB in Chrome and 2.2 GB in Safari, and more [with roads](#traffic-on-the-roads). Use a recent Chrome, Edge, Firefox or Safari.
+- **It needs memory:** while a run goes, about 1.4 GB in Chrome and 2.2 GB in Safari, and more [with roads](#traffic-on-the-roads) or [all of Brisbane's zones](#brisbane-all-zones). Use a recent Chrome, Edge, Firefox or Safari.
 - **On a phone or a tablet** the app takes less, about 1 GB in Chrome and 1.7 GB in Safari, and waits while a run goes: the black bar names the step it is at, and a run can't be stopped.
   We tried the Bay Area on an iPhone, and Brisbane only at the size of a phone, where it took less memory. A phone ends a page that takes too much memory, so an older one may not finish a run.
 
@@ -176,14 +203,14 @@ worker, which does the run and sends its progress and results back. Stopping the
 
 - **The choices are the same** as those of an installed choicegraph: a test holds every share of all 45 steps to them.
 - **What is left out:** a run uses one core, so the form has no **Memory, cores, checkpoints**. What makes many runs needs choicegraph on a computer: studies, other
-  seeds, [the value that meets a goal](find-a-value.md), and which change of a scenario did what. The project is one of the eight examples; you can't bring your own files yet.
+  seeds, [the value that meets a goal](find-a-value.md), and which change of a scenario did what. The project is one of the nine examples; you can't bring your own files yet.
 
 <details>
 <summary>How it is made</summary>
 
 Python, NumPy and Polars are those of [Pyodide](https://pyodide.org), which the page fetches from the network of jsDelivr. A browser has no Numba, no threads and no Parquet
-there, so NumPy works out the utilities and tables are kept as Arrow. `python scripts/ui_tab/build.py` makes the page, and the docs site makes it again at every build, with the models as they are then. Brisbane's
-data come from one small file, and the models and data of ActivitySim's examples from its source package on PyPI, whose checksums the build compares. If a file can't be
+there, so NumPy works out the utilities and tables are kept as Arrow. `python scripts/ui_tab/build.py` makes the page, and the docs site makes it again at every build, with the models as they are then. The small Brisbane's
+data come from one file, the larger one's are fetched by your browser from the site of our example data, and the models and data of ActivitySim's examples from its source package on PyPI, whose checksums the build compares. If a file can't be
 fetched then, the build stops and the page stays as it was. If your browser can't fetch the file of an example, the black bar says so.
 
 **AequilibraE here is our own build of it.** Its makers publish version 2.0.0 for computers and none for browsers, so
