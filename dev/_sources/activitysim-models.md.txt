@@ -97,17 +97,18 @@ $ uv run choicegraph run WORK/NAME-larger --sample 100000
 
 ## Where the maps come from
 
-ActivitySim's data give each zone a number, and only Washington's (MWCOG) a point on the map. `build.py` gets the shapes from the agency that drew them, and checks them against
+ActivitySim's data give each zone a number and no place. `build.py` gets the shapes from the agency that drew them, and checks them against
 the sizes that the zones table has.
 
 | Model | Shapes from | Zones here |
 | --- | --- | --- |
 | MTC, MTC extended | [Metropolitan Transportation Commission](https://github.com/BayAreaMetro/travel-model-one) | 25 |
 | ARC | [Atlanta Regional Commission](https://www.arcgis.com/home/item.html?id=19ff581cec8340bebc12f6ebb23c98d1), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), cut to these zones | 36 |
+| MWCOG | [District of Columbia](https://www.arcgis.com/home/item.html?id=c07b6b2053ed4ba8b939b581e3288a4d), the zones of the Metropolitan Washington Council of Governments, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), cut to these zones | 53 |
 | PSRC | [U.S. Census Bureau](https://www2.census.gov/geo/tiger/TIGER2010/TABBLOCK/2010/): its small zones are the census blocks of 2010 | 487 |
+| SEMCOG | [U.S. Census Bureau](https://www2.census.gov/geo/tiger/TIGER2010/TAZ/2010/), which has the agency's traffic analysis zones of 2010 | 51 large ones, for 184 small |
 
-MWCOG's model has no shapes, because the agency gives them out on request. In the browser tab its map has a dot at each point.
-SEMCOG's model has no map: the agency publishes its large zones, and not the small ones that people choose among. SANDAG's has none yet.
+Nobody publishes the shapes of the small zones that people choose among in SEMCOG's model. So its maps [draw the large zones](models/inputs.md#the-shapes-of-the-zones), and say so. SANDAG's model has no map yet.
 
 ## What the numbers are, and are not
 

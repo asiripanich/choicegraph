@@ -7,7 +7,7 @@ import { useAsked, Working } from "./compare-asked.js";
 import { onPage } from "./look.js";
 import { rowId, rowOf } from "./compare-state.js";
 import { rowName, rowsOf, signed, whole } from "./compare-numbers.js";
-import { joined } from "./zone-areas.js";
+import { canJoin, joined } from "./zone-areas.js";
 import { VIOLET, ZoneMap } from "./zone-map.js";
 
 const MORE = ["#a6c5f0", "#5a90dc", "#1b54ad"], LESS = ["#f8c290", "#e2812f", "#a34505"];  // from a small change to a large one
@@ -154,7 +154,7 @@ function Card({ view, ground, panel, base, asks, some, go, clear }) {
   const what = `${rows}${option ? `: ${option.says}` : view.key === null ? "" : `: ${view.key.join(", ")}`}`;
   const unclear = alone ? 0 : entries.filter((e) => e.change && !e.clear).length, moved = alone ? 0 : entries.filter((e) => e.change).length;
   return html`<article class="ccard cmap" aria-label="Map">
-    <div class="cpanel-head"><div><h2>${what}</h2><p class="mut sm"><span class="mono">${soft(view.panel)}</span>, by zone of ${place.said.toLowerCase()}${area ? `, put together by ${area.said.toLowerCase()}` : ""}${alone ? null : html`. <span class="mono">${soft(view.run)}</span> beside <span class="mono">${soft(base)}</span>`}</p></div>
+    <div class="cpanel-head"><div><h2>${what}</h2><p class="mut sm"><span class="mono">${soft(view.panel)}</span>, by zone of ${place.said.toLowerCase()}${area ? `, put together by ${/^[A-Z]+$/.test(area.said) ? area.said : area.said.toLowerCase()}` : ""}${alone ? null : html`. <span class="mono">${soft(view.run)}</span> beside <span class="mono">${soft(base)}</span>`}</p></div>
       <p class="cmap-total"><strong>${alone ? count(total.was) : saidChange(total.x, unit)}</strong><span class="mut sm">${alone ? "in all" : total.change ? html`in all, ${total.clear ? saidRange(total, unit) : "which could be chance"}` : "no change in all"}</span></p></div>
     <${Places} view=${view} ground=${ground} entries=${entries} words=${words} says=${`Map of ${what}: ${alone ? "how many" : "the change"} in each ${area ? area.said.toLowerCase() : "zone"}. The list beside it says the same.`} />
     ${unclear > moved / 2 ? html`<p class="cwarn sm">In ${whole(unclear)} of the ${whole(moved)} ${area ? "areas" : "zones"} with a change, it could be chance: too few households changed there.${larger(view) ? html` Larger areas tell more: <button class="link" onClick=${() => go({ area: larger(view).column })}>show ${larger(view).said.toLowerCase()} (${larger(view).n})</button>.` : ""}</p>` : null}
@@ -193,8 +193,10 @@ function wordsOf({ base, run, unit, alone }) {
 export function Places({ view, ground, entries, words, says }) {
   const [pinned, pin] = useState(-1);  // places on the map: the area that was clicked, and the one whose row the pointer is on
   const [over, setOver] = useState(-1);
-  const drawn = !!ground.points;
-  const zones = useMemo(() => view.by && drawn ? joined(ground, inOrder(view.of, ground.ids), view.names) : ground, [ground, view.by, view.of && view.of.area.join(), view.names && view.names.join("|")]);
+  const area = useMemo(() => view.by ? inOrder(view.of, ground.ids) : null, [ground, view.by, view.of && view.of.area.join()]);
+  const { larger } = ground, coarse = larger && ground.points && !(area && canJoin(ground, area));  // the shapes are too large for what is asked
+  const drawn = !!ground.points && !coarse;
+  const zones = useMemo(() => area && drawn ? joined(ground, area, view.names) : ground, [ground, view.by, view.of && view.of.area.join(), view.names && view.names.join("|")]);
   const paint = useMemo(() => colours(entries, words.alone), [entries]);
   const on = useMemo(() => new Map(entries.map((e) => [e.i, e])), [entries]);
   const fill = useMemo(() => zones.ids.map((_, i) => on.has(i) ? paint.of(on.get(i)) : null), [zones, paint]);
@@ -203,7 +205,7 @@ export function Places({ view, ground, entries, words, says }) {
       ${drawn ? html`<div class="cmap-box"><${ZoneMap} zones=${zones} shade=${(i) => fill[i]} shadeKey=${fill} scene=${scene} zoneSays=${(i) => on.has(i) ? words.tip(on.get(i)) : zones.names[i] || (view.by ? "" : `Zone ${zones.ids[i]}: ${words.nobody}`)}
           onZone=${(i) => pin(i === pinned ? -1 : i)} says=${says}>
           <${Key} paint=${paint} words=${words} /><//></div>`
-        : html`<p class="mut cmap-none">There is no map here. ${first(ground.why || "nothing says where the zones are")}. The list says the same.</p>`}
+        : html`<p class="mut cmap-none">There is no map here. ${coarse ? `The shapes are of larger zones: show ${larger.said} to see the map` : first(ground.why || "nothing says where the zones are")}. The list says the same.</p>`}
       <${List} entries=${entries} paint=${paint} words=${words} pinned=${pinned} pin=${pin} over=${setOver} on=${on} />
     </div>`;
 }

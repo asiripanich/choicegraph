@@ -263,7 +263,7 @@ function Day({ h, n, choice, zones, clock, open, again }) {
   const map = () => {
     if (there && !there.points) return html`<p class="hh-why mut">There is no map. ${sentence(there.why || "the run does not say where its zones are")}</p>${none ? html`<p class="hh-why">${none}</p>` : null}`;
     if (!there && zones.error) return html`<p class="hh-why error">${ended(zones.error)}</p>`;
-    return html`<div class="hh-map">${there ? html`<${DayMap} ...${its} drawing=${drawing} zones=${there} none=${none} />` : null}</div>`;
+    return html`<div class="hh-map">${there ? html`<${DayMap} ...${its} drawing=${drawing} zones=${seen.zones} none=${none} />` : null}</div>`;
   };
   return html`<div class="hh-body">
     <div class="hh-left">${map()}${h.timed && h.trips.length ? html`<${Timeline} key=${house} ...${its} skip=${() => panel.current.focus()} />` : null}</div>

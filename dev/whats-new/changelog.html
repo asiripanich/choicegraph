@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1391a359c08d3f83fe6a611ccc9635c2955b7000">1391a35</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/9e81a00efd7312eee0fd36b1e22c8526866b7cde">9e81a00</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -450,6 +450,9 @@ can change between releases, and no compatibility shims are kept.</p>
 <li><p><strong>The page that runs in your browser has an example with road traffic.</strong> On a computer, <strong>San Francisco Bay Area, with road traffic</strong> puts the car trips on MTC's 2015 roads with AequilibraE, and gives the slower times back to
 the models until the trips settle. A phone shows its saved run. Its traffic is made up. The docs site serves AequilibraE 2.0.0 for it, compiled from the source on PyPI with three lines changed
 (<a class="reference internal" href="../in-your-browser.html#id1"><span class="std std-ref">Traffic on the roads</span></a>).</p></li>
+<li><p><strong>A map can be of larger zones, when nobody has the shapes of the zones.</strong> <code class="docutils literal notranslate"><span class="pre">of:</span></code> under <code class="docutils literal notranslate"><span class="pre">map:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> names the column that says which larger zone each zone is in. The maps of the browser app draw the larger zones, colour
+them by all their zones together, and say so. ActivitySim's Southeast Michigan example has its map this way (<a class="reference internal" href="../models/inputs.html#the-shapes-of-the-zones"><span class="std std-ref">The shapes of the zones</span></a>).</p></li>
+<li><p><strong>ActivitySim's Washington example has a map with the shapes of its zones</strong>, from the District of Columbia's open data, where the browser app had a dot for each (<a class="reference internal" href="../activitysim-models.html#where-the-maps-come-from"><span class="std std-ref">Where the maps come from</span></a>).</p></li>
 </ul>
 </section>
 <section id="id1">

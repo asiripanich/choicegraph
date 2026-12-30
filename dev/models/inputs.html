@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1391a359c08d3f83fe6a611ccc9635c2955b7000">1391a35</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/9e81a00efd7312eee0fd36b1e22c8526866b7cde">9e81a00</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -792,6 +792,20 @@ and every sentence is also on screen. <a href="../videos.html">All videos</a></f
 </table>
 </div>
 <p>For any other kind, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> and the app say which ones they read. GeoPandas writes any of the four, and QGIS the first three.</p>
+<details>
+<summary>When only larger zones have shapes</summary>
+<p>Models with <a class="reference internal" href="../two-zone.html"><span class="std std-doc">small zones inside large ones</span></a> often have no file of the small ones. Name the file of the
+large ones, and under <code class="docutils literal notranslate"><span class="pre">of:</span></code> the column of the zones table that says which one each zone is in:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">map</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">zones</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">inputs/large_zones.shp</span>
+<span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">TAZ</span><span class="w">                          </span><span class="c1"># the number of a large zone in this file</span>
+<span class="w">  </span><span class="nt">of</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">TAZ</span><span class="w">                          </span><span class="c1"># the column of the zones table with the large zone of each zone</span>
+</pre></div>
+</div>
+<p>The map then draws the large zones, and says so in its corner. A colour is of all the zones in one together, and a trip goes to the middle of the large zone. The column
+has to be among those of the zones in <a class="reference internal" href="../concepts/entities.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code></span></a>, as a run keeps no other.</p>
+<p><img alt="Where people of the Southeast Michigan example work, by large zone: the corner of the map says that shapes and colours are of a whole TAZ" src="../_images/in-your-browser-michigan.png" /></p>
+</details>
 <ul class="simple">
 <li><p><strong>Any coordinate system will do</strong>: degrees, or a flat map in metres or feet, such as UTM or State Plane. The file says which, and the map has the
 right scale. When it does not, as a shapefile without its <code class="docutils literal notranslate"><span class="pre">.prj</span></code>, the zones still show: with their scale if they are in degrees, without one if
