@@ -28,6 +28,9 @@ from typing import Any
 
 import yaml
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import zone_maps  # beside this file
+
 from choicegraph.cli import main as choicegraph
 
 HERE = Path(__file__).resolve().parent
@@ -220,6 +223,7 @@ def main() -> None:
             if args.name == "semcog":
                 larger["skims_added.omx"] = _semcog_skims(cache / wants["called"], larger)
         make_project(args.name, project, examples, larger)
+        zone_maps.add(args.name, project, cache)
     else:
         files = fetch(cache / args.name, SANDAG, SANDAG_SHA256)
         make_project(args.name, project, cache)

@@ -238,12 +238,12 @@ export function OffLink({ lines }) {
 }
 
 // A term that is switched off, k: its place among those. children: its numbers, which are only read here
-export function OffRow({ lines, k, label, formula, made, cols, children }) {
+export function OffRow({ lines, k, label, formula, cols, children }) {
   return html`<div class="tr row offr" style=${`grid-template-columns: ${cols}`} data-off=${k}><span class="rn">–</span>
     <span class="rh"><span class="offh"><span class="tl">${label}<span class="chip" title="A run does without it. The file has it as a comment">Off</span></span>
         <${Tool} is="on" aria-label=${`Switch on: ${label}`} title=${`${CTRL}/`} onClick=${() => lines.on(k)}>Switch on<//>
         <${Tool} is="drop" aria-label=${`Delete: ${label}`} onClick=${() => lines.drop(k)}>Delete<//></span>
-      <span class="ft">${formula}</span>${made}</span>${children}</div>`;
+      <span class="ft">${formula}</span></span>${children}</div>`;
 }
 
 // ------------------------------------------------------------------ a copy

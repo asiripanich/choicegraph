@@ -97,7 +97,9 @@ def build(chat: Chat, name: str = "") -> MCPServer:
 
     apps = Apps()  # what the SDK calls the extension of the protocol that shows a chart in the chat
     apps.add_html_resource(CHART, (Path(__file__).parent / "chart.html").read_text(encoding="utf-8"), title="Results")
-    tiles = ResourceCsp(resource_domains=["https://tile.openstreetmap.org"])  # the base map, once somebody picks it
+    tiles = ResourceCsp(  # the base maps, once somebody picks one: one comes as shapes, the other as pictures
+        connect_domains=["https://tiles.openfreemap.org"], resource_domains=["https://tile.openstreetmap.org"]
+    )
     apps.add_html_resource(MAP, page("map.html", ("zone-map.css",)), title="Map", csp=tiles)
     reads = ToolAnnotations(read_only_hint=True, open_world_hint=False)
     adds = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False)

@@ -36,7 +36,7 @@
 - {at: models/arrange, name: Change the order of the run, says: ["Drag a stage or a step, or use its arrows.", "The page says when a step would come before what it reads."], video: app-arrange, docs: ui-model#the-order-of-the-run}
 - {at: models/add, name: Add a step, says: ["Pick a kind of step and what it is about.", "The page says what would not fit before anything is added."], video: app-add-step, docs: ui-model#add-a-step}
 - {at: models, name: Take a change back, says: ["Ctrl+Z takes back the last edit of this step.", "Show changes, at the bottom, has Undo for each of them."], docs: ui#undo-and-revert}
-- {at: models, name: See what a name means, says: ["Click a name in an open term or a formula.", "You see its value or formula, and which step writes it."], docs: ui#what-a-name-is}
+- {at: models, name: See what a name means, says: ["Point at a dotted name in a formula, or tap it, to see how the model works it out.", "Click a term, then a name under it, to see its value and which step writes it."], docs: ui#what-a-name-is}
 - {at: models, name: Save a model as a page, says: ["The page opens in any browser, for somebody without choicegraph."], video: save-as-a-page, docs: ui-model#save-as-a-page}
 
 # ---- Scenarios
@@ -99,4 +99,4 @@
 - {at: explain, name: See how each trip was made, says: ["Click a person. The timeline then has a line for each mode, such as walking or transit."], video: households, docs: ui-results#one-person}
 - {at: explain/model, name: Explain a whole model, says: ["Pick an option to see who took it, and what sets them apart from those who did not."], video: explain-a-whole-model, docs: ui-whole-model}
 - {at: explain/model, name: Ask what if one part counted more, says: ["Pick a part of the utility, such as parking, and drag the slider.", "Only this model is made again. For the whole effect, run a scenario."], video: explain-a-whole-model, docs: ui-whole-model#what-if}
-- {at: results/map, more: [results/roads, explain], name: Put a map under the results, says: ["Press Base map on the map, and pick one."], video: base-map, docs: ui-base-map}
+- {at: results/map, more: [results/roads, explain], name: Put a map under the results, says: ["A quiet map of the place lies under your results. Press Base map to pick another, or None."], video: base-map, docs: ui-base-map}
