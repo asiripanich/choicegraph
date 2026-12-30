@@ -4,7 +4,7 @@ import { html, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState
 import { bands, first, fmt, focusOn, hourName, labelOf, leave, plural, shade, Stopped, tint, useDraft, useKept } from "./common.js";
 import { readNumber } from "./clipboard.js";
 import { copyOf, lined, MoveTools, OffLink, OffRow, placeOf, TermTools, useLines } from "./lines.js";
-import { Briefs, marked, pieceAt, useAsked } from "./names.js";
+import { Briefs, Made, madeIn, marked, pieceAt, useAsked } from "./names.js";
 import { onPhone, Pad } from "./pad.js";
 import { formulaOf, Views } from "./pills.js";
 import { boxOf, Chosen, Grip, RangeBar, ranged, timesIn, timesOf, useRange } from "./range.js";
@@ -370,7 +370,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
     if (ref && ref.span === "each") return heads.map((h) => still(cells.slice(h.from, h.from + h.count)));
     return html`${still(cells.filter((c) => c !== NO_CELL).slice(0, 1))}${n > 1 ? html`<${Empty} span=${n - 1} />` : null}`;
   };
-  const offRow = (k) => html`<${OffRow} key=${`off ${k}`} lines=${lines} k=${k} label=${sheet.off[k].label} formula=${formulaOf(model, model.off[k], view)} cols=${cols}>${stillOf(sheet.off[k].refs)}<//>`;
+  const offRow = (k) => html`<${OffRow} key=${`off ${k}`} lines=${lines} k=${k} label=${sheet.off[k].label} formula=${formulaOf(model, model.off[k], view)} made=${html`<${Made} model=${model} one=${model.off[k]} />`} cols=${cols}>${stillOf(sheet.off[k].refs)}<//>`;
   const isZero = (ref) => {
     const cells = cellsOf(ref);  // a number that was just emptied keeps its row in sight
     return cells.some((c) => c >= 0) && cells.filter((c) => c !== NO_CELL).map(numbers.at).every((c) => !c.value && c.was === undefined);
@@ -378,7 +378,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
 
   // ---- rows
   const has = (...said) => said.join(" ").toLowerCase().includes(words);
-  const matches = (some, label) => !words || some.includes(writing) || some.includes(copying) || some.some((t) => has(sheet.labels[t], label || "", terms[t].text));
+  const matches = (some, label) => !words || some.includes(writing) || some.includes(copying) || some.some((t) => has(sheet.labels[t], label || "", terms[t].text, ...madeIn(model, terms[t]).map((x) => x.one ? x.one.text : "")));
   const rowOf = (some, cells, label, subs) => {
     lines.row(some);
     const t = terms[some[0]];
@@ -391,7 +391,8 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
         ${alone && writing === some[0] ? html`<span class="rh writes">${writer({ term: writing, title: `Term ${writing + 1}`, save: change })}</span>` : html`<span class="rh">
           <button class="tb" onClick=${(e) => { e.currentTarget.focus(); flipRow(some, on); }} onKeyDown=${(e) => { if (e.key === "F2") { e.preventDefault(); if (alone) start(some[0]); } }} aria-expanded=${on ? "true" : "false"}>
             <span class="tl" title=${lines.moves(some) ? "Click to open, drag to move" : null}>${name}${alone ? null : html`<span class="chip">${some.length} terms</span>`}</span></button>
-          <span class="ft" onClick=${opens}>${formulaOf(model, t, view, { narrow: !!cells.cols })}${alone ? null : html`<span class="mut">and ${some.length - 1} more</span>`}</span></span>`}
+          <span class="ft" onClick=${opens}>${formulaOf(model, t, view, { narrow: !!cells.cols })}</span>${on ? null : html`<${Made} model=${model} one=${t} open=${() => flipRow(some, on)} />`}
+          ${alone ? null : html`<span class="moreterms" onClick=${opens}>and ${plural(some.length - 1, "more term")}</span>`}</span>`}
         ${missing.length ? html`<span class="td" style="grid-column: 3 / -1"><span class="warn">p.${missing[0]} has no number yet</span>
           <button class="link sm" onClick=${() => edit("add_rows", { rows: newRows(model, missing[0], t.text) })}>Add it</button></span>` : cells.body}
       </div>
