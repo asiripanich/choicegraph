@@ -125,6 +125,11 @@ No starter chooses otherwise than with 0.5.0. This does:
   ([Say where the files come from](docs/models/inputs.md#say-where-the-files-come-from)). The data of the
   Brisbane example come this way, ready-made, from [a repository of their own](https://github.com/asiripanich/choicegraph-data).
 
+### Installing
+
+- **choicegraph needs Polars 2.2 or later, below 3.** It accepted 1.36.1 and later, while its tests run on 2.2.0. The choices are the same. A run of 500,000 households of the MTC starter took 4.2 GB
+  at its highest with Polars 2.2.0, and 7.2 GB with 1.36.1.
+
 ### Repairs
 
 - **A choice among tens of thousands of zones no longer takes more memory with each chunk of choosers.** Each chunk kept a list of every zone until the step ended. The parking location of the

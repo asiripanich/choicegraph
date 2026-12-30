@@ -27,7 +27,7 @@ classifiers = [
 requires-python = ">=3.11"
 # Every floor is the lowest version the whole suite passes on (uv pip install --resolution lowest-direct).
 dependencies = [
-    "polars>=1.36.1",   # the first that reads GeoParquet as GeoPandas writes it (map: of project.yaml)
+    "polars>=2.2,<3",   # not the lowest that works: the one the tests run on (1.x reads lazy queries with another engine)
     "numpy>=1.26",
     "numba>=0.60",
     "pyyaml>=6",
