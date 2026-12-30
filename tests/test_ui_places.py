@@ -96,7 +96,7 @@ LATER = [  # each goes from here with the pull request that gives it a place
 ]
 DATA = """
 inputs: {zones: {file: land_use.csv, python: data.py:build, args: {a: 1}}}
-fetch: {the zones: {files: [land_use.csv], command: make them}}
+fetch: {the zones: {files: [land_use.csv], command: make them}, the rest: {files: [b.csv], from: 'https://example.org/b.csv', sha256: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}}
 map: {zones: zones.gpkg, layer: zones}
 """
 BY_ITS_PAGE = {

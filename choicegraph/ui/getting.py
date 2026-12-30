@@ -1,5 +1,5 @@
 """Bringing the files that a run needs and does not find: the project's own command under fetch: of project.yaml, in a child
-process (child.py), once the reader has pressed for it. The page names an entry and sends the command that it showed, which has
+process (child.py), or `choicegraph fetch` where the entry has an address, once the reader has pressed for it. The page names an entry and sends the command that it showed, which has
 to be the one that the project has: a page starts no command of its own. What installs a Python package is not run here, as it
 changes the Python that the app itself runs on.
 
@@ -20,6 +20,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from ..core.settings import archive
 from ..core.settings.fetch import TABLES
 from ..errors import SpecError
 from .child import Child, refuse_beside
@@ -39,6 +40,7 @@ class Getting(Child):
         self.lacks: list[ToGet] = []  # what a run lacked when it began, for as long as it goes
         self.files: dict[str, list[Path]] = {}  # each of its files -> where it may be
         self.before: dict[Path, tuple[int, int]] = {}  # those that were there when it began
+        self.part: Path | None = None  # what a download has so far
         self.needs: dict[str, list[Path]] = {}  # those that the project lacked then -> where it did
 
     def start(self, ws: "Workspace", asked: Mapping) -> dict:
@@ -56,10 +58,13 @@ class Getting(Child):
             raise SpecError(f"the project's command for {name or 'these files'} is another one now: look at it again")
         refuse_beside(self.beside)
         self.lacks, self.files = state.lacks, fetch.paths(inputs)
+        self.part = archive.part_of(fetch, inputs) if fetch.address else None
         zones, nodes = map_says(loaded.decl, loaded.decl.options)  # no run needs them, so they are not in lacks
         self.needs = _needs(self.files, (p for t in (*state.lacks, *zones, *nodes) for p in t.files))
         self.before = self._there()
-        return self.begin(name, _in_its_shell(fetch, inputs), fetch.shown(inputs))
+        return self.begin(
+            name, fetch.asked(inputs) if fetch.address else _in_its_shell(fetch, inputs), fetch.shown(inputs)
+        )
 
     def stop(self) -> dict:
         if not self.running():
@@ -101,7 +106,7 @@ class Getting(Child):
     def _there(self) -> dict[Path, tuple[int, int]]:
         """The files of the entry that are there: when each was written, and its bytes."""
         out = {}
-        for path in (p for places in self.files.values() for p in places):
+        for path in (*(p for places in self.files.values() for p in places), *([self.part] if self.part else [])):
             with suppress(OSError):
                 if path.is_file():
                     out[path] = (path.stat().st_mtime_ns, path.stat().st_size)

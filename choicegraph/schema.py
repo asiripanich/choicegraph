@@ -215,8 +215,21 @@ _FETCH = obj(
             "the command that brings them; {inputs} is the inputs folder, {here} the folder of this project.yaml, "
             "{python} the Python that choicegraph runs on",
         ),
+        "from": described(
+            {"type": "string", "pattern": "^https?://"},
+            "in place of command: the address of a .tar.gz or .zip that holds them, or of the one file; choicegraph fetch "
+            "downloads it",
+        ),
+        "sha256": described(
+            {"type": "string", "pattern": "^[0-9a-fA-F]{64}$"},
+            "the SHA-256 checksum of the file at from:; any other file is refused",
+        ),
+        "to": described(
+            STR,
+            "the folder that what is at from: goes to, with {inputs} or {here} (default: {inputs}, the inputs folder)",
+        ),
     },
-    ("files", "command"),
+    ("files",),
 )
 _STEP_CHANGE = {
     "type": ["object", "null"],
@@ -257,8 +270,8 @@ PROJECT = obj(
         ),
         "fetch": described(
             {"type": "object", "additionalProperties": {"anyOf": [_FETCH, {"type": "null"}]}},
-            "the commands that bring the data files, by what each brings (the example's data): shown when a file is not "
-            "there, and never run by choicegraph (null takes out one of the project it extends)",
+            "what brings the data files, by what each brings (the example's data): a command, shown when a file is not there and "
+            "never run by itself, or an address that choicegraph fetch downloads (null takes out one of the project it extends)",
             "Commands that bring the files",
         ),
         "map": described(
