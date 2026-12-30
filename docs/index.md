@@ -64,11 +64,11 @@ which, and the columns between them). `choicegraph graph PROJECT -o page.html` m
 ## Faster than ActivitySim, in less memory
 
 choicegraph runs 3 to 7 times faster than ActivitySim 1.6.0 with sharrow, with a half to a fifth of its peak memory on the smaller
-tests. The whole MTC region, 2.9 million households, takes **6.3 minutes on 8 cores**
-([every figure, and how it was measured](performance.md#v0-1-0-benchmark), and [why it is faster](why-faster.md)).
+tests. The whole MTC region, 2.9 million households, takes **4.8 minutes on 8 cores** of a laptop
+([every figure, and how it was measured](performance.md), and [why it is faster](why-faster.md)).
 
 ```{image} _static/performance/v010-region-vs.svg
-:alt: Whole MTC region on 8 cores. choicegraph 6.3 minutes with shadow pricing on, against ActivitySim's published 160.6 minutes (a pre-release of 1.3, a different machine). With shadow pricing off, choicegraph 6.3 minutes against ActivitySim 1.6 at 2 hours, run in ten slices.
+:alt: Whole MTC region on 8 cores. choicegraph 0.6 takes 4.8 minutes with shadow pricing on, against ActivitySim's published 160.6 minutes (a pre-release of 1.3, a different machine). With shadow pricing off, choicegraph 0.1 takes 6.3 minutes against ActivitySim 1.6 at 2 hours, run in ten slices.
 :width: 100%
 ```
 

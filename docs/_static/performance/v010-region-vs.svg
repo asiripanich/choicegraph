@@ -2,9 +2,9 @@
 <rect width="720" height="270" rx="6" fill="var(--cg-paper, #ffffff)"/>
 <text class="cg-title" x="16" y="24">Whole MTC region, 2.9 million households, 8 cores (shorter is faster)</text>
 <text x="16" y="58" font-weight="600" font-size="12">Ours with shadow pricing on, and ActivitySim's published run</text>
-<text x="292" y="79" text-anchor="end">choicegraph 0.1</text>
-<rect x="300" y="66" width="11.0" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
-<text x="317.0" y="80">6.3 min</text>
+<text x="292" y="79" text-anchor="end">choicegraph 0.6</text>
+<rect x="300" y="66" width="8.4" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+<text x="314.4" y="80">4.8 min</text>
 <text x="292" y="107" text-anchor="end">ActivitySim, published figure*</text>
 <rect x="300" y="94" width="280.0" height="18" rx="3" fill="var(--cg-rest-soft, #d0ccd9)"/>
 <text x="586.0" y="108">2.7 hours</text>
