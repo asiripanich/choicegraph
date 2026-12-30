@@ -59,7 +59,7 @@ def test_an_edit_runs_again_from_its_step_on_and_the_rest_is_taken_from_the_run(
         "accessibility",
     ]
     assert {r["name"]: r["places"] for r in ws.runs()["runs"]} == {"base": True, "run-2": False}
-    assert ahead(ws, "run-2")["why"] == "run-2 kept no places to carry on from."
+    assert ahead(ws, "run-2")["why"] == "run-2 kept no checkpoints."
 
 
 def test_it_says_why_there_is_nothing_to_carry_on(city):
@@ -99,7 +99,7 @@ def test_the_command_takes_the_rest_from_the_run_and_leaves_that_as_it_is(city):
     assert typed(**{"from": "base", "name": "run-2"})["way"] == ["run-2"]
     for args, why in (
         ({"from": "base", "name": "base"}, "stays as it is"),
-        ({"from": "nothing"}, "no saved run that kept places"),
+        ({"from": "nothing"}, "no saved run that kept checkpoints"),
         ({"from": "--base"}, "not a value"),
     ):
         with pytest.raises(SpecError, match=why):

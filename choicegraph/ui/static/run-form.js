@@ -106,16 +106,16 @@ function Runs({ data, form, setForm, flows, chosen, choose, reads, send, toStudy
     ${flows.length > 1 ? html`<label class="r-field"><span>Flow</span><select value=${chosen} onChange=${set("flow")}>
       ${flows.map((f, k) => html`<option value=${f}>${f}${k ? "" : " (the first)"}</option>`)}</select></label>` : null}
     ${alone ? field("name", "Save it as", "", would && ask ? would.saves[things[0].id] || "" : "") : null}
-    <h4>How much <small>Empty: as the project says</small></h4>
+    <h4>Households and seeds <small>Empty: as the project says</small></h4>
     ${field("sample", "Households", "a number, or a share such as 10%", holds.sample)}
     ${models.length ? field("seed", "Random seed", both ? "a study keeps the project's" : "", holds.seed, { inputmode: "numeric" }) : null}
-    ${models.length ? field("seeds", "Again with other seeds", "how many runs of each", "1", { inputmode: "numeric" }) : null}
+    ${models.length ? field("seeds", "Runs with other seeds", "how many runs of each", "1", { inputmode: "numeric" }) : null}
     ${data.several ? html`<button class="r-fold" aria-expanded=${form.more ? "true" : "false"} onClick=${() => setForm({ ...form, more: !form.more })}><i aria-hidden="true">${form.more ? "▾" : "▸"}</i> Memory, cores, checkpoints</button>
       ${form.more ? html`${piece ? null : field("memory", "Memory", "GB, or a share such as 80%", holds.memory)}
         ${piece || !models.length ? null : field("workers", "Blocks at once", "in one run", "automatic")}
         ${many ? field("at_once", "Runs at once", "", "as many as fit", { inputmode: "numeric" }) : null}
         ${field("cores", "Processor cores", "", holds.cores, { inputmode: "numeric" })}
-        ${models.length ? html`<label class="r-field"><span>Places to carry on from${piece ? html`<small>The run goes in one piece then, so memory and blocks do not go with it</small>` : null}</span>
+        ${models.length ? html`<label class="r-field"><span>Checkpoints${piece ? html`<small>The run goes in one piece then, so memory and blocks do not go with it</small>` : null}</span>
           <select value=${form.checkpoint} onChange=${set("checkpoint")}><option value="">${holds.checkpoint ? "as the project says" : "none"}</option><option value="all">after every step</option></select></label>` : null}` : null}` : null}
     <${Rare} ...${{ form, put, holds, runs: data.runs, scenarios, models: models.length > 0, choose }} />
     ${wrong && ask ? html`<div class="fit bad why" role="alert">${wrong}</div>` : null}

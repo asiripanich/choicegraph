@@ -145,7 +145,7 @@ def test_places_to_carry_on_from_leave_the_memory_and_the_blocks_to_themselves(c
         ({"sample": "many"}, "Households: a number, a share such as 10%, ids such as [12, 15], or all, not 'many'"),
         ({"sample": "--out"}, "Households: "),
         ({"seed": "-1"}, "Random seed: a whole number, 0 or more, not '-1'"),
-        ({"seeds": "0"}, "Again with other seeds: a whole number, 1 or more, not '0'"),
+        ({"seeds": "0"}, "Runs with other seeds: a whole number, 1 or more, not '0'"),
         ({"memory": "--out /etc"}, "Memory: GB such as 8, or a share such as 80%, not '--out/etc'"),
         ({"workers": "2 --no-save"}, "Blocks at once: a whole number, 1 or more, or auto, not '2 --no-save'"),
         ({"cores": "all"}, "Processor cores: a whole number, 1 or more, not 'all'"),

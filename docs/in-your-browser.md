@@ -203,7 +203,7 @@ worker, which does the run and sends its progress and results back. Stopping the
 
 - **The choices are the same** as those of an installed choicegraph: a test holds every share of all 45 steps to them.
 - **What is left out:** a run uses one core, so the form has no **Memory, cores, checkpoints**. Some things that make many runs need choicegraph on a computer: studies,
-  [the value that meets a goal](find-a-value.md), and which change of a scenario did what. The project is one of the nine examples; you can't bring your own files yet.
+  [the value that meets a goal](find-a-value.md), and the effect of each change of a scenario. The project is one of the nine examples; you can't bring your own files yet.
 
 ## Several seeds, for a range
 
@@ -211,7 +211,7 @@ worker, which does the run and sends its progress and results back. Stopping the
 :file: _generated/showcase/video-browser-seeds.html
 ```
 
-Type a number in **Again with other seeds** and each thing that you tick is run that many times, one run after the other. **Results** then pairs the seeds and shows the range of each change, also
+Type a number in **Runs with other seeds** and each thing that you tick is run that many times, one run after the other. **Results** then pairs the seeds and shows the range of each change, also
 for [what one run gives no range](how-sure.md#when-to-run-several-seeds).
 
 The form takes any number. Under the button it says about how long the runs take, and it warns when the runs would take much of the tab's memory, sooner on a phone and in Safari. A run of the Bay Area takes

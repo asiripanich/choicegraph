@@ -117,5 +117,5 @@ Each run gets a folder of its own for the segment, `runs/<run>/compare/<segment>
 :hidden:
 
 Who gains <who-gains>
-What did what <what-did-what>
+Effect of each change <what-did-what>
 ```

@@ -52,8 +52,8 @@ def test_a_whole_household_and_three_people_have_theirs(ws):
 @pytest.mark.parametrize(
     "args, why",
     [
-        ({"alt": "H", "types": ["2", "1"]}, "has a number for that already"),
-        ({"alt": "H", "all": "3"}, "has a number for that already"),
+        ({"alt": "H", "types": ["2", "1"]}, "has a coefficient for that already"),
+        ({"alt": "H", "all": "3"}, "has a coefficient for that already"),
         ({"alt": "H", "all": "1"}, "2 or more"),
         ({"alt": "H", "types": ["1", "1", "1", "1"]}, "at most 3 people"),
         ({"alt": "X", "types": ["1"]}, "changed since"),
