@@ -4154,7 +4154,8 @@ def test_the_next_step_of_an_estimation_follows_what_became_of_it(surveyed, page
         step.get_by_text(f"Next: {says}", exact=True).wait_for()
         buttons = step.get_by_role("button")
         assert (buttons.last.inner_text() if buttons.count() else None) == button, says
-    page.unroute_all(behavior="wait")  # a page asks how a fit goes until it is closed
+    page.goto("about:blank")  # a page asks how a fit goes until it is left, and what is under way then needs no answer
+    page.unroute_all(behavior="ignoreErrors")
 
 
 def test_the_numbers_that_an_import_holds_are_seen_and_fitted_after_all(surveyed, page):
