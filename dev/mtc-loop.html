@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/87a7dd647688bd1b872883fe9fb7026ccdc8666b">87a7dd6</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1391a359c08d3f83fe6a611ccc9635c2955b7000">1391a35</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -388,6 +388,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-19" name="toctree-checkbox-19" role="switch" type="checkbox"/><label for="toctree-checkbox-19"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.7.html">0.7</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.6.html">0.6</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.5.html">0.5</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.4.html">0.4</a></li>
@@ -453,6 +454,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </figure>
 <p><code class="docutils literal notranslate"><span class="pre">examples/mtc/loop-region</span></code> is ActivitySim's prototype_mtc_full example (1,454 zones) on choicegraph's models. The run simulates 50,000
 households (131,787 people), a random 1.7% of the region's 2.88 million.</p>
+<p><strong>Without installing anything:</strong> <a class="reference internal" href="in-your-browser.html#id1"><span class="std std-ref">a small one runs in your browser</span></a>, with 25 zones, made-up traffic and no transit lines.</p>
 <p>It runs from a clone of the repository, because the example folders are not in the pip package. To run the MTC models alone, from
 <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">choicegraph</span></code>, use the <a class="reference internal" href="quickstart.html"><span class="std std-doc">quickstart</span></a>.</p>
 <div class="cg-figure">
@@ -679,7 +681,7 @@ order of the run:</p>
 <span class="w">  </span><span class="nt">school_location</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">shadow_pricing</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">}</span>
 <span class="w">  </span><span class="nt">workplace_location</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">shadow_pricing</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">}</span>
 <span class="nt">inputs</span><span class="p">:</span><span class="w">                          </span><span class="c1"># beside the starter's</span>
-<span class="w">  </span><span class="nt">links</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="nv">network/links</span><span class="p p-Indicator">,</span><span class="nt"> python</span><span class="p">:</span><span class="w"> </span><span class="nv">adapters.py</span><span class="p p-Indicator">:</span><span class="nv">region_links</span><span class="p p-Indicator">}</span>
+<span class="w">  </span><span class="nt">links</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="nv">network/links</span><span class="p p-Indicator">,</span><span class="nt"> python</span><span class="p">:</span><span class="w"> </span><span class="s">"adapters.py:region_links"</span><span class="p p-Indicator">}</span>
 <span class="w">  </span><span class="nt">transit_segments</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="nv">network/transit_segments</span><span class="p p-Indicator">}</span>
 <span class="w">  </span><span class="nt">walk_links</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="nv">network/walk_links</span><span class="p p-Indicator">}</span>
 <span class="nt">map</span><span class="p">:</span><span class="w">                             </span><span class="c1"># beside the starter's zones</span>

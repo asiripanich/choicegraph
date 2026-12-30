@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/87a7dd647688bd1b872883fe9fb7026ccdc8666b">87a7dd6</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1391a359c08d3f83fe6a611ccc9635c2955b7000">1391a35</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -388,6 +388,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-19" name="toctree-checkbox-19" role="switch" type="checkbox"/><label for="toctree-checkbox-19"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="whats-new/0.7.html">0.7</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.6.html">0.6</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.5.html">0.5</a></li>
 <li class="toctree-l2"><a class="reference internal" href="whats-new/0.4.html">0.4</a></li>
@@ -458,9 +459,9 @@ It opens the same version of the app as <a class="reference external" href="http
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
 <section id="two-examples">
-<span id="seven-examples"></span><h2>Seven examples<a class="headerlink" href="#two-examples" title="Link to this heading">¶</a></h2>
-<p>Pick one from the list <strong>Example</strong> on the black bar. The page fetches the data of that one alone. Two are there to start with, and
-<a class="reference internal" href="#activitysims-examples">five more are ActivitySim's</a>.</p>
+<span id="eight-examples"></span><h2>Eight examples<a class="headerlink" href="#two-examples" title="Link to this heading">¶</a></h2>
+<p>Pick one from the list <strong>Example</strong> on the black bar. The page fetches the data of that one alone. Two are there to start with,
+<a class="reference internal" href="#traffic-on-the-roads">one has traffic on its roads</a>, and <a class="reference internal" href="#activitysims-examples">five more are ActivitySim's</a>.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -496,6 +497,29 @@ stay off the roads, so no trip gets slower. <strong>Too few people walk:</strong
 every other mode stays within about 1 of 100.</p>
 <p>To estimate there, open <strong>Run</strong>, <strong>Estimate it</strong>, pick <code class="docutils literal notranslate"><span class="pre">long_term</span></code> or <code class="docutils literal notranslate"><span class="pre">rides</span></code>, and press <strong>Start the fit</strong>. Each takes about 15 seconds. The example's other seven estimations are left
 out: that of the modes had not ended after two and a half minutes in a browser.</p>
+<section id="traffic-on-the-roads">
+<span id="id1"></span><h3>Traffic on the roads<a class="headerlink" href="#traffic-on-the-roads" title="Link to this heading">¶</a></h3>
+<p><strong>See what the traffic does to people's choices, and what they do to the traffic.</strong> <a href="in-your-browser/index.html?example=bay-area-roads">San Francisco Bay Area, with road traffic</a>
+is the first example with its car trips on real roads. Full roads get slower, the slower times go back to the models, and people choose again: three times in one run, until the trips settle.</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/roads-tab.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/2f9dafbbd0c8ef245d064c9e1917d092252d7e28/videos/roads-tab.mp4" aria-label="Video: Traffic on the roads, in your browser, 1:06"></video>
+<figcaption><strong>Video, 1:06.</strong> Pick the example with road traffic on the page that runs in your browser, make driving dearer, and see which roads get quieter. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="The Results tab in the browser tab, on a map of downtown San Francisco in the morning peak, when driving costs more: roads with fewer vehicles than in the saved run are orange" src="_images/in-your-browser-roads.png" /></p>
+<p><strong>Try it:</strong> open <strong>Run</strong>, tick <code class="docutils literal notranslate"><span class="pre">dearer_driving</span></code>, where a mile costs 25 cents in place of 18, and press <strong>Start the run</strong>. Then open <strong>Roads and transit</strong> under <strong>Results</strong>
+(<a class="reference internal" href="ui-roads.html"><span class="std std-doc">how to read the map</span></a>).</p>
+<ul class="simple">
+<li><p><strong>A run takes about 2 minutes on a computer,</strong> and 2.3 GB of memory in Chrome or 3.4 GB in Safari's engine. The page downloads 15 MB for this example, and 18 MB more with its first run.</p></li>
+<li><p><strong>A phone shows the saved run and starts none</strong>, as it has too little memory.</p></li>
+<li><p><strong>The traffic is made up.</strong> The 5,000 homes would leave the roads empty, so each car trip counts as 1,170. It says nothing about San Francisco.</p></li>
+<li><p><strong>Transit lines are left out:</strong> they need more memory than a tab has. <a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/loop">The same example on a computer</a> has them, and
+<a class="reference internal" href="mtc-loop.html"><span class="std std-doc">the loop with the roads</span></a> shows the whole region.</p></li>
+</ul>
+<p>The roads are those of the <a class="reference external" href="https://github.com/BayAreaMetro/TM1_2015_Base_Network">Metropolitan Transportation Commission</a>. <a class="reference external" href="https://www.aequilibrae.com">AequilibraE</a> puts the cars on them, as it does
+<a class="reference internal" href="extensions/aequilibrae.html"><span class="std std-doc">on a computer</span></a>: name it in work that you make with this example, as its licence asks.</p>
+</section>
 <section id="activitysims-examples">
 <span id="activitysim-s-examples"></span><h3>ActivitySim's examples<a class="headerlink" href="#activitysims-examples" title="Link to this heading">¶</a></h3>
 <p><strong>Open the model that is most like your region's.</strong> Each is one of <a class="reference internal" href="activitysim-models.html"><span class="std std-doc">ActivitySim's own examples</span></a>, turned into a choicegraph project as
@@ -602,7 +626,7 @@ version from the whole one.</p>
 <h2>A change, start to finish<a class="headerlink" href="#a-change-start-to-finish" title="Link to this heading">¶</a></h2>
 <ol class="arabic simple">
 <li><p><strong>Change a number.</strong> Under <strong>Models</strong>, open any step and click a number, such as the one for bikes in <code class="docutils literal notranslate"><span class="pre">tour_mode_choice</span></code>.</p></li>
-<li><p><strong>Run it.</strong> Under <strong>Run</strong>, press <strong>Start the run</strong>. Every household chooses again, in about half a minute.</p></li>
+<li><p><strong>Run it.</strong> Under <strong>Run</strong>, press <strong>Start the run</strong>. Every household chooses again, in about half a minute without roads.</p></li>
 <li><p><strong>Compare.</strong> Under <strong>Results</strong>, tick your run beside <code class="docutils literal notranslate"><span class="pre">base</span></code>: who changed, and to what. For a scenario, <a class="reference internal" href="who-gains.html"><span class="std std-doc"><strong>Who gains</strong></span></a> says it in money or minutes, after some seconds the first time.</p></li>
 <li><p><strong>Ask why.</strong> Under <strong>Explain</strong>, follow one household through its day on a map, and click a trip to see why it was chosen.</p></li>
 <li><p><strong>Keep it.</strong> Press <strong>Download this project</strong> on the black bar.</p></li>
@@ -645,7 +669,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
   <text class="cg-label" x="575" y="76" text-anchor="middle">unzip</text>
 </svg>
 </div>
-<p><strong>Download this project</strong> is on the black bar, and under <strong>Project</strong>, <strong>Files</strong>. The zip has every file of the project as you left it, 1 to 6 MB in all. On a computer with
+<p><strong>Download this project</strong> is on the black bar, and under <strong>Project</strong>, <strong>Files</strong>. The zip has every file of the project as you left it, 1 to 13 MB in all. On a computer with
 <a class="reference internal" href="install.html"><span class="std std-doc">choicegraph installed</span></a>:</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>unzip<span class="w"> </span>myregion.zip<span class="w">          </span><span class="c1"># or double-click it</span>
 choicegraph<span class="w"> </span>ui<span class="w"> </span>myregion
@@ -714,7 +738,7 @@ Downloads. Send it to your computer from there.</p>
 <td><p>an install</p></td>
 </tr>
 <tr class="row-even"><td><p><strong>One run of an example</strong></p></td>
-<td><p>about half a minute</p></td>
+<td><p>about half a minute, or 2 minutes with roads</p></td>
 <td><p>about 10 seconds, after the first</p></td>
 </tr>
 </tbody>
@@ -725,14 +749,14 @@ Downloads. Send it to your computer from there.</p>
 <h2>What to know<a class="headerlink" href="#what-to-know" title="Link to this heading">¶</a></h2>
 <ul>
 <li><p><strong>A reload forgets.</strong> Your changes and runs last as long as the page is open. To keep your changes, <a class="reference internal" href="#download-this-project">download the project</a>.</p></li>
-<li><p><strong>It needs memory:</strong> while a run goes, about 1.4 GB in Chrome and 2.2 GB in Safari. Use a recent Chrome, Edge, Firefox or Safari.</p></li>
+<li><p><strong>It needs memory:</strong> while a run goes, about 1.4 GB in Chrome and 2.2 GB in Safari, and more <a class="reference internal" href="#traffic-on-the-roads">with roads</a>. Use a recent Chrome, Edge, Firefox or Safari.</p></li>
 <li><p><strong>On a phone or a tablet</strong> the app takes less, about 1 GB in Chrome and 1.7 GB in Safari, and waits while a run goes: the black bar names the step it is at, and a run can't be stopped.
 We tried the Bay Area on an iPhone, and Brisbane only at the size of a phone, where it took less memory. A phone ends a page that takes too much memory, so an older one may not finish a run.</p>
 <img src="_static/in-your-browser-phone.png" width="520" alt="The Run screen on a phone: while a run goes, the black bar names the step it is at; after it, run-2 is finished, and each step has its time">
 </li>
 <li><p><strong>The choices are the same</strong> as those of an installed choicegraph: a test holds every share of all 45 steps to them.</p></li>
-<li><p><strong>What is left out:</strong> a run uses one core, so the form has no <strong>Memory, cores, checkpoints</strong>, and there is no road assignment. What makes many runs needs choicegraph on a computer: studies, other
-seeds, <a class="reference internal" href="find-a-value.html"><span class="std std-doc">the value that meets a goal</span></a>, and which change of a scenario did what. The project is one of the seven examples; you can't bring your own files yet.</p></li>
+<li><p><strong>What is left out:</strong> a run uses one core, so the form has no <strong>Memory, cores, checkpoints</strong>. What makes many runs needs choicegraph on a computer: studies, other
+seeds, <a class="reference internal" href="find-a-value.html"><span class="std std-doc">the value that meets a goal</span></a>, and which change of a scenario did what. The project is one of the eight examples; you can't bring your own files yet.</p></li>
 </ul>
 <details>
 <summary>How it is made</summary>
@@ -740,6 +764,10 @@ seeds, <a class="reference internal" href="find-a-value.html"><span class="std s
 there, so NumPy works out the utilities and tables are kept as Arrow. <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">scripts/ui_tab/build.py</span></code> makes the page, and the docs site makes it again at every build, with the models as they are then. Brisbane's
 data come from one small file, and the models and data of ActivitySim's examples from its source package on PyPI, whose checksums the build compares. If a file can't be
 fetched then, the build stops and the page stays as it was. If your browser can't fetch the file of an example, the black bar says so.</p>
+<p><strong>AequilibraE here is our own build of it.</strong> Its makers publish version 2.0.0 for computers and none for browsers, so
+<a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/scripts/ui_tab/aequilibrae_wasm">a script</a> takes their source from PyPI, changes three lines and compiles it on GitHub's machines. The three lines are about whole
+numbers, which are shorter in a browser. In our tests its traffic is the same as that of the installed one. This site serves it as <code class="docutils literal notranslate"><span class="pre">aequilibrae.zip</span></code>, with
+<a class="reference external" href="https://github.com/AequilibraE/aequilibrae/blob/develop/LICENSE.TXT">its licence</a>, and only the example with roads fetches it. If something is wrong with it, tell us and not them.</p>
 </details>
 </section>
 </section>
@@ -800,7 +828,8 @@ fetched then, the build stops and the page stays as it was. If your browser can'
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">Run a model in your browser</a><ul>
-<li><a class="reference internal" href="#two-examples">Seven examples</a><ul>
+<li><a class="reference internal" href="#two-examples">Eight examples</a><ul>
+<li><a class="reference internal" href="#traffic-on-the-roads">Traffic on the roads</a></li>
 <li><a class="reference internal" href="#activitysims-examples">ActivitySim's examples</a></li>
 </ul>
 </li>
