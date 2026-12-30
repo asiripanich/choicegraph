@@ -25,14 +25,14 @@ export const Icon = ({ is }) => is === "beta" ? html`<span class="beta" aria-hid
 export const Pill = ({ look, children, more = "", ...rest }) => html`<span class=${`pill w-${look.tint} ${more}`} ...${rest}><${Icon} is=${look.icon} />${children && html`<span>${children}</span>`}</span>`;
 
 export const GLYPH = { "*": "×", "==": "=", "!=": "≠", ">=": "≥", "<=": "≤", "-": "−" };
-const words = (key) => key === "alt" ? "option" : key.replace(/_/g, " ");
+const words = (key) => key === "alt" ? "alternative" : key.replace(/_/g, " ");
 
 // How the piece at i shows: {as: its kind on the page, text, title, look: whose it is, by: the key that a coefficient is read
 // by}. mean(i): what the name there is (vocab.js), or null. view: words or names
 export function shown(names, ps, i, view, mean) {
   const { k, t, key, name } = ps[i], file = view === "names";
   if (k === "coef") {
-    const by = key.join() === names.usualKey.join() ? "" : key.length ? `by ${key.map(words).join(", ")}` : "one number";
+    const by = key.join() === names.usualKey.join() ? "" : key.length ? `by ${key.map(words).join(", ")}` : "one coefficient";
     return { as: "pill", look: COEF, text: file ? name : bare(name), title: t, by };
   }
   if (k === "name") {
@@ -112,7 +112,7 @@ export function formulaOf(model, one, view = "words", { narrow = false, ask = nu
   return it;
 }
 
-export const VIEWS = [["words", "Words", "What each name is, in a word or two"], ["names", "Names", "The names as the file has them"], ["text", "Text", "The text of the file, as it is"]];
+export const VIEWS = [["words", "Labels", "What each name is, in a word or two"], ["names", "Names", "The names as the file has them"], ["text", "YAML", "The YAML of the file, as it is"]];
 // the switch between them: beside the head of the table of the formulas, or over formulas that stand in no table
 export function Views() {
   const { view, pick } = useContext(Spec), small = usePhone();

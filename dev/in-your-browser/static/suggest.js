@@ -61,7 +61,7 @@ export function suggest(names, { left, draft, right, fresh }, { term = null } = 
   if (head) {
     const leg = /^(\w+)\[/.exec(head), place = leg ? null : names.place(head);
     const some = leg ? [...names.each.keys()].map((x) => names.at(`${leg[1]}[alt].${x}`)).filter(Boolean) : place ? names.of(place) : [];
-    return add(place ? `${place.typed[0] || place.name}. ${place.says}` : "What each option reads", rank(some.map((x) => ({ ...named(names, x), code: x.name.slice(x.name.lastIndexOf(".") + 1) })), tail, [["code", 4], ["label", 2], ["says", -10]]), { place });
+    return add(place ? `${place.typed[0] || place.name}. ${place.says}` : "What each alternative reads", rank(some.map((x) => ({ ...named(names, x), code: x.name.slice(x.name.lastIndexOf(".") + 1) })), tail, [["code", 4], ["label", 2], ["says", -10]]), { place });
   }
 
   const call = callAround([...left, { k: "name", t: "" }], left.length), rows = names.counted([...left, { k: "name", t: "" }], left.length);
@@ -82,7 +82,7 @@ export function suggest(names, { left, draft, right, fresh }, { term = null } = 
     if (out.length) return out;
   }
   const given = [...names.given.keys()].map((name) => named(names, names.at(name)));
-  add(names.section === "period" ? "One time of day for all" : "The options", typed ? rank(given, typed, [["label", 0], ["code", 0]]) : given);
+  add(names.section === "period" ? "One time of day for all" : "The alternatives", typed ? rank(given, typed, [["label", 0], ["code", 0]]) : given);
   if (!typed) {
     const x = fresh ? names.at(names.canonical(draft) || "") : null;  // a name was opened: the others of its place
     if (x && !names.given.has(x.name)) {
@@ -103,7 +103,7 @@ const functions = (names) => [...names.functions.values()].map((f) => ({ kind: "
 const constants = (names) => [...names.constants.values()].map((c) => ({ kind: "constant", insert: `c.${c.name}`, label: c.word, code: `c.${c.name}`, says: c.says, look: names.whose.constants, entry: names.at(`c.${c.name}`) }));
 function beginnings(names) {
   const places = names.places.filter((p) => p.near && p.typed.length && p.name).map((p) => ({ kind: "place", insert: `${p.typed[0]}.`, label: `${p.typed[0]}.`, code: p.typed.join(" "), says: p.says, look: names.whose[p.table] || {}, count: names.of(p).length }));
-  if (names.section === "terms") places.unshift({ kind: "place", insert: "p.", label: "p.", code: "p coefficient number", says: "a number of the model", look: COEF, count: names.coefs.size });
+  if (names.section === "terms") places.unshift({ kind: "place", insert: "p.", label: "p.", code: "p coefficient number", says: "a coefficient of the model", look: COEF, count: names.coefs.size });
   if (names.constants.size) places.push({ kind: "place", insert: "c.", label: "c.", code: "c constant", says: "a constant of the project", look: names.whose.constants, count: names.constants.size });
   return places;
 }
@@ -118,11 +118,11 @@ function numbers(names, said, others, term, add, now = null) {
   const name = typed ? names.coef(said) : nameFor(names, others);
   const keys = [names.keyFor(others), names.usualKey, ...[...names.coefs.values()].map((c) => c.key)].filter((k, i, all) => all.findIndex((x) => x.join() === k.join()) === i).slice(0, 4);
   const made = names.has(name) || names.coefs.has(name) ? [] : keys.map((key, i) => ({ kind: "number", fresh: true, piece: keyed(names, name, key), insert: `p.${name}`, label: bare(name), code: name, look: COEF, coef: { name, key, terms: [], rows: [] },
-    says: `${i ? "" : "new, "}${key.length ? `one for each ${key.map((k) => k === "alt" ? "option" : k.replace(/_/g, " ")).join(" and ")}` : "one number"}` }));
+    says: `${i ? "" : "new, "}${key.length ? `one for each ${key.map((k) => k === "alt" ? "alternative" : k.replace(/_/g, " ")).join(" and ")}` : "one coefficient"}` }));
   const have = others.some((p) => p.k === "name"), mine = () => add("In this model", found);
-  if (typed ? !found.length : have && term === null) { add("A new number", made); return mine(); }  // what the term reads is there: it wants a number of its own
+  if (typed ? !found.length : have && term === null) { add("A new coefficient", made); return mine(); }  // what the term reads is there: it wants a number of its own
   mine();
-  return add("A new number", typed ? made : made.slice(0, 1));
+  return add("A new coefficient", typed ? made : made.slice(0, 1));
 }
 
 // the values that a name can be compared with. size: which is the larger is asked, so a code is its number
@@ -227,5 +227,5 @@ export function nameFor(names, ps) {
 export const readBy = (coef, term) => {
   const others = coef.terms.filter((i) => i !== term).map((i) => i + 1);
   if (!others.length) return coef.terms.length ? "Only this term reads it." : "No term reads it yet.";
-  return `${plural(others.length, "other term")} read${others.length === 1 ? "s" : ""} it: ${others.slice(0, 5).join(", ")}${others.length > 5 ? ", …" : ""}. A change of its numbers holds for ${others.length === 1 ? "both" : "all of them"}.`;
+  return `${plural(others.length, "other term")} read${others.length === 1 ? "s" : ""} it: ${others.slice(0, 5).join(", ")}${others.length > 5 ? ", …" : ""}. A change of its coefficients holds for ${others.length === 1 ? "both" : "all of them"}.`;
 };

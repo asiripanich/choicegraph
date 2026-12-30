@@ -32,7 +32,7 @@ Under each option, the browser app writes its utility in one line: the terms add
 
 ![The Alternatives tab of auto_ownership: under each number of cars, its utility on one line, with the numbers in place of the names of the coefficients](../ui-option-formula.png)
 
-**Try it:** open a model in `choicegraph ui` and click **Alternatives** ([more](../ui-model.md#the-whole-utility-of-an-option)).
+**Try it:** open a model in `choicegraph ui` and click **Alternatives** ([more](../ui-model.md#the-whole-utility-of-an-alternative)).
 
 ## For one group of people
 

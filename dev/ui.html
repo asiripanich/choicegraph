@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/83ca856e9afa4d8cb9643f4f60fff8cf8053f53a">83ca856</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ddcf6be1088135c609ced5da742b0309e8944af2">ddcf6be</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -325,7 +325,7 @@
 </li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="segments.html">Who is affected, and why?</a><input aria-label="Toggle navigation of Who is affected, and why?" class="toctree-checkbox" id="toctree-checkbox-12" name="toctree-checkbox-12" role="switch" type="checkbox"/><label for="toctree-checkbox-12"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="who-gains.html">Who gains</a></li>
-<li class="toctree-l2"><a class="reference internal" href="what-did-what.html">What did what</a></li>
+<li class="toctree-l2"><a class="reference internal" href="what-did-what.html">Effect of each change</a></li>
 </ul>
 </li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="how-sure.html">How sure is it?</a><input aria-label="Toggle navigation of How sure is it?" class="toctree-checkbox" id="toctree-checkbox-13" name="toctree-checkbox-13" role="switch" type="checkbox"/><label for="toctree-checkbox-13"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -543,21 +543,21 @@
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/app-read.jpg"
  src="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/app-read.mp4" aria-label="Video: Read a model on one page, 1:07"></video>
-<figcaption><strong>Video, 1:07.</strong> One table shows every term, option and coefficient, with what each name means. Recorded with the development version, December 2026; the voice is computer-generated,
+<figcaption><strong>Video, 1:07.</strong> One table shows every term, alternative and coefficient, with what each name means. Recorded with the development version, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
 <p>Pick a step on the left. One table is its model:</p>
 <ul class="simple">
-<li><p><strong>A row</strong> is a term of the utility, <strong>a column</strong> is an option, and <strong>a cell</strong> is the coefficient. Blue makes the option more likely, orange less.</p></li>
-<li><p><strong>The colour is what the term does</strong>, not the sign of the number. It gets stronger up to the end of the scale below the table. A pale cell
-multiplies an amount, such as minutes or dollars, so its size does not say how much it matters. A number that makes nothing more or
+<li><p><strong>A row</strong> is a term of the utility, <strong>a column</strong> is an alternative, and <strong>a cell</strong> is the coefficient. Blue makes the alternative more likely, orange less.</p></li>
+<li><p><strong>The colour is what the term does</strong>, not the sign of the coefficient. It gets stronger up to the end of the scale below the table. A pale cell
+multiplies an amount, such as minutes or dollars, so its size does not say how much it matters. A coefficient that makes nothing more or
 less likely, such as a divisor, has no colour.</p></li>
 <li><p><strong>The formula is under the name of its term.</strong> Each name in it is a pill in plain words, with a colour for whose data it is. The switch
-beside <strong>Term</strong> shows the <strong>Names</strong> of the files instead, or their <strong>Text</strong>.</p></li>
+beside <strong>Term</strong> shows the <strong>Names</strong> of the files instead, or the <strong>YAML</strong>.</p></li>
 <li><p><strong>A dotted name</strong> is worked out by the model. Point at it, or tap it, for its formula. <strong>Find</strong> keeps the rows with a word.</p></li>
 <li><p><strong>The violet button over the table</strong> is the segment that you see, such as Purpose: Work. Its row has the others.</p></li>
-<li><p><strong>A nest is one column</strong> until you open it with ▸. <strong>1 of 5</strong> under a number says that only one option of the closed nest has one.
-A row with one number for every column shows it once, and says so when it is only for some.</p></li>
+<li><p><strong>A nest is one column</strong> until you open it with ▸. <strong>1 of 5</strong> under a coefficient says that only one alternative of the closed nest has one.
+A row with one coefficient for every column shows it once, and says so when it is only for some.</p></li>
 <li><p><strong>No problems</strong> or <strong>2 problems</strong> is what <a class="reference internal" href="cli.html#lint"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code></span></a> says about the step. Click it to see why. <strong>No problems found</strong> or <strong>3 problems found</strong>, at the top
 right, is about the whole project. <strong>Reads a step with a problem</strong> links to the spec to mend.</p></li>
 <li><p><strong>Reads 14 steps, read by 7</strong> links to them.</p></li>
@@ -572,8 +572,8 @@ right, is about the whole project. <strong>Reads a step with a problem</strong> 
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>a choice between a few options (mode, cars owned)</p></td>
-<td><p>the options</p></td>
+<tr class="row-even"><td><p>a choice between a few alternatives (mode, cars owned)</p></td>
+<td><p>the alternatives</p></td>
 </tr>
 <tr class="row-odd"><td><p>a choice of a zone</p></td>
 <td><p>the groups the coefficients differ by, such as income or purpose</p></td>
@@ -582,10 +582,10 @@ right, is about the whole project. <strong>Reads a step with a problem</strong> 
 <td><p>the hours or <a class="reference internal" href="ui-results.html#what-a-project-can-tell-the-page"><span class="std std-ref">half hours</span></a>, in three parts: when it leaves, when it gets back, how long it is away</p></td>
 </tr>
 <tr class="row-odd"><td><p>a household's joint day pattern</p></td>
-<td><p>the options, with a tab each for a person alone, the people together, and the sixth person on</p></td>
+<td><p>the alternatives, with a tab each for a person alone, the people together, and the sixth person on</p></td>
 </tr>
 <tr class="row-even"><td><p>a table of shares</p></td>
-<td><p>the options, after the keys a row is matched by</p></td>
+<td><p>the alternatives, after the keys a row is matched by</p></td>
 </tr>
 </tbody>
 </table>
@@ -593,8 +593,8 @@ right, is about the whole project. <strong>Reads a step with a problem</strong> 
 <p>A step without a table, such as the trip matrices or your own Python, shows the columns it <strong>reads</strong> and <strong>writes</strong>, and its <strong>settings</strong>.</p>
 <section id="schedules">
 <h3>Schedules<a class="headerlink" href="#schedules" title="Link to this heading">¶</a></h3>
-<p><img alt="A work tour's schedule: a column for each hour, with the chance that the terms for everyone give on their own" src="_images/ui-hours.png" /></p>
-<p>A term such as <em>for each hour before 9</em> has one number, and each hour is coloured by what the term adds there. Point at an hour for the sum.
+<p><img alt="A work tour's schedule: a column for each hour, with the probability that the terms for everyone give on their own" src="_images/ui-hours.png" /></p>
+<p>A term such as <em>for each hour before 9</em> has one coefficient, and each hour is coloured by what the term adds there. Point at an hour for the sum.
 The bars show how likely each hour would be from the terms that hold for everyone alone. Where the hours of a term differ by a key, such as the tour
 type, you see those of the value you pick.</p>
 </section>
@@ -608,13 +608,13 @@ which steps write it, or to take its value from another column. That writes one 
 <section id="nests">
 <h3>Nests<a class="headerlink" href="#nests" title="Link to this heading">¶</a></h3>
 <p><strong>Nests</strong> draws the tree, with the scale of each nest in its box. A scale of 0 or less, or above its parent's, says so.
-A nest makes no difference when its scale equals its parent's, or 1 for a nest that is in no other. Options <a class="reference internal" href="ui-model.html#options-and-nests"><span class="std std-ref">move between nests</span></a> here.</p>
+A nest makes no difference when its scale equals its parent's, or 1 for a nest that is in no other. Alternatives <a class="reference internal" href="ui-model.html#alternatives-and-nests"><span class="std std-ref">move between nests</span></a> here.</p>
 <p><img alt="The nests of tour_mode_choice as a tree, a scale in each nest" src="_images/ui-nests.png" /></p>
 </section>
 <section id="the-rest-of-the-spec">
 <h3>The rest of the spec<a class="headerlink" href="#the-rest-of-the-spec" title="Link to this heading">¶</a></h3>
-<p><strong>Availability</strong> says when each option can be chosen, <strong>Prepared columns</strong> and <strong>Attributes</strong> list the values made for the terms, and <strong>Alternatives</strong>
-the options and their groups. <a class="reference internal" href="ui-model.html"><span class="std std-doc">All can be changed</span></a> where they stand. A step that takes its logsums from another step's spec links to it at the right of the tabs.</p>
+<p><strong>Availability</strong> says when each alternative can be chosen, <strong>Prepared columns</strong> and <strong>Attributes</strong> list the values made for the terms, and <strong>Alternatives</strong>
+the alternatives and their groups. <a class="reference internal" href="ui-model.html"><span class="std std-doc">All can be changed</span></a> where they stand. A step that takes its logsums from another step's spec links to it at the right of the tabs.</p>
 </section>
 <section id="what-a-name-is">
 <h3>What a name is<a class="headerlink" href="#what-a-name-is" title="Link to this heading">¶</a></h3>
@@ -685,7 +685,7 @@ its picture (<code class="docutils literal notranslate"><span class="pre">house<
 </section>
 <section id="on-a-phone">
 <h2>On a phone<a class="headerlink" href="#on-a-phone" title="Link to this heading">¶</a></h2>
-<p>The list at the left folds into a bar: <strong>Steps</strong> on Models, <strong>Runs and decisions</strong> on Results. Tap it to open the list.</p>
+<p>The list at the left folds into a bar: <strong>Steps</strong> on Models, <strong>Runs and choice models</strong> on Results. Tap it to open the list.</p>
 <p><img alt="Three phone screens: a model, its steps opened, and Results" src="_images/ui-phone.png" /></p>
 </section>
 <section id="editing-a-model">
@@ -697,18 +697,18 @@ its picture (<code class="docutils literal notranslate"><span class="pre">house<
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
 <ul class="simple">
-<li><p><strong>Change a number</strong>: click it, type, and press Enter to go to the one below. Empty makes a blank cell, and Esc leaves it as it was.</p></li>
-<li><p><strong>Change many</strong>: <a class="reference internal" href="ui-model.html#change-many-numbers-at-once"><span class="std std-ref">drag over them</span></a> to multiply, fill or paste.</p></li>
+<li><p><strong>Change a coefficient</strong>: click it, type, and press Enter to go to the one below. Empty makes a blank cell, and Esc leaves it as it was.</p></li>
+<li><p><strong>Change many</strong>: <a class="reference internal" href="ui-model.html#change-many-coefficients-at-once"><span class="std std-ref">drag over them</span></a> to multiply, fill or paste.</p></li>
 <li><p><strong>Change a formula</strong>: click it and <a class="reference internal" href="ui-model.html#write-a-formula"><span class="std std-ref">type</span></a>, with a list of what fits. <strong>Add a term</strong> is under the table.</p></li>
 <li><p><strong>Move, copy or switch off a term</strong>: <a class="reference internal" href="ui-model.html#move-copy-and-switch-off-terms"><span class="std std-ref">click its name</span></a>, or drag it.</p></li>
-<li><p><strong>Rules, attributes, options and nests</strong> have <a class="reference internal" href="ui-model.html"><span class="std std-doc">their own page</span></a>.</p></li>
-<li><p>A number that several terms or models use says so, because an edit changes them all.</p></li>
+<li><p><strong>Rules, attributes, alternatives and nests</strong> have <a class="reference internal" href="ui-model.html"><span class="std std-doc">their own page</span></a>.</p></li>
+<li><p>A coefficient that several terms or models use says so, because an edit changes them all.</p></li>
 </ul>
 <p>An edit is saved at once, and lint checks the project again when you pause. An edit that the project would not load with, that does not read
 back as meant, or that is of a read-only file is refused with the reason, and nothing is written.</p>
 <section id="undo-and-revert">
 <h3>Undo and revert<a class="headerlink" href="#undo-and-revert" title="Link to this heading">¶</a></h3>
-<p><img alt="Four numbers changed in two models: the changed cells are outlined, and the list at the bottom has the old and new value of each with Undo" src="_images/ui-edit.png" /></p>
+<p><img alt="Four coefficients changed in two models: the changed cells are outlined, and the list at the bottom has the old and new value of each with Undo" src="_images/ui-edit.png" /></p>
 <p>The bar at the bottom counts what the project changes. <strong>Show changes</strong> lists each one, the old value and the new:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
@@ -817,7 +817,7 @@ settings back. A step that <code class="docutils literal notranslate"><span clas
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>a number</p></td>
+<tr class="row-even"><td><p>a coefficient</p></td>
 <td><p>its row of the CSV</p></td>
 <td><p>a row of its own in <code class="docutils literal notranslate"><span class="pre">coefficients/&lt;model&gt;.csv</span></code>, which <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in project.yaml names</p></td>
 </tr>
@@ -829,7 +829,7 @@ settings back. A step that <code class="docutils literal notranslate"><span clas
 <td><p>the lines of the spec</p></td>
 <td><p>a copy of the spec in your package folder</p></td>
 </tr>
-<tr class="row-odd"><td><p>an option or a nest</p></td>
+<tr class="row-odd"><td><p>an alternative or a nest</p></td>
 <td><p>the lines of the spec, and its column or its <code class="docutils literal notranslate"><span class="pre">mu</span></code> row in the CSV</p></td>
 <td><p>copies of both in your package folder</p></td>
 </tr>
@@ -869,9 +869,9 @@ settings back. A step that <code class="docutils literal notranslate"><span clas
 </table>
 </div>
 <ul class="simple">
-<li><p><strong>The CSV in <code class="docutils literal notranslate"><span class="pre">coefficients/</span></code></strong> has only the numbers you changed, in rows such as <code class="docutils literal notranslate"><span class="pre">coef_drivers_2,1,5.2</span></code>. The starter's later changes to all others still
+<li><p><strong>The CSV in <code class="docutils literal notranslate"><span class="pre">coefficients/</span></code></strong> has only the coefficients you changed, in rows such as <code class="docutils literal notranslate"><span class="pre">coef_drivers_2,1,5.2</span></code>. The starter's later changes to all others still
 reach your project.</p></li>
-<li><p><strong>A number that project.yaml gives already</strong>, as after <a class="reference internal" href="calibration.html#keep-it"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span> <span class="pre">NAME</span> <span class="pre">--accept</span></code></span></a>, changes where it stands. The
+<li><p><strong>A coefficient that project.yaml gives already</strong>, as after <a class="reference internal" href="calibration.html#keep-it"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span> <span class="pre">NAME</span> <span class="pre">--accept</span></code></span></a>, changes where it stands. The
 foot of the table names each file.</p></li>
 <li><p><strong>A copy</strong> is made by the first edit, and the starter's later changes to that file do not reach it. It goes away when a revert leaves it the same as
 the starter's.

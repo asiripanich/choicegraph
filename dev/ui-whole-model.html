@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/83ca856e9afa4d8cb9643f4f60fff8cf8053f53a">83ca856</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ddcf6be1088135c609ced5da742b0309e8944af2">ddcf6be</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -325,7 +325,7 @@
 </li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="segments.html">Who is affected, and why?</a><input aria-label="Toggle navigation of Who is affected, and why?" class="toctree-checkbox" id="toctree-checkbox-12" name="toctree-checkbox-12" role="switch" type="checkbox"/><label for="toctree-checkbox-12"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="who-gains.html">Who gains</a></li>
-<li class="toctree-l2"><a class="reference internal" href="what-did-what.html">What did what</a></li>
+<li class="toctree-l2"><a class="reference internal" href="what-did-what.html">Effect of each change</a></li>
 </ul>
 </li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="how-sure.html">How sure is it?</a><input aria-label="Toggle navigation of How sure is it?" class="toctree-checkbox" id="toctree-checkbox-13" name="toctree-checkbox-13" role="switch" type="checkbox"/><label for="toctree-checkbox-13"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -443,7 +443,7 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="explain-a-whole-model">
 <h1>Explain a whole model<a class="headerlink" href="#explain-a-whole-model" title="Link to this heading">¶</a></h1>
-<p><strong>Press A whole model, at the top of the Explain tab, to ask why so many people take one option and so few another, and what it would take to change that.</strong>
+<p><strong>Press A whole model, at the top of the Explain tab, to ask why so many people choose one alternative and so few another, and what it would take to change that.</strong>
 This page shows how to read the answers in <a class="reference internal" href="ui.html"><span class="std std-doc">the browser app</span></a>. For one person and their day, see <a class="reference internal" href="ui-results.html#explain"><span class="std std-ref">Explain</span></a>.</p>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/explain-a-whole-model.jpg"
@@ -451,7 +451,7 @@ This page shows how to read the answers in <a class="reference internal" href="u
 <figcaption><strong>Video, 0:58.</strong> Few tours drive alone: what sets them apart, and how many more would if parking counted half. A slider makes the choices again. Recorded with the development version, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
-<p><img alt="The Explain tab on the model of how to get there. At the left, 326 tours drive alone and 3,025 could have and did not, and parking sets them apart most. At the right, parking counts half: 281 of the 9,475 tours would take another option, and 150 more would drive alone" src="_images/ui-whole-model.png" /></p>
+<p><img alt="The Explain tab on the model of how to get there. At the left, 326 tours drive alone and 3,025 could have and did not, and parking sets them apart most. At the right, parking counts half: 281 of the 9,475 tours would choose another alternative, and 150 more would drive alone" src="_images/ui-whole-model.png" /></p>
 <p>Few tours drive alone in this run of the <a class="reference internal" href="quickstart.html"><span class="std std-doc">MTC starter</span></a>: 326 of 9,475. The card at the left says why, and the one at the right what would change it.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
@@ -461,8 +461,8 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>who takes an option, and who could and does not</p></td>
-<td><p><a class="reference internal" href="#who-took-it-and-who-did-not">Who took it, and who did not</a></p></td>
+<tr class="row-even"><td><p>who chooses an alternative, and who could and does not</p></td>
+<td><p><a class="reference internal" href="#who-chose-it-and-who-did-not">Who chose it, and who did not</a></p></td>
 </tr>
 <tr class="row-odd"><td><p>what people would do if a cost or a time counted for less</p></td>
 <td><p><a class="reference internal" href="#what-if">What if</a></p></td>
@@ -474,21 +474,21 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </table>
 </div>
 <section id="who-took-it-and-who-did-not">
-<h2>Who took it, and who did not<a class="headerlink" href="#who-took-it-and-who-did-not" title="Link to this heading">¶</a></h2>
-<p>Pick a model at the top and an <strong>Option</strong> in the card. It sets those who took the option beside those who could have and did not.</p>
+<span id="who-chose-it-and-who-did-not"></span><h2>Who chose it, and who did not<a class="headerlink" href="#who-took-it-and-who-did-not" title="Link to this heading">¶</a></h2>
+<p>Pick a model at the top and an <strong>Alternative</strong> in the card. It sets those who chose the alternative beside those who could have and did not.</p>
 <ul class="simple">
-<li><p><strong>Expected</strong> is the sum of the chances. When it is close to the number who took the option, chance had little to do with the total.</p></li>
+<li><p><strong>Expected</strong> is the sum of the probabilities. When it is close to the number who chose the alternative, the random draws had little effect on the total.</p></li>
 <li><p><strong>What sets them apart</strong> lists the parts of the utility that differ most between the two, the largest first. Here parking counts 8 times as much against driving
 alone for those who did something else.</p></li>
-<li><p><strong>The random draw decided</strong> counts those for whom the model's favourite was another option.</p></li>
+<li><p><strong>The random draw decided</strong> counts those for whom the model's favourite was another alternative.</p></li>
 </ul>
-<p>Two other places lead here: <strong>Who else took this, and who did not</strong> beside a choice of one person, and the name of an option under
+<p>Two other places lead here: <strong>Who else chose this, and who did not</strong> beside a choice of one person, and the name of an alternative under
 <a class="reference internal" href="ui-results.html#what-people-could-choose"><span class="std std-ref">What people could choose</span></a> on the Results tab.</p>
 </section>
 <section id="what-if">
 <h2>What if<a class="headerlink" href="#what-if" title="Link to this heading">¶</a></h2>
 <p>Pick a part of the utility, such as parking, a fare or the time on the way, and drag the slider from <strong>nothing</strong> to <strong>3 times</strong>. The bars say how many more or fewer would
-take each option. With parking at half, 150 more tours drive alone, and 144 fewer walk.</p>
+choose each alternative. With parking at half, 150 more tours drive alone, and 144 fewer walk.</p>
 <ul class="simple">
 <li><p><strong>The choices are made again with the same random draws</strong>, so every difference comes from the part that you changed.</p></li>
 <li><p><strong>Only this model is made again.</strong> Destinations, trips and road times stay as they were. For the whole effect, run a <a class="reference internal" href="ui-scenarios.html"><span class="std std-doc">scenario</span></a>.</p></li>
@@ -574,7 +574,7 @@ choicegraph<span class="w"> </span>explain<span class="w"> </span>base<span clas
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">Explain a whole model</a><ul>
-<li><a class="reference internal" href="#who-took-it-and-who-did-not">Who took it, and who did not</a></li>
+<li><a class="reference internal" href="#who-took-it-and-who-did-not">Who chose it, and who did not</a></li>
 <li><a class="reference internal" href="#what-if">What if</a></li>
 <li><a class="reference internal" href="#for-one-group">For one group</a></li>
 <li><a class="reference internal" href="#large-runs">Large runs</a></li>

@@ -9,7 +9,7 @@
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
 
     <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Find a value - choicegraph dev</title>
+        <title>Goal seek - choicegraph dev</title>
       <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/83ca856e9afa4d8cb9643f4f60fff8cf8053f53a">83ca856</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ddcf6be1088135c609ced5da742b0309e8944af2">ddcf6be</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -325,7 +325,7 @@
 </li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="segments.html">Who is affected, and why?</a><input aria-label="Toggle navigation of Who is affected, and why?" class="toctree-checkbox" id="toctree-checkbox-12" name="toctree-checkbox-12" role="switch" type="checkbox"/><label for="toctree-checkbox-12"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="who-gains.html">Who gains</a></li>
-<li class="toctree-l2"><a class="reference internal" href="what-did-what.html">What did what</a></li>
+<li class="toctree-l2"><a class="reference internal" href="what-did-what.html">Effect of each change</a></li>
 </ul>
 </li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="how-sure.html">How sure is it?</a><input aria-label="Toggle navigation of How sure is it?" class="toctree-checkbox" id="toctree-checkbox-13" name="toctree-checkbox-13" role="switch" type="checkbox"/><label for="toctree-checkbox-13"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -441,8 +441,8 @@
           </label>
         </div>
         <article role="main" id="furo-main-content">
-          <section class="tex2jax_ignore mathjax_ignore" id="find-a-value">
-<h1>Find a value<a class="headerlink" href="#find-a-value" title="Link to this heading">¶</a></h1>
+          <section class="tex2jax_ignore mathjax_ignore" id="goal-seek">
+<h1>Goal seek<a class="headerlink" href="#goal-seek" title="Link to this heading">¶</a></h1>
 <p><strong>What should driving cost per mile, so that there are 5% fewer car trips?</strong> Name one number to change, one result to watch and what that is to be.
 choicegraph runs the model until the result is there, and gives the value with the range that chance leaves it.</p>
 <figure class="cg-video">
@@ -461,7 +461,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <p>The answer is a value that the model has run, never a guess between two runs. You keep it as an ordinary <a class="reference internal" href="scenarios.html"><span class="std std-doc">scenario</span></a>.</p>
 <section id="in-the-browser-app">
 <h2>In the browser app<a class="headerlink" href="#in-the-browser-app" title="Link to this heading">¶</a></h2>
-<p>On the <a class="reference internal" href="ui-scenarios.html"><span class="std std-doc">Scenarios tab</span></a>, press <strong>Find a value</strong>. The button is there once the project has a finished run, which a search starts from. An app that runs
+<p>On the <a class="reference internal" href="ui-scenarios.html"><span class="std std-doc">Scenarios tab</span></a>, press <strong>Goal seek</strong>. The button is there once the project has a finished run, which a search starts from. An app that runs
 <a class="reference internal" href="in-your-browser.html"><span class="std std-doc">inside a browser tab</span></a> has no such button, because a search needs several runs at once.</p>
 <p><img alt="The form: change costPerMile, until the trips by car of the trip mode choice model are 5% fewer, between 18.29 and 73.16" src="_images/ui-find-ask.png" /></p>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -562,7 +562,7 @@ passes. A loop stops a little before it has settled, so choicegraph runs the pro
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p></p></th>
-<th class="head"><p>Find a value</p></th>
+<th class="head"><p>Goal seek</p></th>
 <th class="head"><p><a class="reference internal" href="calibration.html"><span class="std std-doc">Calibration</span></a></p></th>
 </tr>
 </thead>
@@ -647,7 +647,7 @@ passes. A loop stops a little before it has settled, so choicegraph runs the pro
         <div class="toc-tree-container">
           <div class="toc-tree">
             <ul>
-<li><a class="reference internal" href="#">Find a value</a><ul>
+<li><a class="reference internal" href="#">Goal seek</a><ul>
 <li><a class="reference internal" href="#in-the-browser-app">In the browser app</a></li>
 <li><a class="reference internal" href="#on-the-command-line">On the command line</a></li>
 <li><a class="reference internal" href="#how-sure-is-the-value">How sure is the value?</a></li>

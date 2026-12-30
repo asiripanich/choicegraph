@@ -25,19 +25,19 @@ export function NumberTable({ t, put, here }) {
   const found = find ? t.rows.filter((r) => `${r.name} ${r.said || ""} ${r.of.join(" ")}`.toLowerCase().includes(find)) : t.rows;
   const shown = all || find || found.length <= FEW + 1 ? found : found.slice(0, FEW), left = found.length - shown.length;
   const n = fit.filter(Boolean).length;
-  return html`<div class="cs-card en-card" role="group" aria-label=${`Numbers of ${t.said}`}>
-    <div class="cs-card-head"><h3>${first(t.said)}</h3><span class="mut right">${n} of ${plural(fit.length, "number")} fitted</span></div>
-    <p class="mut sm">${t.by ? `A column for each ${t.by}.` : ""}${t.also.length ? ` ${t.also.map(first).join(" and ")} ${t.also.length > 1 ? "read" : "reads"} the same numbers.` : ""}</p>
+  return html`<div class="cs-card en-card" role="group" aria-label=${`Coefficients of ${t.said}`}>
+    <div class="cs-card-head"><h3>${first(t.said)}</h3><span class="mut right">${n} of ${plural(fit.length, "coefficient")} fitted</span></div>
+    <p class="mut sm">${t.by ? `A column for each ${t.by}.` : ""}${t.also.length ? ` ${t.also.map(first).join(" and ")} ${t.also.length > 1 ? "read" : "reads"} the same coefficients.` : ""}</p>
     ${t.error ? html`<p class="cs-why" role="alert">${t.error}</p>` : null}
-    ${t.rows.length > MANY ? html`<input type="search" class="en-find" aria-label=${`Find a number of ${t.said}`} placeholder="Find a number" value=${text} onInput=${(e) => setText(e.target.value)} />` : null}
+    ${t.rows.length > MANY ? html`<input type="search" class="en-find" aria-label=${`Find a coefficient of ${t.said}`} placeholder="Find a coefficient" value=${text} onInput=${(e) => setText(e.target.value)} />` : null}
     <div class="en-wide"><table class="en-table"><thead><tr>
-        <th class="en-tick"><${Mixed} label=${`Fit every number of ${t.said}`} on=${n} of=${fit.length} set=${(on) => send(cells, on)} /></th>
-        <th class="en-name" scope="col">Number</th>
+        <th class="en-tick"><${Mixed} label=${`Fit every coefficient of ${t.said}`} on=${n} of=${fit.length} set=${(on) => send(cells, on)} /></th>
+        <th class="en-name" scope="col">Coefficient</th>
         ${wide ? t.columns.map((c) => html`<th scope="col" class="r">${c}</th>`) : html`<th scope="col" class="r">Now</th>`}</tr></thead>
       <tbody>${shown.map((r) => html`<${Row} key=${r.name} ...${{ r, t, fit, send }} />`)}</tbody></table></div>
     ${left > 0 || all && !find && found.length > FEW + 1 ? html`<button class="link en-more" onClick=${() => setAll(!all)}>${left > 0 ? `Show ${left} more rows` : "Show fewer"}</button>` : null}
-    ${find && !found.length ? html`<p class="mut">No number has that in its name.</p>` : null}
-    ${t.file ? html`<p class="mut sm es-by">As <span class="mono">${t.file}</span> says, for every estimation of the model. A number that it holds and you tick is fitted in all of them. <button class="link" onClick=${here}>Change it for this one</button></p>` : null}
+    ${find && !found.length ? html`<p class="mut">No coefficient has that in its name.</p>` : null}
+    ${t.file ? html`<p class="mut sm es-by">As <span class="mono">${t.file}</span> says, for every estimation of the model. A coefficient that it holds and you tick is fitted in all of them. <button class="link" onClick=${here}>Change it for this one</button></p>` : null}
   </div>`;
 }
 
@@ -56,7 +56,7 @@ function Row({ r, t, fit, send }) {
   return html`<tr class=${on ? "" : "off"}>
     <td class="en-tick"><${Mixed} label=${`Fit ${what}`} on=${on} of=${r.cells.length} set=${(v) => send(r.cells, v)} /></td>
     <th scope="row" class="en-name"><span class=${r.said ? "" : "mono"}>${r.said ? first(r.said) : r.name.split("[")[0]}</span>${r.of.length ? html`<span> · ${r.of.join(" · ")}</span>` : null}
-      ${r.said ? html` <small class="mono">${r.name}</small>` : null}${on ? null : html` <small class="en-stays">stays as it is</small>`}${tied ? html` <small>${groups.size === 1 && r.cells.length > 1 ? "one number for the row" : "one number with others"}</small>` : null}</th>
+      ${r.said ? html` <small class="mono">${r.name}</small>` : null}${on ? null : html` <small class="en-stays">stays as it is</small>`}${tied ? html` <small>${groups.size === 1 && r.cells.length > 1 ? "one coefficient for the row" : "one coefficient with others"}</small>` : null}</th>
     ${!wide ? html`<td class="r">${across.map((c) => number(c, ""))}</td>` : every ? html`<td class="r en-all" colspan=${wide}>${across.map((c) => number(c, ""))} ${t.for_all ? html`<small>for all of them</small>` : null}</td>` :
       t.columns.map((says, k) => { const c = at(k) || across[0]; return html`<td class="r">${c ? number(c, says) : null}</td>`; })}</tr>`;
 }

@@ -9,15 +9,15 @@ import { CALIBRATE, Next, Where } from "./next.js";
 
 const EMPTY = { name: "", description: "", targets: [], parameters: [], method: "newton", passes: "", through: "", flow: "", watch: [], survey: null };
 const METHODS = [
-  ["newton", "All at once", "Works out from the model's own probabilities how each number moves every target, and moves them all together. The usual choice."],
-  ["log_ratio", "By ln(target / model)", "Moves each number by the log of its own target over the model's share. For one constant to one share, as many projects do by hand."],
-  ["spsa", "By trial", "Nudges every number a little, looks at what that does, and steps. Slower; for targets that the other two do not settle."],
+  ["newton", "All at once", "Works out from the model's own probabilities how each coefficient moves every target, and moves them all together. The usual choice."],
+  ["log_ratio", "By ln(target / model)", "Moves each coefficient by the log of its own target over the model's share. For one constant to one share, as many projects do by hand."],
+  ["spsa", "By trial", "Nudges every coefficient a little, looks at what that does, and steps. Slower; for targets that the other two do not settle."],
 ];
 // each option: its name in the file, what it is, and what it is when left out
 const OPTIONS = {
   newton: [["max_calls", "Model calls in a pass, at most", 60]],
-  log_ratio: [["damping", "The share of the log that a number moves by, at most 1", 1], ["iterations", "Steps in a pass, at most", 20]],
-  spsa: [["iterations", "Steps in a pass", 100], ["warm_up", "Tries that set the first step", 5], ["first_step", "How far the first steps move a number", 0.1], ["per_parameter", "Move a number that does little further (true)", "false"],
+  log_ratio: [["damping", "The share of the log that a coefficient moves by, at most 1", 1], ["iterations", "Steps in a pass, at most", 20]],
+  spsa: [["iterations", "Steps in a pass", 100], ["warm_up", "Tries that set the first step", 5], ["first_step", "How far the first steps move a coefficient", 0.1], ["per_parameter", "Move a coefficient that does little further (true)", "false"],
     ["c", "Size of the nudge", 0.1], ["a", "Step gain", "worked out"], ["A", "Stability", "a tenth of the steps"], ["alpha", "How fast the steps shrink", 0.602], ["gamma", "How fast the nudge shrinks", 0.101], ["seed", "Random seed", 0]],
 };
 export const numeric = (text) => text.trim() === "" ? null : text.trim() === "true" ? true : text.trim() === "false" ? false : Number.isNaN(Number(text)) ? text.trim() : Number(text);
@@ -95,8 +95,8 @@ function New({ signature, go, toRuns, saved }) {
   };
   const typed = it.targets.some((t) => t.given || t.surveyed || t.rows.some((r) => r.target));
   // what it still needs, why, and where that is
-  const lacks = !it.targets.length ? ["pick what it should meet", "Such as how many go by each mode.", ".cs-pick button, .cs-part .btn"] : !typed ? ["type a target", "Beside what the model gives now, type what it should give. Rows left empty have no target.", ".cs-table input"] :
-    !it.parameters.length ? ["say which numbers may move", "The calibration changes only these.", '[aria-label="What may move"] .btn'] : !it.name.trim() ? ["give it a name", "It is saved under that name.", ".cs-foot input"] : null;
+  const lacks = !it.targets.length ? ["pick the targets", "Such as how many go by each mode.", ".cs-pick button, .cs-part .btn"] : !typed ? ["type a target", "Beside what the model gives now, type what it should give. Rows left empty have no target.", ".cs-table input"] :
+    !it.parameters.length ? ["pick the coefficients to adjust", "The calibration changes only these.", '[aria-label="Coefficients to adjust"] .btn'] : !it.name.trim() ? ["give it a name", "It is saved under that name.", ".cs-foot input"] : null;
   return html`<main class="page csetup"><div class="cs-in">
     <div class="cs-head"><h1>New calibration</h1><${WhichRun} runs=${start.said.runs} run=${start.said.run} pick=${setFrom} /></div>
     <${Next} way=${CALIBRATE} at=${1} says=${lacks ? lacks[0] : "make the calibration"} more=${lacks ? lacks[1] : "It is written to your project then. Nothing runs yet."}>
@@ -171,7 +171,7 @@ function Made({ name, signature, go, run, toRuns, saved }) {
       <span class="right row-gap"><button class="btn" onClick=${() => setGoing(!going)}>Delete</button></span></div>
     ${it.error ? null : what && (what.problems.length || !what.plan) || plan.error ? html`<${Next} way=${CALIBRATE} at=${1} says="fill in what is missing" more="The yellow box says what."><${Where} at=".csetup .fit.care, .csetup .fit.bad" /></${Next}>` :
       html`<${Next} way=${CALIBRATE} at=${2} says="run the calibration" more="Everything below is filled in, and can stay as it is. Your project changes only when you accept the result."><button class="btn strong" disabled=${!what} onClick=${() => run(name)}>Start it</button></${Next}>`}
-    ${going ? html`<div class="notice" role="alert"><span>The files of <span class="mono">calibrations/${name}</span> are deleted. Its saved runs stay, and so do numbers that were accepted.</span>
+    ${going ? html`<div class="notice" role="alert"><span>The files of <span class="mono">calibrations/${name}</span> are deleted. Its saved runs stay, and so do coefficients that were accepted.</span>
       <button class="btn" onClick=${async () => { if (await write("delete")) go(null); }}>Delete it</button><button class="btn" onClick=${() => setGoing(false)}>Keep it</button></div>` : null}
     ${it.error ? html`<div class="fit bad" role="alert"><b>The file does not read.</b> ${it.error}</div>` : html`
       <${Box} data-words class="cs-say" aria-label="What it is for" placeholder="What it is for, in one line" value=${it.description} save=${(v) => send("key", { path: ["description"], value: v })} />
@@ -188,7 +188,7 @@ function Ready({ what, error, late }) {
   if (!what) return html`<div class="fit plain mut">Checking…</div>`;
   if (what.problems.length || !what.plan) return html`<div class=${`fit care${late ? " late" : ""}`}><b>Not ready to start.</b> ${what.problems.map((p) => html`<div>${p}</div>`)}</div>`;
   const p = what.plan, cells = p.shifts.reduce((n, s) => n + s.cells, 0), rows = p.targets.filter((t) => t.calibrated).reduce((n, t) => n + t.rows.filter((r) => r.used).length, 0);
-  return html`<div class=${`fit good${late ? " late" : ""}`}><b>Ready.</b> It moves ${plural(cells, "number")} in ${plural(p.shifts.length, "group")} to meet ${plural(rows, "target row")}, and runs ${p.again.length} of ${p.steps} steps again in each pass.
+  return html`<div class=${`fit good${late ? " late" : ""}`}><b>Ready.</b> It moves ${plural(cells, "coefficient")} in ${plural(p.shifts.length, "group")} to meet ${plural(rows, "target row")}, and runs ${p.again.length} of ${p.steps} steps again in each pass.
     ${p.warnings.length ? html`<details><summary>${plural(p.warnings.length, "warning")} about the targets</summary>${p.warnings.map((w) => html`<p>${w}</p>`)}</details>` : null}</div>`;
 }
 
@@ -206,13 +206,13 @@ function Parts({ it, got, ops, start, signature, draft }) {
   const target = (offer, more) => ask("target", { run: start.run, step: offer.step || "", ...(offer.given ? { given: offer.name } : { summary: { ...offer.summary, ...more } }) });
   const by = nameOf(it.method);
   return html`
-    <section class="cs-part" aria-label="Targets"><h2><i>1</i>What it should meet</h2>
+    <section class="cs-part" aria-label="Targets"><h2><i>1</i>Targets</h2>
       ${it.targets.map((t) => html`<${TargetCard} key=${t.name} t=${t} run=${start.run} ops=${ops} draft=${draft} only=${it.targets.length === 1} />`)}
       ${adding ? html`<${PickTarget} offers=${start.offers} taken=${names} read=${target} add=${add} close=${it.targets.length ? () => setAdding(false) : null} />` :
         html`<button class="btn" onClick=${() => setAdding(true)}>+ Add a target</button>`}
       <${Survey} survey=${it.survey} targets=${it.targets} save=${ops.survey} />
     </section>
-    <section class="cs-part" aria-label="What may move"><h2><i>2</i>What may move</h2>
+    <section class="cs-part" aria-label="Coefficients to adjust"><h2><i>2</i>Coefficients to adjust</h2>
       ${it.parameters.length ? null : html`<p class="mut">Nothing yet. Adding a target puts the constants of its model here, and you can change them.</p>`}
       ${it.parameters.map((e, i) => html`<${MovesEntry} key=${i} entry=${e} picked=${picked[i]} models=${models.said ? models.said.models : []} read=${(model) => ask("numbers", { model })}
         save=${(entry) => ops.entry(i, entry)} drop=${it.parameters.length > 1 || draft ? () => ops.dropEntry(i) : null} targets=${by === "log_ratio" ? names : null} />`)}
@@ -222,7 +222,7 @@ function Parts({ it, got, ops, start, signature, draft }) {
         const used = JSON.stringify(it.parameters);
         const free = all.find((n) => !used.includes(n.name)) || all[0];
         ops.addEntry({ rows: { [model]: free.name }, ...(free.alts.length ? { group: "alt" } : {}) });
-      }}>+ Add numbers that may move</button>
+      }}>+ Add coefficients to adjust</button>
     </section>
     <${How} it=${it} ops=${ops} models=${models.said ? models.said.models : []} start=${start} by=${by} />`;
 }
@@ -236,7 +236,7 @@ function How({ it, ops, models, start, by }) {
     return ops.how("method", Object.keys(all).length ? { use: by, [by]: all } : by);
   };
   const watched = start.offers.filter((o) => o.own && !it.targets.some((t) => t.name === o.name));
-  return html`<section class="cs-part" aria-label="How"><h2><i>3</i>How it searches</h2>
+  return html`<section class="cs-part" aria-label="Method"><h2><i>3</i>Method</h2>
     <div class="cs-how" role="group" aria-label="Method">${METHODS.map(([id, name, says]) => html`<button aria-pressed=${by === id ? "true" : "false"} onClick=${() => by !== id && ops.how("method", id)}><b>${name}</b><span>${says}</span></button>`)}</div>
     <div class="cs-rows">
       <label><span>Passes, at most<small>How many times it runs the model again. It ends earlier once every target is met.</small></span><${Box} class="cbox" inputmode="numeric" placeholder="6" value=${String(it.passes || "")} save=${(v) => ops.how("passes", v)} /></label>

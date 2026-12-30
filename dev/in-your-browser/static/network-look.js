@@ -55,7 +55,7 @@ export const strip = (colours, ends) => html`<span class="cramp">${colours.map((
 export function Key({ words: { compared, onLines, things }, kinds, most, own }) {
   const said = Number(most.toPrecision(2));
   const colours = own || (compared ? html`<div><span>Less</span>${strip([...LESS].reverse().concat(SAME, MORE), [-25, -10, -2, 2, 10, 25].map((e) => `${signed(e, 0)}%`))}<span>More</span></div>`
-    : !onLines ? html`<div><span>How full</span>${strip(FULL, FULL_ENDS.map((e) => `${e}%`))}</div>`
+    : !onLines ? html`<div><span>Volume / capacity</span>${strip(FULL, FULL_ENDS.map((e) => `${e}%`))}</div>`
     : html`<div class="cnet-kinds">${kinds.filter(([, , c]) => c !== OTHER).map(([type, name, c]) => html`<span key=${type}><i style=${{ background: onPage(c) }}></i>${name}</span>`)}${kinds.length > KINDS.length ? html`<span title=${kinds.slice(KINDS.length).map((k) => k[1]).join(", ")}><i style=${{ background: onPage(OTHER) }}></i>Others</span>` : null}</div>`);
   return html`<div class="ckeys">${colours}<div class="cnet-wide"><svg width="42" height="12" viewBox="0 0 42 12" aria-hidden="true"><path d="M0 5.5 42 1V11Z" /></svg><span>${compared ? `Up to ${whole(said)} ${things} more or fewer` : own ? `Up to ${whole(said)} of these ${things}` : `Up to ${whole(said)} ${things}`}</span></div></div>`;
 }

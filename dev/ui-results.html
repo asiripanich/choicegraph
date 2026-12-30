@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/83ca856e9afa4d8cb9643f4f60fff8cf8053f53a">83ca856</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ddcf6be1088135c609ced5da742b0309e8944af2">ddcf6be</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -325,7 +325,7 @@
 </li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="segments.html">Who is affected, and why?</a><input aria-label="Toggle navigation of Who is affected, and why?" class="toctree-checkbox" id="toctree-checkbox-12" name="toctree-checkbox-12" role="switch" type="checkbox"/><label for="toctree-checkbox-12"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="who-gains.html">Who gains</a></li>
-<li class="toctree-l2"><a class="reference internal" href="what-did-what.html">What did what</a></li>
+<li class="toctree-l2"><a class="reference internal" href="what-did-what.html">Effect of each change</a></li>
 </ul>
 </li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="how-sure.html">How sure is it?</a><input aria-label="Toggle navigation of How sure is it?" class="toctree-checkbox" id="toctree-checkbox-13" name="toctree-checkbox-13" role="switch" type="checkbox"/><label for="toctree-checkbox-13"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -461,8 +461,8 @@
 <tr class="row-even"><td><p>where it changes something</p></td>
 <td><p><a class="reference internal" href="ui-map.html"><span class="std std-doc">On a map</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p>which change did what</p></td>
-<td><p><a class="reference internal" href="what-did-what.html"><span class="std std-doc">What did what</span></a></p></td>
+<tr class="row-odd"><td><p>the effect of each change</p></td>
+<td><p><a class="reference internal" href="what-did-what.html"><span class="std std-doc">Effect of each change</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>who gains, in dollars and minutes</p></td>
 <td><p><a class="reference internal" href="who-gains.html"><span class="std std-doc">Who gains</span></a></p></td>
@@ -482,7 +482,7 @@
 <tr class="row-odd"><td><p>why one person chose this</p></td>
 <td><p><a class="reference internal" href="#explain">Explain</a></p></td>
 </tr>
-<tr class="row-even"><td><p>why few take an option</p></td>
+<tr class="row-even"><td><p>why few choose an alternative</p></td>
 <td><p><a class="reference internal" href="ui-whole-model.html"><span class="std std-doc">A whole model</span></a></p></td>
 </tr>
 </tbody>
@@ -526,11 +526,11 @@ beside the project. <strong>Compared with</strong> puts them all beside one.</p>
 </section>
 <section id="compare">
 <span id="what-they-chose"></span><h2>What they chose<a class="headerlink" href="#compare" title="Link to this heading">¶</a></h2>
-<p><img alt="a scenario beside its base for poorer households of two counties: the runs and the decisions on the left, what is counted at each level, and the headline figures" src="_images/ui-compare.png" /></p>
+<p><img alt="a scenario beside its base for poorer households of two counties: the runs and the choice models on the left, what is counted at each level, and the headline figures" src="_images/ui-compare.png" /></p>
 <ol class="arabic simple">
 <li><p>Tick the runs. With one, every number is that run's own.</p></li>
 <li><p>Under <strong>Who and what to count</strong>, add filters to look at a part of the population.</p></li>
-<li><p>Read the headline figures, then the panel of each decision, in run order or the biggest change first.</p></li>
+<li><p>Read the headline figures, then the panel of each choice model, in run order or the biggest change first.</p></li>
 </ol>
 <p>With two runs or more, the line under the title is the <a class="reference internal" href="cli.html#compare"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code></span></a> command that prints the same numbers, and <strong>Save these tables</strong> writes the
 tables that it writes.</p>
@@ -547,7 +547,7 @@ A study can show everyone, and the segments saved before its runs.</p>
 </section>
 <section id="the-panels">
 <h3>The panels<a class="headerlink" href="#the-panels" title="Link to this heading">¶</a></h3>
-<p><img alt="the decisions with the biggest clear changes first, each by its nests: a dot for each run beside a line at zero, with its range" src="_images/ui-compare-panels.png" /></p>
+<p><img alt="the choice models with the biggest clear changes first, each by its nests: a dot for each run beside a line at zero, with its range" src="_images/ui-compare-panels.png" /></p>
 <ul class="simple">
 <li><p><strong>Change</strong> draws a dot for each run: how far a share moved, in percentage points, or a count, in percent. The line is its
 <a class="reference internal" href="how-sure.html#chance-shown-by-itself"><span class="std std-ref">range</span></a>. One run alone has no change to show.</p></li>
@@ -555,7 +555,7 @@ A study can show everyone, and the segments saved before its runs.</p>
 About 1 change in 20 looks clear by chance.</p></li>
 <li><p><strong>Faded</strong> changes are of fewer than 500 rows.</p></li>
 <li><p><strong>Values</strong> draws the base and each run as bars, and <strong>Table</strong> gives the numbers.</p></li>
-<li><p><strong>Open</strong> shows one decision with all its options.</p></li>
+<li><p><strong>Open</strong> shows one choice model with all its alternatives.</p></li>
 <li><p><strong>+ New summary</strong> at the left <a class="reference internal" href="ui-summaries.html"><span class="std std-doc">adds a table of your own</span></a>.</p></li>
 </ul>
 <p>At the foot are the roads, transit and the matrices, and the summary tables with every column. They are for
@@ -577,7 +577,7 @@ project's own value. A study that varies less has narrower ranges, and is no sur
 chance, as every draw has the same households and random numbers. A filled dot goes the same way in every draw (in nearly every
 one, where there are 20 or more), and a hollow one up in some and down in others.</p>
 <p><img alt="tour_mode_choice, open, with two studies: the range of the project as it is and of free transit in each, and the input that moves each mode most" src="_images/ui-compare-study.png" /></p>
-<p>Click a row of an open decision to see <strong>every run</strong> behind it, a dot for each draw or seed. <strong>What moves it</strong> has a bar for each input of a
+<p>Click a row of an open model to see <strong>every run</strong> behind it, a dot for each draw or seed. <strong>What moves it</strong> has a bar for each input of a
 study: how far the result goes when that input goes from low to high, and its share of the ups and downs.</p>
 <p><img alt="the transit row, open: a dot for each draw of two studies, with and without free transit, and bars for the inputs that move it" src="_images/ui-compare-runs.png" /></p>
 </section>
@@ -585,25 +585,25 @@ study: how far the result goes when that input goes from low to high, and its sh
 <section id="what-people-could-choose">
 <h2>What people could choose<a class="headerlink" href="#what-people-could-choose" title="Link to this heading">¶</a></h2>
 <p>Few people take the bus. Is there none for them, or do they prefer something else? Press <strong>What they could choose</strong>, under the title. The light
-bar is how many an option was <strong>available</strong> to, and the dark bar on it how many <strong>chose</strong> it.</p>
+bar is how many an alternative was <strong>available</strong> to, and the dark bar on it how many <strong>chose</strong> it.</p>
 <p><img alt="tour_mode_choice by the kind of person: for each mode, a light bar for the tours it was available to and a dark one for those that chose it, for everyone and for each group" src="_images/ui-could.png" /></p>
 <ul class="simple">
-<li><p><strong>A short light bar</strong>: the option was not there for most of them. Look at its <code class="docutils literal notranslate"><span class="pre">availability:</span></code> in the model, or at the times and distances it reads.</p></li>
+<li><p><strong>A short light bar</strong>: the alternative was not there for most of them. Look at its <code class="docutils literal notranslate"><span class="pre">availability:</span></code> in the model, or at the times and distances it reads.</p></li>
 <li><p><strong>A long light bar with a short dark one</strong>: they could, and chose something else. Look at the coefficients.</p></li>
-<li><p><strong>Chosen when available</strong> is the share of those with the option who took it.</p></li>
+<li><p><strong>Chosen when available</strong> is the share of those with the alternative who chose it.</p></li>
 </ul>
-<p>An option can be available and still far too slow or dear. Under <strong>Count an option when it</strong>, <strong>had a 5% chance or more</strong> counts only the options that the model
-gave a real chance:</p>
-<p><img alt="the same tours, with only the options counted that had a 5% chance or more: the light bars of cycling and transit are much shorter" src="_images/ui-could-likely.png" /></p>
+<p>An alternative can be available and still far too slow or dear. Under <strong>Count an alternative when it</strong>, <strong>had a 5% probability or more</strong> counts only the alternatives that the model
+gave a real probability:</p>
+<p><img alt="the same tours, with only the alternatives counted that had a 5% probability or more: the light bars of cycling and transit are much shorter" src="_images/ui-could-likely.png" /></p>
 <p><strong>Group by</strong> splits the choosers by any column of their own, or of their person or household. The filters work here too, and buttons above the table pick the run.</p>
-<p>Working the options out takes a few seconds for each decision.</p>
+<p>Working the alternatives out takes a few seconds for each model.</p>
 <details>
 <summary>Its limits</summary>
 <ul class="simple">
 <li><p>Of more than 100,000 households it reads 100,000, evenly picked, and says so.</p></li>
 <li><p>When a later step changed what a choice had read, a line counts the choices that do not fit any more.</p></li>
-<li><p>Some decisions are grey in the list: a choice of a zone, as every zone has its own answer (follow it on <a class="reference internal" href="#explain">Explain</a>), one with more than
-64 options, and one that chooses several times for the same chooser. Click a grey name, and the page says why.</p></li>
+<li><p>Some models are grey in the list: a choice of a zone, as every zone has its own answer (follow it on <a class="reference internal" href="#explain">Explain</a>), one with more than
+64 alternatives, and one that chooses several times for the same chooser. Click a grey name to see why.</p></li>
 <li><p>A fractional run, and one saved without its tables, cannot be shown.</p></li>
 </ul>
 </details>
@@ -644,11 +644,11 @@ that rests on few observations, is named under the table:</p>
 </details>
 <p><strong>Calibrate again</strong> goes back to <a class="reference internal" href="ui-run.html#a-calibration"><span class="std std-ref">the Run tab</span></a>.</p>
 <section id="accept-its-numbers">
-<h3>Accept its numbers<a class="headerlink" href="#accept-its-numbers" title="Link to this heading">¶</a></h3>
-<p><strong>Accept these numbers</strong> writes them in your project, as <a class="reference internal" href="calibration.html#keep-it"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">--accept</span></code></span></a> does. Each one is then in the changes list of the <strong>Models</strong> tab, with <strong>Undo</strong>,
-and you can still change it there like any other number:</p>
-<p><img alt="the changes list after a calibration was accepted: each number before and after, with Undo, and Revert all" src="_images/ui-calibrate-accepted.png" /></p>
-<p>When a number is no longer what the calibration started from, the page says which, and writes nothing.</p>
+<span id="accept-its-coefficients"></span><h3>Accept its coefficients<a class="headerlink" href="#accept-its-numbers" title="Link to this heading">¶</a></h3>
+<p><strong>Accept these coefficients</strong> writes them in your project, as <a class="reference internal" href="calibration.html#keep-it"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">--accept</span></code></span></a> does. Each one is then in the changes list of the <strong>Models</strong> tab, with <strong>Undo</strong>, and can still
+be changed there:</p>
+<p><img alt="the changes list after a calibration was accepted: each coefficient before and after, with Undo, and Revert all" src="_images/ui-calibrate-accepted.png" /></p>
+<p>When a coefficient is no longer what the calibration started from, the page says which, and writes nothing.</p>
 </section>
 </section>
 <section id="explain">
@@ -681,7 +681,7 @@ only trips that take a car of the household for certain, as when someone drives 
 </details>
 <section id="find-a-household">
 <h3>Find a household<a class="headerlink" href="#find-a-household" title="Link to this heading">¶</a></h3>
-<p><img alt="The list of households, the least likely choices first: each row has the people, the place they live in, the choice it is listed for with its chance, the trips and the cars" src="_images/ui-household-find.png" /></p>
+<p><img alt="The list of households, the least likely choices first: each row has the people, the place they live in, the choice it is listed for with its probability, the trips and the cars" src="_images/ui-household-find.png" /></p>
 <p><strong>Find a household</strong> takes a number, or a part of the name of the place they live in. The list has three orders: <strong>Least likely</strong> (the household with the least
 likely choice of each kind first), <strong>Most trips</strong> and <strong>Number</strong>.</p>
 <details>
@@ -693,29 +693,29 @@ one says little. When many of one kind look odd in the same way, look at that mo
 <section id="one-person">
 <h3>One person<a class="headerlink" href="#one-person" title="Link to this heading">¶</a></h3>
 <p><img alt="The woman's day: her trips on the map, a line each for walking and transit, and her 36 choices in order" src="_images/ui-household-person.png" /></p>
-<p>Every choice is listed in the order it was made, with its chance. An orange diamond marks the least likely 1% of its kind. Grey means no real alternative, mostly because of
+<p>Every choice is listed in the order it was made, with its probability. An orange diamond marks the least likely 1% of its kind. Grey means no real alternative, mostly because of
 earlier choices. This woman works in zone 19, the 22nd likeliest of 25: click it to see why.</p>
 <p><strong>How has a line for each mode</strong>, so a short trip says how it was made. This woman walks to three places, takes transit to work and back, and walks again. On a busier day:</p>
 <p><img alt="A day with 14 trips, each on the line of its mode: walk, transit, car or taxi" src="_images/ui-household-modes.png" /></p>
 </section>
 <section id="one-choice">
 <h3>One choice<a class="headerlink" href="#one-choice" title="Link to this heading">¶</a></h3>
-<p><img alt="Where the woman goes to work: the map with the chance of every zone, dark around her home, and her work outside of it; the panel with the zone she took and the likeliest others" src="_images/ui-household-choice.png" /></p>
+<p><img alt="Where the woman goes to work: the map with the probability of every zone, dark around her home, and her work outside of it; the panel with the zone she chose and the likeliest others" src="_images/ui-household-choice.png" /></p>
 <ul class="simple">
 <li><p><strong>The box at the top</strong> says how likely the choice was. A run <a class="reference internal" href="models/spec.html#sampling-alternatives"><span class="std std-ref">samples some zones</span></a>, here 13, and chooses among these.</p></li>
-<li><p><strong>What was available</strong> lists the likeliest zones, and a darker zone on the map has a higher chance. Click one to set it beside the one that was taken.</p></li>
+<li><p><strong>What was available</strong> lists the likeliest zones, and a darker zone on the map has a higher probability. Click one to set it beside the one that was chosen.</p></li>
 </ul>
-<p><img alt="Why zone 19 and not zone 2: a bar for each part of the utility and one for the random draw, then what would have changed the choice, and small maps of what the chance is made of, with distance on the large map" src="_images/ui-household-why.png" /></p>
+<p><img alt="Why zone 19 and not zone 2: a bar for each part of the utility and one for the random draw, then what would have changed the choice, and small maps of what the probability is made of, with distance on the large map" src="_images/ui-household-why.png" /></p>
 <ul class="simple">
-<li><p><strong>Why this and not</strong> another one: each bar is a part of the utility, and how far it speaks for one side. The jobs speak for zone 2, and the random draw for
+<li><p><strong>Why this and not</strong> another one: each bar is a part of the utility, and how far it favours one side. The jobs favour zone 2, and the random draw for
 zone 19. The draw stands for all that the model does not know about the woman: this is a rare draw, and no fault of the model.</p></li>
 <li><p><strong>What would have changed it</strong> says how much more or less one part must count for another choice.</p></li>
-<li><p><strong>What the chance is made of</strong> has a small map for each part. Click one to see it on the large map.</p></li>
+<li><p><strong>What the probability is made of</strong> has a small map for each part. Click one to see it on the large map.</p></li>
 </ul>
-<p>A choice of <strong>when</strong> has a table of hours, and one of <strong>how</strong> a bar for each option.</p>
+<p>A choice of <strong>when</strong> has a table of hours, and one of <strong>how</strong> a bar for each alternative.</p>
 <details>
 <summary>A choice that a later step changed</summary>
-<p><img alt="This boy went to school in a shared car, says the box, as a parent drove the child. Below a line: alone, the child would have chosen the school bus, with a 90% chance" src="_images/ui-household-changed.png" /></p>
+<p><img alt="This boy went to school in a shared car, says the box, as a parent drove the child. Below a line: alone, the child would have chosen the school bus, with a 90% probability" src="_images/ui-household-changed.png" /></p>
 <p>The box begins with what it became and why. What was chosen first is below the line, and the rest of the panel explains that.</p>
 </details>
 </section>
@@ -748,7 +748,7 @@ on what would have changed the choice. The project that <a class="reference inte
 <td><p>the arrows move it, <code class="docutils literal notranslate"><span class="pre">+</span></code> and <code class="docutils literal notranslate"><span class="pre">-</span></code> zoom, and <code class="docutils literal notranslate"><span class="pre">0</span></code> goes back to the whole day</p></td>
 </tr>
 <tr class="row-even"><td><p>a list of what was available</p></td>
-<td><p>the arrows, Page Up and Page Down for ten rows, Home and End, and Enter to set a row beside what was taken</p></td>
+<td><p>the arrows, Page Up and Page Down for ten rows, Home and End, and Enter to set a row beside what was chosen</p></td>
 </tr>
 <tr class="row-odd"><td><p>the table of hours</p></td>
 <td><p>the arrows</p></td>
@@ -785,7 +785,7 @@ on what would have changed the choice. The project that <a class="reference inte
 <td><p>the page goes by its plain name, such as <em>Walk to bus</em>, and for a mode without one by the nest that it is in</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">asks:</span></code> in a <a class="reference internal" href="ui.html#plain-names"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">words.yaml</span></code></span></a></p></td>
-<td><p>what a step decides, such as <em>Where to go to school</em></p></td>
+<td><p>what Explain calls a step, such as <em>School location</em></p></td>
 <td><p>the <a class="reference internal" href="ui.html#plain-names"><span class="std std-ref">plain name</span></a> of the step</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">changes:</span></code> in a <a class="reference internal" href="ui.html#plain-names"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">words.yaml</span></code></span></a></p></td>
@@ -817,7 +817,7 @@ on what would have changed the choice. The project that <a class="reference inte
 </div>
 <p>The steps and modes of ActivitySim have their words already. For a step or a mode of your own, write them in <code class="docutils literal notranslate"><span class="pre">packages/activitysim/words.yaml</span></code>:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">asks</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">bike_parking</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Where to leave the bike</span>
+<span class="w">  </span><span class="nt">bike_parking</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Bicycle parking location</span>
 <span class="nt">names</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">WALK_BRT</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Rapid line</span>
 <span class="nt">looks</span><span class="p">:</span>
@@ -915,7 +915,7 @@ project, so run it again after you change one.</p>
 <li><a class="reference internal" href="#what-people-could-choose">What people could choose</a></li>
 <li><a class="reference internal" href="#how-it-ran">How it ran</a></li>
 <li><a class="reference internal" href="#the-report-of-a-calibration">The report of a calibration</a><ul>
-<li><a class="reference internal" href="#accept-its-numbers">Accept its numbers</a></li>
+<li><a class="reference internal" href="#accept-its-numbers">Accept its coefficients</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#explain">Explain</a><ul>

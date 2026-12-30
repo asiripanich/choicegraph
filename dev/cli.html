@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/83ca856e9afa4d8cb9643f4f60fff8cf8053f53a">83ca856</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ddcf6be1088135c609ced5da742b0309e8944af2">ddcf6be</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -325,7 +325,7 @@
 </li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="segments.html">Who is affected, and why?</a><input aria-label="Toggle navigation of Who is affected, and why?" class="toctree-checkbox" id="toctree-checkbox-12" name="toctree-checkbox-12" role="switch" type="checkbox"/><label for="toctree-checkbox-12"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="who-gains.html">Who gains</a></li>
-<li class="toctree-l2"><a class="reference internal" href="what-did-what.html">What did what</a></li>
+<li class="toctree-l2"><a class="reference internal" href="what-did-what.html">Effect of each change</a></li>
 </ul>
 </li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="how-sure.html">How sure is it?</a><input aria-label="Toggle navigation of How sure is it?" class="toctree-checkbox" id="toctree-checkbox-13" name="toctree-checkbox-13" role="switch" type="checkbox"/><label for="toctree-checkbox-13"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -1747,7 +1747,7 @@ that is missing.</p>
 <section id="find">
 <h2>find<a class="headerlink" href="#find" title="Link to this heading">¶</a></h2>
 <p>Finds the value of one number at which a result is what you want. Three values run at the same time, then one after another, each nearer.
-<a class="reference internal" href="find-a-value.html"><span class="std std-doc">Find a value</span></a> is the guide.</p>
+<a class="reference internal" href="find-a-value.html"><span class="std std-doc">Goal seek</span></a> is the guide.</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">find</span> costPerMile <span class="na">--between</span> <span class="m">18</span> <span class="m">73</span> <span class="na">--until</span> <span class="s">'trip_mode_choice[AUTO]'</span> <span class="na">--is</span> <span class="na">-5%</span>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">find</span> <span class="s">'*_FAR'</span> <span class="na">--between</span> <span class="m">0</span> <span class="m">1</span> <span class="na">--until</span> <span class="s">'trip_mode_choice[TRANSIT]'</span> <span class="na">--is</span> +10% <span class="na">--keep</span> cheaper_transit
 </pre></div>

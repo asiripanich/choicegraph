@@ -17,7 +17,7 @@ A [future year](future-years.md) is a scenario too, with its own people, land us
 | **Scenario** | What happens if fuel costs more? | `scenarios/NAME.yaml`: what changes | one for each scenario |
 | **Segment** | Who gains and who loses? | `segments.yaml`: a part of the population | none, it counts runs you have |
 | **Study** | How sure is that result? | `studies/NAME.yaml`: how uncertain the numbers are | many, each with other numbers |
-| **Find a value** | What must fuel cost, for 5% fewer car trips? | one line: [`choicegraph find`](find-a-value.md) | 4 to 10, one after another |
+| **Goal seek** | What must fuel cost, for 5% fewer car trips? | one line: [`choicegraph find`](find-a-value.md) | 4 to 10, one after another |
 
 **Coming from ActivitySim:** there, a scenario is usually a copy of the configs folder with a few files changed.
 Here it is one small file.
@@ -214,7 +214,7 @@ The other models and summaries follow, and every alternative is in `runs/<scenar
 any of the runs skipped are left out of all of them. A run that can't stand beside the base is named with the reason, and the
 command then ends with 1.
 
-For one scenario, `--parts` says [which of its changes did what](what-did-what.md).
+For one scenario, `--parts` says [the effect of each change](what-did-what.md).
 
 `--segment low_income` compares the runs for a [part of the population](segments.md). The
 [Results screen](ui-results.md#compare) draws the same numbers. `--benefits` says [who gains](who-gains.md), in dollars and minutes.

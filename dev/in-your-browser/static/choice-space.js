@@ -43,7 +43,7 @@ function nearOf(near, taken, says) {
 // "Coef_age_2", "Log(1 + p.size[...". The code of a zone is how much there is in it
 const isCode = (says) => /\w[[(]|\bp\./.test(says);
 function partName(says, zoned) {
-  if (isCode(says)) return zoned ? "What is there" : "Something worked out";
+  if (isCode(says)) return zoned ? "Size of the zone" : "A calculated term";
   return /\s/.test(says) ? says : first(says.replace(/^coef_/i, "").replaceAll("_", " ").trim());
 }
 
@@ -67,7 +67,7 @@ export function half(shares) {
 }
 export function halfSays({ share, keys }, [, many]) {
   const n = half(share), of = `of ${count(keys.length)} ${many}`;
-  return n === 1 ? `One ${of} holds half of the chance.` : `${count(n)} ${of} hold half of the chance.`;
+  return n === 1 ? `One ${of} holds half of the probability.` : `${count(n)} ${of} hold half of the probability.`;
 }
 
 // ---------------------------------------------------------------------- how dark
@@ -138,7 +138,7 @@ export function nth(n) {
 }
 export const placeSays = (i) => i ? nth(i + 1) : "the likeliest";
 // "0.32% chance, 70th of 2,118 zones"
-export const oddsSay = (chance, i, list, [, many]) => `${chanceSays(chance)} chance, ${placeSays(i)} of ${count(list.keys.length)} ${many}`;
+export const oddsSay = (chance, i, list, [, many]) => `${chanceSays(chance)} probability, ${placeSays(i)} of ${count(list.keys.length)} ${many}`;
 // a zone, told from another of the same name
 export const zoneSays = (says, zone) => says === `zone ${zone}` ? says : `${says}, zone ${zone}`;
 

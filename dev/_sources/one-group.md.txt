@@ -85,7 +85,7 @@ everybody else:
 
 ![Who gains from fair_fares: people aged 65 or over gain $0.53 a day, those in households with low incomes $0.33, and everybody else loses $0.11](ui-gains-group.png)
 
-[What did what](what-did-what.md) takes the number of each group as a change of its own:
+[Effect of each change](what-did-what.md) takes the number of each group as a change of its own:
 
 ![Transit trips in steps: 39,419 in the base, 2,000 fewer as it is dearer for all, 1,641 more as it is free from 65, 2,425 more at half price for low incomes, 41,485 with all three](ui-parts-group.png)
 

@@ -37,7 +37,7 @@ Transit costs half as much. Who is better off, and was it that or the dearer dri
 
 The chat answers with dollars and minutes a day for each group, and gives each change its share.
 
-**Try it:** [Who gains, and which change did what](../ai-chat.md#who-gains-and-which-change-did-what).
+**Try it:** [Who gains, and the effect of each change](../ai-chat.md#who-gains-and-the-effect-of-each-change).
 
 ## Michigan and Washington on a map
 
