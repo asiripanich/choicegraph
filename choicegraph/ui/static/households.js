@@ -157,7 +157,7 @@ function Bar({ place, visit, h, n, list, finder, setFinder, open, rerun, moving 
   return html`<div class="hh-bar">
     <${Halves} place=${place} visit=${visit} />
     <div class="hh-step" role="group" aria-label="The list of households">${stepper(-1, "‹", "The household before")}${stepper(1, "›", "The next household")}</div>
-    <h1>${h ? h.title : place.id ? `Household ${place.id}` : "Explain"}</h1>
+    ${h ? html`<${Heading} h=${h} />` : html`<h1>${place.id ? `Household ${place.id}` : "Explain"}</h1>`}
     <div class="hh-chips" role="group" aria-label="Whose day" ref=${chips} onWheel=${(e) => { if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY; }}>
       ${h && h.people.length ? html`${chip(0, "Everyone")}${h.people.map((p) => chip(p.n, html`<${Disc} n=${p.n} /> ${p.name}`))}` : null}</div>
     <div class="hh-right">
@@ -165,6 +165,17 @@ function Bar({ place, visit, h, n, list, finder, setFinder, open, rerun, moving 
         ${its ? null : html`<option value=${run}>${run} (gone)</option>`}${runs.map((r) => html`<option value=${r.name}>${r.name}</option>`)}</select>` : null}
       ${all && all.refused ? null : html`<${Finder} place=${place} list=${list} finder=${finder} setFinder=${setFinder} open=${open} />`}</div>
   </div>`;
+}
+
+// who lives in the household and where, short: a figure with a number for the adults, a child with a balloon for the children, and the place.
+// The whole sentence is what a pointer over it and a screen reader get
+function Heading({ h }) {
+  const known = h.people.every((p) => p.adult !== null);  // else one figure counts everybody, as the sentence does
+  const children = known ? h.people.filter((p) => !p.adult).length : 0, adults = h.people.length - children;
+  const some = (is, of) => of ? html`<span class="hh-some"><${Icon} is=${is} />${of}</span>` : null;
+  return html`<h1 class="hh-title" title=${h.title}><span class="unseen">${h.title}</span>
+    <span class="hh-who" aria-hidden="true">${h.people.length ? html`${some("adult", adults)}${some("child", children)}` : "Nobody"}</span>
+    <span class="hh-town" aria-hidden="true">${first(h.place(h.home))}</span></h1>`;
 }
 
 // the button that opens the list of the run's households, and the list
