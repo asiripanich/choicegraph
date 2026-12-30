@@ -182,6 +182,8 @@ No starter chooses otherwise than with 0.5.0. This does:
   wrote `same_county`. A name that the app makes up begins with `coef_` where the others do, and no longer with `dist_` or `size_`.
 - **The small buttons under a formula that is being written show all of their word.** Under **Go on with**, ×, +, − and / were cut off on the right, and `and` and `or` read `a..` and `o`.
 - **`choicegraph list` shows the sample of the runs behind a question**, such as `choicegraph compare NAME --parts`. It said `all` also where they had 1,000 households.
+- **A press on Replace the model is no longer lost.** Within two seconds of a fit, the page asks again what the replacement would write, and the button was off for that moment, so that a press just then did nothing and said nothing. The press now waits
+  for the answer. **Make the scenario** and **Start the run** of a specification do the same.
 - **The Estimate and Calibrate pages keep the reason why an edit was refused.** When the answer to the edit before it arrived later, the message went away, and the page took the edit back with nothing said.
 - **The browser app tells the way there from the way back in an accessibility model.** `od.SOVTOLL_TIME + do.SOVTOLL_TIME` read "minutes by toll road + minutes by toll road". It now says "there" and "back", as in the other models, and
   the box that a formula is written in offers the columns of the zones and the skims there.
