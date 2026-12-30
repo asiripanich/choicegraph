@@ -310,7 +310,9 @@ class Vocabulary:
             out.append(
                 Place("chooser", str(mine), [*self._forms(str(mine)), "chooser"], self._chooses(str(mine)), True)
             )
-        ends = [r for r in ZONE_NS if od.get(r) is not None or r == "dest" and raw.get("alternatives_from") == ZONES]
+        # an extension's own kind of model, such as accessibility, may go to each zone without a word of it in the spec
+        every = raw.get("alternatives_from") == ZONES or bool(raw.get("use") and self.read & {"dest", "od", "do"})
+        ends = [r for r in ZONE_NS if od.get(r) is not None or r == "dest" and every]
         near = self.read & {*ends}
         for role in ends if ZONES in self.entities else ():
             word, says = ("", "each zone to choose from") if od.get(role) in (None, "alt") else self._end(str(od[role]))

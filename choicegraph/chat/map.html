@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-look="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>choicegraph map</title>
 <style>
-:root { --t-small: 12px; --t-body: 14px; --ink: #17171c; --mut: #5d5f6b; --line: #e3e3e9; --edge: #cfd0d9; --edge-strong: #8d8f9d; --thin: #ededf2; --soft: #f6f6f8; --acc: #6420d8;
+/* data-look says to the parts of the app that their map is light, also where the chat is dark (ui/static/look.js) */
+:root { --t-small: 12px; --t-body: 14px; --page: #fff; --ink: #17171c; --mut: #5d5f6b; --line: #e3e3e9; --edge: #cfd0d9; --edge-strong: #8d8f9d; --thin: #ededf2; --soft: #f6f6f8; --acc: #6420d8;
   --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; --out: #17171c; --out-mut: #5d5f6b; --out-line: #d9d9e0; --out-on: #17171c; --out-on-text: #fff; --ground: #fff; color-scheme: light; }
 :root[data-theme=dark] { --out: #ececf1; --out-mut: #a5a7b4; --out-line: #44454f; --out-on: #ececf1; --out-on-text: #17171c; --ground: #1f2026; color-scheme: dark; }
 * { box-sizing: border-box; }
@@ -54,11 +55,11 @@ p { margin: 0; color: var(--out-mut); font-size: 12.5px; }
 <script>
 // The map that `choicegraph mcp` sends with the answer of network_map, for chat apps that show one (the MCP Apps extension). It is the map of
 // the part Roads and transit of the Results screen, with the same code (chat/page.py puts it in). It asks the server for another time of day or
-// for the browser app, through the chat app, and nothing else: only the map of OpenStreetMap comes from there, once somebody picks it.
+// for the browser app, through the chat app, and nothing else: only a map under the roads comes from elsewhere, once somebody picks one.
 "use strict";
 // THE PARTS OF THE APP
 import { html, render, useEffect, useMemo, useState } from "./vendor/preact-htm.js";
-import { NONE, STREETS } from "./ground.js";
+import { NONE, QUIET, STREETS } from "./ground.js";
 import { change, coloured, Key, looks, OTHER, percent } from "./network-look.js";
 import { drawing, network } from "./network-map.js";
 import { signed, whole } from "./numbers.js";
@@ -101,7 +102,7 @@ function read(d) {
 }
 
 // ---- the page
-const GROUNDS = [NONE, STREETS];  // the quiet map needs the app's server, and an address of one's own is not let through by a chat app
+const GROUNDS = [NONE, QUIET, STREETS];  // an address of one's own is not let through by a chat app
 const NAMED = 5;  // roads with their names on the map, not two that are close together
 const PAD = { left: 24, top: 24, right: 24, bottom: 24 }, NEAR = { left: 60, top: 90, right: 60, bottom: 60 };
 

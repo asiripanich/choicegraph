@@ -969,10 +969,10 @@ VIDEOS = (
     Video(
         "base-map",
         "A quiet map under your results",
-        "0:56",
+        "0:59",
         "ui-base-map",
-        "Lay a map of the place under a result, light or dark, that is got once and then works without the internet.",
-        commit="b83df30d15f4e0f41e9cd5bc6d39dfa8a4a928b3",
+        "Lay a map of the place under a result, light or dark.",
+        commit="8ebd1324a735ddb0fc57b2e14bf53b1fe3133808",
         group="videos-app",
     ),
     Video(
@@ -983,6 +983,15 @@ VIDEOS = (
         "Click Help or press the question mark key: what you can do on the open screen, with its video and a link to the docs.",
         commit="186486767146a70f26e743e83d78e32e43bccf33",
         group="videos-app",
+    ),
+    Video(
+        "project-data",
+        "Get a project's data with one command",
+        "0:49",
+        "models/inputs",
+        "Name where a project's data files are, and bring them with choicegraph fetch: the download is checked, and another file is refused.",
+        section="#say-where-the-files-come-from",
+        commit="beb4da7a1d4ec629ed1e4f7b68185788fdb8b1b4",
     ),
 )
 

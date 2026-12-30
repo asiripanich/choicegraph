@@ -54,16 +54,24 @@ No starter chooses otherwise than with 0.5.0. This does:
   a link to its section of the docs. Its box searches all screens. Pictures and videos come from the docs' site and from GitHub, and only while the panel is open ([Help](docs/ui-help.md)).
 - **Estimate and Calibrate say what to press next.** A box at the top of their pages has the five steps, where you are in them, one line on what to do now, and one button for it: **Start the fit**, for example, and then **Run with them**.
   **Show me where** goes to what is still empty. **Make the estimation**, **Make the calibration** and **Start the calibration** moved there from the end of their pages ([Estimate in the app](docs/ui-estimate.md)).
-- **Every row of a model shows what its names stand for.** A term such as `jobs_auPkRetail` is only a name, and its formula, under `attributes:` or `prepare:`, showed once the row was opened. The browser app now has it under the term
-  in every row, in words, names or text. A long one is cut off after two lines, three on a phone, and is whole in the open row. **Find a term** looks in these formulas too ([Reading a model](docs/ui.md#reading-a-model)).
+- **Point at a name in a formula to see how the model works it out.** A term such as `jobs_auPkRetail` is only a name, and its formula, under `attributes:` or `prepare:`, showed once the row was opened. In the browser app such a name now has
+  a dotted line under it, and its formula shows beside it when you point at it, or tap it on a phone. Where options have their own, it says which has what. **Find a term** looks in these formulas too ([Reading a model](docs/ui.md#reading-a-model)).
+- **The browser app has a dark look.** It is light or dark as the computer is, and the half circle beside **? Help** picks one for good: **As this device**, **Light** or **Dark**. On a phone the choice is at the foot of the Help panel. Tables, charts, the graph
+  and the maps have colours of their own for it, in `choicegraph ui` and in a browser tab. **Quiet** under **Base map** is as the app is, and the other look of it is beside it ([Light or dark](docs/ui-look.md)).
+- **The browser app says which step uses a number.** A model's page listed every row of its coefficients file that none of its terms names under *numbers no term uses*, also one that another step reads from the same file, such as the two walking
+  numbers that the peak accessibility step shares with the off-peak one. Such a number is now listed apart, with **Used by** and the step, and has no **Delete** button, which would have broken that step. *No term uses* is now only for numbers
+  that nothing in the project reads ([The browser app](docs/ui.md)).
+- **ActivitySim's Atlanta, Washington and Seattle examples have maps of their zones.** Their data give each zone a number and no place, so the browser app had no map for Atlanta and Seattle, and dots for Washington. `examples/activitysim/build.py` and the
+  examples in the browser tab now get the shapes from the agencies that drew them, and check them against the sizes in the zones table ([Where the maps come from](docs/activitysim-models.md#where-the-maps-come-from)).
 - **The numbers that an estimation fits are a table.** The Estimate page listed them by the names of the files, such as *School_location: \*: Km 0 2, 0, -*. Each model now has a table: a row for each number in words, a column for each segment
   or option by its name, and a tick for what is fitted. Without a tick, a number keeps its value, so one part of the page does what two did. A model imported from ActivitySim opens sooner: 0.5 seconds in place of 5 for five models of
   its MTC example, as a file that names thousands of numbers one by one is read much faster, in `choicegraph estimate` too. The Brisbane example has words for its numbers ([Estimate in the app](docs/ui-estimate.md#say-which-numbers-are-fitted)).
 - **An edit on the Estimate page shows at once.** On a project as large as the Brisbane example, **Take out**, **Earlier**, **Later** and every other edit of an estimation took about 14 seconds to show, with no sign that the press was taken, as the whole
   project was read again several times. What is taken out, put in or moved now shows in less than 0.1 seconds, and the rest of the page follows within half a second. An edit that is refused is put back, with the reason in sight wherever the page
   stands. An edit of a calibration no longer has the project read again either. The **Name** box of **Another specification** holds a whole name.
-- **A quiet map under every map of the browser app.** **Base map** takes the place of **Streets** and offers five: none, a quiet map in light or dark, OpenStreetMap, or the address of a map
-  of your own. The quiet one is cut once from the open files of Overture Maps and kept in the project's folder (`.choicegraph/quiet_map.json.gz`), so it works without the internet after that.
+- **A quiet map under every map of the browser app.** It is there at first, where the zones say where on the earth they are, and asks openfreemap.org for the place in sight; pick **None** and nobody is asked. **Base map** takes the place of **Streets** and offers five: none, a quiet map in light or dark, OpenStreetMap, or the address of a map
+  of your own. The quiet one is painted from OpenFreeMap's open tiles for any place, with more streets and names as you zoom in. It works in a browser tab, on a phone and in the map of an AI chat too, and needs the internet
+  while you look.
   No result changes ([A map under the results](docs/ui-base-map.md)).
 - **An AI chat shows roads and transit lines on a map.** Ask which roads are full or which lines gain riders, and a map comes into the chat of a program that can show one: zoom it, click a road or a line, and pick
   another time of day. It has the look of the browser app's own, and no numbers by zone or of fewer than 20 vehicles or riders ([Roads and lines on a map](docs/ai-chat.md#roads-and-lines-on-a-map)).
@@ -111,6 +119,10 @@ No starter chooses otherwise than with 0.5.0. This does:
   `loop`, and of the fractional one `shares`. No choice changes.
 - **The mandatory tour steps have a group of their own.** In the Brisbane example and the MTC and SANDAG starters, how many work and school tours a person makes, and when, moved from the stage `daily_pattern` to
   `mandatory_tours`; `daily_pattern` holds the day pattern (`cdap`) alone, so a `run:` that names `activitysim.daily_pattern` by itself runs only that. No result changes.
+- **`choicegraph fetch` downloads a project's data.** An entry of `fetch:` in `project.yaml` can give the address of an archive (`from:`) and its checksum (`sha256:`) in place of a command. `choicegraph fetch` and **Get it** in the browser app
+  bring the files that are missing, go on with a download that broke off, and refuse a file with another checksum. `choicegraph lint` says when the files on this computer are of an older archive than the project names
+  ([Say where the files come from](docs/models/inputs.md#say-where-the-files-come-from)). The data of the
+  Brisbane example come this way, ready-made, from [a repository of their own](https://github.com/asiripanich/choicegraph-data).
 
 ### Repairs
 
@@ -159,6 +171,10 @@ No starter chooses otherwise than with 0.5.0. This does:
   wrote `same_county`. A name that the app makes up begins with `coef_` where the others do, and no longer with `dist_` or `size_`.
 - **The small buttons under a formula that is being written show all of their word.** Under **Go on with**, ×, +, − and / were cut off on the right, and `and` and `or` read `a..` and `o`.
 - **`choicegraph list` shows the sample of the runs behind a question**, such as `choicegraph compare NAME --parts`. It said `all` also where they had 1,000 households.
+- **The Estimate and Calibrate pages keep the reason why an edit was refused.** When the answer to the edit before it arrived later, the message went away, and the page took the edit back with nothing said.
+- **The browser app tells the way there from the way back in an accessibility model.** `od.SOVTOLL_TIME + do.SOVTOLL_TIME` read "minutes by toll road + minutes by toll road". It now says "there" and "back", as in the other models, and
+  the box that a formula is written in offers the columns of the zones and the skims there.
+- **? Help is whole in a window about 1,150 pixels wide.** The header of the browser app was cut off at the right there.
 
 ## 0.5.0 (2026-12-29)
 

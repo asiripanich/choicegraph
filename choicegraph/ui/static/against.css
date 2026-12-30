@@ -26,7 +26,7 @@
 .ag-wide thead .n { white-space: normal; }
 .ag-models tr.on { background: var(--soft); }
 .ag-bar { display: inline-block; width: 70px; height: 7px; margin-left: 10px; border-radius: 4px; background: var(--hover); text-align: left; }
-.ag-bar i { display: block; height: 100%; border-radius: 4px; background: #9a9aa6; }
+.ag-bar i { display: block; height: 100%; border-radius: 4px; background: light-dark(#9a9aa6, #757885); }
 .ag-says { display: inline-block; font-size: var(--t-small); }
 .ag-says.same { color: var(--good); }
 .ag-says.known, .ag-says.look { border-radius: 8px; padding: 1px 8px; background: var(--hover); }
