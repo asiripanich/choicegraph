@@ -537,7 +537,7 @@ def whole_model(camera: Camera, project: Path) -> None:
     command(project, "run", ".").wait()
     camera.serve(project)
     camera.go("explain/base/model/tour_mode_choice/0?part=parking&times=0.5", height=700)
-    page.get_by_text("would take another option").wait_for()
+    page.get_by_text("would choose another alternative").wait_for()
     page.get_by_text("What sets them apart").wait_for()
     camera.shoot("ui-whole-model")
 
