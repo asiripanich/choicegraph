@@ -194,6 +194,7 @@ When a number is no longer what the calibration started from, the page says whic
 In a terminal, use [`choicegraph explain`](explain.md).
 
 
+- **The bar** says who lives there: a figure and a number for the adults, a smaller figure for the children, and the place. Point at it for the same in words.
 - **The map** has a line for each trip in the colour of the person who makes it, and [streets](inputs.md#streets-under-the-map) below.
 - **The timeline** has a row for each person: a dark block is a trip, a pale one a stay, and an upright line joins those who go out together. **Play the day** moves everybody.
 - **The panel** says what each person does at that time, and which choices were the least likely.
