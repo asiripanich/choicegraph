@@ -51,7 +51,7 @@ VIDEOS = (
         "index",
         "Halve the fares and make driving dearer across the Bay Area: how fast it runs, who gains, how sure that is.",
         "Made in December 2026, with choicegraph 0.6",
-        commit="898a0558f3cd40015b1e74c8bb984314114f4c65",
+        commit="c2708471dc0a9e60ac0d89bb3098634d0853859e",
     ),
     Video(
         "getting-started",
