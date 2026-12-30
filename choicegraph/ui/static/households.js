@@ -170,7 +170,8 @@ function Bar({ place, visit, h, n, list, finder, setFinder, open, rerun, moving 
 // who lives in the household and where, short: a figure with a number for the adults, a smaller one for the children, and the place.
 // The whole sentence is what a pointer over it and a screen reader get
 function Heading({ h }) {
-  const adults = h.people.filter((p) => p.adult !== false).length, children = h.people.length - adults;
+  const known = h.people.every((p) => p.adult !== null);  // else one figure counts everybody, as the sentence does
+  const children = known ? h.people.filter((p) => !p.adult).length : 0, adults = h.people.length - children;
   const some = (is, of) => of ? html`<span class="hh-some"><${Icon} is=${is} />${of}</span>` : null;
   return html`<h1 class="hh-title" title=${h.title}><span class="unseen">${h.title}</span>
     <span class="hh-who" aria-hidden="true">${h.people.length ? html`${some("adult", adults)}${some("child", children)}` : "Nobody"}</span>

@@ -190,11 +190,11 @@ When a number is no longer what the calibration started from, the page says whic
 
 ![The day of a household of three: a map with a line for each trip, a timeline with a row for each person, and a panel that says what each of them does at 7:27 and which choices of the day were the least likely](https://cg.amarin.dev/stable/_images/ui-household.png)
 
-<span id="households"></span>The **Explain** tab follows one simulated household through its day. Look at a few before you trust a run, or to explain a result.
+<span id="households"></span>The **Explain** tab follows one simulated household through its day. Look at a few before you trust a run.
 In a terminal, use [`choicegraph explain`](explain.md).
 
 
-- **The bar** says who lives there: a figure and a number for the adults, a smaller figure for the children, and the place. Point at it for the same in words.
+- **The bar** counts adults and, with a smaller figure, children. Point at it for words.
 - **The map** has a line for each trip in the colour of the person who makes it, and [streets](inputs.md#streets-under-the-map) below.
 - **The timeline** has a row for each person: a dark block is a trip, a pale one a stay, and an upright line joins those who go out together. **Play the day** moves everybody.
 - **The panel** says what each person does at that time, and which choices were the least likely.
