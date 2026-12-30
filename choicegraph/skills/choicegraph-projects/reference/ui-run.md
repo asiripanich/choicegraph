@@ -178,7 +178,7 @@ parent's `run:` into your project.yaml, and later changes to the parent's run or
 
 
 A [calibration](calibration.md) moves numbers of a model until the run meets your targets. Choose **Calibrate it** on the Run tab, beside **Run the model**:
-set one up there, start it, read its report and accept its numbers. The targets in these pictures are made up.
+the violet box there says what to press, from set-up to accepting its numbers. The targets in these pictures are made up.
 
 ### Set one up
 

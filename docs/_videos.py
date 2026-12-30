@@ -726,6 +726,15 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "what-to-press-next",
+        "What to press next",
+        "0:51",
+        "ui-estimate",
+        "To fit a model takes five steps. A box at the top says where you are, and has the one button to press next.",
+        commit="16ad1cc1ad9ba13a5a365b51feebd87a29487cd3",
+        group="videos-app",
+    ),
+    Video(
         "choose-the-numbers",
         "Choose the numbers that a survey fits",
         "0:47",

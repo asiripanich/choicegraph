@@ -5,6 +5,7 @@ import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { MovesEntry } from "./calibrate-moves.js";
 import { PickTarget, TargetCard } from "./calibrate-targets.js";
 import { api, Box, first, kept, Pick, plural, useKept } from "./common.js";
+import { CALIBRATE, Next, Where } from "./next.js";
 
 const EMPTY = { name: "", description: "", targets: [], parameters: [], method: "newton", passes: "", through: "", flow: "", watch: [], survey: null };
 const METHODS = [
@@ -66,8 +67,7 @@ function New({ signature, go, toRuns, saved }) {
   const start = useAsked(`${signature} ${from}`, () => ask("start", { run: from }));
   if (!start.said) return html`<main class="page csetup"><p class="loading">${start.error || "Reading the project…"}</p></main>`;
   if (!start.said.runs.length) return html`<main class="page csetup"><div class="cs-in"><h1>New calibration</h1>
-    <p>Run the model once first. A calibration starts from what the model gives now, so each target can stand beside the model's own share.</p>
-    <div class="run-tools"><button class="btn strong" onClick=${toRuns}>Go to Run</button></div></div></main>`;
+    <${Next} way=${CALIBRATE} at=${0} says="run the model once" more="A calibration starts from what the model gives now, so each target can stand beside the model's own share."><button class="btn strong" onClick=${toRuns}>Go to Run</button></${Next}></div></main>`;
   const each = (name, change) => ({ targets }) => ({ targets: targets.map((t) => t.name === name ? { ...t, ...change(t) } : t) });
   const ops = {
     rows: (t, cells) => set(each(t.name, ({ rows }) => ({ rows: rows.map((r) => cells.has(r) ? { ...r, ...cells.get(r) } : r) }))) || true,
@@ -94,16 +94,18 @@ function New({ signature, go, toRuns, saved }) {
     } catch (e) { setError(String(e.message || e)); setBusy(false); }
   };
   const typed = it.targets.some((t) => t.given || t.surveyed || t.rows.some((r) => r.target));
-  const lacks = !it.targets.length ? "Add a target first." : !typed ? "Type at least one target." : !it.parameters.length ? "Say which numbers may move." : !it.name.trim() ? "Give it a name." : "";
+  // what it still needs, why, and where that is
+  const lacks = !it.targets.length ? ["pick what it should meet", "Such as how many go by each mode.", ".cs-pick button, .cs-part .btn"] : !typed ? ["type a target", "Beside what the model gives now, type what it should give. Rows left empty have no target.", ".cs-table input"] :
+    !it.parameters.length ? ["say which numbers may move", "The calibration changes only these.", '[aria-label="What may move"] .btn'] : !it.name.trim() ? ["give it a name", "It is saved under that name.", ".cs-foot input"] : null;
   return html`<main class="page csetup"><div class="cs-in">
     <div class="cs-head"><h1>New calibration</h1><${WhichRun} runs=${start.said.runs} run=${start.said.run} pick=${setFrom} /></div>
-    <p class="mut">Say what the model should give, and which of its numbers may move to get there. Nothing is written until you make it.</p>
-    <${Parts} it=${it} ops=${ops} start=${start.said} signature=${signature} draft=${true} models=${null} />
+    <${Next} way=${CALIBRATE} at=${1} says=${lacks ? lacks[0] : "make the calibration"} more=${lacks ? lacks[1] : "It is written to your project then. Nothing runs yet."}>
+      ${lacks ? html`<${Where} at=${lacks[2]} />` : html`<button class="btn strong" disabled=${busy} onClick=${make}>Make the calibration</button>`}</${Next}>
     ${error ? html`<div class="fit bad" role="alert"><b>Not made.</b> ${error}</div>` : null}
+    <${Parts} it=${it} ops=${ops} start=${start.said} signature=${signature} draft=${true} models=${null} />
     <div class="cs-foot"><label>Name <input class="mono" value=${it.name} placeholder="work_modes" onInput=${(e) => { setError(null); set(() => ({ name: e.target.value })); }} /></label>
-      <button class="btn strong" disabled=${busy || Boolean(lacks)} onClick=${make}>Make the calibration</button>
       ${it.targets.length || it.parameters.length ? html`<button class="link" onClick=${() => { now.current = EMPTY; keep(EMPTY); setError(null); }}>Start over</button>` : null}
-      <span class="mut sm">${lacks || html`Writes <span class="mono">calibrations/${it.name.trim()}/</span>`}</span></div>
+      <span class="mut sm">${it.name.trim() ? html`Writes <span class="mono">calibrations/${it.name.trim()}/</span>. ` : ""}Nothing is written until you make it.</span></div>
   </div></main>`;
 }
 
@@ -166,7 +168,9 @@ function Made({ name, signature, go, run, toRuns, saved }) {
   const what = plan.said, shown = { ...it, parameters: (it.parameters || []).map((p) => p.entry), method, through: ran.through || "", flow: ran.flow || "", passes: it.raw && it.raw.passes || "", watch: it.watch || [], survey: it.raw && it.raw.survey || null };
   return html`<main class="page csetup"><div class="cs-in">
     <div class="cs-head"><h1 class="mono">${name}</h1><${WhichRun} runs=${it.runs} run=${it.run} pick=${setFrom} />
-      <span class="right row-gap"><button class="btn" onClick=${() => setGoing(!going)}>Delete</button><button class="btn strong" disabled=${Boolean(it.error)} onClick=${() => run(name)}>Start it</button></span></div>
+      <span class="right row-gap"><button class="btn" onClick=${() => setGoing(!going)}>Delete</button></span></div>
+    ${it.error ? null : what && (what.problems.length || !what.plan) || plan.error ? html`<${Next} way=${CALIBRATE} at=${1} says="fill in what is missing" more="The yellow box says what."><${Where} at=".csetup .fit.care, .csetup .fit.bad" /></${Next}>` :
+      html`<${Next} way=${CALIBRATE} at=${2} says="run the calibration" more="Everything below is filled in, and can stay as it is. Your project changes only when you accept the result."><button class="btn strong" disabled=${!what} onClick=${() => run(name)}>Start it</button></${Next}>`}
     ${going ? html`<div class="notice" role="alert"><span>The files of <span class="mono">calibrations/${name}</span> are deleted. Its saved runs stay, and so do numbers that were accepted.</span>
       <button class="btn" onClick=${async () => { if (await write("delete")) go(null); }}>Delete it</button><button class="btn" onClick=${() => setGoing(false)}>Keep it</button></div>` : null}
     ${it.error ? html`<div class="fit bad" role="alert"><b>The file does not read.</b> ${it.error}</div>` : html`
