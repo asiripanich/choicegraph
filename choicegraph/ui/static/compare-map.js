@@ -4,6 +4,7 @@
 import { html, useMemo, useState } from "./vendor/preact-htm.js";
 import { first, soft } from "./common.js";
 import { useAsked, Working } from "./compare-asked.js";
+import { onPage } from "./look.js";
 import { rowId, rowOf } from "./compare-state.js";
 import { rowName, rowsOf, signed, whole } from "./compare-numbers.js";
 import { joined } from "./zone-areas.js";
@@ -210,12 +211,12 @@ export function Places({ view, ground, entries, words, says }) {
 // what the colours say, over the map
 export function Key({ paint, words: { alone, number = String, less: least = "Less", more: most = "More" } }) {
   const { ends, less, more, own, chance } = paint, said = (b, sign) => `${sign}${number(Number.isInteger(b) ? whole(b) : b)}`;
-  const strip = (scale, sign) => html`<span class="cramp">${scale.map((c, k) => html`<span key=${c}><i style=${{ background: c }}></i>${k < scale.length - 1 && ends[k] !== undefined ? html`<b>${said(ends[k], sign)}</b>` : null}</span>`)}</span>`;
-  const back = (scale) => html`<span class="cramp">${[...scale].map((c, k) => ({ c, k })).reverse().map(({ c, k }) => html`<span key=${c}><i style=${{ background: c }}></i>${k > 0 && ends[k - 1] !== undefined ? html`<b>${said(ends[k - 1], "\u2212")}</b>` : null}</span>`)}</span>`;
+  const strip = (scale, sign) => html`<span class="cramp">${scale.map((c, k) => html`<span key=${c}><i style=${{ background: onPage(c) }}></i>${k < scale.length - 1 && ends[k] !== undefined ? html`<b>${said(ends[k], sign)}</b>` : null}</span>`)}</span>`;
+  const back = (scale) => html`<span class="cramp">${[...scale].map((c, k) => ({ c, k })).reverse().map(({ c, k }) => html`<span key=${c}><i style=${{ background: onPage(c) }}></i>${k > 0 && ends[k - 1] !== undefined ? html`<b>${said(ends[k - 1], "\u2212")}</b>` : null}</span>`)}</span>`;
   if (alone) return own.length ? html`<div class="ckeys"><div><span>${least}</span>${strip(own, "")}<span>${most}</span></div></div>` : null;
   return html`<div class="ckeys">
     ${less.length || more.length ? html`<div>${less.length ? html`<span>${least}</span>${back(less)}` : null}${more.length ? html`${strip(more, "+")}<span>${most}</span>` : null}</div>` : html`<div><span>${chance ? "No clear change" : "No change"}</span></div>`}
-    ${chance ? html`<div><span class="cramp"><span><i style=${{ background: CHANCE.less }}></i></span><span><i style=${{ background: CHANCE.more }}></i></span></span><span>Could be chance</span></div>` : null}</div>`;
+    ${chance ? html`<div><span class="cramp"><span><i style=${{ background: onPage(CHANCE.less) }}></i></span><span><i style=${{ background: onPage(CHANCE.more) }}></i></span></span><span>Could be chance</span></div>` : null}</div>`;
 }
 
 // The same numbers as a list, the largest first and the clear ones before the others
@@ -229,7 +230,7 @@ function List({ entries, paint, words, pinned, pin, over, on }) {
     ${own ? html`<div class="cmap-own" role="status"><p><strong>${own.name}</strong> <button class="link" onClick=${() => pin(-1)} aria-label=${`Let go of ${own.name}`}>Close</button></p>
       <p>${words.own(own)}</p></div>` : null}
     <ol onPointerLeave=${() => over(-1)}>${shown.map((e) => html`<li key=${`${e.i} ${e.name}`}><button class=${e.clear ? "" : "cchance"} aria-pressed=${e.i === pinned && e.i >= 0} disabled=${e.i < 0} title=${words.tip(e)} onPointerEnter=${() => over(e.i)} onClick=${() => pin(e.i === pinned ? -1 : e.i)}>
-      <i style=${{ background: paint.of(e) }}></i><span>${e.name}</span><b>${words.value(e)}</b>${alone ? null : html`<small>${e.clear ? words.range(e) : "could be chance"}</small>`}</button></li>`)}</ol>
+      <i style=${{ background: onPage(paint.of(e)) }}></i><span>${e.name}</span><b>${words.value(e)}</b>${alone ? null : html`<small>${e.clear ? words.range(e) : "could be chance"}</small>`}</button></li>`)}</ol>
     ${sorted.length > LISTED ? html`<button class="link sm" aria-expanded=${all} onClick=${() => setAll(!all)}>${all ? `Show the first ${LISTED} only` : sorted.length > MOST ? `Show the first ${MOST} of ${whole(sorted.length)}` : `Show all ${sorted.length}`}</button>` : null}
   </div>`;
 }

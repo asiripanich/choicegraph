@@ -142,6 +142,9 @@ can change between releases, and no compatibility shims are kept.
 - **A calibration stopped with Ctrl-C at an unlucky moment can always be carried on.** Stopped in the instant that it wrote the scenario of a pass, it left an empty `scenarios/NAME.yaml`. Every later calibration of that name,
   and `--resume`, then said that the project has a scenario of its own there, until the file was deleted.
 - **`choicegraph list` shows the sample of the runs behind a question**, such as `choicegraph compare NAME --parts`. It said `all` also where they had 1,000 households.
+- **The browser app has a dark look.** It is light or dark as the computer is, and the half circle beside **? Help** picks one for good: **As this device**, **Light** or **Dark**. On a phone the choice is at the foot of the Help panel. Tables, charts, the graph
+  and the maps have colours of their own for it, in `choicegraph ui` and in a browser tab. **Quiet** under **Base map** is as the app is, and the other look of it is beside it ([Light or dark](docs/ui-look.md)).
+- **? Help is whole in a window about 1,150 pixels wide.** The header of the browser app was cut off at the right there.
 
 ## 0.5.0 (2026-12-29)
 

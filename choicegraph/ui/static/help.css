@@ -1,8 +1,8 @@
 /* the Help panel (help.js): beside the work where there is room, over it in a narrower window, and over its lower part on a phone */
-.help-open { border: 1px solid var(--edge); background: #fff; border-radius: 7px; padding: 4px 10px; margin-left: 12px; color: var(--ink); }
+.help-open { border: 1px solid var(--edge); background: var(--page); border-radius: 7px; padding: 4px 10px; margin-left: 12px; color: var(--ink); }
 .help-open:hover { background: var(--hover); }
 .help-open[aria-expanded="true"] { background: var(--acc-bg); border-color: var(--acc); color: var(--acc); }
-.help { position: fixed; top: 52px; right: 0; bottom: 0; z-index: 30; width: 340px; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 0; background: #fff; border-left: 1px solid var(--line); }
+.help { position: fixed; top: 52px; right: 0; bottom: 0; z-index: 30; width: 340px; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 0; background: var(--page); border-left: 1px solid var(--line); }
 .app.helped > :not(.top, .help) { margin-right: 340px; }
 .help-top { display: flex; align-items: baseline; justify-content: space-between; }
 .help h2 { font-size: var(--t-head); font-weight: 600; }
@@ -17,7 +17,7 @@
 .help-list h3 small { flex: none; color: var(--mut); font-size: var(--t-small); font-weight: 400; }
 .help-list ul { margin: 0 0 10px; padding-left: 34px; }
 .help-list li { margin: 3px 0; }
-.help-film { display: block; width: 100%; margin: 0 0 8px; padding: 0; overflow: hidden; border: 1px solid var(--edge); border-radius: 8px; background: #fff; text-align: left; }
+.help-film { display: block; width: 100%; margin: 0 0 8px; padding: 0; overflow: hidden; border: 1px solid var(--edge); border-radius: 8px; background: var(--page); text-align: left; }
 .help-film:hover { border-color: var(--acc); }
 .help-film img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-bottom: 1px solid var(--line); }
 .help-film img[hidden] { display: none; }
@@ -31,10 +31,13 @@
 .help-large video { display: block; width: 100%; max-height: 80vh; background: #000; border-radius: 6px; }
 @media (max-width: 1100px) {  /* no room beside the work */
   .app.helped > :not(.top, .help) { margin-right: 0; }
-  .help { box-shadow: -8px 0 30px rgb(23 23 28 / .14); }
+  .help { box-shadow: -8px 0 30px light-dark(rgb(23 23 28 / .14), rgba(0, 0, 0, .58)); }
   .help-open { margin-left: 8px; padding: 2px 9px; }
   .help-open span { display: none; }
 }
 @media (max-width: 900px) {  /* where the header takes two rows (app.css) */
-  .help { top: auto; left: 0; width: auto; height: 62%; border-left: 0; border-top: 1px solid var(--edge); border-radius: 14px 14px 0 0; box-shadow: 0 -8px 30px rgb(23 23 28 / .16); }
+  .help { top: auto; left: 0; width: auto; height: 62%; border-left: 0; border-top: 1px solid var(--edge); border-radius: 14px 14px 0 0; box-shadow: 0 -8px 30px light-dark(rgb(23 23 28 / .16), rgba(0, 0, 0, .62)); }
 }
+/* light or dark, for a phone (look.js) */
+.looks.alone { display: none; }
+@media (max-width: 500px) { .looks.alone { flex: none; display: flex; flex-wrap: wrap; gap: 0 16px; border-top: 1px solid var(--line); padding-top: 4px; } }
