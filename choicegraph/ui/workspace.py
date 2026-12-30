@@ -763,7 +763,7 @@ class Workspace:
         if len(meaning.parts) == 1:
             return parts[meaning.parts[0]].text
         if meaning.parts and meaning.kind == "attribute":
-            return "a formula for each option"
+            return "a formula for each alternative"
         if meaning.column:
             said = column_meaning(loaded.declarations, loaded.words, *meaning.column)
         if not said and meaning.formula:
@@ -1578,8 +1578,8 @@ def _table_name(role: str, raw: dict) -> str:
         return (
             f"{('First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh')[n]} person on" if n < 7 else "Others"
         )
-    said = {"member_model": "Each person", "group_option": "Joint tour"}
-    return said.get(role) or (plain_name(role) if role else "Together" if raw.get("interactions") else "")
+    said = {"member_model": "Individual", "group_option": "Joint tour"}
+    return said.get(role) or (plain_name(role) if role else "Interactions" if raw.get("interactions") else "")
 
 
 def _run_of(declarations: "Declarations") -> dict[str, list[tuple]]:

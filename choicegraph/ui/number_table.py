@@ -306,7 +306,7 @@ def _table(names: Naming, lot: Lot) -> dict:
         "model": lot.names[0],
         "said": plain_name(lot.names[0]),
         "also": [plain_name(n) for n in lot.names[1:]],
-        "by": None if kind is None else "option" if kind == OPTION else _kind_said(names.words, kind),
+        "by": None if kind is None else "alternative" if kind == OPTION else _kind_said(names.words, kind),
         "columns": [names.value(kind or "", v) for v in values],
         "rows": [*rows.values()],
         "for_all": not names.member,  # whether a number without a key is for every column
@@ -361,12 +361,12 @@ def put(ws: "Workspace", project: "Project", texts: Texts, folder: Path, body: M
     def now() -> tuple[Lot, set["Cell"]]:
         lot = next((x for x in lots(ws, project, raw(texts, folder)) if model in x.names), None)
         if lot is None:
-            raise SpecError(f"the estimation has no numbers of {model}")
+            raise SpecError(f"the estimation has no coefficients of {model}")
         if lot.error:
             raise SpecError(lot.error)
         these = {c for c in lot.live if c.written in ids}
         if not these:
-            raise SpecError(f"{model} has none of these numbers")
+            raise SpecError(f"{model} has none of these coefficients")
         return lot, these
 
     lot, these = now()

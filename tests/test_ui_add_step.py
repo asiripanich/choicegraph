@@ -142,7 +142,7 @@ def test_what_would_not_fit_is_said_before_the_step_is_added(region):
         (blank("yes_or_no", "travel.make_tours", name="Owns ebike"), "is not a name for a step"),
         (blank("yes_or_no", "travel.make_tours", name="tour_mode"), "has a step tour_mode already"),
         (blank("yes_or_no", "travel.make_tours", who="cats"), "no table 'cats'"),
-        (blank("one_of_a_list", "travel.make_tours", options="one"), "two options at least"),
+        (blank("one_of_a_list", "travel.make_tours", options="one"), "two alternatives at least"),
         (blank("one_of_a_list", "travel.make_tours", options="a, a"), "the same name"),
         (blank("one_of_the_zones", "travel.make_tours", size="nothing"), "what draws people"),
         (blank("yes_or_no", "travel.nowhere"), "no step travel.nowhere"),

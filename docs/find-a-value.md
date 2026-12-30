@@ -1,4 +1,4 @@
-# Find a value
+# Goal seek
 
 **What should driving cost per mile, so that there are 5% fewer car trips?** Name one number to change, one result to watch and what that is to be.
 choicegraph runs the model until the result is there, and gives the value with the range that chance leaves it.
@@ -19,7 +19,7 @@ The answer is a value that the model has run, never a guess between two runs. Yo
 
 ## In the browser app
 
-On the [Scenarios tab](ui-scenarios.md), press **Find a value**. The button is there once the project has a finished run, which a search starts from. An app that runs
+On the [Scenarios tab](ui-scenarios.md), press **Goal seek**. The button is there once the project has a finished run, which a search starts from. An app that runs
 [inside a browser tab](in-your-browser.md) has no such button, because a search needs several runs at once.
 
 ![The form: change costPerMile, until the trips by car of the trip mode choice model are 5% fewer, between 18.29 and 73.16](ui-find-ask.png)
@@ -72,7 +72,7 @@ A skim that the loop makes itself, such as the time by car, can't be the number 
 
 ## This is not calibration
 
-| | Find a value | [Calibration](calibration.md) |
+| | Goal seek | [Calibration](calibration.md) |
 |---|---|---|
 | The question | what policy gets us there? | does the model match what was counted? |
 | It moves | one number that you could decide: a toll, a fare, a cost | coefficients of the model |

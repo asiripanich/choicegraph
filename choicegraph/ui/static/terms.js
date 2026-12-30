@@ -67,7 +67,7 @@ function told(names, held, ps, on, parts, hint) {
   if (!ps.length) return { how: "wait", says: hint, may: "no" };
   const f = faults(names, ps)[0], here = f && !(ed && ed.fresh) && (f.at === on || !ed && f.stops && f.at >= ps.length - 1) || typed.endsWith(".");
   if (here && !held.tried && (!typed || !names.whole || items.length)) {
-    if (!typed) return { how: "wait", may: "no", says: "What comes next? A name, a number or a bracket." };
+    if (!typed) return { how: "wait", may: "no", says: "What comes next? A name, a coefficient or a bracket." };
     if (!ed) return { how: "wait", may: "force", says: items.length ? `It may be ${items.slice(0, 3).map((x) => x.insert).join(", ")}${items.length > 3 ? ", …" : ""}` : "Type on." };
     return { how: "wait", may: "no", says: typed.endsWith(".") ? "Choose one, or type on to narrow the list." : "Type on, or choose from the list." };
   }
@@ -78,14 +78,14 @@ function told(names, held, ps, on, parts, hint) {
     const all = [made, ...others].map((m) => m.name), were = all.map((name) => origin(copy, ps, name)), list = (some) => some.map((name, i) => html`${i ? ", " : ""}<b>${bare(name)}</b>`);
     const one = !others.length && !ps.find((p) => p.k === "coef" && p.name === made.name).key.length;  // one number, not one for each of something
     const start = !were.every(Boolean) ? "at 0" : one ? html`as ${list(were)} is` : all.length > 2 ? "as those that they are copied from" : html`as those of ${list(were)}`;
-    return { how: "new", may: "yes", icon: COEF.icon, says: html`${list(all)} ${others.length ? "are" : "is"} new, and ${one ? "starts" : `${others.length ? "their" : "its"} numbers start`} ${start}.`,
+    return { how: "new", may: "yes", icon: COEF.icon, says: html`${list(all)} ${others.length ? "are" : "is"} new, and ${one ? "starts" : `${others.length ? "their" : "its"} coefficients start`} ${start}.`,
       mend: !were[0] && made.like && [`Did you mean ${bare(made.like)}?`, ps.map((p) => p.k === "coef" && p.name === made.name ? caret.keyed(names, made.like) : p)] };
   }
   const weighed = ps[ps[0].t === "-" ? 1 : 0].k === "num" && ps.some((p) => p.t === "*");  // 0.5 * hh.num_workers has its number
   if (!had || held.plain || weighed || ps.some((p) => p.k === "coef")) return { how: "", may: "yes" };
   const name = nameFor(names, ps), own = copy && copy.own, gets = caret.numbered(names, ps, name, own ? own.key : undefined);
-  return { how: "new", may: "yes", icon: COEF.icon, gets, says: own ? html`Gets a number of its own, <b>${bare(name)}</b>, that starts as <b>${bare(own.name)}</b> is.` :
-    html`Gets a new number ${gets[0].key.includes("alt") ? "for each option" : "in front"}, <b>${bare(name)}</b>, at 0 to start with.` };
+  return { how: "new", may: "yes", icon: COEF.icon, gets, says: own ? html`Gets a coefficient of its own, <b>${bare(name)}</b>, that starts as <b>${bare(own.name)}</b> is.` :
+    html`Gets a new coefficient ${gets[0].key.includes("alt") ? "for each alternative" : "in front"}, <b>${bare(name)}</b>, at 0 to start with.` };
 }
 
 // the coefficient that a new one of a copy begins as, while it is read by the same key; null for one that begins at 0
@@ -134,7 +134,7 @@ export function TermEditor({ model, section = "terms", held, term = null, what =
     return ps[on]?.k === "name" ? suggest(names, { left: ps.slice(0, on), draft: ps[on].t, right: ps.slice(on + 1) }, { term }) : [];
   }, [names, raw ? held.typed : held.ed, on, term]);
   const near = names.places.find((p) => p.near && p.typed.length && p.name);
-  const start = hint || (small ? `Type p.${near ? `, ${near.typed[0]}.` : ""} or a word` : `Type p. for a number${near ? `, ${near.typed[0]}. for ${near.says.replace(/^(\w)/, (c) => c.toLowerCase())}` : ""}, or a word`);
+  const start = hint || (small ? `Type p.${near ? `, ${near.typed[0]}.` : ""} or a word` : `Type p. for a coefficient${near ? `, ${near.typed[0]}. for ${near.says.replace(/^(\w)/, (c) => c.toLowerCase())}` : ""}, or a word`);
   const say = told(names, held, ps, on, parts, held.text === null ? "" : "It is empty now.");
 
   const wrong = () => {  // which pieces are, as the box counts them: what is typed now is -1

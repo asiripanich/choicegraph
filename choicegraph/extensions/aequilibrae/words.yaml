@@ -9,7 +9,7 @@ settings:
     classes: {name: Classes, says: "The kinds of vehicle: a file and the list in it.", empty: ""}
     algorithm: {name: Method, says: "How the assignment is solved. bfw needs the fewest rounds.", choices: [bfw, cfw, frank-wolfe, msa, all-or-nothing]}
     gap: {name: Gap to stop at, says: "Smaller is closer to balance, and slower."}
-    max_iterations: {name: Rounds at most, says: "It stops sooner once the gap is reached."}
+    max_iterations: {name: Iterations at most, says: "It stops sooner once the gap is reached."}
     cores: {name: Cores, says: "How many it uses at once."}
     transit: {says: "The transit skims that this step writes as well."}
   aequilibrae.free_flow: *roads

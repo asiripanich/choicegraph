@@ -34,10 +34,10 @@ export function Calibration({ c, open, compare, accepted }) {
   const only = c.targets.filter((t) => !t.calibrated);
   const { is } = c.standing, left = c.rows - c.met;
   return html`<div class="calib">
-    ${is === "kept" ? html`<${Next} way=${CALIBRATE} at=${3} says=${left ? `decide about the ${plural(left, "row")} still off` : "see what else the new numbers move"}
-      more=${left ? "Why it ended is below. Change the calibration and run it again, or accept the numbers as they are." : "If you like them, accept them: only then does your project change."}>
+    ${is === "kept" ? html`<${Next} way=${CALIBRATE} at=${3} says=${left ? `decide about the ${plural(left, "row")} still off` : "see what else the new coefficients move"}
+      more=${left ? "Why it ended is below. Change the calibration and run it again, or accept the coefficients as they are." : "If you like them, accept them: only then does your project change."}>
       <button class="link" onClick=${() => point(".vnext .btn.strong")}>Where do I accept?</button>${compare ? html`<button class="btn strong" onClick=${compare}>Compare the runs</button>` : null}</${Next}>` :
-      is === "accepted" ? html`<${Next} way=${CALIBRATE} at=${5} says="go on with your project" more="Every new run and scenario uses these numbers now." />` : null}
+      is === "accepted" ? html`<${Next} way=${CALIBRATE} at=${5} says="go on with your project" more="Every new run and scenario uses these coefficients now." />` : null}
     <${Verdict} c=${c} targets=${calibrated} compare=${compare} accepted=${accepted} />
     <section class="card wide" aria-label="Targets">
       <h2>Before and after</h2>
@@ -83,13 +83,13 @@ function Standing({ c, compare, accepted }) {
     setBusy(false);
   };
   const scenario = html`<span class="mono">${c.name}</span>`;
-  if (is === "kept") return html`<div class="fit vnext"><p><b>Your project has not changed.</b> The new numbers wait in the scenario ${scenario}. ${compare ? html`<button class="link" onClick=${compare}>See what else they move</button>` : null}</p>
+  if (is === "kept") return html`<div class="fit vnext"><p><b>Your project has not changed.</b> The new coefficients wait in the scenario ${scenario}. ${compare ? html`<button class="link" onClick=${compare}>See what else they move</button>` : null}</p>
     ${error ? html`<p class="cs-why" role="alert">${error}</p>` : null}
-    <div class="run-tools"><button class="btn strong" disabled=${busy} onClick=${accept}>${busy ? "Accepting…" : "Accept these numbers"}</button><span>They become the project's own. The changes list on Models can take them back.</span></div></div>`;
-  if (is === "accepted") return html`<div class="fit good vnext"><b>Accepted.</b> The project now has these numbers. You can still change each of them on Models.</div>`;
-  if (is === "replaced") return html`<div class="fit vnext">The scenario ${scenario} now holds the numbers of <span class="mono">runs/${run}</span>, a later calibration.</div>`;
-  if (is === "dropped") return html`<div class="fit vnext">The project does not have these numbers: its coefficients changed since, or the scenario ${scenario} was taken away. Calibrate again to use them.</div>`;
-  if (is === "nothing") return html`<div class="fit vnext">No number moved, so there is nothing to accept.</div>`;
+    <div class="run-tools"><button class="btn strong" disabled=${busy} onClick=${accept}>${busy ? "Accepting…" : "Accept these coefficients"}</button><span>They become the project's own. The changes list on Models can take them back.</span></div></div>`;
+  if (is === "accepted") return html`<div class="fit good vnext"><b>Accepted.</b> The project now has these coefficients. You can still change each of them on Models.</div>`;
+  if (is === "replaced") return html`<div class="fit vnext">The scenario ${scenario} now holds the coefficients of <span class="mono">runs/${run}</span>, a later calibration.</div>`;
+  if (is === "dropped") return html`<div class="fit vnext">The project does not have these coefficients: its coefficients changed since, or the scenario ${scenario} was taken away. Calibrate again to use them.</div>`;
+  if (is === "nothing") return html`<div class="fit vnext">No coefficient moved, so there is nothing to accept.</div>`;
   return null;
 }
 
@@ -175,7 +175,7 @@ function Why({ r, t, shifts }) {
     ${seen.length ? html`<table class="vmoves"><thead><tr><th>What moved it</th><th></th><th class="r">by about</th></tr></thead><tbody>${seen.map((m) => html`<tr>
         <td>${first(m.s.said)} <span class="mut cnum">${shifted(m.s.value)}</span>${m.s.at_limit ? html` <span class="chip bad">at its limit</span>` : null}</td>
         <td><${Bar} x=${m.by / top} /></td><td class="r cnum">${apart(m.by, t)}</td></tr>`)}</tbody></table>` :
-      r.moves.length ? html`<p class="mut">None of the numbers that moved had much to do with this row.</p>` : null}
+      r.moves.length ? html`<p class="mut">None of the coefficients that moved had much to do with this row.</p>` : null}
     ${weak ? html`<p class="cwarn">Nothing that may change moves this row much: 1 added to ${strongest.s.said}, the strongest, moves it by about ${apart(strongest.unit, t)}, and it is ${offBy(r, t, false)} off.
       Add the coefficients that belong to it under <span class="mono">parameters:</span> in calibration.yaml.</p>` : null}
   </div>`;
@@ -191,7 +191,7 @@ function Changed({ shifts, warned, open }) {
   const off = shifts.some((s) => s.could_be_off !== null);
   return html`<section class="card wide" aria-label="What it changed">
     <h2>What it changed</h2>
-    <p class="mut sm">${plural(shifts.length, "shift")} on ${plural(cells, "coefficient")}. A shift is one number added to every coefficient it holds. Click one to see them.</p>
+    <p class="mut sm">${plural(shifts.length, "shift")} on ${plural(cells, "coefficient")}. A shift is one coefficient added to every coefficient it holds. Click one to see them.</p>
     <table class="vshifts"><thead><tr><th>shift</th><th></th><th class="r">added</th><th class="r">may move</th>${off ? html`<th class="r" title="How far from its value the shift could be, the others following, before the targets came out one tolerance further off">could be off</th>` : null}<th class="r">coefficients</th></tr></thead>
       <tbody>${shifts.map((s) => {
         const on = picked === s.name;

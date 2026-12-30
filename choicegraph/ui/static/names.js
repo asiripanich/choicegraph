@@ -91,8 +91,8 @@ const Plain = ({ model, one }) => html`<span class="plainly"><${Formula} model=$
 // a name in a few words, and the formula of one that the spec works out
 function Brief({ model, name }) {
   const its = madeAs(model, name), made = its.length && !echoes(model, name, its) ? its : [], says = model.brief[name];
-  if (made.length > 3) return html`<span class="k-op">: </span><span class="mut">a formula for each option</span>`;
-  if (made.length > 1) return html`<span class="k-op">: </span>${made.map((one, i) => html`${i ? html`<span class="mut"> or </span>` : null}<${Plain} model=${model} one=${one} />`)}<span class="mut">, by option</span>`;
+  if (made.length > 3) return html`<span class="k-op">: </span><span class="mut">a formula for each alternative</span>`;
+  if (made.length > 1) return html`<span class="k-op">: </span>${made.map((one, i) => html`${i ? html`<span class="mut"> or </span>` : null}<${Plain} model=${model} one=${one} />`)}<span class="mut">, by alternative</span>`;
   const [one] = made;
   return html`${one && (says === one.text || model.names[name].parts.length > 1) ? null : html`<span class="mut">${says}</span>`}${one ? html`<span class="k-op">: </span><${Plain} model=${model} one=${one} />` : null}`;
 }

@@ -87,10 +87,11 @@ for these people alone.
 
 An empty cell in such a row means that the group has everybody's number.
 
-## Find a value for a goal
+(find-a-value-for-a-goal)=
+## Goal seek
 
-**Find a value** asks for a number, a result and what that is to be, such as 5% fewer car trips. The model then runs until it is there, and the answer can be kept as a
-scenario here. The button shows once the project has a finished run to start from. [Find a value](find-a-value.md) shows the page.
+**Goal seek** asks for a value to change, a result and what that is to be, such as 5% fewer car trips. The model then runs until it is there, and the answer can be kept as a
+scenario here. The button shows once the project has a finished run to start from. [Goal seek](find-a-value.md) shows the page.
 
 ## Make, copy, rename and delete
 

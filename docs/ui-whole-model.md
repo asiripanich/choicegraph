@@ -1,38 +1,39 @@
 # Explain a whole model
 
-**Press A whole model, at the top of the Explain tab, to ask why so many people take one option and so few another, and what it would take to change that.**
+**Press A whole model, at the top of the Explain tab, to ask why so many people choose one alternative and so few another, and what it would take to change that.**
 This page shows how to read the answers in [the browser app](ui.md). For one person and their day, see [Explain](ui-results.md#explain).
 
 ```{raw} html
 :file: _generated/showcase/video-explain-a-whole-model.html
 ```
 
-![The Explain tab on the model of how to get there. At the left, 326 tours drive alone and 3,025 could have and did not, and parking sets them apart most. At the right, parking counts half: 281 of the 9,475 tours would take another option, and 150 more would drive alone](ui-whole-model.png)
+![The Explain tab on the model of how to get there. At the left, 326 tours drive alone and 3,025 could have and did not, and parking sets them apart most. At the right, parking counts half: 281 of the 9,475 tours would choose another alternative, and 150 more would drive alone](ui-whole-model.png)
 
 Few tours drive alone in this run of the [MTC starter](quickstart.md): 326 of 9,475. The card at the left says why, and the one at the right what would change it.
 
 | You want to know | Look at |
 |---|---|
-| who takes an option, and who could and does not | [Who took it, and who did not](#who-took-it-and-who-did-not) |
+| who chooses an alternative, and who could and does not | [Who chose it, and who did not](#who-chose-it-and-who-did-not) |
 | what people would do if a cost or a time counted for less | [What if](#what-if) |
 | whether this holds for one group of people | [Filters](#for-one-group) |
 
-## Who took it, and who did not
+(who-took-it-and-who-did-not)=
+## Who chose it, and who did not
 
-Pick a model at the top and an **Option** in the card. It sets those who took the option beside those who could have and did not.
+Pick a model at the top and an **Alternative** in the card. It sets those who chose the alternative beside those who could have and did not.
 
-- **Expected** is the sum of the chances. When it is close to the number who took the option, chance had little to do with the total.
+- **Expected** is the sum of the probabilities. When it is close to the number who chose the alternative, the random draws had little effect on the total.
 - **What sets them apart** lists the parts of the utility that differ most between the two, the largest first. Here parking counts 8 times as much against driving
   alone for those who did something else.
-- **The random draw decided** counts those for whom the model's favourite was another option.
+- **The random draw decided** counts those for whom the model's favourite was another alternative.
 
-Two other places lead here: **Who else took this, and who did not** beside a choice of one person, and the name of an option under
+Two other places lead here: **Who else chose this, and who did not** beside a choice of one person, and the name of an alternative under
 [What people could choose](ui-results.md#what-people-could-choose) on the Results tab.
 
 ## What if
 
 Pick a part of the utility, such as parking, a fare or the time on the way, and drag the slider from **nothing** to **3 times**. The bars say how many more or fewer would
-take each option. With parking at half, 150 more tours drive alone, and 144 fewer walk.
+choose each alternative. With parking at half, 150 more tours drive alone, and 144 fewer walk.
 
 - **The choices are made again with the same random draws**, so every difference comes from the part that you changed.
 - **Only this model is made again.** Destinations, trips and road times stay as they were. For the whole effect, run a [scenario](ui-scenarios.md).

@@ -131,10 +131,10 @@ def test_many_go_to_a_csv_beside_the_values_that_the_file_has(city):
     [
         ({"all": "much"}, "asc is a number, not 'much'"),
         ({"values": {"low/bus": "1", "low/train": "x"}}, "asc is a number, not 'x'"),
-        ({"values": {"mid/bus": "1"}}, r"asc of tour_mode has no number asc\[mid/bus\]"),
+        ({"values": {"mid/bus": "1"}}, r"asc of tour_mode has no value asc\[mid/bus\]"),
         ({"values": {"low/bus": "1"}, "was": {"asc[low/bus]": "3"}}, "changed in the file while you typed"),
-        ({"values": {}, "row": "coefficients/tour_mode/b_cost"}, "b_cost of tour_mode has no numbers"),
-        ({"values": {}, "row": "coefficients/nothing/asc"}, "asc of nothing has no numbers"),
+        ({"values": {}, "row": "coefficients/tour_mode/b_cost"}, "b_cost of tour_mode has no values"),
+        ({"values": {}, "row": "coefficients/nothing/asc"}, "asc of nothing has no values"),
     ],
 )
 def test_what_is_wrong_with_one_number_writes_none(city, args, why):

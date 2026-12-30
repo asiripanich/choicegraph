@@ -5,6 +5,9 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **The browser app, its Help, the docs and the AI chat use the words of activity-based modelling.** Coefficients (were numbers), alternatives (options), choice models (decisions), Individual and Interactions (Each person and Together), Multinomial logit and Nested logit (Plain and
+  With nests), Shadow pricing and Zone capacity (Make everyone fit and Places in a zone), Checkpoints (Places to carry on from), Volume / capacity (How full), Effect of each change (What did what), New uncertainty study, Goal seek (Find a value). A calibration has Targets, Coefficients to adjust and
+  Method. The switch over a model has Labels, Names and YAML. A run gives simulated choices or probabilities, and Explain names each choice by its model. `asks:` in a `words.yaml` still gives such a name. No setting, command or file is renamed.
 - **A list can be a constant.** `constants.yaml` takes a list of numbers or words, such as `nonmotorized: [WALK, BIKE]`, and a formula asks `trip.mode in c.nonmotorized` or `not in`. A scenario can give it another list, and `choicegraph status` marks the steps
   that read it. `choicegraph import activitysim` keeps the names of the lists that its specs and formulas ask about, such as `TRANSIT_MODES` and `HHT_FAMILY`, where it wrote their members out ([Lists](docs/models/inputs.md#lists)).
 - **Who uses it says when there are too few sampled trips to tell.** Where no road has enough at the time shown, the key and the list say so, and offer the whole day if that has enough. In the dark look, such roads are no longer

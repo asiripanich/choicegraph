@@ -208,7 +208,7 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
     whole = _text(args, "checkpoint") == "all"
     if whole and (machine["--memory"] or machine["--workers"]):
         raise SpecError(
-            "Places to carry on from: a run that keeps them goes in one piece, so leave Memory and Blocks at once empty"
+            "Checkpoints: a run that keeps them goes in one piece, so leave Memory and Blocks at once empty"
         )
     if not several and (seeds > 1 or of["study"] or at_once or any(machine.values())):
         raise SpecError(ONE_PROCESS.format("one seed at a time, no study, and nothing to say of the machine"))
@@ -321,7 +321,7 @@ def _carried_on(root: Path, args: dict, several: bool) -> Command:
     source = _name(_value(args, "from"))
     folder = runs.run_folder(root, source)
     if not runs.is_run(folder) or not kept_places(folder):
-        raise SpecError(f"{source} is no saved run that kept places to carry on from")
+        raise SpecError(f"{source} is no saved run that kept checkpoints")
     usual = re.sub(r"-\d+$", "", source)  # of run-2 and dearer-2: run and dearer, which free_name counts on from
     name = _name(_text(args, "name") or free_name(root, runs.DEFAULT_NAME if usual == "run" else usual))
     if name == source:

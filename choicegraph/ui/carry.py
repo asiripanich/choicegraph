@@ -62,7 +62,7 @@ def ahead(ws: Workspace, name: str) -> dict:
         "unseen": "",
     }
     if not places(folder, meta):
-        return {**out, "why": f"{name} kept no places to carry on from."}
+        return {**out, "why": f"{name} kept no checkpoints."}
     state = ws.state()
     graph = state.loaded.graph if state.loaded is not None and state.checked else None
     try:

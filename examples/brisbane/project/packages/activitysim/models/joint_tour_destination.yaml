@@ -42,5 +42,5 @@ labels:
   distance: [CAR_DIST]
   home zone: [same_zone]
   places to go: [shops]
-  ease of travel: [mode_logsum]
+  mode choice logsum: [mode_logsum]
 availability: dest.in_use

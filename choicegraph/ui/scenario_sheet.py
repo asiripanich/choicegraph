@@ -370,9 +370,7 @@ class Project:
         its = {file, str(PurePosixPath(file).with_suffix(".csv"))}
         for one in (column, *_starts_from(column, columns)):
             if there := sorted(its & one.specs_files().keys()):
-                return (
-                    f"{one.name} has its own copy of this model: change the number in {FOLDER}/{one.specs}/{there[0]}"
-                )
+                return f"{one.name} has its own copy of this model: change the coefficient in {FOLDER}/{one.specs}/{there[0]}"
         return ""
 
     def reads(self, model: str) -> list[ParamRead]:

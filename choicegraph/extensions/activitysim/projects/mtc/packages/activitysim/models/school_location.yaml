@@ -52,7 +52,7 @@ utilities:
 labels:
   distance: [DIST]
   school places: [AGE0519, HSENROLL, COLLFTE, COLLPTE]
-  ease of travel: [mode_logsum]
+  mode choice logsum: [mode_logsum]
 availability: >
   where(chooser.school_segment == 3, dest.COLLFTE + dest.COLLPTE,
         where(chooser.school_segment == 2, dest.HSENROLL, dest.AGE0519)) > 0

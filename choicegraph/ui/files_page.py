@@ -40,7 +40,7 @@ SAYS = {
     "estimation": "an estimation",
     "package": "a package and its steps",
     "entities": "tables and columns",
-    "parameters": "what may move",
+    "parameters": "coefficients to adjust",
     "summaries": "summaries of a run",
 }
 

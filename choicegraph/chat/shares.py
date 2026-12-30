@@ -23,7 +23,7 @@ def told(answer: Mapping, table: str = "") -> results.Told:
     view, run, base = answer["view"], answer["run"], answer["base"]
     panels = [p for p in (*view["heads"], *view["panels"]) if not results._private(p)]
     columns = [WHOLE, *answer["parts"], TOGETHER]
-    out = [f"What did what: {run} beside {base}."]
+    out = [f"Effect of each change: {run} beside {base}."]
     parts = {name: [x["says"] for x in answer["lines"] if x["part"] == name] for name in answer["parts"]}
     out += [f"- the part {name} is {'; '.join(says)}" for name, says in parts.items()]
     out.append(
@@ -73,7 +73,7 @@ def told(answer: Mapping, table: str = "") -> results.Told:
             }
         )
     about = "What the changes did all together, and the share of each in that"
-    chart = {"title": f"What did what: {run} beside {base}", "about": about, "parts": drawn}
+    chart = {"title": f"Effect of each change: {run} beside {base}", "about": about, "parts": drawn}
     return results.Told("\n".join(out), chart)
 
 
