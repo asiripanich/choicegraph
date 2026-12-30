@@ -5,6 +5,8 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **ActivitySim's Atlanta, Washington and Seattle examples have maps of their zones.** Their data give each zone a number and no place, so the browser app had no map for Atlanta and Seattle, and dots for Washington. `examples/activitysim/build.py` and the
+  examples in the browser tab now get the shapes from the agencies that drew them, and check them against the sizes in the zones table ([Where the maps come from](docs/activitysim-models.md#where-the-maps-come-from)).
 - **The Estimate and Calibrate pages keep the reason why an edit was refused.** When the answer to the edit before it arrived later, the message went away, and the page took the edit back with nothing said.
 - **`choicegraph fetch` downloads a project's data.** An entry of `fetch:` in `project.yaml` can give the address of an archive (`from:`) and its checksum (`sha256:`) in place of a command. `choicegraph fetch` and **Get it** in the browser app
   bring the files that are missing, go on with a download that broke off, and refuse a file with another checksum. `choicegraph lint` says when the files on this computer are of an older archive than the project names

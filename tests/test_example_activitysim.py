@@ -7,6 +7,7 @@ import os
 import re
 import sys
 import urllib.error
+from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
@@ -157,3 +158,57 @@ def test_the_docs_keep_what_a_run_of_100_000_households_took(name):
     assert facts["sample"] == 100_000 < facts["households"]
     assert facts["skipped"] < 0.01 * facts["sample"]
     assert facts["machine"]["cores"] == 4
+
+
+# ---------------------------------------------------------------------------- the maps
+def _square(x: float, size: float = 0.01) -> list:
+    return [[x, 0.0], [x + size, 0.0], [x + size, size], [x, size], [x, 0.0]]
+
+
+@pytest.fixture
+def three_zones(tmp_path):
+    """The shapes of the zones 1 to 3, each 1.24 square kilometres, and the project of a model that has the first two."""
+    shapes = [
+        {"type": "Feature", "properties": {"n": f"{n}.0"}, "geometry": {"type": "Polygon", "coordinates": [_square(n)]}}
+        for n in (1, 2, 3)
+    ]
+    file, project = tmp_path / "all.geojson", tmp_path / "project"
+    file.write_text(json.dumps({"type": "FeatureCollection", "features": shapes}), encoding="utf-8")
+    (project / "inputs").mkdir(parents=True)
+    said = "inputs:\n  zones: {file: land_use, rename: {TAZ: zone_id}}\n"
+    (project / "project.yaml").write_text(said, encoding="utf-8")
+    (project / "inputs/land_use.csv").write_text("TAZ,acres\n2,306\n1,306\n", encoding="utf-8")
+    return file, project
+
+
+@pytest.mark.parametrize("id", ["n", ""])  # "": the number is the row
+def test_a_project_gets_the_shapes_of_its_own_zones(three_zones, tmp_path, monkeypatch, id):
+    file, project = three_zones
+    maps = build.zone_maps
+    monkeypatch.setitem(maps.SOURCES, "arc", maps.Source("", "Zones: the Bureau", id, size="acres"))
+    monkeypatch.setattr(maps, "fetched", lambda *_: file)
+    maps.add("arc", project, tmp_path)
+    found = json.loads((project / "inputs/zones.geojson").read_text(encoding="utf-8"))["features"]
+    assert {f["properties"]["zone_id"]: f["geometry"]["coordinates"] for f in found} == {
+        n: [[_square(n)]] for n in (1, 2)
+    }
+    said = 'map:\n  zones: inputs/zones.geojson\n  id: zone_id\n  credit: "Zones: the Bureau"\n'
+    assert (project / "project.yaml").read_text(encoding="utf-8").endswith(said)
+
+
+def test_shapes_of_other_zones_are_refused(three_zones):
+    file, _ = three_zones
+    maps = build.zone_maps
+    shapes = maps.cut(file, "n", [1, 2])
+    maps.check(shapes, {1: 1.24, 2: 1.24})
+    with pytest.raises(SystemExit, match="other zones"):
+        maps.check(shapes, {1: 1.24, 2: 5.0})
+    with pytest.raises(SystemExit, match="no shape for 1 zones, such as .9.: it is not of this model's zones"):
+        maps.cut(file, "n", [1, 9])
+
+
+def test_shapes_on_a_flat_map_get_degrees(three_zones, monkeypatch):
+    maps, metres = build.zone_maps, 111319.4908  # a degree at the equator
+    flat = replace(maps.zone_files.read(three_zones[0]), system=maps.zone_files.System(False, metres, web=True))
+    monkeypatch.setattr(maps.zone_files, "read", lambda _: flat)
+    assert maps.cut(three_zones[0], "n", [1, 2]) == {n: [[_square(n)]] for n in (1, 2)}
