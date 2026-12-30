@@ -1,5 +1,5 @@
 // A Python of the tab: the app, or one run (tab.py). page.js makes the worker, tells it which of the two it is, and gives it work.
-let python, project, app, tab, packages;
+let python, project, tab, packages;
 
 const say = (stage) => postMessage({ stage });
 const bytes = async (address, more) => {
@@ -8,9 +8,32 @@ const bytes = async (address, more) => {
   return answer.arrayBuffer();
 };
 
-// what Python hands over: {name: value}; the bytes of files go without a copy
-function post(more) {
-  const said = more.toJs({ dict_converter: Object.fromEntries, create_pyproxies: false });
+// What goes to Python and comes from it goes through files of its file system, which are the browser's own memory. Pyodide takes an address
+// beyond 2 GB for a negative one: a text or the bytes of a file that Python has there would arrive as others (tab.py has the other side)
+const WIRE = "/tmp/wire";
+function give({ files = {}, ...said }) {
+  const at = Object.entries(files).map(([path, [body, written]], n) => {
+    python.FS.writeFile(`${WIRE}/in/${n}`, body);
+    return [path, [n, written]];
+  });
+  python.FS.writeFile(`${WIRE}/in/said.json`, JSON.stringify({ ...said, files: Object.fromEntries(at) }));
+}
+function take() {
+  const { files, ...said } = JSON.parse(python.FS.readFile(`${WIRE}/out/said.json`, { encoding: "utf8" }));
+  if (!files) return said;
+  const at = Object.entries(files).map(([path, [n, written]]) => {
+    const body = python.FS.readFile(`${WIRE}/out/${n}`);
+    python.FS.unlink(`${WIRE}/out/${n}`);
+    return [path, [body, written]];
+  });
+  return { ...said, files: Object.fromEntries(at) };
+}
+// have Python do this with what is given to it, `tab.given()` there
+const order = (what, given = {}) => (give(given), python.runPython(what));
+
+// what Python posts; the bytes of files go without a copy
+function post() {
+  const said = take();
   postMessage(said, Object.values(said.files || {}).map(([body]) => body.buffer));
 }
 
@@ -49,29 +72,51 @@ os.path.join(folder, library.filename), library.header_offset + 30 + lengths, li
   return made;
 }
 
+// data that stay the same from one version of this page to the next: the browser keeps them, whatever a server says of their age
+async function kept({ url, sha256 }) {
+  const store = await globalThis.caches?.open("choicegraph-data").catch(() => null);  // a private window may have none
+  const had = await store?.match(url);
+  if (had) return had.arrayBuffer();
+  const digest = btoa(String.fromCharCode(...sha256.match(/../g).map((two) => parseInt(two, 16))));
+  const answer = await fetch(url, { integrity: `sha256-${digest}` });
+  if (!answer.ok) throw new Error(`${url}: ${answer.status}`);
+  await store?.put(url, answer.clone()).catch(() => {});  // no room for it: the next visit fetches it again
+  return answer.arrayBuffer();
+}
+
 async function begin({ pyodide, ...first }) {
   project = first.project;
   say("Fetching Python");
   const { loadPyodide } = await import(`${pyodide}pyodide.mjs`);
-  const [code, stored] = [bytes(first.code), bytes(first.stored)];
+  const [code, stored, data] = [bytes(first.code), bytes(first.stored), first.data && kept(first.data)];
+  data?.catch(() => {});  // it is waited for further down, and what is wrong is said there
   python = await loadPyodide({ indexURL: pyodide, stdout: () => {}, stderr: (line) => console.warn(line) });
   say("Fetching Polars and NumPy");
   await python.loadPackage(["numpy", "h5py", "pyyaml", "rich"], { messageCallback: () => {} });
   const made = await polars(pyodide, first.polars);
   if (!first.polars) postMessage({ polars: made });
+  if (data) {
+    say(`Fetching the data, ${first.data.mb} MB the first time`);
+    await data;
+  }
   say("Reading the project");
   python.unpackArchive(await code, "zip");
   if (first.assigns) {
     packages = first.assigns.packages;
     python.unpackArchive(await bytes(first.assigns.zip), "zip", { extractDir: python.runPython("import site; site.getsitepackages()[0]") });
   }
-  python.globals.set("post", python.runPython("lambda js: lambda **more: js(more)")(post));
   tab = python.runPython(`
 import lacks
 lacks.install()
+import packed
+packed.install()
 import tab
 tab`);
+  for (const way of ["in", "out"]) python.FS.mkdirTree(`${WIRE}/${way}`);
+  python.globals.set("heard", post);
+  python.runPython("post = lambda **said: (tab.leave(said), heard())[1]");
   tab.in_small_pieces();
+  if (data) tab.unpack(python.toPy(await data), project, false);
   tab.unpack(python.toPy(await stored), project, !first.polars);  // a run's Python is the one that gets Polars
 }
 
@@ -85,30 +130,28 @@ const assigns = () => (ready ||= (async () => {
 
 const work = {
   app() {
-    app = tab.App(project, python.globals.get("post"));
+    order("app = tab.App(tab.given()['project'], post)", { project });
   },
   async ask({ id, route, query, body }) {
     if (packages && route === "network/homes") await assigns();
-    const answer = app.answer(route, python.toPy(query), body);
-    const [status, text] = answer.toJs();
-    answer.destroy();
-    postMessage({ id, status, text });
+    order("tab.leave(app.answered(**tab.given()))", { route, query, body });
+    const { status, files } = take();
+    postMessage({ id, status, text: new TextDecoder().decode(files.text[0]) });
   },
   zip({ id, folder }) {
-    const file = app.zip(folder);
-    const [name, body] = file.toJs();
-    file.destroy();
+    order("tab.leave({'files': dict([app.zip(**tab.given())])})", { folder });
+    const [[name, [body]]] = Object.entries(take().files);
     postMessage({ id, name, body }, [body.buffer]);
   },
   heard({ run, ...said }) {
-    app.runner.heard(run, python.toPy(said));
+    order("app.runner.heard(said.pop('run'), said) if (said := tab.given()) else None", { run, ...said });
   },
   runHere({ run, argv }) {
-    tab.run_here(app, run, python.toPy(argv), python.globals.get("post"));
+    order("tab.run_here(app, **tab.given(), post=post)", { number: run, argv });
   },
   async run({ argv, files, gone }) {
     if (packages) await assigns();
-    tab.run(project, python.toPy(argv), python.toPy(files), python.toPy(gone), python.globals.get("post"));
+    order("tab.run(**tab.given(), post=post)", { root: project, argv, files, gone });
   },
 };
 

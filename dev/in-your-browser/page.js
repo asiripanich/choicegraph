@@ -5,16 +5,17 @@ const fetched = window.fetch.bind(window);
 const at = (name) => new URL(name, document.baseURI).href;
 // where Python's files are: the first thing that a worker is told
 const about = fetched(at("tab.json")).then((r) => r.json());
-// the example that the address asks for (?example=brisbane), or the first
-const EXAMPLE = new URLSearchParams(location.search).get("example");
-const chosen = ({ examples }) => examples.find(({ id }) => id === EXAMPLE) || examples[0];
 // a phone ends a page whose memory grows past a part of its own, so there the app's Python does the run too
 const ONE_PYTHON = matchMedia("(pointer: coarse)").matches;
+// the example that the address asks for (?example=brisbane), or the first. One that is too large for a phone names another for it
+const EXAMPLE = new URLSearchParams(location.search).get("example");
+const asks = ({ examples }) => examples.find(({ id }) => id === EXAMPLE) || examples[0];
+const chosen = (said) => (ONE_PYTHON && said.examples.find(({ id }) => id === asks(said).phone)) || asks(said);
 // Assigning cars to roads takes more than a phone gives: there the example's saved run is to look at
 const looks = (example) => ONE_PYTHON && !!example.assigns;
 const first = about.then((said) => {
-  const { stored, project, assigns } = chosen(said);
-  return { pyodide: at(said.pyodide), code: at(said.code), stored: at(stored), project, assigns: !looks(chosen(said)) && assigns && { ...assigns, zip: at(assigns.zip) } };
+  const { stored, project, assigns, data } = chosen(said);
+  return { pyodide: at(said.pyodide), code: at(said.code), stored: at(stored), project, data: data && { ...data, url: at(data.url) }, assigns: !looks(chosen(said)) && assigns && { ...assigns, zip: at(assigns.zip) } };
 });
 let polars;  // as the app's Python compiled it, for that of a run
 // A worker that Python begins in. What it is told before Python is there waits for it
@@ -46,16 +47,18 @@ let did = false;  // whether the person changed or ran anything
 about.then((said) => {
   window.inTab.looks = looks(chosen(said));
   if (window.inTab.looks) ready = "On a phone you can look at the saved run, under Results. To run it, open this page on a computer. Your model stays in this tab.";
+  if (chosen(said) !== asks(said)) ready = `${asks(said).name} needs a computer. ${ready}`;
   if (chosen(said).says) ready = `${chosen(said).says} ${ready}`;
   if (said.examples.length < 2) return;
   const list = bar.querySelector(".examples"), select = list.querySelector("select"), now = chosen(said).id;
   const groups = new Map([["", select]]);
-  for (const { id, name, group = "" } of said.examples) {
+  for (const { id, name, group = "", phone, data } of said.examples) {
+    if (ONE_PYTHON && phone) continue;
     if (!groups.has(group)) {
       groups.set(group, Object.assign(document.createElement("optgroup"), { label: group }));
       select.append(groups.get(group));
     }
-    groups.get(group).append(new Option(name, id, false, id === now));
+    groups.get(group).append(new Option(data ? `${name} (${data.mb} MB)` : name, id, false, id === now));
   }
   select.onchange = () => {
     if (did && !confirm("Another example starts afresh. What you changed and ran here is forgotten, unless you downloaded this project. Go on?")) {
