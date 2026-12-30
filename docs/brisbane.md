@@ -55,7 +55,7 @@ areas too large to tell a walk from a drive.
 | **A timetable** | transit times | a GTFS file, which most operators publish | [Translink](https://www.data.qld.gov.au/dataset/general-transit-feed-specification-gtfs-translink), 1,422 lines |
 | **People and jobs** | whom to run it for | how many live and work in each small area, by age, work and size of household, from a census | the 2021 census of the [Australian Bureau of Statistics](https://www.abs.gov.au/census), its [estimates for 2025](https://www.qgso.qld.gov.au), and [Brisbane City Council](https://data.brisbane.qld.gov.au) for jobs |
 
-Read the licence of each before you publish anything made from it. All of them here allow it, if you name the publisher.
+Read the licence of each before you publish anything made from it. All of them here allow it, if you name the publisher, but for two small tables whose page states no licence: the ages and the journeys to work.
 
 ## What to decide first
 
