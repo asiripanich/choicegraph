@@ -5,6 +5,8 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **A press on Replace the model is no longer lost.** Within two seconds of a fit, the page asks again what the replacement would write, and the button was off for that moment, so that a press just then did nothing and said nothing. The press now waits
+  for the answer. **Make the scenario** and **Start the run** of a specification do the same.
 - **The accessibility model of the Brisbane example is one formula.** Its three options, by car, by transit and on foot, share `places * exp(-travel / p.reach[alt])`, and each says how far a place is for it, where each had a formula of its own
   and an attribute that switched it on. The coefficients `car_minutes`, `transit_minutes` and `walk_km` are now the columns of `reach`. The choices are the same.
 - **The browser app writes the whole utility of each option in one line.** On the **Attributes** tab, Brisbane's *Reach by car* read `by_car = places`, and the car minutes that count against those places were in the term, on the **Utility** tab.
