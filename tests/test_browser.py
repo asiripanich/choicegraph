@@ -1024,25 +1024,30 @@ def test_the_names_of_a_formula_show_in_words_as_names_or_as_the_text_of_the_fil
     assert term.inner_text() == "p.b_pass * transit_pass"
 
 
-def test_every_row_has_the_formulas_of_the_names_that_the_model_works_out(app, page):
+def test_a_name_that_the_model_works_out_shows_its_formula_when_it_is_pointed_at(app, page):
     go(page, app, "travel.tour_mode")
     how = page.get_by_role("group", name="How the names show")
-    made = page.locator('.row[data-term="1"] .made')
-    how.get_by_role("button", name="Text").click()
-    said = made.inner_text().splitlines()
-    assert said == [
-        "cost: a formula for each option",
-        "income_scale: clip(hh.income_k / 100, 0.3, 3.0)",
-    ]  # ivt: od[alt].ivt says nothing more
+    box, first = page.get_by_role("tooltip"), page.locator('.row[data-term="1"] .ft')
     how.get_by_role("button", name="Names").click()
-    made.locator(".pill.mono", has_text="hh.income_k").wait_for()
-    assert not page.locator(
-        '.row[data-term="2"] .made'
-    ).count()  # hh.cars is a column, which no formula of this model makes
-    made.click()  # opens the row, which has them whole, and writes nothing
-    sees(page, "clip", ".det .names")
-    assert not made.count() and not page.locator(".wr").count()
-    page.get_by_label("Find", exact=True).fill("0.3, 3.0")  # found by a formula under it
+    first.locator(".pill", has_text="income_scale").hover()
+    page.evaluate("document.querySelector('.sheet').dispatchEvent(new Event('scroll'))")  # it opens all the same
+    assert "".join(box.inner_text().split()) == "income_scaleclip(hh.income_k/100,0.3,3.0)"
+    page.keyboard.press("Escape")
+    box.wait_for(state="detached")
+    first.locator(".pill.made", has_text="cost").hover()  # it differs by option, and says for which
+    box.locator(".madeby").nth(1).wait_for()
+    page.mouse.move(2, 2)
+    box.wait_for(state="detached")
+    assert not first.locator(".pill.made", has_text="ivt").count()  # od[alt].ivt says nothing more
+    assert not page.locator('.row[data-term="2"] .made').count()  # hh.cars is a column, which no formula here makes
+    how.get_by_role("button", name="Text").click()
+    first.locator(".made", has_text="income_scale").hover()
+    sees(page, "clip(hh.income_k / 100, 0.3, 3.0)", ".madebox")
+    first.locator(".made", has_text="income_scale").click()  # writes the formula, as any place in it does
+    page.locator(".wr").wait_for()
+    assert not box.count()
+    page.keyboard.press("Escape")
+    page.get_by_label("Find", exact=True).fill("0.3, 3.0")  # found by a formula that one of its names has
     page.locator('.row[data-term="3"]').wait_for(state="detached")
     assert page.locator('.row[data-term="1"]').count() == 1
 
@@ -2172,6 +2177,41 @@ def test_on_a_phone_a_number_and_its_range_stay_inside_the_card(app, page):
     past = """() => [...document.querySelectorAll(".cbar .crange")].filter((e) =>
         e.getBoundingClientRect().right > e.closest(".cvalues").getBoundingClientRect().right + 1).map((e) => e.innerText)"""
     assert page.evaluate(past) == []
+
+
+def test_on_a_phone_a_tap_on_a_name_shows_its_formula_and_a_second_writes_the_term(app, browser, city):
+    window = browser.new_context(viewport={"width": 402, "height": 700}, has_touch=True)
+    page = window.new_page()
+    go(page, app, "travel.tour_mode")
+    name, box = page.locator('.row[data-term="1"] .ft .pill', has_text="income scale"), page.get_by_role("tooltip")
+    name.tap()
+    box.wait_for()
+    at = box.bounding_box()
+    assert at["x"] >= 0 and at["x"] + at["width"] <= 402
+    assert not page.get_by_role("dialog").count()
+    name.tap()
+    page.get_by_role("dialog", name="Term 2").wait_for()
+    assert not box.count()
+    window.close()
+
+
+def test_the_formula_of_a_name_stays_when_the_step_is_read_again(app, browser, city):
+    window = browser.new_context(viewport={"width": 402, "height": 700}, has_touch=True)
+    page = window.new_page()
+    go(page, app, "travel.tour_mode")
+    name, box = page.locator('.row[data-term="1"] .ft .pill', has_text="income scale"), page.get_by_role("tooltip")
+    name.tap()
+    box.wait_for()
+    page.evaluate("document.querySelector('.sheet').dispatchEvent(new Event('scroll'))")  # one that moved nothing
+    with page.expect_response(lambda answer: "/api/step?" in answer.url):
+        (city / CSV).write_text((city / CSV).read_text().replace("b_cost,,-0.35", "b_cost,,-0.15"))
+    page.wait_for_function(
+        "[...document.querySelectorAll('.sheet input')].some((one) => /^.0.15$/.test(one.value))"
+    )  # as read
+    assert box.count()
+    name.tap()
+    page.get_by_role("dialog", name="Term 2").wait_for()
+    window.close()
 
 
 def test_on_a_phone_a_term_is_written_on_a_page_of_its_own(app, browser, city):

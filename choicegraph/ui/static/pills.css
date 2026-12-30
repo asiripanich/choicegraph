@@ -44,17 +44,19 @@
 .moreterms { margin-top: -5px; padding: 0 10px 7px 8px; cursor: pointer; font-size: var(--t-small); color: var(--mut); }
 .ft:hover .fx, .ft:hover .raw { outline: 1px solid var(--edge); outline-offset: 3px; background: var(--page); }
 
-/* under it, the formulas of the names that the spec works out: two lines of each at most, as text, so that a long one ends in … */
-.made { display: flex; flex-direction: column; gap: 3px; padding: 0 10px 7px 8px; margin-top: -3px; font-size: var(--t-small); cursor: pointer; }
-.mline { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.5; color: var(--mut); overflow-wrap: anywhere; }
-.mline:has(.pill, .fx), .names > span:has(.fx) { line-height: 23px; }
-.mline .raw { line-height: inherit; white-space: normal; }
-.mline .fx, .names .fx { display: inline; line-height: inherit; color: var(--ink); }
-.mline .fx > *, .names .fx > * { margin-right: 5px; }
-.mline > *, .names > span:has(.fx) > *, .mline .fx > *, .names .fx > * { vertical-align: middle; }
-.mline > .fx, .names > span > .fx { vertical-align: baseline; }
-@media (max-width: 760px) { .mline { -webkit-line-clamp: 3; } }
-.offr .made { cursor: default; filter: grayscale(1); opacity: .85; }
+/* a name that the model works out: its formula shows beside it when it is pointed at */
+.pill.made > :last-child, .raw .made { text-decoration: underline dotted 1.2px; text-underline-offset: 3px; }
+.madebox { position: fixed; z-index: 20; pointer-events: none; width: max-content; max-width: min(480px, calc(100vw - 16px)); padding: 9px 12px; border-radius: 9px; background: var(--page); box-shadow: 0 0 0 1px var(--edge), 0 10px 26px light-dark(rgba(20, 20, 40, .14), rgba(0, 0, 0, .6)); font-size: var(--t-small); line-height: 1.5; overflow-wrap: anywhere; }
+.madehead { margin-bottom: 2px; }
+.madehead .mono { margin-left: 5px; }
+.madeby { display: grid; grid-template-columns: fit-content(150px) minmax(0, 1fr); gap: 0 12px; padding: 2px 0; }
+.plainly .fx, .plainly .tied { display: inline; line-height: inherit; }
+.plainly .fx > *, .plainly .tied > * { margin-right: 4px; }
+.plainly .fx > :last-child, .plainly .tied > :last-child { margin-right: 0; }
+.plainly .pill, .plainly .pill > span, .plainly .k-code { display: inline; padding: 0; background: none; box-shadow: none; color: inherit; font-weight: 400; }
+.plainly .pic, .plainly .beta { display: none; }
+.plainly .k-fn, .plainly .k-num { color: inherit; font-weight: 400; }
+.plainly .raw { color: inherit; white-space: normal; }
 
 /* the box that a formula is written in: over the row, as wide as it needs, like a cell of a spreadsheet that is typed in */
 .row > .rh.writes { z-index: 2; background: transparent; }
