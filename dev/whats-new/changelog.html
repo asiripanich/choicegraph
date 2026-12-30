@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/e654f7655c70ada172e09cc91608a00a756a5f00">e654f76</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/46c118e02fc32b5536e9240321cc8f3e26b111ee">46c118e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -438,6 +438,8 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>Every row of a model shows what its names stand for.</strong> A term such as <code class="docutils literal notranslate"><span class="pre">jobs_auPkRetail</span></code> is only a name, and its formula, under <code class="docutils literal notranslate"><span class="pre">attributes:</span></code> or <code class="docutils literal notranslate"><span class="pre">prepare:</span></code>, showed once the row was opened. The browser app now has it under the term
+in every row, in words, names or text. A long one is cut off after two lines, three on a phone, and is whole in the open row. <strong>Find a term</strong> looks in these formulas too (<a class="reference internal" href="../ui.html#reading-a-model"><span class="std std-ref">Reading a model</span></a>).</p></li>
 <li><p><strong>Getting a project's files in the browser app no longer warns of files that the project doesn't read.</strong> After a good build of Brisbane's data, the app said that <code class="docutils literal notranslate"><span class="pre">tours</span></code>, <code class="docutils literal notranslate"><span class="pre">trips</span></code> and <code class="docutils literal notranslate"><span class="pre">joint_tour_participants</span></code> were still not there:
 <code class="docutils literal notranslate"><span class="pre">examples/brisbane/survey</span></code> reads them, and the project that was open does not. It now names only a file that the open project lacked before the command and still lacks.</p></li>
 <li><p><strong>A map of the browser app that came up empty in Safari is drawn again.</strong> Safari can end the process that holds what a map shows, above all on a phone while another page is open, and the map was empty until somebody moved it. It now
