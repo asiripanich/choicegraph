@@ -40,3 +40,16 @@ def test_a_topic_is_three_short_lines_at_most() -> None:
     names = [topic["name"] for topic in TOPICS]
     assert len(names) == len(set(names)), "the panel tells topics apart by their names"
     assert not [t["name"] for t in TOPICS if not 1 <= len(t["says"]) <= 3 or max(map(len, t["says"])) > 120]
+
+
+# videos of the app that are no topic: about the app in a web page, an AI chat's own maps, and Help itself
+ELSEWHERE = {"in-your-browser", "brisbane-tab", "agencies-tab", "chat-map", "help-on-every-screen"}
+
+
+def test_every_feature_with_a_video_has_a_topic() -> None:
+    sys.path.insert(0, str(DOCS))
+    from _videos import VIDEOS
+
+    told = {topic.get("video") for topic in TOPICS} | {topic["docs"] for topic in TOPICS}
+    left = [v.name for v in VIDEOS if v.group == "videos-app" and not {v.name, v.page + v.section} & told]
+    assert set(left) == ELSEWHERE, "give the feature a topic in docs/_help.yaml"
