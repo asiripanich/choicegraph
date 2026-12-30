@@ -14,8 +14,8 @@ from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings import archive
 from choicegraph.ui.answers import Answers
 from choicegraph.ui.workspace import Workspace
+from getting_app import ask, begin, ended
 from projects import write_project
-from test_ui_getting import ask, begin, ended
 
 ZONES = b"zone_id,area\n1,2.5\n"
 
