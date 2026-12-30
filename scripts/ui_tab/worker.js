@@ -49,16 +49,33 @@ os.path.join(folder, library.filename), library.header_offset + 30 + lengths, li
   return made;
 }
 
+// data that stay the same from one version of this page to the next: the browser keeps them, whatever a server says of their age
+async function kept({ url, sha256 }) {
+  const store = await globalThis.caches?.open("choicegraph-data").catch(() => null);  // a private window may have none
+  const had = await store?.match(url);
+  if (had) return had.arrayBuffer();
+  const digest = btoa(String.fromCharCode(...sha256.match(/../g).map((two) => parseInt(two, 16))));
+  const answer = await fetch(url, { integrity: `sha256-${digest}` });
+  if (!answer.ok) throw new Error(`${url}: ${answer.status}`);
+  await store?.put(url, answer.clone()).catch(() => {});  // no room for it: the next visit fetches it again
+  return answer.arrayBuffer();
+}
+
 async function begin({ pyodide, ...first }) {
   project = first.project;
   say("Fetching Python");
   const { loadPyodide } = await import(`${pyodide}pyodide.mjs`);
-  const [code, stored] = [bytes(first.code), bytes(first.stored)];
+  const [code, stored, data] = [bytes(first.code), bytes(first.stored), first.data && kept(first.data)];
+  data?.catch(() => {});  // it is waited for further down, and what is wrong is said there
   python = await loadPyodide({ indexURL: pyodide, stdout: () => {}, stderr: (line) => console.warn(line) });
   say("Fetching Polars and NumPy");
   await python.loadPackage(["numpy", "h5py", "pyyaml", "rich"], { messageCallback: () => {} });
   const made = await polars(pyodide, first.polars);
   if (!first.polars) postMessage({ polars: made });
+  if (data) {
+    say(`Fetching the data, ${first.data.mb} MB the first time`);
+    await data;
+  }
   say("Reading the project");
   python.unpackArchive(await code, "zip");
   if (first.assigns) {
@@ -69,9 +86,12 @@ async function begin({ pyodide, ...first }) {
   tab = python.runPython(`
 import lacks
 lacks.install()
+import packed
+packed.install()
 import tab
 tab`);
   tab.in_small_pieces();
+  if (data) tab.unpack(python.toPy(await data), project, false);
   tab.unpack(python.toPy(await stored), project, !first.polars);  // a run's Python is the one that gets Polars
 }
 

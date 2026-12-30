@@ -114,6 +114,7 @@ This downloads 430 MB from the publishers, checks every file, and makes all the 
 | [jobs.py](jobs.py) | the number of jobs in each zone |
 | [targets.py](targets.py) | what the survey of 2025 and 2026 says of the region, and the census of its cars, for the calibrations, and the households kept aside for the test |
 | [check.py](check.py) | a run beside the households kept aside, Translink's tickets and the census |
+| [small.py](small.py), [web.py](web.py) | the data of the two Brisbanes that run [in a browser tab](../../docs/in-your-browser.md): one of whole suburbs, and one with every zone |
 | [project](project) | the models and their fitted values, and [who may drive whom to school](project/packages/activitysim/school_runs.py) |
 | [calibrated](calibrated) | the same models with the constants that the calibrations moved, in a loop with the roads |
 | [survey](survey) | the survey as a project, which the models are fitted on |

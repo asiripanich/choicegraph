@@ -33,6 +33,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import IO, Any, cast
 
+import packed
+
 from choicegraph.errors import SpecError
 from choicegraph.ui.answers import Answers
 from choicegraph.ui.child import refuse_beside
@@ -62,14 +64,20 @@ def unpack(stored: bytes, root: str, runs: bool) -> None:
 
 def zipped(root: Path) -> bytes:
     """The project as it is now, in a folder of its name, for a choicegraph on a computer. Without the runs, whose tables only a tab
-    reads (lacks.py), and without a skim store that has its OMX file beside it: the first run there makes the store again."""
+    reads (lacks.py), and without a skim store that has its OMX file beside it: the first run there makes the store again.
+    A store that is packed (packed.py) leaves as a computer reads it."""
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as whole:
         for folder, inside, names in os.walk(root):
             here = Path(folder)
             stores = {p.stem for p in here.glob("*.omx") if (here / p.stem / "manifest.json").is_file()}
             inside[:] = sorted(set(inside) - MADE_AGAIN - stores)
-            for name in sorted(names):
+            tight = [name for name in inside if packed.beside(here / name).is_file()]
+            whole.compresslevel = 1 if tight else None  # 640 MB, at three times the pace
+            for name in tight:
+                with whole.open((root.name / (here / name / "skims.bin").relative_to(root)).as_posix(), "w") as store:
+                    packed.unpack(here / name, store)
+            for name in sorted(set(names) - {packed.beside(here / name).name for name in tight}):
                 whole.write(here / name, root.name / (here / name).relative_to(root))
         if (root / NOTE).is_file():
             whole.write(root / NOTE, root.name / NOTE)
