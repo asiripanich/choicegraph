@@ -20,6 +20,7 @@ from polars.testing import assert_frame_equal
 
 import day_project
 from choicegraph.cli import main
+from choicegraph.core import side_by_side
 from choicegraph.core.reporting import progress
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.settings.zone_files import parts
@@ -504,3 +505,32 @@ def test_an_example_of_an_agency_is_ready_to_run_with_the_skim_store_alone(
     capsys.readouterr()
     assert main(["lint", str(project)]) == 0
     assert f"{name}: no problems" in capsys.readouterr().out
+
+
+def test_the_seeds_of_a_run_in_a_tab_go_one_after_the_other(two_sides, monkeypatch):
+    app, asked, go = two_sides
+    monkeypatch.setattr(side_by_side, "start", side_by_side.start)  # which a run in a tab changes
+    plan = app.runner.plan({"name": "often", "seeds": "2"})
+    assert plan["runs"] == 2 and plan["expected"]["seconds"] >= 0 and not plan["expected"]["at_most"]
+    fewer = app.runner.plan({"name": "often", "sample": "10%"})["expected"]
+    assert fewer["at_most"] and fewer["seconds"] <= plan["expected"]["seconds"]
+    ask(app, "run", {"name": "often", "seeds": "2"})
+    assert "--seeds" in asked[-1]["argv"]
+    go()
+    rows = {r["name"]: r["status"] for r in ask(app, "runs")["runs"]}
+    assert rows["often"] == "2 seeds finished" and rows["often/seed_5"] == "finished"
+    assert app.runner.took  # the next plan goes by the time that this one took
+    ask(app, "run", {"seeds": "2", "replace": ["base"]})  # the run of the project as it is, which the estimates read
+    go()
+    assert app.runner.plan({"name": "more", "seeds": "2"})["expected"]["mb"] >= 0
+
+
+def test_stopping_the_seeds_of_a_run_says_so_of_each(two_sides, monkeypatch):
+    app, _, go = two_sides
+    monkeypatch.setattr(side_by_side, "start", side_by_side.start)
+    ask(app, "run", {"name": "often", "seeds": "2"})
+    go(part=True)
+    ask(app, "stop", {})
+    folder = app.runner.root / "runs" / "often"
+    said = [json.loads(p.read_text())["status"] for p in (folder / "seeds.json", folder / "seed_4" / "run.json")]
+    assert said == ["stopped", "stopped"]

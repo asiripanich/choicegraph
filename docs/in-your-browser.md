@@ -202,8 +202,16 @@ worker, which does the run and sends its progress and results back. Stopping the
   <img src="_static/in-your-browser-phone.png" width="520" alt="The Run screen on a phone: while a run goes, the black bar names the step it is at; after it, run-2 is finished, and each step has its time">
 
 - **The choices are the same** as those of an installed choicegraph: a test holds every share of all 45 steps to them.
-- **What is left out:** a run uses one core, so the form has no **Memory, cores, checkpoints**. What makes many runs needs choicegraph on a computer: studies, other
-  seeds, [the value that meets a goal](find-a-value.md), and which change of a scenario did what. The project is one of the nine examples; you can't bring your own files yet.
+- **What is left out:** a run uses one core, so the form has no **Memory, cores, checkpoints**. Some things that make many runs need choicegraph on a computer: studies,
+  [the value that meets a goal](find-a-value.md), and which change of a scenario did what. The project is one of the nine examples; you can't bring your own files yet.
+
+## Several seeds, for a range
+
+Type a number in **Again with other seeds** and each thing that you tick is run that many times, one run after the other. **Results** then pairs the seeds and shows the range of each change, also
+for [what one run gives no range](how-sure.md#when-to-run-several-seeds).
+
+The form takes any number. Under the button it says about how long the runs take, and it warns when the saved runs would take much of the tab's memory. A run of the Bay Area takes
+about half a minute, so 4 seeds of two scenarios take about 4 minutes. Keep the tab open: a reload forgets the runs.
 
 <details>
 <summary>How it is made</summary>

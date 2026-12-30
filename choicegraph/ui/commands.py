@@ -176,7 +176,8 @@ def _typed(words: Iterable[str]) -> str:
 # ---------------------------------------------------------------------------- the commands
 def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
     """The commands of what the form was given, in the order that they go. several: whether there may be processes side by side;
-    a browser tab has one, so there each run is a command of its own."""
+    a browser tab has one, so there each scenario is a command of its own, and its seeds go one after the other
+    (scripts/ui_tab/tab.py)."""
     if _text(args, "calibration"):
         return [_calibration(root, args)]
     if args.get("find"):
@@ -210,8 +211,8 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
         raise SpecError(
             "Places to carry on from: a run that keeps them goes in one piece, so leave Memory and Blocks at once empty"
         )
-    if not several and (seeds > 1 or of["study"] or at_once or any(machine.values())):
-        raise SpecError(ONE_PROCESS.format("one seed at a time, no study, and nothing to say of the machine"))
+    if not several and (of["study"] or at_once or any(machine.values())):
+        raise SpecError(ONE_PROCESS.format("one run at a time, no study, and nothing to say of the machine"))
     mode, own = _text(args, "mode"), _options(root, args, decl)
     if mode not in ("", "micro", "fractional"):
         raise SpecError(f"Choices: micro or fractional, not {mode!r}")

@@ -206,7 +206,9 @@ def test_a_browser_tab_makes_one_run_at_a_time(city):
         "choicegraph run . --scenario dearer --sample 50",
         "choicegraph run . --scenario fewer --sample 50",
     ]
-    for more in ({"seeds": "2"}, {"cores": "2"}, {"at_once": "2"}, {"things": ["study/how_sure"]}):
+    seeded = asked(city, {**these, "seeds": "3"}, several=False)  # each with its seeds, one scenario at a time
+    assert [c.count for c in seeded] == [3, 3, 3] and seeded[0].typed == "choicegraph run . --sample 50 --seeds 3"
+    for more in ({"cores": "2"}, {"at_once": "2"}, {"things": ["study/how_sure"]}):
         with pytest.raises(SpecError, match="a browser tab has one process"):
             asked(city, {**these, **more}, several=False)
 
