@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/6221b515f06f2a86f7ca7384cea6d0f6f0be44e7">6221b51</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1133626b8a02ed44285abe7e90af653ca2229ea5">1133626</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -438,6 +438,9 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>An edit on the Estimate page shows at once.</strong> On a project as large as the Brisbane example, <strong>Take out</strong>, <strong>Earlier</strong>, <strong>Later</strong> and every other edit of an estimation took about 14 seconds to show, with no sign that the press was taken, as the whole
+project was read again several times. What is taken out, put in or moved now shows in less than 0.1 seconds, and the rest of the page follows within half a second. An edit that is refused is put back, with the reason in sight wherever the page
+stands. An edit of a calibration no longer has the project read again either. The <strong>Name</strong> box of <strong>Another specification</strong> holds a whole name.</p></li>
 <li><p><strong>Every row of a model shows what its names stand for.</strong> A term such as <code class="docutils literal notranslate"><span class="pre">jobs_auPkRetail</span></code> is only a name, and its formula, under <code class="docutils literal notranslate"><span class="pre">attributes:</span></code> or <code class="docutils literal notranslate"><span class="pre">prepare:</span></code>, showed once the row was opened. The browser app now has it under the term
 in every row, in words, names or text. A long one is cut off after two lines, three on a phone, and is whole in the open row. <strong>Find a term</strong> looks in these formulas too (<a class="reference internal" href="../ui.html#reading-a-model"><span class="std std-ref">Reading a model</span></a>).</p></li>
 <li><p><strong>Getting a project's files in the browser app no longer warns of files that the project doesn't read.</strong> After a good build of Brisbane's data, the app said that <code class="docutils literal notranslate"><span class="pre">tours</span></code>, <code class="docutils literal notranslate"><span class="pre">trips</span></code> and <code class="docutils literal notranslate"><span class="pre">joint_tour_participants</span></code> were still not there:
