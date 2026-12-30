@@ -2194,6 +2194,23 @@ def test_on_a_phone_a_tap_on_a_name_shows_its_formula_and_a_second_writes_the_te
     window.close()
 
 
+def test_the_formula_of_a_name_stays_when_the_step_is_read_again(app, browser, city):
+    window = browser.new_context(viewport={"width": 402, "height": 700}, has_touch=True)
+    page = window.new_page()
+    go(page, app, "travel.tour_mode")
+    name, box = page.locator('.row[data-term="1"] .ft .pill', has_text="income scale"), page.get_by_role("tooltip")
+    name.tap()
+    box.wait_for()
+    page.evaluate("document.querySelector('.sheet').dispatchEvent(new Event('scroll'))")  # one that moved nothing
+    with page.expect_response(lambda answer: "/api/step?" in answer.url):
+        (city / CSV).write_text((city / CSV).read_text().replace("b_cost,,-0.35", "b_cost,,-0.15"))
+    page.wait_for_function("[...document.querySelectorAll('.sheet input')].some((one) => /^.0.15$/.test(one.value))")  # as read
+    assert box.count()
+    name.tap()
+    page.get_by_role("dialog", name="Term 2").wait_for()
+    window.close()
+
+
 def test_on_a_phone_a_term_is_written_on_a_page_of_its_own(app, browser, city):
     window = browser.new_context(viewport={"width": 402, "height": 700}, has_touch=True)
     page = window.new_page()

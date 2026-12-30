@@ -36,14 +36,19 @@ function madeAs(model, ref) {
 // goes on to what a click there does. It stands in the sheet, whose names it is about.
 const WAIT = 120, LINES = 6;  // ms, so that a mouse on its way opens nothing; and so many options in the box, each on its line
 export function Pointed({ model }) {
-  const own = useRef(null), [at, setAt] = useState(null), { view } = useContext(Spec);
-  useEffect(() => {
+  const own = useRef(null), again = useRef(null), [at, setAt] = useState(null), { view } = useContext(Spec);
+  useLayoutEffect(() => {
     const sheet = own.current.closest(".sheet"), named = (e) => e.target.closest && e.target.closest("[data-made]");
-    let on = null, wait = 0, touch = false, finger = -1e9;
+    let on = null, shown = null, wait = 0, touch = false, finger = -1e9;
     const touched = () => { finger = performance.now(); };
     const isMouse = (e) => e.pointerType === "mouse" && performance.now() - finger > 700;  // some browsers send those of a mouse after a tap
-    const show = (it) => { on = it; setAt({ name: it.dataset.made, box: it.getClientRects()[0] }); };
+    const show = (it) => { on = it; setAt(shown = { name: it.dataset.made, box: it.getClientRects()[0] }); };
     const hide = () => { clearTimeout(wait); if (on) { on = null; setAt(null); } };
+    const moved = () => {  // a scroll, or the step read again: the box stays as long as its name is where it was
+      const now = on && on.isConnected && on.dataset.made === shown.name && on.getClientRects()[0];
+      if (!now || Math.abs(now.top - shown.box.top) > 1 || Math.abs(now.left - shown.box.left) > 1) hide();
+    };
+    again.current = moved;
     const over = (e) => {
       if (!isMouse(e) || e.buttons) return;
       const it = named(e);
@@ -58,11 +63,11 @@ export function Pointed({ model }) {
       if (it && it !== on) { e.preventDefault(); e.stopPropagation(); show(it); } else hide();
     };
     const key = (e) => { if (on && e.key === "Escape") e.stopPropagation(); hide(); };
-    const all = [[sheet, "pointerover", over], [sheet, "pointerleave", away], [sheet, "click", click], [window, "touchstart", touched], [window, "pointerdown", down], [window, "keydown", key], [window, "scroll", hide], [window, "hashchange", hide]];
+    const all = [[sheet, "pointerover", over], [sheet, "pointerleave", away], [sheet, "click", click], [window, "touchstart", touched], [window, "pointerdown", down], [window, "keydown", key], [window, "scroll", moved], [window, "hashchange", hide]];
     all.forEach(([where, what, does]) => where.addEventListener(what, does, true));
     return () => { clearTimeout(wait); all.forEach(([where, what, does]) => where.removeEventListener(what, does, true)); };
   }, []);
-  useEffect(() => setAt(null), [model, view]);
+  useEffect(() => again.current(), [model, view]);
   return html`<span ref=${own} hidden></span>${at && model.names[at.name] ? html`<${MadeBox} model=${model} ...${at} />` : null}`;
 }
 function MadeBox({ model, name, box }) {
