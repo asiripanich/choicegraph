@@ -167,7 +167,7 @@ function Bar({ place, visit, h, n, list, finder, setFinder, open, rerun, moving 
   </div>`;
 }
 
-// who lives in the household and where, short: a figure with a number for the adults, a smaller one for the children, and the place.
+// who lives in the household and where, short: a figure with a number for the adults, a child with a balloon for the children, and the place.
 // The whole sentence is what a pointer over it and a screen reader get
 function Heading({ h }) {
   const known = h.people.every((p) => p.adult !== null);  // else one figure counts everybody, as the sentence does
