@@ -83,7 +83,7 @@ def test_terms_add_up_to_the_utility(stopped):
     assert t["key"].unique().to_list() == [key]
     t = t.filter(pl.col("available").is_null() | pl.col("available"))  # an alternative the chooser cannot take has none
     open_ = t.filter(pl.col("term") == "= utility")["alternative"]
-    t = t.filter(pl.col("alternative").is_in(open_))
+    t = t.filter(pl.col("alternative").is_in(open_.implode()))
     parts = t.filter(pl.col("term") != "= utility").group_by("alternative").agg(pl.col("value").sum())
     total = t.filter(pl.col("term") == "= utility").select("alternative", utility="value")
     both = parts.join(total, on="alternative")
