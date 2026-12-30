@@ -39,24 +39,26 @@ export function Pointed({ model }) {
   const own = useRef(null), [at, setAt] = useState(null), { view } = useContext(Spec);
   useEffect(() => {
     const sheet = own.current.closest(".sheet"), named = (e) => e.target.closest && e.target.closest("[data-made]");
-    let on = null, wait = 0, touch = false;
+    let on = null, wait = 0, touch = false, finger = -1e9;
+    const touched = () => { finger = performance.now(); };
+    const isMouse = (e) => e.pointerType === "mouse" && performance.now() - finger > 700;  // some browsers send those of a mouse after a tap
     const show = (it) => { on = it; setAt({ name: it.dataset.made, box: it.getClientRects()[0] }); };
     const hide = () => { clearTimeout(wait); if (on) { on = null; setAt(null); } };
     const over = (e) => {
-      if (e.pointerType !== "mouse" || e.buttons) return;
+      if (!isMouse(e) || e.buttons) return;
       const it = named(e);
       if (it === on) return;
       hide();
       if (it) wait = setTimeout(show, WAIT, it);
     };
-    const away = (e) => { if (e.target === sheet && e.pointerType === "mouse") hide(); };  // not from one thing in it to the next, nor when a finger is lifted
-    const down = (e) => { touch = e.pointerType !== "mouse"; if (!touch || named(e) !== on) hide(); };
+    const away = (e) => { if (e.target === sheet && isMouse(e)) hide(); };  // not from one thing in it to the next, nor when a finger is lifted
+    const down = (e) => { touch = !isMouse(e); if (!touch || named(e) !== on) hide(); };
     const click = (e) => {
       const it = touch && e.detail && named(e);  // detail: 0 for a key
       if (it && it !== on) { e.preventDefault(); e.stopPropagation(); show(it); } else hide();
     };
     const key = (e) => { if (on && e.key === "Escape") e.stopPropagation(); hide(); };
-    const all = [[sheet, "pointerover", over], [sheet, "pointerleave", away], [sheet, "click", click], [window, "pointerdown", down], [window, "keydown", key], [window, "scroll", hide], [window, "hashchange", hide]];
+    const all = [[sheet, "pointerover", over], [sheet, "pointerleave", away], [sheet, "click", click], [window, "touchstart", touched], [window, "pointerdown", down], [window, "keydown", key], [window, "scroll", hide], [window, "hashchange", hide]];
     all.forEach(([where, what, does]) => where.addEventListener(what, does, true));
     return () => { clearTimeout(wait); all.forEach(([where, what, does]) => where.removeEventListener(what, does, true)); };
   }, []);
