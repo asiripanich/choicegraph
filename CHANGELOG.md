@@ -5,6 +5,9 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **An edit on the Estimate page shows at once.** On a project as large as the Brisbane example, **Take out**, **Earlier**, **Later** and every other edit of an estimation took about 14 seconds to show, with no sign that the press was taken, as the whole
+  project was read again several times. What is taken out, put in or moved now shows in less than 0.1 seconds, and the rest of the page follows within half a second. An edit that is refused is put back, with the reason in sight wherever the page
+  stands. An edit of a calibration no longer has the project read again either. The **Name** box of **Another specification** holds a whole name.
 - **Every row of a model shows what its names stand for.** A term such as `jobs_auPkRetail` is only a name, and its formula, under `attributes:` or `prepare:`, showed once the row was opened. The browser app now has it under the term
   in every row, in words, names or text. A long one is cut off after two lines, three on a phone, and is whole in the open row. **Find a term** looks in these formulas too ([Reading a model](docs/ui.md#reading-a-model)).
 - **Getting a project's files in the browser app no longer warns of files that the project doesn't read.** After a good build of Brisbane's data, the app said that `tours`, `trips` and `joint_tour_participants` were still not there:
