@@ -125,6 +125,8 @@ def _constant(project: scenario_sheet.Project, name: str) -> Thing:
         if isinstance(row["value"], (int, float)) and not isinstance(row["value"], bool)
     }
     its = {n: x for n, x in numbers.items() if n == name or scenario_sheet._split(n)[0] == name}
+    if not its and isinstance(project.constants.get(name, {}).get("value"), list):
+        raise EditError(f"{name} is a list, and only numbers are changed here; write it in a scenario's file")
     if not its:
         raise EditError(f"the project has no constant {name}{closest(name, numbers)}. It has {_among(numbers)}")
     row = project.constants[next(iter(its))]

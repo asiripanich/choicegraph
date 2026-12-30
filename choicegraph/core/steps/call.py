@@ -49,6 +49,7 @@ from ..choices.switch import TIMES, Switches, switches
 from ..choices.weigh import Weighed, weigh
 from ..packages.decl import STREAM_CHUNK_MB, PackageDecl
 from ..packages.extensions import Kind, find_kind
+from ..tables import constants as constants_file
 from .steps import ModelStep
 
 if TYPE_CHECKING:
@@ -926,7 +927,12 @@ class ModelCall:
                 f"{self.spec.name}: a call on a model whose choosers choose together takes no other constants yet"
             )
         new = self.compiled.with_constants(changes)
-        return self._again(new, coef_edit.changed_names(self.compiled.constants, new.constants))
+        was = self.compiled.spec.constants
+        assert was is not None
+        lists = {
+            constants_file.parameter(name) for name in changes if was.members(name) is not None
+        }  # they have no rows
+        return self._again(new, coef_edit.changed_names(self.compiled.constants, new.constants) | lists)
 
     def _again(self, new: CompiledModel, changed: set[str]) -> ModelCall:
         """This call with `new` in place of its compiled model, and what it computed kept where it does not

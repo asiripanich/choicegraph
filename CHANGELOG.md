@@ -5,6 +5,8 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **A list can be a constant.** `constants.yaml` takes a list of numbers or words, such as `nonmotorized: [WALK, BIKE]`, and a formula asks `trip.mode in c.nonmotorized` or `not in`. A scenario can give it another list, and `choicegraph status` marks the steps
+  that read it. `choicegraph import activitysim` keeps the names of the lists that its specs and formulas ask about, such as `TRANSIT_MODES` and `HHT_FAMILY`, where it wrote their members out ([Lists](docs/models/inputs.md#lists)).
 - **Explain lists every choice in the order it was made.** Those with no real alternative, a chance of nearly 100%, stood folded at the end of their group. Each now stands in its place, in grey
   ([One person](docs/ui-results.md#one-person)).
 - **A run can keep each pass of a loop, to find why it does not settle.** `save: {passes: all}` (or a list, or `{last: N}`; `--option save.passes=all` for one run) saves each pass in `state/passes/<k>/`, with its tables, choices, trips and road times, and writes

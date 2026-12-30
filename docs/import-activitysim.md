@@ -328,16 +328,20 @@ A number in a model YAML's `CONSTANTS` (`costPerMile`) becomes an entry of `OUT_
 - Where two models disagree (MTC's `walkThresh` is 1.5 for tour mode choice and 1.0 for trip mode choice), each gets
   `<name>_<model yaml>`.
 - A table of numbers is read as `c.name[column]` when a spec indexes it by a column.
+- A list keeps its name where a row asks `isin` or `in`: `tour_mode.isin(TRANSIT_MODES)` becomes
+  `tour_mode in c.TRANSIT_MODES`. This holds for the lists of a model YAML and of the folder's `constants.yaml`
+  (`HHT_FAMILY`).
 
 <details>
 <summary>What stays a plain value in the specs</summary>
 
-- the configs folder's own `constants.yaml` (`PTYPE_FULL` and other codes),
-- lists, text, and tables of whole numbers named `*_MAP` (a mode name to its code),
+- the numbers of the configs folder's own `constants.yaml` (`PTYPE_FULL` and other codes),
+- a list that no row asks with `isin` or `in`,
+- text, and tables of whole numbers named `*_MAP` (a mode name to its code),
 - a table indexed by a computed value,
 - a table in a row that gives a value to the keys it lacks (`df.area_type.map(WAIT).fillna(0)`), or asks for them (`.notna()`),
 - a number the accessibility step reads (that step does not read `constants.yaml` yet),
-- a constant a spec only compares with `==`, `!=` or `in` (`ID_SAN_FRANCISCO`).
+- a number a spec only compares with `==`, `!=` or `in` (`ID_SAN_FRANCISCO`).
 
 The report's Constants section lists what was made, renamed and left as plain values.
 
