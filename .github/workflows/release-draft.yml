@@ -1,16 +1,23 @@
 name: release draft
 
-# Makes a draft release on GitHub from .github/release-notes/X.Y.Z.md, for the maintainer to read and publish. The
-# maintainer starts it (Actions > release draft > Run workflow). It never publishes: only the Publish button does, and
-# that starts publish.yml, which uploads to PyPI.
-# A new version needs its number in pyproject.toml and a passed run of tests.yml on this very commit.
-# Run it again after a change of the notes: it brings the draft, or the description of a release that is out, up to date.
+# Makes a draft release on GitHub from .github/release-notes/X.Y.Z.md, for the maintainer to read and publish. It never
+# publishes: only the Publish button does, and that starts publish.yml, which uploads to PyPI.
+# It starts by itself when the tests or the browser tests of main pass, and when the notes change. While the version in
+# pyproject.toml is out it does nothing. Otherwise the draft is of the newest commit of main with that version that passed both.
+# Started by hand with a version, it also corrects the description of a release that is out.
 on:
+  workflow_run:
+    workflows: [tests, browser]
+    types: [completed]   # also after "Re-run failed jobs"
+    branches: [main]
+  push:
+    branches: [main]
+    paths: [".github/release-notes/**"]
   workflow_dispatch:
     inputs:
       versions:
-        description: The version, such as 0.4.0 (or several, with a space between them)
-        required: true
+        description: The version, such as 0.4.0 (or several, with a space between them); empty for the one in pyproject.toml
+        required: false
 
 permissions:
   contents: write  # drafts and descriptions of releases
@@ -23,12 +30,18 @@ concurrency:
 jobs:
   draft:
     name: draft
-    if: github.ref == 'refs/heads/main'
+    # It can write to the repository, so it runs main's own code and takes nothing from the run that started it: that run may be
+    # of a fork's pull request, whose branch can be called main too.
+    if: >-
+      github.repository == 'asiripanich/choicegraph' && github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run'
+      || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          ref: main   # as it is now, for the newest notes
+          fetch-depth: 100   # to look back for the last commit that was tested
           persist-credentials: false
 
       - name: Put the notes on GitHub

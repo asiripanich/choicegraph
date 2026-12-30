@@ -5,9 +5,9 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
-- **`choicegraph fetch` downloads a project's data.** An entry of `fetch:` in `project.yaml` can give the address of an archive (`from:`) and its checksum (`sha256:`) in place of a command. `choicegraph fetch` and **Get it** in the browser app
-  bring the files that are missing, go on with a download that broke off, and refuse a file with another checksum. `choicegraph lint` says when the files on this computer are of an older archive than the project names
-  ([Say where the files come from](docs/models/inputs.md#say-where-the-files-come-from)).
+- **An edit on the Estimate page shows at once.** On a project as large as the Brisbane example, **Take out**, **Earlier**, **Later** and every other edit of an estimation took about 14 seconds to show, with no sign that the press was taken, as the whole
+  project was read again several times. What is taken out, put in or moved now shows in less than 0.1 seconds, and the rest of the page follows within half a second. An edit that is refused is put back, with the reason in sight wherever the page
+  stands. An edit of a calibration no longer has the project read again either. The **Name** box of **Another specification** holds a whole name.
 - **Every row of a model shows what its names stand for.** A term such as `jobs_auPkRetail` is only a name, and its formula, under `attributes:` or `prepare:`, showed once the row was opened. The browser app now has it under the term
   in every row, in words, names or text. A long one is cut off after two lines, three on a phone, and is whole in the open row. **Find a term** looks in these formulas too ([Reading a model](docs/ui.md#reading-a-model)).
 - **Getting a project's files in the browser app no longer warns of files that the project doesn't read.** After a good build of Brisbane's data, the app said that `tours`, `trips` and `joint_tour_participants` were still not there:
@@ -128,6 +128,9 @@ can change between releases, and no compatibility shims are kept.
 - **A calibration stopped with Ctrl-C at an unlucky moment can always be carried on.** Stopped in the instant that it wrote the scenario of a pass, it left an empty `scenarios/NAME.yaml`. Every later calibration of that name,
   and `--resume`, then said that the project has a scenario of its own there, until the file was deleted.
 - **`choicegraph list` shows the sample of the runs behind a question**, such as `choicegraph compare NAME --parts`. It said `all` also where they had 1,000 households.
+- **`choicegraph fetch` downloads a project's data.** An entry of `fetch:` in `project.yaml` can give the address of an archive (`from:`) and its checksum (`sha256:`) in place of a command. `choicegraph fetch` and **Get it** in the browser app
+  bring the files that are missing, go on with a download that broke off, and refuse a file with another checksum. `choicegraph lint` says when the files on this computer are of an older archive than the project names
+  ([Say where the files come from](docs/models/inputs.md#say-where-the-files-come-from)).
 
 ## 0.5.0 (2026-12-29)
 

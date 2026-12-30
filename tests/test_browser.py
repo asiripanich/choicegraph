@@ -4191,6 +4191,39 @@ def test_what_is_picked_or_typed_in_an_estimation_stays_in_sight_while_it_is_sav
     assert raw["models"] == {"tour_mode": {"observed": "tours.said"}} and raw["parameters"][0]["move"][1] == 2
 
 
+def test_what_is_taken_out_of_an_estimation_goes_at_once_and_comes_back_when_it_is_refused(surveyed, page):
+    city = surveyed.answers.workspace.root
+    mine = city / "estimations/modes/estimation.yaml"
+    mine.parent.mkdir(parents=True)
+    each = "- {rows: {tour_mode: asc}, group: each}\n- {rows: {tour_mode: b_cost}}\n"
+    mine.write_text(f"survey: ../../../survey\nmodels:\n  tour_mode: {{observed: tours.said}}\nparameters:\n{each}")
+    go(page, surveyed, "estimation/modes")
+    page.get_by_text("Ready.").wait_for()
+    entries = page.get_by_role("region", name="What is fitted").locator(
+        ".cs-card"
+    )  # a group is in its list of coefficients too
+    asked = []
+    page.on("request", lambda r: asked.append(r.url) if "estimation/setup" in r.url else None)
+    with held_back(page, "/api/estimation$"):
+        entries.nth(1).get_by_role("button", name="Take out").click()
+        entries.nth(1).wait_for(state="detached")  # with no answer yet
+        assert "b_cost" in mine.read_text()
+    once(page, mine.read_text, lambda text: "b_cost" not in text)
+    page.wait_for_timeout(500)
+    assert entries.count() == 1 and len(asked) == 1  # and what the edit wrote is read once
+
+    page.get_by_role("button", name="+ Add numbers").click()
+    entries.nth(1).wait_for()
+    page.route(
+        re.compile("/api/estimation$"),
+        lambda route: route.fulfill(status=409, json={"error": "the file is read only"}),
+    )
+    entries.nth(1).get_by_role("button", name="Take out").click()
+    page.get_by_role("alert").get_by_text("the file is read only").wait_for()
+    assert page.get_by_role("alert").bounding_box()["y"] < page.viewport_size["height"]
+    entries.nth(1).wait_for()
+
+
 def test_what_is_picked_or_typed_in_a_calibration_stays_in_sight_while_it_is_saved(calibrated, page):
     go(page, calibrated, "calibration/tight")
     highest = page.get_by_label("Highest").first

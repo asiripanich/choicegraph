@@ -24,7 +24,7 @@ from .._yaml import load_yaml
 from ..errors import ChoicegraphError, SpecError
 from . import beside_model, specification_terms, specifications
 from .calibration import _cell_said, _number, _rows, _shift_said
-from .calibration_setup import for_page, from_page, light, numbers, picked
+from .calibration_setup import for_page, from_page, numbers, picked
 from .files import plain, read
 from .own_folders import way
 from .words import Words, plain_name
@@ -149,7 +149,7 @@ def start(ws: "Workspace", loaded: "_Loaded") -> dict:
 
     return {
         "surveys": surveys(ws, loaded),
-        "models": models(light(ws, loaded), loaded.words),
+        "models": models(loaded.project(), loaded.words),
         "taken": estimation.names(loaded.decl.chain),
         "standard": {"min_choosers": estimate.MIN_CHOOSERS, "hold_size_unit": True},
     }
@@ -191,7 +191,7 @@ def setup(ws: "Workspace", loaded: "_Loaded", name: str) -> dict:
         return {**out, "error": str(exc)}
     given = raw.get("parameters")
     entries = beside_model.items(given)
-    labels, project = [w.model.rpartition(".")[2] for w in est.models], light(ws, loaded)
+    labels, project = [w.model.rpartition(".")[2] for w in est.models], loaded.project()
     by_file = [m for m in labels if m not in beside_model.told(given)]  # their numbers are said beside the model
     return {
         **out,

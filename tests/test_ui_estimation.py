@@ -224,3 +224,20 @@ def test_in_a_browser_tab_the_worker_of_a_run_does_the_fit(app, city, tmp_path, 
     assert "coefficients fitted" in "\n".join(now["lines"])
     assert (city / "runs/modes/estimation/report.md").is_file()
     assert (city / "scenarios/modes_estimated.yaml").is_file()
+
+
+def test_an_edit_of_an_estimation_reads_the_project_no_second_time(app, city):
+    new(app, parameters=[CONSTANTS])
+    ws = app.answers.workspace
+    read = ws.state().loaded
+    out = app.do("key", path=["min_choosers"], value=5)
+    assert ws.state().loaded is read and out["signature"] == ws.project()["signature"] == ws.signature()
+    assert app.ask("setup", name="modes")["min_choosers"] == 5
+    assert [i["name"] for g in out["changes"]["groups"] for i in g["items"]] != []
+
+    csv = city / "packages/travel/models/tour_mode.csv"
+    csv.write_text(csv.read_text().replace("b_cost,,-0.35", "b_cost,,-0.45"))  # by hand, and then an edit
+    app.do("key", path=["min_choosers"], value=6)
+    assert ws.state().loaded is not read
+    now = app.ask("picked", parameters=[{"rows": {"tour_mode": "b_cost"}}])["picked"][0]["groups"][0]["cells"]
+    assert [c["value"] for c in now] == [-0.45]

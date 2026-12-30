@@ -1,15 +1,17 @@
 """The description of each release, .github/release-notes/X.Y.Z.md: hold it to one layout, and put it on GitHub.
 
     python scripts/release_notes.py check                # every file, or the versions named
-    python scripts/release_notes.py draft 0.4.0 ...      # what .github/workflows/release-draft.yml runs
+    python scripts/release_notes.py draft                # what .github/workflows/release-draft.yml runs by itself
+    python scripts/release_notes.py draft 0.4.0 ...      # the same, for the versions named
 
-`draft` makes a draft release from the file, or brings the one there up to date. It never publishes: the maintainer does,
-with the Publish button. For a release that is out it changes the description and nothing else.
+`draft` makes a draft release from the file, or brings the one there up to date, once every test passed on a commit of main with
+that version. It never publishes: the maintainer does, with the Publish button. With no version it takes the one in pyproject.toml,
+and does nothing when that is out or still waits for its tests. For a release that is out, named, it changes the description and
+nothing else.
 """
 
 import argparse
 import json
-import os
 import re
 import subprocess
 import sys
@@ -29,6 +31,7 @@ HIGHLIGHTS, FIXES, RESULTS, SPEED, PROBLEMS = SECTIONS = (
 FIRST = "0.1.0"  # has no release before it whose results could differ
 MOST_HIGHLIGHTS = 6
 LONGEST_SUMMARY = 200  # characters
+WORKFLOWS = ("tests.yml", "browser.yml")  # what must have passed on the commit of a release
 
 
 def versions() -> list[str]:
@@ -140,43 +143,87 @@ def github(path: str, method: str = "GET", data: dict | None = None):
     return json.loads(done.stdout)
 
 
+def our_version(pyproject: str) -> str:
+    return tomllib.loads(pyproject)["project"]["version"]
+
+
+def git(*arguments: str) -> str:
+    return subprocess.run(["git", *arguments], cwd=ROOT, stdout=subprocess.PIPE, encoding="utf-8", check=True).stdout
+
+
+def is_tagged(version: str) -> bool:
+    return any(
+        ref["ref"] == f"refs/tags/v{version}" for ref in github(f"repos/{REPO}/git/matching-refs/tags/v{version}")
+    )
+
+
+def passed(workflow: str, commit: str) -> bool:
+    """Whether `workflow` passed on `commit` as it runs on main: a pull request runs fewer systems and Pythons."""
+    runs = github(f"repos/{REPO}/actions/workflows/{workflow}/runs?head_sha={commit}&branch=main&status=success")
+    return any(run["event"] != "pull_request" for run in runs["workflow_runs"])
+
+
+def tested_commit(version: str) -> str | None:
+    """The newest commit of main with `version` on which every test passed. A push of only documentation starts no tests, so
+    it is often not the last commit."""
+    for commit in git("rev-list", "--first-parent", "HEAD").split():
+        if our_version(git("show", f"{commit}:pyproject.toml")) != version:
+            return None
+        if all(passed(workflow, commit) for workflow in WORKFLOWS):
+            return commit
+    return None
+
+
 def draft(version: str, text: str, commit: str) -> str:
     """Put the notes on GitHub and return the address of the release."""
-    releases = github(f"repos/{REPO}/releases?per_page=100")
-    if not any(r["tag_name"] == f"v{version}" and not r["draft"] for r in releases):
-        ready_to_release(version, commit)
-    method, path, data = request(version, text, commit, releases)
+    method, path, data = request(version, text, commit, github(f"repos/{REPO}/releases?per_page=100"))
     return github(path, method, data)["html_url"]
 
 
-def ready_to_release(version: str, commit: str) -> None:
-    """Stop unless Publish would release `version` from `commit`, and every test passed on it."""
-    ours = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+def draft_ours() -> str:
+    """The draft of the version in pyproject.toml, when it is time for it: what was done, or why nothing was."""
+    version = our_version((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    if is_tagged(version):
+        return f"Nothing to do: {version} is out."
+    commit = tested_commit(version)
+    if commit is None:
+        return f"No draft of {version} yet: no commit of main with that version has passed {' and '.join(WORKFLOWS)}."
+    return f"{draft(version, read(version), commit)} is the draft of {version}, from {commit}. Read it, then press Publish."
+
+
+def draft_named(version: str, text: str) -> str:
+    """The draft of `version`, or the description of the release when it is out; stops when it can be neither."""
+    if any(r["tag_name"] == f"v{version}" and not r["draft"] for r in github(f"repos/{REPO}/releases?per_page=100")):
+        return draft(version, text, "")  # its commit stays: request() sends none
+    ours = our_version((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     if ours != version:
         sys.exit(f"pyproject.toml has version {ours}, not {version}.")
-    if any(ref["ref"] == f"refs/tags/v{version}" for ref in github(f"repos/{REPO}/git/matching-refs/tags/v{version}")):
-        sys.exit(f"There is a tag v{version} already, and a release would be made from its commit, not from {commit}.")
-    runs = github(f"repos/{REPO}/actions/workflows/tests.yml/runs?head_sha={commit}&branch=main&status=success")
-    if not runs["total_count"]:
+    if is_tagged(version):
+        sys.exit(f"There is a tag v{version} already, and a release would be made from its commit.")
+    commit = tested_commit(version)
+    if commit is None:
         sys.exit(
-            f"The full tests have not passed on {commit}: start them with Actions > tests > Run workflow on main, and wait."
+            f"No commit of main with version {version} has passed {' and '.join(WORKFLOWS)}: start them on main in Actions, and wait."
         )
+    return draft(version, text, commit)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=(__doc__ or "").partition("\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("check", help="hold the notes to the layout").add_argument("versions", nargs="*")
-    commands.add_parser("draft", help="put the notes on GitHub, as a draft release").add_argument("versions", nargs="+")
+    commands.add_parser("draft", help="put the notes on GitHub, as a draft release").add_argument("versions", nargs="*")
     args = parser.parse_args()
     if args.command == "check":
         for version in args.versions or versions():
             read(version)
         print("The release notes follow the layout.")
+    elif not args.versions:
+        print(draft_ours())
     else:
         texts = {version: read(version) for version in args.versions}  # all are read before the first is sent
         for version, text in texts.items():
-            print(draft(version, text, os.environ["GITHUB_SHA"]))
+            print(draft_named(version, text))
 
 
 if __name__ == "__main__":

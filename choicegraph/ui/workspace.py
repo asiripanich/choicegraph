@@ -12,7 +12,7 @@ from __future__ import annotations
 import hashlib
 import re
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from functools import partial
@@ -34,6 +34,7 @@ from .step_settings import settings_of, starter_value
 from .words import Words, plain_name, words_for
 
 PRICES = "shadow_pricing"  # the setting of a step that says how its spec's shadow prices are found
+BESIDE = ("calibrations", "estimations")  # the folders of settings that the run does not read
 _GONE = object()  # Workspace._order: the project's own steps: has no entry for the step
 
 if TYPE_CHECKING:
@@ -42,10 +43,12 @@ if TYPE_CHECKING:
     from ..core.lint.ready import ToGet
     from ..core.packages.decl import Declarations, PackageDecl, StepDecl
     from ..core.packages.step_changes import Names
+    from ..core.project import Project
     from ..core.settings.project_decl import ProjectDecl
     from . import parts
     from .child import Child
     from .given import Given
+    from .history import Item
     from .model import ModelView
     from .parts import Meaning, Part
     from .promotion import Turned
@@ -92,6 +95,22 @@ class _Loaded:
     _below: dict | None = None
     _things: list[dict] | None = None
     _choose: list[str] | None = None
+    _project: "Project | None" = None
+    _numbers: "list[Item] | None" = None  # the numbers that differ from the starter's (history.py)
+    _once: threading.RLock = field(default_factory=threading.RLock)  # held while `project` makes it
+
+    def project(self) -> "Project":
+        """The project with no data read, for questions that change nothing of it: it is made once, and so are its models."""
+        with self._once:
+            if self._project is None:
+                from ..core.calibration import calibrate
+                from ..core.project import Project
+
+                self._project = Project(self.decl, None, build=False, graph=self.graph)
+                with suppress(ChoicegraphError):  # one that does not read is said by whoever asks for it
+                    for _, _, step in calibrate._model_steps(self._project):
+                        self._project._compiled(step)
+            return self._project
 
     def things(self) -> list[dict]:
         """What the Run form can tick: the project as it is, its scenarios and its studies (commands.things)."""
@@ -229,15 +248,27 @@ class Workspace:
         state = self._state
         return _stamp(self._files_signature(), self._lacks(state.loaded if state is not None else None))
 
-    def _files_signature(self) -> str:
+    def as_read(self) -> str:
+        """The signature of the project as it was last read: after an edit, the one with what the edit wrote."""
+        with self._lock:
+            state = self._current()
+            return _stamp(state.signature, state.lacks)
+
+    def _files_signature(self, without: Collection[Path] = ()) -> str:
         h = hashlib.sha1()
         for p in self._watched():
+            if p in without:
+                continue
             try:
                 st = p.stat()
             except OSError:
                 continue
             h.update(f"{p}\0{st.st_mtime_ns}\0{st.st_size}\n".encode())
         return h.hexdigest()
+
+    def _beside(self, path: Path) -> bool:
+        """Whether a file is of one of the project's calibrations or estimations, which no step of the run reads."""
+        return path.is_relative_to(self.root) and path.relative_to(self.root).parts[0] in BESIDE
 
     def changed_since(self, when: float) -> bool:
         """Whether a config file of the project, or of one it extends, was written after `when`."""
@@ -821,10 +852,19 @@ class Workspace:
         and does not now, they are taken back at once and refused with the loader's reason. also: raises NotRead when a
         file that the project loads without does not read with them. whole: the files were written as text, and the reason
         says at which line of them."""
-        loaded = self._current().loaded is not None
+        state = self._current()
+        loaded = state.loaded is not None
+        # of a calibration or an estimation alone: no step reads them, so all that was read of the project stays
+        beside = loaded and also is None and all(self._beside(c.path) for c in changes)
+        others = self._files_signature({c.path for c in changes}) if beside else ""
         try:
             with self.session.all_or_nothing(changes):
                 write(changes)
+                if beside and others == self._files_signature({c.path for c in changes}):
+                    state.signature = self._files_signature()
+                    if state.loaded is not None:
+                        state.loaded._things = None  # a study may name an estimation
+                    return
                 self._reread()
                 if loaded and self._current().loaded is None:
                     raise EditError(self._current().error or "the project does not load with it")

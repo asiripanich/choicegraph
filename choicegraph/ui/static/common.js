@@ -47,13 +47,14 @@ export function useDraft(text, what = "term", save = null) {
 
 // What a control shows while its edit is on the way: [what is sent, or else `value`; send it]. save(v): resolves once the
 // page has read the edit, or was told no
+// how: what saves this one, where a part of the page has several ways to change the value
 export function useSent(value, save) {
   const [sent, setSent] = useState(null);  // {v}; null: nothing is on its way
   const saves = useRef(0);
-  const put = async (v) => {
+  const put = async (v, how = save) => {
     const mine = ++saves.current;
     setSent({ v });
-    const out = await save(v);
+    const out = await how(v);
     if (saves.current === mine) setSent(null);
     return out;
   };

@@ -92,24 +92,78 @@ def test_a_new_release_is_a_draft_and_one_that_is_out_changes_only_its_text():
     assert notes.request("0.9.0", GOOD, "abc", [out])[2] == {"body": GOOD}
 
 
+class GitHub:
+    """main, newest commit first, as (commit, version, what passed on it), and what is sent to GitHub."""
+
+    def __init__(self, monkeypatch, main, tags=(), releases=(), event="push"):
+        self.main, self.tags, self.releases, self.event, self.sent = main, tags, list(releases), event, []
+        monkeypatch.setattr(notes, "github", self.answer)
+        monkeypatch.setattr(notes, "git", self.git)
+        monkeypatch.setattr(notes, "read", lambda version: GOOD)
+
+    def git(self, command, *arguments):
+        if command == "rev-list":
+            return "\n".join(commit for commit, _, _ in self.main)
+        version = next(v for commit, v, _ in self.main if arguments == (f"{commit}:pyproject.toml",))
+        return f'[project]\nversion = "{version}"'
+
+    def answer(self, path, method="GET", data=None):
+        if method != "GET":
+            self.sent.append((method, data))
+            return {"html_url": "the address"}
+        if "/releases?" in path:
+            return self.releases
+        if "/matching-refs/" in path:
+            return [{"ref": f"refs/tags/v{version}"} for version in self.tags]
+        workflow, commit = re.search(r"workflows/(.+)/runs\?head_sha=(\w+)&", path).groups()
+        done = next(done for name, _, done in self.main if name == commit)
+        return {"workflow_runs": [{"event": self.event}] if workflow in done else []}
+
+
+OURS = notes.our_version((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+ALL = notes.WORKFLOWS
+
+
 @pytest.mark.parametrize(
-    "version, tags, passed, said",
+    "main, commit",
     [
-        ("9.9.9", [], 1, "pyproject.toml has version"),
-        (None, ["v"], 1, "a tag v"),
-        (None, [], 0, "have not passed"),
-        (None, [], 1, None),
+        ([("b", OURS, ALL), ("a", "0.0.1", ALL)], "b"),
+        ([("c", OURS, ()), ("b", OURS, ALL), ("a", "0.0.1", ALL)], "b"),  # only documentation after it, or a red test
+        ([("c", OURS, ALL), ("b", OURS, ALL), ("a", "0.0.1", ALL)], "c"),  # a repair moves the draft
+        ([("b", OURS, ALL[:1]), ("a", "0.0.1", ALL)], None),  # the browser tests are not done
+        ([("b", OURS, ()), ("a", "0.0.1", ALL)], None),  # never a commit of another version
     ],
 )
-def test_a_draft_waits_for_the_version_and_the_tests(monkeypatch, version, tags, passed, said):
-    ours = re.search(r'^version = "(.+)"', (ROOT / "pyproject.toml").read_text(encoding="utf-8"), flags=re.M).group(1)
+def test_the_draft_is_of_the_newest_commit_with_the_version_that_passed(monkeypatch, main, commit):
+    github = GitHub(monkeypatch, main)
+    said = notes.draft_ours()
+    if commit is None:
+        assert github.sent == [] and said.startswith("No draft")
+        with pytest.raises(SystemExit, match="start them on main"):
+            notes.draft_named(OURS, GOOD)
+    else:
+        assert [(method, data["target_commitish"], data["draft"]) for method, data in github.sent] == [
+            ("POST", commit, True)
+        ]
+        assert "the address" in said
 
-    def github(path, method="GET", data=None):
-        assert method == "GET"
-        return {"total_count": passed} if "/actions/" in path else [{"ref": f"refs/tags/{t}{ours}"} for t in tags]
 
-    monkeypatch.setattr(notes, "github", github)
-    if said is None:
-        return notes.ready_to_release(ours, "abc")
-    with pytest.raises(SystemExit, match=said):
-        notes.ready_to_release(version or ours, "abc")
+def test_nothing_is_done_once_the_version_is_out(monkeypatch):
+    github = GitHub(monkeypatch, [("b", OURS, ALL)], tags=[OURS])
+    assert notes.draft_ours() == f"Nothing to do: {OURS} is out."
+    with pytest.raises(SystemExit, match="a tag v"):
+        notes.draft_named(OURS, GOOD)
+    assert github.sent == []
+
+
+def test_the_tests_of_a_pull_request_are_not_enough(monkeypatch):
+    github = GitHub(monkeypatch, [("b", OURS, ALL)], event="pull_request")
+    assert notes.draft_ours().startswith("No draft") and github.sent == []
+
+
+def test_a_named_version_must_be_ours_or_out(monkeypatch):
+    github = GitHub(monkeypatch, [("b", OURS, ALL)], releases=[{"tag_name": "v0.0.1", "id": 1, "draft": False}])
+    with pytest.raises(SystemExit, match="pyproject.toml has version"):
+        notes.draft_named("9.9.9", GOOD)
+    notes.draft_named("0.0.1", GOOD)
+    assert github.sent == [("PATCH", {"body": GOOD})]

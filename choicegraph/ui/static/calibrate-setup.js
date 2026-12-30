@@ -40,6 +40,14 @@ export function useAsked(key, question) {
   return { ...got, late: got.key !== key, next: () => new Promise((told) => { waits.current.push(told); }) };
 }
 
+// [the key of what a page shows, again(made)]: the key changes when the project's files do, and with each edit made here, whose answer
+// says the signature of the files it left (made): when the project comes back with that one there is nothing more to read
+export function useReadOnce(signature) {
+  const of = useRef(signature), made = useRef(new Set()), [times, setTimes] = useState(0);
+  if (!made.current.has(signature)) of.current = signature;
+  return [`${of.current} ${times}`, (its) => { if (its) made.current.add(its); setTimes((n) => n + 1); }];
+}
+
 // name: the calibration of the address, "" for a new one; signature: changes with the project's files; go(name): to another's page,
 // run(name): to where it is started; toRuns: to the Run screen; saved(changes): an edit was written
 export function CalibrationPage({ name, signature, go, run, toRuns, saved }) {
@@ -111,9 +119,9 @@ const nameOf = (method) => (method && method.use) || method || "newton";
 function Made({ name, signature, go, run, toRuns, saved }) {
   const [from, setFrom] = useKept("calibration|run", "");
   const [error, setError] = useState(null);
-  const [times, setTimes] = useState(0);  // the edits made here: each is read again
+  const [read, again] = useReadOnce(signature), left = useRef(null);  // left: the files as the last edit here left them
   const [going, setGoing] = useState(false);  // whether it is asked to be taken away
-  const key = `${signature} ${from} ${times}`;
+  const key = `${read} ${from}`;
   const got = useAsked(key, () => ask("setup", { name, run: from }));
   const start = useAsked(key, () => ask("start", { run: from }));
   const plan = useAsked(key, () => api(`calibration?name=${encodeURIComponent(name)}`));
@@ -122,19 +130,20 @@ function Made({ name, signature, go, run, toRuns, saved }) {
     try {
       const out = await api("calibration", { op, name, ...more });
       setError(null);
+      left.current = out.signature;
       saved(out.changes);
       return true;
     } catch (e) { setError(String(e.message || e)); return false; }
   };
-  const read = () => { setTimes((n) => n + 1); return got.next(); };
-  const send = async (op, more) => { const done = await write(op, more); if (done) await read(); return done; };  // what was typed shows until the page has read it
+  const next = () => { again(left.current); return got.next(); };
+  const send = async (op, more) => { const done = await write(op, more); if (done) await next(); return done; };  // what was typed shows until the page has read it
   if (!it) return html`<main class="page csetup"><p class="loading">${got.error || "Reading the calibration…"}</p></main>`;
   const goals = (it.raw && it.raw.targets) || {}, method = (it.raw && it.raw.method) || "newton", ran = (it.raw && it.raw.run) || {};
   const how = (key, value) => key === "through" || key === "flow" ? send("key", { path: ["run", key], value }) :
     key === "passes" ? send("key", { path: ["passes"], value: numeric(String(value)) }) :
     key === "method" && nameOf(value) === "log_ratio" ? link(value) : send("key", { path: [key], value: key === "method" && value === "newton" ? null : value });
   const link = async (value) => {  // this method needs to know the target that each entry follows
-    for (const [i, { entry }] of it.parameters.entries()) if (!entry.link && !await write("parameter", { index: i, entry: { ...entry, link: it.targets[0].name } })) { await read(); return false; }
+    for (const [i, { entry }] of it.parameters.entries()) if (!entry.link && !await write("parameter", { index: i, entry: { ...entry, link: it.targets[0].name } })) { await next(); return false; }
     return send("key", { path: ["method"], value });
   };
   const ops = {
@@ -145,7 +154,7 @@ function Made({ name, signature, go, run, toRuns, saved }) {
       const { name: target, ...more } = sent(t);
       const ok = await write("target", { target, ...more });
       for (const entry of ok ? missing(it.parameters.map((p) => p.entry), t) : []) await write("parameter", { entry: nameOf(method) === "log_ratio" ? { ...entry, link: target } : entry });
-      if (ok) await read();
+      if (ok) await next();
       return ok;
     },
     entry: (index, entry) => send("parameter", { index, entry }),
@@ -163,7 +172,7 @@ function Made({ name, signature, go, run, toRuns, saved }) {
     ${it.error ? html`<div class="fit bad" role="alert"><b>The file does not read.</b> ${it.error}</div>` : html`
       <${Box} data-words class="cs-say" aria-label="What it is for" placeholder="What it is for, in one line" value=${it.description} save=${(v) => send("key", { path: ["description"], value: v })} />
       <${Ready} what=${what} error=${plan.error} late=${plan.late} />
-      ${error ? html`<div class="fit bad" role="alert"><b>Not written.</b> ${error} <button class="slink" onClick=${() => setError(null)}>Close</button></div>` : null}
+      ${error ? html`<div class="fit bad cs-refused" role="alert"><b>Not written.</b> ${error} <button class="slink" onClick=${() => setError(null)}>Close</button></div>` : null}
       <${Parts} it=${shown} got=${it.parameters} ops=${ops} start=${start.said || { offers: [], run: "" }} signature=${key} draft=${false} />
       <p class="mut sm">Written in <span class="mono">${it.file}</span>, each edit at once.${it.owned ? "" : " It is a calibration of the project that this one extends: your first edit copies it here."}</p>`}
   </div></main>`;

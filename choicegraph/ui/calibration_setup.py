@@ -407,7 +407,7 @@ def constants_entry(project: "Project", model: str, s: "Summary", has: Own) -> d
 def numbers(ws: "Workspace", loaded: "_Loaded", model: str = "") -> dict:
     """The models whose numbers may move and, of one of them, its coefficients: how many cells each name has, what its keys
     can be, and whether it is a constant."""
-    project, words = light(ws, loaded), loaded.words
+    project, words = loaded.project(), loaded.words
     models = _models(project)
     out: dict = {"models": [{"name": m, "said": plain_name(m)} for m in models]}
     if not model:
@@ -448,7 +448,7 @@ def picked(ws: "Workspace", loaded: "_Loaded", raw: Any, estimates: bool = False
     from ..core.settings import parameters
 
     how: dict[str, Any] = {"move": NO_LIMIT} if estimates else {"extra_keys": ("link",)}
-    project = light(ws, loaded)
+    project = loaded.project()
     out: list[dict] = []
     for entry in raw if isinstance(raw, list) else [raw]:
         try:
