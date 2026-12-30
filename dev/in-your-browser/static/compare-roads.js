@@ -6,7 +6,8 @@ import { sentence, soft } from "./common.js";
 import { useAsked, Working } from "./compare-asked.js";
 import { ENOUGH, Homes, HomesAsk, tip, useDrawn, useHomes } from "./compare-homes.js";
 import { Key as KeyOfHomes } from "./compare-map.js";
-import { colorOf, signed, whole } from "./compare-numbers.js";
+import { BASE, colorOf, signed, whole } from "./compare-numbers.js";
+import { onPage } from "./look.js";
 import { change, Key, kindsOf, LESS, looks, MORE, OTHER, percent, step, strip, topOf } from "./network-look.js";
 import { drawing, network } from "./network-map.js";
 import { ZoneMap } from "./zone-map.js";
@@ -15,7 +16,6 @@ const HEAVY = 90;  // percent: a road that is this full is listed
 // how a group's share of a road compares with its share of all of them: from which on the next colour holds
 const SHARES = ["#aeb4c2", "#d9c9fb", "#b394f5", "#8a4fe8", "#4a12ab"], SHARE_ENDS = [0.6, 0.85, 1.15, 1.6], FEW = "#e4e5ea";
 const PAD = { left: 24, top: 24, right: 24, bottom: 24 }, PAD_ONE = { left: 40, top: 100, right: 60, bottom: 40 };  // around it all, and around what is picked, below the key
-const BASE = "#5b616e";  // the base in a card; a run beside it has its own colour
 const LISTED = 10, MOST = 100;
 const DAY = "all";  // the address, for the whole day
 
@@ -210,7 +210,7 @@ const share = (view, words, measure, time) => {
 function Rows({ rows, none }) {
   const [all, setAll] = useState(false);
   if (!rows.length) return html`<p class="mut sm">${none}</p>`;
-  return html`<ol>${rows.slice(0, all ? MOST : LISTED).map((r) => html`<li key=${r.id}><button onClick=${r.go}><i style=${{ background: r.colour }}></i><span>${r.name}</span><b>${r.much}</b><small>${r.more}</small></button></li>`)}</ol>
+  return html`<ol>${rows.slice(0, all ? MOST : LISTED).map((r) => html`<li key=${r.id}><button onClick=${r.go}><i style=${{ background: onPage(r.colour) }}></i><span>${r.name}</span><b>${r.much}</b><small>${r.more}</small></button></li>`)}</ol>
     ${rows.length > LISTED ? html`<button class="link sm" aria-expanded=${all} onClick=${() => setAll(!all)}>${all ? `Show the first ${LISTED} only` : `Show ${rows.length > MOST ? `the first ${MOST}` : `all ${rows.length}`}`}</button>` : null}`;
 }
 
