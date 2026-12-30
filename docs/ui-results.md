@@ -241,10 +241,10 @@ one says little. When many of one kind look odd in the same way, look at that mo
 
 ![The woman's day: her trips on the map, a line each for walking and transit, and her 36 choices in order](ui-household-person.png)
 
-The panel lists all choices of a person in the order the run made them, each with its chance. An orange diamond marks one in the least likely 1% of its kind. This woman
-works in zone 19, the 22nd likeliest of 25. Click the choice to see why.
+Every choice is listed in the order it was made, with its chance. An orange diamond marks the least likely 1% of its kind. Grey means no real alternative, mostly because of
+earlier choices. This woman works in zone 19, the 22nd likeliest of 25: click it to see why.
 
-**How has a line for each mode**, so that a short trip says how it was made. This woman walks to three places, takes transit to work and back, and walks again. On a busier day:
+**How has a line for each mode**, so a short trip says how it was made. This woman walks to three places, takes transit to work and back, and walks again. On a busier day:
 
 ![A day with 14 trips, each on the line of its mode: walk, transit, car or taxi](ui-household-modes.png)
 
