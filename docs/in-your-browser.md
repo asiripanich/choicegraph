@@ -1,7 +1,7 @@
 # Run a model in your browser
 
 Open one page, change a number and run a real model, without installing anything. Python itself runs in the page, so there is no server and
-nothing you do is sent anywhere. (**Base map**, a button on every map, asks openstreetmap.org for pictures of that place once you pick its map, and **? Help** gets its pictures and videos from this site and GitHub.)
+nothing you do is sent anywhere. (A map asks openfreemap.org for the place under it, unless you pick **None** under **Base map**, and **? Help** gets its pictures and videos from this site and GitHub.)
 
 <p><a class="reference external" href="in-your-browser/index.html"><b>Open choicegraph in your browser</b></a>, or go
 <a class="reference external" href="in-your-browser/index.html?example=brisbane"><b>straight to Brisbane</b></a> (it downloads about 40 MB and starts in some
@@ -107,14 +107,14 @@ The roads are those of the [Metropolitan Transportation Commission](https://gith
 | --- | --- | --- | --- | --- |
 | <a href="in-your-browser/index.html?example=mtc-extended">San Francisco, with vehicles</a> | 5,000 | 27 s | yes | [a type for every car, and the school run](activitysim-models/mtc-extended.md) |
 | <a href="in-your-browser/index.html?example=arc">Atlanta</a> | 2,000 | 1 min 3 s | yes | [a day in half hours](activitysim-models/arc.md) |
-| <a href="in-your-browser/index.html?example=mwcog">Washington, DC</a> | 2,000 | 18 s | yes | [working from home, and transit passes](activitysim-models/mwcog.md) |
+| <a href="in-your-browser/index.html?example=mwcog">Washington, DC</a> | 2,000 | 18 s | dots | [working from home, and transit passes](activitysim-models/mwcog.md) |
 | <a href="in-your-browser/index.html?example=psrc">Seattle</a> | 2,000 | 29 s | yes | [small zones within large ones](activitysim-models/psrc.md) |
 | <a href="in-your-browser/index.html?example=semcog">Southeast Michigan</a> | 2,000 | 35 s | no | [small zones and half hours together](activitysim-models/semcog.md) |
 
-![Washington in the browser tab: a map of the zones around the National Mall, darker where more people work at home than in the saved run, 173 more in all](_static/in-your-browser-washington.png)
+![Washington in the browser tab: a map with a dot for each zone, larger and darker where more people work at home than in the saved run, 173 more in all](_static/in-your-browser-washington.png)
 
-**They say nothing about the region.** ActivitySim cut its data to a small part of each, to try the model, and we keep some of those homes. ActivitySim's data don't say where the
-zones are, so [the maps come from the agencies](activitysim-models.md#where-the-maps-come-from). Michigan has none, because its small zones are not published. In Seattle nobody takes transit until you run `boardings_as_count`, as the data count boardings in hundredths.
+**They say nothing about the region.** ActivitySim cut its data to a small part of each, to try the model, and we keep some of those homes. Most of ActivitySim's data don't say where the
+zones are, so [the shapes come from the agencies](activitysim-models.md#where-the-maps-come-from). Washington has a dot for each zone, from its own data, and Michigan has no map, because its small zones are not published. In Seattle nobody takes transit until you run `boardings_as_count`, as the data count boardings in hundredths.
 
 [SANDAG's model](activitysim-models/sandag.md) is not here: its travel times alone are a download of 180 MB. It runs on a computer.
 

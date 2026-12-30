@@ -90,6 +90,7 @@ class _Loaded:
     words: Words  # plain names, from the extensions the project's packages are of
     _names: "dict[str, Names] | None" = None
     _files: dict[Path, list[str]] | None = None
+    _readers: dict[Path, dict[str, list[str]]] | None = None
     _writers: dict[str, list[str]] | None = None
     _listed: dict[str, set[str]] = field(default_factory=dict)  # a package -> Workspace.lists' answer for it
     given: "Given | None" = None  # what coefficients: says (given.py), once it is asked for
@@ -142,6 +143,20 @@ class _Loaded:
             self._files = files_of(ws, self)
             ws.session.steps_of.update(self._files)
         return self._files
+
+    def readers(self) -> dict[Path, dict[str, list[str]]]:
+        """Coefficients file -> name -> the steps that read it, as lint counts them."""
+        if self._readers is None:
+            from ..core.lint.unread import row_readers
+            from ..core.steps.step_checks import BAD_SPEC
+
+            models = []
+            for package, pkg in self.declarations.packages.items():
+                for step in pkg.models:
+                    with suppress(*BAD_SPEC):  # one of lint's problems
+                        models.append((f"{package}.{step.label}", step.load()))
+            self._readers = row_readers(models)
+        return self._readers
 
     def below(self) -> dict:
         """What project.yaml of the project that this one extends says, over those it extends itself; {} for none."""
@@ -580,6 +595,7 @@ class Workspace:
         """One step: where it runs, what it reads and writes, whether it fits, its settings, and its model (the
         spec `file`, a path relative to the step's own spec, else the step's own spec)."""
         from . import numbers
+        from .option_formulas import option_formulas
         from .page import io_tables, sentence
         from .parts import sets_of
         from .sheet import lay_out, nests_of
@@ -651,17 +667,28 @@ class Workspace:
             if not key["written"]:
                 key["source"] = key["standard"]
             key["steps"], key["inputs"] = names_in.sources(key["key"], key["source"])
+        formulas = option_formulas(view, names_in)
         in_words = Vocabulary(names_in, words, [t.text for t in view.terms])
         in_words.mark()
         view.names = names_in.json()
         model = view.to_json()
         model["whose"] = {w: in_words.whose[w] for w in sorted({m.whose for m in names_in.found.values()})}
         model["sheet"] = sheet
+        model["formulas"] = formulas
         model["options"] = [{"code": a, "name": words.name(a, step.label)} for a in view.alternatives]
         model["sets"] = sets_of(view.raw)
         model["brief"] = {k: self._brief(loaded, view.parts, k, v) for k, v in names_in.found.items()}
         model["tree"] = nests_of(view, words, step.label)
         csv = Path(view.coefficients_path).resolve() if view.coefficients_path else None
+        if sheet is not None and csv and sheet.get("unused"):
+            # a row that no term of this spec names may be read all the same: by another step that shares the CSV, or
+            # by this one outside its terms (no other step then)
+            read = loaded.readers().get(csv, {})
+            names = {i: view.rows[i].name for i in sheet["unused"]}
+            sheet["elsewhere"] = [
+                {"row": i, "steps": [s for s in read[n] if s != step_id]} for i, n in names.items() if n in read
+            ]
+            sheet["unused"] = [i for i, n in names.items() if n not in read]
         belongs = loaded.files(self)
         model["shared_with"] = [s for s in belongs.get(csv, []) if s != step_id] if csv else []
         model["spec_shared_with"] = [s for s in belongs.get(wanted.resolve(), []) if s != step_id]
@@ -736,7 +763,7 @@ class Workspace:
         if len(meaning.parts) == 1:
             return parts[meaning.parts[0]].text
         if meaning.parts and meaning.kind == "attribute":
-            return "a formula for each alternative that has one"
+            return "a formula for each option"
         if meaning.column:
             said = column_meaning(loaded.declarations, loaded.words, *meaning.column)
         if not said and meaning.formula:

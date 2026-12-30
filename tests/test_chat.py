@@ -486,7 +486,10 @@ def test_the_server_answers_as_the_protocol_has_it(ran):
             tools = {t.name: t for t in (await client.list_tools()).tools}
             page = (await client.read_resource(tools["results"].meta["ui"]["resourceUri"])).contents[0]
             ground = (await client.read_resource(tools["network_map"].meta["ui"]["resourceUri"])).contents[0]
-            assert ground.meta["ui"]["csp"] == {"resourceDomains": ["https://tile.openstreetmap.org"]}
+            assert ground.meta["ui"]["csp"] == {
+                "connectDomains": ["https://tiles.openfreemap.org"],
+                "resourceDomains": ["https://tile.openstreetmap.org"],
+            }
             assert tools["lines_here"].meta["ui"]["visibility"] == ["app"]
             wrong = await client.call_tool("results", {"run": f"{ran[0].workspace.root}/runs/x"})
             return tools, page, wrong, await client.call_tool("results", {"run": "dearer"})

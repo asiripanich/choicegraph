@@ -182,7 +182,6 @@ the violet box there says what to press, from set-up to accepting its numbers. T
 
 ### Set one up
 
-
 **+ New calibration** opens a page of three parts. Nothing is written until you press **Make the calibration**.
 
 **1. What it should meet.** Pick a decision of the model, and the page shows what your last run gave. Type what each row should be beside it. The mark on a bar

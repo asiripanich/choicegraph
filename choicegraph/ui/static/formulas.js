@@ -3,6 +3,7 @@
 import { html, useState } from "./vendor/preact-htm.js";
 import { focusOn, inCase, leave, plural, useDraft, useFirst } from "./common.js";
 import { Briefs, PartRow, useAsked } from "./names.js";
+import { OptionFormula } from "./option-formula.js";
 import { Files } from "./sheet.js";
 import { TermEditor, useWriting } from "./terms.js";
 
@@ -29,7 +30,7 @@ export const countPart = (model, section) => section === "alternatives" ? model.
 const HOLDS = /^for\s+\w+\s+in\s+(\w+)$/;
 const idOf = (p) => `${p.section}|${p.under}|${p.name}`;
 
-export function Formulas({ model, section, find, open, step, edit }) {
+export function Formulas({ model, section, find, open, step, edit, picked }) {
   const asked = useAsked(model, open, step.id);
   const [editing, write, shut] = useWriting();  // the formula that is written (terms.js), and whose it is: id and part
   const [opened, setOpened] = useState(null);  // the row that tells what its names are
@@ -58,6 +59,11 @@ export function Formulas({ model, section, find, open, step, edit }) {
   };
   let under = null;
   const head = (text, code) => { const title = text && text !== under ? html`<h3 class="under">${text}${code && code !== text ? html` <span class="mono nk">${code}</span>` : null}</h3>` : null; under = text; return title; };
+  // the head of an option's attributes, and under it the whole utility of the option, which they are a part of
+  const heading = (code) => {
+    const title = head(underSays(code, nameOf), code);
+    return title ? html`${title}<${OptionFormula} model=${model} option=${code} name=${nameOf(code)} picked=${picked} />` : null;
+  };
   const shown = [...settings, ...rows];
   const lost = editing && editing.part && !model.parts.some((p) => idOf(p) === editing.id);
   const noFilter = section === "availability" && model.key && !words && !model.parts.some((p) => ["filter", "available"].includes(p.name));
@@ -73,7 +79,7 @@ export function Formulas({ model, section, find, open, step, edit }) {
     ${settings.length && rows.length ? html`<h3 class="under">${PARTS[section].title}</h3>` : null}
     ${rows.map((p) => section === "availability" ?
       html`<div key=${p.index}>${row(p, p.under ? html`<span class="on">${underSays(p.under, nameOf)}</span>${p.under === nameOf(p.under) ? null : html`<span class="mono nk">${p.under}</span>`}` : "every option", `When ${p.under ? underSays(p.under, nameOf) : "an option"} is on offer`)}</div>` :
-      html`<div key=${p.index}>${p.under ? head(underSays(p.under, nameOf), p.under) : under ? head("Every option") : null}${row(p, p.name, `${p.name}${p.under ? `, ${underSays(p.under, nameOf)}` : ""}`)}</div>`)}
+      html`<div key=${p.index}>${p.under ? heading(p.under) : under ? head("Every option") : null}${row(p, p.name, `${p.name}${p.under ? `, ${underSays(p.under, nameOf)}` : ""}`)}</div>`)}
     ${shown.length ? null : html`<p class="mut none">${words ? "Nothing matches." : EMPTY[section]}</p>`}
     <${Files} model=${{ file: model.file, owned: model.owned, overrides: model.overrides }} /></div></div>`;
 }
@@ -113,7 +119,7 @@ function NewFormula({ model, section, held, edit, close, nameOf }) {
 }
 
 // ---------------------------------------------------------------------- the options, and the groups of them
-export function Options({ model, find, edit }) {
+export function Options({ model, find, edit, picked }) {
   const [adding, setAdding] = useState(null);  // "option", or a group: {name: null for a new one, members}
   const words = find.trim().toLowerCase();
   const start = (what) => { if (leave()) setAdding(what); };
@@ -124,7 +130,8 @@ export function Options({ model, find, edit }) {
   return html`<div class="sheet"><div class="parts">
     ${rows.map((o) => { const nest = nestOf(o.code); return html`<div class="kv" key=${o.code} data-id=${o.code}><span class="kn"><span class="on">${o.name}</span>${o.name === o.code ? null : html`<span class="mono nk">${o.code}</span>`}</span>
       <span class="mut sm">${[nest && nest !== "Every alternative" ? `in the nest ${nest}` : "", rules.has(o.code) ? "on offer by a rule" : ""].filter(Boolean).join(", ")}</span>
-      <button class="link sm" aria-label=${`Take out ${o.name}`} onClick=${() => { if (leave()) edit("delete_option", { name: o.code }); }}>Take out</button></div>`; })}
+      <button class="link sm" aria-label=${`Take out ${o.name}`} onClick=${() => { if (leave()) edit("delete_option", { name: o.code }); }}>Take out</button>
+      <${OptionFormula} model=${model} option=${o.code} name=${o.name} picked=${picked} /></div>`; })}
     ${rows.length ? null : html`<p class="mut none">Nothing matches.</p>`}
     ${adding === "option" ? html`<${NewOption} model=${model} edit=${edit} close=${() => setAdding(null)} />` : html`<p class="adds"><button class="link" onClick=${() => start("option")}>Add an option</button></p>`}
     <h3 class="under">Groups</h3>

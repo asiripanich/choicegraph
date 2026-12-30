@@ -30,13 +30,14 @@
 - {at: models/availability, name: Say when an option can be chosen, says: ["Give the option a rule, such as a walk of less than 3 miles.", "An option with no rule can always be chosen."], video: app-model, docs: ui-model#rules-attributes-and-prepared-columns}
 - {at: models/prepare, more: [models/attributes], name: Make a value that the terms can use, says: ["Give it a name and a formula. The terms then read it by that name."], video: app-model, docs: ui-model#rules-attributes-and-prepared-columns}
 - {at: models/alternatives, name: Add an option or take one out, says: ["Press the button under the list to add an option.", "A new option needs coefficients of its own in the table."], video: app-model, docs: ui-model#options-and-nests}
+- {at: models/alternatives, more: [models/attributes], name: See the whole utility of an option, says: ["Under each option its terms are added up in one line, with their numbers. A term that is 0 for it is left out.", "Press + more terms to see all of a long one."], docs: ui-model#the-whole-utility-of-an-option}
 - {at: models/nests, name: Change the nests, says: ["Click a scale to change it. It is above 0, and at most that of the nest around it.", "Click a nest to move it."], video: app-model, docs: ui-model#options-and-nests}
 - {at: models/settings, name: Change the settings of a step, says: ["Click a setting to change it. Grey is the standard value."], video: app-step-settings, docs: ui-model#settings-of-a-step}
 - {at: models/loop, name: Say how long a loop runs, says: ["The loop ends at the first of its limits: a number of passes, or demand that hardly moves.", "Type a number and press Enter."], video: loop-limits, docs: ui-run#the-limits-of-a-loop}
 - {at: models/arrange, name: Change the order of the run, says: ["Drag a stage or a step, or use its arrows.", "The page says when a step would come before what it reads."], video: app-arrange, docs: ui-model#the-order-of-the-run}
 - {at: models/add, name: Add a step, says: ["Pick a kind of step and what it is about.", "The page says what would not fit before anything is added."], video: app-add-step, docs: ui-model#add-a-step}
 - {at: models, name: Take a change back, says: ["Ctrl+Z takes back the last edit of this step.", "Show changes, at the bottom, has Undo for each of them."], docs: ui#undo-and-revert}
-- {at: models, name: See what a name means, says: ["Click a name in an open term or a formula.", "You see its value or formula, and which step writes it."], docs: ui#what-a-name-is}
+- {at: models, name: See what a name means, says: ["Point at a dotted name in a formula, or tap it, to see how the model works it out.", "Click a term, then a name under it, to see its value and which step writes it."], docs: ui#what-a-name-is}
 - {at: models, name: Save a model as a page, says: ["The page opens in any browser, for somebody without choicegraph."], video: save-as-a-page, docs: ui-model#save-as-a-page}
 
 # ---- Scenarios
@@ -99,4 +100,4 @@
 - {at: explain, name: See how each trip was made, says: ["Click a person. The timeline then has a line for each mode, such as walking or transit."], video: households, docs: ui-results#one-person}
 - {at: explain/model, name: Explain a whole model, says: ["Pick an option to see who took it, and what sets them apart from those who did not."], video: explain-a-whole-model, docs: ui-whole-model}
 - {at: explain/model, name: Ask what if one part counted more, says: ["Pick a part of the utility, such as parking, and drag the slider.", "Only this model is made again. For the whole effect, run a scenario."], video: explain-a-whole-model, docs: ui-whole-model#what-if}
-- {at: results/map, more: [results/roads, explain], name: Put a map under the results, says: ["Press Base map on the map, and pick one."], video: base-map, docs: ui-base-map}
+- {at: results/map, more: [results/roads, explain], name: Put a map under the results, says: ["A quiet map of the place lies under your results. Press Base map to pick another, or None."], video: base-map, docs: ui-base-map}

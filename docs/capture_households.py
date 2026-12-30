@@ -32,7 +32,9 @@ STORY = "1747146"  # the woman in San Francisco of docs/ui-results.md, whose lea
 BUSY = "1259325/1"  # of the quickstart's project: 14 trips on foot, by transit, by car and by taxi
 PUPIL = "499611/3"  # of the same one: an eleven-year-old who goes to school on foot
 STARTER, LOOP = "1081629", "257785"
-TAKEN = "6255/4/trip_mode_choice:16495050101"  # the way to school of a boy in Brisbane, whom a parent drives in the end
+TAKEN = (
+    "683635/3/trip_mode_choice:1689635050101"  # the way to school of a boy in Brisbane, whom a parent drives in the end
+)
 STUDENT = "60034/4"  # a day in Atlanta by transit and by car
 WIDE = 1100  # narrower than the app's other pictures, which are 1360: a map and a panel have many small words
 

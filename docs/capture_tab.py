@@ -123,6 +123,7 @@ def washington(browser: Browser, address: str, out: Path) -> None:
     page.evaluate("location.hash = 'results?base=base&runs=more_home_working&show=map&open=work_from_home'")
     page.locator("label:has(> span:text-is('Count')) select").select_option(label="Yes")
     page.get_by_role("application", name="Map of People: Yes").wait_for()
+    page.get_by_text("OpenStreetMap").first.scroll_into_view_if_needed()  # the whole map, down to whose it is
     page.mouse.move(2, 855)
     page.wait_for_timeout(2500)
     page.screenshot(path=out / "_static/in-your-browser-washington.png")
