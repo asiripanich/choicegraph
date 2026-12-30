@@ -531,6 +531,8 @@ class Declarations:
                         problems.append(
                             f"{at()}{e.name}.{d}: reads c.{name}, which constants.yaml does not have{constants.near(name)}"
                         )
+                if constants is not None and (misused := cexpr.list_misused(tree, constants)):
+                    problems.append(f"{at()}{e.name}.{d}: {misused}")
                 problems += [f"{at()}{e.name}.{d}: {p}" for p in self.unknown_codes(e.name, tree)]
                 problems += [f"{at()}{e.name}.{d}: {p}" for p in self.count_problems(e.name, tree)]
                 for n in sorted(cexpr.names(tree)):

@@ -56,7 +56,7 @@ SCREENS = {
     "results/gains": "See who gains, and by how much",
     "results/how": "See the time and memory of a run",
     "results/map": "See a change on a map of zones",
-    "results/parts": "See which change did what",
+    "results/parts": "See the effect of each change",
     "results/roads": "See what roads and lines carry",
     "summary": "Add a summary table of your own",
     "against": "Check it against an ActivitySim run",

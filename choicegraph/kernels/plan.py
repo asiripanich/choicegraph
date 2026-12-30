@@ -23,7 +23,7 @@ from ..data import CodedMatrix, Skims
 from ..evaluator import Evaluator
 from ..expressions import BINARY, BOOLEAN, COMPARE, FUNCTIONS, UNARY, Op
 from ..spec import Alternative, ChoiceModel
-from ..spec_tree import ALT, Ref, index_nodes, is_param_leaf, split_period
+from ..spec_tree import ALT, Ref, index_nodes, is_list_read, is_param_leaf, listed_name, split_period
 from ..twozone import TwoZoneSkims
 
 ALT_END = ALT  # the end of a skim leg that is the zone being computed: a logsum's pair, a model's alternative
@@ -121,7 +121,7 @@ class Planner:
         return self._kind[key]
 
     def _kind_of(self, node: ast.AST) -> str:
-        if isinstance(node, (ast.Constant, ast.List)):
+        if isinstance(node, (ast.Constant, ast.List)) or is_list_read(node):
             return CONST
         if is_param_leaf(node):  # the engine looks it up, once per chooser
             if any(self.kind(i) not in (CONST, ROW) for i in index_nodes(node)):
@@ -238,12 +238,22 @@ class Planner:
 
     def _compare(self, op: ast.cmpop, left: ast.AST, right: ast.AST) -> Value:
         if isinstance(op, (ast.In, ast.NotIn)):
+            right = self._written_list(right)
             if not isinstance(right, ast.List) or not right.elts:
                 raise NotPlanned("in needs a list of numbers")
             same = [(COMPARE[ast.Eq].name, self.value(left), ("const", self._number(e))) for e in right.elts]
             hit: Value = same[0] if len(same) == 1 else (BOOLEAN[ast.Or].name, *same)
             return hit if isinstance(op, ast.In) else (UNARY[ast.Not].name, hit)
         return self._scalar(COMPARE[type(op)], [self.value(left), self.value(right)], left)
+
+    def _written_list(self, node: ast.AST) -> ast.AST:
+        """A constant that is a list as the list written out, which is what the kernel holds; else node."""
+        if not is_list_read(node):
+            return node
+        assert self.spec.constants is not None
+        members = self.spec.constants.values[listed_name(node)]
+        assert isinstance(members, list)
+        return ast.List([ast.Constant(member) for member in members], ast.Load())
 
     def _number(self, node: ast.AST) -> float:
         value = node.value if isinstance(node, ast.Constant) else None

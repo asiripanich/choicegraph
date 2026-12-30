@@ -370,9 +370,7 @@ class Project:
         its = {file, str(PurePosixPath(file).with_suffix(".csv"))}
         for one in (column, *_starts_from(column, columns)):
             if there := sorted(its & one.specs_files().keys()):
-                return (
-                    f"{one.name} has its own copy of this model: change the number in {FOLDER}/{one.specs}/{there[0]}"
-                )
+                return f"{one.name} has its own copy of this model: change the coefficient in {FOLDER}/{one.specs}/{there[0]}"
         return ""
 
     def reads(self, model: str) -> list[ParamRead]:
@@ -397,6 +395,8 @@ class Project:
             out |= {"there": found is not None}
             if found:
                 out |= {"base": found["text"], "says": found["note"] or found["about"] or ""}
+                if isinstance(found["value"], list):
+                    out["control"], out["not"]["study"] = {"kind": "text"}, "a study varies numbers, not a list"
             elif name in self.tables:
                 out |= self.tables[name]
                 out["not"]["scenario"] = (
@@ -947,7 +947,7 @@ def _with_cell(text: str, row: str, now: Cell | None, value: str) -> str:
 def _value(part: str, name: str, text: str) -> object:
     if part == INPUTS:
         return text
-    if part == OPTIONS or part == CONSTANTS and text.startswith("{"):  # a whole table of numbers by code
+    if part == OPTIONS or part == CONSTANTS and text.startswith(("{", "[")):  # a whole table of numbers, or a list
         return typed(text, {})
     number = typed(text, {"type": "number"})
     if isinstance(number, bool) or not isinstance(number, (int, float)):

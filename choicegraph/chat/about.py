@@ -41,7 +41,7 @@ def project(ws: "Workspace") -> str:
             "A name is a start and an ending: A_, B_ + X, Y stands for A_X, A_Y, B_X and B_Y",
         ]
         out += _some(_by_ending([s for s in has.skims if s not in made(ws)]))
-    out += ["", "Models with coefficients, which a scenario can change (ask `coefficients` for the numbers of one)"]
+    out += ["", "Models with coefficients, which a scenario can change (ask `coefficients` for the values of one)"]
     out += _some([f"- {m}{_says(loaded.words.steps.get(m, ''))}" for m in has.models])
     out += ["", "Scenarios", *(_scenarios(ws) or ["none yet"])]
     out += ["", "Not to be changed here", *CANNOT]
@@ -88,7 +88,7 @@ def coefficients(ws: "Workspace", model: str) -> str:
     words = loaded.words
     out = [
         f"{model}{_says(words.steps.get(model, ''))}",
-        f"A term adds its number, times what it is of, to the utility of an option. The ids start with {COEFFICIENTS}/{model}/",
+        f"A term adds its coefficient, times what it is of, to the utility of an alternative. The ids start with {COEFFICIENTS}/{model}/",
         "",
     ]
     for one in scenario_sheet.numbers(ws, model)["coefficients"]:
@@ -142,7 +142,8 @@ def _run(name: str, meta: dict) -> str:
 
 # ---------------------------------------------------------------------- lines
 def _constant(name: str, row: dict) -> str:
-    return f"- {CONSTANTS}/{name} = {row['text']}{_says(row['note'] or row['about'] or plain_name(name))}"
+    listed = " (a list, changed in a scenario's file)" if isinstance(row["value"], list) else ""
+    return f"- {CONSTANTS}/{name} = {row['text']}{listed}{_says(row['note'] or row['about'] or plain_name(name))}"
 
 
 def _scenarios(ws: "Workspace") -> list[str]:

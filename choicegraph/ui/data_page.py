@@ -271,8 +271,8 @@ def _more_of(project: "_File", table: str, d: InputDecl, loaded: "_Loaded") -> l
             says=f"{links} by this function." if d.python else "A function that gets the file's rows and gives those to use.",
         ),
         project.row(
-            *at, "comment", name="Lines to pass over", control={"kind": "text", "empty": "none"},
-            says="In a CSV: lines that start with this are no rows, such as #.",
+            *at, "comment", name="Comment lines start with", control={"kind": "text", "empty": "none"},
+            says="In a CSV: lines that start with this, such as #, are skipped.",
         ),
         project.row(
             *at, "number_rows", name="Number the rows", control={"kind": "switch", "on": "Yes", "off": "No"},

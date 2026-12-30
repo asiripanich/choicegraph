@@ -368,6 +368,10 @@ def _constants(entry: Varied, decl: ProjectDecl) -> list[Number]:
     if name not in have:
         raise SpecError(f"{entry.where}: the project has no constant {name}{have.near(name)}")
     value = have.values[name]
+    if isinstance(value, list):
+        raise SpecError(
+            f"{entry.where}: {name} is a list, and a study varies numbers; compare scenarios that change it"
+        )
     if isinstance(value, dict):
         if key is not None and key not in value:
             others = f"; it has {', '.join(value)}"

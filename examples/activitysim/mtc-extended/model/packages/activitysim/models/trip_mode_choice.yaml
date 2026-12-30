@@ -48,15 +48,12 @@ attributes:
   work_tour_is_bike: chooser.parent_tour_mode == 'BIKE'
   i_tour_mode: |-
     where(chooser.tour_mode == 'DRIVEALONEFREE', 1, where(chooser.tour_mode == 'DRIVEALONEPAY', 2, where(chooser.tour_mode == 'SHARED2FREE', 3, where(chooser.tour_mode == 'SHARED2PAY', 4, where(chooser.tour_mode == 'SHARED3FREE', 5, where(chooser.tour_mode == 'SHARED3PAY', 6, where(chooser.tour_mode == 'WALK', 7, where(chooser.tour_mode == 'BIKE', 8, where(chooser.tour_mode == 'WALK_LOC', 9, where(chooser.tour_mode == 'WALK_LRF', 10, where(chooser.tour_mode == 'WALK_EXP', 11, where(chooser.tour_mode == 'WALK_HVY', 12, where(chooser.tour_mode == 'WALK_COM', 13, where(chooser.tour_mode == 'DRIVE_LOC', 14, where(chooser.tour_mode == 'DRIVE_LRF', 15, where(chooser.tour_mode == 'DRIVE_EXP', 16, where(chooser.tour_mode == 'DRIVE_HVY', 17, where(chooser.tour_mode == 'DRIVE_COM', 18, where(chooser.tour_mode == 'TAXI', 19, where(chooser.tour_mode == 'TNC_SINGLE', 20, where(chooser.tour_mode == 'TNC_SHARED', 21, 0 / 0)))))))))))))))))))))
-  tour_mode_is_auto: |-
-    i_tour_mode == 1 or i_tour_mode == 2 or i_tour_mode == 3 or (i_tour_mode == 4) or (i_tour_mode == 5) or (i_tour_mode == 6)
+  tour_mode_is_auto: i_tour_mode in c.I_AUTO_MODES
   tour_mode_is_walk: i_tour_mode == 7
   tour_mode_is_bike: i_tour_mode == 8
-  tour_mode_is_walk_transit: |-
-    i_tour_mode == 9 or i_tour_mode == 10 or i_tour_mode == 11 or (i_tour_mode == 12) or (i_tour_mode == 13)
-  tour_mode_is_drive_transit: |-
-    i_tour_mode == 14 or i_tour_mode == 15 or i_tour_mode == 16 or (i_tour_mode == 17) or (i_tour_mode == 18)
-  tour_mode_is_ride_hail: i_tour_mode == 19 or i_tour_mode == 20 or i_tour_mode == 21
+  tour_mode_is_walk_transit: i_tour_mode in c.I_WALK_TRANSIT_MODES
+  tour_mode_is_drive_transit: i_tour_mode in c.I_DRIVE_TRANSIT_MODES
+  tour_mode_is_ride_hail: i_tour_mode in c.I_RIDE_HAIL_MODES
   inbound: not chooser.outbound
   first_trip: chooser.trip_num == 1
   last_trip: chooser.trip_num == chooser.trip_count
@@ -580,17 +577,17 @@ utilities:
   p.coef_ivt_21[primary_purpose, alt] * (c.ivt_cost_multiplier * ivot * (od.HOV2TOLL_BTOLL + do.HOV2TOLL_BTOLL))
 - |-
   p.coef_ivt_21[primary_purpose, alt] * (c.ivt_cost_multiplier * ivot * max(c.TNC_shared_baseFare + od.HOV2TOLL_DIST * c.TNC_shared_costPerMile + od.HOV2TOLL_TIME * c.TNC_shared_costPerMinute, c.TNC_shared_costMinimum) * 100)
-- p.sov_ASC_sr2[primary_purpose, alt] * (is_indiv and (i_tour_mode == 1 or i_tour_mode == 2))
-- p.sov_ASC_sr3p[primary_purpose, alt] * (is_indiv and (i_tour_mode == 1 or i_tour_mode == 2))
-- p.sov_ASC_walk[primary_purpose, alt] * (is_indiv and (i_tour_mode == 1 or i_tour_mode == 2))
-- p.sov_ASC_rh[primary_purpose, alt] * (is_indiv and (i_tour_mode == 1 or i_tour_mode == 2))
-- p.sr2_ASC_sr2[primary_purpose, alt] * (is_indiv and (i_tour_mode == 3 or i_tour_mode == 4))
-- p.sr2_ASC_walk[primary_purpose, alt] * (is_indiv and (i_tour_mode == 3 or i_tour_mode == 4))
-- p.sr2_ASC_rh[primary_purpose, alt] * (is_indiv and (i_tour_mode == 3 or i_tour_mode == 4))
-- p.sr3p_ASC_sr2[primary_purpose, alt] * (is_indiv and (i_tour_mode == 5 or i_tour_mode == 6))
-- p.sr3p_ASC_sr3p[primary_purpose, alt] * (is_indiv and (i_tour_mode == 5 or i_tour_mode == 6))
-- p.sr3p_ASC_walk[primary_purpose, alt] * (is_indiv and (i_tour_mode == 5 or i_tour_mode == 6))
-- p.sr3p_ASC_rh[primary_purpose, alt] * (is_indiv and (i_tour_mode == 5 or i_tour_mode == 6))
+- p.sov_ASC_sr2[primary_purpose, alt] * (is_indiv and i_tour_mode in c.I_SOV_MODES)
+- p.sov_ASC_sr3p[primary_purpose, alt] * (is_indiv and i_tour_mode in c.I_SOV_MODES)
+- p.sov_ASC_walk[primary_purpose, alt] * (is_indiv and i_tour_mode in c.I_SOV_MODES)
+- p.sov_ASC_rh[primary_purpose, alt] * (is_indiv and i_tour_mode in c.I_SOV_MODES)
+- p.sr2_ASC_sr2[primary_purpose, alt] * (is_indiv and i_tour_mode in c.I_SR2_MODES)
+- p.sr2_ASC_walk[primary_purpose, alt] * (is_indiv and i_tour_mode in c.I_SR2_MODES)
+- p.sr2_ASC_rh[primary_purpose, alt] * (is_indiv and i_tour_mode in c.I_SR2_MODES)
+- p.sr3p_ASC_sr2[primary_purpose, alt] * (is_indiv and i_tour_mode in c.I_SR3P_MODES)
+- p.sr3p_ASC_sr3p[primary_purpose, alt] * (is_indiv and i_tour_mode in c.I_SR3P_MODES)
+- p.sr3p_ASC_walk[primary_purpose, alt] * (is_indiv and i_tour_mode in c.I_SR3P_MODES)
+- p.sr3p_ASC_rh[primary_purpose, alt] * (is_indiv and i_tour_mode in c.I_SR3P_MODES)
 - p.walk_ASC_rh[primary_purpose, alt] * (is_indiv and i_tour_mode == 7)
 - p.bike_ASC_walk[primary_purpose, alt] * (is_indiv and i_tour_mode == 8)
 - p.bike_ASC_rh[primary_purpose, alt] * (is_indiv and i_tour_mode == 8)
@@ -617,22 +614,14 @@ utilities:
 - p.ride_hail_ASC_sr3p[primary_purpose, alt] * (is_indiv and tour_mode_is_ride_hail)
 - p.ride_hail_ASC_walk[primary_purpose, alt] * (is_indiv and tour_mode_is_ride_hail)
 - p.ride_hail_ASC_walk_transit[primary_purpose, alt] * (is_indiv and tour_mode_is_ride_hail)
-- |-
-  p.ride_hail_ASC_taxi[primary_purpose, alt] * (is_indiv and (i_tour_mode == 19 or i_tour_mode == 20 or i_tour_mode == 21))
-- |-
-  p.ride_hail_ASC_tnc_single[primary_purpose, alt] * (is_indiv and (i_tour_mode == 19 or i_tour_mode == 20 or i_tour_mode == 21))
-- |-
-  p.ride_hail_ASC_tnc_shared[primary_purpose, alt] * (is_indiv and (i_tour_mode == 19 or i_tour_mode == 20 or i_tour_mode == 21))
-- |-
-  p.joint_auto_ASC_sr2[primary_purpose, alt] * (is_joint and (i_tour_mode == 1 or i_tour_mode == 2 or i_tour_mode == 3 or (i_tour_mode == 4) or (i_tour_mode == 5) or (i_tour_mode == 6)))
-- |-
-  p.joint_auto_ASC_sr3p[primary_purpose, alt] * (is_joint and (i_tour_mode == 1 or i_tour_mode == 2 or i_tour_mode == 3 or (i_tour_mode == 4) or (i_tour_mode == 5) or (i_tour_mode == 6)))
-- |-
-  p.joint_auto_ASC_walk[primary_purpose, alt] * (is_joint and (i_tour_mode == 1 or i_tour_mode == 2 or i_tour_mode == 3 or (i_tour_mode == 4) or (i_tour_mode == 5) or (i_tour_mode == 6)))
-- |-
-  p.joint_auto_ASC_rh[primary_purpose, alt] * (is_joint and (i_tour_mode == 19 or i_tour_mode == 20 or i_tour_mode == 21))
-- |-
-  p.joint_walk_ASC_rh[primary_purpose, alt] * (is_joint and (i_tour_mode == 19 or i_tour_mode == 20 or i_tour_mode == 21))
+- p.ride_hail_ASC_taxi[primary_purpose, alt] * (is_indiv and i_tour_mode in c.I_RIDE_HAIL_MODES)
+- p.ride_hail_ASC_tnc_single[primary_purpose, alt] * (is_indiv and i_tour_mode in c.I_RIDE_HAIL_MODES)
+- p.ride_hail_ASC_tnc_shared[primary_purpose, alt] * (is_indiv and i_tour_mode in c.I_RIDE_HAIL_MODES)
+- p.joint_auto_ASC_sr2[primary_purpose, alt] * (is_joint and i_tour_mode in c.I_AUTO_MODES)
+- p.joint_auto_ASC_sr3p[primary_purpose, alt] * (is_joint and i_tour_mode in c.I_AUTO_MODES)
+- p.joint_auto_ASC_walk[primary_purpose, alt] * (is_joint and i_tour_mode in c.I_AUTO_MODES)
+- p.joint_auto_ASC_rh[primary_purpose, alt] * (is_joint and i_tour_mode in c.I_RIDE_HAIL_MODES)
+- p.joint_walk_ASC_rh[primary_purpose, alt] * (is_joint and i_tour_mode in c.I_RIDE_HAIL_MODES)
 - p.joint_bike_ASC_walk[primary_purpose, alt] * (is_joint and i_tour_mode == 8)
 - p.joint_bike_ASC_rh[primary_purpose, alt] * (is_joint and i_tour_mode == 8)
 - |-
@@ -659,12 +648,11 @@ utilities:
 - p.joint_ride_hail_ASC_sr3p[primary_purpose, alt] * (is_joint and tour_mode_is_ride_hail)
 - p.joint_ride_hail_ASC_walk[primary_purpose, alt] * (is_joint and tour_mode_is_ride_hail)
 - p.joint_ride_hail_ASC_walk_transit[primary_purpose, alt] * (is_joint and tour_mode_is_ride_hail)
+- p.joint_ride_hail_ASC_taxi[primary_purpose, alt] * (is_joint and i_tour_mode in c.I_RIDE_HAIL_MODES)
 - |-
-  p.joint_ride_hail_ASC_taxi[primary_purpose, alt] * (is_joint and (i_tour_mode == 19 or i_tour_mode == 20 or i_tour_mode == 21))
+  p.joint_ride_hail_ASC_tnc_single[primary_purpose, alt] * (is_joint and i_tour_mode in c.I_RIDE_HAIL_MODES)
 - |-
-  p.joint_ride_hail_ASC_tnc_single[primary_purpose, alt] * (is_joint and (i_tour_mode == 19 or i_tour_mode == 20 or i_tour_mode == 21))
-- |-
-  p.joint_ride_hail_ASC_tnc_shared[primary_purpose, alt] * (is_joint and (i_tour_mode == 19 or i_tour_mode == 20 or i_tour_mode == 21))
+  p.joint_ride_hail_ASC_tnc_shared[primary_purpose, alt] * (is_joint and i_tour_mode in c.I_RIDE_HAIL_MODES)
 - |-
   p.coef_ivt_22[primary_purpose, alt] * (where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school', 0.0, 1.0) * max(c.origin_density_index_multiplier * origin_density_index, c.origin_density_index_max))
 - p.coef_ivt_11[primary_purpose, alt] * (10.0 * (not (first_trip or first_trip)))
@@ -675,13 +663,13 @@ availability:
   DRIVEALONEPAY: |-
     not (sovtoll_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (is_joint == True) and not (chooser.is_atwork_subtour and (not work_tour_is_SOV)) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_walk_transit) and not (tour_mode_is_drive_transit) and not (tour_mode_is_ride_hail) and not (num_escortees >= 1)
   SHARED2FREE: |-
-    not (hov2_available == False) and not (is_joint and chooser.number_of_participants > 2) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit) and not ((is_indiv and (i_tour_mode == 1 or i_tour_mode == 2)) and (chooser.primary_purpose == 'atwork' or chooser.primary_purpose == 'eatout' or chooser.primary_purpose == 'othdiscr' or (chooser.primary_purpose == 'othmaint') or (chooser.primary_purpose == 'school') or (chooser.primary_purpose == 'shopping') or (chooser.primary_purpose == 'social') or (chooser.primary_purpose == 'univ') or (chooser.primary_purpose == 'work'))) and not (num_escortees >= 2)
+    not (hov2_available == False) and not (is_joint and chooser.number_of_participants > 2) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit) and not ((is_indiv and i_tour_mode in c.I_SOV_MODES) and (chooser.primary_purpose == 'atwork' or chooser.primary_purpose == 'eatout' or chooser.primary_purpose == 'othdiscr' or (chooser.primary_purpose == 'othmaint') or (chooser.primary_purpose == 'school') or (chooser.primary_purpose == 'shopping') or (chooser.primary_purpose == 'social') or (chooser.primary_purpose == 'univ') or (chooser.primary_purpose == 'work'))) and not (num_escortees >= 2)
   SHARED2PAY: |-
-    not (hov2toll_available == False) and not (is_joint and chooser.number_of_participants > 2) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit) and not ((is_indiv and (i_tour_mode == 1 or i_tour_mode == 2)) and (chooser.primary_purpose == 'atwork' or chooser.primary_purpose == 'eatout' or chooser.primary_purpose == 'othdiscr' or (chooser.primary_purpose == 'othmaint') or (chooser.primary_purpose == 'school') or (chooser.primary_purpose == 'shopping') or (chooser.primary_purpose == 'social') or (chooser.primary_purpose == 'univ') or (chooser.primary_purpose == 'work'))) and not (num_escortees >= 2)
+    not (hov2toll_available == False) and not (is_joint and chooser.number_of_participants > 2) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit) and not ((is_indiv and i_tour_mode in c.I_SOV_MODES) and (chooser.primary_purpose == 'atwork' or chooser.primary_purpose == 'eatout' or chooser.primary_purpose == 'othdiscr' or (chooser.primary_purpose == 'othmaint') or (chooser.primary_purpose == 'school') or (chooser.primary_purpose == 'shopping') or (chooser.primary_purpose == 'social') or (chooser.primary_purpose == 'univ') or (chooser.primary_purpose == 'work'))) and not (num_escortees >= 2)
   SHARED3FREE: |-
-    not (hov3_available == False) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit) and not ((is_indiv and (i_tour_mode == 1 or i_tour_mode == 2)) and (chooser.primary_purpose == 'atwork' or chooser.primary_purpose == 'eatout' or chooser.primary_purpose == 'othdiscr' or (chooser.primary_purpose == 'othmaint') or (chooser.primary_purpose == 'school') or (chooser.primary_purpose == 'shopping') or (chooser.primary_purpose == 'social') or (chooser.primary_purpose == 'univ') or (chooser.primary_purpose == 'work'))) and not (is_indiv and (i_tour_mode == 3 or i_tour_mode == 4))
+    not (hov3_available == False) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit) and not ((is_indiv and i_tour_mode in c.I_SOV_MODES) and (chooser.primary_purpose == 'atwork' or chooser.primary_purpose == 'eatout' or chooser.primary_purpose == 'othdiscr' or (chooser.primary_purpose == 'othmaint') or (chooser.primary_purpose == 'school') or (chooser.primary_purpose == 'shopping') or (chooser.primary_purpose == 'social') or (chooser.primary_purpose == 'univ') or (chooser.primary_purpose == 'work'))) and not (is_indiv and i_tour_mode in c.I_SR2_MODES)
   SHARED3PAY: |-
-    not (hov3toll_available == False) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit) and not ((is_indiv and (i_tour_mode == 1 or i_tour_mode == 2)) and (chooser.primary_purpose == 'atwork' or chooser.primary_purpose == 'eatout' or chooser.primary_purpose == 'othdiscr' or (chooser.primary_purpose == 'othmaint') or (chooser.primary_purpose == 'school') or (chooser.primary_purpose == 'shopping') or (chooser.primary_purpose == 'social') or (chooser.primary_purpose == 'univ') or (chooser.primary_purpose == 'work'))) and not (is_indiv and (i_tour_mode == 3 or i_tour_mode == 4))
+    not (hov3toll_available == False) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit) and not ((is_indiv and i_tour_mode in c.I_SOV_MODES) and (chooser.primary_purpose == 'atwork' or chooser.primary_purpose == 'eatout' or chooser.primary_purpose == 'othdiscr' or (chooser.primary_purpose == 'othmaint') or (chooser.primary_purpose == 'school') or (chooser.primary_purpose == 'shopping') or (chooser.primary_purpose == 'social') or (chooser.primary_purpose == 'univ') or (chooser.primary_purpose == 'work'))) and not (is_indiv and i_tour_mode in c.I_SR2_MODES)
   WALK: not (tour_mode_is_drive_transit) and not (tour_mode_is_walk and od.DISTWALK > 3)
   BIKE: |-
     not (chooser.is_atwork_subtour and (not work_tour_is_bike)) and not (tour_mode_is_auto) and not (tour_mode_is_walk) and not (tour_mode_is_walk_transit) and not (tour_mode_is_drive_transit) and not (tour_mode_is_ride_hail) and not (tour_mode_is_walk and od.DISTBIKE > 8)

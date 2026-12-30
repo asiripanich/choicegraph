@@ -97,7 +97,7 @@ The shapes of the zones and the points of the network, which [the maps](ui-map.m
 (constants)=
 ## Constants and options
 
-**Constants** are numbers that the formulas read by name, such as `c.costPerMile`, saved in [`constants.yaml`](models/inputs.md#constants).
+**Constants** are numbers and lists that the formulas read by name, such as `c.costPerMile`, saved in [`constants.yaml`](models/inputs.md#constants).
 
 - **Used by** names the models that read it. Click one to open it, and see where.
 - **A table**, such as a fare for each mode, has a row for each of its keys.
@@ -138,7 +138,7 @@ A run always writes its results. These say what it saves beside them, and where:
 | **Tables and choices** | the Explain tab, `explain`, and to carry the run on. Without them a run takes [a fraction of the disk](run-output.md#keep-the-results-only) |
 | **Whose reasons** | `explain`, for the [few models](explain.md#what-explain-cannot-say) that it cannot ask again. Most need none |
 | **How close each choice was** | how far ahead of the second best the choice came, with explicit error terms ([more](concepts/choice-log.md#how-big-it-is)) |
-| **Checkpoints** | [a place to carry on from](models/call.md#checkpoints-as-the-run-goes) after the steps you pick, so that after an edit [only what changed runs again](ui-run.md#run-only-what-changed). Such a run is [in one piece](workers-memory-chunks.md#what-a-run-picks) |
+| **Checkpoints** | [a checkpoint](models/call.md#checkpoints-as-the-run-goes) after the steps you pick, so that after an edit [only what changed runs again](ui-run.md#run-only-what-changed). Such a run is [in one piece](workers-memory-chunks.md#what-a-run-picks) |
 | **Passes of a loop** | keeps [what each pass did](models/loops.md#look-inside-each-pass), to find why a loop does not settle |
 | **Folder of the runs** | where the runs are on this computer, as they can take many GB |
 

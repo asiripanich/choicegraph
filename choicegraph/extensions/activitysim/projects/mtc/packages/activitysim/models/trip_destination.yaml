@@ -49,7 +49,7 @@ utilities:
 labels:
   distance: [DIST]
   places to stop: [TOTHH]
-  ease of travel: [mode_choice_logsum]
+  mode choice logsum: [mode_choice_logsum]
 availability: >
   attractions > 0
   and not (logsum.trip_mode_out < -100) and not (logsum.trip_mode_back < -100)

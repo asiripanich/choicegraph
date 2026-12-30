@@ -173,7 +173,7 @@ def test_the_choices_of_a_household_in_words(app):
     )
     assert (work["kind"], work["title"], work["took"], work["zone"], work["who"]) == (
         "where",
-        "Where to work",
+        "Workplace location",
         "Centre",
         12,
         [1],
@@ -182,7 +182,7 @@ def test_the_choices_of_a_household_in_words(app):
     assert (hours["kind"], hours["took"], hours["hours"], hours["tour"]) == ("when", "8:00 to 17:00", [8.0, 17.0], 710)
     assert (mode["kind"], mode["title"], mode["took"], mode["look"]) == (
         "how",
-        "How to make this trip",
+        "Trip mode choice",
         "By car",
         "car",
     )
@@ -391,4 +391,4 @@ def test_a_step_that_chooses_several_times_asks_something_else_each_time():
     """Which car a tour takes, for one person, for two and for more: the answers may differ."""
     words = words_for([Path(choicegraph.__file__).parent / "extensions" / "activitysim"])
     asked = [asks(words, "vehicle_allocation", f"vehicle_allocation_{n}") for n in ("1", "2", "3_5", "9")]
-    assert len(set(asked)) == 4 and asked[-1] == asks(words, "vehicle_allocation") == "Which car to take"
+    assert len(set(asked)) == 4 and asked[-1] == asks(words, "vehicle_allocation") == "Vehicle allocation"

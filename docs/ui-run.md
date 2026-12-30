@@ -38,9 +38,9 @@ and is compared with it. Several scenarios go [at the same time](scenarios.md#me
 | **Flow** | shown when the project has several. The graph and the check follow your choice |
 | **Households** | a number, a share such as `10%`, or [some of them](models/inputs.md#run-on-a-sample) |
 | **Random seed** | another one makes other draws |
-| **Again with other seeds** | how many runs of each. One run is enough for [most ranges](how-sure.md#when-to-run-several-seeds); the roads and the matrices need several |
-| **Memory, cores, checkpoints** | what this computer gives the runs. [A run picks it by itself](workers-memory-chunks.md#what-a-run-picks). **Places to carry on from** keeps a [checkpoint](models/call.md#checkpoints-as-the-run-goes) after every step |
-| **Rarely needed** | [what scenarios start from, shares, the project's options](#rarely-needed) |
+| **Runs with other seeds** | how many runs of each. One run is enough for [most ranges](how-sure.md#when-to-run-several-seeds); the roads and the matrices need several |
+| **Memory, cores, checkpoints** | what this computer gives the runs. [A run picks it by itself](workers-memory-chunks.md#what-a-run-picks). **Checkpoints** keeps a [checkpoint](models/call.md#checkpoints-as-the-run-goes) after every step |
+| **More settings** | [what scenarios start from, probabilities, the project's options](#more-settings) |
 
 Under the button stand the commands that it starts, the same as you would type.
 
@@ -48,24 +48,25 @@ Under the button stand the commands that it starts, the same as you would type.
 finishes, and stays when the new one fails. To keep both, run it alone and give it another name.
 
 (rarely-needed)=
+(more-settings)=
 <details>
-<summary>What is under Rarely needed</summary>
+<summary>What is under More settings</summary>
 
 ```{raw} html
 :file: _generated/showcase/video-rarely-needed.html
 ```
 
-![the fold Rarely needed, open: scenarios start from the run last_week, choices are shares, and the project's option people is empty. The command under the button says the same](ui-run-rare.png)
+![the fold More settings, open: scenarios start from the run last_week, the result is probabilities, and the project's option people is empty. The command under the button says the same](ui-run-rare.png)
 
 | Box | What it does | In a terminal |
 |---|---|---|
-| **Scenarios start from** | another run than `base`, or than that of the scenario [it starts from](future-years.md): its final [road times and shadow prices](scenarios.md#starting-from-the-base-run) are where a scenario begins, and it is what the scenario is compared with. It has to be a run of the same households, seed and options. **Nothing: afresh** starts as the base did, which takes longer | `--base`, `--cold` |
-| **Choices** | **shares** gives each row the share of every option in place of one choice, for a model of [weighted segments](concepts/micro-fractional.md). When a step needs one choice for each person, as most of the starters' do, the box is grey and names the step | `--mode fractional` |
+| **Scenarios start from** | another run than `base`, or than that of the scenario [it starts from](future-years.md): its final [road times and shadow prices](scenarios.md#starting-from-the-base-run) are where a scenario begins, and it is what the scenario is compared with. It has to be a run of the same households, seed and options. **nothing: from the start** starts as the base did, which takes longer | `--base`, `--cold` |
+| **Result** | **probabilities** gives each row the probability of every alternative in place of one simulated choice, for a model of [weighted segments](concepts/micro-fractional.md). When a step needs one simulated choice for each person, as most of the starters' do, the box is grey and names the step | `--mode fractional` |
 | **The project's options** | another value of [an option of your own code](concepts/packages.md) for these runs | `--option` |
 
-Nobody makes one choice in a run of shares, so Explain and What they could choose can't open it.
+Nobody makes one choice in a run of probabilities, so Explain and What they could choose can't open it.
 
-The number in brackets, such as **Rarely needed (2 set)**, counts what is not as usual when the fold is closed. Under **Calibrate it** the same fold holds the processor cores and
+The number in brackets, such as **More settings (2 set)**, counts what is not as usual when the fold is closed. Under **Calibrate it** the same fold holds the processor cores and
 the project's options.
 
 </details>
@@ -141,7 +142,7 @@ The times stay on the graph, and the panel lists the steps that took the longest
 
 After an edit, take the steps before it from a saved run, and run only the rest:
 
-1. **Have a run keep places to carry on from**, under **Memory, cores, checkpoints** or, for every run, on [the Project tab](ui-project.md#saved-outputs).
+1. **Have a run keep checkpoints**, under **Memory, cores, checkpoints** or, for every run, on [the Project tab](ui-project.md#saved-outputs).
 2. **Change the model**, choose **Only what changed** and run it. The result is a run of its own, with the choices that a whole run makes.
 3. **Compare with base** puts the two side by side.
 
@@ -198,14 +199,14 @@ parent's `run:` into your project.yaml, and later changes to the parent's run or
 :file: _generated/showcase/video-app-calibrate.html
 ```
 
-A [calibration](calibration.md) moves numbers of a model until the run meets your targets. Choose **Calibrate it** on the Run tab, beside **Run the model**:
-the violet box there says what to press, from set-up to accepting its numbers. The targets in these pictures are made up.
+A [calibration](calibration.md) moves coefficients of a model until the run meets your targets. Choose **Calibrate it** on the Run tab, beside **Run the model**:
+the violet box there says what to press, from set-up to accepting its coefficients. The targets in these pictures are made up.
 
 ### Set one up
 
 **+ New calibration** opens a page of three parts. Nothing is written until you press **Make the calibration**.
 
-**1. What it should meet.** Pick a decision of the model, and the page shows what your last run gave. Type what each row should be beside it. The mark on a bar
+**1. Targets.** Pick a choice model, and the page shows what your last run gave. Type what each row should be beside it. The mark on a bar
 is your target:
 
 ![a new calibration: each mode of the tours to work with the share that the model gives now, as a number and a bar, and a box with its target](ui-calibrate-new.png)
@@ -214,17 +215,17 @@ is your target:
 - **Close enough within** is how far the model may be and still count as met.
 - Copy a column from a spreadsheet and paste it in the first box: it fills the boxes below.
 - **Work targets out from a survey project** counts them from [your survey](calibration-targets.md#targets-from-a-survey) instead.
-- A row that you leave empty has no target. Several decisions can be met together: add one below the first.
+- A row that you leave empty has no target. Several models can be met together: add one below the first.
 
-**2. What may move.** The page suggests the constants of the model behind your targets. **Which of them** opens the rows of a coefficient to click:
+**2. Coefficients to adjust.** The page suggests the constants of the model behind your targets. **Which of them** opens the rows of a coefficient to click:
 
-![the numbers that may move: a line for each coefficient, and the first one open, with a button for each purpose and each mode](ui-calibrate-moves.png)
+![the coefficients to adjust: a line for each coefficient, and the first one open, with a button for each purpose and each mode](ui-calibrate-moves.png)
 
-- **They move** says how many separate numbers the search has: one for each option, one for all together, or one for each number.
+- **They move** says how many separate coefficients the search has: one for each alternative, one for all together, or each by itself.
 - **By at most** is how far each may go from where it is now.
-- The line at the bottom counts them. Click it to see every number with its value.
+- The line at the bottom counts them. Click it to see every coefficient with its value.
 
-**3. How it searches.** *All at once* suits most calibrations. **Passes, at most** is how many times it may run the model again. **More settings** has the rest, and
+**3. Method.** *All at once* suits most calibrations. **Passes, at most** is how many times it may run the model again. **More settings** has the rest, and
 [the calibration file](calibration-file.md) explains each.
 
 **Make the calibration** writes `calibrations/NAME/calibration.yaml` with a CSV for each target, the same files that you could
@@ -233,15 +234,15 @@ for a calibration you have: a change is written as you leave its box, and your c
 
 ### Before it starts
 
-![the calibrations of a project, one picked, and what it will do: move 72 numbers of tour_mode_choice, run 31 of 45 steps, compare 21 target rows, again until every row is met. The steps that run in each pass are marked in the graph](ui-calibrate-plan.png)
+![the calibrations of a project, one picked, and what it will do: move 72 coefficients of tour_mode_choice, run 31 of 45 steps, compare 21 target rows, again until every row is met. The steps that run in each pass are marked in the graph](ui-calibrate-plan.png)
 
 Pick a calibration to see what it will do:
 
-- **Move**: the numbers that it may change.
+- **Move**: the coefficients that it may change.
 - **Run**: the steps that each pass runs again, also marked in the graph.
 - **Compare**: the target rows it is held to.
 
-Open a line under the boxes for each target with its sample, how far each number may move, and warnings about targets that rest on few observations.
+Open a line under the boxes for each target with its sample, how far each coefficient may move, and warnings about targets that rest on few observations.
 When something in the file is wrong, the app says what, and the button waits.
 
 For a quick try, type a number of **Households**. **Passes, at most** is how many times it may run the model again.
@@ -256,7 +257,7 @@ columns since, they are worked out as you pick the calibration.
 Each pass has a bar with how many target rows it met, and the pass that is kept is marked. A calibration started from a shell shows here too.
 
 **See the report** opens [its report](ui-results.md#the-report-of-a-calibration) when it is done. Your project does not change until you press
-[**Accept these numbers**](ui-results.md#accept-its-numbers) there. The result is also a run and a scenario of the calibration's name, so you can
+[**Accept these coefficients**](ui-results.md#accept-its-coefficients) there. The result is also a run and a scenario of the calibration's name, so you can
 [compare](ui-results.md#compare) it with other runs.
 
 ### When it stopped
@@ -267,6 +268,6 @@ After **Stop** or a failure, the result you had before is back, and the passes m
 
 - **Carry on from pass 3** goes on from there ([`--resume`](calibration.md#carry-on-a-calibration-that-stopped)).
 - A calibration that used up its passes can have more in the same way.
-- When its targets changed since, the box says so, and it starts over from the best numbers so far.
+- When its targets changed since, the box says so, and it starts over from the best coefficients so far.
 
 A calibration that you saved under another name has a box of its own, with the name of its run.

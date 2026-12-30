@@ -125,7 +125,7 @@ def test_an_option_goes_from_all_that_names_it(ws):
     assert "ferry" not in (ws.root / CSV).read_text().partition("\n")[0]
     assert ws.project()["problems"] == []
     refused(ws, "changed since", "delete_option", name="ferry")
-    refused(ws, "an option bus already", "add_option", name="bus")
+    refused(ws, "an alternative bus already", "add_option", name="bus")
 
 
 def test_a_group_is_made_changed_and_taken_out(ws):
@@ -133,7 +133,7 @@ def test_a_group_is_made_changed_and_taken_out(ws):
     assert made(ws, "set_group", name="active", members=["bike", "walk"], was=None) == ["+  active: [walk, bike]"]
     assert made(ws, "set_group", name="active", members=["walk"], was=["walk", "bike"])[1] == "+  active: [walk]"
     refused(ws, "changed since", "set_group", name="active", members=["bike"], was=["bike"])
-    refused(ws, "one option at least", "set_group", name="none", members=[], was=None)
+    refused(ws, "one alternative at least", "set_group", name="none", members=[], was=None)
     refused(ws, "nothing was written: .*'pt'", "delete_group", name="pt")  # the attributes hold for it
     made(ws, "delete_group", name="active")
     assert (ws.root / SPEC).read_text() == was
@@ -158,7 +158,7 @@ def test_a_new_nest_starts_at_the_scale_around_it_which_changes_no_choice(ws):
     assert "  pt: [bus, rail]\n" in (ws.root / SPEC).read_text()
     assert ws.project()["problems"] == []
     refused(ws, "in different nests", "add_nest", name="odd", members=["walk", "bus"])
-    refused(ws, "the name of an option", "add_nest", name="bus", members=["walk"])
+    refused(ws, "the name of an alternative", "add_nest", name="bus", members=["walk"])
     ws.edit(MODE, None, "delete_nest", {"name": "active"})
     ws.edit(MODE, None, "delete_nest", {"name": "rail"})
     assert (ws.root / CSV).read_text() == was[CSV]

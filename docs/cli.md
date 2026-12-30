@@ -714,7 +714,7 @@ that is missing.
 ## find
 
 Finds the value of one number at which a result is what you want. Three values run at the same time, then one after another, each nearer.
-[Find a value](find-a-value.md) is the guide.
+[Goal seek](find-a-value.md) is the guide.
 
 ```console
 $ choicegraph find costPerMile --between 18 73 --until 'trip_mode_choice[AUTO]' --is -5%

@@ -8,10 +8,10 @@ import { Files } from "./sheet.js";
 import { TermEditor, useWriting } from "./terms.js";
 
 export const PARTS = {
-  availability: { title: "Availability", about: "When each option is on offer. One that is not listed always is." },
+  availability: { title: "Availability", about: "When each alternative is available. One that is not listed always is." },
   prepare: { title: "Prepared columns", about: "Columns made for the choosers before this step runs. They are not kept in the tables." },
-  attributes: { title: "Attributes", about: "Values that the utilities and the availability name. One under an option, or a group of them, holds for those only; elsewhere it is 0." },
-  alternatives: { title: "Alternatives", about: "The options of the choice, in the order of the table, and the groups of them that formulas name." },
+  attributes: { title: "Attributes", about: "Values that the utilities and the availability name. One under an alternative, or a group of them, holds for those only; elsewhere it is 0." },
+  alternatives: { title: "Alternatives", about: "The alternatives of the choice, in the order of the table, and the groups of them that formulas name." },
 };
 
 // the settings of the spec that are a formula each, on the tab they belong to
@@ -19,7 +19,7 @@ const LEGS = { orig: "From", dest: "To", period: "Time of day", back_period: "Ti
 const own = (p) => {
   const [top, key, more] = p.name.split(".");
   if (top === "filter") return { tab: "availability", under: "Who makes this choice", name: "chosen by", ask: "Who makes this choice" };
-  if (top === "available") return { tab: "availability", under: "What can be chosen", name: "on offer", ask: "What can be chosen" };
+  if (top === "available") return { tab: "availability", under: "What can be chosen", name: "available", ask: "What can be chosen" };
   if (top === "od" && key) return { tab: "attributes", under: "Where level of service is read", name: LEGS[key] || key, ask: `Level of service, ${(LEGS[key] || key).toLowerCase()}` };
   if (top === "keys" && key && more !== "values") return { tab: "attributes", under: "What picks a coefficient's row", name: key, ask: `Key ${key}` };
   return null;
@@ -68,7 +68,7 @@ export function Formulas({ model, section, find, open, step, edit, picked }) {
   const lost = editing && editing.part && !model.parts.some((p) => idOf(p) === editing.id);
   const noFilter = section === "availability" && model.key && !words && !model.parts.some((p) => ["filter", "available"].includes(p.name));
   return html`<div class="sheet"><div class="parts">
-    ${section === "availability" && model.alternatives_from ? html`<p class="note">Each row of ${model.alternatives_from} is an option.</p>` : null}
+    ${section === "availability" && model.alternatives_from ? html`<p class="note">Each row of ${model.alternatives_from} is an alternative.</p>` : null}
     ${editing && editing.id === "new" ? html`<${NewFormula} model=${model} section=${section} held=${editing} edit=${edit} close=${close} nameOf=${nameOf} />` :
       editing && editing.id === "filter" ? html`<div class="det new"><b class="sm">Who makes this choice</b>${writer({ section: "settings", under: "", name: "filter", text: null }, "Who makes this choice", true)}</div>` :
       html`<p class="row-gap adds">${every ? null : html`<button class="link" onClick=${() => start(null)}>${ADD[section]}</button>`}
@@ -78,14 +78,14 @@ export function Formulas({ model, section, find, open, step, edit, picked }) {
     ${(under = null)}
     ${settings.length && rows.length ? html`<h3 class="under">${PARTS[section].title}</h3>` : null}
     ${rows.map((p) => section === "availability" ?
-      html`<div key=${p.index}>${row(p, p.under ? html`<span class="on">${underSays(p.under, nameOf)}</span>${p.under === nameOf(p.under) ? null : html`<span class="mono nk">${p.under}</span>`}` : "every option", `When ${p.under ? underSays(p.under, nameOf) : "an option"} is on offer`)}</div>` :
-      html`<div key=${p.index}>${p.under ? heading(p.under) : under ? head("Every option") : null}${row(p, p.name, `${p.name}${p.under ? `, ${underSays(p.under, nameOf)}` : ""}`)}</div>`)}
+      html`<div key=${p.index}>${row(p, p.under ? html`<span class="on">${underSays(p.under, nameOf)}</span>${p.under === nameOf(p.under) ? null : html`<span class="mono nk">${p.under}</span>`}` : "every alternative", `When ${p.under ? underSays(p.under, nameOf) : "an alternative"} is available`)}</div>` :
+      html`<div key=${p.index}>${p.under ? heading(p.under) : under ? head("Every alternative") : null}${row(p, p.name, `${p.name}${p.under ? `, ${underSays(p.under, nameOf)}` : ""}`)}</div>`)}
     ${shown.length ? null : html`<p class="mut none">${words ? "Nothing matches." : EMPTY[section]}</p>`}
     <${Files} model=${{ file: model.file, owned: model.owned, overrides: model.overrides }} /></div></div>`;
 }
 
 const ADD = { availability: "Add a rule", prepare: "Add a column", attributes: "Add an attribute" };
-const EMPTY = { availability: "Every option is always on offer.", prepare: "No columns are made before this step runs.", attributes: "The utilities name no attribute." };
+const EMPTY = { availability: "Every alternative is always available.", prepare: "No columns are made before this step runs.", attributes: "The utilities name no attribute." };
 const HINT = { availability: "od.DISTWALK < 3", prepare: "household.income / 1000", attributes: "od.TIME + 10" };
 
 function underSays(under, nameOf) {
@@ -111,8 +111,8 @@ function NewFormula({ model, section, held, edit, close, nameOf }) {
   };
   return html`<div class="det new"><${TermEditor} model=${model} section=${section} held=${held} title=${ADD[section]} what="formula" below save=${save} close=${shut} ready=${named} hint=${HINT[section]} word="Add">
     <div class="newset">${section === "availability" ? null : html`<label class="sm">Name <input class="txt" ref=${first} value=${name} onInput=${(e) => { held.id_name = e.target.value; setName(e.target.value); }} /></label>`}
-      ${section === "prepare" || table ? null : html`<label class="sm">${section === "availability" ? "Option" : "Holds for"} <select value=${under} onChange=${(e) => { held.under = e.target.value; setUnder(e.target.value); }}>
-        ${section === "attributes" ? html`<option value="">every option</option>` : null}
+      ${section === "prepare" || table ? null : html`<label class="sm">${section === "availability" ? "Alternative" : "Holds for"} <select value=${under} onChange=${(e) => { held.under = e.target.value; setUnder(e.target.value); }}>
+        ${section === "attributes" ? html`<option value="">every alternative</option>` : null}
         ${open.map((o) => html`<option value=${o.code}>${o.name}${o.name === o.code ? "" : ` (${o.code})`}</option>`)}
         ${loops.map((u) => html`<option value=${u}>${underSays(u, nameOf)}</option>`)}</select></label>`}</div>
     ${name && !named ? html`<p class="warn">A name has letters, digits and _, and does not start with a digit.</p>` : null}<//></div>`;
@@ -129,11 +129,11 @@ export function Options({ model, find, edit, picked }) {
   const nameOf = (code) => (model.options.find((o) => o.code === code) || { name: code }).name;
   return html`<div class="sheet"><div class="parts">
     ${rows.map((o) => { const nest = nestOf(o.code); return html`<div class="kv" key=${o.code} data-id=${o.code}><span class="kn"><span class="on">${o.name}</span>${o.name === o.code ? null : html`<span class="mono nk">${o.code}</span>`}</span>
-      <span class="mut sm">${[nest && nest !== "Every alternative" ? `in the nest ${nest}` : "", rules.has(o.code) ? "on offer by a rule" : ""].filter(Boolean).join(", ")}</span>
+      <span class="mut sm">${[nest && nest !== "Every alternative" ? `in the nest ${nest}` : "", rules.has(o.code) ? "available by a rule" : ""].filter(Boolean).join(", ")}</span>
       <button class="link sm" aria-label=${`Take out ${o.name}`} onClick=${() => { if (leave()) edit("delete_option", { name: o.code }); }}>Take out</button>
       <${OptionFormula} model=${model} option=${o.code} name=${o.name} picked=${picked} /></div>`; })}
     ${rows.length ? null : html`<p class="mut none">Nothing matches.</p>`}
-    ${adding === "option" ? html`<${NewOption} model=${model} edit=${edit} close=${() => setAdding(null)} />` : html`<p class="adds"><button class="link" onClick=${() => start("option")}>Add an option</button></p>`}
+    ${adding === "option" ? html`<${NewOption} model=${model} edit=${edit} close=${() => setAdding(null)} />` : html`<p class="adds"><button class="link" onClick=${() => start("option")}>Add an alternative</button></p>`}
     <h3 class="under">Groups</h3>
     ${Object.entries(model.sets).map(([name, members]) => adding && adding.name === name ? html`<${Group} key=${name} model=${model} group=${adding} edit=${edit} close=${() => setAdding(null)} />` :
       html`<div class="kv" key=${name}><span class="mono kn">${name}</span><span class="sm">${members.map(nameOf).join(", ")}</span>
@@ -147,7 +147,7 @@ function NewOption({ model, edit, close }) {
   const [name, setName] = useState("");
   const [like, setLike] = useState("");
   const first = useFirst();
-  const sent = useDraft(name.trim() || null, "option");
+  const sent = useDraft(name.trim() || null, "alternative");
   const add = async () => {
     const code = name.trim();
     if (!code || !await sent(edit("add_option", { name: code, like }))) return;
@@ -156,7 +156,7 @@ function NewOption({ model, edit, close }) {
   };
   return html`<div class="det new" onKeyDown=${(e) => { if (e.key === "Escape") close(); }}><div class="newset"><label class="sm">Name <input class="txt" ref=${first} value=${name} placeholder=${inCase(model, "e_bike")} onInput=${(e) => setName(e.target.value)} onKeyDown=${(e) => { if (e.key === "Enter") add(); }} /></label>
     <label class="sm">Start from <select value=${like} onChange=${(e) => setLike(e.target.value)}><option value="">nothing</option>${model.options.map((o) => html`<option value=${o.code}>${o.name}${o.name === o.code ? "" : ` (${o.code})`}</option>`)}</select></label></div>
-    <p class="mut sm">${like ? "It gets the same numbers, rule, attributes, groups and nest. Change them after." : "It starts with no numbers: a utility of 0 where no term gives it one."}</p>
+    <p class="mut sm">${like ? "It gets the same coefficients, rule, attributes, groups and nest. Change them after." : "It starts with no coefficients: a utility of 0 where no term gives it one."}</p>
     <div class="row-gap"><button class="btn strong" disabled=${!name.trim()} onClick=${add}>Add</button><button class="btn" onClick=${close}>Cancel</button></div></div>`;
 }
 
@@ -171,7 +171,7 @@ function Group({ model, group, edit, close }) {
   const remove = async () => { if (await sent(edit("delete_group", { name: group.name }))) close(); };
   return html`<div class="det new" onKeyDown=${(e) => { if (e.key === "Escape") close(); }}>
     ${group.name === null ? html`<div class="newset"><label class="sm">Name <input class="txt" ref=${first} value=${name} placeholder=${inCase(model, "active")} onInput=${(e) => setName(e.target.value)} /></label></div>` : html`<b class="mono sm">${group.name}</b>`}
-    <div class="ticks" role="group" aria-label="Options of the group">${model.options.map((o) => html`<label class="sm"><input type="checkbox" checked=${members.includes(o.code)} onChange=${() => flip(o.code)} /> ${o.name}</label>`)}</div>
+    <div class="ticks" role="group" aria-label="Alternatives of the group">${model.options.map((o) => html`<label class="sm"><input type="checkbox" checked=${members.includes(o.code)} onChange=${() => flip(o.code)} /> ${o.name}</label>`)}</div>
     <div class="row-gap"><button class="btn strong" disabled=${!name.trim() || !members.length || !changed} onClick=${save}>${group.name === null ? "Add" : "Save"}</button><button class="btn" onClick=${close}>Cancel</button>
-      <span class="mut sm">${plural(members.length, "option")}</span>${group.name === null ? null : html`<button class="link right" onClick=${remove}>Delete</button>`}</div></div>`;
+      <span class="mut sm">${plural(members.length, "alternative")}</span>${group.name === null ? null : html`<button class="link right" onClick=${remove}>Delete</button>`}</div></div>`;
 }

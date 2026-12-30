@@ -82,7 +82,7 @@ The last steps of `package.yaml`, made from the configs:
 
 ## Constants
 
-49 named constants made in `constants.yaml` (a spec reads `c.name`); 11 renamed because model yamls give the name different values; 39 left as plain values.
+63 named constants made in `constants.yaml` (a spec reads `c.name`); 11 renamed because model yamls give the name different values; 40 left as plain values.
 
 Renamed (`<name>_<model yaml>`):
 
@@ -98,12 +98,13 @@ Renamed (`<name>_<model yaml>`):
 - `density_index_multiplier` in tour_mode_choice.yaml is `c.density_index_multiplier_tour_mode_choice`
 - `density_index_multiplier` in trip_mode_choice.yaml is `c.density_index_multiplier_trip_mode_choice`
 
-Written as plain numbers:
+Written as plain values:
 
 - read by the accessibility step, which does not read constants.yaml yet: `dispersion_parameter_automobile`, `dispersion_parameter_transit`, `dispersion_parameter_walk`, `maximum_walk_distance`, `out_of_vehicle_time_weight`
 - no imported model reads it: `FULL`, `PART`, `UNIVERSITY`, `NONWORK`, `RETIRED`, `DRIVING`, `SCHOOL`, `PRESCHOOL`, `WORK_VERYHIGH_SEGMENT_ID`, `maxCbdAreaTypeThresh`, `indivTour`, `upperEA`, `upperAM`, `upperMD`, `upperPM`, `ivt_com_multiplier_trip_mode_choice`, `transit_nopass_fare_discount_percent`, `transit_pass_fare_discount_percent`, `transit_subsidy_fare_discount_percent_worktour`, `time_cap`, `origin_density_index_multiplier`, `ivt_exp_multiplier`, `ivt_hvy_multiplier`, `OCC_SHARED2`, `OCC_SHARED3`
 - only compared with ==, != or in: `WORK_LOW_SEGMENT_ID`, `WORK_MED_SEGMENT_ID`, `WORK_HIGH_SEGMENT_ID`
 - tables indexed by a computed value, not a column: `Taxi_waitTime_mean`, `Taxi_waitTime_sd`, `TNC_single_waitTime_mean`, `TNC_single_waitTime_sd`, `TNC_shared_waitTime_mean`, `TNC_shared_waitTime_sd`
+- a list that no row asks with in: `I_AUTO_MODES`
 
 ## Shared and fixed coefficients
 

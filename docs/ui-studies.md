@@ -17,7 +17,7 @@ to write.
 
 ![The Scenarios tab with two scenarios and the study fuel_and_time: its cells say -20% to +50% for the price of driving and sd 10% for the transit times, and it makes 20 runs of the project and of dearer_driving](ui-study-sheet.png)
 
-1. **New study** asks for a name, and whether it starts empty or as another study is.
+1. **New uncertainty study** asks for a name, and whether it starts empty or as another study is.
 2. **Type a range in its column**, in the row of a number. The study is made with its first one. **Change something else** adds a row for any other number.
 3. **Say how many runs.** 100 is a good start; 20 or more give a range of 90 in 100 runs.
 

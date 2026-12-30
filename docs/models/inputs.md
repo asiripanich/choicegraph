@@ -336,18 +336,19 @@ The checks don't change the data. They cover the tables that `inputs:` fills, no
 
 ## Constants
 
-`constants.yaml`, at the project root beside `project.yaml`, holds named numbers that aren't estimated
+`constants.yaml`, at the project root beside `project.yaml`, holds named numbers and lists that aren't estimated
 ([in the browser app](../ui-project.md#constants-and-options)). A spec or a formula reads one as `c.name`:
 
 ```yaml
 costPerMile: 18.29                                                   # cents per mile
 Taxi_waitTime_mean: {1: 5.5, 2: 9.5, 3: 13.3, 4: 17.3, 5: 26.5}      # by area type
 fare_factor: {WALK_LOC: 1.0, WALK_HVY: 1.0}                          # by alternative
+nonmotorized: [WALK, BIKE]                                           # a list: is it one of these?
 ```
 
-A value is a number, or a table of numbers keyed by a code (a whole number or a word). There is no
-text, no list and no nesting; a note is a YAML comment, and a list of modes or a purpose name stays
-in the spec. A table is read with an index, as a parameter is:
+A value is a number, a table of numbers keyed by a code (a whole number or a word), or a
+[list](#lists). There is no single text and no nesting, so a purpose name stays in the spec; a note is a
+YAML comment. A table is read with an index, as a parameter is:
 
 ```yaml
 utilities:
@@ -360,8 +361,45 @@ Where `c.name` can be read: spec utilities, attributes, availability, filters, t
 `shadow_pricing:` and `prepare:` formulas, and the derived columns and `checks:` of `entities.yaml`. A table needs
 a value for each key the data or the alternatives take; one with no value is an error that names the key.
 
+(lists)=
+### Lists
+
+```{raw} html
+:file: ../_generated/showcase/video-list-constants.html
+```
+
+A list names some codes, read with `in` or `not in`.
+
+```yaml
+# constants.yaml
+nonmotorized: [WALK, BIKE]
+family_households: [1, 2, 3]
+```
+
+```yaml
+# in a spec or a formula
+- p.b_active * (trip.mode in c.nonmotorized)
+```
+
+```
+family: HHT in c.family_households        # a derived column, in entities.yaml
+```
+
+<details>
+<summary>What a list holds, and where it can be read and changed</summary>
+
+A list holds numbers or words, not both, and none twice. YAML reads `NO` and `ON` as false and true, so quote
+such a word. A list is read nowhere else: `c.nonmotorized * 2` is an error. For a value for each code or option,
+use a table.
+
+A scenario gives a list whole, as `constants: {nonmotorized: [WALK, BIKE, SCOOTER]}`. A study, `find` and a
+group of a scenario change numbers only. A list is written into the compiled kernel, as a list in the formula is,
+so a model with a new list compiles its kernels once more.
+
+</details>
+
 A constant is not an estimate. Calibration changes coefficients, never a constant, and `p.` is the
-name of a number to calibrate. A constant is read at run time from the same array as the coefficients, so a
+name of a number to calibrate. A number is read at run time from the same array as the coefficients, so a
 model with a new value does not compile its kernels again.
 
 A project that [extends](../concepts/changing-a-project.md#extending-another-project) another uses every `constants.yaml` of the chain, and for a name

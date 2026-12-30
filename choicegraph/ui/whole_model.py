@@ -209,7 +209,7 @@ def ask(households: Households, route: str, run: str, query: Mapping[str, str]) 
             return its.what_if()
         option = _option(its, query.get("option", ""))
         if option is None:
-            raise SpecError("option= says which option is asked about")
+            raise SpecError("option= says which alternative is asked about")
         return its.apart(option)
 
 
@@ -243,5 +243,5 @@ def _option(its: WholeModel, text: str) -> int | None:
     if labels is not None and text in labels:
         return labels.index(text)
     if not text.isdigit() or labels is not None and int(text) >= len(labels):
-        raise SpecError(f"{its.model} has no option {text!r}")
+        raise SpecError(f"{its.model} has no alternative {text!r}")
     return int(text)

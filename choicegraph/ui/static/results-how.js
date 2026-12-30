@@ -35,7 +35,7 @@ export function Since({ names, views, see }) {
     ${" "}<button class="link" onClick=${see}>See which</button></p>`;
 }
 
-// again: runs only these steps again, null for a run that kept no places to carry on from
+// again: runs only these steps again, null for a run that kept no checkpoints
 function Stale({ v, open, again }) {
   if (v.error) return html`<p class="error">${v.error}</p>`;
   if (!outOfDate(v)) return html`<div class="fit good">Nothing changed since: the files and settings of every step are as they were.</div>`;
@@ -44,7 +44,7 @@ function Stale({ v, open, again }) {
     <ul class="links">${v.stale.map((s) => html`<li><button onClick=${() => open(s.step)}>${labelOf(s.step)}</button><span class=${s.own ? "" : "mut"}> ${s.reason}</span></li>`)}
       ${v.gone.map((g) => html`<li class="mut">${g}: no longer in the project</li>`)}</ul>
     ${n ? again ? html`<div class="run-tools"><button class="btn strong" onClick=${again}>Run only what changed</button></div>` :
-      html`<p class="mut sm">This run kept no places to carry on from, so a rerun starts at the beginning. The Run form can have the next run keep them.</p>` : null}`;
+      html`<p class="mut sm">This run kept no checkpoints, so a rerun starts at the beginning. The Run form can have the next run keep them.</p>` : null}`;
 }
 
 const when = (m) => m.started ? m.started.replace("T", " ").slice(0, 16) : "";

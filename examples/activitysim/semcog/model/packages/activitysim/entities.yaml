@@ -34,8 +34,8 @@ entities:
       num_children_16_to_17: count(members, 16 <= age and age <= 17)
       num_college_age: count(members, 18 <= age and age <= 24)
       num_young_adults: count(members, 25 <= age and age <= 34)
-      non_family: hht == 4 or hht == 5 or hht == 6 or (hht == 7)
-      family: hht == 1 or hht == 2 or hht == 3
+      non_family: hht in c.HHT_NONFAMILY
+      family: hht in c.HHT_FAMILY
       home_is_urban: home_zone_id.AreaType < 4
       home_is_rural: home_zone_id.AreaType > 6
       home_county: home_zone_id.COUNTY

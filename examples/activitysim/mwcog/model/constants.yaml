@@ -1,4 +1,9 @@
-# named constants from the ActivitySim model yamls' CONSTANTS (import_report.md lists what was left out)
+# named constants from ActivitySim's CONSTANTS and lists (import_report.md lists what was left out)
+HHT_NONFAMILY: [4, 5, 6, 7]  # constants
+HHT_FAMILY: [1, 2, 3]  # constants
+TRANSIT_MODES: [WALK_AB, WALK_BM, WALK_MR, WALK_CR, PNR_AB, PNR_BM, PNR_MR, PNR_CR, KNR_AB, KNR_BM, KNR_MR, KNR_CR]  # stop_frequency
+DRIVE_TO_TRANSIT_MODES: [PNR_AB, PNR_BM, PNR_MR, PNR_CR, KNR_AB, KNR_BM, KNR_MR, KNR_CR]  # stop_frequency
+NONMOTORIZED_MODES: [WALK, BIKE]  # stop_frequency
 walkThresh_trip_mode_choice: 1.0  # trip_mode_choice
 walkSpeed: 3.0  # tour_mode_choice
 bikeSpeed: 12.0  # tour_mode_choice
@@ -9,5 +14,19 @@ biketimelong_multiplier: 5  # trip_mode_choice
 xfers_wlk_multiplier: 5  # trip_mode_choice
 xfers_drv_multiplier: 15  # trip_mode_choice
 density_index_multiplier: -5  # trip_mode_choice
+I_SOV_MODES: [1]  # trip_mode_choice
+I_SR2_MODES: [2]  # trip_mode_choice
+I_SR3P_MODES: [3]  # trip_mode_choice
+I_AUTO_MODES: [1, 2, 3]  # trip_mode_choice
 I_WALK_MODE: 4  # trip_mode_choice
 I_BIKE_MODE: 5  # trip_mode_choice
+I_WALK_TRANSIT_MODES: [6, 7, 8, 9]  # trip_mode_choice
+I_DRIVE_TRANSIT_MODES: [10, 11, 12, 13, 14, 15, 16, 17]  # trip_mode_choice
+I_PNR_TRANSIT_MODES: [10, 11, 12, 13]  # trip_mode_choice
+I_KNR_TRANSIT_MODES: [14, 15, 16, 17]  # trip_mode_choice
+I_AB_MODES: [6, 10, 14]  # trip_mode_choice
+I_BM_MODES: [7, 11, 15]  # trip_mode_choice
+I_MR_MODES: [8, 12, 16]  # trip_mode_choice
+I_CR_MODES: [9, 13, 17]  # trip_mode_choice
+I_SCHOOLBUS_MODE: [18]  # trip_mode_choice
+I_RIDE_HAIL_MODES: [19, 20, 21]  # trip_mode_choice

@@ -80,7 +80,7 @@ def _constants(ws: "Workspace", loaded: "_Loaded") -> dict:
                 row_of(
                     file, at, schema_at("constants", at), written=written, below=under, source=origins.get(name, ""),
                     name=name if len(at) == 1 else f"{name}[{at[1]}]", key="", says="", mono=True, first=n == 0,
-                    control={"kind": "number"},
+                    control={"kind": "yaml" if isinstance(value, list) else "number"},
                     note=note_at(own_text, at), about=about if n == 0 else "", own=under is GONE,
                     used=readers.get(name, []) if n == 0 else None,
                 )
@@ -301,18 +301,21 @@ def _simulation(ws: "Workspace", loaded: "_Loaded") -> dict:
     project = _project(ws, loaded)
     methods = [["eet", "Explicit error terms"], ["monte_carlo", "Monte Carlo draws"]]
     luck = (
-        "Each person keeps the same luck from pass to pass, so a loop settles in fewer passes."
+        "Each person keeps the same random draws from pass to pass, so a loop settles in fewer passes."
         if project.holds("method") == "eet"
         else "One draw against the probabilities, as ActivitySim does. A loop needs more passes."
     )
     draws = [
         project.row("method", control={"kind": "buttons", "choices": methods}, says=luck),
-        project.row("seed", says="The same seed makes the same choices again. Another one shows how much is luck."),
+        project.row(
+            "seed",
+            says="The same seed makes the same choices again. Another one shows how much of a result is random variation.",
+        ),
     ]
     nothing = project.row(
         "skip_failed_households",
         control=_skipped(project.holds("skip_failed_households")),
-        says="A household whose person has nothing to choose from. Those left out are listed in the results.",
+        says="What to do with a household where somebody has no available alternative. Those left out are listed in the results.",
     )
     return {
         "title": "Choice simulation",

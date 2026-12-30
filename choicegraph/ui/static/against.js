@@ -133,7 +133,7 @@ function Model({ name, m, report, going, steps, open, again }) {
       ${its.map((s) => html` <button class="link" key=${s.id} onClick=${() => open(s.id)}>Open ${its.length > 1 ? html`<span class="mono">${s.label}</span>` : "the model"}</button>`)}</p>
     ${notes.length ? html`<ul class="ag-notes">${notes.map((n) => html`<li key=${n}>${sentence(n)}</li>`)}</ul>` : null}
     ${m.first.length ? html`<h2 class="ag-h">${m.first.length < m.differ ? `The first ${m.first.length} that differ` : "Those that differ"}</h2>
-      <div class="ag-wide"><table class="ag-models"><thead><tr><th scope="col">Who</th><th scope="col">ActivitySim chose</th><th scope="col">This project chose</th><th scope="col" class="n">Chance here of ActivitySim's</th></tr></thead>
+      <div class="ag-wide"><table class="ag-models"><thead><tr><th scope="col">Who</th><th scope="col">ActivitySim chose</th><th scope="col">This project chose</th><th scope="col" class="n">Probability here of ActivitySim's choice</th></tr></thead>
         <tbody>${m.first.map((f) => html`<tr key=${f.who}><th scope="row">${f.who}</th><td class="mono">${f.activitysim}</td><td class="mono">${f.choicegraph}</td><td class="n">${f.chance === null ? "" : chance(f.chance)}</td></tr>`)}</tbody></table></div>
       ${reasons.length ? null : html`<div class="row-gap ag-why"><button class="btn strong" disabled=${busy || goes} onClick=${look}>See why the first ones differ</button><span class="mut sm">Works out their utilities here, term by term.</span></div>`}` : null}
     <${Why} text=${why} />
@@ -149,7 +149,7 @@ function Reason({ e, open, known }) {
   const terms = [...new Set(sides.flatMap(([, option]) => of(option).map((t) => t.term)))].sort((a, b) => a.startsWith("=") - b.startsWith("="));
   const cell = (t) => !t ? html`<td class="n mut">–</td>` : html`<td class="n"><b>${t.utility === null ? "not available" : t.utility.toFixed(3)}</b>${t.coefficient === null ? null : html`<small class="mut">${Number(t.coefficient.toPrecision(5))}${t.value === null ? "" : ` × ${Number(t.value.toPrecision(4))}`}</small>`}</td>`;
   return html`<details class="ccard ag-reason" open=${open}><summary>${e.who}: ${e.activitysim} in ActivitySim, ${e.choicegraph} here</summary>
-    ${e.draw === null ? null : html`<p>Both sides drew the random number ${e.draw.toFixed(4)}, so it is the utilities that differ. ${known ? "" : "Look for the term whose number is not ActivitySim's."}</p>`}
+    ${e.draw === null ? null : html`<p>Both sides drew the random number ${e.draw.toFixed(4)}, so it is the utilities that differ. ${known ? "" : "Look for the term whose coefficient is not ActivitySim's."}</p>`}
     <div class="ag-wide"><table class="ag-terms"><thead><tr><th scope="col">Utility here, term by term</th>${sides.map(([whose, option, p]) => html`<th scope="col" class="n"><span class="mono">${option}</span><small class="mut">${whose}${p === null ? "" : `, ${chance(p)}`}</small></th>`)}</tr></thead>
       <tbody>${terms.map((name) => html`<tr key=${name} class=${name.startsWith("=") ? "sum" : ""}><th scope="row" class="mono">${name.replace(/^= /, "")}</th>${sides.map(([, option]) => cell(of(option).find((t) => t.term === name)))}</tr>`)}</tbody></table></div></details>`;
 }
