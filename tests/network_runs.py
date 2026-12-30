@@ -1,4 +1,4 @@
-"""A small network for the tests of Roads and transit: what an assignment writes into a run's folder, made up here, and the files that say
+"""A small network for the tests of Network: what an assignment writes into a run's folder, made up here, and the files that say
 where the nodes are and what the roads and lines are called.
 
     zone 1 ... 11 === 12 ==> 13 ... 14, which the file of nodes does not have

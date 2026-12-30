@@ -1,5 +1,5 @@
 // How the roads and the transit lines look for what they carry: their colours, their widths and the key that says what these mean. The part
-// Roads and transit of the Results screen (compare-roads.js) and the map in an AI chat (chat/map.html) share it, so that a colour means the same
+// Network of the Results screen (compare-roads.js) and the map in an AI chat (chat/map.html) share it, so that a colour means the same
 // in both. It asks for nothing and knows no server.
 import { html } from "./vendor/preact-htm.js";
 import { onPage } from "./look.js";
