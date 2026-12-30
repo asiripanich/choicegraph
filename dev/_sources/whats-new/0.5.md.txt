@@ -249,7 +249,7 @@ Type `-20% to +50%` for next year's price of fuel: the app runs your model many 
 
 Say what your model should match, and see at once how far it is: each row has the model's own share and a box for your target. One button makes the new numbers your model's own.
 
-```{clips} set-up-a-calibration
+```{clips} app-calibrate
 ```
 
 ![A new calibration: each mode with its share now and a box for its target](../ui-calibrate-new.png)
@@ -291,7 +291,7 @@ Press **A whole model** on the **Explain** tab: how many could have driven alone
 
 Open one person on the **Explain** tab. **How** has a line for each mode that they use, with its icon and name.
 
-```{clips} every-trips-mode
+```{clips} households
 ```
 
 ![A day with 14 trips: a line each for walking, transit, car and taxi, and every trip on the line of its mode](../ui-household-modes.png)

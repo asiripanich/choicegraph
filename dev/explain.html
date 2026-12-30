@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/466bd55f142ccfc83fccbaf6200a63fad20b49f5">466bd55</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/438adb2a93e875d96ccd6e9c105ab456676a0f5e">438adb2</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -633,6 +633,8 @@ Another 65,265 tours could have taken it and did not.
   <span class="cg-t-strong">The difference</span>   <span class="cg-t-more">walking and access.</span> It counts 4 times as much against it for the others.
   Next             <span class="cg-t-more">cars owned</span>, a fifth as much
   <span class="cg-t-chance">Chance</span>           decided 5,528 of the 12,059: the model&#x27;s favourite for them was another, mostly <span class="cg-t-other">DRIVEALONEFREE</span>
+
+<span class="cg-t-strong">Note:</span> a later step (school_escort_tour_modes) changed 2,016 of these 12,059 choices afterwards; the answer is about what the model chose.
 </pre></div></div>
 </section>
 <section id="what-would-have-changed-it">
@@ -742,6 +744,8 @@ with the same random draws.
   TNC_SINGLE         4,985        5,029          <span class="cg-t-more">+44</span>
 
 <span class="cg-t-quiet">Only this model is made again, not the steps after it.</span>
+
+<span class="cg-t-strong">Note:</span> a later step (school_escort_tour_modes) changed 9,922 of these 176,163 choices afterwards; the answer is about what the model chose.
 </pre></div></div>
 <p>With no change named, it tries each part by itself:</p>
 <div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">explain</span> WORK/run tour_mode_choice <span class="na">--where</span> option=WALK <span class="na">--what-if</span>
@@ -764,6 +768,8 @@ This many would have, with the same random draws, if one part of the utility cou
 1 more part changes fewer choices.
 
 <span class="cg-t-quiet">Only this model is made again, not the steps after it.</span>
+
+<span class="cg-t-strong">Note:</span> a later step (school_escort_tour_modes) changed 2,016 of these 12,059 choices afterwards; the answer is about what the model chose.
 </pre></div></div>
 </details>
 <details>
@@ -789,14 +795,13 @@ tables can't make again are left as they were and counted in a note.</p></li>
 <h2>When a later step changed the choice<a class="headerlink" href="#when-a-later-step-changed-the-choice" title="Link to this heading">¶</a></h2>
 <p>A run may put something else in the place of what a model chose. This boy's own trip took the school bus, and then a parent drove him. The answer
 begins with what the run ended with and the step that did it. The reasons below are those of the first choice:</p>
-<div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">explain</span> runs/base trip_mode_choice <span class="na">--where</span> key=16495050101
-Trip 16495050101 ended with <span class="cg-t-strong">SHARED2</span>: a later step, school_escort_trip_modes, changed the choice.
+<div class="highlight-console notranslate cg-terminal"><div class="highlight"><pre><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">explain</span> runs/base trip_mode_choice <span class="na">--where</span> key=1689635050101
+Trip 1689635050101 ended with <span class="cg-t-strong">SHARED2</span>: a later step, school_escort_trip_modes, changed the choice.
 It first took <span class="cg-t-taken">SCHOOL_BUS</span>, as the model expected.
-The model gave it <span class="cg-t-taken">78%</span>. Next was <span class="cg-t-other">SHARED3</span>, at <span class="cg-t-other">12%</span>.
+The model gave it <span class="cg-t-taken">90%</span>. Next was <span class="cg-t-other">SHARED2</span>, at <span class="cg-t-other">6.4%</span>.
 
-Compared with <span class="cg-t-other">SHARED3</span>:
-  <span class="cg-t-more">For it</span>       <span class="cg-t-more">the tour&#x27;s mode</span>
-  <span class="cg-t-less">Against it</span>   <span class="cg-t-less">child</span>
+Compared with <span class="cg-t-other">SHARED2</span>:
+  <span class="cg-t-more">For it</span>   <span class="cg-t-more">the tour&#x27;s mode, child</span>
 </pre></div></div>
 <p>About many choices, a note says how many a later step changed. They are counted as the model made them, as the choice log has them.</p>
 </section>
@@ -987,6 +992,8 @@ one draw. So the number who took an option may differ from the number the model 
 <span class="cg-t-quiet">10 more options were taken less often.</span>
 
 <span class="cg-t-quiet">To see why, ask about one option (option=DRIVEALONEFREE) or one chooser (key=...).</span>
+
+<span class="cg-t-strong">Note:</span> a later step (school_escort_tour_modes) changed 9,922 of these 176,163 choices afterwards; the answer is about what the model chose.
 </pre></div></div>
 </details>
 <details>
