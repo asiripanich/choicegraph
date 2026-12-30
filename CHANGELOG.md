@@ -7,6 +7,12 @@ can change between releases, and no compatibility shims are kept.
 
 - **The page that runs in your browser runs several seeds.** **Again with other seeds** is in its Run form, with no limit: the runs go one after the other, and Results pairs them and shows their range.
   Before they start, the form says about how long they take. A saved run there takes about a tenth of the memory that it took ([Several seeds, for a range](docs/in-your-browser.md#several-seeds-for-a-range)).
+- **A list can be a constant.** `constants.yaml` takes a list of numbers or words, such as `nonmotorized: [WALK, BIKE]`, and a formula asks `trip.mode in c.nonmotorized` or `not in`. A scenario can give it another list, and `choicegraph status` marks the steps
+  that read it. `choicegraph import activitysim` keeps the names of the lists that its specs and formulas ask about, such as `TRANSIT_MODES` and `HHT_FAMILY`, where it wrote their members out ([Lists](docs/models/inputs.md#lists)).
+- **Who uses it says when there are too few sampled trips to tell.** Where no road has enough at the time shown, the key and the list say so, and offer the whole day if that has enough. In the dark look, such roads are no longer
+  nearly black on the map and nearly white in the key ([Who uses it](docs/ui-roads.md#who-uses-it)).
+- **Explain lists every choice in the order it was made.** Those with no real alternative, a chance of nearly 100%, stood folded at the end of their group. Each now stands in its place, in grey
+  ([One person](docs/ui-results.md#one-person)).
 - **A run can keep each pass of a loop, to find why it does not settle.** `save: {passes: all}` (or a list, or `{last: N}`; `--option save.passes=all` for one run) saves each pass in `state/passes/<k>/`, with its tables, choices, trips and road times, and writes
   `outputs/loop_changes.csv`, the share of each model's choices that changed from the pass before, and `loop_trips_moved.csv`. `choicegraph explain RUN MODEL --pass K` explains a choice as that pass made it. It works in blocks too ([Look inside each pass](docs/models/loops.md#look-inside-each-pass)).
 - **An AI chat says who gains, and which change did what.** Ask who is better or worse off, and `choicegraph mcp` answers with dollars and minutes a day for each group. Ask which of a scenario's changes mattered, and it makes the runs that tell them apart and gives each its share. Both come with a chart ([Ask from an AI chat](docs/ai-chat.md#who-gains-and-which-change-did-what)).

@@ -76,7 +76,7 @@ def _constants(ws: "Workspace", loaded: "_Loaded") -> dict:
                 row_of(
                     file, at, schema_at("constants", at), written=written, below=under, source=origins.get(name, ""),
                     name=name if len(at) == 1 else f"{name}[{at[1]}]", key="", says="", mono=True, first=n == 0,
-                    control={"kind": "number"},
+                    control={"kind": "yaml" if isinstance(value, list) else "number"},
                     note=note_at(own_text, at), about=about if n == 0 else "", own=under is GONE,
                     used=readers.get(name, []) if n == 0 else None,
                 )
@@ -84,7 +84,7 @@ def _constants(ws: "Workspace", loaded: "_Loaded") -> dict:
     add = {"what": "constant", "file": file, "path": [], "name": "name", "value": "number", "note": "unit and meaning"}
     return {
         "title": "Constants",
-        "says": "Numbers that the formulas read by name, as c.costPerMile.",
+        "says": "Numbers and lists that the formulas read by name, as c.costPerMile.",
         "file": file,
         "groups": [_group(rows, add=add)],
     }

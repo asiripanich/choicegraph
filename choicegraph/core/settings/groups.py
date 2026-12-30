@@ -226,6 +226,8 @@ class _Columns:
                 raise SpecError(
                     f"{by.at}: constants: c.{name} is a table by code, and a group changes one number alone"
                 )
+            if isinstance(value, list):
+                raise SpecError(f"{by.at}: constants: c.{name} is a list, and a group changes one number alone")
             numbers = {g.name: float(g.constants[name]) for g in groups if name in g.constants}
             constants.append((name, self._column(name, numbers, f"c.{name}")))
         patterns = (*(g.patterns for g in groups), everybody)

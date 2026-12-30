@@ -145,7 +145,11 @@ button.hh-b:hover { filter: brightness(.94); }
 .hh-meter { grid-column: 4; height: 5px; border-radius: 3px; background: light-dark(#e9e9ef, #2f3039); overflow: hidden; }
 .hh-meter i { display: block; height: 100%; border-radius: 3px; background: light-dark(#7d44ea, #a57bff); }
 .hh-chance { grid-column: 5; text-align: right; white-space: nowrap; }
-.hh-only summary { padding: 3.5px 0 3.5px 5px; font-size: var(--t-small); }
+/* no real alternative: it keeps its place in the order, and stands back */
+.hh-sure { padding-block: 1.5px; color: var(--mut); font-size: var(--t-small); }
+.hh-sure b { font-weight: 400; }
+.hh-sure .hh-meter { opacity: .5; filter: grayscale(1); }
+.hh-greyed { margin: -2px 0 4px; font-size: var(--t-small); }
 .hh-facts dl { margin: 8px 0 0; }
 .hh-facts dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; padding: 3px 0; border-top: 1px solid var(--thin); }
 .hh-facts dt { color: var(--mut); overflow-wrap: anywhere; }

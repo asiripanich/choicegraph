@@ -1039,10 +1039,15 @@ SUMMARIES = obj(
 # constants.yaml: a name is a number, or a table of numbers keyed by code (core.tables.constants)
 CONSTANTS = {
     "type": "object",
-    "description": "named constants, read in specs and formulas as c.name: a number, or a table of numbers by code",
+    "description": "named constants, read in specs and formulas as c.name: a number, a table of numbers by code, or a "
+    "list to ask with in and not in",
     "additionalProperties": {
-        "anyOf": [NUM, {"type": "object", "additionalProperties": NUM}],
-        "description": "a number, or a table of numbers by code",
+        "anyOf": [
+            NUM,
+            {"type": "object", "additionalProperties": NUM},
+            {"type": "array", "items": {"type": ["number", "string"]}},
+        ],
+        "description": "a number, a table of numbers by code, or a list of numbers or words",
     },
 }
 
