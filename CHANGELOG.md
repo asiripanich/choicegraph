@@ -8,6 +8,8 @@ can change between releases, and no compatibility shims are kept.
 - **`choicegraph fetch` downloads a project's data.** An entry of `fetch:` in `project.yaml` can give the address of an archive (`from:`) and its checksum (`sha256:`) in place of a command. `choicegraph fetch` and **Get it** in the browser app
   bring the files that are missing, go on with a download that broke off, and refuse a file with another checksum. `choicegraph lint` says when the files on this computer are of an older archive than the project names
   ([Say where the files come from](docs/models/inputs.md#say-where-the-files-come-from)).
+- **Getting a project's files in the browser app no longer warns of files that the project doesn't read.** After a good build of Brisbane's data, the app said that `tours`, `trips` and `joint_tour_participants` were still not there:
+  `examples/brisbane/survey` reads them, and the project that was open does not. It now names only a file that the open project lacked before the command and still lacks.
 - **A map of the browser app that came up empty in Safari is drawn again.** Safari can end the process that holds what a map shows, above all on a phone while another page is open, and the map was empty until somebody moved it. It now
   comes back as soon as the page is in sight.
 - **Roads and transit has its map also where the network is much larger than the model.** `examples/mtc/loop` has 25 zones of downtown San Francisco and the roads of the whole Bay Area, and the browser app said that the nodes
