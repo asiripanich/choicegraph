@@ -46,12 +46,12 @@ class Video:
 VIDEOS = (
     Video(
         "promo",
-        "choicegraph in one minute",
-        "1:02",
+        "Who wins? choicegraph in 90 seconds",
+        "1:32",
         "index",
-        "What it is for: fast runs, reasons for every choice, a range for every forecast, and your ActivitySim model.",
-        "Made in December 2026, with the run times of 0.1.0",
-        commit="27b90180c0669423a8090651f2a5369b5ce126a1",
+        "Halve the fares and make driving dearer across the Bay Area: how fast it runs, who gains, how sure that is.",
+        "Made in December 2026, with choicegraph 0.6",
+        commit="880be1865ff7db9efc275250c61958402fc2ca1d",
     ),
     Video(
         "getting-started",
