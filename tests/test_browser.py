@@ -4206,7 +4206,15 @@ def test_a_specification_is_made_fitted_compared_and_written_with_no_file_opened
     page.get_by_role("button", name="Fit it", exact=True).click()
     page.get_by_text("The two say the same of every choice").wait_for(timeout=60 * SECONDS)
     page.get_by_text("stays: too few choices tell").wait_for()  # the scale of the new nest
+    page.set_viewport_size({"width": 1280, "height": 640})
     page.get_by_role("button", name="Write it to the project").click()
+    page.get_by_role("region", name="Write it to the project").wait_for()
+    page.get_by_role("heading", name="What is written").wait_for()
+    page.wait_for_function(  # it scrolls there, and the strip is not over it
+        """() => document.querySelector("[aria-label='Write it to the project']").getBoundingClientRect().top
+            >= document.querySelector(".next").getBoundingClientRect().bottom""",
+        timeout=2 * SECONDS,
+    )
     page.get_by_role("radio", name="Keep it as a scenario").click()
     page.get_by_text("Compare a policy only with a run on the same model").wait_for()
     page.get_by_role("radio", name="Replace the project's model").click()

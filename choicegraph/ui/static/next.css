@@ -18,6 +18,7 @@
 .g-panel .next { position: static; }
 .g-panel .next ol { gap: 4px 10px; }
 .g-panel .next li { gap: 4px; }
+@media (min-width: 761px) and (min-height: 621px) { .next ~ *, .next ~ * * { scroll-margin-top: 130px; } }  /* what is brought into sight is not under it. Not scroll-padding: the page would then jump at a click in the strip */
 @media (max-width: 760px), (max-height: 620px) { .next { position: static; } }  /* it would cover too much of the page */
 .g-panel .next ~ .cpick button { border: 1px solid var(--edge); border-radius: 8px; margin-bottom: 8px; padding: 10px 12px; }  /* what "open one below" is about */
 @media (max-width: 500px) { .next { padding: 12px; } .next ol { gap: 4px 8px; justify-content: space-between; } .next li { gap: 3px; } }  /* the five steps in one row */
