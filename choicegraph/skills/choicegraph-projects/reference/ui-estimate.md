@@ -18,9 +18,12 @@ found, and makes the new numbers your model's own. No file to write, but for the
 You need [a project of the survey](estimation.md#1-make-a-project-of-the-survey) beside yours: a folder with the survey's tables and a short `project.yaml` that
 `extends:` your project. The app finds it.
 
+**Look at the violet box first.** At the top of each page it has the five steps, where you are, and **the one button to press next**. It stays in sight as you scroll. **Show me
+where** takes you to a box that is still empty.
+
 ## Set one up
 
-**+ New estimation** opens a page of two parts. Nothing is written until you press **Make the estimation**.
+**+ New estimation** opens a page of two parts. Nothing is written until you press **Make the estimation**, in the violet box.
 
 ![a new estimation: the survey travel_survey is picked, which has tours, and the model tour mode, with the column of the survey that says what people chose](https://cg.amarin.dev/stable/_images/ui-estimate-new.png)
 
@@ -85,7 +88,7 @@ chose, and one of them can become your project's model: [Compare specifications]
 
 ## Accept it
 
-Your project does not change until you press **Accept these numbers**. To see first what they do, **Run it to see what they do** opens the Run tab with them as a
+Your project does not change until you press **Accept these numbers**. To see first what they do, **Run with them**, in the violet box, opens the Run tab with them as a
 [scenario](scenarios.md), to [compare](ui-results.md#compare) with your last run.
 
 Accepted numbers are in the changes list of the Models tab, each with **Undo**. The errors of the fit are kept too, so that

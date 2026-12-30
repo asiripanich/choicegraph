@@ -7,6 +7,7 @@ import { numeric, useAsked, useReadOnce } from "./calibrate-setup.js";
 import { api, Box, first, kept, Pick, plural, Tick, useKept, useSent } from "./common.js";
 import { NumberTable } from "./estimate-numbers.js";
 import { Found } from "./estimate-report.js";
+import { ESTIMATE, Next, point, Where } from "./next.js";
 import { Specifications } from "./estimate-specifications.js";
 
 const EMPTY = { name: "", description: "", survey: "", models: [] };  // models: [{name, written: {observed, weight, sample}}]
@@ -28,11 +29,12 @@ export function EstimateForm({ signature, show }) {
   const more = html`<div class="run-tools"><button class="btn" onClick=${() => show("")}>+ New estimation</button></div>`;
   if (!got.said) return html`<p>${got.error || "Reading…"}</p>`;
   const all = got.said.estimations;
-  return html`<p>An estimation fits a model's numbers to what the people of a survey chose. A calibration moves them to meet totals.</p>
+  return html`<${Next} way=${ESTIMATE} at=${0} says=${all.length ? "open one below" : "make your first one"} more=${all.length ? "It is set up already. Or make a new one for another model." : "Say which survey you have, and which models it tells something of."}>${all.length ? null : html`<button class="btn strong" onClick=${() => show("")}>+ New estimation</button>`}</${Next}>
+    <p class="mut">An estimation fits a model's numbers to what the people of a survey chose. A calibration moves them to meet totals.</p>
     ${all.length ? html`<ul class="saved cpick" aria-label="Estimations">${all.map((e) => html`<li><button onClick=${() => show(e.name)}><span class="mono">${e.name}</span>
       <span class="mut sm">${e.error ? "Its file does not read" : first(e.description) || e.models.join(", ")}</span>
-      ${e.fit ? html`<span class="mut sm">${e.fit.settled ? `Last time: ${plural(e.fit.fitted, "number")} fitted` : "Last time: it did not settle"}</span>` : null}</button></li>`)}</ul>` : html`<p class="mut">This project has none yet.</p>`}
-    ${more}`;
+      ${e.fit ? html`<span class="mut sm">${e.fit.settled ? `Last time: ${plural(e.fit.fitted, "number")} fitted` : "Last time: it did not settle"}</span>` : null}</button></li>`)}</ul>` : null}
+    ${all.length ? more : null}`;
 }
 
 // ---------------------------------------------------------------------- a new one, on the page only
@@ -65,17 +67,19 @@ function New({ signature, go, saved }) {
       go(out.name);
     } catch (e) { setError(String(e.message || e)); setBusy(false); }
   };
-  const lacks = !path || survey.said && survey.said.error ? "Pick the survey first." : !it.models.length ? "Pick a model." : !it.name.trim() ? "Give it a name." : "";
+  // what it still needs, why, and where that is
+  const lacks = !path || survey.said && survey.said.error ? ["pick the survey", "It is a project of its own, with what people said they did.", ".es-survey select, .es-survey input"] :
+    !it.models.length ? ["add a model to fit", "Pick one that the survey tells something of, such as how people travel.", ".es-add select"] : !it.name.trim() ? ["give it a name", "It is saved under that name.", ".cs-foot input"] : null;
   return html`<main class="page csetup"><div class="cs-in">
     <div class="cs-head"><h1>New estimation</h1></div>
-    <p class="mut">Say which survey, and which models to fit to what its people chose. Nothing is written until you make it.</p>
+    <${Next} way=${ESTIMATE} at=${1} says=${lacks ? lacks[0] : "make the estimation"} more=${lacks ? lacks[1] : "Every number that the survey can tell is fitted, until you say less."}>
+      ${lacks ? html`<${Where} at=${lacks[2]} />` : html`<button class="btn strong" disabled=${busy} onClick=${make}>Make the estimation</button>`}</${Next}>
+    ${error ? html`<div class="fit bad" role="alert"><b>Not made.</b> ${error}</div>` : null}
     <${WhichSurvey} path=${path} start=${start} said=${survey.said} save=${ops.survey} />
     <${Models} models=${it.models} start=${start} tables=${tables} ops=${ops} />
-    ${error ? html`<div class="fit bad" role="alert"><b>Not made.</b> ${error}</div>` : null}
     <div class="cs-foot"><label>Name <input class="mono" value=${it.name} placeholder="modes_2023" onInput=${(e) => set({ name: e.target.value })} /></label>
-      <button class="btn strong" disabled=${busy || Boolean(lacks)} onClick=${make}>Make the estimation</button>
       ${it.models.length ? html`<button class="link" onClick=${() => set(EMPTY)}>Start over</button>` : null}
-      <span class="mut sm">${lacks || html`Writes <span class="mono">estimations/${it.name.trim()}/</span>. Every number that the survey can tell is fitted, until you say less.`}</span></div>
+      <span class="mut sm">${it.name.trim() ? html`Writes <span class="mono">estimations/${it.name.trim()}/</span>. ` : ""}Nothing is written until you make it.</span></div>
   </div></main>`;
 }
 
@@ -126,7 +130,9 @@ function Made({ name, signature, go, saved, runs, terms, toRun, compare }) {
   return html`<main class="page csetup"><div class="cs-in">
     <div class="cs-head"><h1 class="mono">${name}</h1>
       <span class="right row-gap"><button class="btn" onClick=${() => setGoing(!going)}>Delete</button>
-        ${goes && its ? html`<button class="btn" onClick=${() => run({ stop: true })}>Stop</button>` : html`<button class="btn strong" disabled=${!ready || goes} title=${goes ? `The estimation ${fit.name} is going` : ""} onClick=${() => run({ name })}>${has ? "Fit it again" : "Start the fit"}</button>`}</span></div>
+        ${has && !(goes && its) ? html`<button class="btn" disabled=${!ready || goes} title=${goes ? `The estimation ${fit.name} is going` : ""} onClick=${() => run({ name })}>Fit it again</button>` : null}</span></div>
+    ${it.error ? null : html`<${Now} ...${{ fit: goes ? fit : null, its, found: has ? report.said : null, ready, checked: others || plan.said || plan.error, failed: mine && fit.status === "failed", stop: () => run({ stop: true }),
+      start: () => run({ name }), setUp: () => setTab("setup"), result: () => setTab("result"), runs, toRun }} />`}
     ${going ? html`<div class="notice" role="alert"><span>The files of <span class="mono">estimations/${name}</span> are deleted. What it found stays in <span class="mono">runs/${name}</span>, and so do values that were accepted.</span>
       <button class="btn" onClick=${async () => { if (await write("delete")) go(null); }}>Delete it</button><button class="btn" onClick=${() => setGoing(false)}>Keep it</button></div>` : null}
     ${it.error ? html`<div class="fit bad" role="alert"><b>The file does not read.</b> ${it.error}</div>` : html`
@@ -143,6 +149,24 @@ function Made({ name, signature, go, saved, runs, terms, toRun, compare }) {
             accepted=${(changes) => { saved(changes); again(); }} />` :
           mine ? null : html`<p>There is no result yet. ${ready ? "Start the fit to get one." : "See Set-up for what it still needs."}</p>`}`}`}
   </div></main>`;
+}
+
+// what to press now. fit: the one that is going, of this estimation (its) or of another; found: what the last one gave; failed: it broke off
+function Now({ fit, its, found, ready, checked, failed, stop, start, setUp, result, runs, toRun }) {
+  const next = (at, says, more, does) => html`<${Next} way=${ESTIMATE} at=${at} says=${says} more=${more}>${does}</${Next}>`;
+  const press = (label, go, off) => html`<button class="btn strong" disabled=${Boolean(off)} onClick=${go}>${label}</button>`;
+  if (fit && its) return next(2, "wait, it is fitting", "You can go to another screen meanwhile.", html`<button class="btn" onClick=${stop}>Stop</button>`);
+  if (fit) return next(2, "wait for the other fit", `The estimation ${fit.name} is going, and one goes at a time.`);
+  if (checked && !ready && !(found && !found.changed && ["kept", "accepted"].includes(found.standing))) return next(1, "fill in what is missing", "The yellow box in Set-up says what.", html`<${Where} at=".csetup .fit.care, .csetup .fit.bad" before=${setUp} />`);
+  const again = press("Fit it again", start, !ready);
+  if (failed) return next(2, "see why it did not finish", "Result says what went wrong. Change the set-up, or fit it again.", again);
+  if (!found) return next(2, "start the fit", "Everything in Set-up is filled in, and can stay as it is. Your project changes only when you accept the result.", press("Start the fit", start, !ready));
+  if (found.changed) return next(2, "fit it again", "The set-up has changed since the last fit.", again);
+  if (found.standing === "accepted") return next(5, "run your project with its new numbers", "They are the project's own now.", press("Go to Run", toRun));
+  if (found.standing === "dropped") return next(2, "fit it again", "The project does not have these numbers any more.", again);
+  if (found.standing !== "kept") return next(1, "change the set-up", "There is nothing to accept: Result says why. Fewer numbers to fit, or more people in the survey, can help.", press("Go to Set-up", setUp));
+  return next(3, "see what the new numbers do", "Run them beside your project. If you like them, accept them on Result: only then does your project change.",
+    html`<button class="link" onClick=${() => { result(); point(".vnext .btn.strong"); }}>Where do I accept?</button>${press("Run with them", () => runs(found.scenario))}`);
 }
 
 // whether it can start, and what it would do

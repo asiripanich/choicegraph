@@ -4036,7 +4036,10 @@ def test_a_calibration_is_set_up_run_accepted_and_taken_back_with_no_file_opened
     page.get_by_role("button", name="Use Tour mode").click()
     page.get_by_role("button", name="10 numbers in 6 groups").wait_for()  # the constants of the model that makes it
     make = page.get_by_role("button", name="Make the calibration")
-    assert make.is_disabled()  # no target yet
+    step = page.get_by_role("region", name="Next step")
+    assert make.count() == 0 and "Next: type a target" in step.inner_text()
+    step.get_by_role("button", name="Show me where").click()
+    page.wait_for_function("() => (document.activeElement.ariaLabel || '').startsWith('Target of')")
     page.get_by_label("Target of Train").fill("45")
     page.get_by_label("Target of Bike").fill("60")
     page.get_by_label("Target of Bike").press("Enter")
@@ -4069,7 +4072,12 @@ def test_an_estimation_is_set_up_fitted_and_accepted_with_no_file_opened(surveye
     before = (city / CSV).read_text()
     go(page, surveyed, "run")
     page.get_by_role("button", name="Estimate it").click()
+    step = page.get_by_role("region", name="Next step")
+    step.get_by_text("Next: make your first one").wait_for()
     page.get_by_role("button", name="+ New estimation").click()
+    step.get_by_text("Next: add a model to fit").wait_for()
+    step.get_by_role("button", name="Show me where").click()
+    page.wait_for_function("() => document.activeElement.ariaLabel === 'Add a model'")
     page.get_by_label("Add a model").select_option("tour_mode")
     page.get_by_text("The survey's tours have no column tour_mode").wait_for()
     page.get_by_label("What people chose").select_option("tours.said")
@@ -4086,13 +4094,61 @@ def test_an_estimation_is_set_up_fitted_and_accepted_with_no_file_opened(surveye
     page.get_by_role("button", name="Start the fit").click()
     page.get_by_text("The model explains their choices better than before").wait_for(timeout=60 * SECONDS)
     page.get_by_role("row", name="B cost").wait_for()
+    step.get_by_text("Next: see what the new numbers do").wait_for()
+    step.get_by_role("button", name="Where do I accept?").click()
+    page.wait_for_function("() => document.activeElement.textContent === 'Accept these numbers'")
     page.get_by_role("button", name="Accept these numbers").click()
     page.get_by_text("The project now has these numbers").wait_for()
+    step.get_by_text("Next: run your project with its new numbers").wait_for()
     assert (city / CSV).read_text() != before and not (city / "scenarios/modes_estimated.yaml").exists()
     page.get_by_role("button", name="Models").click()
     page.get_by_role("button", name="Revert all").click()
     page.get_by_text("Everything is back as it was").wait_for()
     assert (city / CSV).read_text() == before
+
+
+def test_the_next_step_of_an_estimation_follows_what_became_of_it(surveyed, page):
+    home = surveyed.answers.workspace.root / "estimations/modes"
+    home.mkdir(parents=True)
+    (home / "estimation.yaml").write_text(
+        "survey: ../../../survey\nmodels:\n  tour_mode: {observed: tours.said}\n"
+        "parameters:\n- {rows: {tour_mode: b_cost}}\n"
+    )
+    assert main(["estimate", "modes", str(surveyed.answers.workspace.root)]) == 0
+    changed: dict[str, dict] = {}  # what the page is told in place of the answer, by question
+
+    def answer(route) -> None:
+        said = route.fetch().json()
+        name = route.request.url.split("/api/estimation/")[1].split("?")[0]
+        route.fulfill(json={**said, **changed.get(name, {})})
+
+    page.route("**/api/estimation/*", answer)
+    going = {"name": "modes", "specification": None, "status": "running", "seconds": 3, "lines": []}
+    for told, says, button in (
+        ({}, "see what the new numbers do", "Run with them"),
+        ({"report": {"changed": True}}, "fit it again", "Fit it again"),
+        ({"report": {"standing": "dropped"}}, "fit it again", "Fit it again"),
+        ({"report": {"standing": "nothing"}}, "change the set-up", "Go to Set-up"),
+        ({"report": {"standing": "accepted"}}, "run your project with its new numbers", "Go to Run"),
+        ({"report": {"fit": None}}, "start the fit", "Start the fit"),
+        (
+            {"report": {"fit": None}, "plan": {"problems": ["No such column."]}},
+            "fill in what is missing",
+            "Show me where",
+        ),
+        ({"going": going}, "wait, it is fitting", "Stop"),
+        ({"going": {**going, "name": "others"}}, "wait for the other fit", None),
+        ({"going": {**going, "status": "failed"}}, "see why it did not finish", "Fit it again"),
+    ):
+        changed.clear()
+        changed.update(told)
+        page.goto("about:blank")
+        go(page, surveyed, "estimation/modes")
+        step = page.get_by_role("region", name="Next step")
+        step.get_by_text(f"Next: {says}", exact=True).wait_for()
+        buttons = step.get_by_role("button")
+        assert (buttons.last.inner_text() if buttons.count() else None) == button, says
+    page.unroute_all(behavior="wait")  # a page asks how a fit goes until it is closed
 
 
 def test_the_numbers_that_an_import_holds_are_seen_and_fitted_after_all(surveyed, page):
