@@ -30,17 +30,16 @@ are stand-ins, and no traffic count has tested it.
 
 **Without installing anything:** [a small Brisbane runs in your browser](in-your-browser.md#two-examples), with whole suburbs as zones and 5,000 homes.
 
-The whole one needs a clone of the repository, 3 GB of disk and 16 GB of memory. The first command downloads 430 MB and makes all the tables in
-about 10 minutes. The second fits the mode choice models to 59,000 tours and 113,000 trips.
+The whole one needs a clone of the repository, 3 GB of disk and 16 GB of memory. The first command downloads the zones, people, travel times and survey
+that we made, 521 MB. The second fits the mode choice models to 59,000 tours and 113,000 trips.
 
 ```console
-$ uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 --with fastexcel==0.22.0 \
-    python examples/brisbane/build.py
+$ uv run choicegraph fetch examples/brisbane/survey
 $ uv run choicegraph estimate modes examples/brisbane/project
 ```
 
-Two of the files change often, so your numbers will differ a little from the ones on these pages.
-[Make the model again](brisbane-reproduce.md) says which, and how much.
+The files never change, so your numbers are the ones on these pages. They are in [a repository of their own](https://github.com/asiripanich/choicegraph-data),
+with their credits. [Make the model again](brisbane-reproduce.md) shows how to build them from the public files.
 
 ## Find the data
 

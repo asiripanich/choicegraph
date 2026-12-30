@@ -1,5 +1,5 @@
 # The South East Queensland Travel Survey of 2017 to 2024: what 31,864 households did on one weekday. The newest year
-# is not in it: it is kept to calibrate and validate on. build.py makes inputs/.
+# is not in it: it is kept to calibrate and validate on. `choicegraph fetch` brings inputs/.
 extends: ../project
 skims: ../../project/inputs/skims.omx    # from survey/inputs/
 inputs:   # households and persons have the names that ../project gives them, in survey/inputs/
@@ -8,3 +8,9 @@ inputs:   # households and persons have the names that ../project gives them, in
   tours: tours
   trips: trips
   joint_tour_participants: joint_tour_participants
+fetch:   # beside those of ../project
+  the travel survey and what is counted from it:   # 9 MB
+    files: [survey/inputs/households, survey/inputs/persons, survey/inputs/tours, survey/inputs/trips, survey/inputs/joint_tour_participants]
+    from: https://github.com/asiripanich/choicegraph-data/releases/download/brisbane-1/brisbane-survey.tar.gz
+    sha256: bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+    to: "{here}/.."

@@ -37,16 +37,16 @@ are stand-ins, and no traffic count has tested the roads. [More](../../docs/bris
 two to try: pupils who live near their school walk or cycle, and high schools start 30 minutes later.
 [Who takes the children to school?](../../docs/brisbane-lifts.md)
 
-## Make it
+## Try it
 
 From the repository's folder:
 
 ```bash
-uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 --with fastexcel==0.22.0 python examples/brisbane/build.py
+uv run choicegraph fetch examples/brisbane/survey
 ```
 
-This downloads 430 MB, checks every file, and makes the zones, the network, the travel times, the people and the
-survey's tables. Then fit any part and look at its report, run the models, and look at them:
+This downloads 521 MB from [the repository of the examples' data](https://github.com/asiripanich/choicegraph-data): the zones, the travel times, the people, the
+roads and the survey's tables. Then fit any part and look at its report, run the models, and look at them:
 
 ```bash
 cd examples/brisbane
@@ -80,6 +80,12 @@ The models are fitted on 2017 to 2024. `calibrated/` moves some of their constan
 [What moved, and how the test went](../../docs/brisbane-calibration.md)
 
 ## Make the same model again
+
+```bash
+uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 --with fastexcel==0.22.0 python examples/brisbane/build.py
+```
+
+This downloads 430 MB from the publishers, checks every file, and makes all the tables again in about 10 minutes. `check.py` needs what it leaves in `work/`.
 
 - **Your numbers will differ a little.** Every file comes from its publisher, and two of them do not keep old files: Translink writes a new
   timetable over the last every day, and Overture Maps deletes a release of its roads and places after about two months. The build then
