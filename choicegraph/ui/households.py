@@ -25,7 +25,7 @@ import polars as pl
 from ..errors import ChoicegraphError, SpecError
 from . import whole_model
 from .choice import ChoiceInWords
-from .dashboard import Dashboard
+from .dashboard import Dashboard, areas_said
 from .day import DayInWords, asks, id_of, took_in_words
 from .words import Words
 from .workspace import shorter
@@ -97,7 +97,8 @@ class Households:
     def map_of(self, run: str) -> dict:
         """The zones as the map draws them: each at its point, `x` to the east and `y` to the north of the middle, and with its
         shape when the project says under `map:` where the shapes are, as it is now or as the run had it. `globe` says where on
-        the earth 0, 0 is and how many units a degree has, for the streets under the map; without it `unplaced` says why."""
+        the earth 0, 0 is and how many units a degree has, for the streets under the map; without it `unplaced` says why. `larger`:
+        the shapes are of these larger zones (core.diary.places.Larger)."""
         from ..core.diary.places import Globe
 
         p, _ = self.ground(run)
@@ -108,6 +109,9 @@ class Households:
             "points": points,
             "unit": p.unit,
             "shapes": p.shapes,
+            "larger": None
+            if p.larger is None
+            else {"said": areas_said(self.words(), p.larger.column), "ids": p.larger.ids, "of": p.larger.of},
             "credit": p.credit,
             "why": shorter(p.why, self.workspace.root),
             "globe": asdict(p.globe) if isinstance(p.globe, Globe) else None,
@@ -124,7 +128,11 @@ class Households:
         r = self.opened(run)
         given = (now.decl.zone_map if now is not None else None) or r.run.project.decl.zone_map
         zones = r.run.tables.zones
-        places = r.places if zones is None else shapes.onto(r.places, given, r.run.decl.entities[zones].key)
+        if zones is None:
+            return r.places, given
+        within = r.run.columns.stored(zones, given.of) if given is not None and given.of else None
+        larger = None if within is None or not within.dtype.is_integer() else within.to_list()
+        places = shapes.onto(r.places, given, r.run.decl.entities[zones].key, larger)
         return places, given
 
     # ------------------------------------------------------------------ the runs

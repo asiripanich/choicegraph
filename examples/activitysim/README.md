@@ -21,7 +21,7 @@ uv run choicegraph run WORK/arc --sample 2000                 # 10 s on 4 cores;
 but `sandag`: 77 MB for `mtc`, 9.1 GB for `mwcog`. `larger.yaml` lists the files, which come from ActivitySim's own resources.
 
 The maps of `choicegraph ui` need the shapes of the zones, which ActivitySim's data lack. `zone_maps.py` gets them from the agencies, checks them and cuts them to the
-zones of the example. MWCOG, SEMCOG and SANDAG have none.
+zones of the example. SEMCOG's are of its large zones, and MWCOG and SANDAG have none.
 
 The data are under ActivitySim's licence, and the shapes belong to the agencies that `zone_maps.py` names. No data file is kept in this repository, and each download is checked against its checksum.
 

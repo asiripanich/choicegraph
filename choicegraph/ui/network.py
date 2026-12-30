@@ -156,7 +156,7 @@ class Roads:
         import polars as pl
 
         from ..core.dashboard import homes
-        from ..core.dashboard.where import FULL
+        from ..core.panels import by_zone
 
         self._newest[page] = max(asked, self._newest.get(page, 0))
         runs = self.dashboard.board.on_network(run)[run]
@@ -176,8 +176,10 @@ class Roads:
         ids, areas = self.dashboard.board.zones(run)
         among = None
         if not zones and areas:
-            crowded = areas[0] if len(ids) > FULL else None
-            among = next((a for a in areas if a[0].column == by), crowded)
+            first = by_zone.start([a for a, _ in areas], len(ids), self.dashboard.larger())
+            among = next((a for a in areas if a[0].column == by), None) or next(
+                (a for a in areas if a[0] is first), None
+            )
         names = [c for c in table.columns if c not in (homes.ZONE, homes.AMOUNT, homes.SAMPLED)]
         at = {zone: k if among is None else among[0].of[k] for k, zone in enumerate(ids)}
         n = len(ids) if among is None else len(among[0].values)

@@ -196,19 +196,51 @@ def test_a_project_gets_the_shapes_of_its_own_zones(three_zones, tmp_path, monke
     assert (project / "project.yaml").read_text(encoding="utf-8").endswith(said)
 
 
+def test_a_project_of_small_zones_gets_the_shapes_of_its_large_ones(three_zones, tmp_path, monkeypatch):
+    file, project = three_zones
+    maps = build.zone_maps
+    (project / "inputs/land_use.csv").write_text("TAZ,big,acres\n11,1,100\n12,2,306\n13,1,206\n", encoding="utf-8")
+    entities = project / "packages/activitysim/entities.yaml"
+    entities.parent.mkdir(parents=True)
+    entities.write_text("entities:\n  zones:\n    key: zone_id\n    attrs:\n    - acres\n", encoding="utf-8")
+    monkeypatch.setitem(maps.SOURCES, "semcog", maps.Source("", "Zones: us", "n", size="acres", of="big"))
+    monkeypatch.setattr(maps, "fetched", lambda *_: file)
+    maps.add("semcog", project, tmp_path)
+    found = json.loads((project / "inputs/zones.geojson").read_text(encoding="utf-8"))["features"]
+    assert [f["properties"] for f in found] == [{"big": 1}, {"big": 2}]
+    assert "  id: big\n" in (said := (project / "project.yaml").read_text(encoding="utf-8")) and "  of: big  #" in said
+    assert entities.read_text(encoding="utf-8").endswith("    attrs:\n    - big\n    - acres\n")
+
+
+def test_zones_with_other_numbers_are_taken_in_the_order_of_their_county(tmp_path):
+    named = [("0030", "1"), ("0010", "1"), ("0005", "2"), ("0020", "1")]  # the number and the county of each shape
+    shapes = [
+        {
+            "type": "Feature",
+            "properties": {"code": code, "COUNTYFP10": county},
+            "geometry": {"type": "Polygon", "coordinates": [_square(x)]},
+        }
+        for x, (code, county) in enumerate(named)
+    ]
+    file = tmp_path / "all.geojson"
+    file.write_text(json.dumps({"type": "FeatureCollection", "features": shapes}), encoding="utf-8")
+    source = build.zone_maps.Source("", "", "code", county="1", first=7)
+    assert build.zone_maps.cut(file, source, [7, 9]) == {7: [[_square(1)]], 9: [[_square(0)]]}
+
+
 def test_shapes_of_other_zones_are_refused(three_zones):
     file, _ = three_zones
     maps = build.zone_maps
-    shapes = maps.cut(file, "n", [1, 2])
+    shapes = maps.cut(file, maps.Source("", "", "n"), [1, 2])
     maps.check(shapes, {1: 1.24, 2: 1.24})
     with pytest.raises(SystemExit, match="other zones"):
         maps.check(shapes, {1: 1.24, 2: 5.0})
     with pytest.raises(SystemExit, match="no shape for 1 zones, such as .9.: it is not of this model's zones"):
-        maps.cut(file, "n", [1, 9])
+        maps.cut(file, maps.Source("", "", "n"), [1, 9])
 
 
 def test_shapes_on_a_flat_map_get_degrees(three_zones, monkeypatch):
     maps, metres = build.zone_maps, 111319.4908  # a degree at the equator
     flat = replace(maps.zone_files.read(three_zones[0]), system=maps.zone_files.System(False, metres, web=True))
     monkeypatch.setattr(maps.zone_files, "read", lambda _: flat)
-    assert maps.cut(three_zones[0], "n", [1, 2]) == {n: [[_square(n)]] for n in (1, 2)}
+    assert maps.cut(three_zones[0], maps.Source("", "", "n"), [1, 2]) == {n: [[_square(n)]] for n in (1, 2)}

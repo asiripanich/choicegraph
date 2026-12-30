@@ -39,7 +39,6 @@ from ..steps.steps import ModelStep
 from .rows import plain
 
 EVERY = "all"  # the option that is every row
-FULL = 100  # zones: with more, a map starts with larger areas
 SMALL = 5e-5  # a smaller change is shown as 0, and may be the rounding of the weights
 
 Pick = Callable[[tuple], bool]
@@ -112,10 +111,12 @@ def first(panels: Mapping[str, dict], whys: Mapping[str, str], column: str) -> s
     return max(can, key=lambda name: moved(name) if moved(name)[1] else (False, 0.0), default="")
 
 
-def asked(index: Index, panel: dict, key: str, nest: bool, at: str, by: str | None, column: str) -> Asked:
+def asked(
+    index: Index, panel: dict, key: str, nest: bool, at: str, by: str | None, column: str, larger: str | None = None
+) -> Asked:
     """The question in full. panel: as JSON has it; key: JSON, EVERY, or "" for the option that moved most in the column;
     at: a place by its name, "" for the first; by: a column of the zones, "" for the zones as they are, None for what there is
-    to start with."""
+    to start with (by_zone.start, which takes `larger`)."""
     its, decl = index.shown.shown[panel["name"]], index.decl
     if (
         key == EVERY or its.summary.kind == "bins" or (not key and panel["by_zone"])
@@ -131,14 +132,10 @@ def asked(index: Index, panel: dict, key: str, nest: bool, at: str, by: str | No
     if place is None:
         raise SpecError(f"{at!r} does not say where the {its.entity} are: {', '.join(p.name for p in places)} do")
     areas = by_zone.areas(decl, index.zones, lambda name: index.stored(index.zones, name))
-    crowded = len(index.keys(index.zones)) > FULL
-    among = (
-        next((a for a in areas if a.column == by), None)
-        if by
-        else areas[0]
-        if areas and by is None and crowded
-        else None
-    )
+    if by:
+        among = next((a for a in areas if a.column == by), None)
+    else:
+        among = by_zone.start(areas, len(index.keys(index.zones)), larger) if by is None else None
     if by and among is None:
         names = ", ".join(a.column for a in areas) or "none does"
         raise SpecError(f"{by!r} does not put the zones together: {names}")

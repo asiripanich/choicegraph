@@ -9,6 +9,7 @@ import {
 import { chanceSays, ended, goesHome, Icon, iconOf, lower, notDrawn, RARE, timeSays, whoseSays } from "./day-timeline.js";
 import { onPage } from "./look.js";
 import { wholeAddress } from "./whole-model.js";
+import { drawnOf } from "./zone-areas.js";
 import { MiniMap, VIOLET } from "./zone-map.js";
 
 const FEW = 6, SHORT = 10;  // options that are shown at first, and as many as are shown all
@@ -31,10 +32,12 @@ function rampOf(colours, steps) {
 export function useChoice({ h, choice, got, places, drawing }) {
   const [picked, setPicked] = useState({});  // {view, layer, rival, far, all} of each choice by its id: it is as it was left when one comes back
   const now = choice && picked[choice.id] || {}, set = (to) => setPicked((was) => ({ ...was, [choice.id]: { ...was[choice.id], ...to } }));
-  const pointer = useMemo(makePointer, []), shown = useRef(null), zones = drawing ? places : null;
+  const pointer = useMemo(makePointer, []), shown = useRef(null);
+  const drawn = useMemo(() => places && drawing ? drawnOf(places) : null, [places, !drawing]), zones = drawn && drawn.zones, of = drawn && drawn.of;
   const answer = choice && got.fresh ? got.answer : null, zoned = !!choice && choice.kind === "where";
-  const index = useMemo(() => new Map(places ? places.ids.map((id, i) => [id, i]) : []), [places]);
-  const space = useMemo(() => answer && spaceOf(answer, (zone) => (places && places.names[index.get(zone)]) || h.place(zone)), [answer, places]);
+  const row = useMemo(() => new Map(places ? places.ids.map((id, i) => [id, i]) : []), [places]);  // of a zone in `places`
+  const index = drawn ? drawn.at : row;  // its place on the map, which zones have in common that lie in one larger zone (`of`)
+  const space = useMemo(() => answer && spaceOf(answer, (zone) => (places && places.names[row.get(zone)]) || h.place(zone)), [answer, places]);
   const known = space && space.looked ? space : null, wait = !!choice && !space && !got.error;
 
   const views = useMemo(() => known && known.zoned ? viewsOf(known, choice) : [], [known]);
@@ -44,9 +47,9 @@ export function useChoice({ h, choice, got, places, drawing }) {
     return known.zoned ? middleOf(known.all, h.home, zones, index) : [...new Set(known.reach.map((r) => r.zone))].flatMap((zone) => aroundOf(zone, zones, index));
   }, [known, zones]);
   const base = drawing ? [...drawing.frame, ...middle] : [];
-  const layers = useMemo(() => zones && known ? layersOf(known, zones, index, inside(base, zones)) : [], [known, zones, drawing]);
+  const layers = useMemo(() => zones && known ? layersOf(known, zones, index, inside(base, zones), of && places.larger.of) : [], [known, zones, drawing]);
   const layer = layers.find((l) => l.key === (now.layer === undefined && !zoned ? "reach 0" : now.layer)) || null;
-  const fills = useMemo(() => layer ? layer.fills : view && zones ? fillsOf(view, zones, index) : null, [layer, view, zones]);
+  const fills = useMemo(() => layer ? layer.fills : view && zones ? fillsOf(view, zones, index, of) : null, [layer, view, zones]);
   const rival = !known ? null : now.rival !== undefined && known.all.at(now.rival) >= 0 ? now.rival : rivalOf(known);
   const pick = (key, far) => set(key === known.taken || key === rival ? { rival: undefined, far } : { rival: key, far });
   const at = (zone) => pointOf(zones, index.get(zone));
@@ -56,19 +59,25 @@ export function useChoice({ h, choice, got, places, drawing }) {
     const far = now.far && at(rival) && !within(boxOf(base), at(rival)) ? [at(rival)] : [], points = [...base, ...far];
     shown.current = { points, key: `${drawing.key}|${JSON.stringify(points.slice(drawing.frame.length))}` };
   }
-  const items = useMemo(() => zones && zoned ? markedOf({ choice, known, view: layer ? null : view, rival, pick, index, at }) : [],
+  const items = useMemo(() => zones && zoned ? markedOf({ choice, known, view: layer ? null : view, rival, pick, index, at, of }) : [],
     [choice, known, view, layer, rival, zones]);
   const open = (zone) => !!known && known.zoned && known.all.at(zone) >= 0;
+  const next = (i) => of[i] && known.all.keys.find((zone) => index.get(zone) === i && zone !== known.taken && zone !== rival);  // the likeliest to compare
+  const saysAll = (i) => {
+    const zone = known && known.zoned ? next(i) : undefined, n = of[i] ? of[i].length : 0;
+    return [zones.names[i], layer ? layer.says(i) && `${layer.says(i)} on average` : view && `${sumSays(view, i, index)}, in all its ${n === 1 ? "one zone" : `${n} zones`}`,
+      zone !== undefined && `Click to compare ${zoneSays(h.place(zone), zone)}, the likeliest here`].filter(Boolean).join("\n");
+  };
   const says = (i) => {
     const zone = zones.ids[i], name = zoneSays(zones.names[i] || h.place(zone), zone), compare = open(zone) && zone !== known.taken && zone !== rival;
     return [name, layer ? layer.says(i) : view && view.says(zone), compare && "Click to compare"].filter(Boolean).join("\n");
   };
   return {
-    space, known, wait, error: choice && got.error, zones, index, views, view, layers, layer, rival, pick,
+    space, known, wait, error: choice && got.error, zones, index, row, of, views, view, layers, layer, rival, pick,
     setView: (key) => set({ view: key, layer: null }), setLayer: (key) => set({ layer: layer && layer.key === key ? null : key }),
     all: !!now.all, setAll: (all) => set({ all }), point: (zone) => pointer.at(index.get(zone) ?? -1),
-    fills, frame: shown.current, base, items, pointer, says: view || layer ? says : undefined,
-    go: known && known.zoned ? (i) => { if (open(zones.ids[i])) pick(zones.ids[i]); } : undefined,
+    fills, frame: shown.current, base, items, pointer, says: view || layer ? of ? saysAll : says : undefined,
+    go: known && known.zoned ? of ? (i) => { const zone = next(i); if (zone !== undefined) pick(zone); } : (i) => { if (open(zones.ids[i])) pick(zones.ids[i]); } : undefined,
   };
 }
 
@@ -116,9 +125,22 @@ function neighboursOf(near, c) {
   };
 }
 
-// the colours of the zones by the class of their share, in the order of the map's zones. In a list of some zones the last ones are seen as well
-function fillsOf({ key, list }, zones, index) {
+// what the zones of a larger zone have together: a part of the chance, or of the neighbours
+function sumSays({ list }, i, index) {
+  const its = list.keys.map((_, k) => k).filter((k) => index.get(list.keys[k]) === i), sum = (values) => its.reduce((all, k) => all + values[k], 0);
+  return list.counts ? `${count(sum(list.counts))} of the ${count(list.of)} neighbours` : `${its.length ? chanceSays(sum(list.share)) : "no"} chance`;
+}
+
+// the colours of the zones by the class of their share, in the order of the map's zones. In a list of some zones the last ones are seen as well.
+// of: there where the map has larger zones, whose shares are those of their zones together
+function fillsOf({ key, list }, zones, index, of) {
   const fills = new Array(zones.ids.length).fill(null), least = key === "all" ? 0 : 1;
+  if (of) {
+    const sums = new Array(fills.length).fill(0);
+    list.keys.forEach((zone, k) => { if (index.has(zone)) sums[index.get(zone)] += list.share[k]; });
+    classesOf(sums).forEach((k, i) => { const shade = sums[i] > 0 ? Math.max(k, least) : 0; if (shade) fills[i] = VIOLET[shade]; });
+    return fills;
+  }
   classesOf(list.share).forEach((k, at) => {
     const i = index.get(list.keys[at]), shade = Math.max(k, least);
     if (i !== undefined && shade) fills[i] = VIOLET[shade];
@@ -127,19 +149,24 @@ function fillsOf({ key, list }, zones, index) {
 }
 
 // The parts of the utility and what the model knows of a zone, each over the zones: [{key, name, kind, fills, says(i)}]. A part that is the
-// same everywhere is no map
-function layersOf(space, zones, index, among) {
+// same everywhere is no map. larger: for each zone the place of the larger one that the map has in its stead, which gets their mean
+function layersOf(space, zones, index, among, larger) {
+  const mean = (pairs) => {
+    const sums = zones.ids.map(() => [0, 0]);
+    for (const [i, v] of pairs) if (i >= 0 && v !== null && v !== undefined) { sums[i][0] += v; sums[i][1] += 1; }
+    return sums.map(([sum, n]) => n ? sum / n : null);
+  };
   const layer = (key, name, kind, values, words, own) => {
     const some = values.filter((v) => v !== null);
     if (some.every((v) => v === some[0])) return null;
     const fills = levelsOf(values, among).map((x) => x === null ? null : SHADES[Math.round(x * (SHADES.length - 1))]);
     return { key, name, kind, own, fills, says: (i) => values[i] === null ? "" : `${name} ${words(values[i])}` };
   };
-  if (!space.zoned) return space.reach.map((r, at) => layer(`reach ${at}`, r.says, "reach", r.values, shortly, index.get(r.zone))).filter(Boolean);
+  if (!space.zoned) return space.reach.map((r, at) => layer(`reach ${at}`, r.says, "reach", larger ? mean(r.values.map((v, k) => [larger[k], v])) : r.values, shortly, index.get(r.zone))).filter(Boolean);
   const places = space.all.keys.map((zone) => index.get(zone));
   return space.all.parts.map(({ name, adds }, at) => {
-    const values = new Array(zones.ids.length).fill(null);
-    adds.forEach((v, k) => { if (places[k] !== undefined) values[places[k]] = v; });
+    const values = larger ? mean(adds.map((v, k) => [places[k] ?? -1, v])) : new Array(zones.ids.length).fill(null);
+    if (!larger) adds.forEach((v, k) => { if (places[k] !== undefined) values[places[k]] = v; });
     return layer(`part ${at}`, name, "part", values, (v) => `${v > 0 ? "+" : ""}${v.toFixed(2)}`);
   }).filter(Boolean);
 }
@@ -173,17 +200,19 @@ function inside(points, { points: { x, y } }) {
 }
 
 // what the map draws of a choice of a zone: rings round the one taken and the one it is beside, and their names with those of the likeliest
-function markedOf({ choice, known, view, rival, pick, index, at }) {
+function markedOf({ choice, known, view, rival, pick, index, at, of }) {
   const then = choice.now && choice.now.zone !== null && choice.now.zone !== rival && at(choice.now.zone);
   const own = at(choice.zone), other = known && rival !== null && at(rival), its = other && known.all.says[known.all.at(rival)];
   const list = view && view.list, most = matchMedia("(max-width: 560px)").matches ? 2 : 4;
   const share = (zone) => list && list.at(zone) >= 0 ? chanceSays(list.share[list.at(zone)]) : "";
   const label = (zone, says, more) => ({ kind: "label", at: at(zone), text: says, more: share(zone), gap: 14, ...more });
   const names = new Set([choice.took, its, then && choice.now.says]), some = [];  // a name is written once
+  const full = new Set(of ? [choice.zone, other && rival].map((zone) => index.get(zone)) : []);  // a larger zone has the label of one of its zones
   for (let i = 0; list && i < Math.min(40, list.keys.length) && some.length < most; i++) {
     const zone = list.keys[i], says = list.says[i];
-    if (names.has(says) || !at(zone) || zone === rival) continue;
+    if (names.has(says) || !at(zone) || zone === rival || full.has(index.get(zone))) continue;
     names.add(says);
+    if (of) full.add(index.get(zone));
     some.push(label(zone, says, { says: `${zoneSays(says, zone)}\n${view.says(zone)}`, go: known.all.at(zone) < 0 ? undefined : () => pick(zone) }));
   }
   return [
@@ -452,7 +481,7 @@ function stillSays(names, others) {
 // the parts of the utility over the zones, which add up to the chance
 function Parts({ c, seen }) {
   const { zones, index, layers, layer, setLayer, setView, views, view, base } = seen, parts = layers.filter((l) => l.kind === "part");
-  const chance = useMemo(() => zones && views.length ? fillsOf(views[0], zones, index) : null, [zones, views]);
+  const chance = useMemo(() => zones && views.length ? fillsOf(views[0], zones, index, seen.of) : null, [zones, views]);
   if (!zones || !parts.length) return null;
   const map = (sign, name, fills, on, act) => html`<button key=${name} class="hh-mini" aria-pressed=${on} aria-label=${`${name}, on the large map`} onClick=${act}>
     <${Small} zones=${zones} fills=${fills} frame=${base} ring=${index.get(c.zone)} /><span>${sign}${name}</span></button>`;
@@ -466,10 +495,10 @@ const Small = ({ zones, fills, frame, ring }) => useMemo(() => html`<${MiniMap} 
   width=${104} height=${68} />`, [zones, fills, ring, JSON.stringify(frame)]);
 
 // what the model knows of the zone that the person lives in, or works in, beside all the others
-function Known({ h, seen: { known, zones, index, layers, layer, setLayer, base } }) {
+function Known({ h, seen: { known, zones, row, layers, layer, setLayer, base } }) {
   if (known.zoned || !known.reach.length) return null;
   const one = (r, k) => {
-    const l = layers.find((x) => x.key === `reach ${k}`), own = r.values[index.get(r.zone)] ?? null, on = !!l && layer === l;
+    const l = layers.find((x) => x.key === `reach ${k}`), own = r.values[row.get(r.zone)] ?? null, on = !!l && layer === l;
     const words = html`<span><b>${r.says}</b> ${r.value === null ? "not known" : `${shortly(r.value)}${r.unit ? ` ${r.unit}` : ""}`}
       ${r.value === null || own === null ? null : html`<span class="mut">, ${amongSays(r.values, own)}</span>`}
       ${r.description ? html`<br /><span class="mut hh-tiny">${r.description}</span>` : null}</span>`;

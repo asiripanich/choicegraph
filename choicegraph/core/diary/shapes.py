@@ -22,7 +22,7 @@ from ...errors import ChoicegraphError, DataError
 from ..settings import zone_files
 from ..settings.zone_files import System, ZoneFile
 from ..settings.zone_map import KEY, ZoneMap, lacks, unnamed
-from .places import A_DEGREE, METRES, Globe, Places, Way
+from .places import A_DEGREE, METRES, Globe, Larger, Places, Way
 
 # How far a line may move: the width of the region over WIDE, half a pixel when all of it is in a large window, and near a small
 # zone its width over NARROW. When more than MOST points are left (1.4 MB of JSON), all lines may move further.
@@ -42,12 +42,14 @@ class Shapes:
     way: Way
 
 
-def onto(places: Places, given: ZoneMap | None, key: str) -> Places:
+def onto(places: Places, given: ZoneMap | None, key: str, within: Sequence[int | None] | None = None) -> Places:
     """The zones with their shapes, each with its point inside its own shape. One that the file does not have keeps the point
     it has. When the file is not there or does not fit, the zones come back as they are, and `why` says it. key: of the
-    zones table."""
+    zones table. within: where the shapes are of larger zones (`of:`), the one of each zone; None: the run has no such column."""
     if given is None or not given.places or not places.ids:
         return places
+    if given.of:
+        return _by_larger(places, given, given.of, within)
     try:
         if not given.file.is_file():
             raise DataError(f"{given.file} is not there, which {KEY}: in project.yaml names")
@@ -67,6 +69,31 @@ def onto(places: Places, given: ZoneMap | None, key: str) -> Places:
         why=why if gone else "",
         globe=found.globe,
         way=found.way,
+    )
+
+
+def _by_larger(places: Places, given: ZoneMap, column: str, within: Sequence[int | None] | None) -> Places:
+    """The zones, each at the point of the larger zone that it is in."""
+    if within is None:
+        return replace(
+            places,
+            why=f"the zones have no shapes: the run's zones have no whole numbers in a column {column}, which {KEY}: names",
+        )
+    number = {large: k for k, large in enumerate(sorted({v for v in within if v is not None}))}
+    larger = Larger(column, list(number), [-1 if v is None else number[v] for v in within])
+    drawn = onto(Places(larger.ids), replace(given, of=None), column)
+    if drawn.shapes is None or drawn.x is None or drawn.y is None:
+        return replace(places, why=drawn.why)
+    first = {k: i for i, k in reversed(list(enumerate(larger.of)))}
+    return replace(
+        drawn,
+        ids=places.ids,
+        names=places.names,
+        x=[None if k < 0 else drawn.x[k] for k in larger.of],
+        y=[None if k < 0 else drawn.y[k] for k in larger.of],
+        shapes=[drawn.shapes[k] if k >= 0 and first[k] == i else None for i, k in enumerate(larger.of)],
+        larger=larger,
+        why=drawn.why.replace("not every zone", f"not every {column}"),
     )
 
 

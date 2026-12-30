@@ -177,11 +177,13 @@ def _zones_notes(pdecl: ProjectDecl, given: zone_map.ZoneMap, options: dict) -> 
     if seen.without:
         said = f"{file} may be drawn without a scale: {seen.without}. Shapes in degrees are drawn right"
         notes.append(ToGet(f"{zone_map.KEY}: {said}"))
+    if given.of:
+        notes += _no_larger(pdecl, given.of)
     if has is None or given.id in (*has, "id"):  # id may be the feature's own
         return notes
     if given.id:
         return [*notes, ToGet(f"{zone_map.KEY}: {zone_map.lacks(file, given.id, has)}")]
-    key = _key_of_zones(pdecl, has)
+    key = given.of or _key_of_zones(pdecl, has)
     if not key or seen.numbered is not False:
         return notes
     return [*notes, ToGet(f"{zone_map.KEY}: {zone_map.unnamed(file, key, has)}")]
@@ -196,9 +198,27 @@ def _key_of_zones(pdecl: ProjectDecl, has: Collection[str]) -> str | None:
         return None
     if {entity.key for entity in decl.entities.values()} & set(has):
         return None
+    table = _zones_of(decl)
+    return decl.entities[table].key if table else None
+
+
+def _zones_of(decl: Declarations) -> str | None:
     starts = [link.target for link in decl.links.values() if link.name == "origin" and not link.many]
     homes = [link.target for link in decl.one_links(HOUSEHOLDS)] if HOUSEHOLDS in decl.entities else []
-    return next((decl.entities[table].key for table in (*starts, *homes) if table in decl.entities), None)
+    return next((table for table in (*starts, *homes) if table in decl.entities), None)
+
+
+def _no_larger(pdecl: ProjectDecl, column: str) -> list[ToGet]:
+    """What to say when the table of the zones does not have the column that `of:` names, as no run keeps it then."""
+    try:
+        decl = pdecl.declarations()
+    except ChoicegraphError:
+        return []
+    table = _zones_of(decl)
+    if table is None or column in decl.entities[table].attrs:
+        return []
+    said = f"of: names {column}, which is not among the columns of {table} in entities.yaml: write it there"
+    return [ToGet(f"{zone_map.KEY}: {said}")]
 
 
 def _shown(path: Path, root: Path) -> str:

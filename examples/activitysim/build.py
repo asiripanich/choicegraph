@@ -223,7 +223,7 @@ def main() -> None:
             if args.name == "semcog":
                 larger["skims_added.omx"] = _semcog_skims(cache / wants["called"], larger)
         make_project(args.name, project, examples, larger)
-        zone_maps.add(args.name, project, cache)
+        zone_maps.add(args.name, project, cache, larger=args.larger)
     else:
         files = fetch(cache / args.name, SANDAG, SANDAG_SHA256)
         make_project(args.name, project, cache)

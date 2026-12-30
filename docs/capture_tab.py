@@ -131,6 +131,21 @@ def washington(browser: Browser, address: str, out: Path) -> None:
     page.close()
 
 
+def michigan(browser: Browser, address: str, out: Path) -> None:
+    """Another of them, whose map is of larger zones than the model's: where people work."""
+    page = browser.new_page(viewport={"width": 1440, "height": 860}, device_scale_factor=2)
+    page.set_default_timeout(60_000)
+    opened(page, f"{address}?example=semcog")
+    page.evaluate("location.hash = 'results?base=base&show=map&open=workplace_location'")
+    page.get_by_role("article", name="Map").wait_for()
+    page.get_by_text("Shapes and colours are of a whole TAZ").scroll_into_view_if_needed()
+    page.mouse.move(2, 855)
+    page.wait_for_timeout(2500)
+    page.screenshot(path=out / "_static/in-your-browser-michigan.png")
+    print("in-your-browser-michigan")
+    page.close()
+
+
 def versions(browser: Browser, address: str, out: Path) -> None:
     """The menu of the versions beside the name of the app, at the top left."""
     page = browser.new_page(viewport={"width": 1440, "height": 860}, device_scale_factor=2)
@@ -163,6 +178,7 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         versions(browser, address, out)
         brisbane(browser, address, out)
         washington(browser, address, out)
+        michigan(browser, address, out)
         more_bikes(browser, address, out)
         on_a_phone(browser, address, out)
         browser.close()

@@ -101,7 +101,11 @@ def test_a_run_alone_has_its_own_numbers(project):
 def test_what_is_shown_when_nothing_is_asked(project, monkeypatch):
     """The decision and the option that moved most, by home; and by larger areas where there are many zones."""
     assert Board(project).where("base", ["drive"], run="drive")["by"] == ""
-    monkeypatch.setattr(where, "FULL", 3)
+    board = Board(project)
+    board.larger = "county"  # the shapes of the map are of these
+    assert board.where("base", ["drive"], run="drive")["by"] == "county"
+    assert board.where("base", ["drive"], run="drive", by="")["by"] == ""
+    monkeypatch.setattr(by_zone, "FULL", 3)
     got = Board(project).where("base", ["drive"], run="drive")
     assert (got["panel"], got["at"], got["by"], got["why"]) == ("how", HOME, "county", "")
     assert [p["name"] for p in got["places"]] == [TO, WORK, HOME]

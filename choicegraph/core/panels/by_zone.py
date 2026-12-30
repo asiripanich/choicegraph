@@ -30,6 +30,7 @@ if TYPE_CHECKING:
     from .panels import Panel
 
 NOWHERE = -1  # the place of a row whose zone is not known, or is in no area
+FULL = 100  # zones: with more, a map starts with larger areas
 FEWEST = 2  # areas that a column has to tell apart
 
 
@@ -91,6 +92,13 @@ def areas(decl: Declarations, zones: str, stored: Callable[[str], pl.Series | No
         if not any(len(values) == len(a.values) and len(set(zip(of, a.of))) == len({*of}) for a in out):
             out.append(Areas(name, values, of))
     return sorted(out, key=lambda a: -len(a.values))
+
+
+def start(areas: Sequence[Areas], zones: int, larger: str | None) -> Areas | None:
+    """What a map begins with: the larger zones that its shapes are of (`of:` under map:), else the most areas where there are many
+    zones, else None, the zones as they are."""
+    own = next((a for a in areas if a.column == larger), None)
+    return own or (areas[0] if areas and zones > FULL else None)
 
 
 def why_not(tree: Mapping[str, Level], panel: Panel) -> str:
