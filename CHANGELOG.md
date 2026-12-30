@@ -5,6 +5,8 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **ActivitySim's Atlanta, Washington and Seattle examples have maps of their zones.** Their data give each zone a number and no place, so the browser app had no map for Atlanta and Seattle, and dots for Washington. `examples/activitysim/build.py` and the
+  examples in the browser tab now get the shapes from the agencies that drew them, and check them against the sizes in the zones table ([Where the maps come from](docs/activitysim-models.md#where-the-maps-come-from)).
 - **The heading of a household on the Explain tab is shorter.** A figure with a number stands for the adults, a child with a balloon for the children, and the place follows, so more of its people fit beside it. A pointer over it, and a screen reader, get the whole sentence, such as *3 adults and 2 children in zone 13* ([Explain](docs/ui-results.md#explain)).
 - **The browser app has a short address, [cg.amarin.dev/app](https://cg.amarin.dev/app/).** `cg.amarin.dev/app/?example=brisbane` starts with Brisbane. The long addresses still work ([Run a model in your browser](docs/in-your-browser.md)).
 - **The browser app says No problems found when `choicegraph lint` finds nothing wrong**, in place of Every step fits, which read like the fit of an estimation. A step says No problems or how many it has ([The browser app](docs/ui.md)).

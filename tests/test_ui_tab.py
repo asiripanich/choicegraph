@@ -312,15 +312,6 @@ def test_a_part_of_the_homes_is_kept_with_their_people(tmp_path):
     assert pl.read_csv(tmp_path / "homes.csv").equals(homes)  # the same ones each time
 
 
-def test_the_zones_of_washington_are_around_the_national_mall(tmp_path):
-    pytest.importorskip("pyproj")
-    zones = tmp_path / "zones.csv"
-    zones.write_text("TAZ,TAZXCRD,TAZYCRD\n1,1298543,446898\n")
-    agencies._on_the_earth(zones)
-    lon, lat = pl.read_csv(zones).select("lon", "lat").row(0)
-    assert (lon, lat) == (pytest.approx(-77.036, abs=0.02), pytest.approx(38.893, abs=0.02))
-
-
 def test_each_example_of_an_agency_has_a_name_and_says_that_it_is_a_small_part():
     assert set(agencies.HOMES) == set(agencies.EXAMPLES) and set(agencies.HOMES) <= set(build.EXAMPLES)
     assert all("say nothing about the region" in says for _, says in agencies.EXAMPLES.values())

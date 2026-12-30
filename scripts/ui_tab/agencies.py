@@ -2,7 +2,7 @@
 
     data      a part of the homes, always the same ones, and only the files that the model reads
     skims     the store alone, which a run would make first, as it is smaller than the files it is made from
-    map       the shapes of the zones, from the agency that drew them (examples/activitysim/zone_maps.py)
+    map       the shapes of the zones, as examples/activitysim/zone_maps.py gets them; Michigan has none
 
 SANDAG's is not here, since its skims alone would be a download of 180 MB, nor plain MTC, which myregion is.
 """
@@ -20,7 +20,6 @@ import numpy as np
 import polars as pl
 import yaml
 
-from choicegraph.core.settings.zone_files import System, to_degrees
 from choicegraph.omx import convert_omx
 from choicegraph.twozone import write_two_zone_store
 
@@ -44,7 +43,6 @@ EXAMPLES = {
     name: (listed, f"A small part of {place}, with {HOMES[name]:,} homes: the results say nothing about the region.")
     for name, (listed, place) in PLACES.items()
 }
-MARYLAND = System(metres=1200 / 3937, said="EPSG:2248")  # the flat map of MWCOG's TAZXCRD and TAZYCRD, in feet
 SMALL_ZONES = re.compile(r"^    python: adapters\.py:write_skims\n    args:\n(?:      .*\n)+", re.MULTILINE)
 README = """# {title}, from ActivitySim's {called}
 
@@ -97,7 +95,6 @@ def make(name: str, folder: Path, examples: Path, cache: Path) -> None:
     if name == "mwcog":
         # its models can leave the sixth person of a home nothing to choose, and ActivitySim passes over such a home too
         text += "\nskip_failed_households: 1%\n"
-        _on_the_earth(inputs / f"{tables['zones']['file']}.csv")
     settings.write_text(text, encoding="utf-8")
     builder.zone_maps.add(name, folder, cache)
     kept = {f"{table['file']}.csv" for table in tables.values()} | {builder.zone_maps.FILE}
@@ -136,13 +133,3 @@ def _two_zone_store(inputs: Path, zones: dict, omx: list[Path]) -> None:
     pairs = {inputs / file: names for file, names in wants["pair_skims"].items()}
     small, large = table[key].to_numpy(), table["TAZ"].to_numpy()
     write_two_zone_store(inputs / "skims", small, large, omx, pairs, ignore=wants["ignore_skims"])
-
-
-def _on_the_earth(zones: Path) -> None:
-    """Add the lon and lat of each zone to MWCOG's table, for the maps. Without pyproj there are none."""
-    table = pl.read_csv(zones, infer_schema_length=None)
-    found = to_degrees(MARYLAND, table["TAZXCRD"].to_numpy(), table["TAZYCRD"].to_numpy())
-    if isinstance(found, str):
-        print(f"Washington gets no map: {found}", file=sys.stderr)
-        return
-    table.with_columns(lon=found[0].round(6), lat=found[1].round(6)).write_csv(zones)
