@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-look="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>choicegraph map</title>
 <style>
-:root { --t-small: 12px; --t-body: 14px; --ink: #17171c; --mut: #5d5f6b; --line: #e3e3e9; --edge: #cfd0d9; --edge-strong: #8d8f9d; --thin: #ededf2; --soft: #f6f6f8; --acc: #6420d8;
+/* data-look says to the parts of the app that their map is light, also where the chat is dark (ui/static/look.js) */
+:root { --t-small: 12px; --t-body: 14px; --page: #fff; --ink: #17171c; --mut: #5d5f6b; --line: #e3e3e9; --edge: #cfd0d9; --edge-strong: #8d8f9d; --thin: #ededf2; --soft: #f6f6f8; --acc: #6420d8;
   --sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; --out: #17171c; --out-mut: #5d5f6b; --out-line: #d9d9e0; --out-on: #17171c; --out-on-text: #fff; --ground: #fff; color-scheme: light; }
 :root[data-theme=dark] { --out: #ececf1; --out-mut: #a5a7b4; --out-line: #44454f; --out-on: #ececf1; --out-on-text: #17171c; --ground: #1f2026; color-scheme: dark; }
 * { box-sizing: border-box; }
