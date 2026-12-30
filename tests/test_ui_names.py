@@ -43,7 +43,11 @@ def names(tmp_path_factory) -> dict:
 def cars(tmp_path_factory) -> dict:
     """The names for how many cars a household has, in a project that starts from the MTC starter and has no data yet."""
     ws = Workspace(child_of(MTC, tmp_path_factory.mktemp("names") / "region"))
-    return {**names_of(ws, "activitysim.auto_ownership", None), "model": ws.step("activitysim.auto_ownership")["model"]}
+    return {
+        **names_of(ws, "activitysim.auto_ownership", None),
+        "model": ws.step("activitysim.auto_ownership")["model"],
+        "ws": ws,
+    }
 
 
 def test_a_place_says_what_may_be_typed_for_it_and_where_it_leads(names):
@@ -120,6 +124,14 @@ def test_a_household_that_chooses_is_called_by_its_plain_words(cars):
         by(columns["persons"])["ptype"]["codes"]["1"] == "full-time worker"
     )  # of its members, which a formula can count
     assert {r["name"]: r["table"] for r in cars["prepared"]["rows"]} == {"members": "persons", "vehicles": "vehicles"}
+
+
+@pytest.mark.slow  # it reads the whole MTC starter
+def test_an_accessibility_says_which_way_it_goes_though_its_spec_names_no_destination(cars):
+    ws, step = cars["ws"], "activitysim.accessibility_peak"
+    assert {"dest", "od", "do"} <= {*by(names_of(ws, step, None)["places"])}
+    said = ws.step(step)["model"]["names"]
+    assert [said[f"{leg}.SOVTOLL_TIME"]["word"].rpartition(", ")[2] for leg in ("od", "do")] == ["there", "back"]
 
 
 def test_a_column_is_empty_until_the_steps_that_fill_it_have_run(tmp_path):

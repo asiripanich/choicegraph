@@ -50,8 +50,8 @@ export function shown(names, ps, i, view, mean) {
 
 // one piece on the page. at: its place, for a click; more: other classes; tiny: its picture alone, where there is no room
 export function piece(x, at, more = "", tiny = false) {
-  const { as, text, title, look, by } = x;
-  if (as === "pill") return html`<${Pill} look=${look} more=${more} data-at=${at} title=${title}>${tiny ? null : text}${by && !tiny ? html`<i>${by}</i>` : null}<//>`;
+  const { as, text, title, look, by, made } = x;
+  if (as === "pill") return html`<${Pill} look=${look} more=${more} data-at=${at} data-made=${made} title=${title}>${tiny ? null : text}${by && !tiny ? html`<i>${by}</i>` : null}<//>`;
   return html`<span class=${`k-${as}${look ? ` w-${look.tint}` : ""} ${more}`} data-at=${at} title=${title}>${text}</span>`;
 }
 
@@ -88,18 +88,20 @@ function groups(ps) {
 
 // The formula of a term or of a part, to be read. A click on a piece says which one it is by data-at. narrow: there is little room,
 // so the coefficient in front, whose number stands beside it, is its sign alone. ask(ref): what a name is is asked instead, and
-// on is the one that is told
+// on is the one that is told. made: the names in it that show their formula when they are pointed at (names.js), by what they are
 export function Formula({ model, one, ask, on }) {
   const { view } = useContext(Spec);
   return useMemo(() => formulaOf(model, one, view, { ask, on }), [model, one, view, ask && on]);
 }
-export function formulaOf(model, one, view = "words", { narrow = false, ask = null, on = null } = {}) {
-  const have = !ask && drawn.get(one), how = `${view}${narrow}`;
+export function formulaOf(model, one, view = "words", { narrow = false, ask = null, on = null, made = null } = {}) {
+  const have = !ask && drawn.get(one), how = `${view}${narrow}${!!made}`;
   if (have && have.how === how) return have.it;
-  if (view === "text") return html`<code class="raw">${one.text}</code>`;
+  if (view === "text") return html`<code class="raw">${made && made.size ? one.tokens.map((t) => t.ref && made.has(t.ref) ? html`<span class="made" data-made=${t.ref}>${t.text}</span>` : t.text) : one.text}</code>`;
   const names = readerOf(model), { ps, means } = cut(names, one), missing = one.missing || [];
   const draw = (i) => {
-    const x = shown(names, ps, i, view, (j) => means[j]), it = piece(x, i, `${view === "names" ? "mono" : ""}${ps[i].k === "coef" ? missing.includes(ps[i].name) ? " gone" : "" : means[i] && means[i].nowhere ? " gone" : ""}${ask && means[i] && means[i].ref === on ? " on" : ""}`, narrow && !i && x.look === COEF && view === "words");
+    const x = shown(names, ps, i, view, (j) => means[j]), its = made && means[i] && made.has(means[i].ref) ? means[i].ref : null;
+    if (its) Object.assign(x, { title: undefined, made: its });  // the box says it
+    const it = piece(x, i, `${its ? "made " : ""}${view === "names" ? "mono" : ""}${ps[i].k === "coef" ? missing.includes(ps[i].name) ? " gone" : "" : means[i] && means[i].nowhere ? " gone" : ""}${ask && means[i] && means[i].ref === on ? " on" : ""}`, narrow && !i && x.look === COEF && view === "words");
     return ask && means[i] ? html`<button class="asks" aria-expanded=${means[i].ref === on ? "true" : "false"} aria-label=${`${ps[i].t}: show what it is`} onClick=${() => ask(means[i].ref)}>${it}</button>` : it;
   };
   const it = html`<span class="fx">${groups(ps).map((g) => g.length > 1 ? html`<span class="tied">${g.map(draw)}</span>` : draw(g[0]))}</span>`;

@@ -736,7 +736,7 @@ class Workspace:
         if len(meaning.parts) == 1:
             return parts[meaning.parts[0]].text
         if meaning.parts and meaning.kind == "attribute":
-            return "a formula for each alternative that has one"
+            return "a formula for each option"
         if meaning.column:
             said = column_meaning(loaded.declarations, loaded.words, *meaning.column)
         if not said and meaning.formula:
