@@ -56,6 +56,7 @@ A row of the list also takes the map to its road or line.
 Which roads do people with a low income drive on? Press **Who uses it** and pick the group. A road is as wide as their vehicles, and the darker its violet, the higher
 their share. The list names where it is highest.
 
+
 ![The card of a road in Oakland: 39% of its morning traffic has a low income, likely 26 to 54%, where all roads together have 11%](https://cg.amarin.dev/stable/_images/ui-roads-who-link.png)
 
 A click on a road or a line says who uses it, and **how sure each share is**. Low income people make up 39% of the drivers on this road, and likely 26 to 54%. The thick

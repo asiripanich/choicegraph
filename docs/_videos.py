@@ -811,6 +811,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "share-range",
+        "How sure is a road's share?",
+        "1:09",
+        "ui-roads",
+        "A road's card says who drives there, and where each share likely is: many sampled trips give a narrow range, few a wide one.",
+        commit="010fc1ce8503c2484c25fb360d4d51fdb807e8ac",
+        section="#who-uses-it",
+        group="videos-app",
+    ),
+    Video(
         "app-homes",
         "See where the people on a road live",
         "1:05",
