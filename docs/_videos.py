@@ -430,10 +430,10 @@ VIDEOS = (
     Video(
         "project-settings",
         "Change the settings of your project",
-        "0:58",
+        "1:04",
         "ui-project",
-        "A constant and the models that read it, how a run goes, what it keeps, and what this computer gives it.",
-        commit=SCREENS,
+        "The four groups of the Project tab, a setting for this computer only, a constant, and what a run saves.",
+        commit="3cda3baa16459e269430dbc1f884597ea56f5d94",
         group="videos-app",
     ),
     Video(
