@@ -53,7 +53,7 @@ Each project has an address of its own, so two can be open in two tabs of the br
 
 - **The list is a file on your computer**: `~/.config/choicegraph/recent.json`, or `%APPDATA%\choicegraph\recent.json` on Windows. No project holds it.
 - **Open only projects that you trust.** A project may hold Python code, and the app runs it, as `choicegraph run` does.
-- **The app [in your browser](in-your-browser.md)** shows one of eight examples, and not this page.
+- **The app [in your browser](in-your-browser.md)** shows one of nine examples, and not this page.
 
 ## In a terminal
 

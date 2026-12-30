@@ -58,4 +58,4 @@ class Tab(App):
         shutil.copytree(self.first, self.worker.parent)
         argv = [a.replace(here, str(self.worker)) for a in order["argv"]]
         heard = lambda **said: self.app.runner.heard(order["run"], said)
-        tab.run(str(self.worker), argv, order["files"], order["gone"], heard)
+        tab.run(str(self.worker), argv, order["gone"], heard, order["files"])

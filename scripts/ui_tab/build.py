@@ -1,14 +1,17 @@
-"""Make the page that runs the browser app in a tab, with no server: Python, choicegraph and eight example projects.
+"""Make the page that runs the browser app in a tab, with no server: Python, choicegraph and nine example projects.
 
     python scripts/ui_tab/build.py                       into docs/_generated/in-your-browser, served at in-your-browser/ of the docs
     python scripts/ui_tab/build.py OUT --inputs FOLDER   with the input files that this folder has, and the others fetched
     python scripts/ui_tab/build.py OUT --brisbane FILE   with Brisbane's data from this file, not fetched
+    python scripts/ui_tab/build.py OUT --brisbane-web FILE  and those with every zone from this one, which then goes with the page
     python scripts/ui_tab/build.py OUT --cache FOLDER    with what is downloaded and compiled kept in this folder
     python scripts/ui_tab/build.py OUT --pyodide ADDRESS with Pyodide from there, such as a copy beside the page
 
 The page opens with myregion, which is project/ beside this file: the MTC starter with ActivitySim's 25 zones and 5,000 households.
 In its bar a visitor picks another one. brisbane is the models of examples/brisbane/calibrated as they are now, with the files of
 brisbane/ beside this one and the small data that examples/brisbane/small.py cuts. Those data are fetched, as main holds none.
+brisbane-all-zones is the same models with every zone and 20,000 homes, on data that examples/brisbane/web.py cuts. Those have an
+address of their own, which the page fetches them from: a browser then keeps them when this page is made again.
 bay-area-roads is the first one with its car trips on the roads, made by roads.py; aequilibrae_wasm/ compiles AequilibraE for it.
 The other five are examples of ActivitySim's own, made by agencies.py from its source package.
 Each comes with one saved run, `base`, made here, so that there are results to look at before a visitor runs anything.
@@ -53,6 +56,7 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 
 import agencies  # these and lacks are found on the path set above
+import packed
 import polars as pl
 import roads
 from aequilibrae_wasm import compile as wasm
@@ -76,6 +80,14 @@ CITY = ROOT / "examples" / "brisbane"
 # What examples/brisbane/small.py made, in a release of the repository of the examples' data
 SMALL_BRISBANE = "https://github.com/asiripanich/choicegraph-data/releases/download/brisbane-1/brisbane-small.tar.gz"
 SMALL_BRISBANE_SHA256 = "32e595e07f24f0e81e8a102d384487416903f00817b5a251e5334fd972d6a17b"
+# What examples/brisbane/web.py made, with every zone: the page fetches it itself, from the pages of the same repository, as a browser
+# can't read the files of a release
+WEB_BRISBANE = "https://asiripanich.github.io/choicegraph-data/brisbane-1-web/brisbane-web.tar.gz"
+WEB_BRISBANE_RELEASE = (
+    "https://github.com/asiripanich/choicegraph-data/releases/download/brisbane-1-web/brisbane-web.tar.gz"
+)
+WEB_BRISBANE_SHA256 = "eaf5430033f5a5d0797ae8cc5aa43aee5e56f8550bddc493f9fe1c84c8e98e10"
+WHOLE = "brisbane-all-zones"
 ESTIMATIONS = {  # those that end in a tab in some 15 seconds, and what the app says of them
     "long_term": "Cars owned, working from home, and days a week worked at home",
     "rides": "Who drives each child to school, and home",
@@ -87,6 +99,7 @@ EXAMPLES = {
         "Brisbane",
         "A small Brisbane: 327 suburbs, 5,000 homes, no road traffic and too few walks.",
     ),
+    WHOLE: ("Brisbane, all zones", "Brisbane with all its 2,121 zones and 20,000 of its homes. No road traffic."),
     roads.NAME: roads.LISTED,
     **agencies.EXAMPLES,
 }
@@ -183,21 +196,38 @@ def fetch(address: str, file: Path) -> None:
 
 
 def small_brisbane(file: Path) -> None:
-    """Fetch Brisbane's data, and stop with what is wrong when they are not there or are others."""
     otherwise = "Make the file with examples/brisbane/small.py and give it with --brisbane FILE."
+    data_of_brisbane(file, SMALL_BRISBANE, SMALL_BRISBANE_SHA256, otherwise)
+
+
+def data_of_brisbane(file: Path, address: str, sha256: str, otherwise: str) -> None:
+    """Fetch Brisbane's data, and stop with what is wrong when they are not there or are others."""
     try:
-        fetch(SMALL_BRISBANE, file)
+        fetch(address, file)
     except OSError as exc:
-        raise SystemExit(f"Brisbane's data can't be fetched from {SMALL_BRISBANE}: {exc}. {otherwise}") from exc
-    if (found := hashlib.sha256(file.read_bytes()).hexdigest()) != SMALL_BRISBANE_SHA256:
-        said = f"has the SHA-256 checksum {found}, and {SMALL_BRISBANE_SHA256} was expected"
-        raise SystemExit(
-            f"Brisbane's data are not those that this page was made for: {SMALL_BRISBANE} {said}. {otherwise}"
-        )
+        raise SystemExit(f"Brisbane's data can't be fetched from {address}: {exc}. {otherwise}") from exc
+    if (found := checksum(file)) != sha256:
+        said = f"has the SHA-256 checksum {found}, and {sha256} was expected"
+        raise SystemExit(f"Brisbane's data are not those that this page was made for: {address} {said}. {otherwise}")
 
 
-def make_brisbane(folder: Path, data: Path) -> None:
-    """The calibrated models of examples/brisbane as a project of one folder, with these data and two estimations on the survey."""
+def checksum(file: Path) -> str:
+    return hashlib.sha256(file.read_bytes()).hexdigest()
+
+
+def make_whole_brisbane(folder: Path, data: Path) -> None:
+    """The same with every zone: the data are files of the project already, but for its store of travel times, which is packed."""
+    make_brisbane(folder, None)
+    shutil.copytree(HERE / WHOLE, folder, dirs_exist_ok=True)
+    with tarfile.open(data) as tar:
+        tar.extractall(folder, filter="data")
+    store = folder / "inputs" / "skims"
+    with (store / "skims.bin").open("wb") as f:
+        packed.unpack(store, f)
+
+
+def make_brisbane(folder: Path, data: Path | None) -> None:
+    """The calibrated models of examples/brisbane as a project of one folder, with these data, if any, and two estimations on the survey."""
     new = ["new", str(folder), "--from", str(CITY / "calibrated")]
     subprocess.run([sys.executable, "-m", "choicegraph", *new], check=True, stdout=subprocess.DEVNULL)
     # the roads, and what a tab has no time for
@@ -211,6 +241,8 @@ def make_brisbane(folder: Path, data: Path) -> None:
         into.mkdir(parents=True)
         text = text.replace("survey: ../../../survey\n", f"description: {says}\nsurvey: ../../survey\n")
         (into / "estimation.yaml").write_text(text, encoding="utf-8")
+    if data is None:
+        return
     with tarfile.open(data) as tar:
         for part in tar.getmembers():
             top, _, rest = part.name.partition("/")
@@ -235,7 +267,7 @@ def pack_code(file: Path) -> None:
             said["direct_url.json"] = json.dumps({"url": "https://github.com/asiripanich/choicegraph", "vcs_info": vcs})
         for name, text in said.items():
             z.writestr(f"choicegraph-{about.version}.dist-info/{name}", text or "")
-        for name in ("tab.py", "lacks.py"):
+        for name in ("tab.py", "lacks.py", "packed.py"):
             z.write(HERE / name, name)
 
 
@@ -266,9 +298,12 @@ def as_in_a_tab(project: Path) -> None:
                 path.write_text(now, encoding="utf-8")
 
 
-def build(out: Path, *projects: Path, pyodide: str = PYODIDE, aequilibrae: Path | None = None) -> None:
+def build(
+    out: Path, *projects: Path, pyodide: str = PYODIDE, aequilibrae: Path | None = None, web: Path | None = None
+) -> None:
     """The page for projects that have their inputs and their saved run: the first is the one that it opens with. aequilibrae: as
-    aequilibrae_wasm made it, for the one with roads."""
+    aequilibrae_wasm made it, for the one with roads. web: the data of the one with every zone, which its page fetches from their own
+    address, or from here when they are other ones."""
     out.mkdir(parents=True, exist_ok=True)
     with served(projects[0]) as app:
         copy_pages(app, out, "choicegraph in this tab", (HERE / "page.css", HERE / "page.js"))
@@ -280,13 +315,22 @@ def build(out: Path, *projects: Path, pyodide: str = PYODIDE, aequilibrae: Path 
     for project in projects:
         as_in_a_tab(project)
         stored = f"{project.name}.tar.gz"
+        apart = set()
+        if project.name == WHOLE and web is not None:
+            with tarfile.open(web) as tar:
+                apart = {f"./{name}" for name in tar.getnames()} | {"./inputs/skims/skims.bin"}
         with tarfile.open(out / stored, "w:gz") as tar:  # it keeps when a file was written, to a part of a second
-            tar.add(project, ".")
+            tar.add(project, ".", filter=lambda part, apart=apart: None if part.name in apart else part)
         name, says = EXAMPLES.get(project.name, (project.name, ""))
         group = agencies.GROUP if project.name in agencies.EXAMPLES else ""
         said = {"id": project.name, "name": name, "group": group, "says": says}
         if project.name == roads.NAME and aequilibrae is not None:
             said["assigns"] = {"zip": AEQUILIBRAE, "packages": wasm.PACKAGES}
+        if project.name == WHOLE and web is not None:
+            url = WEB_BRISBANE
+            if (sha256 := checksum(web)) != WEB_BRISBANE_SHA256:
+                url = shutil.copy(web, out / "brisbane-web.tar.gz").name
+            said |= {"data": {"url": url, "sha256": sha256, "mb": round(web.stat().st_size / 1e6)}, "phone": "brisbane"}
         examples.append({**said, "stored": stored, "project": said_as(project)})
     about = {"pyodide": pyodide, "code": "code.zip", "examples": examples}
     (out / "tab.json").write_text(json.dumps(about), encoding="utf-8")
@@ -299,6 +343,7 @@ if __name__ == "__main__":
     )
     ap.add_argument("--inputs", type=Path, help="a folder that has some of the Bay Area's input files already")
     ap.add_argument("--brisbane", type=Path, metavar="FILE", help="what examples/brisbane/small.py made")
+    ap.add_argument("--brisbane-web", type=Path, metavar="FILE", help="what examples/brisbane/web.py made")
     ap.add_argument("--cache", type=Path, help="where what is downloaded and compiled is, or goes (500 MB)")
     ap.add_argument(
         "--pyodide", default=PYODIDE, help="the folder of Pyodide's files, on the web or relative to the page"
@@ -316,6 +361,13 @@ if __name__ == "__main__":
         (
             brisbane / "inputs" / "skims.omx"
         ).unlink()  # the store that the run made has the same numbers, and is the smaller
+        if (web := args.brisbane_web) is None:
+            otherwise = "Make the file with examples/brisbane/web.py and give it with --brisbane-web FILE."
+            data_of_brisbane(
+                web := within / "brisbane-web.tar.gz", WEB_BRISBANE_RELEASE, WEB_BRISBANE_SHA256, otherwise
+            )
+        make_whole_brisbane(whole := within / WHOLE, web)
+        run(whole)
         cache = (args.cache or within / "cache").resolve()
         with_roads = within / roads.NAME
         roads.make(with_roads, bay_area, cache)
@@ -325,7 +377,7 @@ if __name__ == "__main__":
         # started afresh: a copy of this process would wait for ever for the threads of Polars, which it has not
         with ProcessPoolExecutor(mp_context=get_context("spawn")) as pool:
             others = list(pool.map(partial(make_agency, within=within, examples=source, cache=cache), agencies.HOMES))
-        projects = (bay_area, with_roads, brisbane, *others)
-        build(args.out.resolve(), *projects, pyodide=args.pyodide, aequilibrae=aequilibrae)
+        projects = (bay_area, with_roads, brisbane, whole, *others)
+        build(args.out.resolve(), *projects, pyodide=args.pyodide, aequilibrae=aequilibrae, web=web)
     size = sum(p.stat().st_size for p in args.out.rglob("*") if p.is_file())
     print(f"the page is in {args.out}: {size / 1e6:.0f} MB")

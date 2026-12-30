@@ -55,6 +55,13 @@ jobs:
       - name: Make the page that runs the app in the browser
         run: uv run python scripts/ui_tab/build.py --cache ~/tab-cache
 
+      - name: See that a browser can fetch the data that this page does not hold
+        run: |
+          curl -fsSL -D headers -o web.tar.gz https://asiripanich.github.io/choicegraph-data/brisbane-1-web/brisbane-web.tar.gz
+          grep -i '^access-control-allow-origin: \*' headers
+          echo "$(uv run python -c 'import sys; sys.path.insert(0, "scripts/ui_tab"); import build; print(build.WEB_BRISBANE_SHA256)')  web.tar.gz" | sha256sum -c
+          rm web.tar.gz headers
+
       - name: Build
         env:
           DOCS_BASEURL: https://cg.amarin.dev/${{ steps.v.outputs.stable != '' && 'stable' || steps.v.outputs.name }}/

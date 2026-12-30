@@ -13,6 +13,7 @@ import urllib.error
 import zipfile
 from pathlib import Path
 
+import numpy as np
 import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
@@ -23,12 +24,15 @@ from choicegraph.core.reporting import progress
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.settings.zone_files import parts
 from choicegraph.errors import SpecError
+from choicegraph.omx import convert_omx, write_omx
+from choicegraph.skimstore import SkimStore
 
 TAB = Path(__file__).resolve().parents[1] / "scripts" / "ui_tab"
 sys.path.insert(0, str(TAB))
 import agencies
 import build
-import lacks  # these five are found on the path set above
+import lacks  # these six are found on the path set above
+import packed
 import roads
 import tab
 
@@ -100,6 +104,70 @@ def test_a_zip_has_the_project_without_what_a_run_makes_again(tmp_path):
         assert whole.read("myregion/scenarios/a.yaml") == b"scenarios/a.yaml"
 
 
+def test_what_a_worker_is_told_and_says_goes_through_files_whole(tmp_path):
+    at = 1_798_610_107_123_456_789  # more digits than a number of the page has
+    said = {"run": 3, "argv": ["run", "é"], "gone": [], "files": {"a/b.txt": (b"\0\xff", at), "c": (b"", at + 1)}}
+    tab.leave(said, tmp_path)
+    assert tab.given(tmp_path) == said
+    assert [p.name for p in tmp_path.iterdir()] == ["said.json"]  # a file is taken away once it was read
+    (tmp_path / "said.json").write_text('{"run": 3, "files": {}}')  # as the page writes it
+    assert tab.given(tmp_path) == {"run": 3}
+
+
+# ---------------------------------------------------------------------------- packed travel times
+@pytest.fixture
+def tight(tmp_path, monkeypatch):
+    """(a store as it was, the same one in a project with its cells in the packed file alone), read as a tab reads them."""
+    rng = np.random.default_rng(1)
+    far = np.add.outer(np.arange(60), np.arange(60)).astype(np.float32) / 10  # differences along a row pack better
+    tables = {"CAR_TIME__AM": far, "CAR_TIME__MD": far * 2, "BOARDS": rng.integers(0, 4, (60, 60)).astype(np.float32)}
+    omx = write_omx(tmp_path / "skims.omx", np.arange(1, 61), tables.items())
+    whole = convert_omx(omx, tmp_path / "whole")
+    store = tmp_path / "city" / "inputs" / "skims"
+    shutil.copytree(whole, store)
+    packed.pack(whole, packed.beside(store))
+    (store / "skims.bin").unlink()
+    for name in ("_mapped", "_view"):  # put back after the test
+        monkeypatch.setattr(SkimStore, name, getattr(SkimStore, name))
+    packed.install()
+    return whole, store
+
+
+def test_a_packed_store_has_every_number_of_the_store_that_it_was_made_from(tight):
+    whole, store = map(SkimStore, tight)
+    assert store._map is None and store.coding == whole.coding == {"BOARDS": "uint8", "CAR_TIME": "uint8"}
+    for name, period in whole._entries:
+        np.testing.assert_array_equal(np.asarray(store.matrix(name, period)), np.asarray(whole.matrix(name, period)))
+    np.testing.assert_array_equal(
+        np.asarray(store.transposed("BOARDS", "AM")), np.asarray(whole.matrix("BOARDS", "AM")).T
+    )
+
+
+def test_two_runs_that_are_compared_share_the_tables_that_were_unpacked(tight):
+    _, folder = tight
+    base, twice = SkimStore(folder), SkimStore(folder, times={"BOARDS": 2.0})
+    one, other = base.matrix("BOARDS", "AM"), twice.matrix("BOARDS", "AM")
+    assert np.shares_memory(one.codes, other.codes)
+    np.testing.assert_array_equal(np.asarray(other), np.asarray(one) * 2)
+
+
+def test_a_packed_store_leaves_the_tab_as_a_computer_reads_it(tight):
+    whole, store = tight
+    with zipfile.ZipFile(io.BytesIO(tab.zipped(store.parents[1]))) as leaves:
+        assert sorted(leaves.namelist()) == [
+            f"city/inputs/skims/{n}" for n in ("manifest.json", "skims.bin", "zones.npy")
+        ]
+        assert leaves.read("city/inputs/skims/skims.bin") == (whole / "skims.bin").read_bytes()
+
+
+def test_half_a_packed_file_is_refused(tight):
+    _, store = tight
+    file = packed.beside(store)
+    file.write_bytes(file.read_bytes()[:-30])
+    with pytest.raises(ValueError, match="not all of it"):
+        SkimStore(store)
+
+
 # ---------------------------------------------------------------------------- the app and a run
 @pytest.fixture
 def two_sides(tmp_path, monkeypatch):
@@ -118,7 +186,7 @@ def two_sides(tmp_path, monkeypatch):
         order = asked[-1]
         heard: list[dict] = []
         argv = [str(other) if a == str(app.runner.root) else a for a in order["argv"]]
-        tab.run(str(other), [*argv, "--no-compile"], order["files"], order["gone"], lambda **more: heard.append(more))
+        tab.run(str(other), [*argv, "--no-compile"], order["gone"], lambda **more: heard.append(more), order["files"])
         for said in heard:
             app.runner.heard(order["run"], said)
             if part and said.get("files"):  # with run.json: its first step has begun
@@ -293,6 +361,22 @@ def test_data_of_brisbane_that_are_not_there_or_are_others_stop_the_build(tmp_pa
     monkeypatch.setattr(build, "fetch", gone)
     with pytest.raises(SystemExit, match="can't be fetched from https.*404.*small.py"):
         build.small_brisbane(tmp_path / "data")
+
+
+def test_data_with_an_address_of_their_own_are_not_in_what_the_page_has_of_the_project(tmp_path, monkeypatch):
+    project = day_project.make(tmp_path / build.WHOLE)
+    file = next(p for p in sorted((project / "inputs").rglob("*")) if p.is_file()).relative_to(project).as_posix()
+    with tarfile.open(web := tmp_path / "web.tar.gz", "w:gz") as tar:
+        tar.add(project / file, file)
+    build.build(tmp_path / "page", project, web=web)
+    (said,) = json.loads((tmp_path / "page" / "tab.json").read_text())["examples"]
+    assert said["phone"] == "brisbane" and (tmp_path / "page" / said["data"]["url"]).read_bytes() == web.read_bytes()
+    with tarfile.open(tmp_path / "page" / said["stored"]) as tar:
+        assert f"./{file}" not in tar.getnames() and "./project.yaml" in tar.getnames()
+    monkeypatch.setattr(build, "WEB_BRISBANE_SHA256", build.checksum(web))  # the published ones stay where they are
+    build.build(tmp_path / "again", project, web=web)
+    (said,) = json.loads((tmp_path / "again" / "tab.json").read_text())["examples"]
+    assert said["data"]["url"] == build.WEB_BRISBANE and not (tmp_path / "again" / "brisbane-web.tar.gz").exists()
 
 
 # ---------------------------------------------------------------------------- the example with road traffic

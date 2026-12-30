@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import sys
+import tarfile
 import threading
 import zipfile
 from functools import partial
@@ -21,7 +22,8 @@ from choicegraph.ui.answers import Answers
 from choicegraph.ui.workspace import Workspace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "ui_tab"))
-import build  # these two are found on the path set above
+import build  # these three are found on the path set above
+import packed
 import roads
 
 pytestmark = pytest.mark.browser
@@ -113,9 +115,9 @@ def opened(browser, site):
     page.on("pageerror", lambda e: wrong.append(f"error: {e}"))
     page.on("console", lambda m: wrong.append(f"console: {m.text}") if m.type == "error" else None)
 
-    def go(*projects: Path, ready: str = "Everything runs in this tab", **more):
+    def go(*projects: Path, ready: str = "Everything runs in this tab", example: str = "", **more):
         build.build(folder / "dev" / "in-your-browser", *projects, pyodide=pyodide, **more)
-        page.goto(f"{address}/dev/in-your-browser/index.html")
+        page.goto(f"{address}/dev/in-your-browser/index.html{example and '?example='}{example}")
         page.wait_for_selector(f".in-tab:has-text({ready!r}), .in-tab.wrong", timeout=120 * SECONDS)
         assert ready in page.inner_text(".in-tab")
         page.wait_for_selector(".app")
@@ -261,6 +263,34 @@ def test_another_example_is_a_page_of_its_own_with_its_own_data(opened, tmp_path
     page.wait_for_url("**?example=brisbane")
     page.wait_for_selector(".in-tab:has-text('small Brisbane')", timeout=120 * SECONDS)
     assert chosen.input_value() == "brisbane" and "brisbane.tar.gz" in asked
+    page.wait_for_selector(".proj:text-is('brisbane')")
+
+
+def test_data_with_an_address_of_their_own_are_fetched_once_and_not_on_a_phone(opened, tmp_path):
+    small, whole = (day_project.make(tmp_path / name) for name in ("brisbane", build.WHOLE))
+    day_project.run(whole)
+    store = whole / "inputs" / "skims"
+    packed.pack(store, packed.beside(store))
+    with tarfile.open(web := tmp_path / "web.tar.gz", "w:gz") as tar:
+        tar.add(packed.beside(store), "inputs/skims.packed")
+    asked = []
+    opened.page.on("request", lambda r: asked.append(r.url.rpartition("/")[2]))
+    page = opened(small, whole, example=build.WHOLE, web=web)
+    assert page.get_by_label("Example").locator("option").all_inner_texts() == [
+        "Brisbane",
+        "Brisbane, all zones (0 MB)",
+    ]
+    assert "brisbane-web.tar.gz" in asked
+    asked.clear()
+    start(page)  # the Python of a run has them from what the browser kept
+    ends(page, "run-2")
+    assert page.evaluate(SAME, "run-2")[1] == []
+    assert "brisbane-web.tar.gz" not in asked
+
+    opened.page.add_init_script(PHONE)
+    page.reload()
+    page.wait_for_selector(".in-tab:has-text('Brisbane, all zones needs a computer')", timeout=120 * SECONDS)
+    assert page.get_by_label("Example").locator("option").all_inner_texts() == ["Brisbane"]
     page.wait_for_selector(".proj:text-is('brisbane')")
 
 

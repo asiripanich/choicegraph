@@ -131,6 +131,25 @@ def washington(browser: Browser, address: str, out: Path) -> None:
     page.close()
 
 
+def every_zone(browser: Browser, address: str, out: Path) -> None:
+    """Brisbane with all its zones: who gains from quicker buses and trains."""
+    page = browser.new_page(viewport={"width": 1440, "height": 860}, device_scale_factor=2)
+    page.set_default_timeout(60_000)
+    opened(page, f"{address}?example=brisbane-all-zones")
+    page.evaluate("location.hash = 'run'")
+    page.get_by_label("faster_transit").check()
+    page.get_by_label("The project as it is").uncheck()
+    page.get_by_role("button", name="Start the run").click()
+    ended(page, "faster_transit")
+    page.evaluate("location.hash = 'results?base=base&runs=faster_transit&show=gains'")
+    page.get_by_role("heading", name="Households gain").wait_for(timeout=180_000)
+    page.mouse.move(2, 855)
+    page.wait_for_timeout(1000)
+    page.screenshot(path=out / "_static/in-your-browser-gains.png")
+    print("in-your-browser-gains")
+    page.close()
+
+
 def michigan(browser: Browser, address: str, out: Path) -> None:
     """Another of them, whose map is of larger zones than the model's: where people work."""
     page = browser.new_page(viewport={"width": 1440, "height": 860}, device_scale_factor=2)
@@ -197,6 +216,7 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         versions(browser, address, out)
         brisbane(browser, address, out)
         washington(browser, address, out)
+        every_zone(browser, address, out)
         michigan(browser, address, out)
         with_roads(browser, address, out)
         more_bikes(browser, address, out)

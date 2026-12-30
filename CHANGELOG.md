@@ -5,6 +5,8 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **Brisbane with all its zones runs in your browser.** On a computer, the page that runs in your browser has **Brisbane, all zones**: 2,121 zones and 20,000 homes, without road traffic. Its 57 MB of data come from [choicegraph-data](https://github.com/asiripanich/choicegraph-data),
+  and the browser keeps them for the next visit. A phone gets the small Brisbane ([Brisbane with all its zones](docs/in-your-browser.md#brisbane-all-zones)).
 - **The page that runs in your browser has an example with road traffic.** On a computer, **San Francisco Bay Area, with road traffic** puts the car trips on MTC's 2015 roads with AequilibraE, and gives the slower times back to
   the models until the trips settle. A phone shows its saved run. Its traffic is made up. The docs site serves AequilibraE 2.0.0 for it, compiled from the source on PyPI with three lines changed
   ([Traffic on the roads](docs/in-your-browser.md#traffic-on-the-roads)).

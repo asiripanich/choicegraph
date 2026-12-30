@@ -33,6 +33,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import IO, Any, cast
 
+import packed
+
 from choicegraph.errors import SpecError
 from choicegraph.ui.answers import Answers
 from choicegraph.ui.child import refuse_beside
@@ -50,6 +52,30 @@ MADE_AGAIN = frozenset({RUNS, ".choicegraph", "__pycache__"})  # folders that no
 # but for the app's note of the steps that were taken out (NOTE)
 
 
+WIRE = Path("/tmp/wire")  # where the two sides of a worker leave each other what they say (worker.js says why)
+
+
+def leave(said: Mapping[str, Any], at: Path = WIRE / "out") -> None:
+    """Something for the page. files: {path: (its bytes, when it was written)}, or the bytes alone."""
+    files = {}
+    for n, (path, file) in enumerate((said.get("files") or {}).items()):
+        body, written = file if isinstance(file, tuple) else (file, 0)
+        (at / str(n)).write_bytes(body)
+        files[path] = n, str(written)  # a number of the page has not that many digits
+    more = {"files": files} if "files" in said else {}
+    (at / "said.json").write_text(json.dumps({**said, **more}), encoding="utf-8")
+
+
+def given(at: Path = WIRE / "in") -> dict[str, Any]:
+    """What the page said last. files: as `leave` has them, and not there when there are none."""
+    said = json.loads((at / "said.json").read_text(encoding="utf-8"))
+    files = {}
+    for path, (n, written) in said.pop("files").items():
+        files[path] = (at / str(n)).read_bytes(), int(written)
+        (at / str(n)).unlink()
+    return {**said, "files": files} if files else said
+
+
 def unpack(stored: bytes, root: str, runs: bool) -> None:
     """The project that the page came with, as files that keep when each was written. runs: with its saved runs, which a run has no use for."""
 
@@ -62,14 +88,20 @@ def unpack(stored: bytes, root: str, runs: bool) -> None:
 
 def zipped(root: Path) -> bytes:
     """The project as it is now, in a folder of its name, for a choicegraph on a computer. Without the runs, whose tables only a tab
-    reads (lacks.py), and without a skim store that has its OMX file beside it: the first run there makes the store again."""
+    reads (lacks.py), and without a skim store that has its OMX file beside it: the first run there makes the store again.
+    A store that is packed (packed.py) leaves as a computer reads it."""
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as whole:
         for folder, inside, names in os.walk(root):
             here = Path(folder)
             stores = {p.stem for p in here.glob("*.omx") if (here / p.stem / "manifest.json").is_file()}
             inside[:] = sorted(set(inside) - MADE_AGAIN - stores)
-            for name in sorted(names):
+            tight = [name for name in inside if packed.beside(here / name).is_file()]
+            whole.compresslevel = 1 if tight else None  # 640 MB, at three times the pace
+            for name in tight:
+                with whole.open((root.name / (here / name / "skims.bin").relative_to(root)).as_posix(), "w") as store:
+                    packed.unpack(here / name, store)
+            for name in sorted(set(names) - {packed.beside(here / name).name for name in tight}):
                 whole.write(here / name, root.name / (here / name).relative_to(root))
         if (root / NOTE).is_file():
             whole.write(root / NOTE, root.name / NOTE)
@@ -271,6 +303,10 @@ class App:
             return self.answers.to_question(route, query)
         return self.answers.to_order(route, json.loads(body))
 
+    def answered(self, route: str, query: Mapping[str, str], body: str | None = None) -> dict[str, Any]:
+        status, text = self.answer(route, query, body)
+        return {"status": status, "files": {"text": text.encode()}}
+
     def zip(self, folder: str | None = None) -> tuple[str, bytes]:
         """The name of a file to download, and what is in it: the project, or one that the app saved from a scenario in this folder,
         which leaves with it."""
@@ -301,10 +337,12 @@ class _Told:
         return False
 
 
-def run(root: str, argv: list[str], files: Mapping[str, tuple[bytes, int]], gone: list[str], post: Post) -> None:
+def run(
+    root: str, argv: list[str], gone: list[str], post: Post, files: Mapping[str, tuple[bytes, int]] | None = None
+) -> None:
     """Do the command on the project as the app has it, and say how it goes: at the end {code}."""
     mirror = Mirror(Path(root))
-    mirror.take(files, gone)
+    mirror.take(files or {}, gone)
     code = _done(root, argv, post, lambda event, step: post(**mirror.changed()))
     post(**mirror.changed(), code=code)
 

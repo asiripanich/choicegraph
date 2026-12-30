@@ -43,7 +43,15 @@ def test_a_topic_is_three_short_lines_at_most() -> None:
 
 
 # videos of the app that are no topic: about the app in a web page, an AI chat's own maps, and Help itself
-ELSEWHERE = {"in-your-browser", "brisbane-tab", "agencies-tab", "roads-tab", "chat-map", "help-on-every-screen"}
+ELSEWHERE = {
+    "in-your-browser",
+    "brisbane-tab",
+    "brisbane-all-zones",
+    "agencies-tab",
+    "roads-tab",
+    "chat-map",
+    "help-on-every-screen",
+}
 
 
 def test_every_feature_with_a_video_has_a_topic() -> None:

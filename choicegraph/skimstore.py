@@ -126,13 +126,16 @@ class SkimStore(Skims):
         super().__init__(np.load(self.folder / "zones.npy"), self._open)
         self.dtype = np.dtype(self.manifest["dtype"])
         self.shape = tuple(self.manifest["shape"])
-        data = self.manifest["data"]
-        self._data_path = self.folder / data["file"]
-        size = self._data_path.stat().st_size
-        if size != data["bytes"]:
-            raise DataError(f"{self._data_path} is {size} bytes, its manifest says {data['bytes']}")
-        self._map = _map_file(self._data_path) if data["bytes"] else None
+        self._data_path = self.folder / self.manifest["data"]["file"]
+        self._map = self._mapped()
         note_mapped(self)
+
+    def _mapped(self) -> mmap.mmap | None:
+        """The data file, mapped, once it is known to be whole. A browser tab has its cells in another file (scripts/ui_tab/packed.py)."""
+        size, said = self._data_path.stat().st_size, self.manifest["data"]["bytes"]
+        if size != said:
+            raise DataError(f"{self._data_path} is {size} bytes, its manifest says {said}")
+        return _map_file(self._data_path) if said else None
 
     # -- Skims interface --------------------------------------------------
     def names(self) -> set[str]:

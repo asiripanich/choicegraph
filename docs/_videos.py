@@ -897,6 +897,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "brisbane-all-zones",
+        "Brisbane with all its zones, in your browser",
+        "1:08",
+        "in-your-browser",
+        "On a computer, pick Brisbane with all 2,121 zones and 20,000 homes: follow a home's day, make transit quicker, and see who gains.",
+        commit="acee167cad834cc376e5bade73db292fc39233aa",
+        section="#brisbane-all-zones",
+        group="videos-app",
+    ),
+    Video(
         "roads-tab",
         "Traffic on the roads, in your browser",
         "1:06",
