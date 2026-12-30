@@ -221,7 +221,7 @@ def test_each_kind_of_mtc_model_has_its_table(child_of):
     clock = sheet("mandatory_tour_scheduling_work")
     assert clock["shape"] == "hours" and [p["by"] for p in clock["hours"]["parts"]] == ["start", "end", "duration"]
     together = ws.step("activitysim.cdap")
-    assert [f["name"] for f in together["files"]] == ["Together", "Each person", "Sixth person on"]
+    assert [f["name"] for f in together["files"]] == ["Interactions", "Individual", "Sixth person on"]
     pairs = sheet("cdap", together["files"][0]["file"])
     alone = sheet("cdap", together["files"][1]["file"])
     assert pairs["shape"] == "together"

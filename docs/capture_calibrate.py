@@ -101,7 +101,7 @@ def set_up(camera: Camera) -> None:
     page.get_by_placeholder("tour_type == 'work'").fill("tour_type == 'work'")
     page.get_by_role("button", name="Use Tour mode choice").click()
     page.locator(".cs-table").wait_for()
-    page.get_by_role("button", name=re.compile("numbers in")).wait_for()
+    page.get_by_role("button", name=re.compile("coefficients in")).wait_for()
     page.wait_for_timeout(500)
     names = page.locator(".cs-table tr td:nth-child(1)").all_inner_texts()
     shares = page.locator(".cs-table tr td:nth-child(2)").all_inner_texts()
@@ -115,7 +115,7 @@ def set_up(camera: Camera) -> None:
     camera.shoot("ui-calibrate-new")
     page.get_by_role("button", name="Which of them").first.click()
     page.locator(".cs-pattern").first.wait_for()
-    moves = page.get_by_role("region", name="What may move")
+    moves = page.get_by_role("region", name="Coefficients to adjust")
     to_the_top(moves)
     page.wait_for_timeout(700)
     box, wide = moves.bounding_box(), 1200
@@ -127,7 +127,7 @@ def set_up(camera: Camera) -> None:
     page.get_by_role("button", name="Make the calibration").click()
     page.get_by_text("Ready.").wait_for()
     page.get_by_role("button", name="Start it").click()
-    page.get_by_text("What may move").wait_for()
+    page.get_by_text("Coefficients to adjust").first.wait_for()
     page.set_viewport_size({"width": 1360, "height": 1000})
     page.locator(".cloop li").nth(2).wait_for()  # it has read what it will do
     camera.shoot("ui-calibrate-plan")
@@ -149,7 +149,7 @@ def wanted(names: list[str], now: list[float]) -> list[float]:
 
 def passes(page: Page, most: int) -> Locator:
     """Wait until this many passes are over and the next one looks for its numbers."""
-    over, now = page.locator(".cgoing li:not(.on)"), page.locator(".cgoing li.on", has_text="new numbers")
+    over, now = page.locator(".cgoing li:not(.on)"), page.locator(".cgoing li.on", has_text="new coefficients")
     over.nth(most - 1).wait_for(timeout=240_000)
     now.wait_for(timeout=60_000)
     return now
@@ -194,7 +194,7 @@ def accepted(camera: Camera) -> None:
     """The one made in the app, run to its end, with its numbers in the project."""
     page = camera.page
     camera.go(f"results?base={WORK}", height=900)
-    page.get_by_role("button", name="Accept these numbers").click()
+    page.get_by_role("button", name="Accept these coefficients").click()
     page.get_by_text("Accepted.").wait_for()
     camera.go("activitysim.tour_mode_choice", height=900)
     page.get_by_role("button", name="Show changes").click()

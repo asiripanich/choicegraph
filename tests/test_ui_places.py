@@ -23,7 +23,7 @@ STATIC = Path(pages.__file__).parent / "static"
 # parts of a step on Models, or a page of their own
 IN_THE_APP = [
     ("project", r"(data|inputs|fetch|map|skims)(\..*)?", "#project/data"),
-    ("scenario", r"parts.*", "Results, What did what"),
+    ("scenario", r"parts.*", "Results, Effect of each change"),
     ("scenario", r"(?!parts).*", "#scenarios"),
     ("project", r"description", "#scenarios"),
     ("project", r"method|seed|sample|skip_failed_households|options", "#project/run"),
@@ -31,7 +31,7 @@ IN_THE_APP = [
     ("local", r".*", "#project/machine"),
     ("constants", r"\*", "#project/constants"),
     ("package|entities", r"entities.*", "Project, Tables and columns"),
-    ("project", r"coefficients.*", "Models, a number"),
+    ("project", r"coefficients.*", "Models, a coefficient"),
     ("project", r"run\.loop\.(max_iterations|until.*|keep_versions|description)", "Models, a loop"),
     ("project", r"run|run\.loop|run\.loop\.(name|steps)", "Models, Arrange"),
     ("project|package", r"steps|steps\.(with|stage)", "Models, Settings, and the run order"),
@@ -58,7 +58,7 @@ IN_THE_APP = [
         "Models, Settings",
     ),
     ("model", r"coefficients|utility|utilities", "Models, Utility"),
-    ("model", r"interactions(\..*)?", "Models, Together"),
+    ("model", r"interactions(\..*)?", "Models, Interactions"),
     ("model", r"nests", "Models, Nests"),
     ("model", r"available|availability|filter", "Models, Availability"),
     ("model", r"prepare|prepare\.derived", "Models, Prepared columns"),

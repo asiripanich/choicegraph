@@ -46,7 +46,7 @@ export class Names {
     this.each = by(got && got.each);
     this.rows = by(prepare && got && got.prepared.rows);
     // what a setting takes in place of a formula
-    this.given = by(section === "end" ? [{ name: "alt", word: "each option", whose: "zones", says: "Each of the zones to choose from" }] :
+    this.given = by(section === "end" ? [{ name: "alt", word: "each alternative", whose: "zones", says: "Each of the zones to choose from" }] :
       section === "period" && got ? got.periods.map((name) => ({ name, word: name, whose: "skims", says: "This time of day for all of them" })) : []);
     // the model's own names, as a formula here writes them. The attributes are worked out later than the prepared columns
     const own = (got ? got.own : []).filter((x) => !prepare || x.name.startsWith("chooser."));
@@ -78,7 +78,7 @@ export class Names {
     const list = leg ? this.each : this.columns.get(place.table), [base, period] = tail.split("__");
     const c = list && (list.get(tail) || place.table === "skims" && period && list.get(base));
     if (!c) return null;
-    const more = [place.which, period && c.name === base ? period : "", leg ? "of the option" : ""].filter(Boolean);
+    const more = [place.which, period && c.name === base ? period : "", leg ? "of the alternative" : ""].filter(Boolean);
     return { ...c, whose: place.table, word: [c.word, ...more].join(", "), says: (place.over || {})[tail] || c.says, column: `${place.table}.${tail}` };
   }
   constant(name) {

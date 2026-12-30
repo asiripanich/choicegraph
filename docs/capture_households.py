@@ -122,7 +122,7 @@ def school(camera: Camera) -> None:
     page = camera.page
     camera.size(WIDE, 780)
     camera.settled()
-    page.get_by_role("button", name=re.compile("^Where to go to school")).first.click()
+    page.get_by_role("button", name=re.compile("^School location")).first.click()
     camera.settled()
     lay_under(page, "Quiet")
     page.wait_for_timeout(2000)  # the map is painted

@@ -37,7 +37,7 @@ Ask about traffic or riders, and the map comes into the chat: *Which roads are f
 | Do this | To |
 | --- | --- |
 | Zoom with the wheel or two fingers, and drag | look closer |
-| Click a road | read what it carries, and how full it is |
+| Click a road | read what it carries, and its volume / capacity |
 | Click a transit line | see which lines run there, then pick one to follow it |
 | Press **Roads**, **Change** or a time of day | see another map, without a new question |
 | Press **Base map** | lay the map of OpenStreetMap under it in place of the [quiet map](ui-base-map.md), which is there at first, or none |
@@ -48,7 +48,8 @@ Ask about traffic or riders, and the map comes into the chat: *Which roads are f
 - **It shows up to 6,000 roads or pieces of lines, those that carry or change the most**, as a chat has little room. The app has them all.
 - **Your runs must put their trips on roads or lines**, and the project must say where the nodes are. [Network](ui-roads.md) says how.
 
-## Who gains, and which change did what
+(who-gains-and-which-change-did-what)=
+## Who gains, and the effect of each change
 
 Two more questions that have an answer of their own. Here transit costs half as much and driving a tenth more a mile, for 50,000 households of
 the whole Bay Area:
@@ -66,16 +67,16 @@ The average hides people. Those with the lowest incomes gain 26 cents a day, and
 
 **"Which of the two changes did it?"** The dearer driving and the cheaper transit each take about half of the fall in vehicle miles. The new tours that drive to commuter rail are mostly the fares' doing:
 
-![The chart of what did what. Vehicle miles fall by 97,505 in all, 49,299 of them by the dearer driving and 48,206 by the half fares. Tours that drive to commuter rail rise by 192, of which the fares did 176](_static/chat-parts.png)
+![The chart of the effect of each change. Vehicle miles fall by 97,505 in all, 49,299 of them by the dearer driving and 48,206 by the half fares. Tours that drive to commuter rail rise by 192, of which the fares did 176](_static/chat-parts.png)
 
-| | Who gains | Which change did what |
+| | Who gains | Effect of each change |
 | --- | --- | --- |
 | It takes | a run of the scenario and of what it is beside | a scenario that changes [two things or more](what-did-what.md) |
 | What it costs | under a minute for 50,000 households, and no new run | more runs: 4 runs in all for two changes, 8 for three. The chat starts them |
 | It needs | `method: eet` and a [model that says what a dollar is worth](who-gains.md#what-a-run-needs) | nothing more |
 | Ask for more | by age, cars or another column, or a segment | one table in full, or a segment |
 
-The numbers are those of [Who gains](who-gains.md) and [What did what](what-did-what.md), which say how they are worked out and what they leave out. A group under 20 is not shown, and the chat gets no map of who gains.
+The numbers are those of [Who gains](who-gains.md) and [Effect of each change](what-did-what.md), which say how they are worked out and what they leave out. A group under 20 is not shown, and the chat gets no map of who gains.
 
 ## Connect it
 
@@ -151,7 +152,7 @@ whether it understood you.
 
 The chat is quick for a question. The [browser app](ui.md) shows what the chat never gets: maps, single households, every table. Say **"open it in the app"**:
 
-![The browser app on the results of half_fares beside base: vehicle miles fall by 5.9%, and the runs and the decisions of the model are listed on the left](_static/chat-open-app.png)
+![The browser app on the results of half_fares beside base: vehicle miles fall by 5.9%, and the runs and the choice models are listed on the left](_static/chat-open-app.png)
 
 - **It opens on the run that you talk about**, beside the one it is read against. A run that has no results opens on its progress.
 - **One app per project.** If `choicegraph ui` already runs on the project, the chat opens that one. An app that the chat started ends when you quit your AI program.

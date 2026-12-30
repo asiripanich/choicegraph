@@ -16,7 +16,6 @@ from choicegraph.core.diary.finding import Finder
 from choicegraph.core.diary.opened import OpenRun
 from choicegraph.ui.dashboard import Dashboard
 from choicegraph.ui.households import Households, ask
-from choicegraph.ui.words import plain_name
 from choicegraph.ui.workspace import Workspace
 from day_project import chosen_by, unlike, untrue, wrong_with
 from mtcdata import copy_slice, copy_starter
@@ -124,7 +123,7 @@ def plain(screen: Households, route: str, **query: object) -> dict:
 
 
 def test_the_screen_shows_every_choice_of_a_family(run, folder):
-    """Of the household with the most models: each has a question in words, a stage and a kind, and opens."""
+    """Of the household with the most models: each has the name of its model, a stage and a kind, and opens."""
     screen, households = Households(Dashboard(Workspace(folder.parents[1]))), made(run)
     listed = plain(screen, "households")
     assert listed["of"] > 100 and all(row["rare"] for row in listed["rows"])
@@ -134,7 +133,7 @@ def test_the_screen_shows_every_choice_of_a_family(run, folder):
     models = {c["model"]: c for c in said["choices"]}
     assert len(models) > 25 and {c["kind"] for c in models.values()} == {"where", "when", "how", "what"}
     for c in models.values():
-        assert c["title"] != plain_name(c["model"]) and c["sentence"] and c["stage"] and c["took"], c["model"]
+        assert c["title"] and c["sentence"] and c["stage"] and c["took"], c["model"]
         its = plain(screen, "choice", id=family, choice=c["id"])
         assert its["why"] or its["options"]["says"][its["options"]["took"]] == c["took"]
         known = its["options"]["parts"] + its["reach"] if its["options"] else []

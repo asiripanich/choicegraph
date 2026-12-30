@@ -87,7 +87,7 @@ They are saved in `project.yaml`.
 
 ## What a run keeps
 
-![What a run keeps: whose reasons, the tables and choices, how close each choice was, and the places to carry on from, set to the latest step](ui-project-keep.png)
+![What a run keeps: whose reasons, the tables and choices, how close each choice was, and the checkpoints, set to the latest step](ui-project-keep.png)
 
 A run always writes its results. These say what it keeps beside them, in `project.yaml`:
 
@@ -96,7 +96,7 @@ A run always writes its results. These say what it keeps beside them, in `projec
 | **Whose reasons** | `explain`, for the [few models](explain.md#what-explain-cannot-say) that it cannot ask again. Most need none |
 | **Tables and choices** | the Explain tab, `explain`, and to carry the run on. Without them a run takes [a fraction of the disk](run-output.md#keep-the-results-only) |
 | **How close each choice was** | how far ahead of the second best the choice came, with explicit error terms ([more](concepts/choice-log.md#how-big-it-is)) |
-| **Places to carry on from** | [a checkpoint](models/call.md#checkpoints-as-the-run-goes) after the steps you pick, so that after an edit [only what changed runs again](ui-run.md#run-only-what-changed). Such a run is [in one piece](workers-memory-chunks.md#what-a-run-picks) |
+| **Checkpoints** | [a checkpoint](models/call.md#checkpoints-as-the-run-goes) after the steps you pick, so that after an edit [only what changed runs again](ui-run.md#run-only-what-changed). Such a run is [in one piece](workers-memory-chunks.md#what-a-run-picks) |
 | **Passes of a loop** | keeps [what each pass did](models/loops.md#look-inside-each-pass), to find why a loop does not settle. |
 
 ## This machine

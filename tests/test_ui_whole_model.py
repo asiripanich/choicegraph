@@ -89,7 +89,7 @@ def test_a_large_run_is_read_in_part_and_its_numbers_stand_for_all(answers, monk
 
 
 def test_what_can_not_be_answered_says_why(answers, city, tmp_path):
-    assert "no option 'wlak'" in ask(answers, "model/apart", 409, option="wlak")["error"]
+    assert "no alternative 'wlak'" in ask(answers, "model/apart", 409, option="wlak")["error"]
     assert "option=" in ask(answers, "model/apart", 409)["error"]
     assert "no choices of a model 'tour_mod'" in ask(answers, "model", 409, model="tour_mod")["error"]
     other = shutil.copytree(city, tmp_path / "city")

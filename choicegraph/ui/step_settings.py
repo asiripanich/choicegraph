@@ -50,10 +50,10 @@ RARE = frozenset(  # what one hardly ever changes: behind "Show the others" unti
 )
 NAMED = {  # what a key of a spec takes and does, where schema.py says it for editors and not for the page
     "model": ("Name", "What the choice log and the results call it."),
-    "alternatives_from": ("Table of the alternatives", "Each of its rows is an option."),
+    "alternatives_from": ("Table of the alternatives", "Each of its rows is an alternative."),
     "files": ("Tables from files", "Files beside the model that its formulas read, {name: file}."),
     "skim_sets": ("Skims by alternative", "The skim that od[alt] and do[alt] read, {alternative: SKIM}."),
-    "coefficients": ("File of the numbers", "The CSV with the model's coefficients."),
+    "coefficients": ("File of the coefficients", "The CSV with the model's coefficients."),
     "chooser": ("Who chooses", "The table whose rows each choose, with a condition where only some of them do."),
     "not_imported": (
         "Not imported",
@@ -61,7 +61,7 @@ NAMED = {  # what a key of a spec takes and does, where schema.py says it for ed
     ),
     "labels": ("Names of the terms", "What explain calls them, {label: [the names it takes]}."),
 }
-KIND_WORDS = {"mnl": "Plain", "nested_logit": "With nests"}
+KIND_WORDS = {"mnl": "Multinomial logit", "nested_logit": "Nested logit"}
 BALANCE_WORDS = {"match": "Shares to match", "ceiling": "Room, not to pass"}
 METHOD_WORDS = {"replacement": "One after another", "poisson": "Each by itself"}
 
@@ -341,7 +341,7 @@ def _shadow(s: _Step) -> _Group:
     destination = isinstance(spec.raw.get("alternatives_from"), str) and spec.raw["alternatives_from"] in s.loaded.declarations.entities  # fmt: skip
     if PRICES not in spec.takes or not (destination or PRICES in spec.raw or "chooser" in spec.raw):
         return _Group("", "", [])
-    one = _one(s, str(spec.raw["alternatives_from"])) if destination else "option"
+    one = _one(s, str(spec.raw["alternatives_from"])) if destination else "alternative"
     many = _many(s, str(spec.raw.get("unit") or "choosers"))
     block = [
         _of_spec(s, spec, (PRICES, key), rare=key != "supply" and value_at(spec.raw, (PRICES, key)) is GONE)
@@ -352,7 +352,7 @@ def _shadow(s: _Step) -> _Group:
         key = row.at[-1]
         if key == "supply":
             row.json |= {
-                "name": f"Places in a {one}",
+                "name": f"{one.capitalize()} capacity",
                 "says": f"A formula of what each has room for, such as {'dest' if destination else 'option'}.jobs.",
                 "control": {"kind": "text", "wide": True, "empty": "a formula"},
                 "text": " ".join(row.json["text"].split()),
@@ -374,7 +374,7 @@ def _shadow(s: _Step) -> _Group:
     source = _starter(s, spec.path)
     switch = _row(
         s, (PRICES,), schema.BOOL, PROJECT, (STEPS, s.id, PRICES), bool(now), bool(given), source,
-        name="Make everyone fit", key="", exact=True, says=f"No {one} gets more {many} than it has room for: the step repeats until they fit.",
+        name="Shadow pricing", key="", exact=True, says=f"No {one} gets more {many} than it has room for: the step repeats until they fit.",
         control={"kind": "switch", "on": "On", "off": "Off"},
     )  # fmt: skip
     if not now:
@@ -384,7 +384,7 @@ def _shadow(s: _Step) -> _Group:
     how = [
         _row(
             s, (PRICES, "method"), schema._SOLVE["method"], PROJECT, (STEPS, s.id, PRICES, "method"), method,
-            (given or {}).get("method", GONE), source, says=ways.get(method, {}).get("says") or "The prices are worked out from the chances alone, before anyone chooses.",
+            (given or {}).get("method", GONE), source, says=ways.get(method, {}).get("says") or "The prices are worked out from the probabilities alone, before anyone chooses.",
             control={"kind": "buttons", "choices": [[m, w["name"]] for m, w in ways.items()]},
         )
     ]  # fmt: skip
@@ -438,12 +438,14 @@ def _model(s: _Step) -> _Group:
         row.json |= {k: v for k, v in (("name", name), ("says", says)) if v}
         if key == "type":
             row.json |= {"control": _choices(takes, KIND_WORDS)}
-            row.json["says"] = "With nests, options in one nest compete more with each other. The Nests tab has them."
+            row.json["says"] = (
+                "In a nested logit, alternatives in one nest compete more with each other. The Nests tab has them."
+            )
         elif key == "allow_zero_probs":
             row.json |= {
                 "control": {"kind": "switch", "on": "Those make no choice", "off": "The run stops"},
             }
-            row.json["says"] = "What happens to one with no option available."
+            row.json["says"] = "What happens to one with no alternative available."
         elif key == "reasons":
             row.json |= _reasons(value)
         elif key == "unit" or key == "alternatives_from" and isinstance(value, str):

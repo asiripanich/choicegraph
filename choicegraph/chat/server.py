@@ -196,7 +196,7 @@ def build(chat: Chat, name: str = "") -> MCPServer:
         show: Annotated[
             str,
             Field(
-                description="A map of the run: roads (what each road carries and how full it is), transit (the riders of each line), or a "
+                description="A map of the run: roads (what each road carries and its volume / capacity), transit (the riders of each line), or a "
                 "table that results lists, by where people live. Empty: no map"
             ),
         ] = "",
@@ -285,7 +285,7 @@ def build(chat: Chat, name: str = "") -> MCPServer:
         ] = "",
         segment: Annotated[str, Field(description="A segment that about_project lists; empty: everyone")] = "",
     ) -> CallToolResult:
-        """Which change did what: of a scenario that changes two things or more, the share of each in the change of every total.
+        """Effect of each change: of a scenario that changes two things or more, the share of each in the change of every total.
         Call it when the person asks which of the changes mattered, or how much one of them did. The run is the scenario's. It takes
         more runs of the model, which the first call makes, as many as 2 to the number of parts (at most 14): tell the person, and
         call it again while it says that they are going."""
@@ -348,7 +348,7 @@ def build(chat: Chat, name: str = "") -> MCPServer:
     )(who_gains)
     apps.tool(
         resource_uri=CHART,
-        title=titled("Which change did what"),
+        title=titled("Effect of each change"),
         description=whose(what_did_what),
         annotations=adds,
         structured_output=False,

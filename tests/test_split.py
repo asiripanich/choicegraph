@@ -68,7 +68,7 @@ def test_only_the_runs_that_are_missing_are_made(city, made, capsys):
     assert main(["compare", "pricing", str(city), "--parts"]) == 0
     out = capsys.readouterr().out
     assert made == ["only_dearer"] and "tell them apart" not in out
-    assert "  dearer      b_cost: -1\n" in out and "what did what: pricing beside base\n" in out
+    assert "  dearer      b_cost: -1\n" in out and "effect of each change: pricing beside base\n" in out
     head = next(line for line in out.splitlines() if line.split() == ["base", "all", "dearer", "walk_limit"])
     assert head and "a share is what a part changes on average" in out and "tour_mode (share): 79 tours" in out
 
@@ -109,7 +109,7 @@ def test_a_segment_is_reached_and_another_filter_is_not(city, app, capsys):
     found = parts(app, filters=low)["view"]
     assert found["segment"] == "low_income" and found["command"].endswith("--segment low_income")
     assert main(["compare", "pricing", str(city), "--parts", "--segment", "low_income"]) == 0
-    assert "what did what: pricing beside base, for low_income" in capsys.readouterr().out
+    assert "effect of each change: pricing beside base, for low_income" in capsys.readouterr().out
     other = parts(app, filters={"households": "income < 50000"})
     assert other["view"] is None and "this filter is none of these" in other["cannot"]
 

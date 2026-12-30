@@ -328,7 +328,7 @@ class Vocabulary:
             out.append(Place(leg, SKIMS, [leg], says, leg in ("od", "do") or leg in self.read, "" if alone else which))
         options = self.options
         if options in self.entities and options != ZONES:
-            out.append(Place("alt", options, ["alt"], "the option", True))
+            out.append(Place("alt", options, ["alt"], "the alternative", True))
         if isinstance(raw.get("logsums"), dict):
             out.append(Place("logsum", HERE, ["logsum"], "the logsum of another choice", True))
         if isinstance(raw.get("sequence"), dict) and raw["sequence"].get("timetable"):
