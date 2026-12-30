@@ -100,7 +100,7 @@ The numbers add up to the traffic of residents on the road, or to the boardings 
 ## Chance
 
 A few percent on a small road can be chance, as the trips are those of the sampled households. The large roads and lines tell more. A run of several
-[seeds](scenarios.md#is-the-change-real-or-chance) shows the mean of its seeds.
+[seeds](scenarios.md#is-the-change-real-or-chance) shows the mean of its seeds. For who uses a road or a line, the card gives [a likely range](#who-uses-it).
 
 ## What the map needs
 
