@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/f4066498372e9ae6a4f85a77e043effbc75fe44a">f406649</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/f86e63befba82c524d15de6ea20ae35b60a3b4ff">f86e63b</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -446,6 +446,9 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>The browser app writes the whole utility of each option in one line.</strong> On the <strong>Attributes</strong> tab, Brisbane's <em>Reach by car</em> read <code class="docutils literal notranslate"><span class="pre">by_car</span> <span class="pre">=</span> <span class="pre">places</span></code>, and the car minutes that count against those places were in the term, on the <strong>Utility</strong> tab.
+Under each option the app now shows <em>places × exp(−minutes by car / 10)</em>: its terms added up, the numbers in place of the names of the coefficients, and nothing of a term that is 0 for it. A long one shows its first terms, and all of them when asked
+(<a class="reference internal" href="../ui-model.html#the-whole-utility-of-an-option"><span class="std std-ref">The whole utility of an option</span></a>).</p></li>
 <li><p><strong>choicegraph needs Polars 2.2 or later, below 3.</strong> It accepted 1.36.1 and later, while its tests run on 2.2.0. The choices are the same. A run of 500,000 households of the MTC starter took 4.2 GB
 at its highest with Polars 2.2.0, and 7.2 GB with 1.36.1.</p></li>
 <li><p><strong>The browser app shows the logo of choicegraph</strong> at the top left, on the first page too, where a plain square in its colours stood. It has the mark of the docs' logo, one for a light page and one for a dark one.</p></li>

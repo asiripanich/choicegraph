@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/f4066498372e9ae6a4f85a77e043effbc75fe44a">f406649</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/f86e63befba82c524d15de6ea20ae35b60a3b4ff">f86e63b</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -460,6 +460,8 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <p><img alt="A term of auto_ownership open in its row, with p. typed: the numbers of the model in a list, and beside it the values of the first" src="_images/ui-formula.png" /></p>
 <p>Click a formula and type. A list shows what fits, what each name is and its values, and a name that is done turns into a pill. Terms, rules of
 <strong>Availability</strong>, <strong>Prepared columns</strong> and <strong>Attributes</strong> are all written this way.</p>
+<details>
+<summary>What the list has for what you type</summary>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -486,6 +488,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </tbody>
 </table>
 </div>
+</details>
 <ul class="simple">
 <li><p><strong>Enter</strong> takes the marked line, and saves the formula when there is nothing to take. A click elsewhere saves too, and <strong>Esc</strong> drops what you wrote.</p></li>
 <li><p><strong>Short names are for typing.</strong> <code class="docutils literal notranslate"><span class="pre">hh.num_workers</span></code> goes into the file by its long name, such as <code class="docutils literal notranslate"><span class="pre">chooser.num_workers</span></code> where a household chooses.</p></li>
@@ -702,6 +705,39 @@ changes no choice, so you see what your own number does.</p></li>
 <li><p><strong>Add an option</strong>, on <strong>Alternatives</strong>: give it a name, and an option to <strong>start from</strong>. The new one then has the same coefficients, rules, attributes and
 nest, and you change what differs. <strong>Take out</strong> removes an option from all of them.</p></li>
 </ul>
+</section>
+<section id="option-formula">
+<span id="the-whole-utility-of-an-option"></span><h2>The whole utility of an option<a class="headerlink" href="#option-formula" title="Link to this heading">¶</a></h2>
+<p><img alt="The Alternatives tab of auto_ownership: under each number of cars, its utility on one line, with the numbers in place of the names of the coefficients" src="_images/ui-option-formula.png" /></p>
+<p>On <strong>Alternatives</strong> and <strong>Attributes</strong>, each option has its terms added up, as one formula.</p>
+<details>
+<summary>What is left out, filled in and picked</summary>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>In the table</p></th>
+<th class="head"><p>In the option's formula</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>a term whose number is 0 or blank for the option</p></td>
+<td><p>left out</p></td>
+</tr>
+<tr class="row-odd"><td><p>a term that multiplies an attribute the option doesn't have</p></td>
+<td><p>left out</p></td>
+</tr>
+<tr class="row-even"><td><p>a coefficient, such as <code class="docutils literal notranslate"><span class="pre">p.car_minutes</span></code></p></td>
+<td><p>its number, such as 10</p></td>
+</tr>
+<tr class="row-odd"><td><p>an attribute that differs by option, such as <code class="docutils literal notranslate"><span class="pre">by_car</span></code></p></td>
+<td><p>what the option has, such as <code class="docutils literal notranslate"><span class="pre">places</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A long formula shows its first terms and <strong>+ 17 more terms</strong>: press it to see them all. Where numbers differ by a key, such as the purpose of a tour,
+pick it at the top of the tab. To change a formula, change its terms on <strong>Utility</strong>.</p>
+</details>
 </section>
 <section id="what-a-household-does-together">
 <h2>What a household does together<a class="headerlink" href="#what-a-household-does-together" title="Link to this heading">¶</a></h2>
@@ -981,6 +1017,7 @@ the model would not load with is refused with the reason, and nothing is written
 <li><a class="reference internal" href="#many-numbers">Change many numbers at once</a></li>
 <li><a class="reference internal" href="#term-lines">Move, copy and switch off terms</a></li>
 <li><a class="reference internal" href="#options-and-nests">Options and nests</a></li>
+<li><a class="reference internal" href="#option-formula">The whole utility of an option</a></li>
 <li><a class="reference internal" href="#what-a-household-does-together">What a household does together</a></li>
 <li><a class="reference internal" href="#settings-of-a-step">Settings of a step</a></li>
 <li><a class="reference internal" href="#add-a-step">Add a step</a></li>
