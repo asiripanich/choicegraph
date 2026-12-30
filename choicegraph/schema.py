@@ -413,7 +413,7 @@ PROJECT = obj(
                 }
             ),
             "what a run keeps on disk beside its results",
-            "What a run keeps",
+            "Saved outputs",
         ),
     }
 )

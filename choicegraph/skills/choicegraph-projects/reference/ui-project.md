@@ -103,7 +103,7 @@ The shapes of the zones and the points of the network, which [the maps](ui-map.m
 |---|---|
 | **How a choice is made** | [explicit error terms, or Monte Carlo draws](packages.md#how-choices-are-drawn). The first settles a loop sooner; the second draws as ActivitySim does |
 | **Random seed** | the same seed makes the same choices again |
-| **Someone with no possible choice** | stops the run, or leaves the household out, up to a limit ([more](https://cg.amarin.dev/stable/models/spec.html#when-a-chooser-can-t-choose)) |
+| **A chooser with no available alternative** | stops the run, or leaves the household out, up to a limit ([more](https://cg.amarin.dev/stable/models/spec.html#when-a-chooser-can-t-choose)) |
 
 ## Run size and speed
 
