@@ -207,6 +207,10 @@ worker, which does the run and sends its progress and results back. Stopping the
 
 ## Several seeds, for a range
 
+```{raw} html
+:file: _generated/showcase/video-browser-seeds.html
+```
+
 Type a number in **Again with other seeds** and each thing that you tick is run that many times, one run after the other. **Results** then pairs the seeds and shows the range of each change, also
 for [what one run gives no range](how-sure.md#when-to-run-several-seeds).
 

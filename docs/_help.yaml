@@ -55,6 +55,7 @@
 
 # ---- Run
 - {at: run, name: Start a run, says: ["Tick the project as it is, and any scenario to compare with it.", "Press the Start button under the form.", "When they are done, press Compare them."], video: run-in-one-go, docs: ui-run#start-a-run}
+- {at: run, name: Get a range from several seeds, says: ["Type a number under Again with other seeds, such as 4.", "Results then shows the range of each change."], video: browser-seeds, docs: in-your-browser#several-seeds-for-a-range}
 - {at: run, name: See where the time goes, says: ["Each step on the graph has its time.", "Click a step to see its rows and memory, and what feeds it."], video: run-tab, docs: ui-run#while-it-runs}
 - {at: run, name: Run only what changed, says: ["Have a run keep places to carry on from.", "After an edit, choose Only what changed."], video: run-only-what-changed, docs: ui-run#run-only-what-changed}
 - {at: run, name: The Start button is grey, says: ["Either a step has a problem, or a file is missing. The form says which.", "Press Get it to bring files that are missing."], video: get-the-data, docs: ui-run#when-the-button-is-grey}

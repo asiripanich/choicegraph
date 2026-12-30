@@ -898,6 +898,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "browser-seeds",
+        "Run several seeds in your browser",
+        "0:38",
+        "in-your-browser",
+        "On the page that runs in your browser, run the project and a scenario with 4 seeds each, and see the range of each change.",
+        commit="2dcac1b4868eed9c6c0f36450a9f9b569dbc5016",
+        section="#several-seeds-for-a-range",
+        group="videos-app",
+    ),
+    Video(
         "brisbane-tab",
         "Try Brisbane in your browser",
         "1:10",
