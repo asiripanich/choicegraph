@@ -36,22 +36,31 @@ Several models are fitted in the order of the page. **Earlier** and **Later** mo
 
 ## Say which numbers are fitted
 
-At first, that is every number that the survey can tell. The page of an estimation that is made has two more parts to say less:
+At first, that is every number that the survey can tell. The page of an estimation that is made has a third part, **Which numbers are fitted**, with a table for each
+model:
 
-![the set-up of an estimation: ready, it fits up to 23 numbers of tour mode. The survey, the model, every coefficient fitted by itself, and the constant of the ferry, which stays](https://cg.amarin.dev/stable/_images/ui-estimate.png)
+![the set-up of an estimation: ready, it fits up to 23 numbers of tour mode. The survey, the model, and the table of its numbers, with a row for each, a column for each mode, and the constant of the ferry, which stays](https://cg.amarin.dev/stable/_images/ui-estimate.png)
 
-**3. Which numbers are fitted.** Pick a coefficient, and **Which of them** opens its rows to click. **They are fitted** says how many separate numbers there are:
-each by itself, one for all together, or one for each option. Under **More settings**, a number can keep its sign, or stay within limits.
+- **A row is a number**, in words, with the name that the files have for it beside it.
+- **A column is a segment or an option**, such as each kind of school or each mode, where a number differs by it.
+- **A tick means that the row is fitted.** Take the tick away and it keeps the value it has now, whatever the survey says. A base option belongs here, and so does a number
+  that you took from a study elsewhere.
+- **In a row of several numbers, press one** to keep that one alone. It turns grey, and the tick of the row becomes a dash.
 
-**4. Which numbers stay.** These keep their value whatever the survey says, such as one that you took from a study elsewhere. **Take out** lets one go.
+The box at the top of a table ticks all of it. Long tables have **Find a number**.
 
-**A model that came from ActivitySim** has its list already: the coefficients with `constrain` T in ActivitySim's file stay here too. **Fit it** beside one lets the
-survey move it after all.
+**A name like `size_shops` and no words?** Nobody has written any yet. Say them in [a `words.yaml`](ui.md#plain-names): `terms:` names a number, and `codes:` the
+values of a segment.
 
-![which numbers stay of the tour mode model: five that its parameters file holds, each with its value and a button Fit it, and one more that this estimation holds](https://cg.amarin.dev/stable/_images/ui-estimate-held.png)
+**A model that came from ActivitySim** has numbers without a tick from the start: the coefficients with `constrain` T in ActivitySim's file.
 
-That list is in the `.parameters.yaml` beside the model, so it counts in every estimation of it. To fit other numbers in this estimation alone, press **Change it for
-this one**: the page then starts from a copy of the list, and nothing that was held is lost.
+![the table of the tour mode model, 17 of 24 numbers fitted: the numbers of the bus and two more have no tick, as its parameters file holds them, and the constant of the ferry, which this estimation holds](https://cg.amarin.dev/stable/_images/ui-estimate-held.png)
+
+That list is in the `.parameters.yaml` beside the model, so a tick for one of these counts in every estimation of it. To fit other numbers in this estimation alone,
+press **Change it for this one**: it then starts from a copy of the list, and nothing that was held is lost.
+
+**Limits, and numbers that are fitted as one** opens the same choice as the file has it. **They are fitted** says how many separate numbers a set has: each by itself, one for all
+together, or one for each option. Under **More settings**, a number can keep its sign, or stay within limits.
 
 The box at the top says whether it is ready to start, and what is wrong if not. Each edit is written at once, and comments in the file stay.
 

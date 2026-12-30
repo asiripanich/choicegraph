@@ -5,6 +5,9 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **The numbers that an estimation fits are a table.** The Estimate page listed them by the names of the files, such as *School_location: \*: Km 0 2, 0, -*. Each model now has a table: a row for each number in words, a column for each segment
+  or option by its name, and a tick for what is fitted. Without a tick, a number keeps its value, so one part of the page does what two did. A model imported from ActivitySim opens sooner: 0.5 seconds in place of 5 for five models of
+  its MTC example, as a file that names thousands of numbers one by one is read much faster, in `choicegraph estimate` too. The Brisbane example has words for its numbers ([Estimate in the app](docs/ui-estimate.md#say-which-numbers-are-fitted)).
 - **An edit on the Estimate page shows at once.** On a project as large as the Brisbane example, **Take out**, **Earlier**, **Later** and every other edit of an estimation took about 14 seconds to show, with no sign that the press was taken, as the whole
   project was read again several times. What is taken out, put in or moved now shows in less than 0.1 seconds, and the rest of the page follows within half a second. An edit that is refused is put back, with the reason in sight wherever the page
   stands. An edit of a calibration no longer has the project read again either. The **Name** box of **Another specification** holds a whole name.

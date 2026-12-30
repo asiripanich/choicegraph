@@ -726,6 +726,15 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "choose-the-numbers",
+        "Choose the numbers that a survey fits",
+        "0:47",
+        "ui-estimate",
+        "Read the table of a model's numbers, and say with a tick which of them the survey fits and which keep their value.",
+        commit="VIDEO_COMMIT",
+        group="videos-app",
+    ),
+    Video(
         "ask-your-own-question",
         "Ask your own question of a run",
         "0:57",
