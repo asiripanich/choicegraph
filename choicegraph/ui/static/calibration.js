@@ -2,6 +2,7 @@
 // target, and what the calibration changed. The numbers come from ui/calibration.py.
 import { html, useState } from "./vendor/preact-htm.js";
 import { api, first, labelOf, plural } from "./common.js";
+import { BASE } from "./compare-numbers.js";
 import { CALIBRATE, Next, point } from "./next.js";
 import { Table } from "./runs.js";
 
@@ -93,7 +94,7 @@ function Standing({ c, compare, accepted }) {
 }
 
 // ---------------------------------------------------------------------- the targets
-const Dot = ({ met, before }) => before ? html`<svg class="cmark" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="#fff" stroke="#5b616e" stroke-width="1.6" /></svg>` :
+const Dot = ({ met, before }) => before ? html`<svg class="cmark" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="var(--page)" stroke=${BASE} stroke-width="1.6" /></svg>` :
   met ? html`<svg class="cmark" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="4.6" fill="var(--good)" /></svg>` :
   html`<svg class="cmark" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 .8 11.2 6 6 11.2 .8 6Z" fill="var(--bad)" /></svg>`;
 

@@ -4,6 +4,7 @@ import { html, useMemo, useState } from "./vendor/preact-htm.js";
 import { useAsked, Working } from "./compare-asked.js";
 import { colours, inOrder } from "./compare-map.js";
 import { whole } from "./compare-numbers.js";
+import { onPage } from "./look.js";
 import { joined } from "./zone-areas.js";
 
 const PAGE = Math.random().toString(36).slice(2);  // this page, so that the server can drop its older questions
@@ -71,7 +72,7 @@ export function Homes({ asked, drawn, name, words, group, over, back }) {
     : drawn.few ? html`<p class="mut sm">${drawn.total ? `Only about ${trips(drawn.sampled)} of them ${Math.round(drawn.sampled) <= 1 ? "uses" : "use"} it ${when}, too few to say where they live.` : `None of them use it ${when}.`}</p>`
     : html`<p class="mut sm">In ${shown}, ${when}: about ${whole(drawn.total)} ${things === "riders" ? "riders" : "vehicles of residents"}, from ${trips(drawn.sampled)}</p>
       <ol onPointerLeave=${() => over(-1)}>${rows.slice(0, all ? MOST : LISTED).map((e) => html`<li key=${e.name}><button title=${tip(e, things)} onPointerEnter=${() => over(e.i)} onFocus=${() => over(e.i)} onClick=${() => over(e.i)}>
-        <i style=${{ background: drawn.paint.of(e) }}></i><span>${e.name}</span><b>${part(e.x / 100)}</b><small>about ${whole(e.amount)}, from ${trips(e.sampled)}</small></button></li>`)}</ol>
+        <i style=${{ background: onPage(drawn.paint.of(e)) }}></i><span>${e.name}</span><b>${part(e.x / 100)}</b><small>about ${whole(e.amount)}, from ${trips(e.sampled)}</small></button></li>`)}</ol>
       ${rows.length > LISTED ? html`<button class="link sm" aria-expanded=${all} onClick=${() => setAll(!all)}>${all ? `Show the first ${LISTED} only` : `Show ${rows.length > MOST ? `the first ${MOST}` : `all ${rows.length}`}`}</button>` : null}
       <p class="mut csmall">A place with few sampled trips says little: with 10 of them its share can be a third more or less.${things === "riders" ? "" : " Traffic from a file, such as trucks, has no home here."}</p>`}</section>`;
 }

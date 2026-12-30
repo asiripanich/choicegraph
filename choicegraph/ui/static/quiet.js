@@ -2,15 +2,16 @@
 // of a result stay what their key says. The project keeps what there is to draw (core/diary/quiet.py), and the page paints it here, a square at a
 // time, as a ground of ground.js. The names are not in the squares: zone-map.js puts them over the result, where there is room.
 //
-//     useQuiet(kind, box)     box: "west,south,east,north" of the zones; kind: that of the choice. It answers
+//     useQuiet(kind, box)     box: "west,south,east,north" of the zones; kind: LIGHT or DARK, or that of another map. It answers
 //         {ground, credit, here, going, failed, can, get, stop}     ground: once it is here, else null; the rest as quiet_map.py says it
 import { api } from "./common.js";
-import { across, down, DARK, QUIET } from "./ground.js";
+import { across, down, DARK, LIGHT } from "./ground.js";
 import { useEffect, useMemo, useState } from "./vendor/preact-htm.js";
 
+export const DARK_LAND = "#1b1d24";
 const LOOKS = {
-  [QUIET]: { land: "#fafafb", green: "#eef3ec", water: "#dbe6ee", roads: ["#c9cbd4", "#d3d5dd", "#dfe0e6", "#e8e9ee"] },
-  [DARK]: { land: "#1b1d24", green: "#1e2526", water: "#11161f", roads: ["#555a6a", "#474b59", "#383c48", "#2b2e38"] },
+  [LIGHT]: { land: "#fafafb", green: "#eef3ec", water: "#dbe6ee", roads: ["#c9cbd4", "#d3d5dd", "#dfe0e6", "#e8e9ee"] },
+  [DARK]: { land: DARK_LAND, green: "#1e2526", water: "#11161f", roads: ["#555a6a", "#474b59", "#383c48", "#2b2e38"] },
 };
 // of each class of roads, as core/diary/quiet.py has them: how wide beside the widest, and from which zoom on it is drawn
 const WIDE = [1, 0.75, 0.5, 0.28], FROM = [0, 0, 10, 12], STREAMS_FROM = 12;
@@ -169,7 +170,7 @@ function groundOf(map, kind, made, credit) {
 
 // ---------------------------------------------------------------------- the one of the region that is in sight
 export function useQuiet(kind, box) {
-  const wanted = !!box && (kind === QUIET || kind === DARK);
+  const wanted = !!box && (kind === LIGHT || kind === DARK);
   const [state, setState] = useState(null), [map, setMap] = useState(null);  // map: {made, map}
   const [asked, again] = useState(0);
   useEffect(() => {

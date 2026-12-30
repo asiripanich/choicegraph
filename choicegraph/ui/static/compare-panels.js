@@ -280,7 +280,7 @@ function Numbers({ panel, rows, groups, columns }) {
 export const byChange = (panels, rank) => panels.map((p, i) => ({ p, i, m: moved(p, rank) })).sort((a, b) => b.m - a.m || a.i - b.i).map((x) => x.p);
 
 const DOT = html`<svg width="28" height="10" aria-hidden="true"><path d="M1 5h26" stroke=${BASE} stroke-width="2" stroke-opacity=".6" /><circle cx="14" cy="5" r="4" fill=${BASE} /></svg>`;
-const RING = html`<svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="#fff" stroke=${BASE} stroke-width="2" /></svg>`;
+const RING = html`<svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="var(--page)" stroke=${BASE} stroke-width="2" /></svg>`;
 
 // what the marks mean, said once for all panels
 // own: whether the base has ranges of its own
@@ -300,6 +300,6 @@ export function Legend({ groups, columns, base, view, open, own }) {
       <span class="mut cnote">${runs.length ? html`The line of a run is chance alone: ${chance}. About 1 change in 20 looks clear all the same. How sure the coefficients and the inputs are is not in it: <a class="link" href="#scenarios">a study</a> makes that range. ` : null}
         ${studies.length ? html`The line ${both ? "of a study " : ""}holds ${held.join(", and ")}. Every draw has the same households and random numbers, so it shows how far the inputs move a number, and nothing of chance.${open ? " Under its numbers stands the input that moves a row most." : ""} ` : null}
         ${runs.length || studies.length ? "" : html`Run the base and the others with <span class="mono">--seeds 4</span> to see which changes are clear.`}</span>` : null}
-    ${view === "values" && (runs.length || studies.length || own) ? html`<span class="mut cnote">The dark line at the end of a bar ${studies.length ? `holds ${held.join(", and ")}` : ""}${both ? "; of a run it " : ""}${runs.length || own && !studies.length ? `is chance alone: ${chance}` : ""}.</span>` : null}
+    ${view === "values" && (runs.length || studies.length || own) ? html`<span class="mut cnote">The thin line at the end of a bar ${studies.length ? `holds ${held.join(", and ")}` : ""}${both ? "; of a run it " : ""}${runs.length || own && !studies.length ? `is chance alone: ${chance}` : ""}.</span>` : null}
   </div>`;
 }

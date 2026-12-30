@@ -30,6 +30,7 @@ import { Legend } from "./sheet.js";
 import { StepPage } from "./step.js";
 import { SummaryPage } from "./summary-page.js";
 import "./typed.js";
+import { LookButton } from "./look.js";
 import { Version } from "./version.js";
 import { readWhole, WHOLE, wholeAddress, WholeModel } from "./whole-model.js";
 
@@ -404,7 +405,7 @@ function Top({ project, problems, screen, setScreen, open, stopped, help }) {
     ${OTHERS ? html`<a class="others" href=${OTHERS} title="Open another project, or make one">Projects</a>` : null}<span class="proj">${project.name}</span>${project.extends && project.extends.length ? html`<span class="ext">extends ${project.extends.join(", which extends ")}</span>` : null}
     <nav class="tabs" aria-label="Screens">${tab("project", "Project")}${tab("models", "Models")}${tab("scenarios", "Scenarios")}${tab("run", "Run")}${tab("results", "Results")}${tab("explain", "Explain")}</nav>
     <span class="right">${stopped ? null : project.error ? html`<span class="nofit">A file does not read</span>` :
-      project.looking ? html`<span class="mut">Checking…</span>` : problems.length ? html`<${ProblemCount} problems=${problems} open=${open} />` : html`<span class="fits">✓ No problems<span class="found"> found</span></span>`}${help}</span>
+      project.looking ? html`<span class="mut">Checking…</span>` : problems.length ? html`<${ProblemCount} problems=${problems} open=${open} />` : html`<span class="fits">✓ No problems<span class="found"> found</span></span>`}<${LookButton} />${help}</span>
   </header>`;
 }
 
