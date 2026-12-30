@@ -46,7 +46,7 @@
 
 /* a name that the model works out: its formula shows beside it when it is pointed at */
 .pill.made > :last-child, .raw .made { text-decoration: underline dotted 1.2px; text-underline-offset: 3px; }
-.madebox { position: fixed; z-index: 20; pointer-events: none; width: max-content; max-width: min(480px, calc(100vw - 16px)); padding: 9px 12px; border-radius: 9px; background: #fff; box-shadow: 0 0 0 1px var(--edge), 0 10px 26px rgba(20, 20, 40, .14); font-size: var(--t-small); line-height: 1.5; overflow-wrap: anywhere; }
+.madebox { position: fixed; z-index: 20; pointer-events: none; width: max-content; max-width: min(480px, calc(100vw - 16px)); padding: 9px 12px; border-radius: 9px; background: var(--page); box-shadow: 0 0 0 1px var(--edge), 0 10px 26px light-dark(rgba(20, 20, 40, .14), rgba(0, 0, 0, .6)); font-size: var(--t-small); line-height: 1.5; overflow-wrap: anywhere; }
 .madehead { margin-bottom: 2px; }
 .madehead .mono { margin-left: 5px; }
 .madeby { display: grid; grid-template-columns: fit-content(150px) minmax(0, 1fr); gap: 0 12px; padding: 2px 0; }
