@@ -5,11 +5,11 @@ import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { MovesEntry, Pattern } from "./calibrate-moves.js";
 import { numeric, useAsked, useReadOnce } from "./calibrate-setup.js";
 import { api, Box, first, kept, Pick, plural, Tick, useKept, useSent } from "./common.js";
+import { NumberTable } from "./estimate-numbers.js";
 import { Found } from "./estimate-report.js";
 import { Specifications } from "./estimate-specifications.js";
 
 const EMPTY = { name: "", description: "", survey: "", models: [] };  // models: [{name, written: {observed, weight, sample}}]
-const FEW = 8;  // held numbers that are shown at first
 const OTHER = "\u0000other";
 const ask = (route, query = {}) => api(`estimation/${route}?${new URLSearchParams(Object.entries(query).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]))}`);
 const listed = (x) => x === undefined || x === null ? [] : Array.isArray(x) ? x : [x];
@@ -216,11 +216,12 @@ function ModelCard({ m, of, tables, save, drop, up, down }) {
 // the parts of one that is made: each edit is written
 function Parts({ it, start, survey, send }) {
   const [more, setMore] = useKept("estimation|more", false);
+  const [rules, setRules] = useKept("estimation|rules", false);
   const [open, setOpen] = useState(null);
   const [names, setNames] = useState({});
   const labels = it.models.map((m) => m.name.split(".").pop()), mine = start.models.filter((m) => labels.includes(m.name));
   const read = async (model) => { const got = await ask("numbers", { model }); setNames((n) => ({ ...n, [model]: got.names })); return got; };
-  useEffect(() => { for (const m of mine) if (!names[m.name]) read(m.name).catch(() => {}); }, [labels.join()]);
+  useEffect(() => { if (rules) for (const m of mine) if (!names[m.name]) read(m.name).catch(() => {}); }, [rules, labels.join()]);
   // what is taken out, put in or moved shows at once, and is as the file says again when an edit is refused
   const [order, setOrder] = useSent(it.models.map((m) => m.name)), [numbers, setNumbers] = useSent(it.parameters), [fixed, setFixed] = useSent(it.fixed);
   const models = order.map((n) => it.models.find((m) => m.name === n) || { name: n, written: {} });
@@ -228,42 +229,26 @@ function Parts({ it, start, survey, send }) {
     set: (model, written) => send("model", { model, written }), add: (model) => setOrder([...order, model], () => send("model", { model, written: {} })),
     drop: (model) => setOrder(order.filter((n) => n !== model), () => send("no_model", { model })), order: (to) => setOrder(to, () => send("order", { models: to })),
   };
-  const told = new Set(it.parameters.flatMap((p) => Object.keys(p.entry.rows || {})));
-  const beside = mine.filter((m) => m.beside && !told.has(m.name)), bare = mine.filter((m) => !m.beside && !told.has(m.name));
   const stays = (model, list) => setFixed({ ...fixed, [model]: single(list) }, () => send("key", { path: ["fixed", model], value: single(list) }));
-  const keep = (model) => { const list = listed(fixed[model]), used = list.map((p) => typeof p === "string" ? p.split("[")[0] : ""); stays(model, [...list, (names[model].find((n) => !used.includes(n.name)) || names[model][0]).name]); };
-  const held = Object.fromEntries(it.beside.map((b) => [b.model, b])), holds = (m) => Boolean(listed(fixed[m.name]).length || held[m.name] && held[m.name].stay.length);
-  const loose = mine.filter((m) => !holds(m));
-  const add = (model) => send("parameter", { entry: { rows: { [model]: "*" }, group: "each" } });
+  const keeps = Object.keys(fixed).filter((m) => listed(fixed[m]).length);
+  const plain = (e) => e.group === "each" && Object.keys(e).every((k) => k === "rows" || k === "group");
+  const special = numbers.filter((p) => p.error || !plain(p.entry)).length;  // sets of numbers that a tick doesn't say all of
   return html`
     <${WhichSurvey} path=${it.survey} start=${start} said=${survey} save=${(path) => send("survey", { path })} />
     <${Models} models=${models} start=${start} tables=${survey && !survey.error ? survey.tables : {}} ops=${ops} />
     <section class="cs-part" aria-label="What is fitted"><h2><i>3</i>Which numbers are fitted</h2>
-      ${numbers.map((p, i) => html`<${MovesEntry} key=${i} free=${true} entry=${p.entry} picked=${p} models=${mine} read=${read} save=${(entry) => send("parameter", { index: i, entry })} drop=${numbers.length > 1 ? () => setNumbers(numbers.filter((_, k) => k !== i), () => send("no_parameter", { index: i })) : null} />`)}
-      ${beside.map((m) => { const its = held[m.name] || { entries: 0, stay: [] }; return html`<div class="cs-card"><b>${first(m.said)}</b>: ${its.error ? its.error : html`${plural(its.entries, "number")}, as <span class="mono">${m.beside}</span> beside the model says, for every estimation of it.`} <button class="link" onClick=${() => send("here", { model: m.name })}>Change it for this one</button></div>`; })}
-      ${bare.map((m) => html`<div class="cs-card"><b>${first(m.said)}</b>: nothing yet. <button class="link" onClick=${() => add(m.name)}>Fit all that the survey can tell</button></div>`)}
-      <button class="btn" onClick=${() => { const model = mine[0].name, used = JSON.stringify(it.parameters.map((p) => p.entry.rows)); const free = (names[model] || []).find((n) => !used.includes(`"${n.name}`)); send("parameter", { entry: { rows: { [model]: free ? free.name : "*" }, group: "each" } }); }}>+ Add numbers</button></section>
-    <section class="cs-part" aria-label="What stays"><h2><i>4</i>Which numbers stay</h2>
-      <p class="mut">These keep the value they have now, whatever the survey says. A base option, or a number taken from a study elsewhere, belongs here.</p>
-      ${mine.filter(holds).map((m) => { const list = listed(fixed[m.name]); return html`<div class="cs-card" role="group" aria-label=${`Numbers of ${m.said} that stay`}><div class="cs-card-head"><h3>${first(m.said)}</h3></div>
-        ${held[m.name] && held[m.name].stay.length ? html`<${Held} its=${held[m.name]} free=${(pattern) => send("free", { model: m.name, pattern })} />` : null}
-        ${list.map((p, i) => html`<${Pattern} key=${`${m.name}|${i}`} text=${typeof p === "string" ? p : `re: ${p.re}`} names=${names[m.name] || []} open=${open === `${m.name}|${i}`} show=${(on) => setOpen(on ? `${m.name}|${i}` : null)}
-          save=${(t) => stays(m.name, list.map((x, k) => k === i ? /^re:/.test(t) ? { re: t.slice(3).trim() } : t : x))} drop=${() => stays(m.name, list.filter((_, k) => k !== i))} />`)}
-        <button class="link" disabled=${!names[m.name]} onClick=${() => keep(m.name)}>+ Another number</button></div>`; })}
-      ${loose.length === 1 ? html`<button class="btn" disabled=${!names[loose[0].name]} onClick=${() => keep(loose[0].name)}>+ Keep a number as it is</button>` : loose.length ? html`<label class="es-add"><select aria-label="Keep a number of" value="" onChange=${(e) => { const v = e.target.value; e.target.value = ""; if (v && names[v]) keep(v); }}>
-        <option value="">+ Keep a number of a model</option>${loose.map((m) => html`<option value=${m.name}>${first(m.said)}</option>`)}</select></label>` : null}</section>
+      <p class="mut">A number with a tick is fitted to the survey. Without one it keeps the value it has now, whatever the survey says. In a row of several, press a number to keep that one alone.</p>
+      ${it.tables.map((t) => html`<${NumberTable} key=${t.model} t=${t} put=${(cells, on) => send("fit", { model: t.model, cells, fit: on })} here=${() => send("here", { model: t.model })} />`)}
+      <button class="link" aria-expanded=${rules ? "true" : "false"} onClick=${() => setRules(!rules)}>${rules ? "Hide limits and shared numbers" : "Limits, and numbers that are fitted as one"}</button>${special && !rules ? html` <span class="mut sm">${plural(special, "set")} of this estimation</span>` : null}
+      ${rules ? html`<div class="en-rules">
+        <p class="mut">The sets of numbers as the file has them. A set can be fitted as one number, or stay within limits.</p>
+        ${numbers.map((p, i) => html`<${MovesEntry} key=${i} free=${true} entry=${p.entry} picked=${p} models=${mine} read=${read} save=${(entry) => send("parameter", { index: i, entry })} drop=${numbers.length > 1 ? () => setNumbers(numbers.filter((_, k) => k !== i), () => send("no_parameter", { index: i })) : null} />`)}
+        <button class="btn" onClick=${() => { const model = mine[0].name, used = JSON.stringify(it.parameters.map((p) => p.entry.rows)); const free = (names[model] || []).find((n) => !used.includes(`"${n.name}`)); send("parameter", { entry: { rows: { [model]: free ? free.name : "*" }, group: "each" } }); }}>+ Add a set</button>
+        ${keeps.map((m) => { const list = listed(fixed[m]); return html`<div class="cs-card" role="group" aria-label=${`What stays of ${m}`}><b>${first((start.models.find((x) => x.name === m) || { said: m }).said)}</b>: what stays, as the file has it
+          ${list.map((p, i) => html`<${Pattern} key=${`${m}|${i}`} text=${typeof p === "string" ? p : `re: ${p.re}`} names=${names[m] || []} open=${open === `${m}|${i}`} show=${(on) => setOpen(on ? `${m}|${i}` : null)}
+            save=${(t) => stays(m, list.map((x, k) => k === i ? /^re:/.test(t) ? { re: t.slice(3).trim() } : t : x))} drop=${() => stays(m, list.filter((_, k) => k !== i))} />`)}</div>`; })}</div>` : null}</section>
     <section class="cs-part" aria-label="More settings"><button class="link" aria-expanded=${more ? "true" : "false"} onClick=${() => setMore(!more)}>${more ? "Fewer settings" : "More settings"}</button>
       ${more ? html`<div class="cs-rows">
         <label><span>A number needs at least<small>This many choices that ask for more of it, and as many for less. With fewer it stays as it is.</small></span><${Box} class="cbox" inputmode="numeric" placeholder=${String(start.standard.min_choosers)} value=${it.raw.min_choosers === undefined ? "" : String(it.raw.min_choosers)} save=${(v) => send("key", { path: ["min_choosers"], value: numeric(v) })} /></label>
         <label><span>Hold one weight of each size term<small>The others are then relative to it. Without it they have no scale of their own.</small></span><${Tick} value=${it.hold_size_unit} save=${(on) => send("key", { path: ["hold_size_unit"], value: on ? null : false })} /></label></div>` : null}</section>`;
-}
-
-// the numbers that the file beside a model holds, such as those of an import that ActivitySim does not estimate either
-function Held({ its, free }) {
-  const [all, setAll] = useState(false);
-  const shown = all ? its.stay : its.stay.slice(0, FEW), text = (p) => typeof p === "string" ? p : `re: ${p.re}`;
-  return html`<p class="mut sm es-by">Held by <span class="mono">${its.file}</span>, for every estimation of the model:</p>
-    <ul class="es-stay">${shown.map((s) => html`<li><span title=${text(s.pattern)} class=${s.said ? "" : "mono"}>${s.said ? first(s.said) : text(s.pattern)}</span><span class="mut">${s.values.length === 1 ? s.values[0] : `${s.values[0]} to ${s.values[s.values.length - 1]}`}${s.cells > 1 ? `, ${s.cells} cells` : ""}</span>
-      <button class="link" aria-label=${`Fit ${text(s.pattern)}`} onClick=${() => free(s.pattern)}>Fit it</button></li>`)}</ul>
-    ${its.stay.length > FEW ? html`<button class="link" onClick=${() => setAll(!all)}>${all ? "Show fewer" : `Show all ${its.stay.length}`}</button>` : null}`;
 }

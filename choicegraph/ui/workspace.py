@@ -50,6 +50,7 @@ if TYPE_CHECKING:
     from .given import Given
     from .history import Item
     from .model import ModelView
+    from .number_table import Naming
     from .parts import Meaning, Part
     from .promotion import Turned
     from .specification_terms import Specified
@@ -97,6 +98,7 @@ class _Loaded:
     _choose: list[str] | None = None
     _project: "Project | None" = None
     _numbers: "list[Item] | None" = None  # the numbers that differ from the starter's (history.py)
+    named: "dict[str, Naming]" = field(default_factory=dict)  # a model -> what its numbers are called (number_table.py)
     _once: threading.RLock = field(default_factory=threading.RLock)  # held while `project` makes it
 
     def project(self) -> "Project":

@@ -7,7 +7,8 @@
     order        the models in the order they are fitted: {models: [names]}
     parameter    an entry of `parameters:`, in place of entry `index`, or put in after the last (own_folders.py)
     here         a model said in the estimation itself: what its `.parameters.yaml` says is copied (beside_model.py)
-    free         a number that the `.parameters.yaml` of a model holds, fitted from now on: {model, pattern}
+    fit          numbers of a model that are fitted, or keep their value: {model, cells: [as the files write them], fit}
+                 (number_table.py)
     no_parameter entry `index` taken out
     key          any other key: {path, value}; null takes it out
     delete       the estimation: its files
@@ -30,8 +31,8 @@ from typing import TYPE_CHECKING, Any
 
 from ..core.estimation import estimate, estimation, specifications as core
 from ..errors import ChoicegraphError, SpecError
-from . import specifications
-from .beside_model import every, free, here, items, told
+from . import number_table, specifications
+from .beside_model import every, here, items, told
 from .calibration_setup import from_page, tables_of
 from .edits import Change, EditError
 from .entries import with_entry, without_entry
@@ -190,8 +191,8 @@ def _here(ws, loaded, texts: Texts, folder: Path, body: Mapping[str, Any]) -> No
         texts.edit(main_file(folder), lambda text: with_entry(text, ("parameters",), every(model)))
 
 
-def _free(ws, loaded, texts: Texts, folder: Path, body: Mapping[str, Any]) -> None:
-    free(ws, loaded.project(), texts, str(body.get("model") or ""), body.get("pattern"))
+def _fit(ws, loaded, texts: Texts, folder: Path, body: Mapping[str, Any]) -> None:
+    number_table.put(ws, loaded.project(), texts, folder, body)
 
 
 def _parameter(ws, loaded, texts: Texts, folder: Path, body: Mapping[str, Any]) -> None:
@@ -238,7 +239,7 @@ OPS: dict[str, Op] = {
     "describe": _describe,
     "unspecify": _unspecify,
     "here": _here,
-    "free": _free,
+    "fit": _fit,
     "parameter": _parameter,
     "survey": _survey,
     "model": _model,
