@@ -5197,6 +5197,14 @@ def test_the_app_is_as_dark_as_the_computer_until_somebody_picks_a_look(shaped, 
     assert page.evaluate(GROUND) == PAPER
 
 
+@pytest.mark.parametrize("width", [1210, 1110, 1010])
+def test_the_header_has_room_for_all_its_buttons(shaped, page, width):
+    page.set_viewport_size({"width": width, "height": 700})
+    go(page, shaped, "results?base=base")
+    box = page.get_by_role("button", name="Help").first.bounding_box()
+    assert box["x"] + box["width"] <= width
+
+
 def test_a_light_map_in_a_dark_app_keeps_the_light_colours_of_its_key_and_its_list(shaped, browser):
     window = browser.new_context(viewport={"width": 1440, "height": 900}, color_scheme="dark", reduced_motion="reduce")
     white = picture((255, 255, 255))

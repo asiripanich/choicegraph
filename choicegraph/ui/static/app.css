@@ -1148,8 +1148,9 @@ details.summary summary { cursor: pointer; }
 /* == is two characters, whatever the font draws */
 .mono, .txt, .opt, .kc, .kh, .mn, .slink, .diff, .chlist, .console { font-variant-ligatures: none; }
 
+@media (max-width: 1250px) { .ext { display: none; } }  /* else Help is cut off at the right */
+@media (max-width: 1050px) { .brand:has(~ .others) { display: none; } }  /* the mark stays; else Help is cut off, or takes a row more */
 @media (max-width: 1100px) {
-  .ext { display: none; }
   .also { margin-left: 0; padding-bottom: 6px; }
   .head { flex-wrap: wrap; }
   .side { width: 240px; }
@@ -1203,7 +1204,6 @@ details.summary summary { cursor: pointer; }
   .savebar.dirty > .right { flex: 0 1 auto; }
   .rail { width: 190px; }
   .top { height: auto; min-height: 52px; flex-wrap: wrap; padding: 6px 12px; }
-  .brand:has(~ .others) { display: none; }  /* else the header takes a row more */
 }
 @media (max-width: 500px) {
   .look { display: none; }  /* else the header takes a row more: Help has the choice */

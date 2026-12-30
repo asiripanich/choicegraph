@@ -7,6 +7,7 @@ can change between releases, and no compatibility shims are kept.
 
 - **The browser app has a dark look.** It is light or dark as the computer is, and the half circle beside **? Help** picks one for good: **As this device**, **Light** or **Dark**. On a phone the choice is at the foot of the Help panel. Tables, charts, the graph
   and the maps have colours of their own for it, in `choicegraph ui` and in a browser tab. **Quiet** under **Base map** is as the app is, and the other look of it is beside it ([Light or dark](docs/ui-look.md)).
+- **? Help is whole in a window about 1,150 pixels wide.** The header of the browser app was cut off at the right there.
 - **The browser app has a short address, [cg.amarin.dev/app](https://cg.amarin.dev/app/).** `cg.amarin.dev/app/?example=brisbane` starts with Brisbane. The long addresses still work ([Run a model in your browser](docs/in-your-browser.md)).
 - **The browser app says No problems found when `choicegraph lint` finds nothing wrong**, in place of Every step fits, which read like the fit of an estimation. A step says No problems or how many it has ([The browser app](docs/ui.md)).
 - **Estimate and Calibrate say what to press next.** A box at the top of their pages has the five steps, where you are in them, one line on what to do now, and one button for it: **Start the fit**, for example, and then **Run with them**.
