@@ -234,6 +234,10 @@ in the roads, and the loop settled under 1% at the fourth pass where one draw wa
 
 ## Look inside each pass
 
+```{raw} html
+:file: ../_generated/showcase/video-loop-passes.html
+```
+
 A loop that does not settle, or settles on something odd, is easier to read pass by pass. Ask the run to keep its passes:
 
 ```bash

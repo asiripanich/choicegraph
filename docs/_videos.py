@@ -973,6 +973,15 @@ VIDEOS = (
         section="#say-where-the-files-come-from",
         commit="beb4da7a1d4ec629ed1e4f7b68185788fdb8b1b4",
     ),
+    Video(
+        "loop-passes",
+        "Keep each pass of a loop",
+        "1:31",
+        "models/loops",
+        "Debug a demand and supply loop: keep every pass, see what still changes, and ask why one person's choice moved.",
+        section="#look-inside-each-pass",
+        commit="e55d57e679eea22e63d9b338e8f228a77b012632",
+    ),
 )
 
 
