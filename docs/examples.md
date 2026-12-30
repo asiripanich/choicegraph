@@ -131,7 +131,7 @@ $ uv run choicegraph estimate modes examples/brisbane/project
 $ uv run --extra aequilibrae choicegraph run examples/brisbane/calibrated --sample 100000 --flow models    # without the loop
 ```
 
-**Expected output.** The build downloads 430 MB and takes about 10 minutes on 4 cores, the estimation a minute and a half and the run a
+**Expected output.** The build downloads 430 MB and takes about 10 minutes on 4 cores, the estimation 40 seconds and the run a
 minute. [Brisbane, step by step](brisbane.md) explains each part, and [this page](brisbane-calibration.md) sets the region beside
 households, tickets and a census it has not seen.
 

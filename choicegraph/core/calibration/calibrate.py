@@ -957,7 +957,8 @@ def _bound(call: "ModelCall") -> Any:
     if not call._replayed:
         return call._bound
     if "_rounds" not in call.__dict__:
-        parts = call._each(lambda b: (b.ids.astype(np.int64), b.probabilities(), b.alt_ids, b.drawn, list(b.alt_names)))
+        read = lambda b: (b.ids.astype(np.int64), b.probabilities(), b.alt_ids, b.drawn, list(b.alt_names))
+        parts = call._each(read, terms=False)
         call.__dict__["_rounds"] = _Rounds(call.spec.name, parts)
     return call.__dict__["_rounds"]
 

@@ -49,8 +49,8 @@ prepare:
     purpose: "'school'"
     origin: home_zone_id
     destination: school_zone_id
-    out_period: where(school_starts < 6, 'EA', where(school_starts < 9, 'AM', where(school_starts < 15, 'MD', where(school_starts < 19, 'PM', 'EV'))))
-    in_period: where(school_ends < 6, 'EA', where(school_ends < 9, 'AM', where(school_ends < 15, 'MD', where(school_ends < 19, 'PM', 'EV'))))
+    out_period: where(school_starts < 12, 'EA', where(school_starts < 18, 'AM', where(school_starts < 30, 'MD', where(school_starts < 38, 'PM', 'EV'))))
+    in_period: where(school_ends < 12, 'EA', where(school_ends < 18, 'AM', where(school_ends < 30, 'MD', where(school_ends < 38, 'PM', 'EV'))))
     joint: "False"
     children_in_car: 0
     ways_driven: 0
@@ -100,10 +100,10 @@ utilities:
 - p.way_teaches * (alt.way * teaches)
 - p.way_trade * (alt.way * trade)
 - p.way_three_children * (alt.way * chooser.three_children)
-- p.way_before_7 * (alt.way * (chooser.school_starts < 7))
-- p.way_before_8 * (alt.way * (chooser.school_starts < 8))
-- p.way_from_9 * (alt.way * (chooser.school_starts >= 9))
-- p.nobody_before_8 * (nobody * (chooser.school_starts < 8))
+- p.way_before_7 * (alt.way * (chooser.school_starts < 14))
+- p.way_before_8 * (alt.way * (chooser.school_starts < 16))
+- p.way_from_9 * (alt.way * (chooser.school_starts >= 18))
+- p.nobody_before_8 * (nobody * (chooser.school_starts < 16))
 availability: >-
   nobody or (here and not chooser.lives_near and not chooser.no_cars and chooser.run_rank <= 3 and not (chooser.one_car and other_has)
   and ((alt.only and not has_way) or (alt.way and works and not has_only)))

@@ -10,7 +10,7 @@ choice as a column that [`choicegraph estimate`](estimation.md) can read. It is 
 | --- | ---: | --- |
 | `households` | 31,864 | size, cars, home zone, the day of the diary |
 | `persons` | 74,513 | age, work and study, days a week worked from home, how the day went, who drove a child to school |
-| `tours` | 73,246 | purpose, place, mode, the hours it left home and left for home, stops on the way |
+| `tours` | 73,246 | purpose, place, mode, the half hours it left home and left for home, stops on the way |
 | `trips` | 170,162 | each leg of a tour |
 | `joint_tour_participants` | 13,518 | who went on a tour together |
 
@@ -56,7 +56,7 @@ Every survey has traps like these. Count each thing in two ways before you trust
   them out by itself. The same goes for the 2,400 workers who were asked and gave no answer.
 - **A day that does not close.** Someone who did not start and end the day at home has no tours here, and their household is left out of
   the models that need the whole day.
-- **Which hour a tour ends in.** For the models it is the hour that the last trip home leaves, and not the one it gets there.
+- **When a tour ends.** For the models it is the half hour in which the last trip home leaves, and not the one in which it gets there.
 - **An answer that the day contradicts.** 55 of the 35,000 people who drove alone answered that they have no licence. We believe the day.
 - **One answer in two spellings.** Where only the suburb was known, the file of 2020-21 writes `Suburb centroid`, and older ones
   `Suburb Centroid`. Compare words without their capitals, or list every answer that a column has.

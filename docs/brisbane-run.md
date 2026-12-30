@@ -41,11 +41,11 @@ $ uv run choicegraph run examples/brisbane/project --name base                  
 $ uv run --extra aequilibrae python examples/brisbane/check.py examples/brisbane/project/runs/base
 ```
 
-**Everyone took 3 and a half minutes and 3.3 GB of memory** on a machine with 4 cores: 3,780,582 people, 3.78 million tours and 8.73 million
+**Everyone took 4 and a half minutes and 3.3 GB of memory** on a machine with 4 cores: 3,780,582 people, 3.78 million tours and 8.74 million
 trips. The last command compares the run with what no model was fitted on, and writes every number to `check.csv` in the run's folder.
 
-**A run [uses every core](workers-memory-chunks.md#what-a-run-picks).** It put the 1.47 million households in 8 blocks, 4 at once. In one piece they take 9
-minutes and 5.1 GB. We compared the two: every person, tour and trip came out the same.
+**A run [uses every core](workers-memory-chunks.md#what-a-run-picks).** It put the 1.47 million households in 8 blocks, 4 at once. In one piece they take 12
+minutes and 5.5 GB. We compared the two: every person, tour and trip came out the same.
 
 ## Is it any good?
 
@@ -57,7 +57,7 @@ it, so it is a test of what people do, and not of who they are.)
 
 ![Share of tours by mode, and tours for each 100 people by what they are for, in the survey of 2025 and 2026 and in the run](_static/brisbane/first-run.svg)
 
-![Share of trips that leave in each hour, in the survey and in the run](_static/brisbane/through-the-day.svg)
+![Share of trips that leave in each half hour, in the survey and in the run](_static/brisbane/through-the-day.svg)
 
 The model has the number of tours right to within 3%, and most modes to within a point. It is not right yet in these, which is what a calibration
 is for:
@@ -66,8 +66,8 @@ is for:
 | --- | ---: | ---: |
 | tours of a driver with one other person | 22% | 20% |
 | workers who are at home all week | 7.6% | 9.5% |
-| trips that leave between 8:00 and 9:00 | 15.2% | 13.4% |
-| trips that leave between 14:00 and 15:00, when schools end | 9.2% | 7.0% |
+| trips that leave between 8:00 and 8:30 | 11.1% | 8.8% |
+| trips that leave between 14:30 and 15:00, when many schools end | 6.4% | 5.0% |
 | half of the tours to work go further than | 12.4 km | 15.4 km |
 
 **The census** counted where people live and work in 2021.
@@ -89,11 +89,11 @@ early.
 - **Too few people worked in Ipswich and too many in the inner city.** The map knows places and not jobs. Now each area gets its share of
   workers from the census, by [shadow prices](models/shadow-pricing.md).
 
-- **Trips home came an hour late.** The survey says when somebody got home. In a run the hour that ends a tour is the one in which the last
+- **Trips home came an hour late.** The survey says when somebody got home. In a run a tour ends in the half hour in which the last
   trip *leaves*. So the trips of children leaving school at 14:45 came after 15:00. No fit can see this, because the survey agrees with itself.
-  The trips by the hour, beside the survey's, showed it.
-- **Stops were chosen with the travel times of the evening.** A trip gets its hour after its stop has a place, so the model that places it read an
-  hour that was not there yet, and fell back on the last period. Now it reads the hours of the tour.
+  The trips of each half hour, beside the survey's, showed it.
+- **Stops were chosen with the travel times of the evening.** A trip gets its time after its stop has a place, so the model that places it read a
+  time that was not there yet, and fell back on the last period. Now it reads the times of the tour.
 - **Park-and-ride drove almost the whole way.** The survey says 15 minutes to a station and 40 on board. The travel times said 33 and 2, because driving
   towards the city looked quicker than any train. No fit complained: the time by car took the blame. We found it by comparing the two parts with the survey.
 - **People drove without a licence.** One in 18 tours by a person driving alone was by somebody without one, and one in 600 in the survey. The fit learned how rarely
@@ -106,9 +106,9 @@ early.
   away from everybody's tours to make up for it. Now the two models that say who goes out, and what for, know the licence.
 - **People with a job who also study went to class about ten times too often.** The survey knows a school only of those who went there that day, and class was available only to people whose school is known. So
   of all who work and study, the fit saw nearly nobody who only went to work. Now what is available follows from who a person is, and never from what the survey saw them do.
-- **Children rode to school with nobody at the wheel.** A child chose to ride, and nobody of the home chose to drive. In the survey someone of the home drives in that hour for 96% of these rides, and in the run
+- **Children rode to school with nobody at the wheel.** A child chose to ride, and nobody of the home chose to drive. In the survey someone of the home drives at that time for 96% of these rides, and in the run
   it was 37%. Every fit was right, because each looks at one person at a time. Now [a parent really drives them](brisbane-lifts.md).
-- **One car was in two places.** Everybody chose a mode alone, so in 3% of the homes more cars were out at some hour than the home has, and in 1% of the survey's. No fit
+- **One car was in two places.** Everybody chose a mode alone, so in 3% of the homes more cars were out at once than the home has, and in 1% of the survey's. No fit
   can see it, because each looks at one person at a time. Now [the home shares its cars](brisbane-cars.md), and no home has one too many out.
 
 ## What the census can still test

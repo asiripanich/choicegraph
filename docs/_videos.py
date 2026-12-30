@@ -349,6 +349,16 @@ VIDEOS = (
         commit="8a84f41de841ae24fb6ad459787b10feda91d4e1",
     ),
     Video(
+        "half-hours",
+        "A day in half hours",
+        "1:04",
+        "brisbane-estimates",
+        "What a whole hour hides, how closely the models of Brisbane follow the survey by the half hour, and which half hours a later school start fills.",
+        "Made on a cloud machine with 4 cores and 16 GB, December 2026",
+        commit="7ead8124d26244dea6e6ee9c67e5cd6c3ade7b09",
+        section="#the-day-counts-in-half-hours",
+    ),
+    Video(
         "estimate-day",
         "Fit a whole day to your survey",
         "1:48",

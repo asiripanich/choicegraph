@@ -38,6 +38,14 @@ can change between releases, and no compatibility shims are kept.
   a line above them for what is left out ([What only another choice reads](docs/who-gains.md#what-only-another-choice-reads)).
 - **Who gains works in that page**, for the scenarios of both examples, with the numbers of an installed choicegraph. It said "emscripten does not support processes", as it starts a second Python on a computer. In a narrow window
   the black bar no longer takes half of the page.
+- **The results of the Brisbane example change: its day counts in half hours, and its mode choice is better in two ways.** A tour leaves in one of 40 half hours, and a school that starts 30 minutes later moves the whole
+  morning by one of them. Whoever takes a child home fetches the child after dropping them off: before, a few rides had it the other way round. The four ways by car are in one nest, so whoever can't have the car rides
+  with somebody more often than they take the bus. And the mode of each trip knows what the tour is for, in six groups. Each of these explains the survey clearly better. All the models are estimated and calibrated again
+  ([The day counts in half hours](docs/brisbane-estimates.md#the-day-counts-in-half-hours), [The ways by car are in a nest](docs/brisbane-estimates.md#the-ways-by-car-are-in-a-nest)).
+- **A schedule that counts in half hours shows the clock in the browser app.** With a derived column such as `clock: depart / 2` on the trips, the page of a scheduling model writes 8, 8:30 and 9 over its columns, and says
+  "for each half hour later" ([Schedules](docs/ui.md#schedules)).
+- **A calibration of schedules solves about three times as fast.** For a model that chooses in rounds, such as one that schedules the tours of a person one after another, each step of the solve also worked out why every tour chose as it did, and
+  threw that away. A step for the half hours of Brisbane's tours took 4.6 seconds and takes 1.5 (20,000 homes, 4 cores). The probabilities are the same.
 - **Several ways to write a model can be fitted to one survey and compared, and one of them made the project's.** A *specification* is a copy of a model with other terms, nests or attributes, in
   `estimations/NAME/specifications/`. `choicegraph estimate NAME --new SPEC` makes one, `--specification SPEC` fits it, and `--compare` says which explains better what people chose, with BIC and a test (a likelihood ratio when one is a
   special case of the other, else Vuong's test). `--specification SPEC --accept` puts it in place of the project's model, keeps the old one, and lists what to fit, calibrate and run again. `--keep-as SCENARIO` makes it a scenario.
@@ -77,7 +85,7 @@ can change between releases, and no compatibility shims are kept.
 - **The browser app opens a model whose alternatives are a grid of numbers**, such as `trip_departure_choice` of ActivitySim's model for Atlanta (`alternatives_from: {grid: ...}`). Its page said only `TypeError: unhashable type: 'dict'`.
 - **A term can be dragged to the top of the table in Firefox.** Held over the head of the table, it found no row to land before, for a head whose height is no whole number of pixels.
 - **In the Brisbane example a parent really drives the child to school.** Each child under 18 goes with a parent on the way to work, with a parent who drives only for it, or with nobody of the home,
-  there and back. Two new models choose it, after the hours of the school and before the hours of work, so work fits around it, brothers and sisters share the car, and the car is out with that parent. For 93 of 100 rides of children to and from school someone of the home is on the road at that hour. It was 37, and the survey has 96.
+  there and back. Two new models choose it, after the hours of the school and before the hours of work, so work fits around it, brothers and sisters share the car, and the car is out with that parent. For 92 of 100 rides of children to and from school someone of the home is on the road at that time. It was 37, and the survey has 96.
   The example is estimated and calibrated again, with a stage of its own for these rides ([Who takes the children to school?](docs/brisbane-lifts.md)).
 - **Two policies for schools to try in Brisbane.** `walk_to_school_km` keeps the pupils who live nearer than that out of the car, and `primary_schools_later` and `high_schools_later` move the school day of these schools by 15 minutes to an hour.
   A file of zones, `school_times`, moves it for some schools only. `calibrated/scenarios/` has one of each ([What a planner can try](docs/brisbane-lifts.md#what-a-planner-can-try)).

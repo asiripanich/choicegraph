@@ -15,7 +15,7 @@ prepare:
 alternatives: [no_subtours, eat, business1, maint, business2, eat_business]
 utilities:
 - p.asc[alt]
-- p.hours[alt] * log(chooser.duration + 0.5)
+- p.hours[alt] * log(chooser.duration / 2 + 0.5)
 - p.part_time[alt] * chooser.part_time
 - p.female[alt] * chooser.female
 - p.trade[alt] * chooser.trade

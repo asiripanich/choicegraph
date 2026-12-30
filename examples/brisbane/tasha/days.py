@@ -556,10 +556,10 @@ def write_answers(
         rough=pl.col("rough").any(), homeward=pl.col("leaves").last(),
     )  # fmt: skip
     tours = tours.join(sums, on="tour_id", maintain_order="left")
-    hour = lambda c: (pl.col(c) // 60).clip(5, 23).cast(pl.Int64)
+    half_hour = lambda c: (pl.col(c) // 30).clip(8, 47).cast(pl.Int64)
     together = pl.col("kind") == "joint"
     tours.select(
-        "tour_id", "person_id", tour_category="kind", tour_type="tour_type", destination="destination", start=hour("leave"), end=hour("homeward"),
+        "tour_id", "person_id", tour_category="kind", tour_type="tour_type", destination="destination", start=half_hour("leave"), end=half_hour("homeward"),
         number_of_participants=pl.when(together).then(pl.col("members").list.len()).otherwise(1).cast(pl.Int64), stops=pl.col("stops").cast(pl.Int64),
         may_drive="may_drive", car_free="car_free", car_minutes="car_minutes", car_km="car_km", foot_km="foot_km", longest_foot_km="longest_foot_km",
         takes_seen=pl.when(~pl.col("rough")).then("takes"),
