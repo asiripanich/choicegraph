@@ -210,14 +210,21 @@ export function Places({ view, ground, entries, words, says }) {
     </div>`;
 }
 
+// a number of the key, short from a thousand on, so that two beside each other don't run together: 2.5k, 10k, 1.5M. The breaks have two
+// digits, so nothing is lost
+function short(x) {
+  const [size, letter] = [[1e9, "B"], [1e6, "M"], [1e3, "k"]].find(([size]) => x >= size) || [1, ""];
+  return `${Number((x / size).toPrecision(2))}${letter}`;
+}
+
 // what the colours say, over the map
 export function Key({ paint, words: { alone, number = String, less: least = "Less", more: most = "More" } }) {
-  const { ends, less, more, own, chance } = paint, said = (b, sign) => `${sign}${number(Number.isInteger(b) ? whole(b) : b)}`;
+  const { ends, less, more, own, chance } = paint, said = (b, sign) => `${sign}${number(short(b))}`;
   const strip = (scale, sign) => html`<span class="cramp">${scale.map((c, k) => html`<span key=${c}><i style=${{ background: onPage(c) }}></i>${k < scale.length - 1 && ends[k] !== undefined ? html`<b>${said(ends[k], sign)}</b>` : null}</span>`)}</span>`;
   const back = (scale) => html`<span class="cramp">${[...scale].map((c, k) => ({ c, k })).reverse().map(({ c, k }) => html`<span key=${c}><i style=${{ background: onPage(c) }}></i>${k > 0 && ends[k - 1] !== undefined ? html`<b>${said(ends[k - 1], "\u2212")}</b>` : null}</span>`)}</span>`;
   if (alone) return own.length ? html`<div class="ckeys"><div><span>${least}</span>${strip(own, "")}<span>${most}</span></div></div>` : null;
   return html`<div class="ckeys">
-    ${less.length || more.length ? html`<div>${less.length ? html`<span>${least}</span>${back(less)}` : null}${more.length ? html`${strip(more, "+")}<span>${most}</span>` : null}</div>` : html`<div><span>${chance ? "No clear change" : "No change"}</span></div>`}
+    ${less.length || more.length ? html`<div class="csides">${less.length ? html`<span><span>${least}</span>${back(less)}</span>` : null}${more.length ? html`<span>${strip(more, "+")}<span>${most}</span></span>` : null}</div>` : html`<div><span>${chance ? "No clear change" : "No change"}</span></div>`}
     ${chance ? html`<div><span class="cramp"><span><i style=${{ background: onPage(CHANCE.less) }}></i></span><span><i style=${{ background: onPage(CHANCE.more) }}></i></span></span><span>Could be chance</span></div>` : null}</div>`;
 }
 
