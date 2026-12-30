@@ -1,4 +1,4 @@
-"""What the part Roads and transit of the Results screen asks: what each road and each piece of the transit network carries in a
+"""What the part Network of the Results screen asks: what each road and each piece of the transit network carries in a
 run, and in another beside it, by period.
 
 The numbers are core.dashboard.network's and the places core.diary.nodes', on the map that the other screens draw the zones on
