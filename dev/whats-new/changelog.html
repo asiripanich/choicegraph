@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/db0f75161f00e71ad8cb15f64bc3fc1f2c967ba6">db0f751</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/7b74bf14150ee3620f1be5afb8afc3bdf0786ece">7b74bf1</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -450,7 +450,7 @@ can change between releases, and no compatibility shims are kept.</p>
 <li><p><strong>The browser app says which step uses a number.</strong> A model's page listed every row of its coefficients file that none of its terms names under <em>numbers no term uses</em>, also one that another step reads from the same file, such as the two walking
 numbers that the peak accessibility step shares with the off-peak one. Such a number is now listed apart, with <strong>Used by</strong> and the step, and has no <strong>Delete</strong> button, which would have broken that step. <em>No term uses</em> is now only for numbers
 that nothing in the project reads (<a class="reference internal" href="../ui.html"><span class="std std-doc">The browser app</span></a>).</p></li>
-<li><p><strong>ActivitySim's Atlanta, Washington and Seattle examples have maps of their zones.</strong> Their data give each zone a number and no place, so the browser app had no map for Atlanta and Seattle, and dots for Washington. <code class="docutils literal notranslate"><span class="pre">examples/activitysim/build.py</span></code> and the
+<li><p><strong>ActivitySim's Atlanta and Seattle examples have maps of their zones.</strong> Their data give each zone a number and no place, so the browser app had no map for them. <code class="docutils literal notranslate"><span class="pre">examples/activitysim/build.py</span></code> and the
 examples in the browser tab now get the shapes from the agencies that drew them, and check them against the sizes in the zones table (<a class="reference internal" href="../activitysim-models.html#where-the-maps-come-from"><span class="std std-ref">Where the maps come from</span></a>).</p></li>
 <li><p><strong>The Estimate and Calibrate pages keep the reason why an edit was refused.</strong> When the answer to the edit before it arrived later, the message went away, and the page took the edit back with nothing said.</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">fetch</span></code> downloads a project's data.</strong> An entry of <code class="docutils literal notranslate"><span class="pre">fetch:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> can give the address of an archive (<code class="docutils literal notranslate"><span class="pre">from:</span></code>) and its checksum (<code class="docutils literal notranslate"><span class="pre">sha256:</span></code>) in place of a command. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">fetch</span></code> and <strong>Get it</strong> in the browser app

@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/db0f75161f00e71ad8cb15f64bc3fc1f2c967ba6">db0f751</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/7b74bf14150ee3620f1be5afb8afc3bdf0786ece">7b74bf1</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -783,7 +783,7 @@ says what became of each ActivitySim model.</p></li>
 </section>
 <section id="where-the-maps-come-from">
 <h2>Where the maps come from<a class="headerlink" href="#where-the-maps-come-from" title="Link to this heading">¶</a></h2>
-<p>ActivitySim's data give each zone a number and no place. <code class="docutils literal notranslate"><span class="pre">build.py</span></code> gets the shapes from the agency that drew them, and checks them against
+<p>ActivitySim's data give each zone a number, and only Washington's (MWCOG) a point on the map. <code class="docutils literal notranslate"><span class="pre">build.py</span></code> gets the shapes from the agency that drew them, and checks them against
 the sizes that the zones table has.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
@@ -802,18 +802,15 @@ the sizes that the zones table has.</p>
 <td><p><a class="reference external" href="https://www.arcgis.com/home/item.html?id=19ff581cec8340bebc12f6ebb23c98d1">Atlanta Regional Commission</a>, under <a class="reference external" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, cut to these zones</p></td>
 <td><p>36</p></td>
 </tr>
-<tr class="row-even"><td><p>MWCOG</p></td>
-<td><p><a class="reference external" href="https://github.com/MWCOG/Git_GitHub_Tutorial/tree/8521b2aa1f4d021078bf68ee3d334b249d0738c8/TPBTAZ3722_TPBMod">Metropolitan Washington Council of Governments</a></p></td>
-<td><p>53</p></td>
-</tr>
-<tr class="row-odd"><td><p>PSRC</p></td>
+<tr class="row-even"><td><p>PSRC</p></td>
 <td><p><a class="reference external" href="https://www2.census.gov/geo/tiger/TIGER2010/TABBLOCK/2010/">U.S. Census Bureau</a>: its small zones are the census blocks of 2010</p></td>
 <td><p>487</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>SEMCOG's model has no map: the agency publishes its large zones, and not the small ones that people choose among. SANDAG's has none yet.</p>
+<p>MWCOG's model has no shapes, because the agency gives them out on request. In the browser tab its map has a dot at each point.
+SEMCOG's model has no map: the agency publishes its large zones, and not the small ones that people choose among. SANDAG's has none yet.</p>
 </section>
 <section id="what-the-numbers-are-and-are-not">
 <h2>What the numbers are, and are not<a class="headerlink" href="#what-the-numbers-are-and-are-not" title="Link to this heading">¶</a></h2>
