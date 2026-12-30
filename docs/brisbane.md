@@ -31,7 +31,7 @@ are stand-ins, and no traffic count has tested it.
 **Without installing anything:** [a small Brisbane runs in your browser](in-your-browser.md#two-examples), with whole suburbs as zones and 5,000 homes.
 
 The whole one needs a clone of the repository, 3 GB of disk and 16 GB of memory. The first command downloads the zones, people, travel times and survey
-that we made, 521 MB. The second fits the mode choice models to 59,000 tours and 113,000 trips.
+that we made, 298 MB. The second fits the mode choice models to 59,000 tours and 113,000 trips.
 
 ```console
 $ uv run choicegraph fetch examples/brisbane/survey

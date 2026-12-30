@@ -42,10 +42,11 @@ two to try: pupils who live near their school walk or cycle, and high schools st
 From the repository's folder:
 
 ```bash
-uv run choicegraph fetch examples/brisbane/survey
+uv run choicegraph fetch examples/brisbane/survey        # the zones, the people, the travel times and the survey
+uv run choicegraph fetch examples/brisbane/calibrated    # the roads
 ```
 
-This downloads 521 MB from [the repository of the examples' data](https://github.com/asiripanich/choicegraph-data): the zones, the travel times, the people, the
+These download 521 MB from [the repository of the examples' data](https://github.com/asiripanich/choicegraph-data): the zones, the travel times, the people, the
 roads and the survey's tables. Then fit any part and look at its report, run the models, and look at them:
 
 ```bash

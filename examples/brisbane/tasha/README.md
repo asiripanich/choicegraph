@@ -8,7 +8,7 @@ It is here to learn from. For a forecast use [../calibrated](../calibrated), who
 
 ## Run it
 
-From the repository's folder, after `uv run choicegraph fetch examples/brisbane/survey`:
+From the repository's folder, after `uv run choicegraph fetch examples/brisbane/survey` and then `uv run choicegraph fetch examples/brisbane/calibrated`, for the roads:
 
 ```bash
 P=examples/brisbane/tasha
