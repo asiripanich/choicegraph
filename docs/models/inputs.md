@@ -368,7 +368,7 @@ a value for each key the data or the alternatives take; one with no value is an 
 :file: ../_generated/showcase/video-list-constants.html
 ```
 
-A list gives a set of codes one name. It answers one question, asked with `in` or `not in`: is this one of them?
+A list names some codes, read with `in` or `not in`.
 
 ```yaml
 # constants.yaml
@@ -385,17 +385,22 @@ family_households: [1, 2, 3]
 family: HHT in c.family_households        # a derived column, in entities.yaml
 ```
 
+<details>
+<summary>What a list holds, and where it can be read and changed</summary>
+
 A list holds numbers or words, not both, and none twice. YAML reads `NO` and `ON` as false and true, so quote
 such a word. A list is read nowhere else: `c.nonmotorized * 2` is an error. For a value for each code or option,
 use a table.
 
 A scenario gives a list whole, as `constants: {nonmotorized: [WALK, BIKE, SCOOTER]}`. A study, `find` and a
-group of a scenario change numbers only.
+group of a scenario change numbers only. A list is written into the compiled kernel, as a list in the formula is,
+so a model with a new list compiles its kernels once more.
+
+</details>
 
 A constant is not an estimate. Calibration changes coefficients, never a constant, and `p.` is the
 name of a number to calibrate. A number is read at run time from the same array as the coefficients, so a
-model with a new value does not compile its kernels again. A list is written into the compiled kernel, as a
-list in the formula is, so a model with a new list compiles its kernels once more.
+model with a new value does not compile its kernels again.
 
 A project that [extends](../concepts/changing-a-project.md#extending-another-project) another uses every `constants.yaml` of the chain, and for a name
 given twice the nearest project wins; of a table, for a key. A project that holds only `costPerMile: 25` is a variant of

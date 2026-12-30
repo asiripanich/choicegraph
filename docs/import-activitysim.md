@@ -324,19 +324,17 @@ The report says which.
 A number in a model YAML's `CONSTANTS` (`costPerMile`) becomes an entry of `OUT_DIR/constants.yaml` and is read as
 `c.costPerMile` in the specs, so a fuel cost is one number to change.
 
-- One entry serves every model that gives the name the same value.
+- One entry serves every model giving the name the same value.
 - Where two models disagree (MTC's `walkThresh` is 1.5 for tour mode choice and 1.0 for trip mode choice), each gets
   `<name>_<model yaml>`.
-- A table of numbers is read as `c.name[column]` when a spec indexes it by a column.
-- A list keeps its name where a row asks `isin` or `in`: `tour_mode.isin(TRANSIT_MODES)` becomes
-  `tour_mode in c.TRANSIT_MODES`. This holds for the lists of a model YAML and of the folder's `constants.yaml`
-  (`HHT_FAMILY`).
+- A table of numbers is read as `c.name[column]` when a spec indexes it by column.
+- Lists keep names: `mode in c.TRANSIT_MODES`.
 
 <details>
 <summary>What stays a plain value in the specs</summary>
 
-- the numbers of the configs folder's own `constants.yaml` (`PTYPE_FULL` and other codes),
-- a list that no row asks with `isin` or `in`,
+- numbers in the folder's own `constants.yaml` (`PTYPE_FULL`),
+- a list no row asks with `isin` or `in`,
 - text, and tables of whole numbers named `*_MAP` (a mode name to its code),
 - a table indexed by a computed value,
 - a table in a row that gives a value to the keys it lacks (`df.area_type.map(WAIT).fillna(0)`), or asks for them (`.notna()`),
