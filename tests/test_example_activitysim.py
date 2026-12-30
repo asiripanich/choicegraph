@@ -2,12 +2,12 @@
 what the docs keep of each model's run."""
 
 import importlib.util
-import io
 import json
 import os
 import re
 import sys
 import urllib.error
+from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
@@ -207,14 +207,8 @@ def test_shapes_of_other_zones_are_refused(three_zones):
         maps.cut(file, "n", [1, 9])
 
 
-def test_a_map_server_is_asked_once_for_a_few_hundred_zones_at_a_time(tmp_path, monkeypatch):
-    maps, asked = build.zone_maps, []
-
-    def answer(address, body, timeout):
-        asked.append(body.decode().count("%2C") + 1)
-        return io.BytesIO(b'{"type": "FeatureCollection", "features": [{"type": "Feature"}]}')
-
-    monkeypatch.setattr(maps.urllib.request, "urlopen", answer)
-    for _ in range(2):
-        file = maps.fetched("mwcog", tmp_path, range(1, 251))
-    assert asked == [200, 50] and len(json.loads(file.read_text(encoding="utf-8"))["features"]) == 2
+def test_shapes_on_a_flat_map_get_degrees(three_zones, monkeypatch):
+    maps, metres = build.zone_maps, 111319.4908  # a degree at the equator
+    flat = replace(maps.zone_files.read(three_zones[0]), system=maps.zone_files.System(False, metres, web=True))
+    monkeypatch.setattr(maps.zone_files, "read", lambda _: flat)
+    assert maps.cut(three_zones[0], "n", [1, 2]) == {n: [[_square(n)]] for n in (1, 2)}

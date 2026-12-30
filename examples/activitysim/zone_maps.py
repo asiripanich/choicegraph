@@ -15,11 +15,9 @@ from __future__ import annotations
 
 import json
 import sys
-import urllib.parse
-import urllib.request
 import zipfile
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -27,6 +25,7 @@ import polars as pl
 import yaml
 
 from choicegraph.core.settings import zone_files
+from choicegraph.errors import DataError
 
 BENCH = Path(__file__).resolve().parents[2] / "benchmarks" / "aequilibrae"
 FILE = "zones.geojson"
@@ -37,12 +36,10 @@ ACRE, SQUARE_MILE = 1 / 247.105, 2.58999  # in square kilometres
 
 @dataclass(frozen=True)
 class Source:
-    address: str  # the folder of the files, or the layer of a map server
+    address: str  # the folder of the files
     credit: str
     id: str = ""  # the property with the zone's number; "": it is the row of the shape, from 1
-    sha256: Mapping[str, str] | None = (
-        None  # of the files, that with the shapes first; None: a map server, which has no files
-    )
+    sha256: Mapping[str, str] = field(default_factory=dict)  # of the files, that with the shapes first
     size: str = ""  # the column of the zones table with their size
     unit: float = ACRE  # of that column, in square kilometres
     share: float = 1.0  # of a zone's area that the column counts, for half the zones
@@ -70,10 +67,15 @@ SOURCES = {
         "acres",
     ),
     "mwcog": Source(
-        "https://gis.mwcog.org/wa/rest/services/RTDC/TAZ/MapServer/0",
+        "https://raw.githubusercontent.com/MWCOG/Git_GitHub_Tutorial/8521b2aa1f4d021078bf68ee3d334b249d0738c8/TPBTAZ3722_TPBMod",
         "Zones: Metropolitan Washington Council of Governments",
         "TAZ",
-        size="LANDAREA",
+        {
+            "TPBTAZ3722_TPBMod.shp": "7a2e0433062c6fcc18e29bdac70074419f428c549e5a413a6473507d4384f8ed",
+            "TPBTAZ3722_TPBMod.dbf": "d31a81216feac4f110dabf9da69d8399957b25c939fbfc531b948a574ed9e4ab",
+            "TPBTAZ3722_TPBMod.prj": "e5c5ba8761a4ba3b3a9da8d5afe50d8c2a3975be22cc557f2d038bb7cb972e2c",
+        },
+        "LANDAREA",
         unit=SQUARE_MILE,
     ),
     "psrc": Source(
@@ -86,11 +88,9 @@ SOURCES = {
 }
 
 
-def fetched(name: str, cache: Path, zones: Sequence[int]) -> Path:
-    """The file with the shapes of these zones of model `name`, and maybe of others, downloaded into `cache` when it is not there."""
+def fetched(name: str, cache: Path) -> Path:
+    """The file with the shapes of the zones of model `name`, and of others, downloaded into `cache` when it is not there."""
     source, folder = SOURCES[name], cache / "zones" / name
-    if source.sha256 is None:
-        return _asked(source, folder / f"{len(zones)}-from-{min(zones)}-to-{max(zones)}.geojson", zones)
     sys.path.insert(0, str(BENCH))
     from network import fetch
 
@@ -103,24 +103,6 @@ def fetched(name: str, cache: Path, zones: Sequence[int]) -> Path:
     return file.with_suffix(".shp")
 
 
-def _asked(source: Source, file: Path, zones: Sequence[int]) -> Path:
-    """What a map server says of these zones, a few hundred at a time."""
-    features = []
-    for k in range(0, 0 if file.is_file() else len(zones), 200):
-        some = ",".join(map(str, zones[k : k + 200]))
-        asks = {"where": f"{source.id} IN ({some})", "outFields": source.id, "outSR": "4326", "f": "geojson"}
-        body = urllib.parse.urlencode({**asks, "geometryPrecision": DECIMALS}).encode()
-        with urllib.request.urlopen(f"{source.address}/query", body, timeout=60) as answer:
-            said = json.load(answer)
-        if "features" not in said:
-            raise SystemExit(f"{source.address} did not give the zones: {said}")
-        features += said["features"]
-    if features:
-        file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_text(json.dumps({"type": "FeatureCollection", "features": features}), encoding="utf-8")
-    return file
-
-
 def add(name: str, project: Path, cache: Path) -> None:
     """Give the project the shapes of its zones. Nothing, for a model without a source."""
     if name not in SOURCES:
@@ -131,7 +113,11 @@ def add(name: str, project: Path, cache: Path) -> None:
     key = next((was for was, now in table.get("rename", {}).items() if now == "zone_id"), "zone_id")
     zones = pl.read_csv(project / "inputs" / f"{table['file']}.csv", infer_schema_length=None)
     numbers = zones[key].to_list()
-    shapes = cut(fetched(name, cache, numbers), source.id, numbers)
+    try:
+        shapes = cut(fetched(name, cache), source.id, numbers)
+    except DataError as exc:  # pyproj is not here
+        print(f"{name} gets no map: {exc}")
+        return
     check(shapes, dict(zip(numbers, (zones[source.size] * source.unit / source.share).to_list(), strict=True)))
     features = [
         {"type": "Feature", "properties": {"zone_id": zone}, "geometry": {"type": "MultiPolygon", "coordinates": shape}}
@@ -146,25 +132,38 @@ def add(name: str, project: Path, cache: Path) -> None:
 def cut(file: Path, key: str, zones: list[int]) -> dict[int, list]:
     """The polygons of these zones, each an outline with its holes, in degrees."""
     given = zone_files.read(file)
-    wanted, shapes = set(zones), {}
+    wanted, shapes, lines = set(zones), {}, []
     rows = range(1, 1 + len(next(iter(given.columns.values()))))
     for i, number in enumerate(given.columns[key] if key else rows):
         if (zone := int(float(number))) not in wanted:
             continue
-        for line, sign in given.rings(i):
-            points = np.round(np.array(line, dtype=float)[:, :2], DECIMALS)
-            keep = np.append(True, (np.diff(points, axis=0) != 0).any(axis=1))
-            polygons = shapes.setdefault(zone, [])
-            if sign > 0:
-                polygons.append([points[keep].tolist()])
-            else:
-                polygons[-1].append(points[keep].tolist())
+        lines += [(zone, np.array(line, dtype=float)[:, :2], sign) for line, sign in given.rings(i)]
+    for (zone, _, sign), points in zip(lines, _degrees(given, [line for _, line, _ in lines]), strict=True):
+        keep = np.append(True, (np.diff(points, axis=0) != 0).any(axis=1))
+        polygons = shapes.setdefault(zone, [])
+        if sign > 0:
+            polygons.append([points[keep].tolist()])
+        else:
+            polygons[-1].append(points[keep].tolist())
     gone = sorted(wanted - shapes.keys())
     if 10 * len(gone) > len(wanted):  # a few can be places outside the region, where roads enter it
         raise SystemExit(
             f"{file} has no shape for {len(gone)} zones, such as {gone[:5]}: it is not of this model's zones"
         )
     return shapes
+
+
+def _degrees(given: zone_files.ZoneFile, lines: list[np.ndarray]) -> list[np.ndarray]:
+    """The lines in degrees, rounded."""
+    if not lines:
+        return []
+    points = np.concatenate(lines)
+    if given.system is not None and not given.system.degrees:
+        found = zone_files.to_degrees(given.system, *points.T)
+        if isinstance(found, str):
+            raise DataError(found)
+        points = np.column_stack(found)
+    return np.split(np.round(points, DECIMALS), np.cumsum([len(line) for line in lines])[:-1])
 
 
 def area(polygons: list) -> float:
