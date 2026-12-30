@@ -9,6 +9,7 @@ import math
 import re
 import shutil
 import struct
+import sys
 import threading
 import zlib
 from contextlib import contextmanager, suppress
@@ -4076,10 +4077,9 @@ def test_an_estimation_is_set_up_fitted_and_accepted_with_no_file_opened(surveye
     page.get_by_role("button", name="Make the estimation").click()
     page.get_by_text("Ready.").wait_for()
     assert page.url.endswith("#estimation/modes")
-    page.get_by_role("button", name="+ Keep a number as it is").click()
-    stays = page.get_by_role("group", name="Numbers of Tour mode that stay")
-    stays.get_by_role("button", name="Which of them").click()
-    stays.get_by_role("button", name="Ferry").click()
+    numbers = page.get_by_role("group", name="Numbers of Tour mode")
+    numbers.get_by_text("24 of 24 numbers fitted").wait_for()
+    numbers.get_by_role("button", name=re.compile("Constant · Every other, Ferry")).click()
     page.get_by_text("It fits up to 23 numbers").wait_for()
     assert "asc[*/ferry]" in (city / "estimations/modes/estimation.yaml").read_text()
 
@@ -4106,9 +4106,9 @@ def test_the_numbers_that_an_import_holds_are_seen_and_fitted_after_all(surveyed
     mine.write_text("survey: ../../../survey\nmodels:\n  tour_mode: {observed: tours.said}\n")
     go(page, surveyed, "estimation/modes")
     page.get_by_text("It fits up to 1 number").wait_for()
-    stays = page.get_by_role("group", name="Numbers of Tour mode that stay")
-    assert stays.get_by_role("listitem").count() == 2
-    stays.get_by_role("button", name="Fit b_cost").click()
+    numbers = page.get_by_role("group", name="Numbers of Tour mode")
+    numbers.get_by_text("1 of 24 numbers fitted").wait_for()
+    numbers.get_by_role("checkbox", name="Fit b_cost").click()
     page.get_by_text("It fits up to 2 numbers").wait_for()
     assert "fixed:\n  tour_mode: ['asc[*/ferry]']" in beside.read_text() and "parameters" not in mine.read_text()
     page.get_by_role("button", name="Change it for this one").click()
@@ -4185,6 +4185,7 @@ def test_what_is_picked_or_typed_in_an_estimation_stays_in_sight_while_it_is_sav
     chose = page.get_by_label("What people chose")
     chose.locator("option[value='tours.said']").wait_for(state="attached")  # the survey is read
     assert painted(chose, lambda box: box.select_option("tours.said")) == ["", "tours.said"]
+    page.get_by_role("button", name="Limits, and numbers that are fitted as one").click()
     page.get_by_role("region", name="What is fitted").get_by_role("button", name="More settings").click()
     assert painted(page.get_by_label("Highest").first, entered("2")) == ["", "2"]
     raw = once(page, lambda: yaml.safe_load(mine.read_text()), lambda got: "move" in got["parameters"][0])
@@ -4199,9 +4200,8 @@ def test_what_is_taken_out_of_an_estimation_goes_at_once_and_comes_back_when_it_
     mine.write_text(f"survey: ../../../survey\nmodels:\n  tour_mode: {{observed: tours.said}}\nparameters:\n{each}")
     go(page, surveyed, "estimation/modes")
     page.get_by_text("Ready.").wait_for()
-    entries = page.get_by_role("region", name="What is fitted").locator(
-        ".cs-card"
-    )  # a group is in its list of coefficients too
+    entries = page.locator(".en-rules > .cs-card")
+    page.get_by_role("button", name="Limits, and numbers that are fitted as one").click()
     asked = []
     page.on("request", lambda r: asked.append(r.url) if "estimation/setup" in r.url else None)
     with held_back(page, "/api/estimation$"):
@@ -4212,7 +4212,7 @@ def test_what_is_taken_out_of_an_estimation_goes_at_once_and_comes_back_when_it_
     page.wait_for_timeout(500)
     assert entries.count() == 1 and len(asked) == 1  # and what the edit wrote is read once
 
-    page.get_by_role("button", name="+ Add numbers").click()
+    page.get_by_role("button", name="+ Add a set").click()
     entries.nth(1).wait_for()
     page.route(
         re.compile("/api/estimation$"),
@@ -4222,6 +4222,38 @@ def test_what_is_taken_out_of_an_estimation_goes_at_once_and_comes_back_when_it_
     page.get_by_role("alert").get_by_text("the file is read only").wait_for()
     assert page.get_by_role("alert").bounding_box()["y"] < page.viewport_size["height"]
     entries.nth(1).wait_for()
+
+
+def test_a_tick_in_the_table_of_numbers_shows_at_once_and_is_taken_back_when_it_is_refused(surveyed, page):
+    mine = surveyed.answers.workspace.root / "estimations/modes/estimation.yaml"
+    mine.parent.mkdir(parents=True)
+    every = "parameters:\n- {rows: {tour_mode: '*'}, group: each}\n"
+    mine.write_text(f"survey: ../../../survey\nmodels:\n  tour_mode: {{observed: tours.said}}\n{every}")
+    page.set_viewport_size({"width": 390, "height": 844})
+    go(page, surveyed, "estimation/modes")
+    numbers = page.get_by_role("group", name="Numbers of Tour mode")
+    low, train = numbers.get_by_role("checkbox", name=re.compile("Fit Constant · Low")), re.compile("· Low.*, Train:")
+    with held_back(page, "/api/estimation$"):
+        low.click()
+        numbers.get_by_text("21 of 24 numbers fitted").wait_for()  # with no answer yet
+        assert not low.is_checked() and "fixed" not in mine.read_text()
+    fixed = once(page, lambda: yaml.safe_load(mine.read_text()).get("fixed"), bool)
+    assert fixed == {"tour_mode": "asc[low/*]"}
+    numbers.get_by_role("button", name=train).click()  # one of the row
+    numbers.get_by_text("22 of 24 numbers fitted").wait_for()
+    assert low.evaluate("box => box.indeterminate")
+    low.click()  # some of them: a click fits them all
+    numbers.get_by_text("24 of 24 numbers fitted").wait_for()
+    once(page, mine.read_text, lambda text: "fixed" not in text)
+    page.route(
+        re.compile("/api/estimation$"),
+        lambda route: route.fulfill(status=409, json={"error": "the file is read only"}),
+    )
+    low.click()
+    page.get_by_role("alert").get_by_text("the file is read only").wait_for()
+    numbers.get_by_text("24 of 24 numbers fitted").wait_for()
+    assert low.is_checked()
+    assert page.evaluate("document.documentElement.scrollWidth") == 390  # the columns slide inside the table
 
 
 def test_what_is_picked_or_typed_in_a_calibration_stays_in_sight_while_it_is_saved(calibrated, page):
@@ -4249,6 +4281,7 @@ def test_an_estimation_is_made_and_changed_on_a_phone(surveyed, page):
     page.get_by_text("Not ready to start.").wait_for()  # the survey has no such column
     page.get_by_label("What people chose").select_option("tours.said")
     page.get_by_text("Ready.").wait_for()
+    page.get_by_role("button", name="Limits, and numbers that are fitted as one").click()
     page.get_by_role("region", name="What is fitted").get_by_role("button", name="More settings").click()
     page.get_by_label("Highest").first.fill("2")
     page.get_by_label("Highest").first.press("Enter")
@@ -5699,3 +5732,95 @@ def test_the_map_in_a_chat_is_the_one_of_the_app(page, city, tmp_path):
     }  # as an app may say its own
     page.evaluate(dressed, {"styles": {"variables": both}})
     once(page, lambda: inside.locator("html").evaluate(look), lambda now: now[0] == "rgb(38, 38, 36)")
+
+
+HELPED = {  # places of the app (their hash), and the topic that Help opens there
+    "travel.tour_mode": "Read the table",
+    "project/data": "Use your own data",
+    "project/tables": "Describe a column",
+    "project/constants": "Change a constant",
+    "project/run": "Try fewer households",
+    "project/keep": "Choose what a run keeps",
+    "project/machine": "Limit memory and cores",
+    "project/files": "See what you changed in the files",
+    "scenarios": "Read the scenarios side by side",
+    "scenarios/find": "Find the value that meets a goal",
+    "run": "Start a run",
+    "run/calibrate": "Start a calibration",
+    "run/estimate": "Fit a model to a survey",
+    "results": "Compare runs",
+    "summary": "Add a table of your own",
+    "against": "Compare with ActivitySim",
+    "explain": "Follow a household through its day",
+}
+
+
+@pytest.fixture
+def helped(page, monkeypatch):
+    """A page that may ask for the pictures and videos of the docs, and gets a small picture. A video never comes. With a route
+    set, WebKit also tells of the pieces that a map makes of its own (blob:)."""
+    monkeypatch.setattr(
+        sys.modules[__name__],
+        "OURS",
+        (*OURS, "blob:http://127.0.0.1:", "https://cg.amarin.dev/", "https://raw.githubusercontent.com/"),
+    )
+    dot = "<svg xmlns='http://www.w3.org/2000/svg' width='16' height='9'/>"
+    page.route("https://cg.amarin.dev/**", lambda r: r.fulfill(body=dot, content_type="image/svg+xml"))
+    page.route("https://raw.githubusercontent.com/**", lambda r: None)
+    return page
+
+
+def test_help_says_what_can_be_done_on_the_screen_that_is_open(app, helped):
+    from playwright.sync_api import expect
+
+    page = helped
+    page.goto(f"{app.url}#travel.tour_mode")
+    page.locator(".sheet").first.wait_for()
+    page.keyboard.press("?")
+    opened = page.locator(".help-list section.on b")
+    for place, topic in HELPED.items():
+        page.evaluate("place => { location.hash = place; }", place)
+        expect(opened).to_have_text(topic)
+    page.keyboard.press("Escape")
+    expect(page.locator(".help")).to_have_count(0)
+
+
+def test_help_finds_a_topic_and_plays_its_video_and_gives_the_keyboard_back(app, helped):
+    from playwright.sync_api import expect
+
+    page = helped
+    page.goto(f"{app.url}#run")
+    button = page.get_by_role("button", name="Help", exact=True)
+    button.click()
+    panel = page.get_by_role("complementary", name="Help")
+    panel.get_by_label("Find in help").fill("zebra")
+    expect(panel.get_by_role("status")).to_have_text("Nothing found. Try another word, or look in the docs.")
+    panel.get_by_label("Find in help").fill("order run")
+    expect(panel.locator("section.on b")).to_have_text("Change the order of the run")
+    docs = panel.get_by_role("link", name="Read more in the docs").get_attribute("href")
+    assert re.fullmatch(r"https://cg\.amarin\.dev/(dev|\d+\.\d+\.\d+\S*)/ui-model\.html#the-order-of-the-run", docs)
+    panel.get_by_role("button", name="Watch").click()
+    film = page.get_by_role("dialog")
+    film.locator("video").dispatch_event("error")  # as when it can't be fetched; browsers differ in when they say so
+    expect(film.get_by_role("alert")).to_contain_text("The video can't be played")
+    page.keyboard.press("Escape")
+    expect(film).to_have_count(0)
+    expect(panel).to_be_visible()
+    panel.get_by_role("button", name="Close").click()
+    expect(panel).to_have_count(0)
+    expect(button).to_be_focused()
+
+
+def test_help_leaves_the_header_in_two_rows_on_a_phone_and_a_question_mark_in_a_box(app, helped):
+    from playwright.sync_api import expect
+
+    page = helped
+    page.set_viewport_size({"width": 390, "height": 800})
+    page.goto(f"{app.url}#travel.tour_mode")
+    page.locator(".sheet").first.wait_for()
+    assert page.locator(".top").bounding_box()["height"] < 90
+    page.get_by_role("button", name="Help", exact=True).click()
+    box = page.locator(".help").bounding_box()
+    assert box["y"] > 250 and box["y"] + box["height"] == 800, "the work stays in sight above it"
+    page.get_by_label("Find in help").press("?")
+    expect(page.get_by_label("Find in help")).to_have_value("?")
