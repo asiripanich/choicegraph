@@ -119,7 +119,7 @@ GROUPS = {
     "households": Group(
         (
             ("capture_households.py", str(SMALL), "OUT", "WORK/households"),
-            ("capture_chat.py", "WORK/households/quickstart/myregion", "OUT"),
+            ("capture_chat.py", "WORK/households/quickstart/myregion", "OUT", "DATA"),
         ),
         """ui-household ui-household-changed ui-household-choice ui-household-find ui-household-modes ui-household-mtc ui-household-person ui-household-starter
         ui-household-streets ui-household-why ui-other-region _static/chat-chart _static/chat-gains _static/chat-open-app _static/chat-parts""",

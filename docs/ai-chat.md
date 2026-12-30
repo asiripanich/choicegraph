@@ -50,7 +50,8 @@ Ask about traffic or riders, and the map comes into the chat: *Which roads are f
 
 ## Who gains, and which change did what
 
-Two more questions that have an answer of their own. Here transit costs half as much and driving 50% more a mile, for 5,000 households:
+Two more questions that have an answer of their own. Here transit costs half as much and driving a tenth more a mile, for 50,000 households of
+the whole Bay Area:
 
 ```{raw} html
 :file: _generated/showcase/video-chat-who-gains.html
@@ -58,13 +59,14 @@ Two more questions that have an answer of their own. Here transit costs half as 
 
 ![You ask who gains, and the chat calls who_gains: it asks the model about each person's trips again. You ask which change did it, and the chat calls what_did_what: it runs each change by itself too, then splits the total between them](_static/chat-two-questions.svg)
 
-**"Who gains from that?"** Households gain $0.88 a day on average. Those with the least money gain the fewest dollars, and the most beside what they earn:
+**"Who gains from that?"** On average a household ends about where it was: it loses a cent a day, which may be chance, and gains 1.2 minutes.
+The average hides people. Those with the lowest incomes gain 26 cents a day, and those with the highest lose 19:
 
-![The chart of who gains: a household gains $0.88 a day on average, worth 9.9 minutes. Under $10,000 a year it is $0.54, which is 5.4% of a day's income. From $70,000 it is $1.31, which is 0.3%](_static/chat-gains.png)
+![The chart of who gains: on average a household loses $0.01 a day, which may be chance, and gains 1.2 minutes. Under $20,000 a year it gains $0.26, which is 1.2% of a day's income. From $20,000 it gains $0.12, and above $40,000 it loses: $0.04, $0.17 and, from $110,000, $0.19](_static/chat-gains.png)
 
-**"Which of the two changes did it?"** The dearer driving and the cheaper transit each take about half of the fall in vehicle miles. The new riders of heavy rail are the fares' doing alone:
+**"Which of the two changes did it?"** The dearer driving and the cheaper transit each take about half of the fall in vehicle miles. The new tours that drive to commuter rail are mostly the fares' doing:
 
-![The chart of what did what. Vehicle miles fall by 59 in all, 33 of them by the dearer driving and 26 by the cheaper transit. Tours by walk to heavy rail rise by 45, of which the fares did 44.5](_static/chat-parts.png)
+![The chart of what did what. Vehicle miles fall by 97,505 in all, 49,299 of them by the dearer driving and 48,206 by the half fares. Tours that drive to commuter rail rise by 192, of which the fares did 176](_static/chat-parts.png)
 
 | | Who gains | Which change did what |
 | --- | --- | --- |
