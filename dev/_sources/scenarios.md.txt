@@ -318,3 +318,13 @@ when it cannot, because the base was run again since or is gone.
 | [the scenario made the project](new-base.md) | the new base for all others: a later year, or a better calibration |
 | [a scenario with `specs:`](other-terms.md) | the same steps with other terms in a model or two |
 | a project that `extends:` the base | another model: other steps or packages |
+
+```{toctree}
+:hidden:
+
+A future year <future-years>
+One group of people <one-group>
+Other model terms <other-terms>
+A value that meets a goal <find-a-value>
+Make it the project <new-base>
+```
