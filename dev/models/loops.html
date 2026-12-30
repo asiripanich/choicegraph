@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/bb5186b2783217d2a6d6da7f2d05d2ed79a10f89">bb5186b</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1fafa388b5a22c0f9c19624e88d7a44c50885af5">1fafa38</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -755,6 +755,91 @@ road times moved under 0.1%. Error terms moved a quarter as many trips for the s
 in the roads, and the loop settled under 1% at the fourth pass where one draw was still at
 4%.</p>
 </section>
+<section id="look-inside-each-pass">
+<h2>Look inside each pass<a class="headerlink" href="#look-inside-each-pass" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="../_static/video/loop-passes.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/e55d57e679eea22e63d9b338e8f228a77b012632/videos/loop-passes.mp4" aria-label="Video: Keep each pass of a loop, 1:31"></video>
+<figcaption><strong>Video, 1:31.</strong> Debug a demand and supply loop: keep every pass, see what still changes, and ask why one person&#x27;s choice moved. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="../videos.html">All videos</a></figcaption>
+</figure>
+<p>A loop that does not settle, or settles on something odd, is easier to read pass by pass. Ask the run to keep its passes:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>choicegraph<span class="w"> </span>run<span class="w"> </span>.<span class="w"> </span>--option<span class="w"> </span>save.passes<span class="o">=</span>all<span class="w">        </span><span class="c1"># or in project.yaml: save: {passes: all}</span>
+</pre></div>
+</div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span> tables before the loop ──► pass 1 ──────────► pass 2 ──────────► pass 3
+                              │                  │                  │
+                              ▼                  ▼                  ▼
+                        state/passes/1     state/passes/2     state/passes/3
+                                     └────────┬─────────┴────────┘
+                                              ▼
+                                  outputs/loop_changes.csv
+                                  outputs/loop_trips_moved.csv
+</pre></div>
+</div>
+<p><strong>Start with <code class="docutils literal notranslate"><span class="pre">outputs/loop_changes.csv</span></code>.</strong> It says, for each model and pass, how many choosers chose otherwise than in the
+pass before. Draws are the same in every pass, so a choice that changed did so because its utilities changed.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>column</p></th>
+<th class="head"><p>what it says</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">loop</span></code>, <code class="docutils literal notranslate"><span class="pre">iteration</span></code>, <code class="docutils literal notranslate"><span class="pre">model</span></code></p></td>
+<td><p>the pass and the model; pass 1 has no row, as nothing came before it</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">choosers</span></code></p></td>
+<td><p>those who chose in this pass and in the one before</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">changed</span></code>, <code class="docutils literal notranslate"><span class="pre">share</span></code></p></td>
+<td><p>how many of them chose otherwise. In a fractional run: how much of their shares moved</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">new</span></code>, <code class="docutils literal notranslate"><span class="pre">gone</span></code></p></td>
+<td><p>choosers that only this pass has, or only the one before, such as tours a pass newly makes</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">outputs/loop_trips_moved.csv</span></code> says the same of the trips: for each class and period, the trips the models made in the pass
+(before they are averaged) and how many are in other origin and destination pairs than the pass before made them.</p>
+<p><strong>Then look inside a pass.</strong> <code class="docutils literal notranslate"><span class="pre">state/passes/2/</span></code> is the run as pass 2 left it:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>choicegraph<span class="w"> </span>explain<span class="w"> </span>runs/base<span class="w"> </span>tour_mode_choice<span class="w"> </span>--pass<span class="w"> </span><span class="m">2</span><span class="w"> </span>--where<span class="w"> </span><span class="nv">key</span><span class="o">=</span><span class="m">1001</span>
+</pre></div>
+</div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">second</span> <span class="o">=</span> <span class="n">choicegraph</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s2">"runs/base/state/passes/2"</span><span class="p">)</span>
+<span class="n">second</span><span class="o">.</span><span class="n">log</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="s2">"tour_mode_choice"</span><span class="p">)</span><span class="o">.</span><span class="n">shares</span><span class="p">()</span>
+<span class="n">second</span><span class="o">.</span><span class="n">log</span><span class="o">.</span><span class="n">demand</span>  <span class="c1"># the averaged trips that pass 2 assigned</span>
+</pre></div>
+</div>
+<p>It holds the tables, the choices, the road times that the pass read and wrote, and the trips both as summed
+(<code class="docutils literal notranslate"><span class="pre">log/demand_raw.parquet</span></code>) and averaged (<code class="docutils literal notranslate"><span class="pre">log/demand.parquet</span></code>). With several loops the folders are <code class="docutils literal notranslate"><span class="pre">state/passes/&lt;loop&gt;/2/</span></code>.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>setting</p></th>
+<th class="head"><p>keeps</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">passes:</span> <span class="pre">all</span></code></p></td>
+<td><p>every pass</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">passes:</span> <span class="pre">[1,</span> <span class="pre">2]</span></code></p></td>
+<td><p>those passes, when the loop gets that far (the run says which it did not)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">passes:</span> <span class="pre">{last:</span> <span class="pre">3}</span></code></p></td>
+<td><p>the last 3 passes, deleting older ones as it goes</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A pass stays when a later one fails. It is not a <a class="reference internal" href="call.html#checkpoints-as-the-run-goes"><span class="std std-ref">checkpoint</span></a>: a run cannot carry on
+from it. The two tables compare each pass with the one before it, whichever you keep.</p>
+<p><strong>Cost.</strong> On 50,000 households of the MTC region, without transit, a pass took about 0.3 seconds to save and 0.6 GB of
+disk, of which 0.5 GB is road times. Memory: a run also holds each pass's trip matrices as summed until the next pass.</p>
+</section>
 <section id="what-a-run-keeps">
 <h2>What a run keeps<a class="headerlink" href="#what-a-run-keeps" title="Link to this heading">¶</a></h2>
 <ul class="simple">
@@ -841,6 +926,7 @@ the loop keeps every version of that run, as the step read an earlier one than t
 </li>
 <li><a class="reference internal" href="#averaging">Averaging</a></li>
 <li><a class="reference internal" href="#when-it-stops">When it stops</a></li>
+<li><a class="reference internal" href="#look-inside-each-pass">Look inside each pass</a></li>
 <li><a class="reference internal" href="#what-a-run-keeps">What a run keeps</a></li>
 </ul>
 </li>

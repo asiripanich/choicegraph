@@ -232,6 +232,69 @@ road times moved under 0.1%. Error terms moved a quarter as many trips for the s
 in the roads, and the loop settled under 1% at the fourth pass where one draw was still at
 4%.
 
+## Look inside each pass
+
+```{raw} html
+:file: ../_generated/showcase/video-loop-passes.html
+```
+
+A loop that does not settle, or settles on something odd, is easier to read pass by pass. Ask the run to keep its passes:
+
+```bash
+choicegraph run . --option save.passes=all        # or in project.yaml: save: {passes: all}
+```
+
+```text
+ tables before the loop ──► pass 1 ──────────► pass 2 ──────────► pass 3
+                              │                  │                  │
+                              ▼                  ▼                  ▼
+                        state/passes/1     state/passes/2     state/passes/3
+                                     └────────┬─────────┴────────┘
+                                              ▼
+                                  outputs/loop_changes.csv
+                                  outputs/loop_trips_moved.csv
+```
+
+**Start with `outputs/loop_changes.csv`.** It says, for each model and pass, how many choosers chose otherwise than in the
+pass before. Draws are the same in every pass, so a choice that changed did so because its utilities changed.
+
+| column | what it says |
+|---|---|
+| `loop`, `iteration`, `model` | the pass and the model; pass 1 has no row, as nothing came before it |
+| `choosers` | those who chose in this pass and in the one before |
+| `changed`, `share` | how many of them chose otherwise. In a fractional run: how much of their shares moved |
+| `new`, `gone` | choosers that only this pass has, or only the one before, such as tours a pass newly makes |
+
+`outputs/loop_trips_moved.csv` says the same of the trips: for each class and period, the trips the models made in the pass
+(before they are averaged) and how many are in other origin and destination pairs than the pass before made them.
+
+**Then look inside a pass.** `state/passes/2/` is the run as pass 2 left it:
+
+```bash
+choicegraph explain runs/base tour_mode_choice --pass 2 --where key=1001
+```
+
+```python
+second = choicegraph.load("runs/base/state/passes/2")
+second.log.where(model="tour_mode_choice").shares()
+second.log.demand  # the averaged trips that pass 2 assigned
+```
+
+It holds the tables, the choices, the road times that the pass read and wrote, and the trips both as summed
+(`log/demand_raw.parquet`) and averaged (`log/demand.parquet`). With several loops the folders are `state/passes/<loop>/2/`.
+
+| setting | keeps |
+|---|---|
+| `passes: all` | every pass |
+| `passes: [1, 2]` | those passes, when the loop gets that far (the run says which it did not) |
+| `passes: {last: 3}` | the last 3 passes, deleting older ones as it goes |
+
+A pass stays when a later one fails. It is not a [checkpoint](call.md#checkpoints-as-the-run-goes): a run cannot carry on
+from it. The two tables compare each pass with the one before it, whichever you keep.
+
+**Cost.** On 50,000 households of the MTC region, without transit, a pass took about 0.3 seconds to save and 0.6 GB of
+disk, of which 0.5 GB is road times. Memory: a run also holds each pass's trip matrices as summed until the next pass.
+
 ## What a run keeps
 
 - **Choices:** the last iteration's. A model run again in the same run

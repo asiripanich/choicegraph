@@ -12,7 +12,7 @@ export const PAGES = [
   ["tables", "Tables and columns", "types, codes, links, checks"],
   ["constants", "Constants", "numbers read by name"],
   ["run", "How it runs", "method, seed, households"],
-  ["keep", "What a run keeps", "reasons, tables, checkpoints"],
+  ["keep", "What a run keeps", "reasons, tables, checkpoints, passes"],
   ["machine", "This machine", "memory, cores, folders"],
   ["files", "Files", "the files themselves"],
 ];

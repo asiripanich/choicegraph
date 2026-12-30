@@ -777,6 +777,7 @@ $ choicegraph explain base tour_mode_choice --shares
 
 | option | meaning |
 |---|---|
+| `--pass K` | pass K of the loop in place of the last one, of a run that [kept its passes](models/loops.md#look-inside-each-pass) |
 | `--where name=value` | [whose choices](explain.md#what-to-ask-about): a column of the log, an attribute of the chosen option, or an entity the choosers link to (`household=165`); repeatable |
 | `--top N` | how many reasons to name for and against (default 3) |
 | `--detail` | [a table of every part of the utility](explain.md#what-are-the-numbers), beside the best rivals, in place of sentences |

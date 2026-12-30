@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/bb5186b2783217d2a6d6da7f2d05d2ed79a10f89">bb5186b</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1fafa388b5a22c0f9c19624e88d7a44c50885af5">1fafa38</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -515,31 +515,35 @@ anywhere else. A few folders are shown collapsed:</p>
 <td><p>one row for each pass of a <a class="reference internal" href="models/loops.html"><span class="std std-doc">loop</span></a></p></td>
 <td><p>you</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">outputs/skipped_households.parquet</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">outputs/loop_changes.csv</span></code>, <code class="docutils literal notranslate"><span class="pre">loop_trips_moved.csv</span></code></p></td>
+<td><p>what changed from one pass of a loop to the next, when <a class="reference internal" href="models/loops.html#look-inside-each-pass"><span class="std std-ref">its passes are kept</span></a></p></td>
+<td><p>you</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">outputs/skipped_households.parquet</span></code></p></td>
 <td><p>the households the run <a class="reference internal" href="models/spec.html#utilities"><span class="std std-ref">left out</span></a>, if any</p></td>
 <td><p>you</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">state/</span></code></p></td>
-<td><p>the tables as the run ended, the <a class="reference internal" href="concepts/choice-log.html"><span class="std std-doc">choice log</span></a>, a loop's last skims, shadow prices and checkpoints</p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">state/</span></code></p></td>
+<td><p>the tables as the run ended, the <a class="reference internal" href="concepts/choice-log.html"><span class="std std-doc">choice log</span></a>, a loop's last skims, shadow prices, checkpoints and kept passes of a loop</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">explain</span></code>, <code class="docutils literal notranslate"><span class="pre">Project.load</span></code>, <code class="docutils literal notranslate"><span class="pre">cg.model</span></code>, <code class="docutils literal notranslate"><span class="pre">--from</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">config/</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">config/</span></code></p></td>
 <td><p>a copy of what the run was made from: <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code>, the models and their coefficients</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">explain</span></code>, <code class="docutils literal notranslate"><span class="pre">cg.model</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">run.json</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">run.json</span></code></p></td>
 <td><p>how the run went: status, time, peak memory, seed, how many households it had, options, the version of choicegraph and the project's git commit, and of one <a class="reference internal" href="cli.html#run"><span class="std std-ref">carried on</span></a> from another run, which one (<code class="docutils literal notranslate"><span class="pre">carried_on</span></code>)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">list</span></code>, <code class="docutils literal notranslate"><span class="pre">compare</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">steps.csv</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">steps.csv</span></code></p></td>
 <td><p><a class="reference internal" href="#the-time-and-memory-of-each-step">the time and memory of each step</a></p></td>
 <td><p>you</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">run.log</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">run.log</span></code></p></td>
 <td><p>what the run printed, every step of every block, and the traceback if it failed</p></td>
 <td><p>you</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">progress.jsonl</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">progress.jsonl</span></code></p></td>
 <td><p>a line as each step starts and ends, <a class="reference internal" href="#follow-a-run-from-a-program">while the run goes</a></p></td>
 <td><p>programs</p></td>
 </tr>
@@ -744,6 +748,7 @@ if there is one. <code class="docutils literal notranslate"><span class="pre">ru
 <span class="w">  </span><span class="nt">checkpoints</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">all</span><span class="w">       </span><span class="c1"># save the run after each step, to carry on from; default: none</span>
 <span class="w">  </span><span class="nt">state</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">            </span><span class="c1"># false keeps the results only, not what `state/` holds to read back; default: true</span>
 <span class="w">  </span><span class="nt">margin</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">           </span><span class="c1"># keep how far ahead of the runner-up each choice came; default: false</span>
+<span class="w">  </span><span class="nt">passes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">all</span><span class="w">            </span><span class="c1"># keep each pass of a loop, to find out why it does not settle; default: none</span>
 </pre></div>
 </div>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -764,18 +769,22 @@ if there is one. <code class="docutils literal notranslate"><span class="pre">ru
 <td><p><a class="reference internal" href="models/call.html#checkpoints-as-the-run-goes"><span class="std std-ref">checkpoints</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">state</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">true</span></code>, or <code class="docutils literal notranslate"><span class="pre">false</span></code>, which does not go with <code class="docutils literal notranslate"><span class="pre">checkpoints</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">true</span></code>, or <code class="docutils literal notranslate"><span class="pre">false</span></code>, which does not go with <code class="docutils literal notranslate"><span class="pre">checkpoints</span></code> or <code class="docutils literal notranslate"><span class="pre">passes</span></code></p></td>
 <td><p>below</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">margin</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">true</span></code> or <code class="docutils literal notranslate"><span class="pre">false</span></code></p></td>
 <td><p><a class="reference internal" href="concepts/choice-log.html#how-big-it-is"><span class="std std-ref">the choice log</span></a></p></td>
 </tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">passes</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">none</span></code>, <code class="docutils literal notranslate"><span class="pre">all</span></code>, a list such as <code class="docutils literal notranslate"><span class="pre">[1,</span> <span class="pre">2]</span></code>, or <code class="docutils literal notranslate"><span class="pre">{last:</span> <span class="pre">3}</span></code></p></td>
+<td><p><a class="reference internal" href="models/loops.html#look-inside-each-pass"><span class="std std-ref">look inside each pass</span></a></p></td>
+</tr>
 </tbody>
 </table>
 </div>
-<p>Leave <code class="docutils literal notranslate"><span class="pre">save:</span></code> out and a run keeps its state, no reasons, no checkpoints and no margins. For one run, use
-<code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">save.reasons=1%</span></code>, <code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">save.state=false</span></code> or <code class="docutils literal notranslate"><span class="pre">--checkpoint</span> <span class="pre">all</span></code>.</p>
+<p>Leave <code class="docutils literal notranslate"><span class="pre">save:</span></code> out and a run keeps its state, no reasons, no checkpoints, no passes and no margins. For one run, use
+<code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">save.reasons=1%</span></code>, <code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">save.state=false</span></code>, <code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">save.passes=all</span></code> or <code class="docutils literal notranslate"><span class="pre">--checkpoint</span> <span class="pre">all</span></code>.</p>
 <section id="keep-the-results-only">
 <h3>Keep the results only<a class="headerlink" href="#keep-the-results-only" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">state/</span></code> takes most of the disk. With a road assignment loop, each skim version in it can be hundreds of MB. With <code class="docutils literal notranslate"><span class="pre">state:</span> <span class="pre">false</span></code>, everything

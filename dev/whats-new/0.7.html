@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/bb5186b2783217d2a6d6da7f2d05d2ed79a10f89">bb5186b</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1fafa388b5a22c0f9c19624e88d7a44c50885af5">1fafa38</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -492,6 +492,19 @@ of Columbia's open data.</p>
 one line in its settings.</p>
 <p><strong>Try it:</strong> <a class="reference internal" href="../in-your-browser.html#activitysim-s-examples"><span class="std std-ref">ActivitySim's examples, in your browser</span></a>, or <a class="reference internal" href="../models/inputs.html#the-shapes-of-the-zones"><span class="std std-ref">give your project a map of larger zones</span></a>.</p>
 </section>
+<section id="see-every-pass-of-a-loop">
+<h2>See every pass of a loop<a class="headerlink" href="#see-every-pass-of-a-loop" title="Link to this heading">¶</a></h2>
+<p>A loop that will not settle is hard to read from its last pass. Ask a run to keep its passes, then see what still changes and why.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../models/loops.html#look-inside-each-pass" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/e55d57e679eea22e63d9b338e8f228a77b012632/videos/loop-passes.mp4" aria-label="Play the video: Keep each pass of a loop, 1:31">
+<img src="../_static/video/loop-passes.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Keep each pass of a loop</strong> <span>1:31</span></figcaption></figure>
+</div>
+<p>One line, <code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{passes:</span> <span class="pre">all}</span></code>, keeps each pass in a folder of its own. <code class="docutils literal notranslate"><span class="pre">outputs/loop_changes.csv</span></code> gives the share of each model's choices that changed from one pass to the next,
+and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span> <span class="pre">--pass</span> <span class="pre">2</span></code> says why a person chose as they did in that pass. Each pass takes disk space, mostly road times, so it is off unless you ask.</p>
+<p><strong>Try it:</strong> <a class="reference internal" href="../models/loops.html#look-inside-each-pass"><span class="std std-ref">Look inside each pass</span></a>.</p>
+</section>
 </section>
 
         </article>
@@ -554,6 +567,7 @@ one line in its settings.</p>
 <li><a class="reference internal" href="#brisbane-with-all-its-zones-in-your-browser">Brisbane with all its zones, in your browser</a></li>
 <li><a class="reference internal" href="#ask-a-chat-who-gains">Ask a chat who gains</a></li>
 <li><a class="reference internal" href="#michigan-and-washington-on-a-map">Michigan and Washington on a map</a></li>
+<li><a class="reference internal" href="#see-every-pass-of-a-loop">See every pass of a loop</a></li>
 </ul>
 </li>
 </ul>

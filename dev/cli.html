@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/bb5186b2783217d2a6d6da7f2d05d2ed79a10f89">bb5186b</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1fafa388b5a22c0f9c19624e88d7a44c50885af5">1fafa38</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -1840,28 +1840,31 @@ choice. <code class="docutils literal notranslate"><span class="pre">memory:</sp
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--where</span> <span class="pre">name=value</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--pass</span> <span class="pre">K</span></code></p></td>
+<td><p>pass K of the loop in place of the last one, of a run that <a class="reference internal" href="models/loops.html#look-inside-each-pass"><span class="std std-ref">kept its passes</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--where</span> <span class="pre">name=value</span></code></p></td>
 <td><p><a class="reference internal" href="explain.html#what-to-ask-about"><span class="std std-ref">whose choices</span></a>: a column of the log, an attribute of the chosen option, or an entity the choosers link to (<code class="docutils literal notranslate"><span class="pre">household=165</span></code>); repeatable</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--top</span> <span class="pre">N</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--top</span> <span class="pre">N</span></code></p></td>
 <td><p>how many reasons to name for and against (default 3)</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--detail</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--detail</span></code></p></td>
 <td><p><a class="reference internal" href="explain.html#what-are-the-numbers"><span class="std std-ref">a table of every part of the utility</span></a>, beside the best rivals, in place of sentences</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--what-if</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--what-if</span></code></p></td>
 <td><p><a class="reference internal" href="explain.html#what-would-have-changed-it"><span class="std std-ref">what would have changed the choices</span></a>: each part of the utility by itself, counting for nothing, half or double</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--what-if</span> <span class="pre">part=times</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--what-if</span> <span class="pre">part=times</span></code></p></td>
 <td><p>the choices when a part counts so many times as much, such as <code class="docutils literal notranslate"><span class="pre">parking=2</span></code>, or <code class="docutils literal notranslate"><span class="pre">fare=0</span></code> for nothing; repeatable</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--shares</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--shares</span></code></p></td>
 <td><p>weighted shares instead of reasons, one row for every option chosen</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--analytic</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--analytic</span></code></p></td>
 <td><p>with <code class="docutils literal notranslate"><span class="pre">--shares</span></code>: also the shares the model's probabilities give, and <code class="docutils literal notranslate"><span class="pre">z</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--by</span> <span class="pre">column</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--by</span> <span class="pre">column</span></code></p></td>
 <td><p>with <code class="docutils literal notranslate"><span class="pre">--analytic</span></code>: group by any column of the chooser table; repeatable</p></td>
 </tr>
 </tbody>
