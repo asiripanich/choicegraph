@@ -5,6 +5,8 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **The accessibility model of the Brisbane example is one formula.** Its three options, by car, by transit and on foot, share `places * exp(-travel / p.reach[alt])`, and each says how far a place is for it, where each had a formula of its own
+  and an attribute that switched it on. The coefficients `car_minutes`, `transit_minutes` and `walk_km` are now the columns of `reach`. The choices are the same.
 - **choicegraph needs Polars 2.2 or later, below 3.** It accepted 1.36.1 and later, while its tests run on 2.2.0. The choices are the same. A run of 500,000 households of the MTC starter took 4.2 GB
   at its highest with Polars 2.2.0, and 7.2 GB with 1.36.1.
 - **The browser app shows the logo of choicegraph** at the top left, on the first page too, where a plain square in its colours stood. It has the mark of the docs' logo, one for a light page and one for a dark one.

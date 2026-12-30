@@ -181,6 +181,7 @@ terms:
   reach_on_foot: Places reached on foot
   reach_by_transit: Places reached by transit
   reach_by_car: Places reached by car
+  reach: How far still counts as near, in minutes or km
   industry: Industry
   trade: In construction, making or transport
   office: Works in an office
@@ -522,6 +523,7 @@ pills:
   reach_by_car: places reached by car
   reach_by_transit: places reached by transit
   reach_on_foot: places reached on foot
+  travel: minutes or km there
   CAR_DIST: km by car
   CAR_TIME: minutes by car
   WALK_DIST: km on foot
