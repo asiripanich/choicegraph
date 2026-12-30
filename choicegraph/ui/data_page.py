@@ -511,6 +511,10 @@ def _map(loaded: "_Loaded", project: "_File") -> list[dict]:
             says="What the file calls the zone's number.",
         ),
         project.row(
+            "map", "of", control={"kind": "text", "empty": "the zones themselves"},
+            says="If they are of larger zones: the column of the zones table that says in which one each zone is.",
+        ),
+        project.row(
             "map", "credit", control={"kind": "text", "wide": True, "empty": "none"},
             says="Shown in the corner of the map.",
         ),

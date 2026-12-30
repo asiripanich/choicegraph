@@ -7,6 +7,7 @@ saved run stale.
       id: zone_id                     # the property that holds the zone's number
       credit: "Zones: the Bureau"     # whose shapes they are, shown in the corner of the map
       layer: zones                    # of a GeoPackage with several
+      of: TAZ                         # the shapes are of larger zones: the column of the zones table with the number of each zone's
       nodes: inputs/network/nodes.csv # node, and lon and lat or x and y: where the ends of the links are (core.diary.nodes)
 
 A path starts from the project folder, and a file of `inputs/` may also be in the folder that local.yaml calls inputs_dir.
@@ -40,6 +41,9 @@ class ZoneMap:
     id: str | None = None  # the property that holds the zone's number
     credit: str = ""
     layer: str | None = None  # of a GeoPackage
+    of: str | None = (
+        None  # the column of the zones table with the larger zone that each is in, when the shapes are of those
+    )
     node_places: tuple[Path, ...] = ()  # where the file of the network's nodes may be
 
     @property
@@ -83,7 +87,7 @@ def parse(raw: Mapping[str, str | None] | None, folders: Sequence[Path], options
     if not given.keys() & set(FILES) or ("zones" not in given and given.keys() - {NODES}):
         raise SpecError(f"{KEY}: needs zones:, the file with the shapes of the zones")
     zones, nodes = (_places(given[key], folders, options) if key in given else () for key in FILES)
-    return ZoneMap(zones, given.get("id"), given.get("credit", ""), given.get(LAYER), nodes)
+    return ZoneMap(zones, given.get("id"), given.get("credit", ""), given.get(LAYER), given.get("of"), nodes)
 
 
 def _places(named: str, folders: Sequence[Path], options: dict) -> tuple[Path, ...]:

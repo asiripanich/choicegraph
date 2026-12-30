@@ -159,6 +159,9 @@ class Board:
     def __init__(self, root: str | Path, folders: Mapping[str, Path] | None = None, models: bool = True) -> None:
         self.root = Path(root)
         self.models = models
+        self.larger: str | None = (
+            None  # the column of the zones that a map starts with, when its shapes are of larger zones
+        )
         self._elsewhere = dict(folders or {})
         self._reading: Path | None = None  # the run whose tables are being worked out
         self._runs: dict[Path, bool] = {}  # the runs of the question being answered -> whether it came to them yet
@@ -488,7 +491,9 @@ class Board:
             if whys.get(panel, "") or panel not in view.panels:
                 why = whys.get(panel) or "there is no such decision in these runs"
                 return {"run": run, "base": base, "panel": panel, "panels": whys, "why": why}
-            asked = self._ask(pairs[0][0], lambda i: where.asked(i, view.panels[panel], key, nest, at, by, run))
+            asked = self._ask(
+                pairs[0][0], lambda i: where.asked(i, view.panels[panel], key, nest, at, by, run, self.larger)
+            )
 
             def count(one: Results) -> pl.DataFrame:
                 return self._ask(one, lambda index: where.counted(index, asked, filters, view.without))
@@ -544,7 +549,9 @@ class Board:
         with self._lock:
             still = saved_runs.claim(ours.folder)
             theirs = self._changed_alone(b.pairs[0][1])
-            said = self._ask(ours, lambda i: gains.said(i, about, pairs, asked, without, by, on_map, area, theirs))
+            said = self._ask(
+                ours, lambda i: gains.said(i, about, pairs, asked, without, by, on_map, area, theirs, self.larger)
+            )
             still()
         return {**head, "why": "", **said}
 

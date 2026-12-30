@@ -256,6 +256,26 @@ Name the file you have. Choicegraph reads four kinds itself, with nothing more t
 
 For any other kind, `choicegraph lint` and the app say which ones they read. GeoPandas writes any of the four, and QGIS the first three.
 
+<details>
+<summary>When only larger zones have shapes</summary>
+
+Models with [small zones inside large ones](../two-zone.md) often have no file of the small ones. Name the file of the
+large ones, and under `of:` the column of the zones table that says which one each zone is in:
+
+```yaml
+map:
+  zones: inputs/large_zones.shp
+  id: TAZ                          # the number of a large zone in this file
+  of: TAZ                          # the column of the zones table with the large zone of each zone
+```
+
+The map then draws the large zones, and says so in its corner. A colour is of all the zones in one together, and a trip goes to the middle of the large zone. The column
+has to be among those of the zones in [`entities.yaml`](../concepts/entities.md), as a run keeps no other.
+
+![Where people of the Southeast Michigan example work, by large zone: the corner of the map says that shapes and colours are of a whole TAZ](../_static/in-your-browser-michigan.png)
+
+</details>
+
 - **Any coordinate system will do**: degrees, or a flat map in metres or feet, such as UTM or State Plane. The file says which, and the map has the
   right scale. When it does not, as a shapefile without its `.prj`, the zones still show: with their scale if they are in degrees, without one if
   not. Lint says so.

@@ -10,6 +10,9 @@ can change between releases, and no compatibility shims are kept.
 - **The page that runs in your browser has an example with road traffic.** On a computer, **San Francisco Bay Area, with road traffic** puts the car trips on MTC's 2015 roads with AequilibraE, and gives the slower times back to
   the models until the trips settle. A phone shows its saved run. Its traffic is made up. The docs site serves AequilibraE 2.0.0 for it, compiled from the source on PyPI with three lines changed
   ([Traffic on the roads](docs/in-your-browser.md#traffic-on-the-roads)).
+- **A map can be of larger zones, when nobody has the shapes of the zones.** `of:` under `map:` in `project.yaml` names the column that says which larger zone each zone is in. The maps of the browser app draw the larger zones, colour
+  them by all their zones together, and say so. ActivitySim's Southeast Michigan example has its map this way ([The shapes of the zones](docs/models/inputs.md#the-shapes-of-the-zones)).
+- **ActivitySim's Washington example has a map with the shapes of its zones**, from the District of Columbia's open data, where the browser app had a dot for each ([Where the maps come from](docs/activitysim-models.md#where-the-maps-come-from)).
 
 ## 0.6.0 (2026-12-30)
 

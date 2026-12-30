@@ -2908,6 +2908,26 @@ def test_zones_put_together_have_one_outline_and_the_point_of_the_zone_in_their_
     assert dots["shapes"] is None and dots["points"] == {"x": [15], "y": [6]}
 
 
+def test_zones_whose_shapes_are_of_larger_ones_are_drawn_as_those(app, page):
+    go(page, app, "results")
+    drawn, whole, cut = page.evaluate(
+        """async () => {
+          const { drawnOf, canJoin } = await import("/static/zone-areas.js"), ring = [[0, 0, 10, 0, 10, 10, 0, 10]];
+          const places = { ids: [11, 12, 13], names: ["", "", ""], points: { x: [5, 5, 25], y: [5, 5, 5] }, shapes: [ring, null, ring],
+            larger: { said: "TAZ", ids: [1, 2], of: [0, 0, 1] } };
+          const { zones, at, of } = drawnOf(places);
+          return [{ names: zones.names, x: zones.points.x, at: [...at], of }, canJoin(places, [4, 4, 5]), canJoin(places, [4, 5, 5])];
+        }"""
+    )
+    assert drawn == {
+        "names": ["TAZ 1", "TAZ 2"],
+        "x": [5, 25],
+        "at": [[11, 0], [12, 0], [13, 1]],
+        "of": [[11, 12], [13]],
+    }
+    assert whole and not cut  # an area may not cut through a larger zone
+
+
 def test_what_the_roads_and_the_lines_carry(app, page, city):
     """The numbers are those of network_runs.py; the second run has twice as many."""
     go(page, app, "results?base=base&runs=short_walks")

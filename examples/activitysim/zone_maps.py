@@ -8,8 +8,13 @@ PSRC's small zones are the blocks of the 2010 census, and a zone's number is the
 County, counted from 1. PSRC says so nowhere. It was found by trying: with it all 487 zones of the small data lie in the large
 zone (TAZ) that their table names, by the shapes that PSRC publishes of those.
 
-MWCOG and SEMCOG have no map. MWCOG gives the shapes of its zones out on request, and says nowhere that others may pass them on. SEMCOG
-publishes those of its large zones, and not of the small ones, which are the zones of its model.
+The shapes of SEMCOG's small zones are not published, so its map is of the large ones (TAZ), and `of:` under `map:` says so. They are in the
+Census Bureau's file of the traffic analysis zones of 2010, where they have other numbers. Those of the small data are in Washtenaw County,
+and a zone's number is its place there by the Bureau's number, counted from 2042: so each has the very outline that SEMCOG gives it in a
+file of its own, which names no licence. In some other parts of the region the two orders differ, so the larger data get no map.
+
+MWCOG itself gives the shapes of its zones out on request, and names no licence. The District of Columbia publishes those inside it, where all
+the zones of the small data are, under CC BY 4.0. They come from its map server, so when that is away or its data have changed there is no map.
 """
 
 from __future__ import annotations
@@ -32,7 +37,7 @@ BENCH = Path(__file__).resolve().parents[2] / "benchmarks" / "aequilibrae"
 FILE = "zones.geojson"
 DECIMALS = 5  # of a degree: a metre
 KM_A_DEGREE = 111.32
-ACRE = 1 / 247.105  # in square kilometres
+ACRE, SQUARE_MILE = 1 / 247.105, 2.58999  # in square kilometres
 
 
 @dataclass(frozen=True)
@@ -41,7 +46,14 @@ class Source:
     credit: str
     id: str = ""  # the property with the zone's number; "": it is the row of the shape, from 1
     sha256: Mapping[str, str] = field(default_factory=dict)  # of the files, that with the shapes first
-    size: str = ""  # the column of the zones table with their size, in acres
+    size: str = ""  # the column of the zones table with their size
+    unit: float = ACRE  # of that column, in square kilometres
+    of: str = (
+        ""  # the column of the zones table with the larger zones that the shapes are of; "": they are of the zones
+    )
+    county: str = ""  # only its shapes, which are numbered in the order of `id`, not by it: enough for the small data
+    first: int = 1  # the number of the first of those
+    live: bool = False  # the file is the answer of a server: without it, or with another one, the project gets no map
     share: float = 1.0  # of a zone's area that the column counts, for half the zones
 
 
@@ -66,12 +78,32 @@ SOURCES = {
         {"ZoneShape.GeoJSON": "114396f14296b2e212c7f7997cbf52579fd8806a4c05f2c7be02b0a815675207"},
         "acres",
     ),
+    "mwcog": Source(  # arcgis.com/home/item.html?id=c07b6b2053ed4ba8b939b581e3288a4d states the licence
+        "https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Demographic_WebMercator/MapServer/23/query?where=1%3D1&outFields=TAZ"
+        "&orderByFields=TAZ&outSR=4326&geometryPrecision=6&f=geojson&as=",  # the server passes over `as`, which takes the file's name
+        "Zones: Metropolitan Washington Council of Governments, District of Columbia, CC BY 4.0",
+        "TAZ",
+        {"zones.geojson": "63dd535902cbbfc07de304a0bde63ac8b6faa90e864f4447267ff6666c7cd6cd"},
+        "LANDAREA",
+        unit=SQUARE_MILE,
+        live=True,
+    ),
     "psrc": Source(
         "https://www2.census.gov/geo/tiger/TIGER2010/TABBLOCK/2010",
         "Zones: U.S. Census Bureau, blocks of 2010",
         sha256={"tl_2010_53033_tabblock10.zip": "7d43d4b08dcc8a8d13c14caad3e28574b8fa28f67796792323eaa620280e2282"},
         size="TOTACRE",
         share=0.66,  # it counts the parcels, not the streets
+    ),
+    "semcog": Source(
+        "https://www2.census.gov/geo/tiger/TIGER2010/TAZ/2010",
+        "Zones: U.S. Census Bureau, traffic analysis zones of 2010",
+        "TAZCE10",
+        {"tl_2011_26_taz10.zip": "be7b745e6b78eb3cd7e1b1f6f29a01e48fb5e6a474c7f2b58607652540b7a2ba"},
+        "tot_acres",
+        of="TAZ",
+        county="161",
+        first=2042,
     ),
 }
 
@@ -91,39 +123,60 @@ def fetched(name: str, cache: Path) -> Path:
     return file.with_suffix(".shp")
 
 
-def add(name: str, project: Path, cache: Path) -> None:
-    """Give the project the shapes of its zones. Nothing, for a model without a source."""
-    if name not in SOURCES:
+def add(name: str, project: Path, cache: Path, larger: bool = False) -> None:
+    """Give the project the shapes of its zones. Nothing, for a model without a source. larger: it has the data of more of the region."""
+    if name not in SOURCES or (larger and (SOURCES[name].county or SOURCES[name].live)):
         return
     source, settings = SOURCES[name], project / "project.yaml"
     text = settings.read_text(encoding="utf-8")
     table = yaml.safe_load(text)["inputs"]["zones"]
     key = next((was for was, now in table.get("rename", {}).items() if now == "zone_id"), "zone_id")
     zones = pl.read_csv(project / "inputs" / f"{table['file']}.csv", infer_schema_length=None)
+    if source.of:
+        key, zones = source.of, zones.group_by(source.of).agg(pl.col(source.size).sum()).sort(source.of)
     numbers = zones[key].to_list()
     try:
-        shapes = cut(fetched(name, cache), source.id, numbers)
+        file = fetched(name, cache)
+    except (OSError, SystemExit) as exc:
+        if not source.live:
+            raise
+        print(f"{name} gets no shapes of its zones: {exc}", file=sys.stderr)
+        return
+    try:
+        shapes = cut(file, source, numbers)
     except DataError as exc:  # pyproj is not here
         print(f"{name} gets no map: {exc}")
         return
-    check(shapes, dict(zip(numbers, (zones[source.size] * ACRE / source.share).to_list(), strict=True)))
+    check(shapes, dict(zip(numbers, (zones[source.size] * source.unit / source.share).to_list(), strict=True)))
+    name_of_id = source.of or "zone_id"
     features = [
-        {"type": "Feature", "properties": {"zone_id": zone}, "geometry": {"type": "MultiPolygon", "coordinates": shape}}
+        {
+            "type": "Feature",
+            "properties": {name_of_id: zone},
+            "geometry": {"type": "MultiPolygon", "coordinates": shape},
+        }
         for zone, shape in shapes.items()
     ]
     body = json.dumps({"type": "FeatureCollection", "features": features}, separators=(",", ":"))
     (project / "inputs" / FILE).write_text(body, encoding="utf-8")
-    text += f'\nmap:\n  zones: inputs/{FILE}\n  id: zone_id\n  credit: "{source.credit}"\n'
+    text += f'\nmap:\n  zones: inputs/{FILE}\n  id: {name_of_id}\n  credit: "{source.credit}"\n'
+    if source.of:
+        text += f"  of: {source.of}  # these are larger than the zones, whose own shapes are not published\n"
+        entities = project / "packages" / "activitysim" / "entities.yaml"
+        was, attrs = entities.read_text(encoding="utf-8"), "  zones:\n    key: zone_id\n    attrs:\n"
+        if was.count(attrs) != 1:
+            raise SystemExit(f"{entities} does not list the columns of the zones as this script knows them")
+        now = was.replace(attrs, f"{attrs}    - {source.of}\n")  # no model reads it, so the import leaves it out
+        entities.write_text(now, encoding="utf-8")
     settings.write_text(text, encoding="utf-8")
 
 
-def cut(file: Path, key: str, zones: list[int]) -> dict[int, list]:
+def cut(file: Path, source: Source, zones: list[int]) -> dict[int, list]:
     """The polygons of these zones, each an outline with its holes, in degrees."""
     given = zone_files.read(file)
     wanted, shapes, lines = set(zones), {}, []
-    rows = range(1, 1 + len(next(iter(given.columns.values()))))
-    for i, number in enumerate(given.columns[key] if key else rows):
-        if (zone := int(float(number))) not in wanted:
+    for i, zone in _numbers(given, source):
+        if zone not in wanted:
             continue
         lines += [(zone, np.array(line, dtype=float)[:, :2], sign) for line, sign in given.rings(i)]
     for (zone, _, sign), points in zip(lines, _degrees(given, [line for _, line, _ in lines]), strict=True):
@@ -139,6 +192,17 @@ def cut(file: Path, key: str, zones: list[int]) -> dict[int, list]:
             f"{file} has no shape for {len(gone)} zones, such as {gone[:5]}: it is not of this model's zones"
         )
     return shapes
+
+
+def _numbers(given: zone_files.ZoneFile, source: Source) -> list[tuple[int, int]]:
+    """The rows of the file with the number of each zone."""
+    if not source.id:
+        return [(i, i + 1) for i in range(len(next(iter(given.columns.values()))))]
+    named = given.columns[source.id]
+    if not source.county:
+        return [(i, int(float(number))) for i, number in enumerate(named)]
+    inside = [i for i, county in enumerate(given.columns["COUNTYFP10"]) if county == source.county]
+    return [(i, source.first + place) for place, i in enumerate(sorted(inside, key=lambda i: named[i]))]
 
 
 def _degrees(given: zone_files.ZoneFile, lines: list[np.ndarray]) -> list[np.ndarray]:

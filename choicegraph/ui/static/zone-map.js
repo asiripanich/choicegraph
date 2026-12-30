@@ -1269,7 +1269,7 @@ function keyOf(i) {
 const icon = (d) => html`<svg viewBox="0 0 16 16" aria-hidden="true"><path d=${d} /></svg>`;
 
 export function ZoneMap(props) {
-  const box = useRef(null), map = useRef(null), { credit, unit, why, globe, unplaced } = props.zones;
+  const box = useRef(null), map = useRef(null), { credit, unit, why, globe, unplaced, larger } = props.zones;
   const [chosen, choose] = useGround(), choice = { ...chosen, kind: kindOf(chosen, globe, props.grounds) }, [lost, setLost] = useState(false);  // lost: the last picture of a map did not come
   const app = useDark(), { kind } = choice;
   const own = useMemo(() => wrong(choice.address) ? null : ownMap(choice), [choice.address, choice.credit, choice.pale]);
@@ -1279,7 +1279,7 @@ export function ZoneMap(props) {
   const without = kind === NONE ? "" : !globe ? `No map under the zones: ${unplaced || "they do not say where on the earth they are"}` :
     lost ? `No map under the zones: ${kind === STREETS ? "OpenStreetMap" : kind === OWN ? "its address" : "OpenFreeMap"} does not answer. Is there a connection to the internet?` : "";
   // whose shapes they are, which are missing, and whose map lies under them. That a map does not come is said here to somebody who picked it, else in the menu
-  const foot = [credit, why && why[0].toUpperCase() + why.slice(1), chosen.kind && without].filter(Boolean);
+  const foot = [credit, larger && `Shapes and colours are of a whole ${larger.said}, with all its zones at its middle`, why && why[0].toUpperCase() + why.slice(1), chosen.kind && without].filter(Boolean);
   if (ground && globe && ground.credits.length) foot.unshift(html`Map: ${ground.credits.map(({ text, href }, i) => html`${i ? " " : ""}${href ? html`<a href=${href} target="_blank" rel="noreferrer">${text}</a>` : text}`)}`);
   useLayoutEffect(() => {
     map.current = start(box.current);
