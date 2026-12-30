@@ -48,7 +48,7 @@ export function RunForm({ data, form, what, setForm, plan, flows, chosen, reads,
 }
 
 // in a tab, whose runs go one after the other and stay in its memory: how long they take, and how much room
-const MUCH_MB = 500;
+const MUCH_MB = 250;  // some 50 runs of the Bay Area, with which the page took 2.3 GB while they went
 function Expected({ seconds, at_most, mb, runs }) {
   const time = seconds < 90 ? plural(Math.max(5, Math.round(seconds / 5) * 5), "second") :
     seconds < 5400 ? plural(Math.round(seconds / 60), "minute") : `${(seconds / 3600).toFixed(1)} hours`;
