@@ -160,3 +160,11 @@
 .det .tools { display: flex; gap: 14px; margin-top: 8px; }
 .dl .tools { margin-top: 0; }
 .dl + .dl { margin-top: 6px; }
+
+/* the whole utility of an option, under its name (option-formula.js) */
+.whole { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; padding: 4px 0 3px; font-size: var(--t-small); }
+.wl { color: var(--mut); }
+.wt { display: flex; align-items: baseline; gap: 6px; min-width: 0; max-width: 100%; }
+.wt > .fx { flex: 1 1 auto; }
+.whole.open .wt { flex-basis: 100%; }
+.whole.open .wl { flex-basis: 100%; }
