@@ -72,7 +72,7 @@ from ..world.inputs import (
 from ..world.model_files import model_files
 from ..world.store import parse_sample
 from .problems import Problem
-from .ready import ToGet, map_notes, missing_skims, to_get
+from .ready import ToGet, map_notes, missing_skims, other_versions, to_get
 from .unread import misspelt_folders, misspelt_keys, packages_never_run, unread_labels, unread_rows, unread_specs
 
 
@@ -338,6 +338,7 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
         g.report(*packages_never_run(pdecl.config, names))
         g.notes += missing_skims(pdecl, all_options)[1]
         g.notes += map_notes(pdecl, all_options)
+        g.notes += other_versions(pdecl, all_options)
         files = {name: {step.label: step.file for step in pkg.steps} for name, pkg in decl.packages.items()}
         g.notes += extends.over_own_files(pdecl.chain[0].folder, files, pdecl.step_changes, pdecl.step_places)
         if rows := pdecl.coefficient_rows:
