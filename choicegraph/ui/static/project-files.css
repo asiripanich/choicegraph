@@ -8,15 +8,15 @@
 .plist h2 { font-size: var(--t-small); font-weight: 400; color: var(--mut); padding: 12px 8px 3px; overflow-wrap: anywhere; }
 .pfile b { display: block; font-weight: 500; font-size: var(--t-small); overflow-wrap: anywhere; white-space: normal; }
 .pfile small { display: block; font-size: var(--t-small); font-weight: 400; color: var(--mut); }
-.pfile[aria-current="true"] small { color: #c9c9d3; }
+.pfile[aria-current="true"] small { color: light-dark(#c9c9d3, #50515c); }
 .pview { min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
-.pbar { position: sticky; top: 0; left: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 14px; background: #fff; border-bottom: 1px solid var(--thin); padding: 9px 16px; min-height: 48px; }
+.pbar { position: sticky; top: 0; left: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 14px; background: var(--page); border-bottom: 1px solid var(--thin); padding: 9px 16px; min-height: 48px; }
 .pbar h2 { font-size: var(--t-body); font-weight: 600; overflow-wrap: anywhere; }
 .pback { display: none; }
 .pwhy { padding: 8px 16px 0; }
 .plines { padding: 8px 0 24px; font: var(--t-code)/1.6 var(--mono); }
 .pl { display: grid; grid-template-columns: 52px minmax(0, 1fr); }
-.pn { text-align: right; padding-right: 12px; color: #74757f; user-select: none; }
+.pn { text-align: right; padding-right: 12px; color: light-dark(#74757f, #9294a1); user-select: none; }
 .pt { white-space: pre-wrap; overflow-wrap: anywhere; padding-right: 16px; }
 .pl.pnew { background: var(--acc-bg); box-shadow: inset 3px 0 0 var(--acc); }
 .pl.pold { background: var(--bad-bg); color: var(--bad); }
@@ -25,11 +25,11 @@
 .pmore { padding: 14px 52px; font-family: var(--sans); }
 .pbad { background: var(--bad-bg); color: var(--bad); padding: 9px 16px; font-size: var(--t-body); overflow-wrap: anywhere; white-space: pre-line; }
 .ptext { flex: 1; min-height: 260px; display: grid; grid-template-columns: 52px minmax(0, 1fr); font: var(--t-code)/1.6 var(--mono); }
-.pnos { overflow: hidden; background: var(--soft); color: #74757f; text-align: right; padding-top: 8px; contain: size; }
+.pnos { overflow: hidden; background: var(--soft); color: light-dark(#74757f, #9294a1); text-align: right; padding-top: 8px; contain: size; }
 .pnos span { display: block; padding-right: 12px; }
-.pnos .bad { background: var(--bad); color: #fff; }
+.pnos .bad { background: var(--bad); color: var(--page); }
 .ptext textarea { border: 0; resize: none; padding: 8px 12px 24px; font: inherit; tab-size: 2; white-space: pre; overflow: auto; }
-.ptext textarea:focus { outline: 2px solid #d9c5fb; outline-offset: -2px; }
+.ptext textarea:focus { outline: 2px solid light-dark(#d9c5fb, #59418c); outline-offset: -2px; }
 @media (max-width: 760px) {  /* a phone: the list, or the file that was picked */
   .pfiles { display: block; overflow: auto; }
   .plist { border-right: 0; }
@@ -37,7 +37,7 @@
   .pfile b { font-size: var(--t-body); }
   .pfiles:not(.picked) .pfile[aria-current="true"]:not(:hover) { background: transparent; color: inherit; font-weight: 400; }
   .pfiles:not(.picked) .pfile[aria-current="true"] small { color: var(--mut); }
-  .pfiles:not(.picked) .pfile .nc { background: var(--acc); color: #fff; }
+  .pfiles:not(.picked) .pfile .nc { background: var(--acc); color: var(--page); }
   .head:has(~ .pfiles.picked) { display: none; }
   .pfiles.picked .plist, .pfiles:not(.picked) .pview { display: none; }
   .pview { overflow: visible; min-height: 100%; }

@@ -20,7 +20,7 @@ from ...errors import ChoicegraphError, DataError, SpecError
 from ..packages.decl import HOUSEHOLDS
 from ..packages.extensions import Library
 from ..reporting.words import and_
-from ..settings import zone_files, zone_map
+from ..settings import archive, zone_files, zone_map
 from ..settings.fetch import Fetch, bringing, quoted
 from ..settings.project_decl import ProjectDecl
 from ..steps.steps import ShippedStep
@@ -118,6 +118,17 @@ def missing_skims(pdecl: ProjectDecl, options: dict) -> tuple[list[Path], list[s
             else:
                 gone.append(store)
     return gone, notes
+
+
+def other_versions(pdecl: ProjectDecl, options: dict) -> list[str]:
+    """A note for each entry of fetch: whose files are here from another archive than it names now."""
+    inputs = inputs_folder(pdecl.root, options)
+    return [
+        f"the files of {fetch.name} in {_shown(fetch.folder(inputs), pdecl.root)} are of another version than "
+        f"project.yaml names. To bring the ones it names, over them, run:\n      {fetch.shown(inputs)} --again"
+        for fetch in pdecl.fetch
+        if archive.is_other(fetch, inputs)
+    ]
 
 
 def map_notes(pdecl: ProjectDecl, options: dict) -> list[str]:
