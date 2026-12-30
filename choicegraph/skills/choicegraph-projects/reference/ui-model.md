@@ -14,6 +14,9 @@ This page is about the models of [the browser app](ui.md), whose first page show
 Click a formula and type. A list shows what fits, what each name is and its values, and a name that is done turns into a pill. Terms, rules of
 **Availability**, **Prepared columns** and **Attributes** are all written this way.
 
+<details>
+<summary>What the list has for what you type</summary>
+
 | Type | The list has |
 |---|---|
 | `p.` | the numbers of the model, each with its values |
@@ -21,6 +24,8 @@ Click a formula and type. A list shows what fits, what each name is and its valu
 | `workers`, or `work` | every name with that word, whosever data it is |
 | `ptype ==` | the values it can have, with what each code means |
 | `p.new_name` | a new number with that name, at 0 |
+
+</details>
 
 - **Enter** takes the marked line, and saves the formula when there is nothing to take. A click elsewhere saves too, and **Esc** drops what you wrote.
 - **Short names are for typing.** `hh.num_workers` goes into the file by its long name, such as `chooser.num_workers` where a household chooses.
@@ -143,6 +148,27 @@ utilities:
 - **Add an option**, on **Alternatives**: give it a name, and an option to **start from**. The new one then has the same coefficients, rules, attributes and
   nest, and you change what differs. **Take out** removes an option from all of them.
 
+## The whole utility of an option
+
+![The Alternatives tab of auto_ownership: under each number of cars, its utility on one line, with the numbers in place of the names of the coefficients](https://cg.amarin.dev/stable/_images/ui-option-formula.png)
+
+On **Alternatives** and **Attributes**, each option has its terms added up, as one formula.
+
+<details>
+<summary>What is left out, filled in and picked</summary>
+
+| In the table | In the option's formula |
+|---|---|
+| a term whose number is 0 or blank for the option | left out |
+| a term that multiplies an attribute the option doesn't have | left out |
+| a coefficient, such as `p.car_minutes` | its number, such as 10 |
+| an attribute that differs by option, such as `by_car` | what the option has, such as `places` |
+
+A long formula shows its first terms and **+ 17 more terms**: press it to see them all. Where numbers differ by a key, such as the purpose of a tour,
+pick it at the top of the tab. To change a formula, change its terms on **Utility**.
+
+</details>
+
 ## What a household does together
 
 
@@ -174,7 +200,7 @@ starter, this project, or the standard value that holds when nobody says another
 - **A value in grey** comes from the starter, or is the standard one. Type over it to set your own, and empty the box to have it back.
 - **More settings** opens those that one hardly ever changes. One that you change stays in view.
 - **Set by the extension** lists what the step's code needs as it is.
-- **Add a setting** is for one that has no row yet. A misspelt one, or one that the step does not take, shows under **Does not fit**.
+- **Add a setting** is for one that has no row yet. A misspelt one, or one that the step does not take, shows under **1 problem**, at the top of the page.
 
 ## Add a step
 

@@ -95,6 +95,20 @@ $ uv run choicegraph run WORK/NAME-larger --sample 100000
 | [small zones within large ones](two-zone.md) | [PSRC](activitysim-models/psrc.md), [SEMCOG](activitysim-models/semcog.md), [SANDAG](activitysim-models/sandag.md) |
 | travel out of the region, and self-driving cars | [SANDAG](activitysim-models/sandag.md) |
 
+## Where the maps come from
+
+ActivitySim's data give each zone a number, and only Washington's (MWCOG) a point on the map. `build.py` gets the shapes from the agency that drew them, and checks them against
+the sizes that the zones table has.
+
+| Model | Shapes from | Zones here |
+| --- | --- | --- |
+| MTC, MTC extended | [Metropolitan Transportation Commission](https://github.com/BayAreaMetro/travel-model-one) | 25 |
+| ARC | [Atlanta Regional Commission](https://www.arcgis.com/home/item.html?id=19ff581cec8340bebc12f6ebb23c98d1), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), cut to these zones | 36 |
+| PSRC | [U.S. Census Bureau](https://www2.census.gov/geo/tiger/TIGER2010/TABBLOCK/2010/): its small zones are the census blocks of 2010 | 487 |
+
+MWCOG's model has no shapes, because the agency gives them out on request. In the browser tab its map has a dot at each point.
+SEMCOG's model has no map: the agency publishes its large zones, and not the small ones that people choose among. SANDAG's has none yet.
+
 ## What the numbers are, and are not
 
 - **The data is a small part of each region**, cut out by ActivitySim to try the model: the middle of San Francisco, or the zones around the National Mall in Washington. That

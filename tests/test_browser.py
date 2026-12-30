@@ -3,12 +3,12 @@ and the numbers on the screen are checked. The routes behind it have tests of th
 the browser of `--browser NAME` only (tests/conftest.py)."""
 
 import base64
-import gzip
 import json
 import math
 import re
 import shutil
 import struct
+import sys
 import threading
 import zlib
 from contextlib import contextmanager, suppress
@@ -38,7 +38,6 @@ from choicegraph.chat.page import page as bundled
 from choicegraph.cli import main
 from choicegraph.core.calibration import calibrate
 from choicegraph.core.dashboard.board import Board
-from choicegraph.core.diary import quiet
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.lint.render import to_html
 from choicegraph.core.project import Project
@@ -52,7 +51,10 @@ from surveydata import make_city, make_survey
 
 pytestmark = pytest.mark.browser
 
-OURS = ("http://127.0.0.1:", "file:")  # what a page may ask for
+TILES = "https://tiles.openfreemap.org/"  # what the quiet map asks for: a test answers it
+OURS = ("http://127.0.0.1:", "file:", TILES)  # what a page may ask for
+# a window whose reader picked None, so that a map has its zones alone
+NO_MAP = """try { localStorage.getItem("choicegraph.ground") ?? localStorage.setItem("choicegraph.ground", '{"kind": "none"}'); } catch { }"""
 SECONDS = 1000  # Playwright counts in milliseconds
 PATIENCE = 30 * SECONDS  # how long a page may take: GitHub's Windows machines stand still for 10 s or more now and then
 # what WebKit says of a question to our own server that a reload cuts off
@@ -68,6 +70,8 @@ def page(browser):
     from playwright.sync_api import Error as PlaywrightError
 
     window = browser.new_context(viewport={"width": 1440, "height": 900})
+    window.add_init_script(NO_MAP)
+    window.route(f"{TILES}**", lambda r: r.fulfill(body=b"", headers={"access-control-allow-origin": "*"}))
     page = window.new_page()
     page.set_default_timeout(PATIENCE)
     wrong: list[str] = []
@@ -200,7 +204,7 @@ def once(page, value, holds=bool):
 
 def test_every_screen_opens_and_the_address_keeps_the_place(app, page):
     go(page, app)
-    sees(page, "Every step fits", "header")
+    sees(page, "No problems found", "header")
     assert words(page, "main h1") == "tour_mode"  # the first model, when the address names no step
     screens = page.get_by_role("navigation", name="Screens")
     screens.get_by_role("button", name="Run").click()
@@ -251,7 +255,7 @@ def test_the_graph_shows_what_a_step_feeds_and_opens_it(app, page, city):
     panel.get_by_role("heading", name="make_tours", exact=True).wait_for()
     find.press("Enter")  # the same name once more
     panel.get_by_role("heading", name="tours", exact=True).wait_for()
-    # a file changes: the drawing follows, and says which step does not fit
+    # a file changes: the drawing follows, and says which step has a problem
     spec = city / "packages/travel/models/tour_mode.yaml"
     spec.write_text(spec.read_text(encoding="utf-8").replace("transit_pass", "transit_past"), encoding="utf-8")
     page.get_by_role("button", name=re.compile("^tour mode,")).get_by_text("!").wait_for()
@@ -403,11 +407,17 @@ def test_a_term_that_does_not_fit_is_a_problem_until_it_is_undone(app, page, cit
     page.locator(".sheet textarea").fill("p.b_pass * transit_past")
     sees(page, "There is no transit_past.", ".sheet")
     page.get_by_role("button", name="Save anyway").click()
+    found, helps = (page.locator(f"header {name}").first.bounding_box() for name in (".nofit", ".right > button"))
+    assert found["y"] < helps["y"] + helps["height"] / 2 < found["y"] + found["height"]  # side by side
     page.get_by_role("button", name="1 problem found").click()
     sees(page, "transit_past", ".pop")
+    page.keyboard.press("Escape")
+    page.locator(".head").get_by_role("button", name="1 problem", exact=True).click()
+    sees(page, "transit_past", ".head .pop")
     assert spec.read_bytes() == was.replace(b"p.b_pass * transit_pass", b"p.b_pass * transit_past") != was
     page.get_by_role("button", name="Revert all").click()
-    sees(page, "Every step fits", "header")
+    sees(page, "No problems found", "header")
+    sees(page, "No problems", ".head .fits")
     assert spec.read_bytes() == was
 
 
@@ -433,6 +443,16 @@ def test_the_keyboard_that_an_edit_gives_back_late_takes_no_click(app, page):
     page.evaluate("() => { for (const f of held.splice(0)) f(performance.now()); }")
     page.mouse.up()
     page.locator(".savebar:not(.dirty)").wait_for()
+
+
+def test_each_option_shows_its_whole_utility_with_its_numbers(app, page):
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("navigation", name="Parts of the model").get_by_role("button", name="Alternatives").click()
+    walk = page.get_by_role("group", name="Utility of Walk")
+    sees(page, "1.6", '[aria-label="Utility of Walk"]')  # its own number for walking, in the place of the name
+    assert "cost" not in words(page, '[aria-label="Utility of Walk"]')  # it has no cost, so no term of cost
+    assert walk.locator(".wt").count() == 2  # its constant and the distance walked
+    page.get_by_role("group", name="Utility of Drive alone").wait_for()
 
 
 def test_formulas_are_edited_added_and_taken_out_with_the_names_that_fit(app, page, city):
@@ -507,7 +527,7 @@ def test_options_and_nests_are_moved_added_and_taken_out(app, page, city):
     assert "  e_bike: od.dist <= 12\n" in spec.read_text(encoding="utf-8")
     page.get_by_role("button", name="Take out Ferry").click()
     page.get_by_role("button", name="Take out Ferry").wait_for(state="detached")
-    sees(page, "Every step fits", "header")
+    sees(page, "No problems found", "header")
 
 
 def test_what_an_edit_wrote_shows_with_its_answer_and_not_before(app, page):
@@ -938,7 +958,7 @@ def test_a_new_number_has_the_name_that_was_typed_and_one_made_up_begins_with_no
 
 def test_what_is_typed_narrows_the_list_and_short_names_are_written_out(app, page, city):
     go(page, app, "travel.tour_mode")
-    page.locator('.row[data-term="3"] .pill', has_text="transit pass").click()  # what is typed takes its place
+    page.locator('.row[data-term="3"] .ft .pill', has_text="transit pass").click()  # what is typed takes its place
     page.keyboard.type("p.")
     options = page.get_by_role("option")
     options.first.wait_for()
@@ -1012,6 +1032,34 @@ def test_the_names_of_a_formula_show_in_words_as_names_or_as_the_text_of_the_fil
     assert page.locator(".sheet textarea").input_value() == "p.b_pass * transit_pass"
     page.keyboard.press("Escape")
     assert term.inner_text() == "p.b_pass * transit_pass"
+
+
+def test_a_name_that_the_model_works_out_shows_its_formula_when_it_is_pointed_at(app, page):
+    go(page, app, "travel.tour_mode")
+    how = page.get_by_role("group", name="How the names show")
+    box, first = page.get_by_role("tooltip"), page.locator('.row[data-term="1"] .ft')
+    how.get_by_role("button", name="Names").click()
+    first.locator(".pill", has_text="income_scale").hover()
+    page.evaluate("document.querySelector('.sheet').dispatchEvent(new Event('scroll'))")  # it opens all the same
+    assert "".join(box.inner_text().split()) == "income_scaleclip(hh.income_k/100,0.3,3.0)"
+    page.keyboard.press("Escape")
+    box.wait_for(state="detached")
+    first.locator(".pill.made", has_text="cost").hover()  # it differs by option, and says for which
+    box.locator(".madeby").nth(1).wait_for()
+    page.mouse.move(2, 2)
+    box.wait_for(state="detached")
+    assert not first.locator(".pill.made", has_text="ivt").count()  # od[alt].ivt says nothing more
+    assert not page.locator('.row[data-term="2"] .made').count()  # hh.cars is a column, which no formula here makes
+    how.get_by_role("button", name="Text").click()
+    first.locator(".made", has_text="income_scale").hover()
+    sees(page, "clip(hh.income_k / 100, 0.3, 3.0)", ".madebox")
+    first.locator(".made", has_text="income_scale").click()  # writes the formula, as any place in it does
+    page.locator(".wr").wait_for()
+    assert not box.count()
+    page.keyboard.press("Escape")
+    page.get_by_label("Find", exact=True).fill("0.3, 3.0")  # found by a formula that one of its names has
+    page.locator('.row[data-term="3"]').wait_for(state="detached")
+    assert page.locator('.row[data-term="1"]').count() == 1
 
 
 def test_what_the_colours_mean_does_not_move_revert_all_when_it_comes(app, page):
@@ -1122,7 +1170,9 @@ def drag_to(page, start, end) -> None:
     )
     page.mouse.move(x, y)
     page.mouse.down()
-    page.mouse.move(u, v, steps=4)
+    page.mouse.move(
+        u, max(v, 1), steps=4
+    )  # inside the window: a row above it is scrolled to, and Firefox hears of no mouse out there
 
 
 def drag(page, start, end) -> None:
@@ -2139,11 +2189,46 @@ def test_on_a_phone_a_number_and_its_range_stay_inside_the_card(app, page):
     assert page.evaluate(past) == []
 
 
+def test_on_a_phone_a_tap_on_a_name_shows_its_formula_and_a_second_writes_the_term(app, browser, city):
+    window = browser.new_context(viewport={"width": 402, "height": 700}, has_touch=True)
+    page = window.new_page()
+    go(page, app, "travel.tour_mode")
+    name, box = page.locator('.row[data-term="1"] .ft .pill', has_text="income scale"), page.get_by_role("tooltip")
+    name.tap()
+    box.wait_for()
+    at = box.bounding_box()
+    assert at["x"] >= 0 and at["x"] + at["width"] <= 402
+    assert not page.get_by_role("dialog").count()
+    name.tap()
+    page.get_by_role("dialog", name="Term 2").wait_for()
+    assert not box.count()
+    window.close()
+
+
+def test_the_formula_of_a_name_stays_when_the_step_is_read_again(app, browser, city):
+    window = browser.new_context(viewport={"width": 402, "height": 700}, has_touch=True)
+    page = window.new_page()
+    go(page, app, "travel.tour_mode")
+    name, box = page.locator('.row[data-term="1"] .ft .pill', has_text="income scale"), page.get_by_role("tooltip")
+    name.tap()
+    box.wait_for()
+    page.evaluate("document.querySelector('.sheet').dispatchEvent(new Event('scroll'))")  # one that moved nothing
+    with page.expect_response(lambda answer: "/api/step?" in answer.url):
+        (city / CSV).write_text((city / CSV).read_text().replace("b_cost,,-0.35", "b_cost,,-0.15"))
+    page.wait_for_function(
+        "[...document.querySelectorAll('.sheet input')].some((one) => /^.0.15$/.test(one.value))"
+    )  # as read
+    assert box.count()
+    name.tap()
+    page.get_by_role("dialog", name="Term 2").wait_for()
+    window.close()
+
+
 def test_on_a_phone_a_term_is_written_on_a_page_of_its_own(app, browser, city):
     window = browser.new_context(viewport={"width": 402, "height": 700}, has_touch=True)
     page = window.new_page()
     go(page, app, "travel.tour_mode")
-    page.locator('.row[data-term="3"] .pill', has_text="transit pass").click()
+    page.locator('.row[data-term="3"] .ft .pill', has_text="transit pass").click()
     sheet = page.get_by_role("dialog", name="Term 4")
     sheet.wait_for()
     at = sheet.bounding_box()
@@ -2553,7 +2638,7 @@ def test_the_first_page_imports_a_project_and_opens_another(tmp_path, first_page
     page.get_by_role("button", name="Another folder…").click()
     page.get_by_role("button", name="city project").click()
     page.get_by_role("button", name="Open this project").click()
-    page.get_by_text("✓ Every step fits").wait_for()
+    page.get_by_text("✓ No problems found").wait_for()
     page.go_back()
     page.get_by_role("button", name="Take ours off this list").click()
     page.get_by_role("button", name="ours today").wait_for(state="hidden")
@@ -2962,7 +3047,7 @@ def test_a_run_made_again_under_its_name_is_compared_again(app, page, city):
     walk.get_by_text(was).first.wait_for()
     page.get_by_text("The line of a run is chance alone").wait_for()
     go(page, app, "results?base=base")  # a run alone says what the ranges of its own numbers are
-    page.get_by_text("The dark line at the end of a bar is chance alone").wait_for()
+    page.get_by_text("The thin line at the end of a bar is chance alone").wait_for()
     go(page, app, "results?base=base&runs=short_walks")
     walk.get_by_text(was).first.wait_for()
     page.get_by_text("Roads, transit and the trips in the matrices").click()
@@ -3098,7 +3183,7 @@ def test_a_household_file_with_other_column_names_is_matched_and_run_with_no_fil
     assert page.get_by_label("Column for home_zone").input_value() == "home_taz"
     said = "households: {file: my_households.csv, rename: {hhno: hh_id, hh_income: income, autos: cars}"
     assert said in (root / "project.yaml").read_text(encoding="utf-8")
-    page.wait_for_selector(".fits")  # lint has looked: every step fits
+    page.wait_for_selector(".fits")  # lint has looked: no problems found
 
     page.get_by_role("navigation", name="Screens").get_by_role("button", name="Run").click()
     page.get_by_label("Save it as").fill("first")
@@ -3577,7 +3662,7 @@ def test_what_was_read_before_an_edit_does_not_hide_the_edit(app, page, city):
     for file in files:
         file.write_text("constants: {walk_limit: 8}\n", encoding="utf-8")
     go(page, app, "scenarios")
-    sees(page, "Every step fits", ".top")
+    sees(page, "No problems found", ".top")
     late = first_late(page, "/api/changes")
     types(page, cell(page, "walk_limit", "short_walks"), "7")
     while not late:
@@ -3794,7 +3879,7 @@ def test_a_project_that_does_not_load_is_mended_on_the_files_page(app, page, cit
     page.get_by_role("button", name="Edit as text").click()
     page.get_by_label("The text of project.yaml").fill(before)
     page.get_by_role("button", name="Check and save").click()
-    page.get_by_text("Every step fits").first.wait_for()
+    page.get_by_text("No problems found").first.wait_for()
     assert file.read_text(encoding="utf-8") == before
 
 
@@ -3948,7 +4033,7 @@ def test_an_answer_from_before_a_revert_does_not_bring_the_changes_back(app, pag
     page.get_by_label("Constant, Shared ride").first.fill("-1.25")
     page.keyboard.press("Enter")
     sees(page, "1 number changed", ".savebar")
-    sees(page, "Every step fits", ".top")
+    sees(page, "No problems found", ".top")
     late: list = []
 
     def first_waits(route):
@@ -3975,7 +4060,7 @@ def test_a_step_that_was_read_before_an_edit_does_not_hide_the_edit(app, page):
     go(page, app, "travel.tour_mode")
     ride, train = page.get_by_label("Constant, Shared ride").first, page.get_by_label("Constant, Train").first
     ride.wait_for()
-    sees(page, "Every step fits", ".top")
+    sees(page, "No problems found", ".top")
     late = first_late(page, "/api/step[?]")
     ride.fill("-1.25")
     page.keyboard.press("Enter")
@@ -4010,7 +4095,10 @@ def test_a_calibration_is_set_up_run_accepted_and_taken_back_with_no_file_opened
     page.get_by_role("button", name="Use Tour mode").click()
     page.get_by_role("button", name="10 numbers in 6 groups").wait_for()  # the constants of the model that makes it
     make = page.get_by_role("button", name="Make the calibration")
-    assert make.is_disabled()  # no target yet
+    step = page.get_by_role("region", name="Next step")
+    assert make.count() == 0 and "Next: type a target" in step.inner_text()
+    step.get_by_role("button", name="Show me where").click()
+    page.wait_for_function("() => (document.activeElement.ariaLabel || '').startsWith('Target of')")
     page.get_by_label("Target of Train").fill("45")
     page.get_by_label("Target of Bike").fill("60")
     page.get_by_label("Target of Bike").press("Enter")
@@ -4043,7 +4131,12 @@ def test_an_estimation_is_set_up_fitted_and_accepted_with_no_file_opened(surveye
     before = (city / CSV).read_text()
     go(page, surveyed, "run")
     page.get_by_role("button", name="Estimate it").click()
+    step = page.get_by_role("region", name="Next step")
+    step.get_by_text("Next: make your first one").wait_for()
     page.get_by_role("button", name="+ New estimation").click()
+    step.get_by_text("Next: add a model to fit").wait_for()
+    step.get_by_role("button", name="Show me where").click()
+    page.wait_for_function("() => document.activeElement.ariaLabel === 'Add a model'")
     page.get_by_label("Add a model").select_option("tour_mode")
     page.get_by_text("The survey's tours have no column tour_mode").wait_for()
     page.get_by_label("What people chose").select_option("tours.said")
@@ -4051,23 +4144,71 @@ def test_an_estimation_is_set_up_fitted_and_accepted_with_no_file_opened(surveye
     page.get_by_role("button", name="Make the estimation").click()
     page.get_by_text("Ready.").wait_for()
     assert page.url.endswith("#estimation/modes")
-    page.get_by_role("button", name="+ Keep a number as it is").click()
-    stays = page.get_by_role("group", name="Numbers of Tour mode that stay")
-    stays.get_by_role("button", name="Which of them").click()
-    stays.get_by_role("button", name="Ferry").click()
+    numbers = page.get_by_role("group", name="Numbers of Tour mode")
+    numbers.get_by_text("24 of 24 numbers fitted").wait_for()
+    numbers.get_by_role("button", name=re.compile("Constant · Every other, Ferry")).click()
     page.get_by_text("It fits up to 23 numbers").wait_for()
     assert "asc[*/ferry]" in (city / "estimations/modes/estimation.yaml").read_text()
 
     page.get_by_role("button", name="Start the fit").click()
     page.get_by_text("The model explains their choices better than before").wait_for(timeout=60 * SECONDS)
     page.get_by_role("row", name="B cost").wait_for()
+    step.get_by_text("Next: see what the new numbers do").wait_for()
+    step.get_by_role("button", name="Where do I accept?").click()
+    page.wait_for_function("() => document.activeElement.textContent === 'Accept these numbers'")
     page.get_by_role("button", name="Accept these numbers").click()
     page.get_by_text("The project now has these numbers").wait_for()
+    step.get_by_text("Next: run your project with its new numbers").wait_for()
     assert (city / CSV).read_text() != before and not (city / "scenarios/modes_estimated.yaml").exists()
     page.get_by_role("button", name="Models").click()
     page.get_by_role("button", name="Revert all").click()
     page.get_by_text("Everything is back as it was").wait_for()
     assert (city / CSV).read_text() == before
+
+
+def test_the_next_step_of_an_estimation_follows_what_became_of_it(surveyed, page):
+    home = surveyed.answers.workspace.root / "estimations/modes"
+    home.mkdir(parents=True)
+    (home / "estimation.yaml").write_text(
+        "survey: ../../../survey\nmodels:\n  tour_mode: {observed: tours.said}\n"
+        "parameters:\n- {rows: {tour_mode: b_cost}}\n"
+    )
+    assert main(["estimate", "modes", str(surveyed.answers.workspace.root)]) == 0
+    changed: dict[str, dict] = {}  # what the page is told in place of the answer, by question
+
+    def answer(route) -> None:
+        said = route.fetch().json()
+        name = route.request.url.split("/api/estimation/")[1].split("?")[0]
+        route.fulfill(json={**said, **changed.get(name, {})})
+
+    page.route("**/api/estimation/*", answer)
+    going = {"name": "modes", "specification": None, "status": "running", "seconds": 3, "lines": []}
+    for told, says, button in (
+        ({}, "see what the new numbers do", "Run with them"),
+        ({"report": {"changed": True}}, "fit it again", "Fit it again"),
+        ({"report": {"standing": "dropped"}}, "fit it again", "Fit it again"),
+        ({"report": {"standing": "nothing"}}, "change the set-up", "Go to Set-up"),
+        ({"report": {"standing": "accepted"}}, "run your project with its new numbers", "Go to Run"),
+        ({"report": {"fit": None}}, "start the fit", "Start the fit"),
+        (
+            {"report": {"fit": None}, "plan": {"problems": ["No such column."]}},
+            "fill in what is missing",
+            "Show me where",
+        ),
+        ({"going": going}, "wait, it is fitting", "Stop"),
+        ({"going": {**going, "name": "others"}}, "wait for the other fit", None),
+        ({"going": {**going, "status": "failed"}}, "see why it did not finish", "Fit it again"),
+    ):
+        changed.clear()
+        changed.update(told)
+        page.goto("about:blank")
+        go(page, surveyed, "estimation/modes")
+        step = page.get_by_role("region", name="Next step")
+        step.get_by_text(f"Next: {says}", exact=True).wait_for()
+        buttons = step.get_by_role("button")
+        assert (buttons.last.inner_text() if buttons.count() else None) == button, says
+    page.goto("about:blank")  # a page asks how a fit goes until it is left, and what is under way then needs no answer
+    page.unroute_all(behavior="ignoreErrors")
 
 
 def test_the_numbers_that_an_import_holds_are_seen_and_fitted_after_all(surveyed, page):
@@ -4081,9 +4222,9 @@ def test_the_numbers_that_an_import_holds_are_seen_and_fitted_after_all(surveyed
     mine.write_text("survey: ../../../survey\nmodels:\n  tour_mode: {observed: tours.said}\n")
     go(page, surveyed, "estimation/modes")
     page.get_by_text("It fits up to 1 number").wait_for()
-    stays = page.get_by_role("group", name="Numbers of Tour mode that stay")
-    assert stays.get_by_role("listitem").count() == 2
-    stays.get_by_role("button", name="Fit b_cost").click()
+    numbers = page.get_by_role("group", name="Numbers of Tour mode")
+    numbers.get_by_text("1 of 24 numbers fitted").wait_for()
+    numbers.get_by_role("checkbox", name="Fit b_cost").click()
     page.get_by_text("It fits up to 2 numbers").wait_for()
     assert "fixed:\n  tour_mode: ['asc[*/ferry]']" in beside.read_text() and "parameters" not in mine.read_text()
     page.get_by_role("button", name="Change it for this one").click()
@@ -4125,11 +4266,26 @@ def test_a_specification_is_made_fitted_compared_and_written_with_no_file_opened
     page.get_by_role("button", name="Fit it", exact=True).click()
     page.get_by_text("The two say the same of every choice").wait_for(timeout=60 * SECONDS)
     page.get_by_text("stays: too few choices tell").wait_for()  # the scale of the new nest
+    page.set_viewport_size({"width": 1280, "height": 640})
     page.get_by_role("button", name="Write it to the project").click()
+    page.get_by_role("region", name="Write it to the project").wait_for()
+    page.get_by_role("heading", name="What is written").wait_for()
+    page.wait_for_function(  # it scrolls there, and the strip is not over it
+        """() => document.querySelector("[aria-label='Write it to the project']").getBoundingClientRect().top
+            >= document.querySelector(".next").getBoundingClientRect().bottom""",
+        timeout=2 * SECONDS,
+    )
     page.get_by_role("radio", name="Keep it as a scenario").click()
     page.get_by_text("Compare a policy only with a run on the same model").wait_for()
     page.get_by_role("radio", name="Replace the project's model").click()
-    page.get_by_role("button", name="Replace the model").click()
+    ahead = first_late(page, "/api/estimation/ahead")
+    # a file of the project changes, as when a fit ends, and the page asks again
+    with (city / "project.yaml").open("a") as file:
+        file.write("# a note\n")
+    once(page, lambda: ahead)
+    page.get_by_role("button", name="Replace the model").click()  # before the answer
+    ahead[0][0].fulfill(response=ahead[0][1])
+    page.unroute(re.compile("/api/estimation/ahead"))
     page.get_by_text("active_nest is the project's model now").wait_for()
     assert "mu,active," in (city / CSV).read_text()
     page.get_by_role("status", name="Written").get_by_role("button", name="Undo").click()
@@ -4160,10 +4316,80 @@ def test_what_is_picked_or_typed_in_an_estimation_stays_in_sight_while_it_is_sav
     chose = page.get_by_label("What people chose")
     chose.locator("option[value='tours.said']").wait_for(state="attached")  # the survey is read
     assert painted(chose, lambda box: box.select_option("tours.said")) == ["", "tours.said"]
+    page.get_by_role("button", name="Limits, and numbers that are fitted as one").click()
     page.get_by_role("region", name="What is fitted").get_by_role("button", name="More settings").click()
     assert painted(page.get_by_label("Highest").first, entered("2")) == ["", "2"]
     raw = once(page, lambda: yaml.safe_load(mine.read_text()), lambda got: "move" in got["parameters"][0])
     assert raw["models"] == {"tour_mode": {"observed": "tours.said"}} and raw["parameters"][0]["move"][1] == 2
+
+
+def test_what_is_taken_out_of_an_estimation_goes_at_once_and_comes_back_when_it_is_refused(surveyed, page):
+    city = surveyed.answers.workspace.root
+    mine = city / "estimations/modes/estimation.yaml"
+    mine.parent.mkdir(parents=True)
+    each = "- {rows: {tour_mode: asc}, group: each}\n- {rows: {tour_mode: b_cost}}\n"
+    mine.write_text(f"survey: ../../../survey\nmodels:\n  tour_mode: {{observed: tours.said}}\nparameters:\n{each}")
+    go(page, surveyed, "estimation/modes")
+    page.get_by_text("Ready.").wait_for()
+    entries = page.locator(".en-rules > .cs-card")
+    page.get_by_role("button", name="Limits, and numbers that are fitted as one").click()
+    asked = []
+    page.on("request", lambda r: asked.append(r.url) if "estimation/setup" in r.url else None)
+    with held_back(page, "/api/estimation$"):
+        entries.nth(1).get_by_role("button", name="Take out").click()
+        entries.nth(1).wait_for(state="detached")  # with no answer yet
+        assert "b_cost" in mine.read_text()
+    once(page, mine.read_text, lambda text: "b_cost" not in text)
+    page.wait_for_timeout(500)
+    assert entries.count() == 1 and len(asked) == 1  # and what the edit wrote is read once
+
+    page.get_by_role("button", name="+ Add a set").click()
+    entries.nth(1).wait_for()
+    page.route(
+        re.compile("/api/estimation$"),
+        lambda route: route.fulfill(status=409, json={"error": "the file is read only"}),
+    )
+    entries.nth(1).get_by_role("button", name="Take out").click()
+    page.get_by_role("alert").get_by_text("the file is read only").wait_for()
+    assert page.get_by_role("alert").bounding_box()["y"] < page.viewport_size["height"]
+    entries.nth(1).wait_for()
+
+
+def test_a_tick_in_the_table_of_numbers_shows_at_once_and_is_taken_back_when_it_is_refused(surveyed, page):
+    mine = surveyed.answers.workspace.root / "estimations/modes/estimation.yaml"
+    mine.parent.mkdir(parents=True)
+    every = "parameters:\n- {rows: {tour_mode: '*'}, group: each}\n"
+    mine.write_text(f"survey: ../../../survey\nmodels:\n  tour_mode: {{observed: tours.said}}\n{every}")
+    page.set_viewport_size({"width": 390, "height": 844})
+    go(page, surveyed, "estimation/modes")
+    numbers = page.get_by_role("group", name="Numbers of Tour mode")
+    low, train = numbers.get_by_role("checkbox", name=re.compile("Fit Constant · Low")), re.compile("· Low.*, Train:")
+    with held_back(page, "/api/estimation$"):
+        low.click()
+        numbers.get_by_text("21 of 24 numbers fitted").wait_for()  # with no answer yet
+        assert not low.is_checked() and "fixed" not in mine.read_text()
+    fixed = once(page, lambda: yaml.safe_load(mine.read_text()).get("fixed"), bool)
+    assert fixed == {"tour_mode": "asc[low/*]"}
+    numbers.get_by_role("button", name=train).click()  # one of the row
+    numbers.get_by_text("22 of 24 numbers fitted").wait_for()
+    assert low.evaluate("box => box.indeterminate")
+    late = first_late(page, "/api/estimation$")
+    low.click()  # some of them: a click fits them all
+    numbers.get_by_text("24 of 24 numbers fitted").wait_for()
+    once(page, mine.read_text, lambda text: "fixed" not in text)
+    page.route(
+        re.compile("/api/estimation$"),
+        lambda route: route.fulfill(status=409, json={"error": "the file is read only"}),
+    )
+    low.click()
+    page.get_by_role("alert").get_by_text("the file is read only").wait_for()
+    with page.expect_response(re.compile("/api/estimation$")):
+        late[0][0].fulfill(response=late[0][1])  # the answer to the edit before comes only now
+    page.wait_for_timeout(500)  # the page has read it
+    assert page.get_by_role("alert").get_by_text("the file is read only").is_visible()
+    numbers.get_by_text("24 of 24 numbers fitted").wait_for()
+    assert low.is_checked()
+    assert page.evaluate("document.documentElement.scrollWidth") == 390  # the columns slide inside the table
 
 
 def test_what_is_picked_or_typed_in_a_calibration_stays_in_sight_while_it_is_saved(calibrated, page):
@@ -4181,6 +4407,27 @@ def test_what_is_picked_or_typed_in_a_calibration_stays_in_sight_while_it_is_sav
     assert painted(gap, lambda box: box.select_option("absolute")) == ["squared", "absolute"]
 
 
+def test_why_an_edit_of_a_calibration_was_refused_stays_when_the_answer_before_comes_late(calibrated, page):
+    go(page, calibrated, "calibration/tight")
+    only = page.get_by_role("group", name="Target by_income")
+    only.get_by_role("button", name="More settings").click()
+    late = first_late(page, "/api/calibration$")
+    page.get_by_label("Highest").first.fill("2")
+    page.get_by_label("Highest").first.press("Enter")
+    once(page, lambda: late)
+    page.route(
+        re.compile("/api/calibration$"),
+        lambda route: route.fulfill(status=409, json={"error": "the file is read only"}),
+    )
+    only.get_by_label("How a gap counts").select_option("absolute")
+    said = page.get_by_role("alert").get_by_text("the file is read only")
+    said.wait_for()
+    with page.expect_response(re.compile("/api/calibration$")):
+        late[0][0].fulfill(response=late[0][1])
+    page.wait_for_timeout(500)  # the page has read it
+    assert said.is_visible()
+
+
 def test_an_estimation_is_made_and_changed_on_a_phone(surveyed, page):
     page.set_viewport_size({"width": 390, "height": 844})
     city = surveyed.answers.workspace.root
@@ -4191,6 +4438,7 @@ def test_an_estimation_is_made_and_changed_on_a_phone(surveyed, page):
     page.get_by_text("Not ready to start.").wait_for()  # the survey has no such column
     page.get_by_label("What people chose").select_option("tours.said")
     page.get_by_text("Ready.").wait_for()
+    page.get_by_role("button", name="Limits, and numbers that are fitted as one").click()
     page.get_by_role("region", name="What is fitted").get_by_role("button", name="More settings").click()
     page.get_by_label("Highest").first.fill("2")
     page.get_by_label("Highest").first.press("Enter")
@@ -4399,7 +4647,7 @@ def test_a_new_step_gets_a_term_a_rule_and_a_place_in_the_loop_and_runs_with_no_
     page.keyboard.type("person.age >= 18")
     page.keyboard.press("Enter")
     sees(page, "3 things changed", ".savebar")
-    sees(page, "Every step fits", "header")
+    sees(page, "No problems found", "header")
 
     page.get_by_role("button", name="Run", exact=True).click()
     page.get_by_label("Save it as").fill("with_bikes")
@@ -4649,7 +4897,8 @@ def test_a_household_is_found_by_its_number_and_the_next_is_one_click_away(days,
     rows.first.click()
     box.wait_for(state="detached")
     arrives(page, address("base", WORKERS))
-    sees(page, "3 adults in North", "main h1")
+    sees(page, "3 adults in North", "main h1")  # in full for a screen reader, and short on the screen
+    assert page.locator("main h1 .hh-some").all_inner_texts() == ["3"] and words(page, "main h1 .hh-town") == "North"
 
     # from the last one of a page of the list to the first of the page after it, and back
     button.click()
@@ -4845,6 +5094,7 @@ def test_the_streets_lie_where_the_zones_are_once_somebody_picks_them(shaped, br
         return route.fulfill(body=picture((255, 255, 255), mark), content_type="image/png")
 
     window = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+    window.add_init_script(NO_MAP)
     window.route("https://tile.openstreetmap.org/**", answer)
     page = window.new_page()
     page.set_default_timeout(PATIENCE)
@@ -4896,6 +5146,7 @@ LIGHTER = """async ([pngs, colour]) => {
 def test_streets_are_dark_on_a_light_zone_and_light_on_a_dark_one(shaped, browser):
     """Pictures all in the grey of a street, on the map of the Results tab."""
     window = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+    window.add_init_script(NO_MAP)
     window.route(
         "https://tile.openstreetmap.org/**",
         lambda route: route.fulfill(body=picture((90, 90, 90)), content_type="image/png"),
@@ -4933,31 +5184,40 @@ OF_COLOUR = """async ([png, colour]) => {
 }"""
 
 
-def test_the_quiet_map_is_fetched_once_and_lies_under_the_zones_light_or_dark(shaped, page, monkeypatch):
-    """A sea all over the region, and one place."""
-    root = shaped.answers.workspace.root
-    asked, may = [], threading.Event()
+def stretch(field: int, inside: bytes) -> bytes:
+    """A part of a message of protocol buffers, of less than 128 bytes."""
+    return bytes([field << 3 | 2, len(inside)]) + inside
 
-    def get(box, file, told, stop) -> None:
-        asked.append(box)
-        told(3, 5)
-        assert may.wait(20)
-        west, south, east, north = around = quiet.around(box)
-        wide, tall = round((east - west) * quiet.FINE), round((north - south) * quiet.FINE)
-        sea = [[[0, 0, wide, 0, 0, tall, -wide, 0, 0, -tall]]]
-        layers = {
-            "green": [],
-            "water": sea,
-            "streams": [],
-            "roads": [[], [], [], []],
-            "names": [["Harbour", 0, wide // 2, tall // 2]],
-        }
-        about = {"release": "2026-12-16.0", "box": around, "streets": True, "credit": quiet.CREDIT}
-        file.parent.mkdir(exist_ok=True)
-        file.write_bytes(gzip.compress(f"{json.dumps(about)}\n{json.dumps(layers)}".encode()))
 
-    monkeypatch.setattr(quiet, "get", get)
-    page.emulate_media(reduced_motion="reduce")
+def layer(name: str, kind: int, shape: list[int], says: dict[str, str]) -> bytes:
+    """A layer of a vector tile of 64 by 64 with one thing: kind 1 is a point, 2 a line and 3 an area."""
+    tags = bytes(n for i in range(len(says)) for n in (i, i))
+    thing = stretch(2, tags) + bytes([3 << 3, kind]) + stretch(4, bytes(shape))
+    words = b"".join(stretch(3, k.encode()) for k in says)
+    words += b"".join(stretch(4, stretch(1, v.encode())) for v in says.values())
+    return stretch(3, stretch(1, name.encode()) + stretch(2, thing) + words + bytes([5 << 3, 64]))
+
+
+# a sea all over it, with a motorway from its west to its east, and one place in the middle. A step n is written 2n, and -n 2n - 1
+SEA = layer("water", 3, [9, 0, 0, 26, 128, 1, 0, 0, 128, 1, 127, 0, 15], {"class": "ocean"})
+MOTORWAY = layer("transportation", 2, [9, 0, 64, 10, 128, 1, 0], {"class": "motorway"})
+HARBOUR = layer("place", 1, [9, 64, 64], {"class": "city", "name": "Harbour"})
+
+
+def test_the_quiet_map_lies_under_the_zones_light_or_dark(shaped, browser):
+    """A sea all over the world. It is there without a click, until somebody picks another or none."""
+    asked, lost = [], [True]
+
+    def answer(route) -> None:
+        asked.append(route.request.url)
+        if lost:
+            return route.abort()
+        return route.fulfill(body=SEA + MOTORWAY + HARBOUR, headers={"access-control-allow-origin": "*"})
+
+    window = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+    window.route(f"{TILES}**", answer)
+    page = window.new_page()
+    page.set_default_timeout(PATIENCE)
     go(page, shaped, "results?base=base&show=map&area=zones")
     page.get_by_role("article", name="Map").wait_for()
     land = page.locator(".zm-items")
@@ -4966,40 +5226,126 @@ def test_the_quiet_map_is_fetched_once_and_lies_under_the_zones_light_or_dark(sh
         return page.evaluate(OF_COLOUR, [base64.b64encode(land.screenshot()).decode(), list(colour)])
 
     strongest = [91, 33, 201]
+    # without the internet the zones are there all the same, and only the menu says why there is no map
     before = once(page, lambda: seen(*strongest))
-    try:
-        page.get_by_role("button", name="Base map").click()
-        page.get_by_role("radio", name="Quiet", exact=True).check()
-        fetch = page.get_by_role("button", name="Get the map")
-        fetch.wait_for()
-        assert not asked  # only a press asks for it
-        fetch.click()
-        page.get_by_role("progressbar", name="Parts of the map that are here").wait_for()
-        may.set()
-        page.get_by_text("Kept with the project, and works without the internet.").wait_for()
-        page.keyboard.press("Escape")
-        page.get_by_role("link", name="Overture Maps Foundation").wait_for()
-        once(page, lambda: seen(205, 215, 226), lambda n: n > 5000)  # the sea on the grey round the zones
-        light = seen(*strongest)
-        lies_under(page, "Quiet, dark")
-        once(page, lambda: seen(17, 22, 31), lambda n: n > 5000)
-        assert before and light < before and seen(*strongest) < 50  # it shines now, as its key does
-        key = page.locator(".ckeys i").first
-        assert key.evaluate("i => getComputedStyle(i).filter").startswith("invert(1)")
-        page.reload()
-        once(page, lambda: seen(17, 22, 31), lambda n: n > 5000)
-        assert len(asked) == 1
-    finally:
-        may.set()
-        (root / quiet.FILE).unlink(missing_ok=True)
+    once(page, lambda: asked)
+    silent = "No map under the zones: OpenFreeMap does not answer"
+    page.get_by_role("button", name="Base map").click()
+    page.get_by_text(silent).wait_for()
+    assert page.get_by_role("radio", name="Quiet", exact=True).is_checked()
+    assert silent not in page.locator(".zm-credit").inner_text()
+
+    lost.clear()
+    asked.clear()
+    page.reload()
+    page.get_by_role("link", name="OpenFreeMap").wait_for()
+    once(page, lambda: seen(205, 215, 226), lambda n: n > 5000)  # the sea on the grey round the zones
+    light = seen(*strongest)
+    assert all(re.search(r"/planet/latest/\d+/\d+/\d+\.pbf$", url) for url in asked)
+    assert len(asked) == len(set(asked))  # a tile is several squares, and is asked for once
+    lies_under(page, "Quiet, dark")
+    once(page, lambda: seen(17, 22, 31), lambda n: n > 5000)
+    assert len(asked) == len(set(asked))  # the dark one is painted from the same
+    assert before and light < before and seen(*strongest) < 50  # it shines now, as its key does
+    key = page.locator(".ckeys i").first
+    colour = "i => getComputedStyle(i).backgroundColor"
+    assert key.evaluate(colour) != page.locator(".ckeys i").last.evaluate(colour)
+    assert land.evaluate("l => getComputedStyle(l.parentElement).colorScheme") == "dark"  # in an app that is light
+    page.reload()
+    once(page, lambda: seen(17, 22, 31), lambda n: n > 5000)
+
+    lost.append(True)
+    page.reload()
+    sees(page, silent, ".zm-credit")  # to somebody who picked it, the map says so itself
+
+    lies_under(page, "None")
+    asked.clear()
+    page.reload()  # the browser remembers that too
+    once(page, lambda: seen(*strongest), lambda n: n > light)
+    assert not asked
+    window.close()
 
 
-def test_a_browser_tab_does_not_say_that_it_gets_the_quiet_map(shaped, page):
-    no = {"here": None, "going": None, "failed": "", "can": False}  # what the app answers inside a tab
-    page.route("**/api/quiet?box=*", lambda route: route.fulfill(json=no))
+def test_zones_that_are_nowhere_on_the_earth_have_no_map_under_them_until_somebody_asks_for_one(days, browser):
+    window, asked = browser.new_context(viewport={"width": 1440, "height": 900}), []
+    window.route(f"{TILES}**", lambda r: (asked.append(r.request.url), r.abort()))
+    page = window.new_page()
+    page.set_default_timeout(PATIENCE)
+    go(page, days, address("base", WORKERS))
+    page.get_by_role("button", name="Base map").click()
+    assert page.get_by_role("radio", name="None", exact=True).is_checked()
+    why = page.get_by_text("No map under the zones: nothing says in which coordinates the zones are")
+    assert why.count() == 0
+    page.get_by_role("radio", name="Quiet", exact=True).check()
+    why.wait_for()
+    assert not asked
+    window.close()
+
+
+GROUND = "() => getComputedStyle(document.body).backgroundColor"
+PAPER, NIGHT = "rgb(255, 255, 255)", "rgb(22, 22, 27)"
+
+
+def test_the_app_is_as_dark_as_the_computer_until_somebody_picks_a_look(shaped, page):
+    page.emulate_media(color_scheme="dark", reduced_motion="reduce")
     go(page, shaped, "results?base=base&show=map&area=zones")
-    lies_under(page, "Quiet")
-    sees(page, "A browser tab can't fetch the quiet map", ".zm-credit")
+    page.get_by_role("article", name="Map").wait_for()
+    drawn = lambda: page.locator(".zm-ground").evaluate("(c) => c.toDataURL()")
+    colour = lambda: page.locator(".cmap-list li i").first.evaluate("(i) => getComputedStyle(i).backgroundColor")
+    assert page.evaluate(GROUND) == NIGHT
+    page.locator(".cmap-list li").first.wait_for()
+    dark, strongest = drawn(), colour()
+    page.emulate_media(color_scheme="light")
+    once(page, lambda: page.evaluate(GROUND), lambda now: now == PAPER)
+    light = once(page, drawn, lambda now: now != dark)  # a canvas has to be drawn again
+    assert colour() != strongest
+
+    page.get_by_role("button", name="Light or dark").click()
+    page.get_by_role("radio", name="Dark", exact=True).check()
+    assert page.evaluate(GROUND) == NIGHT
+    once(page, drawn, lambda now: now not in (light, ""))
+    page.keyboard.press("Escape")
+    assert page.get_by_role("radio", name="Dark", exact=True).count() == 0
+    page.route(
+        "**/static/app.js", lambda route: route.fulfill(body="", content_type="text/javascript")
+    )  # as before any module has run
+    page.reload()
+    assert page.evaluate(GROUND) == NIGHT
+    page.unroute("**/static/app.js")
+    page.reload()
+    page.get_by_role("button", name="Light or dark").click()
+    page.get_by_role("radio", name="As this device").check()
+    assert page.evaluate(GROUND) == PAPER
+    page.reload()
+    page.get_by_role("article", name="Map").wait_for()
+    assert page.evaluate(GROUND) == PAPER
+
+
+@pytest.mark.parametrize("width", [1210, 1110, 1010])
+def test_the_header_has_room_for_all_its_buttons(shaped, page, width):
+    page.set_viewport_size({"width": width, "height": 700})
+    go(page, shaped, "results?base=base")
+    box = page.get_by_role("button", name="Help").first.bounding_box()
+    assert box["x"] + box["width"] <= width
+
+
+def test_a_light_map_in_a_dark_app_keeps_the_light_colours_of_its_key_and_its_list(shaped, browser):
+    window = browser.new_context(viewport={"width": 1440, "height": 900}, color_scheme="dark", reduced_motion="reduce")
+    white = picture((255, 255, 255))
+    window.add_init_script(NO_MAP)
+    window.route("https://tile.openstreetmap.org/**", lambda r: r.fulfill(body=white, content_type="image/png"))
+    page = window.new_page()
+    page.set_default_timeout(PATIENCE)
+    go(page, shaped, "results?base=base&show=map&area=zones")
+    row, key = page.locator(".cmap-list li i").first, page.locator(".ckeys i").last
+    colours = lambda: [i.evaluate("(i) => getComputedStyle(i).backgroundColor") for i in (row, key)]
+    row.wait_for()
+    before = colours()
+    lies_under(page, "OpenStreetMap")
+    after = once(page, colours, lambda now: now[0] != before[0] and now[1] != before[1])
+    assert "rgb(91, 33, 201)" in after  # the strongest of a light map
+    assert page.evaluate(GROUND) == NIGHT
+    window.close()
 
 
 def test_a_map_that_the_browser_lost_is_drawn_again_when_somebody_comes_back_to_it(shaped, page):
@@ -5022,6 +5368,7 @@ def test_a_map_from_an_address_of_ones_own(shaped, browser):
     asked = []
     window = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
     white = picture((255, 255, 255))
+    window.add_init_script(NO_MAP)
     window.route(
         "https://maps.example/**",
         lambda r: (asked.append(r.request.url), r.fulfill(body=white, content_type="image/png")),
@@ -5084,7 +5431,7 @@ def test_a_click_on_a_zone_compares_it_and_the_map_shows_a_choice_in_three_ways(
 
     # one part of the utility, over the same zones
     why.get_by_role("button", name="The way there, on the large map").click()
-    sees(page, "darker speaks more for the zone", ".hh-legend")
+    sees(page, "stronger speaks more for the zone", ".hh-legend")
     part = next(part for part in every["parts"] if part["says"] == "The way there")
     spot(page, name, f"The way there {part['adds'][at]:.2f}")
     page.get_by_role("button", name="Show the chance").click()
@@ -5622,10 +5969,7 @@ def test_the_map_in_a_chat_is_the_one_of_the_app(page, city, tmp_path):
     foot.get_by_text("(+100%) boardings").wait_for()
     button("Base map").click()
     inside.get_by_role("radio").first.wait_for()
-    assert inside.locator(".zm-grounds label").all_inner_texts() == [
-        "None",
-        "OpenStreetMap",
-    ]  # what needs no server of the app
+    assert inside.locator(".zm-grounds label").all_inner_texts() == ["None", "Quiet", "OpenStreetMap"]
     button("Base map").click()
     button("Larger").click()
     button("Back to the chat").wait_for()
@@ -5641,3 +5985,95 @@ def test_the_map_in_a_chat_is_the_one_of_the_app(page, city, tmp_path):
     }  # as an app may say its own
     page.evaluate(dressed, {"styles": {"variables": both}})
     once(page, lambda: inside.locator("html").evaluate(look), lambda now: now[0] == "rgb(38, 38, 36)")
+
+
+HELPED = {  # places of the app (their hash), and the topic that Help opens there
+    "travel.tour_mode": "Read the table",
+    "project/data": "Use your own data",
+    "project/tables": "Describe a column",
+    "project/constants": "Change a constant",
+    "project/run": "Try fewer households",
+    "project/keep": "Choose what a run keeps",
+    "project/machine": "Limit memory and cores",
+    "project/files": "See what you changed in the files",
+    "scenarios": "Read the scenarios side by side",
+    "scenarios/find": "Find the value that meets a goal",
+    "run": "Start a run",
+    "run/calibrate": "Start a calibration",
+    "run/estimate": "Fit a model to a survey",
+    "results": "Compare runs",
+    "summary": "Add a table of your own",
+    "against": "Compare with ActivitySim",
+    "explain": "Follow a household through its day",
+}
+
+
+@pytest.fixture
+def helped(page, monkeypatch):
+    """A page that may ask for the pictures and videos of the docs, and gets a small picture. A video never comes. With a route
+    set, WebKit also tells of the pieces that a map makes of its own (blob:)."""
+    monkeypatch.setattr(
+        sys.modules[__name__],
+        "OURS",
+        (*OURS, "blob:http://127.0.0.1:", "https://cg.amarin.dev/", "https://raw.githubusercontent.com/"),
+    )
+    dot = "<svg xmlns='http://www.w3.org/2000/svg' width='16' height='9'/>"
+    page.route("https://cg.amarin.dev/**", lambda r: r.fulfill(body=dot, content_type="image/svg+xml"))
+    page.route("https://raw.githubusercontent.com/**", lambda r: None)
+    return page
+
+
+def test_help_says_what_can_be_done_on_the_screen_that_is_open(app, helped):
+    from playwright.sync_api import expect
+
+    page = helped
+    page.goto(f"{app.url}#travel.tour_mode")
+    page.locator(".sheet").first.wait_for()
+    page.keyboard.press("?")
+    opened = page.locator(".help-list section.on b")
+    for place, topic in HELPED.items():
+        page.evaluate("place => { location.hash = place; }", place)
+        expect(opened).to_have_text(topic)
+    page.keyboard.press("Escape")
+    expect(page.locator(".help")).to_have_count(0)
+
+
+def test_help_finds_a_topic_and_plays_its_video_and_gives_the_keyboard_back(app, helped):
+    from playwright.sync_api import expect
+
+    page = helped
+    page.goto(f"{app.url}#run")
+    button = page.get_by_role("button", name="Help", exact=True)
+    button.click()
+    panel = page.get_by_role("complementary", name="Help")
+    panel.get_by_label("Find in help").fill("zebra")
+    expect(panel.get_by_role("status")).to_have_text("Nothing found. Try another word, or look in the docs.")
+    panel.get_by_label("Find in help").fill("order run")
+    expect(panel.locator("section.on b")).to_have_text("Change the order of the run")
+    docs = panel.get_by_role("link", name="Read more in the docs").get_attribute("href")
+    assert re.fullmatch(r"https://cg\.amarin\.dev/(dev|\d+\.\d+\.\d+\S*)/ui-model\.html#the-order-of-the-run", docs)
+    panel.get_by_role("button", name="Watch").click()
+    film = page.get_by_role("dialog")
+    film.locator("video").dispatch_event("error")  # as when it can't be fetched; browsers differ in when they say so
+    expect(film.get_by_role("alert")).to_contain_text("The video can't be played")
+    page.keyboard.press("Escape")
+    expect(film).to_have_count(0)
+    expect(panel).to_be_visible()
+    panel.get_by_role("button", name="Close").click()
+    expect(panel).to_have_count(0)
+    expect(button).to_be_focused()
+
+
+def test_help_leaves_the_header_in_two_rows_on_a_phone_and_a_question_mark_in_a_box(app, helped):
+    from playwright.sync_api import expect
+
+    page = helped
+    page.set_viewport_size({"width": 390, "height": 800})
+    page.goto(f"{app.url}#travel.tour_mode")
+    page.locator(".sheet").first.wait_for()
+    assert page.locator(".top").bounding_box()["height"] < 90
+    page.get_by_role("button", name="Help", exact=True).click()
+    box = page.locator(".help").bounding_box()
+    assert box["y"] > 250 and box["y"] + box["height"] == 800, "the work stays in sight above it"
+    page.get_by_label("Find in help").press("?")
+    expect(page.get_by_label("Find in help")).to_have_value("?")

@@ -20,7 +20,7 @@ from ...errors import ChoicegraphError, DataError, SpecError
 from ..packages.decl import HOUSEHOLDS
 from ..packages.extensions import Library
 from ..reporting.words import and_
-from ..settings import zone_files, zone_map
+from ..settings import archive, zone_files, zone_map
 from ..settings.fetch import Fetch, bringing, quoted
 from ..settings.project_decl import ProjectDecl
 from ..steps.steps import ShippedStep
@@ -41,6 +41,7 @@ class ToGet:
     command: str = ""
     steps: tuple[tuple[str, int], ...] | None = None  # (package, index) of those that need it; None: the whole run
     fetch: Fetch | None = None  # the entry of fetch: that the command is of; None for that of a Python package
+    files: tuple[Path, ...] = ()  # where the files that are not there were looked for
 
     def __str__(self) -> str:
         return f"{self.text}. {self.how}:\n      {self.command}" if self.command else self.text
@@ -89,9 +90,8 @@ def files_to_get(
         either = "" if fetch else ".parquet or .csv"  # its command says which it brings
         tables = {p for p in paths if p in gone[:n_tables] and not p.suffix}
         text = f"missing: {and_([_shown(p, pdecl.root) + (either if p in tables else '') for p in paths])}"
-        out.append(
-            ToGet(text, f"To bring {fetch.name}, run", fetch.shown(inputs), fetch=fetch) if fetch else ToGet(text)
-        )
+        how, command = (f"To bring {fetch.name}, run", fetch.shown(inputs)) if fetch else ("", "")
+        out.append(ToGet(text, how, command, fetch=fetch, files=tuple(paths)))
     return out
 
 
@@ -120,6 +120,17 @@ def missing_skims(pdecl: ProjectDecl, options: dict) -> tuple[list[Path], list[s
     return gone, notes
 
 
+def other_versions(pdecl: ProjectDecl, options: dict) -> list[str]:
+    """A note for each entry of fetch: whose files are here from another archive than it names now."""
+    inputs = inputs_folder(pdecl.root, options)
+    return [
+        f"the files of {fetch.name} in {_shown(fetch.folder(inputs), pdecl.root)} are of another version than "
+        f"project.yaml names. To bring the ones it names, over them, run:\n      {fetch.shown(inputs)} --again"
+        for fetch in pdecl.fetch
+        if archive.is_other(fetch, inputs)
+    ]
+
+
 def map_notes(pdecl: ProjectDecl, options: dict) -> list[str]:
     """What is wrong with the files of map:, as far as that is seen without reading them whole."""
     return [str(note) for notes in map_says(pdecl, options) for note in notes]
@@ -146,7 +157,9 @@ def _nodes_notes(pdecl: ProjectDecl, given: zone_map.ZoneMap, options: dict) -> 
 def _with_command(pdecl: ProjectDecl, text: str, file: Path, inputs: Path) -> ToGet:
     """The text, with the command of fetch: that brings the file, where there is one."""
     fetch = bringing(pdecl.fetch, file, inputs)
-    return ToGet(text, f"To bring {fetch.name}, run", fetch.shown(inputs), fetch=fetch) if fetch else ToGet(text)
+    if fetch is None:
+        return ToGet(text, files=(file,))
+    return ToGet(text, f"To bring {fetch.name}, run", fetch.shown(inputs), fetch=fetch, files=(file,))
 
 
 def _zones_notes(pdecl: ProjectDecl, given: zone_map.ZoneMap, options: dict) -> list[ToGet]:

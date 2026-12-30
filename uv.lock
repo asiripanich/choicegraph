@@ -480,7 +480,7 @@ wheels = [
 
 [[package]]
 name = "choicegraph"
-version = "0.5.0"
+version = "0.6.0"
 source = { editable = "." }
 dependencies = [
     { name = "h5py" },
@@ -537,7 +537,7 @@ requires-dist = [
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=2.4.1,<3" },
     { name = "numba", specifier = ">=0.60" },
     { name = "numpy", specifier = ">=1.26" },
-    { name = "polars", specifier = ">=1.36.1" },
+    { name = "polars", specifier = ">=2.2,<3" },
     { name = "pyyaml", specifier = ">=6" },
     { name = "rich", specifier = ">=13.7" },
 ]

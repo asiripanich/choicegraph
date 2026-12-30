@@ -277,6 +277,44 @@ def test_a_browser_that_hangs_up_is_not_an_error_on_the_console(app, capfd):
         assert bool(capfd.readouterr().err) is said
 
 
+@pytest.mark.parametrize("icon, mark", [("icon.svg", "mark-light.svg"), ("icon-dark.svg", "mark-dark.svg")])
+def test_the_app_has_the_mark_of_the_docs_logo(icon, mark):
+    docs = STATIC.parents[2] / "docs" / "_static" / "logo" / mark
+    assert (STATIC / icon).read_text(encoding="utf-8") == docs.read_text(encoding="utf-8")
+
+
+COLOUR = r"#[\da-fA-F]{3,8}\b|\brgba?\([^)]*\)"
+
+
+def test_every_colour_has_one_for_a_dark_page():
+    """light-dark(LIGHT, DARK), or a name such as var(--ink) that is said so. One alone is for what is the same on both."""
+    alone = {
+        "#000": "a mask, and what lies behind a film",
+        "rgb(23 23 28 / .6)": "the page behind a film",
+        "rgba(23, 23, 28, .38)": "the page behind a question",
+        "#1b1d24": "the land of a dark map",
+    }
+    left = []
+    for sheet in STATIC.glob("*.css"):
+        text = re.sub(r"/\*.*?\*/|url\([^)]*\)", "", sheet.read_text(encoding="utf-8"), flags=re.DOTALL)
+        text = re.sub(rf"light-dark\((?:{COLOUR}), (?:{COLOUR})\)", "", text)
+        left += [
+            f"{sheet.name}: {colour}" for colour in re.findall(COLOUR, text) if not any(colour in one for one in alone)
+        ]
+    assert left == []
+
+
+def test_a_script_gives_the_page_no_colour_without_one_for_a_dark_page():
+    """onPage(colour) of look.js does it."""
+    raw = re.compile(rf"""(?:background|color|fill|stroke)\s*[:=]\s*[`"'{{$]*(?:{COLOUR})""")
+    found = [
+        f"{script.name}: {one}"
+        for script in STATIC.glob("*.js")
+        for one in raw.findall(script.read_text(encoding="utf-8"))
+    ]
+    assert found == []
+
+
 def test_every_text_has_one_of_the_shared_sizes():
     """They are said once, at the top of graph.css. A drawing on a canvas has its own."""
     tab = Path(__file__).resolve().parents[1] / "scripts" / "ui_tab" / "page.css"

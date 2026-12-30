@@ -36,6 +36,7 @@ uv run choicegraph copy STEPS                                      # copy one st
 uv run choicegraph promote SCENARIO                                # make a scenario the project, and keep what the project is now as a scenario: every one keeps its numbers
 uv run choicegraph import TOOL                                     # turn another tool's configs into a project: import activitysim CONFIGS OUT
 uv run choicegraph trace COLUMN PROJECT                            # where a column comes from and which steps use it: trace tours.cars
+uv run choicegraph fetch PROJECT                                   # download the data files that the project lacks, from the addresses in its project.yaml
 uv run choicegraph status RUN PROJECT                              # which steps of a saved run an edit made stale; no data is loaded
 uv run choicegraph compile PROJECT                                 # build the kernels the project's models need, so that runs start warm; no data is loaded
 uv run choicegraph run PROJECT                                     # run the project in its run order
@@ -60,7 +61,7 @@ self-hosted one, because a PR from a fork runs them. The kernel cache comes from
 `browser.yml` clicks through `choicegraph ui` in real browsers (`tests/test_browser.py`, marker `browser`): change a label or a screen of the app and run it with `--browser chrome`.
 `scripts/ui_tab/` runs the app inside a browser tab with no server, on Pyodide: `tab.py` has the app and a run in a worker each (on a phone one worker does both, for its memory), `lacks.py` what stands in for what
 Python lacks there (threads, Parquet), `page.js` and `worker.js` join them, and `build.py` makes the page of the docs, with `agencies.py` for ActivitySim's examples in it and `roads.py` for the one with road traffic, whose AequilibraE `aequilibrae_wasm/compile.py` compiles (Linux only; a new version of Pyodide or AequilibraE needs new addresses there). `tests/test_ui_tab.py` tests it without a browser and
-`tests/test_browser_tab.py` in one (it downloads Python, or takes it from the folder in `PYODIDE`, and keeps the compiled AequilibraE in the one in `CHOICEGRAPH_TAB_CACHE`). A new option of `write_parquet` or `read_parquet` in the core goes in `lacks.py` too. Python is 32-bit in a tab, so a whole-number NumPy array that meets an Int64 column needs `dtype=np.int64`.
+`tests/test_browser_tab.py` in one (it downloads Python, or takes it from the folder in `PYODIDE`, and keeps the compiled AequilibraE in the one in `CHOICEGRAPH_TAB_CACHE`). A new option of `write_parquet` or `read_parquet` in the core goes in `lacks.py` too. Pyodide has an older Polars (1.33.1) than `pyproject.toml` asks for: code that the tab runs uses nothing that is new in 2.x. Python is 32-bit in a tab, so a whole-number NumPy array that meets an Int64 column needs `dtype=np.int64`.
 `nightly.yml` fits the 24 models of `examples/mtc/estimate` at night when code changed: `tests/test_example_mtc_estimation.py` has the log-likelihoods it expects and the command.
 Every run, PR or main, runs every test (`pytest -q --runslow`): a PR on Python 3.11, split over several machines (`--part`), main and a run started by hand on 3.11 to 3.14 (Windows: 3.11 and 3.14). macOS has one job, on 3.14, on main and in a run started by hand but not on a PR, as GitHub is short of Macs: start one by hand on the branch of a change that is about macOS, and look at main's run after a merge. On a PR the first job that fails cancels the others of its workflow: a cancelled check is not green. Locally, run only the quick relevant tests.
 
@@ -86,10 +87,11 @@ AR="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/bin/ar" uv sync -
 
 A new feature goes in `CHANGELOG.md` and in its guide, and a main one also gets a section in `docs/whats-new/<release>.md`: what it lets a user do, its video (`{clips} NAME`, from `docs/_videos.py`)
 and how to try it. The docs build stops when a video of that table is on none of these pages.
+What the Help panel of the browser app says is in `docs/_help.yaml`: a new screen gets its topics there, and so does a new thing to do: a test asks for a topic for each video about the app. `python scripts/update_help.py` writes them for the app, also after a change of `docs/_videos.py` (`tests/test_help.py`).
 A docs page shows at most 2,500 words outside code and folds (`tests/test_docs_length.py`): split it, and leave `(old-heading)=` where a section was, so that links to it still work.
 
-A release's description is `.github/release-notes/X.Y.Z.md`, in the layout of `TEMPLATE.md` there (`scripts/release_notes.py check`, held by `tests/test_release_notes.py`). The maintainer
-puts it on GitHub with `release-draft.yml` and presses Publish; never publish a release or start that workflow for them ([steps](docs/develop/workflow.md#making-a-release)).
+A release's description is `.github/release-notes/X.Y.Z.md`, in the layout of `TEMPLATE.md` there (`scripts/release_notes.py check`, held by `tests/test_release_notes.py`). `release-draft.yml` makes
+the draft release by itself once the tests and the browser tests of `main` pass; the maintainer presses Publish. Never publish a release for them ([steps](docs/develop/workflow.md#making-a-release)).
 
 Agent skills (`choicegraph/skills/<name>/SKILL.md`, in the wheel) are for the agents of people who use choicegraph, not for working on this repo. A change to what a user types
 or reads updates the SKILL.md that speaks of it, in the same PR; a test fails for a command that no SKILL.md names. `reference/` holds

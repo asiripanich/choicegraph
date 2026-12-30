@@ -102,7 +102,6 @@ study: how far the result goes when that input goes from low to high, and its sh
 
 ## What people could choose
 
-
 Few people take the bus. Is there none for them, or do they prefer something else? Press **What they could choose**, under the title. The light
 bar is how many an option was **available** to, and the dark bar on it how many **chose** it.
 
@@ -144,7 +143,6 @@ Working the options out takes a few seconds for each decision.
 A line under the title says when an edit has made a run out of date, whichever part you look at.
 
 ## The report of a calibration
-
 
 ![the report of a calibration: 24 of 27 target rows met, 16 before, the three that are still off, a button that accepts the new numbers, and every row before and after beside its target](https://cg.amarin.dev/stable/_images/ui-calibration.png)
 
@@ -188,12 +186,13 @@ When a number is no longer what the calibration started from, the page says whic
 
 ## Explain
 
-![The day of a household of three: a map with a line for each trip, a timeline with a row for each person, and a panel that says what each of them does at 7:27 and which choices of the day were the least likely](https://cg.amarin.dev/stable/_images/ui-household.png)
+![The day of a household of three: a map with a line for each trip, a timeline with a row for each person, and a panel that says what each of them does at 7:29 and which choices of the day were the least likely](https://cg.amarin.dev/stable/_images/ui-household.png)
 
-<span id="households"></span>The **Explain** tab follows one simulated household through its day. Look at a few before you trust a run, or to explain a result.
+<span id="households"></span>The **Explain** tab follows one simulated household through its day. Look at a few before you trust a run.
 In a terminal, use [`choicegraph explain`](explain.md).
 
 
+- **The bar** counts adults and, by the child with a balloon, children. Point at it for words.
 - **The map** has a line for each trip in the colour of the person who makes it, and [streets](inputs.md#streets-under-the-map) below.
 - **The timeline** has a row for each person: a dark block is a trip, a pale one a stay, and an upright line joins those who go out together. **Play the day** moves everybody.
 - **The panel** says what each person does at that time, and which choices were the least likely.
@@ -241,7 +240,6 @@ works in zone 19, the 22nd likeliest of 25. Click the choice to see why.
 
 ![A day with 14 trips, each on the line of its mode: walk, transit, car or taxi](https://cg.amarin.dev/stable/_images/ui-household-modes.png)
 
-
 ### One choice
 
 ![Where the woman goes to work: the map with the chance of every zone, dark around her home, and her work outside of it; the panel with the zone she took and the likeliest others](https://cg.amarin.dev/stable/_images/ui-household-choice.png)
@@ -261,7 +259,7 @@ A choice of **when** has a table of hours, and one of **how** a bar for each opt
 <details>
 <summary>A choice that a later step changed</summary>
 
-![This boy went to school in a shared car, says the box, as a parent drove the child. Below a line: alone, the child would have chosen the school bus, with a 78% chance](https://cg.amarin.dev/stable/_images/ui-household-changed.png)
+![This boy went to school in a shared car, says the box, as a parent drove the child. Below a line: alone, the child would have chosen the school bus, with a 90% chance](https://cg.amarin.dev/stable/_images/ui-household-changed.png)
 
 The box begins with what it became and why. What was chosen first is below the line, and the rest of the panel explains that.
 

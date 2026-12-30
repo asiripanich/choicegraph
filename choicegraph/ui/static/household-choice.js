@@ -7,6 +7,7 @@ import {
   amongSays, beside, classesOf, count, countsSays, half, halfSays, hourSays, levelsOf, nth, oddsSay, placeSays, REST, rivalOf, shortly, spaceOf, turnsOf, zoneSays,
 } from "./choice-space.js";
 import { chanceSays, ended, goesHome, Icon, iconOf, lower, notDrawn, RARE, timeSays, whoseSays } from "./day-timeline.js";
+import { onPage } from "./look.js";
 import { wholeAddress } from "./whole-model.js";
 import { MiniMap, VIOLET } from "./zone-map.js";
 
@@ -19,7 +20,7 @@ function rampOf(colours, steps) {
   const parts = colours.map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)));
   return Array.from({ length: steps }, (_, i) => {
     const at = i / (steps - 1) * (parts.length - 1), k = Math.min(parts.length - 2, Math.floor(at));
-    return `rgb(${parts[k].map((v, j) => Math.round(v + (parts[k + 1][j] - v) * (at - k))).join()})`;
+    return `#${parts[k].map((v, j) => Math.round(v + (parts[k + 1][j] - v) * (at - k)).toString(16).padStart(2, "0")).join("")}`;
   });
 }
 
@@ -205,9 +206,9 @@ export function Views({ seen, narrow }) {
   return html`<div class=${`hh-views${narrow ? " hh-narrow" : ""}`} role="group" aria-label="What is shown of the zones">${seen.views.map(button)}</div>`;
 }
 
-const Swatches = ({ colours }) => html`<span class="hh-swatches" aria-hidden="true">${colours.map((c) => html`<i style=${{ background: c }}></i>`)}</span>`;
+const Swatches = ({ colours }) => html`<span class="hh-swatches" aria-hidden="true">${colours.map((c) => html`<i style=${{ background: onPage(c) }}></i>`)}</span>`;
 const LEGENDS = {
-  all: "Less to more likely. The two darkest shades hold half of the chance.",
+  all: "Less to more likely. The two strongest shades hold half of the chance.",
   looked: "Less to more likely, of the sampled zones.",
   near: "Fewer to more of the neighbours.",
 };
@@ -215,7 +216,7 @@ const LEGENDS = {
 export function Legend({ seen: { layer, view, setLayer, setView, fills } }) {
   if (!fills) return null;
   if (!layer) return html`<div class="hh-legend"><${Swatches} colours=${VIOLET.slice(1)} /><span>${LEGENDS[view.key]}</span></div>`;
-  const says = layer.kind === "part" ? ["darker speaks more for the zone", "Show the chance"] : ["darker is more", "Take it off"];
+  const says = layer.kind === "part" ? ["stronger speaks more for the zone", "Show the chance"] : ["stronger is more", "Take it off"];
   return html`<div class="hh-legend"><${Swatches} colours=${[2, 11, 20, 31].map((i) => SHADES[i])} />
     <span><b>${layer.name}</b>: ${says[0]}. <button class="link" onClick=${() => layer.kind === "part" ? setView("all") : setLayer(layer.key)}>${says[1]}</button></span></div>`;
 }
@@ -373,7 +374,7 @@ function Hours({ seen: { known, rival, pick } }) {
     if (i === undefined) return html`<td key=${b} role="presentation"></td>`;
     return html`<td key=${b} role="presentation"><button role="gridcell" data-at=${i} class=${own ? "hh-taken" : ""} aria-selected=${i === other}
       tabindex=${i === (other >= 0 ? other : took) ? 0 : -1} aria-label=${`${says[i]}: ${chanceSays(share[i])} chance${own ? ", the one taken" : ""}`}
-      style=${{ background: classes[i] ? VIOLET[classes[i]] : null }} onClick=${() => pick(keys[i])}></button></td>`;
+      style=${{ background: classes[i] ? onPage(VIOLET[classes[i]]) : null }} onClick=${() => pick(keys[i])}></button></td>`;
   };
   const word = (e) => { const on = e.target.closest("[data-at]"); setOver(on ? Number(on.dataset.at) : -1); };
   return html`<table class="hh-grid2" role="grid" aria-label="When to leave, down, and when to come back, across. Choose a cell to compare it"
@@ -455,7 +456,7 @@ function Parts({ c, seen }) {
   if (!zones || !parts.length) return null;
   const map = (sign, name, fills, on, act) => html`<button key=${name} class="hh-mini" aria-pressed=${on} aria-label=${`${name}, on the large map`} onClick=${act}>
     <${Small} zones=${zones} fills=${fills} frame=${base} ring=${index.get(c.zone)} /><span>${sign}${name}</span></button>`;
-  return html`<section><h2>What the chance is made of</h2><p class="mut">Darker speaks more for the zone. Click one to see it on the large map.</p>
+  return html`<section><h2>What the chance is made of</h2><p class="mut">Stronger speaks more for the zone. Click one to see it on the large map.</p>
     <div class="hh-minis">${parts.map((l, i) => map(i ? "+ " : "", l.name, l.fills, layer === l, () => setLayer(l.key)))}
       ${map("= ", "Chance", chance, !layer && view === views[0], () => setView("all"))}</div></section>`;
 }

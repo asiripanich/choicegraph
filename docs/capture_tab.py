@@ -33,7 +33,7 @@ class Quiet(SimpleHTTPRequestHandler):
 def opened(page: Page, address: str) -> None:
     page.goto(address)
     page.locator(".in-tab", has_text="Everything runs in this tab").wait_for(timeout=180_000)
-    page.get_by_text("✓ Every step fits").first.wait_for(timeout=180_000)
+    page.get_by_text("✓ No problems found").first.wait_for(timeout=180_000)
 
 
 def started(page: Page, name: str) -> None:
@@ -123,6 +123,7 @@ def washington(browser: Browser, address: str, out: Path) -> None:
     page.evaluate("location.hash = 'results?base=base&runs=more_home_working&show=map&open=work_from_home'")
     page.locator("label:has(> span:text-is('Count')) select").select_option(label="Yes")
     page.get_by_role("application", name="Map of People: Yes").wait_for()
+    page.get_by_text("OpenStreetMap").first.scroll_into_view_if_needed()  # the whole map, down to whose it is
     page.mouse.move(2, 855)
     page.wait_for_timeout(2500)
     page.screenshot(path=out / "_static/in-your-browser-washington.png")

@@ -46,3 +46,27 @@ def test_the_versions_that_have_the_app_in_a_tab_say_so(tmp_path):
 
     versions = json.loads((pages / "versions.json").read_text())
     assert {v["name"]: v.get("app", False) for v in versions} == {"dev": True, "0.3.1": False}
+
+
+@pytest.mark.parametrize(
+    ("with_app", "goes_to"),
+    [(["dev", "stable"], "dev"), (["stable", "0.4.0"], "stable"), ([], None)],
+)
+def test_the_short_address_opens_the_app_of_a_version_that_has_it(tmp_path, with_app, goes_to):
+    site, pages = tmp_path / "site", tmp_path / "pages"
+    site.mkdir()
+    for name in {"stable", "0.4.0", *with_app} - {"dev"}:
+        (pages / name).mkdir(parents=True)
+    for folder in [site if name == "dev" else pages / name for name in with_app]:
+        (folder / "in-your-browser").mkdir(parents=True, exist_ok=True)
+        (folder / "in-your-browser" / "tab.json").write_text("{}")
+
+    subprocess.run([sys.executable, SCRIPT, site, pages, "dev"], check=True)
+
+    short = pages / "app" / "index.html"
+    if goes_to is None:
+        assert not short.exists()
+    else:
+        url = f"../{goes_to}/in-your-browser/index.html"
+        assert f'location.replace("{url}" + location.search + location.hash)' in short.read_text()
+        assert f'content="0; url={url}"' in short.read_text()

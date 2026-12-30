@@ -135,3 +135,4 @@ Each run gets a folder of its own for the segment, `runs/<run>/compare/<segment>
   them.
 - A run that keeps its results only (`save: {state: false}`), and the runs of a [study](studies.md): their rows are gone. They work out
   their tables for the segments that are in `segments.yaml` when they run, so write the segment first.
+

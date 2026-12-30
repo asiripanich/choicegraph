@@ -14,10 +14,9 @@ from typing import TYPE_CHECKING, Any
 
 from .._yaml import load_yaml
 from ..errors import SpecError
-from .calibration import _cell_said
 from .calibration_setup import tables_of
 from .edits import EditError, own_copy
-from .entries import with_entries, with_entry, without_entry
+from .entries import with_entries, with_entry
 from .files import plain, read
 from .own_folders import Texts, main_file, raw
 from .step_edits import set_value
@@ -25,7 +24,6 @@ from .step_edits import set_value
 if TYPE_CHECKING:
     from ..core.project import Project
     from ..core.settings.parameters import Cells
-    from .words import Words
     from .workspace import Workspace
 
 
@@ -58,34 +56,6 @@ def told(entries: Any) -> set[str]:
     return {str(m) for e in items(entries) if isinstance(e, Mapping) for m in e.get("rows") or ()}
 
 
-def said(ws: "Workspace", project: "Project", words: "Words", model: str) -> dict | None:
-    """What the file says, for the page: how many entries are fitted, and each pattern that stays with the values it has."""
-    found = find(project, model)
-    if found is None:
-        return None
-    _, path = found
-    out: dict = {"model": model, "file": ws._shown(path), "entries": 0, "stay": [], "error": None}
-    try:
-        held = _read(plain(read(path)), path)
-        cells = _cells(project, model)
-        out["entries"] = len(items(held.get("parameters")))
-        for pattern in _fixed(held):
-            picked = _picked(cells, model, pattern, path)
-            one = picked[0]
-            name = {"model": model, "name": one.name, "index": one.index, "alt": one.alt}
-            out["stay"].append(
-                {
-                    "pattern": pattern,
-                    "said": _cell_said(name, words) if len(picked) == 1 else None,
-                    "cells": len(picked),
-                    "values": sorted({c.value for c in picked}),
-                }
-            )
-    except (SpecError, KeyError, ValueError) as exc:
-        out["error"] = str(exc.args[0] if exc.args else exc)
-    return out
-
-
 def _read(text: str, path: Path) -> dict:
     held = load_yaml(text) or {}
     if not isinstance(held, dict):
@@ -112,9 +82,9 @@ def _picked(cells: "Cells", model: str, pattern: Any, path: Path) -> list:
 
 
 # ---------------------------------------------------------------------------- the edits
-def free(ws: "Workspace", project: "Project", texts: Texts, model: str, pattern: Any) -> None:
-    """A number that stays is fitted from now on, in every estimation that reads this file: one number where its cells have
-    one value, and else each by itself. The file of a package that is not the project's is copied here."""
+def free(ws: "Workspace", project: "Project", texts: Texts, model: str, patterns: list) -> None:
+    """Numbers that stay are fitted from now on, in every estimation that reads this file: one number where the cells of a
+    pattern have one value, and else each by itself. The file of a package that is not the project's is copied here."""
     found = find(project, model)
     if found is None:
         raise EditError(f"{model} has no parameters file beside it")
@@ -123,24 +93,26 @@ def free(ws: "Workspace", project: "Project", texts: Texts, model: str, pattern:
     own = path.resolve() if path.resolve().is_relative_to(root) else own_copy(path, pkg, root)
     if own != path.resolve():
         texts.put(own, read(path))
-    held = _read(plain(read(path)), path)
-    for name, its in (held.get("fixed") or {}).items():
-        if pattern in items(its):
-            at = items(its).index(pattern)
-            break
-    else:
-        raise EditError(f"{path.name} does not hold {pattern}")
-    picked = _picked(_cells(project, model), model, pattern, path)
-    group = "one" if len({c.value for c in picked}) == 1 else "each"
-    texts.edit(own, lambda text: _without(text, str(name), at))
-    texts.edit(own, lambda text: with_entry(text, ("parameters",), {"rows": {name: pattern}, "group": group}))
-
-
-def _without(text: str, name: str, at: int) -> str:
-    fixed = _read(text, Path())["fixed"]
-    if len(fixed) == 1 and len(items(fixed[name])) == 1:
-        return set_value(text, ("fixed",), None)
-    return without_entry(text, ("fixed", name), at)
+    fixed = _read(plain(texts.at(own) or ""), path).get("fixed") or {}
+    if any(p not in _fixed({"fixed": fixed}) for p in patterns):
+        raise EditError(f"{path.name} does not hold {', '.join(map(str, patterns))}")
+    cells = _cells(project, model)
+    ones: dict[str, list] = {}  # what the file calls the model -> its patterns whose cells go as one, or each alone
+    each: dict[str, list] = {}
+    for name, its in fixed.items():
+        for p in (p for p in items(its) if p in patterns):
+            its_cells = _picked(cells, model, p, path)
+            tied = len(its_cells) > 1 and len({c.value for c in its_cells}) == 1
+            (ones if tied else each).setdefault(str(name), []).append(p)
+    left = {str(name): [p for p in items(its) if p not in patterns] for name, its in fixed.items()}
+    for name, its in left.items():
+        if its != items(fixed.get(name)):
+            at = ("fixed", name) if its or sum(map(bool, left.values())) else ("fixed",)
+            texts.edit(own, lambda text, at=at, its=its: set_value(text, at, its or None))  # type: ignore[misc]
+    new = [{"rows": {name: p}, "group": "one"} for name, its in ones.items() for p in its]
+    new += [{"rows": {name: its[0] if len(its) == 1 else its}, "group": "each"} for name, its in each.items()]
+    for entry in new:
+        texts.edit(own, lambda text, e=entry: with_entry(text, ("parameters",), e))  # type: ignore[misc]
 
 
 def here(project: "Project", texts: Texts, folder: Path, models: Any) -> None:

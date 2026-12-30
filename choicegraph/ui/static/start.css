@@ -6,7 +6,7 @@
 .st ul { list-style: none; margin: 0; padding: 0; }
 .st-recent { margin-bottom: 14px !important; }
 .st-recent li { position: relative; margin-bottom: 8px; }
-.st-project { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; width: 100%; padding: 12px 40px 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fff; text-align: left; }
+.st-project { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; width: 100%; padding: 12px 40px 12px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--page); text-align: left; }
 .st-project:hover:not(:disabled) { border-color: var(--edge-strong); }
 .st-project b { font-size: var(--t-head); overflow-wrap: anywhere; }
 .st-project small { grid-column: 1 / -1; font-size: var(--t-code); color: var(--mut); overflow-wrap: anywhere; }

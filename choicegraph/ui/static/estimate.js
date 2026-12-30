@@ -3,13 +3,14 @@
 // (ui/estimation_edit.py); what the page shows comes from ui/estimation_setup.py, and how a fit goes from ui/estimating.py.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { MovesEntry, Pattern } from "./calibrate-moves.js";
-import { numeric, useAsked } from "./calibrate-setup.js";
+import { numeric, useAsked, useReadOnce } from "./calibrate-setup.js";
 import { api, Box, first, kept, Pick, plural, Tick, useKept, useSent } from "./common.js";
+import { NumberTable } from "./estimate-numbers.js";
 import { Found } from "./estimate-report.js";
+import { ESTIMATE, Next, point, Where } from "./next.js";
 import { Specifications } from "./estimate-specifications.js";
 
 const EMPTY = { name: "", description: "", survey: "", models: [] };  // models: [{name, written: {observed, weight, sample}}]
-const FEW = 8;  // held numbers that are shown at first
 const OTHER = "\u0000other";
 const ask = (route, query = {}) => api(`estimation/${route}?${new URLSearchParams(Object.entries(query).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]))}`);
 const listed = (x) => x === undefined || x === null ? [] : Array.isArray(x) ? x : [x];
@@ -28,11 +29,12 @@ export function EstimateForm({ signature, show }) {
   const more = html`<div class="run-tools"><button class="btn" onClick=${() => show("")}>+ New estimation</button></div>`;
   if (!got.said) return html`<p>${got.error || "Reading…"}</p>`;
   const all = got.said.estimations;
-  return html`<p>An estimation fits a model's numbers to what the people of a survey chose. A calibration moves them to meet totals.</p>
+  return html`<${Next} way=${ESTIMATE} at=${0} says=${all.length ? "open one below" : "make your first one"} more=${all.length ? "It is set up already. Or make a new one for another model." : "Say which survey you have, and which models it tells something of."}>${all.length ? null : html`<button class="btn strong" onClick=${() => show("")}>+ New estimation</button>`}</${Next}>
+    <p class="mut">An estimation fits a model's numbers to what the people of a survey chose. A calibration moves them to meet totals.</p>
     ${all.length ? html`<ul class="saved cpick" aria-label="Estimations">${all.map((e) => html`<li><button onClick=${() => show(e.name)}><span class="mono">${e.name}</span>
       <span class="mut sm">${e.error ? "Its file does not read" : first(e.description) || e.models.join(", ")}</span>
-      ${e.fit ? html`<span class="mut sm">${e.fit.settled ? `Last time: ${plural(e.fit.fitted, "number")} fitted` : "Last time: it did not settle"}</span>` : null}</button></li>`)}</ul>` : html`<p class="mut">This project has none yet.</p>`}
-    ${more}`;
+      ${e.fit ? html`<span class="mut sm">${e.fit.settled ? `Last time: ${plural(e.fit.fitted, "number")} fitted` : "Last time: it did not settle"}</span>` : null}</button></li>`)}</ul>` : null}
+    ${all.length ? more : null}`;
 }
 
 // ---------------------------------------------------------------------- a new one, on the page only
@@ -65,28 +67,30 @@ function New({ signature, go, saved }) {
       go(out.name);
     } catch (e) { setError(String(e.message || e)); setBusy(false); }
   };
-  const lacks = !path || survey.said && survey.said.error ? "Pick the survey first." : !it.models.length ? "Pick a model." : !it.name.trim() ? "Give it a name." : "";
+  // what it still needs, why, and where that is
+  const lacks = !path || survey.said && survey.said.error ? ["pick the survey", "It is a project of its own, with what people said they did.", ".es-survey select, .es-survey input"] :
+    !it.models.length ? ["add a model to fit", "Pick one that the survey tells something of, such as how people travel.", ".es-add select"] : !it.name.trim() ? ["give it a name", "It is saved under that name.", ".cs-foot input"] : null;
   return html`<main class="page csetup"><div class="cs-in">
     <div class="cs-head"><h1>New estimation</h1></div>
-    <p class="mut">Say which survey, and which models to fit to what its people chose. Nothing is written until you make it.</p>
+    <${Next} way=${ESTIMATE} at=${1} says=${lacks ? lacks[0] : "make the estimation"} more=${lacks ? lacks[1] : "Every number that the survey can tell is fitted, until you say less."}>
+      ${lacks ? html`<${Where} at=${lacks[2]} />` : html`<button class="btn strong" disabled=${busy} onClick=${make}>Make the estimation</button>`}</${Next}>
+    ${error ? html`<div class="fit bad" role="alert"><b>Not made.</b> ${error}</div>` : null}
     <${WhichSurvey} path=${path} start=${start} said=${survey.said} save=${ops.survey} />
     <${Models} models=${it.models} start=${start} tables=${tables} ops=${ops} />
-    ${error ? html`<div class="fit bad" role="alert"><b>Not made.</b> ${error}</div>` : null}
     <div class="cs-foot"><label>Name <input class="mono" value=${it.name} placeholder="modes_2023" onInput=${(e) => set({ name: e.target.value })} /></label>
-      <button class="btn strong" disabled=${busy || Boolean(lacks)} onClick=${make}>Make the estimation</button>
       ${it.models.length ? html`<button class="link" onClick=${() => set(EMPTY)}>Start over</button>` : null}
-      <span class="mut sm">${lacks || html`Writes <span class="mono">estimations/${it.name.trim()}/</span>. Every number that the survey can tell is fitted, until you say less.`}</span></div>
+      <span class="mut sm">${it.name.trim() ? html`Writes <span class="mono">estimations/${it.name.trim()}/</span>. ` : ""}Nothing is written until you make it.</span></div>
   </div></main>`;
 }
 
 // ---------------------------------------------------------------------- one of the project's
 function Made({ name, signature, go, saved, runs, terms, toRun, compare }) {
   const [error, setError] = useState(null);
-  const [times, setTimes] = useState(0);  // the edits made here: each is read again
+  const [key, again] = useReadOnce(signature), left = useRef(null);  // left: the files as the last edit here left them
   const [going, setGoing] = useState(false);  // whether it is asked to be taken away
   const [tab, setTab] = useKept(`estimation|${name}|tab`, null);
   const [fit, setFit] = useState(null);  // the one that the app started
-  const key = `${signature} ${times}`, ended = fit && fit.name === name && fit.status !== "running" ? `${fit.status} ${fit.specification} ${fit.seconds}` : "";
+  const ended = fit && fit.name === name && fit.status !== "running" ? `${fit.status} ${fit.specification} ${fit.seconds}` : "";
   const got = useAsked(key, () => ask("setup", { name }));
   const others = tab === "specifications";  // that page asks for what it shows, and doesn't wait for what the others ask
   const start = useAsked(others ? null : key, () => ask("start"));
@@ -102,22 +106,24 @@ function Made({ name, signature, go, saved, runs, terms, toRun, compare }) {
     return () => { stop = true; clearTimeout(timer); };
   }, [goes]);
   const write = async (op, more) => {
+    setError(null);  // as it is sent: the answer to an edit before this one must not take away why this one was refused
     try {
       const out = await api("estimation", { op, name, ...more });
-      setError(null);
+      left.current = out.signature;
       saved(out.changes);
       return true;
     } catch (e) { setError(String(e.message || e)); return false; }
   };
   const send = async (op, more) => {  // what was typed shows until the page has read it
     const done = await write(op, more);
-    if (done) { setTimes((n) => n + 1); await got.next(); }
+    if (done) { again(left.current); await got.next(); }
     return done;
   };
   const run = async (body) => { try { setError(null); setFit(await api("estimate", body)); if (!body.stop) setTab(others ? "specifications" : "result"); } catch (e) { setError(String(e.message || e)); } };
   if (!it) return html`<main class="page csetup"><p class="loading">${got.error || "Reading the estimation…"}</p></main>`;
   const order = async (body) => {  // what is written to the project from the list of the specifications
-    try { const out = await api("estimation", { ...body, name }); setError(null); saved(out.changes); setTimes((n) => n + 1); return out; } catch (e) { setError(String(e.message || e)); return null; }
+    setError(null);
+    try { const out = await api("estimation", { ...body, name }); saved(out.changes); again(out.signature); return out; } catch (e) { setError(String(e.message || e)); return null; }
   };
   const its = fit && fit.name === name && fit.status !== "none", mine = its && !fit.specification, has = Boolean(report.said && report.said.fit);
   const on = tab || (has ? "result" : "setup"), ready = others || plan.said && !plan.said.problems.length;
@@ -125,13 +131,15 @@ function Made({ name, signature, go, saved, runs, terms, toRun, compare }) {
   return html`<main class="page csetup"><div class="cs-in">
     <div class="cs-head"><h1 class="mono">${name}</h1>
       <span class="right row-gap"><button class="btn" onClick=${() => setGoing(!going)}>Delete</button>
-        ${goes && its ? html`<button class="btn" onClick=${() => run({ stop: true })}>Stop</button>` : html`<button class="btn strong" disabled=${!ready || goes} title=${goes ? `The estimation ${fit.name} is going` : ""} onClick=${() => run({ name })}>${has ? "Fit it again" : "Start the fit"}</button>`}</span></div>
+        ${has && !(goes && its) ? html`<button class="btn" disabled=${!ready || goes} title=${goes ? `The estimation ${fit.name} is going` : ""} onClick=${() => run({ name })}>Fit it again</button>` : null}</span></div>
+    ${it.error ? null : html`<${Now} ...${{ fit: goes ? fit : null, its, found: has ? report.said : null, ready, checked: others || plan.said || plan.error, failed: mine && fit.status === "failed", stop: () => run({ stop: true }),
+      start: () => run({ name }), setUp: () => setTab("setup"), result: () => setTab("result"), runs, toRun }} />`}
     ${going ? html`<div class="notice" role="alert"><span>The files of <span class="mono">estimations/${name}</span> are deleted. What it found stays in <span class="mono">runs/${name}</span>, and so do values that were accepted.</span>
       <button class="btn" onClick=${async () => { if (await write("delete")) go(null); }}>Delete it</button><button class="btn" onClick=${() => setGoing(false)}>Keep it</button></div>` : null}
     ${it.error ? html`<div class="fit bad" role="alert"><b>The file does not read.</b> ${it.error}</div>` : html`
       <${Box} data-words class="cs-say" aria-label="What it is for" placeholder="What it is for, in one line" value=${it.description} save=${(v) => send("key", { path: ["description"], value: v })} />
       <nav class="vtabs" aria-label="Parts">${pick("setup", "Set-up")}${pick("specifications", "Specifications")}${pick("result", "Result")}</nav>
-      ${error ? html`<div class="fit bad" role="alert"><b>${on === "setup" ? "Not written." : "Not done."}</b> ${error} <button class="slink" onClick=${() => setError(null)}>Close</button></div>` : null}
+      ${error ? html`<div class="fit bad cs-refused" role="alert"><b>${on === "setup" ? "Not written." : "Not done."}</b> ${error} <button class="slink" onClick=${() => setError(null)}>Close</button></div>` : null}
       ${on === "setup" ? html`<${Ready} what=${plan.said} error=${plan.error} late=${plan.late} />
           ${!start.said ? html`<p class="loading">Reading the project…</p>` : html`<${Parts} it=${it} start=${start.said} survey=${survey.said} send=${send} />`}
           <p class="mut sm">Written in <span class="mono">${it.file}</span>, each edit at once.${it.owned ? "" : " It is an estimation of the project that this one extends: your first edit copies it here."}</p>` : on === "specifications" ? html`
@@ -139,9 +147,27 @@ function Made({ name, signature, go, saved, runs, terms, toRun, compare }) {
         <${Specifications} ...${{ name, signature: `${key} ${ended}`, fit: goes ? fit : null, run, send, order, terms, toRun, compare }} />` : html`
         ${mine ? html`<${Progress} fit=${fit} settled=${has && report.said.fit.settled} />` : null}
         ${has && !(goes && mine) ? html`<${Found} it=${report.said} name=${name} late=${report.late} start=${start.said} runs=${runs}
-            accepted=${(changes) => { saved(changes); setTimes((n) => n + 1); }} />` :
+            accepted=${(changes) => { saved(changes); again(); }} />` :
           mine ? null : html`<p>There is no result yet. ${ready ? "Start the fit to get one." : "See Set-up for what it still needs."}</p>`}`}`}
   </div></main>`;
+}
+
+// what to press now. fit: the one that is going, of this estimation (its) or of another; found: what the last one gave; failed: it broke off
+function Now({ fit, its, found, ready, checked, failed, stop, start, setUp, result, runs, toRun }) {
+  const next = (at, says, more, does) => html`<${Next} way=${ESTIMATE} at=${at} says=${says} more=${more}>${does}</${Next}>`;
+  const press = (label, go, off) => html`<button class="btn strong" disabled=${Boolean(off)} onClick=${go}>${label}</button>`;
+  if (fit && its) return next(2, "wait, it is fitting", "You can go to another screen meanwhile.", html`<button class="btn" onClick=${stop}>Stop</button>`);
+  if (fit) return next(2, "wait for the other fit", `The estimation ${fit.name} is going, and one goes at a time.`);
+  if (checked && !ready && !(found && !found.changed && ["kept", "accepted"].includes(found.standing))) return next(1, "fill in what is missing", "The yellow box in Set-up says what.", html`<${Where} at=".csetup .fit.care, .csetup .fit.bad" before=${setUp} />`);
+  const again = press("Fit it again", start, !ready);
+  if (failed) return next(2, "see why it did not finish", "Result says what went wrong. Change the set-up, or fit it again.", again);
+  if (!found) return next(2, "start the fit", "Everything in Set-up is filled in, and can stay as it is. Your project changes only when you accept the result.", press("Start the fit", start, !ready));
+  if (found.changed) return next(2, "fit it again", "The set-up has changed since the last fit.", again);
+  if (found.standing === "accepted") return next(5, "run your project with its new numbers", "They are the project's own now.", press("Go to Run", toRun));
+  if (found.standing === "dropped") return next(2, "fit it again", "The project does not have these numbers any more.", again);
+  if (found.standing !== "kept") return next(1, "change the set-up", "There is nothing to accept: Result says why. Fewer numbers to fit, or more people in the survey, can help.", press("Go to Set-up", setUp));
+  return next(3, "see what the new numbers do", "Run them beside your project. If you like them, accept them on Result: only then does your project change.",
+    html`<button class="link" onClick=${() => { result(); point(".vnext .btn.strong"); }}>Where do I accept?</button>${press("Run with them", () => runs(found.scenario))}`);
 }
 
 // whether it can start, and what it would do
@@ -215,51 +241,39 @@ function ModelCard({ m, of, tables, save, drop, up, down }) {
 // the parts of one that is made: each edit is written
 function Parts({ it, start, survey, send }) {
   const [more, setMore] = useKept("estimation|more", false);
+  const [rules, setRules] = useKept("estimation|rules", false);
   const [open, setOpen] = useState(null);
   const [names, setNames] = useState({});
   const labels = it.models.map((m) => m.name.split(".").pop()), mine = start.models.filter((m) => labels.includes(m.name));
   const read = async (model) => { const got = await ask("numbers", { model }); setNames((n) => ({ ...n, [model]: got.names })); return got; };
-  useEffect(() => { for (const m of mine) if (!names[m.name]) read(m.name).catch(() => {}); }, [labels.join()]);
+  useEffect(() => { if (rules) for (const m of mine) if (!names[m.name]) read(m.name).catch(() => {}); }, [rules, labels.join()]);
+  // what is taken out, put in or moved shows at once, and is as the file says again when an edit is refused
+  const [order, setOrder] = useSent(it.models.map((m) => m.name)), [numbers, setNumbers] = useSent(it.parameters), [fixed, setFixed] = useSent(it.fixed);
+  const models = order.map((n) => it.models.find((m) => m.name === n) || { name: n, written: {} });
   const ops = {
-    set: (model, written) => send("model", { model, written }), add: (model) => send("model", { model, written: {} }),
-    drop: (model) => send("no_model", { model }), order: (models) => send("order", { models }),
+    set: (model, written) => send("model", { model, written }), add: (model) => setOrder([...order, model], () => send("model", { model, written: {} })),
+    drop: (model) => setOrder(order.filter((n) => n !== model), () => send("no_model", { model })), order: (to) => setOrder(to, () => send("order", { models: to })),
   };
-  const told = new Set(it.parameters.flatMap((p) => Object.keys(p.entry.rows || {})));
-  const beside = mine.filter((m) => m.beside && !told.has(m.name)), bare = mine.filter((m) => !m.beside && !told.has(m.name));
-  const stays = (model, list) => send("key", { path: ["fixed", model], value: single(list) });
-  const keep = (model) => { const list = listed(it.fixed[model]), used = list.map((p) => typeof p === "string" ? p.split("[")[0] : ""); stays(model, [...list, (names[model].find((n) => !used.includes(n.name)) || names[model][0]).name]); };
-  const held = Object.fromEntries(it.beside.map((b) => [b.model, b])), holds = (m) => Boolean(listed(it.fixed[m.name]).length || held[m.name] && held[m.name].stay.length);
-  const loose = mine.filter((m) => !holds(m));
-  const add = (model) => send("parameter", { entry: { rows: { [model]: "*" }, group: "each" } });
+  const stays = (model, list) => setFixed({ ...fixed, [model]: single(list) }, () => send("key", { path: ["fixed", model], value: single(list) }));
+  const keeps = Object.keys(fixed).filter((m) => listed(fixed[m]).length);
+  const plain = (e) => e.group === "each" && Object.keys(e).every((k) => k === "rows" || k === "group");
+  const special = numbers.filter((p) => p.error || !plain(p.entry)).length;  // sets of numbers that a tick doesn't say all of
   return html`
     <${WhichSurvey} path=${it.survey} start=${start} said=${survey} save=${(path) => send("survey", { path })} />
-    <${Models} models=${it.models} start=${start} tables=${survey && !survey.error ? survey.tables : {}} ops=${ops} />
+    <${Models} models=${models} start=${start} tables=${survey && !survey.error ? survey.tables : {}} ops=${ops} />
     <section class="cs-part" aria-label="What is fitted"><h2><i>3</i>Which numbers are fitted</h2>
-      ${it.parameters.map((p, i) => html`<${MovesEntry} key=${i} free=${true} entry=${p.entry} picked=${p} models=${mine} read=${read} save=${(entry) => send("parameter", { index: i, entry })} drop=${it.parameters.length > 1 ? () => send("no_parameter", { index: i }) : null} />`)}
-      ${beside.map((m) => { const its = held[m.name] || { entries: 0, stay: [] }; return html`<div class="cs-card"><b>${first(m.said)}</b>: ${its.error ? its.error : html`${plural(its.entries, "number")}, as <span class="mono">${m.beside}</span> beside the model says, for every estimation of it.`} <button class="link" onClick=${() => send("here", { model: m.name })}>Change it for this one</button></div>`; })}
-      ${bare.map((m) => html`<div class="cs-card"><b>${first(m.said)}</b>: nothing yet. <button class="link" onClick=${() => add(m.name)}>Fit all that the survey can tell</button></div>`)}
-      <button class="btn" onClick=${() => { const model = mine[0].name, used = JSON.stringify(it.parameters.map((p) => p.entry.rows)); const free = (names[model] || []).find((n) => !used.includes(`"${n.name}`)); send("parameter", { entry: { rows: { [model]: free ? free.name : "*" }, group: "each" } }); }}>+ Add numbers</button></section>
-    <section class="cs-part" aria-label="What stays"><h2><i>4</i>Which numbers stay</h2>
-      <p class="mut">These keep the value they have now, whatever the survey says. A base option, or a number taken from a study elsewhere, belongs here.</p>
-      ${mine.filter(holds).map((m) => { const list = listed(it.fixed[m.name]); return html`<div class="cs-card" role="group" aria-label=${`Numbers of ${m.said} that stay`}><div class="cs-card-head"><h3>${first(m.said)}</h3></div>
-        ${held[m.name] && held[m.name].stay.length ? html`<${Held} its=${held[m.name]} free=${(pattern) => send("free", { model: m.name, pattern })} />` : null}
-        ${list.map((p, i) => html`<${Pattern} key=${`${m.name}|${i}`} text=${typeof p === "string" ? p : `re: ${p.re}`} names=${names[m.name] || []} open=${open === `${m.name}|${i}`} show=${(on) => setOpen(on ? `${m.name}|${i}` : null)}
-          save=${(t) => stays(m.name, list.map((x, k) => k === i ? /^re:/.test(t) ? { re: t.slice(3).trim() } : t : x))} drop=${() => stays(m.name, list.filter((_, k) => k !== i))} />`)}
-        <button class="link" disabled=${!names[m.name]} onClick=${() => keep(m.name)}>+ Another number</button></div>`; })}
-      ${loose.length === 1 ? html`<button class="btn" disabled=${!names[loose[0].name]} onClick=${() => keep(loose[0].name)}>+ Keep a number as it is</button>` : loose.length ? html`<label class="es-add"><select aria-label="Keep a number of" value="" onChange=${(e) => { const v = e.target.value; e.target.value = ""; if (v && names[v]) keep(v); }}>
-        <option value="">+ Keep a number of a model</option>${loose.map((m) => html`<option value=${m.name}>${first(m.said)}</option>`)}</select></label>` : null}</section>
+      <p class="mut">A number with a tick is fitted to the survey. Without one it keeps the value it has now, whatever the survey says. In a row of several, press a number to keep that one alone.</p>
+      ${it.tables.map((t) => html`<${NumberTable} key=${t.model} t=${t} put=${(cells, on) => send("fit", { model: t.model, cells, fit: on })} here=${() => send("here", { model: t.model })} />`)}
+      <button class="link" aria-expanded=${rules ? "true" : "false"} onClick=${() => setRules(!rules)}>${rules ? "Hide limits and shared numbers" : "Limits, and numbers that are fitted as one"}</button>${special && !rules ? html` <span class="mut sm">${plural(special, "set")} of this estimation</span>` : null}
+      ${rules ? html`<div class="en-rules">
+        <p class="mut">The sets of numbers as the file has them. A set can be fitted as one number, or stay within limits.</p>
+        ${numbers.map((p, i) => html`<${MovesEntry} key=${i} free=${true} entry=${p.entry} picked=${p} models=${mine} read=${read} save=${(entry) => send("parameter", { index: i, entry })} drop=${numbers.length > 1 ? () => setNumbers(numbers.filter((_, k) => k !== i), () => send("no_parameter", { index: i })) : null} />`)}
+        <button class="btn" onClick=${() => { const model = mine[0].name, used = JSON.stringify(it.parameters.map((p) => p.entry.rows)); const free = (names[model] || []).find((n) => !used.includes(`"${n.name}`)); send("parameter", { entry: { rows: { [model]: free ? free.name : "*" }, group: "each" } }); }}>+ Add a set</button>
+        ${keeps.map((m) => { const list = listed(fixed[m]); return html`<div class="cs-card" role="group" aria-label=${`What stays of ${m}`}><b>${first((start.models.find((x) => x.name === m) || { said: m }).said)}</b>: what stays, as the file has it
+          ${list.map((p, i) => html`<${Pattern} key=${`${m}|${i}`} text=${typeof p === "string" ? p : `re: ${p.re}`} names=${names[m] || []} open=${open === `${m}|${i}`} show=${(on) => setOpen(on ? `${m}|${i}` : null)}
+            save=${(t) => stays(m, list.map((x, k) => k === i ? /^re:/.test(t) ? { re: t.slice(3).trim() } : t : x))} drop=${() => stays(m, list.filter((_, k) => k !== i))} />`)}</div>`; })}</div>` : null}</section>
     <section class="cs-part" aria-label="More settings"><button class="link" aria-expanded=${more ? "true" : "false"} onClick=${() => setMore(!more)}>${more ? "Fewer settings" : "More settings"}</button>
       ${more ? html`<div class="cs-rows">
         <label><span>A number needs at least<small>This many choices that ask for more of it, and as many for less. With fewer it stays as it is.</small></span><${Box} class="cbox" inputmode="numeric" placeholder=${String(start.standard.min_choosers)} value=${it.raw.min_choosers === undefined ? "" : String(it.raw.min_choosers)} save=${(v) => send("key", { path: ["min_choosers"], value: numeric(v) })} /></label>
         <label><span>Hold one weight of each size term<small>The others are then relative to it. Without it they have no scale of their own.</small></span><${Tick} value=${it.hold_size_unit} save=${(on) => send("key", { path: ["hold_size_unit"], value: on ? null : false })} /></label></div>` : null}</section>`;
-}
-
-// the numbers that the file beside a model holds, such as those of an import that ActivitySim does not estimate either
-function Held({ its, free }) {
-  const [all, setAll] = useState(false);
-  const shown = all ? its.stay : its.stay.slice(0, FEW), text = (p) => typeof p === "string" ? p : `re: ${p.re}`;
-  return html`<p class="mut sm es-by">Held by <span class="mono">${its.file}</span>, for every estimation of the model:</p>
-    <ul class="es-stay">${shown.map((s) => html`<li><span title=${text(s.pattern)} class=${s.said ? "" : "mono"}>${s.said ? first(s.said) : text(s.pattern)}</span><span class="mut">${s.values.length === 1 ? s.values[0] : `${s.values[0]} to ${s.values[s.values.length - 1]}`}${s.cells > 1 ? `, ${s.cells} cells` : ""}</span>
-      <button class="link" aria-label=${`Fit ${text(s.pattern)}`} onClick=${() => free(s.pattern)}>Fit it</button></li>`)}</ul>
-    ${its.stay.length > FEW ? html`<button class="link" onClick=${() => setAll(!all)}>${all ? "Show fewer" : `Show all ${its.stay.length}`}</button>` : null}`;
 }

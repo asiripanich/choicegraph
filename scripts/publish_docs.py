@@ -7,6 +7,9 @@ fill ("dev" or a release such as "0.1.0"). --stable also copies the site to
 "stable". Then versions.json (read by the version picker in every page, and by
 the app in a tab) and the root redirect are rewritten. The site's address opens dev until 1.0 is released,
 and stable from then on.
+
+app/index.html is the short address of the app in a tab (cg.amarin.dev/app). It forwards to the page of the version that
+the site opens, or of the first one that has the app, with the address's query and # part.
 """
 
 from __future__ import annotations
@@ -26,6 +29,21 @@ def _replace(src: Path, dst: Path) -> None:
 
 def _release_key(name: str) -> tuple[int, ...]:
     return tuple(int(p) for p in re.findall(r"\d+", name))
+
+
+def _forward_to_app(pages: Path, versions: list[dict]) -> None:
+    name = next((v["name"] for v in versions if v.get("app")), None)  # the one the site opens stands first
+    if name is None:
+        return
+    url = f"../{name}/in-your-browser/index.html"
+    (pages / "app").mkdir(exist_ok=True)
+    (pages / "app" / "index.html").write_text(
+        '<!doctype html><meta charset="utf-8"><title>choicegraph</title>'
+        f'<script>location.replace("{url}" + location.search + location.hash)</script>'
+        f'<noscript><meta http-equiv="refresh" content="0; url={url}"></noscript>'
+        f'<a href="{url}">Open choicegraph in your browser</a>\n',
+        encoding="utf-8",
+    )
 
 
 def main() -> None:
@@ -59,6 +77,7 @@ def main() -> None:
         f'<a href="{opens}/">choicegraph documentation</a>\n',
         encoding="utf-8",
     )
+    _forward_to_app(args.pages, versions)
     (args.pages / ".nojekyll").write_text("", encoding="utf-8")
     cname = Path(__file__).resolve().parents[1] / "docs" / "_extra" / "CNAME"
     if cname.exists():

@@ -5,6 +5,7 @@ import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { useAsked } from "./calibrate-setup.js";
 import { api, Box, first, plural, soft, useKept } from "./common.js";
 import { group, MINUS, said, Shares, SURE } from "./estimate-report.js";
+import { useStart } from "./run-would.js";
 
 const PROJECT = "project";
 const STATES = { none: "not fitted yet", unsettled: "its fit did not settle", changed: "changed since it was fitted" };
@@ -92,7 +93,7 @@ function Another({ it, send, cancel, made }) {
   };
   const taken = names.includes(named.trim());
   return html`<div class="cs-card sp-new" role="group" aria-label="Another specification"><h3>Another specification</h3>
-    <div class="cs-rows"><label><span>Name</span><input ref=${box} class="cbox mono" value=${named} placeholder="car_nest" onInput=${(e) => setNamed(e.target.value)} /></label>
+    <div class="cs-rows"><label><span>Name</span><input ref=${box} class="cbox wide mono" value=${named} placeholder="car_nest" onInput=${(e) => setNamed(e.target.value)} /></label>
       <label><span>What it is<small>In one line.</small></span><input class="cbox wide" value=${says} placeholder="The ways by car in a nest" onInput=${(e) => setSays(e.target.value)} /></label>
       <label><span>Starts as a copy of</span><select value=${like} onChange=${(e) => setLike(e.target.value)}><option value=${PROJECT}>the project's model</option>${it.specifications.filter((x) => x.name !== PROJECT && !x.error).map((x) => html`<option value=${x.name}>${x.name}</option>`)}</select></label></div>
     ${it.models.length > 1 && like === PROJECT ? html`<p>The models that it writes in another way:</p>${it.models.map((m) => html`<label class="sp-tick"><input type="checkbox" checked=${models.includes(m.name)} onChange=${(e) => setModels(e.target.checked ? [...models, m.name] : models.filter((x) => x !== m.name))} /> ${m.said}</label>`)}` : null}
@@ -165,11 +166,11 @@ function Try({ name, one, toRun, close }) {
     setBusy(true);
     try { await api("run", { ...body, replace: would.way }); toRun(); } catch (e) { setError(String(e.message || e)); setBusy(false); }
   };
-  const wrong = error || plan.error;
+  const wrong = error || plan.error, off = busy || !would || Boolean(wrong), press = useStart(body, !plan.late, off, start);
   return html`<div class="cs-card sp-new" role="group" aria-label="Try it in a run"><p>The model runs with ${code(one)} in place of the project's own, and the project stays as it is.${would && would.saves.base ? " It has no run of its own yet to compare with, so that goes first." : ""}</p>
     <div class="cs-rows"><label><span>Households<small>A number, or a share such as 10%. Take as many as the project's own run has.</small></span><input class="cbox mono" value=${sample} placeholder="as the project says" onInput=${(e) => { setSample(e.target.value); setError(null); }} /></label></div>
     ${wrong ? html`<p class="cs-why" role="alert">${wrong}</p>` : would && would.way.length ? html`<p class="mut sm">It takes the place of the run saved in <span class="mono">${would.way.map((w) => `runs/${w}`).join(", ")}</span>.</p>` : null}
-    <div class="sp-go"><button class="btn strong" disabled=${busy || !would || plan.late || Boolean(wrong)} onClick=${start}>${would && would.runs > 1 ? `Start ${would.runs} runs` : "Start the run"}</button><button class="btn" onClick=${close}>Cancel</button></div></div>`;
+    <div class="sp-go"><button class="btn strong" disabled=${off} onClick=${press}>${would && would.runs > 1 ? `Start ${would.runs} runs` : "Start the run"}</button><button class="btn" onClick=${close}>Cancel</button></div></div>`;
 }
 
 // ---------------------------------------------------------------------- writing one to the project
@@ -177,7 +178,7 @@ function Write({ name, one, signature, order, done, cancel }) {
   const [way, setWay] = useState("replace"), [named, setNamed] = useState(null), [busy, setBusy] = useState(false);
   const got = useAsked(`${signature} ${one}`, () => ask("ahead", { name, specification: one }));
   const it = got.said, top = useRef(null);
-  useEffect(() => { top.current.scrollIntoView({ block: "start" }); }, []);
+  useEffect(() => { top.current.scrollIntoView({ block: "start" }); }, [Boolean(it)]);  // and when it has grown
   const node = (words, cls) => html`<span class=${`sp-node ${cls}`}>${soft(words)}</span>`, kid = (...x) => html`<span class="kid">${x}</span>`;
   const radio = (id, title, says, tree, end) => html`<button class="sp-way" role="radio" aria-checked=${way === id ? "true" : "false"} onClick=${() => setWay(id)}><h3>${title}</h3><span>${says}</span><span class="sp-tree">${tree}</span><span class="mut sm">${end}</span></button>`;
   const scenario = named === null ? it ? it.keep.name : "" : named, replaces = way === "replace";
@@ -187,6 +188,8 @@ function Write({ name, one, signature, order, done, cancel }) {
     setBusy(false);
     if (out) done({ one, way, scenario: out.scenario, kept: out.kept, after: out.after });
   };
+  const off = busy || !it || replaces && Boolean(it.replace.error) || !replaces && !scenario.trim();
+  const press = useStart([one, way, scenario], !got.late, off, write);  // the files of a fit that just ended have this asked again
   return html`<section class="card" ref=${top} aria-label="Write it to the project"><h2>Write ${code(one)} to the project</h2>
     <div class="sp-ways" role="radiogroup" aria-label="How">
       ${radio("replace", "Replace the project's model", "Every run uses it from now on.",
@@ -199,7 +202,7 @@ function Write({ name, one, signature, order, done, cancel }) {
         <div class="cs-rows"><label><span>The scenario's name</span><input class="cbox mono" value=${scenario} onInput=${(e) => setNamed(e.target.value)} /></label></div>
         <div class="fit care"><b>Compare a policy only with a run on the same model.</b> Beside a run of the project, a policy on this model shows the change of the model too. So start the scenarios of those policies from <span class="mono">${scenario || one}</span>, and compare them with its run.</div>
         <h3>What is written</h3><${Lines} of=${it.keep.files.map((f) => f.replace(new RegExp(`^scenarios/${it.keep.name}(?=[./_])`), `scenarios/${scenario}`))} />`}
-    <div class="sp-go"><button class="btn strong" disabled=${busy || !it || got.late || replaces && Boolean(it.replace.error) || !replaces && !scenario.trim()} onClick=${write}>${replaces ? "Replace the model" : "Make the scenario"}</button><button class="btn" onClick=${cancel}>Cancel</button><span class="mut sm">One Undo takes all of it back.</span></div></section>`;
+    <div class="sp-go"><button class="btn strong" disabled=${off} onClick=${press}>${replaces ? "Replace the model" : "Make the scenario"}</button><button class="btn" onClick=${cancel}>Cancel</button><span class="mut sm">One Undo takes all of it back.</span></div></section>`;
 }
 
 const toDo = (after) => [...after.map(first), "Run the project again: its saved runs are of the model that it had."];

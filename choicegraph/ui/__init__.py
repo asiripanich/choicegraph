@@ -70,6 +70,5 @@ is a face on it, and nothing can be done only in the app.
     dashboard.py  runs beside a base under filters: the numbers of core.dashboard, and the segments it saves
     households.py one household of a run: its people's day and every choice behind it, in plain words (core.diary)
     network.py    what the roads and the transit lines carry, on the map of the zones
-    quiet_map.py  the quiet map that can lie under the zones: getting that of a region, and what there is to draw (core.diary.quiet)
     static/       the page: plain ES modules and vendored Preact + htm, no build step
 """

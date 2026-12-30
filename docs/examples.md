@@ -125,13 +125,13 @@ people](brisbane-tasha.md): a home plans its day together, as in TASHA, the mode
 **How to run it.**
 
 ```console
-$ uv run --extra aequilibrae --with access-parser==0.0.6 --with rdata==1.1.0 --with fastexcel==0.22.0 \
-    python examples/brisbane/build.py
+$ uv run choicegraph fetch examples/brisbane/survey
+$ uv run choicegraph fetch examples/brisbane/calibrated    # and the roads
 $ uv run choicegraph estimate modes examples/brisbane/project
 $ uv run --extra aequilibrae choicegraph run examples/brisbane/calibrated --sample 100000 --flow models    # without the loop
 ```
 
-**Expected output.** The build downloads 430 MB and takes about 10 minutes on 4 cores, the estimation 40 seconds and the run a
+**Expected output.** The first two commands download 521 MB, the estimation takes 40 seconds on 4 cores and the run a
 minute. [Brisbane, step by step](brisbane.md) explains each part, and [this page](brisbane-calibration.md) sets the region beside
 households, tickets and a census it has not seen.
 

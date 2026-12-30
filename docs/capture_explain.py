@@ -25,7 +25,7 @@ ANSWERS = {
     "explain-party": ("joint_tour_participation", "--where", "key=34656627701"),
     "explain-vehicle": ("vehicle_allocation_1", "--where", "key=3957610317"),
 }
-BRISBANE = {"explain-changed": ("trip_mode_choice", "--where", "key=16495050101")}
+BRISBANE = {"explain-changed": ("trip_mode_choice", "--where", "key=1689635050101")}
 
 
 def main(run: Path, answers: dict[str, tuple[str, ...]]) -> None:

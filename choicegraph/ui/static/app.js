@@ -8,11 +8,12 @@ import { html, render, useCallback, useEffect, useRef, useState } from "./vendor
 import { CalibrationPage } from "./calibrate-setup.js";
 import { ChangeBar } from "./changes.js";
 import { api, focusOn, GONE, kept, keyOf, labelOf, OTHERS, leave, plural, Stopped } from "./common.js";
-import { writeHash } from "./compare-state.js";
+import { readHash, writeHash } from "./compare-state.js";
 import { ADD, AddPage, isAdd } from "./add.js";
 import { AgainstPage } from "./against.js";
 import { ArrangePage, isRun } from "./arrange.js";
 import { FindPage } from "./find.js";
+import { HelpPanel, placeOf, useHelp } from "./help.js";
 import { ExplainScreen } from "./households.js";
 import { isLoop, LoopPage } from "./loop.js";
 import { ProblemCount } from "./problems.js";
@@ -29,6 +30,7 @@ import { Legend } from "./sheet.js";
 import { StepPage } from "./step.js";
 import { SummaryPage } from "./summary-page.js";
 import "./typed.js";
+import { LookButton } from "./look.js";
 import { Version } from "./version.js";
 import { readWhole, WHOLE, wholeAddress, WholeModel } from "./whole-model.js";
 
@@ -104,6 +106,7 @@ function App() {
   const [stopped, setStopped] = useState(false);  // the server no longer answers
   const [form, setForm] = useState(FORM);  // the Run screen's
   const [saving, setSaving] = useState(0);  // the edits on their way to the files
+  const [helps, setHelps, helpButton] = useHelp();
   const later = useRef(null);
   const now = useRef(null);  // the project as it was last read
   now.current = project;
@@ -337,11 +340,13 @@ function App() {
   const problems = project.problems || [];
   // what a screen reader is told as it changes
   const status = [saving ? "Saving" : changes.total ? `${plural(changes.total, "change")}` : "", project.error ? "A file does not read" :
-    project.looking || (step && step.checked === false) ? "Checking" : problems.length ? `${plural(problems.length, "problem")} found` : "Every step fits"].filter(Boolean).join(". ");
+    project.looking || (step && step.checked === false) ? "Checking" : problems.length ? `${plural(problems.length, "problem")} found` : "No problems found"].filter(Boolean).join(". ");
   const skip = () => focusOn(() => { const to = document.querySelector(".page .sheet") || document.querySelector("main"); if (to) to.tabIndex = -1; return to; });
-  const frame = (body) => html`<${Stopped.Provider} value=${stopped}><div class="app">
+  const helpAt = placeOf(place, { tab, look: place.screen === "results" ? readHash(place.hash).look : "", loop: isLoop(where.id), arrange: isRun(where.id), add: isAdd(where.id) });
+  const frame = (body) => html`<${Stopped.Provider} value=${stopped}><div class=${helps ? "app helped" : "app"}>
     <button class="skip" onClick=${skip}>Skip to the ${place.screen === "models" && isStep(where.id) ? "table" : "page"}</button>
-    <${Top} project=${project} problems=${problems} screen=${place.screen} setScreen=${setScreen} open=${open} stopped=${stopped} />
+    <${Top} project=${project} problems=${problems} screen=${place.screen} setScreen=${setScreen} open=${open} stopped=${stopped} help=${helpButton} />
+    ${helps ? html`<${HelpPanel} at=${helpAt} version=${project.version} commit=${project.commit} close=${() => setHelps(false)} />` : null}
     <p class="unseen" role="status">${stopped ? "" : status}</p>
     ${stopped ? html`<div class="notice" role="alert"><span>${GONE}</span></div>` : null}
     ${body}</div><//>`;
@@ -392,7 +397,7 @@ function App() {
     </div>`);
 }
 
-function Top({ project, problems, screen, setScreen, open, stopped }) {
+function Top({ project, problems, screen, setScreen, open, stopped, help }) {
   const under = { calibration: "run", estimation: "run", summary: "results", against: "results" }[screen] || screen;  // where its way in is
   const tab = (id, name) => html`<button class="tab" aria-current=${under === id ? "page" : "false"} onClick=${() => setScreen(id)}>${name}</button>`;
   return html`<header class="top">
@@ -400,7 +405,7 @@ function Top({ project, problems, screen, setScreen, open, stopped }) {
     ${OTHERS ? html`<a class="others" href=${OTHERS} title="Open another project, or make one">Projects</a>` : null}<span class="proj">${project.name}</span>${project.extends && project.extends.length ? html`<span class="ext">extends ${project.extends.join(", which extends ")}</span>` : null}
     <nav class="tabs" aria-label="Screens">${tab("project", "Project")}${tab("models", "Models")}${tab("scenarios", "Scenarios")}${tab("run", "Run")}${tab("results", "Results")}${tab("explain", "Explain")}</nav>
     <span class="right">${stopped ? null : project.error ? html`<span class="nofit">A file does not read</span>` :
-      project.looking ? html`<span class="mut">Checking…</span>` : problems.length ? html`<${ProblemCount} problems=${problems} open=${open} />` : html`<span class="fits">✓ Every step fits</span>`}</span>
+      project.looking ? html`<span class="mut">Checking…</span>` : problems.length ? html`<${ProblemCount} problems=${problems} open=${open} />` : html`<span class="fits">✓ No problems<span class="found"> found</span></span>`}<${LookButton} />${help}</span>
   </header>`;
 }
 

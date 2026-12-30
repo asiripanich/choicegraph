@@ -73,9 +73,9 @@ SHAPES = (
 )
 SHAPEFILE = tuple(f"bayarea_rtaz1454_rev1_WGS84.{part}" for part in ("shp", "dbf", "prj"))
 CITY = ROOT / "examples" / "brisbane"
-# What examples/brisbane/small.py made. A commit that is not in main holds it, as those of the videos (docs/_videos.py)
-SMALL_BRISBANE = "https://raw.githubusercontent.com/asiripanich/choicegraph/4a1a7183e3df71b144b6cf0822d2c1aac3810b80/data/brisbane-small.tar.gz"
-SMALL_BRISBANE_SHA256 = "fbc3703cbf5497d0a9aeac9a83625a9a9b8a294548dd1e20adbc7ccb2db6a748"
+# What examples/brisbane/small.py made, in a release of the repository of the examples' data
+SMALL_BRISBANE = "https://github.com/asiripanich/choicegraph-data/releases/download/brisbane-1/brisbane-small.tar.gz"
+SMALL_BRISBANE_SHA256 = "32e595e07f24f0e81e8a102d384487416903f00817b5a251e5334fd972d6a17b"
 ESTIMATIONS = {  # those that end in a tab in some 15 seconds, and what the app says of them
     "long_term": "Cars owned, working from home, and days a week worked at home",
     "rides": "Who drives each child to school, and home",
@@ -143,6 +143,9 @@ def copy_pages(app: str, out: Path, title: str, ours: Sequence[Path]) -> None:
         path.write_bytes(body)
         if name.endswith(".js"):
             for other in re.findall(r"""(?:from|import)\s*\(?["'](\.{0,2}/[^"']+)["']""", body.decode()):
+                todo.append(urljoin(f"/{name}", other).lstrip("/"))
+        elif name.endswith(".css"):
+            for other in re.findall(r"""url\(["']?([\w./-]+\.\w+)""", body.decode()):
                 todo.append(urljoin(f"/{name}", other).lstrip("/"))
     page = page.replace('"/static/', '"static/').replace("<title>choicegraph<", f"<title>{title}<")
     first = page.index("<script")
@@ -242,10 +245,10 @@ def run(project: Path) -> None:
     subprocess.run([sys.executable, "-c", plain, "run", str(project), "--name", RUN], check=True)
 
 
-def make_agency(name: str, within: Path, examples: Path) -> Path:
+def make_agency(name: str, within: Path, examples: Path, cache: Path) -> Path:
     """One of ActivitySim's examples with its saved run."""
     project = within / name
-    agencies.make(name, project, examples, [within / "myregion" / "inputs" / part for part in SHAPEFILE])
+    agencies.make(name, project, examples, cache)
     run(project)
     return project
 
@@ -321,7 +324,7 @@ if __name__ == "__main__":
         source = agencies.source(cache, within / "source")
         # started afresh: a copy of this process would wait for ever for the threads of Polars, which it has not
         with ProcessPoolExecutor(mp_context=get_context("spawn")) as pool:
-            others = list(pool.map(partial(make_agency, within=within, examples=source), agencies.HOMES))
+            others = list(pool.map(partial(make_agency, within=within, examples=source, cache=cache), agencies.HOMES))
         projects = (bay_area, with_roads, brisbane, *others)
         build(args.out.resolve(), *projects, pyodide=args.pyodide, aequilibrae=aequilibrae)
     size = sum(p.stat().st_size for p in args.out.rglob("*") if p.is_file())
