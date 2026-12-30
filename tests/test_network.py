@@ -246,6 +246,7 @@ def test_who_uses_one_road_and_one_line(split, what, of, low, sampled):
     who = ask(split, "network/at", base="base", what=what, of=of)[1]["who"]
     assert who["amount"]["base"]["income"]["1"]["AM"] == pytest.approx(low)
     assert who["sampled"]["base"]["income"]["1"]["AM"] == pytest.approx(sampled)
+    assert who["seeds"] == {"base": 1}
     assert sum(who["amount"]["base"]["purpose"][v]["AM"] for v in ("work", "shopping")) == pytest.approx(
         sum(who["amount"]["base"]["income"][v]["AM"] for v in "12")
     )

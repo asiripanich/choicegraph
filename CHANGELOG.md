@@ -5,6 +5,8 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **Who uses a road or a line, with a likely range.** The card of a road or a transit line that you pick has a range beside each group's share, as **39%, likely 26 to 54%**: where the share would be 95 times in 100 with other
+  households like these ([Who uses it](docs/ui-roads.md#who-uses-it)).
 - **Who uses it says when there are too few sampled trips to tell.** Where no road has enough at the time shown, the key and the list say so, and offer the whole day if that has enough. In the dark look, such roads are no longer
   nearly black on the map and nearly white in the key ([Who uses it](docs/ui-roads.md#who-uses-it)).
 - **Explain lists every choice in the order it was made.** Those with no real alternative, a chance of nearly 100%, stood folded at the end of their group. Each now stands in its place, in grey

@@ -254,9 +254,10 @@ def _counted(users: pl.DataFrame, keys: list[str], amount: str, seeds: int, valu
     )
 
 
-def who(runs: Runs, what: str, here: pl.Expr, amount: str) -> dict[str, dict[str, Who]]:
-    """Who uses the links or pieces that `here` picks: `amount` and `sampled` -> run -> split -> value -> period."""
-    out: dict[str, dict[str, Who]] = {"amount": {}, "sampled": {}}
+def who(runs: Runs, what: str, here: pl.Expr, amount: str) -> dict[str, dict]:
+    """Who uses the links or pieces that `here` picks: `amount` and `sampled` -> run -> split -> value -> period. `sampled` is the
+    trips of all the run's seeds, and `seeds` -> run says how many these are: they are the same homes over again."""
+    out: dict[str, dict] = {"amount": {}, "sampled": {}, "seeds": {name: len(each) for name, each in runs.items()}}
     for name, each in runs.items():
         there = [t.filter(here) for run in each if (t := _users(run, what)) is not None]
         if not there:
