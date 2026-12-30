@@ -77,13 +77,13 @@ The last steps of `package.yaml`, made from the configs:
 
 ## Constants
 
-12 named constants made in `constants.yaml` (a spec reads `c.name`); 1 renamed because model yamls give the name different values; 32 left as plain values.
+31 named constants made in `constants.yaml` (a spec reads `c.name`); 1 renamed because model yamls give the name different values; 32 left as plain values.
 
 Renamed (`<name>_<model yaml>`):
 
 - `walkThresh` in trip_mode_choice.yaml is `c.walkThresh_trip_mode_choice`
 
-Written as plain numbers:
+Written as plain values:
 
 - read by the accessibility step, which does not read constants.yaml yet: `dispersion_parameter_automobile`, `dispersion_parameter_transit`, `dispersion_parameter_walk`, `maximum_walk_distance`, `out_of_vehicle_time_weight`
 - no imported model reads it: `FULL`, `PART`, `UNIVERSITY`, `NONWORK`, `RETIRED`, `DRIVING`, `SCHOOL`, `PRESCHOOL`, `WORK_HIGH_SEGMENT_ID`, `INC_MED_SEGMENT_ID`, `INC_HIGH_SEGMENT_ID`, `walkThresh_tour_mode_choice`, `shortWalk`, `longWalk`, `bikeThresh`, `maxCbdAreaTypeThresh`, `indivTour`, `time_cap`, `OCC_SHARED2`, `OCC_SHARED3`

@@ -81,6 +81,8 @@ Read a reference page when you need its rules, not all of them first:
   (`for alt in transit:` writes one block for each alternative of a set).
 - **Fixed numbers are constants, not coefficients.** Write `c.cost_per_mile` and give the number in
   `constants.yaml`. A coefficient is an estimated value; a constant is not.
+- **A list of codes used more than once can be a constant**: `nonmotorized: [WALK, BIKE]` in `constants.yaml`,
+  read only as `trip.mode in c.nonmotorized` or `not in`.
 - **Values never go in the spec.** A `p.` name needs a row in the CSV of the spec's own name (`tour_mode.csv` beside
   `tour_mode.yaml`). The spec has a `coefficients:` line only to read another CSV, and a `model:` line only for another
   name than its file's.

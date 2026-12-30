@@ -1,4 +1,8 @@
-# named constants from the ActivitySim model yamls' CONSTANTS (import_report.md lists what was left out)
+# named constants from ActivitySim's CONSTANTS and lists (import_report.md lists what was left out)
+TRANSIT_MODES: [WALK_ALLTRN, WALK_PRMTRN, PNR_ALLTRN, PNR_PRMTRN, KNR_ALLTRN, KNR_PRMTRN]  # stop_frequency
+DRIVE_TO_TRANSIT_MODES: [PNR_ALLTRN, PNR_PRMTRN, KNR_ALLTRN, KNR_PRMTRN]  # stop_frequency
+NONMOTORIZED_MODES: [WALK, BIKE]  # stop_frequency
+SCHOOL_BUS: [SCHOOL_BUS]  # stop_frequency
 costPerMile: 17.29  # tour_mode_choice, trip_mode_choice
 walkThresh: 0.6667  # tour_mode_choice, trip_mode_choice
 walkSpeed: 3.0  # tour_mode_choice, trip_mode_choice

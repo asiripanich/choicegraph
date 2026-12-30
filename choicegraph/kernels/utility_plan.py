@@ -200,6 +200,7 @@ class _UtilityPlanner(Planner):
     # ---- text -----------------------------------------------------------------
     def _compare(self, op: ast.cmpop, left: ast.AST, right: ast.AST) -> Value:
         """A comparison of text is a given: NumPy compares, the kernel reads the answer."""
+        right = self._written_list(right)
         operands = [left, right]
         if isinstance(right, ast.List):  # in and not in
             operands = [left, *right.elts]

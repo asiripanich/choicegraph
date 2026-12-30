@@ -6,6 +6,8 @@ can change between releases, and no compatibility shims are kept.
 ## Unreleased
 
 - **The views of Results in the browser app have shorter names**: Choices, Options, Map, Who gains, Network and Run details. A phone shows them in even rows of three ([Results](docs/ui-results.md#results)).
+- **A list can be a constant.** `constants.yaml` takes a list of numbers or words, such as `nonmotorized: [WALK, BIKE]`, and a formula asks `trip.mode in c.nonmotorized` or `not in`. A scenario can give it another list, and `choicegraph status` marks the steps
+  that read it. `choicegraph import activitysim` keeps the names of the lists that its specs and formulas ask about, such as `TRANSIT_MODES` and `HHT_FAMILY`, where it wrote their members out ([Lists](docs/models/inputs.md#lists)).
 - **Who uses it says when there are too few sampled trips to tell.** Where no road has enough at the time shown, the key and the list say so, and offer the whole day if that has enough. In the dark look, such roads are no longer
   nearly black on the map and nearly white in the key ([Who uses it](docs/ui-roads.md#who-uses-it)).
 - **Explain lists every choice in the order it was made.** Those with no real alternative, a chance of nearly 100%, stood folded at the end of their group. Each now stands in its place, in grey

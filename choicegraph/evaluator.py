@@ -37,8 +37,10 @@ from .spec_tree import (
     Ref,
     _refs,
     attribute_key,
+    is_list_read,
     is_param_leaf,
     leg_by_alternative,
+    listed_name,
     own_destination,
     param_read,
 )
@@ -440,6 +442,9 @@ class Evaluator:
             return node.value
         if isinstance(node, ast.List):  # after in and not in
             return ast.literal_eval(node)
+        if is_list_read(node):
+            assert self.spec.constants is not None
+            return self.spec.constants.values[listed_name(node)]
         if is_param_leaf(node):
             return self._param(node, template)
         if isinstance(node, ast.Attribute):
