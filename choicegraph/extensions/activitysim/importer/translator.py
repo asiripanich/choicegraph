@@ -33,7 +33,7 @@ from polars.exceptions import PolarsError
 from choicegraph.core.tables.expr import one_line
 from choicegraph.expressions import BINARY
 
-from .constants import Named, NamedTable, plain
+from .constants import Named, NamedList, NamedTable, plain
 
 NP_FUNCS = {
     "where": "where",
@@ -253,7 +253,10 @@ class Translator(ast.NodeTransformer):
             return self.own_column(name)
         v = self.constants[name]
         if isinstance(v, (list, tuple)):
-            return ast.List([ast.Constant(x) for x in v], ast.Load())
+            listed = ast.List([ast.Constant(x) for x in v], ast.Load())
+            if isinstance(v, NamedList):
+                listed.named = v  # type: ignore[attr-defined]  # `x in` it is written `x in c.name`
+            return listed
         if isinstance(v, dict):
             raise ImportError_(f"constant {name} is a mapping")
         if not isinstance(v, Named):
@@ -445,7 +448,7 @@ class Translator(ast.NodeTransformer):
             if isinstance(op, (ast.In, ast.NotIn)):
                 if not isinstance(c, (ast.List, ast.Tuple)):
                     raise ImportError_("'in' needs a list")
-                eq = isin(left, c.elts)
+                eq = member_of(left, c)
                 out.append(ast.UnaryOp(ast.Not(), eq) if isinstance(op, ast.NotIn) else eq)
             elif _is_zone(left) and (no := _no_zone(left, op, c)) is not None:
                 if _of_zone_numbers(ast.Compare(left, [op], [c])):  # < 1: ActivitySim's first zone too
@@ -770,7 +773,7 @@ def _method(x: ast.expr, name: str, args: list[ast.expr], options: dict) -> ast.
     if name == "isin":
         if not isinstance(args[0], (ast.List, ast.Tuple)):
             raise ImportError_(".isin needs a literal list")
-        return isin(x, args[0].elts)
+        return member_of(x, args[0])
     if name == "between":
         ends = {**dict(zip(("left", "right", "inclusive"), args, strict=False)), **options}
         which = getattr(ends.get("inclusive", ast.Constant("both")), "value", None)
@@ -1057,6 +1060,14 @@ def _with_other(x: ast.expr, value: ast.expr) -> ast.expr | None:
         if other is not None and isinstance(then, ast.Constant):
             return call("where", x.args[0], then, other)
     return None
+
+
+def member_of(obj: ast.expr, listed: ast.List | ast.Tuple) -> ast.expr:
+    """Is obj one of a list: `obj in c.name` for a list that is a named constant, else written out."""
+    named = getattr(listed, "named", None)
+    if named is None:
+        return isin(obj, listed.elts)
+    return ast.Compare(obj, [ast.In()], [attribute("c", named.book.use(named))])
 
 
 def isin(obj: ast.expr, elts: list[ast.expr]) -> ast.expr:

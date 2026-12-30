@@ -306,7 +306,7 @@ special ones first. They are also the names that
 | `x` | the attribute `x` of the alternative (see [attributes](#attributes)) |
 | `logsum.tour_mode` | another model's logsum, from the spec named under `logsums:`; in a model with `alternatives_from:` it is worked out for each alternative, with that alternative as the other model's `od` destination |
 | `p.name[purpose]` | a parameter indexed by the data a [key](#keys) names |
-| `c.name`, `c.name[chooser.area]`, `c.name[alt]` | a named constant of `constants.yaml`: a number, or a table of numbers by code or by alternative (see [constants](inputs.md#constants)) |
+| `c.name`, `c.name[chooser.area]`, `c.name[alt]` | a named constant of `constants.yaml`: a number, or a table of numbers by code or by alternative (see [constants](inputs.md#constants)). One that is a list is read after `in` and `not in` |
 
 Functions: `log`, `exp`, `log1p`, `isnull` (a missing value), `sin`, `cos`, `abs`, `sqrt`, `min`, `max`,
 `clip`, `where` and `boxcox`; `min` and `max` take any number of values. Of a text code, `left(x, 2)` is the
@@ -318,7 +318,8 @@ Arithmetic is `+ - * / ** // %`. Use `and`, `or` and `not` for conditions; a com
 `hh.cars == 1` counts as 1 or 0 in a utility. So does a column of true and false in arithmetic,
 in `min`, `max`, `clip` and `abs`, and beside a number: `person.worker + person.student - person.retired`
 goes from -1 to 2. `x in [6, 7, 8]` and `x not in [...]`
-test a list of values: `p.b_child * (person.ptype in [6, 7, 8])`.
+test a list of values: `p.b_child * (person.ptype in [6, 7, 8])`. A [list with a name](inputs.md#lists), from
+`constants.yaml`, is written the same way: `person.ptype in c.child_types`.
 
 ## `for alt in`
 

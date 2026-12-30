@@ -993,6 +993,15 @@ VIDEOS = (
         section="#look-inside-each-pass",
         commit="e55d57e679eea22e63d9b338e8f228a77b012632",
     ),
+    Video(
+        "list-constants",
+        "Give a list of codes a name",
+        "0:41",
+        "models/inputs",
+        "A list in constants.yaml, asked with in and not in: change it in one place or in a scenario. Imported ActivitySim models keep their lists' names.",
+        section="#lists",
+        commit="ed0a4027e7ee2afb56a37d7bea22be4526b12c8d",
+    ),
 )
 
 

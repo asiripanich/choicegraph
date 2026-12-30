@@ -68,7 +68,7 @@ The last steps of `package.yaml`, made from the configs:
 
 ## Constants
 
-65 named constants made in `constants.yaml` (a spec reads `c.name`); 16 renamed because model yamls give the name different values; 39 left as plain values.
+77 named constants made in `constants.yaml` (a spec reads `c.name`); 16 renamed because model yamls give the name different values; 39 left as plain values.
 
 Renamed (`<name>_<model yaml>`):
 
@@ -89,7 +89,7 @@ Renamed (`<name>_<model yaml>`):
 - `density_index_multiplier` in tour_mode_choice.yaml is `c.density_index_multiplier_tour_mode_choice`
 - `density_index_multiplier` in trip_mode_choice.yaml is `c.density_index_multiplier_trip_mode_choice`
 
-Written as plain numbers:
+Written as plain values:
 
 - read by the accessibility step, which does not read constants.yaml yet: `dispersion_parameter_automobile`, `dispersion_parameter_transit`, `dispersion_parameter_walk`, `maximum_walk_distance`, `out_of_vehicle_time_weight`
 - only compared with ==, != or in: `ID_SAN_FRANCISCO`, `ID_SANTA_CLARA`, `ID_ALAMEDA`, `ID_SOLANO`, `ID_NAPA`, `ID_SONOMA`, `ID_MARIN`, `I_WALK_MODE`, `I_BIKE_MODE`

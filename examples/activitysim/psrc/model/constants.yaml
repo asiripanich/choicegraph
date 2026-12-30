@@ -1,4 +1,9 @@
-# named constants from the ActivitySim model yamls' CONSTANTS (import_report.md lists what was left out)
+# named constants from ActivitySim's CONSTANTS and lists (import_report.md lists what was left out)
+HHT_NONFAMILY: [4, 5, 6, 7]  # constants
+HHT_FAMILY: [1, 2, 3]  # constants
+TRANSIT_MODES: [WALK_LOC, WALK_LRF, WALK_EXP, WALK_HVY, WALK_COM, DRIVE_LOC, DRIVE_LRF, DRIVE_EXP, DRIVE_HVY, DRIVE_COM]  # stop_frequency
+DRIVE_TO_TRANSIT_MODES: [DRIVE_LOC, DRIVE_LRF, DRIVE_EXP, DRIVE_HVY, DRIVE_COM]  # stop_frequency
+NONMOTORIZED_MODES: [WALK, BIKE]  # stop_frequency
 costPerMile: 18.29  # tour_mode_choice, trip_mode_choice
 costShareSr2: 1.75  # tour_mode_choice, trip_mode_choice
 costShareSr3: 2.5  # tour_mode_choice, trip_mode_choice
@@ -56,6 +61,13 @@ density_index_multiplier_trip_mode_choice: -5  # trip_mode_choice
 time_cap: 30  # tour_scheduling_atwork
 max_walk_distance: 3  # trip_destination
 max_bike_distance: 8  # trip_destination
+I_SOV_MODES: [1, 2]  # trip_mode_choice
+I_SR2_MODES: [3, 4]  # trip_mode_choice
+I_SR3P_MODES: [5, 6]  # trip_mode_choice
+I_AUTO_MODES: [1, 2, 3, 4, 5, 6]  # trip_mode_choice
+I_WALK_TRANSIT_MODES: [9, 10, 11, 12, 13]  # trip_mode_choice
+I_DRIVE_TRANSIT_MODES: [14, 15, 16, 17, 18]  # trip_mode_choice
+I_RIDE_HAIL_MODES: [19, 20, 21]  # trip_mode_choice
 topology_bike_multiplier: 20  # trip_mode_choice
 topology_trn_multiplier: 2.2  # trip_mode_choice
 topology_walk_multiplier: 15  # trip_mode_choice

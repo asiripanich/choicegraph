@@ -142,7 +142,8 @@ def _run(name: str, meta: dict) -> str:
 
 # ---------------------------------------------------------------------- lines
 def _constant(name: str, row: dict) -> str:
-    return f"- {CONSTANTS}/{name} = {row['text']}{_says(row['note'] or row['about'] or plain_name(name))}"
+    listed = " (a list, changed in a scenario's file)" if isinstance(row["value"], list) else ""
+    return f"- {CONSTANTS}/{name} = {row['text']}{listed}{_says(row['note'] or row['about'] or plain_name(name))}"
 
 
 def _scenarios(ws: "Workspace") -> list[str]:

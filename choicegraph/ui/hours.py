@@ -252,6 +252,11 @@ def _value(node: ast.expr, way: set[ast.AST], hours: np.ndarray) -> tuple[np.nda
         if not reads_a_name(node):
             raise _NotByHour  # nothing of the chooser's, and _Given could not work it out
         return np.ones(len(hours)), np.ones(len(hours), bool)
+    if isinstance(node, ast.Compare) and any(
+        isinstance(op, ast.In | ast.NotIn) and not isinstance(right, ast.List)
+        for op, right in zip(node.ops, node.comparators, strict=True)
+    ):
+        raise _NotByHour  # a list that is a constant: its members are not at hand here
     parts: list[tuple[np.ndarray, np.ndarray]] = []
 
     def part(n: ast.AST) -> Any:
