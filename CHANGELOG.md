@@ -5,6 +5,7 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **One page shows what each way in can do.** [What you can do, and where](docs/features.md) has a row for each thing to do, and says for Python, the command line, the browser app and the AI chat whether it can, cannot yet, or is meant not to.
 - **The numbers under the colours of a zone map no longer run into each other.** From a thousand on the key writes them short, as `+2.5k`, `+10k` or `+1.5M`. The list beside the map and the map's own values are written in full, as before.
 - **Brisbane with all its zones runs in your browser.** On a computer, the page that runs in your browser has **Brisbane, all zones**: 2,121 zones and 20,000 homes, without road traffic. Its 57 MB of data come from [choicegraph-data](https://github.com/asiripanich/choicegraph-data),
   and the browser keeps them for the next visit. A phone gets the small Brisbane ([Brisbane with all its zones](docs/in-your-browser.md#brisbane-all-zones)).
