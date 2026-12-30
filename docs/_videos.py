@@ -903,7 +903,7 @@ VIDEOS = (
         "0:38",
         "in-your-browser",
         "On the page that runs in your browser, run the project and a scenario with 4 seeds each, and see the range of each change.",
-        commit="2dcac1b4868eed9c6c0f36450a9f9b569dbc5016",
+        commit="539a12caafa9ed97fbd9ac76d5f8faa230185156",
         section="#several-seeds-for-a-range",
         group="videos-app",
     ),
