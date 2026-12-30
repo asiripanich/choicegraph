@@ -2996,6 +2996,25 @@ def test_who_uses_the_roads_and_the_lines(app, page, city):
     side.get_by_text("Only about 20 sampled trips use it, too few to say who they are.").wait_for()
 
 
+def test_where_no_line_has_enough_sampled_trips_it_says_so_and_offers_the_whole_day(app, page, city):
+    network_runs.assigned(city / "runs" / "base")
+    network_runs.used(city / "runs" / "base")
+    users = city / "runs" / "base" / "outputs" / "roads" / "transit_users.parquet"
+    pl.read_parquet(users).with_columns(pl.col("sampled") / 2).write_parquet(users)  # at most 25 in PM
+    network_runs.places(city)
+    page.emulate_media(color_scheme="dark")
+    go(page, app, "results?base=base&show=roads&what=transit&see=who&time=PM")
+    side, key = page.locator(".cnet-side"), page.locator(".ckeys")
+    side.get_by_text("no line has as many in PM").wait_for()
+    key.get_by_text("Too few sampled trips to tell on any line").wait_for()
+    assert not key.get_by_text("Their share").count()
+    faint = key.locator(".cnet-kinds i").evaluate("i => getComputedStyle(i).backgroundColor")
+    assert faint == "rgb(63, 66, 79)"  # as on the map: neither the white of the light look nor as dark as the ground
+    side.get_by_role("button", name="Show the whole day").click()
+    side.get_by_role("button", name="b1").wait_for()
+    key.get_by_text("Their share").wait_for()
+
+
 def test_where_those_live_who_use_a_road(app, page, city, monkeypatch):
     network_runs.assigned(city / "runs" / "base")
     network_runs.used(city / "runs" / "base")
@@ -3151,9 +3170,9 @@ def test_a_constant_is_changed_added_and_taken_back_on_the_project_tab(app, page
     file.write_text(text, encoding="utf-8")
     go(page, app)
     page.get_by_role("navigation", name="Screens").get_by_role("button", name="Project").click()
-    page.get_by_role("heading", name="Data", exact=True).wait_for()
-    page.get_by_role("complementary").get_by_role("button", name="Constants").click()
-    page.get_by_role("heading", name="Constants").wait_for()
+    page.get_by_role("heading", name="Input tables", exact=True).wait_for()
+    page.get_by_role("complementary").get_by_role("button", name="Constants and options").click()
+    page.get_by_role("heading", name="Constants and options").wait_for()
     fuel = page.get_by_label("fuel", exact=True)
     fuel.fill("20")
     fuel.press("Enter")
@@ -5597,13 +5616,13 @@ def test_on_a_phone_the_steps_fold_away_until_they_are_asked_for(app, page):
     assert page.is_visible(".head h1") and not steps.first.is_visible()
     sees(page, f"2 of {steps.count()}", ".fold")
 
-    for place in ("data", "constants", "run", "keep", "machine"):
+    for place in ("data", "skims", "maps", "constants", "simulation", "size", "keep"):
         go(page, app, f"project/{place}")
         page.wait_for_selector(".settings .srow, .sadd")
         assert page.locator("html").evaluate("e => e.scrollWidth - e.clientWidth") <= 1  # nothing to the side
     fold.click()
-    page.get_by_role("button", name="Constants").click()
-    page.get_by_role("heading", name="Constants").wait_for()
+    page.get_by_role("button", name="Constants and options").click()
+    page.get_by_role("heading", name="Constants and options").wait_for()
 
     go(page, app, "project/files")
     page.get_by_role("navigation", name="Files of the project").get_by_role("button", name="project.yaml").click()

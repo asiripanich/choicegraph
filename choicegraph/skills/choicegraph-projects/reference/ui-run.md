@@ -127,7 +127,7 @@ The times stay on the graph, and the panel lists the steps that took the longest
 
 After an edit, take the steps before it from a saved run, and run only the rest:
 
-1. **Have a run keep places to carry on from**, under **Memory, cores, checkpoints** or, for every run, on [the Project tab](ui-project.md#what-a-run-keeps).
+1. **Have a run keep places to carry on from**, under **Memory, cores, checkpoints** or, for every run, on [the Project tab](ui-project.md#saved-outputs).
 2. **Change the model**, choose **Only what changed** and run it. The result is a run of its own, with the choices that a whole run makes.
 3. **Compare with base** puts the two side by side.
 
