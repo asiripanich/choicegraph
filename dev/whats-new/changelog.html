@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/5a0b9b3a42acfa57af7e6fec89369c2875b932d3">5a0b9b3</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/c095db8ae7103682566ca38666dd92a6700be4ff">c095db8</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -448,6 +448,8 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>Who uses it says when there are too few sampled trips to tell.</strong> Where no road has enough at the time shown, the key and the list say so, and offer the whole day if that has enough. In the dark look, such roads are no longer
+nearly black on the map and nearly white in the key (<a class="reference internal" href="../ui-roads.html#who-uses-it"><span class="std std-ref">Who uses it</span></a>).</p></li>
 <li><p><strong>Explain lists every choice in the order it was made.</strong> Those with no real alternative, a chance of nearly 100%, stood folded at the end of their group. Each now stands in its place, in grey
 (<a class="reference internal" href="../ui-results.html#one-person"><span class="std std-ref">One person</span></a>).</p></li>
 <li><p><strong>A run can keep each pass of a loop, to find why it does not settle.</strong> <code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{passes:</span> <span class="pre">all}</span></code> (or a list, or <code class="docutils literal notranslate"><span class="pre">{last:</span> <span class="pre">N}</span></code>; <code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">save.passes=all</span></code> for one run) saves each pass in <code class="docutils literal notranslate"><span class="pre">state/passes/&lt;k&gt;/</span></code>, with its tables, choices, trips and road times, and writes

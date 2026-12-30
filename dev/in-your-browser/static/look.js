@@ -63,7 +63,7 @@ export function LookButton() {
 // its own hue, so that the strongest shines: what `filter: invert(1) hue-rotate(180deg) saturate(1.25)` does.
 const ROUND = [[-0.574, 1.43, 0.144], [0.426, 0.43, 0.144], [0.426, 1.43, -0.856]];  // half round the circle of hues
 const STRONGER = [[1.19675, -0.17875, -0.018], [-0.05325, 1.07125, -0.018], [-0.05325, -0.17875, 1.232]];  // a quarter more colour
-const turnedColours = new Map([["#17171c", "#efeff3"], ["#6420d8", "#b592ff"]]);  // --ink and --acc of app.css, which have their own
+const turnedColours = new Map([["#17171c", "#efeff3"], ["#6420d8", "#b592ff"], ["#e4e5ea", "#3f424f"]]);  // these have their own: --ink and --acc of app.css, and what is too faint to say anything, which turned would be as dark as the ground
 export function turned(colour) {
   if (!/^#[\da-f]{6}$/i.test(colour || "")) return colour;
   if (!turnedColours.has(colour)) {

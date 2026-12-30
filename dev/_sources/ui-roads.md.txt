@@ -64,7 +64,7 @@ their share. The list names where it is highest.
 
 A click on a road or a line says who uses it. The mark on each bar is that group's share of the whole network.
 
-- **Pale** means under 30 sampled trips: too few to tell. A larger sample has fewer pale roads.
+- **Pale**, or dim in the dark look, means under 30 sampled trips: too few to tell. A larger sample has fewer pale roads, and so has **Whole day**, which adds up its times.
 - **Residents only.** Traffic that comes from a file, such as trucks and cars from outside, has no group, and the shares leave it out.
 - **Your own groups.** A project says what its trips are split by, with `by:` in the step that sums them
   ([Who uses each road and line](extensions/aequilibrae.md#who-uses-each-road-and-line)). `examples/mtc/loop` has income and purpose.
