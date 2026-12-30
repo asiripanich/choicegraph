@@ -104,13 +104,13 @@ export function StepPage({ step, open, edit, stepEdit, undo, turn, changes, show
     </nav>
     ${model.problem ? html`<div class="sheet"><p class="error pad20">${model.problem}</p></div>` : html`
       ${table && !["fixed", "shares"].includes(sheet.shape) || PARTS[at] ? html`<div class="toolbar"><div class="picks">
-        ${table ? (sheet.picks || []).map((p, i) => p.options.length < 2 ? null : html`<${Segments} key=${p.key} name=${p.name} options=${p.options.map((o, k) => ({ id: k, name: o.name, says: o.id }))} on=${picked[i] || 0} pick=${(k) => { const x = [...picked]; x[i] = k; setPicked(x); }} />`) : null}
+        ${table || sheet && model.formulas && ["attributes", "alternatives"].includes(at) ? (sheet.picks || []).map((p, i) => p.options.length < 2 ? null : html`<${Segments} key=${p.key} name=${p.name} options=${p.options.map((o, k) => ({ id: k, name: o.name, says: o.id }))} on=${picked[i] || 0} pick=${(k) => { const x = [...picked]; x[i] = k; setPicked(x); }} />`) : null}
         ${PARTS[at] && at !== "alternatives" ? html`<span class="pickby"><span class="pname">Show formulas as</span><${Views} /></span>` : null}
         ${PARTS[at] ? html`<span class="mut sm">${PARTS[at].about}</span>` : null}</div>${finder}</div>` : null}
       ${at === "nests" ? html`<${Nests} step=${step} edit=${edit} changes=${changes} />` :
         at === "settings" ? html`<div class="sheet"><${StepSettings} step=${step} edit=${edit} undo=${undo} changes=${changes} open=${open} /></div>` :
-        at === "alternatives" ? html`<${Options} model=${model} find=${find} edit=${edit} />` :
-        PARTS[at] ? html`<${Formulas} key=${at} model=${model} section=${at} find=${find} open=${open} step=${step} edit=${edit} />` :
+        at === "alternatives" ? html`<${Options} model=${model} find=${find} edit=${edit} picked=${picked} />` :
+        PARTS[at] ? html`<${Formulas} key=${at} model=${model} section=${at} find=${find} open=${open} step=${step} edit=${edit} picked=${picked} />` :
         !sheet ? html`<${Sheet} step=${{ ...step, model: { ...model, sheet: EMPTY } }} edit=${edit} open=${open} find=${find} picked=${picked} changes=${changes} turn=${turn} />` :
         sheet.shape === "shares" ? html`<${Shares} step=${step} edit=${edit} undo=${undo} open=${open} find=${find} finder=${finder} changes=${changes} />` :
         sheet.shape === "together" ? html`<${Together} step=${step} edit=${edit} find=${find} changes=${changes} turn=${turn} />` :
