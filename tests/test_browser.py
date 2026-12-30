@@ -51,7 +51,10 @@ from surveydata import make_city, make_survey
 
 pytestmark = pytest.mark.browser
 
-OURS = ("http://127.0.0.1:", "file:")  # what a page may ask for
+TILES = "https://tiles.openfreemap.org/"  # what the quiet map asks for: a test answers it
+OURS = ("http://127.0.0.1:", "file:", TILES)  # what a page may ask for
+# a window whose reader picked None, so that a map has its zones alone
+NO_MAP = """try { localStorage.getItem("choicegraph.ground") ?? localStorage.setItem("choicegraph.ground", '{"kind": "none"}'); } catch { }"""
 SECONDS = 1000  # Playwright counts in milliseconds
 PATIENCE = 30 * SECONDS  # how long a page may take: GitHub's Windows machines stand still for 10 s or more now and then
 # what WebKit says of a question to our own server that a reload cuts off
@@ -67,6 +70,8 @@ def page(browser):
     from playwright.sync_api import Error as PlaywrightError
 
     window = browser.new_context(viewport={"width": 1440, "height": 900})
+    window.add_init_script(NO_MAP)
+    window.route(f"{TILES}**", lambda r: r.fulfill(body=b"", headers={"access-control-allow-origin": "*"}))
     page = window.new_page()
     page.set_default_timeout(PATIENCE)
     wrong: list[str] = []
@@ -5032,6 +5037,7 @@ def test_the_streets_lie_where_the_zones_are_once_somebody_picks_them(shaped, br
         return route.fulfill(body=picture((255, 255, 255), mark), content_type="image/png")
 
     window = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+    window.add_init_script(NO_MAP)
     window.route("https://tile.openstreetmap.org/**", answer)
     page = window.new_page()
     page.set_default_timeout(PATIENCE)
@@ -5083,6 +5089,7 @@ LIGHTER = """async ([pngs, colour]) => {
 def test_streets_are_dark_on_a_light_zone_and_light_on_a_dark_one(shaped, browser):
     """Pictures all in the grey of a street, on the map of the Results tab."""
     window = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
+    window.add_init_script(NO_MAP)
     window.route(
         "https://tile.openstreetmap.org/**",
         lambda route: route.fulfill(body=picture((90, 90, 90)), content_type="image/png"),
@@ -5138,12 +5145,11 @@ def layer(name: str, kind: int, shape: list[int], says: dict[str, str]) -> bytes
 SEA = layer("water", 3, [9, 0, 0, 26, 128, 1, 0, 0, 128, 1, 127, 0, 15], {"class": "ocean"})
 MOTORWAY = layer("transportation", 2, [9, 0, 64, 10, 128, 1, 0], {"class": "motorway"})
 HARBOUR = layer("place", 1, [9, 64, 64], {"class": "city", "name": "Harbour"})
-TILES = "https://tiles.openfreemap.org/**"
 
 
 def test_the_quiet_map_lies_under_the_zones_light_or_dark(shaped, browser):
-    """A sea all over the world."""
-    asked, lost = [], []
+    """A sea all over the world. It is there without a click, until somebody picks another or none."""
+    asked, lost = [], [True]
 
     def answer(route) -> None:
         asked.append(route.request.url)
@@ -5152,7 +5158,7 @@ def test_the_quiet_map_lies_under_the_zones_light_or_dark(shaped, browser):
         return route.fulfill(body=SEA + MOTORWAY + HARBOUR, headers={"access-control-allow-origin": "*"})
 
     window = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
-    window.route(TILES, answer)
+    window.route(f"{TILES}**", answer)
     page = window.new_page()
     page.set_default_timeout(PATIENCE)
     go(page, shaped, "results?base=base&show=map&area=zones")
@@ -5163,9 +5169,18 @@ def test_the_quiet_map_lies_under_the_zones_light_or_dark(shaped, browser):
         return page.evaluate(OF_COLOUR, [base64.b64encode(land.screenshot()).decode(), list(colour)])
 
     strongest = [91, 33, 201]
+    # without the internet the zones are there all the same, and only the menu says why there is no map
     before = once(page, lambda: seen(*strongest))
-    assert not asked  # nobody is asked for anything before it is picked
-    lies_under(page, "Quiet")
+    once(page, lambda: asked)
+    silent = "No map under the zones: OpenFreeMap does not answer"
+    page.get_by_role("button", name="Base map").click()
+    page.get_by_text(silent).wait_for()
+    assert page.get_by_role("radio", name="Quiet", exact=True).is_checked()
+    assert silent not in page.locator(".zm-credit").inner_text()
+
+    lost.clear()
+    asked.clear()
+    page.reload()
     page.get_by_role("link", name="OpenFreeMap").wait_for()
     once(page, lambda: seen(205, 215, 226), lambda n: n > 5000)  # the sea on the grey round the zones
     light = seen(*strongest)
@@ -5184,7 +5199,29 @@ def test_the_quiet_map_lies_under_the_zones_light_or_dark(shaped, browser):
 
     lost.append(True)
     page.reload()
-    sees(page, "No map under the zones: OpenFreeMap does not answer", ".zm-credit")
+    sees(page, silent, ".zm-credit")  # to somebody who picked it, the map says so itself
+
+    lies_under(page, "None")
+    asked.clear()
+    page.reload()  # the browser remembers that too
+    once(page, lambda: seen(*strongest), lambda n: n > light)
+    assert not asked
+    window.close()
+
+
+def test_zones_that_are_nowhere_on_the_earth_have_no_map_under_them_until_somebody_asks_for_one(days, browser):
+    window, asked = browser.new_context(viewport={"width": 1440, "height": 900}), []
+    window.route(f"{TILES}**", lambda r: (asked.append(r.request.url), r.abort()))
+    page = window.new_page()
+    page.set_default_timeout(PATIENCE)
+    go(page, days, address("base", WORKERS))
+    page.get_by_role("button", name="Base map").click()
+    assert page.get_by_role("radio", name="None", exact=True).is_checked()
+    why = page.get_by_text("No map under the zones: nothing says in which coordinates the zones are")
+    assert why.count() == 0
+    page.get_by_role("radio", name="Quiet", exact=True).check()
+    why.wait_for()
+    assert not asked
     window.close()
 
 
@@ -5238,6 +5275,7 @@ def test_the_header_has_room_for_all_its_buttons(shaped, page, width):
 def test_a_light_map_in_a_dark_app_keeps_the_light_colours_of_its_key_and_its_list(shaped, browser):
     window = browser.new_context(viewport={"width": 1440, "height": 900}, color_scheme="dark", reduced_motion="reduce")
     white = picture((255, 255, 255))
+    window.add_init_script(NO_MAP)
     window.route("https://tile.openstreetmap.org/**", lambda r: r.fulfill(body=white, content_type="image/png"))
     page = window.new_page()
     page.set_default_timeout(PATIENCE)
@@ -5273,6 +5311,7 @@ def test_a_map_from_an_address_of_ones_own(shaped, browser):
     asked = []
     window = browser.new_context(viewport={"width": 1440, "height": 900}, reduced_motion="reduce")
     white = picture((255, 255, 255))
+    window.add_init_script(NO_MAP)
     window.route(
         "https://maps.example/**",
         lambda r: (asked.append(r.request.url), r.fulfill(body=white, content_type="image/png")),

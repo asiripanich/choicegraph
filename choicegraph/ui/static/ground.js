@@ -4,7 +4,7 @@
 //
 //     globe   {lon, lat, east, north}    of the point 0, 0 of the map, and how many of its units a degree has to the east and to the north
 //
-// Nothing is asked of anybody until somebody picks a map here.
+// The quiet one is there until somebody picks another, or none. It asks openfreemap.org for the place in sight; with none, nobody is asked for anything.
 //
 // A ground is {id, dark, land (the colour of a dark one's land), credits: [{text, href}], deepest, make(z, x, y, done)}: make(...) calls done(picture) with one square of the world, as the
 // maps of web pages are cut, or done(null). OpenStreetMap's rules (operations.osmfoundation.org/policies/tiles) hold for any address: the
@@ -20,13 +20,19 @@ const PALE = 0.5, GREY = 0.75;  // how much white lies over a picture, and how m
 const NAME = "choicegraph.ground";
 // quiet: light or dark, as the app is; light and dark: that one, whatever the app is
 export const NONE = "none", QUIET = "quiet", LIGHT = "light", DARK = "dark", STREETS = "streets", OWN = "own";
-const FIRST = { kind: NONE, address: "", credit: "", pale: true };
+const FIRST = { kind: "", address: "", credit: "", pale: true };  // kind "": nobody picked one yet, see kindOf
 function remembered() {
   try {
     return { ...FIRST, ...JSON.parse(localStorage.getItem(NAME) || "{}") };
   } catch {
     return FIRST;  // a page that may not remember
   }
+}
+
+// what lies under a map: what was picked, or the quiet one, if the zones say where they are. kinds: those there are, all if it is left out
+export function kindOf({ kind }, globe, kinds) {
+  const its = kind || (globe ? QUIET : NONE);
+  return !kinds || kinds.includes(its) ? its : NONE;
 }
 
 // how a choice is painted: a quiet map as LIGHT or DARK. dark: whether the app is

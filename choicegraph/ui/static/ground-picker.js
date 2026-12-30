@@ -7,8 +7,8 @@ import { html, useRef, useState } from "./vendor/preact-htm.js";
 
 const kindsIn = (dark) => [[NONE, "None"], [QUIET, "Quiet"], dark ? [LIGHT, "Quiet, light"] : [DARK, "Quiet, dark"], [STREETS, "OpenStreetMap"], [OWN, "Your own address"]];
 
-// kinds: which of them there are to pick from, all if it is left out
-export function GroundPicker({ choice, choose, globe, kinds }) {
+// kinds: which of them there are to pick from, all if it is left out. why: why there is no map now, where the corner of the map does not say it
+export function GroundPicker({ choice, choose, globe, kinds, why }) {
   const [open, setOpen] = useState(false), box = useRef(null), dark = useDark();
   const kind = choice.kind === paintedAs(QUIET, dark) ? QUIET : choice.kind;  // one that was picked by its look, which the app has now
   useAway(box, (escaped) => {  // what has the keyboard goes away with the menu. In Safari nothing in it has it after a click
@@ -19,7 +19,8 @@ export function GroundPicker({ choice, choose, globe, kinds }) {
     <button type="button" class=${kind === NONE ? "" : "on"} aria-expanded=${open ? "true" : "false"} title="A map under the zones" onClick=${() => setOpen(!open)}>Base map</button>
     ${open ? html`<div class="zm-grounds" role="group" aria-label="Base map">
       <div role="radiogroup" aria-label="What lies under the zones">${kindsIn(dark).filter(([value]) => !kinds || kinds.includes(value)).map(([value, name]) => html`<label key=${value}><input type="radio" name="ground" checked=${kind === value} onChange=${() => choose({ kind: value })} />${name}</label>`)}</div>
-      ${!globe ? null : [QUIET, LIGHT, DARK].includes(kind) ? html`<p>Your browser asks openfreemap.org for the streets of the place you look at.</p>` : kind === STREETS ? html`<p>Your browser asks openstreetmap.org for pictures of the place you look at.</p>` : kind === OWN ? html`<${Own} choice=${choice} choose=${choose} />` : null}
+      ${!globe ? null : [QUIET, LIGHT, DARK].includes(kind) ? html`<p>Your browser asks openfreemap.org for the streets of the place you look at. With None it asks nobody.</p>` : kind === STREETS ? html`<p>Your browser asks openstreetmap.org for pictures of the place you look at.</p>` : kind === OWN ? html`<${Own} choice=${choice} choose=${choose} />` : null}
+      ${why ? html`<p>${why}</p>` : null}
     </div>` : null}
   </div>`;
 }

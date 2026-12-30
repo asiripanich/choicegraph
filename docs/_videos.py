@@ -969,10 +969,10 @@ VIDEOS = (
     Video(
         "base-map",
         "A quiet map under your results",
-        "0:54",
+        "0:59",
         "ui-base-map",
         "Lay a map of the place under a result, light or dark.",
-        commit="29b910c670816100680ab0c5f8697533889ba2fa",
+        commit="8ebd1324a735ddb0fc57b2e14bf53b1fe3133808",
         group="videos-app",
     ),
     Video(

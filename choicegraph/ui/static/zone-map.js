@@ -7,7 +7,7 @@
 // `lines` is a network that lies on the ground, {draw(c, v, r), at(v, x, y, slack)} (network-map.js): it is drawn over the zones, which then
 // have no lines between them, and `at` answers what is at a pixel as an item does, {says, go}, or null. Another object is another drawing.
 //
-// Under them all lies the map that somebody picked, if any: ground.js, by the `globe` of the zones. `grounds`: the kinds there are to pick from,
+// Under them all lies a map of the place, the quiet one until somebody picks another or none: ground.js, by the `globe` of the zones. `grounds`: the kinds there are to pick from,
 // all of them if it is left out. On a dark one the zones and the lines
 // have their colours turned round (look.js, `turned`), and so has a key that lies over the map or beside it (zone-map.css). With none, it is as the app is.
 //
@@ -28,7 +28,7 @@
 //     home    {at}                       the round marker with a house
 //     person  {at, n, colour, says, go}  a numbered disc, on the way of its own path (the one with its number, or its colour) while it is on it
 //     label   {at, text, more, main, must, edge, gap, says, go}      left out where there is no room, unless it must be there
-import { drawGround, fetchSquares, forgetLost, latAt, lonAt, NONE, OWN, ownMap, paintedAs, STREET_MAP, STREETS, useGround, wrong } from "./ground.js";
+import { drawGround, fetchSquares, forgetLost, kindOf, latAt, lonAt, NONE, OWN, ownMap, paintedAs, STREET_MAP, STREETS, useGround, wrong } from "./ground.js";
 import { GroundPicker } from "./ground-picker.js";
 import { turned, useDark } from "./look.js";
 import { DARK_LAND, QUIET_MAPS } from "./quiet.js";
@@ -1270,16 +1270,16 @@ const icon = (d) => html`<svg viewBox="0 0 16 16" aria-hidden="true"><path d=${d
 
 export function ZoneMap(props) {
   const box = useRef(null), map = useRef(null), { credit, unit, why, globe, unplaced } = props.zones;
-  const [chosen, choose] = useGround(), choice = !props.grounds || props.grounds.includes(chosen.kind) ? chosen : { ...chosen, kind: NONE }, [lost, setLost] = useState(false);  // lost: the last picture of a map did not come
+  const [chosen, choose] = useGround(), choice = { ...chosen, kind: kindOf(chosen, globe, props.grounds) }, [lost, setLost] = useState(false);  // lost: the last picture of a map did not come
   const app = useDark(), { kind } = choice;
   const own = useMemo(() => wrong(choice.address) ? null : ownMap(choice), [choice.address, choice.credit, choice.pale]);
   const ground = kind === STREETS ? STREET_MAP : kind === OWN ? own : QUIET_MAPS[paintedAs(kind, app)] || null;
   const dark = ground && globe ? ground.dark : app;  // a map that lies there says it, else the app
   useEffect(() => setLost(false), [ground]);
-  const without = kind === NONE ? "" : !globe ? `no map under the zones: ${unplaced || "they do not say where on the earth they are"}` :
-    lost ? `no map under the zones: ${kind === STREETS ? "OpenStreetMap" : kind === OWN ? "its address" : "OpenFreeMap"} does not answer. Is there a connection to the internet?` : "";
-  // whose shapes they are, which are missing, and whose map lies under them
-  const foot = [credit, ...[why, without].map((line) => line && line[0].toUpperCase() + line.slice(1))].filter(Boolean);
+  const without = kind === NONE ? "" : !globe ? `No map under the zones: ${unplaced || "they do not say where on the earth they are"}` :
+    lost ? `No map under the zones: ${kind === STREETS ? "OpenStreetMap" : kind === OWN ? "its address" : "OpenFreeMap"} does not answer. Is there a connection to the internet?` : "";
+  // whose shapes they are, which are missing, and whose map lies under them. That a map does not come is said here to somebody who picked it, else in the menu
+  const foot = [credit, why && why[0].toUpperCase() + why.slice(1), chosen.kind && without].filter(Boolean);
   if (ground && globe && ground.credits.length) foot.unshift(html`Map: ${ground.credits.map(({ text, href }, i) => html`${i ? " " : ""}${href ? html`<a href=${href} target="_blank" rel="noreferrer">${text}</a>` : text}`)}`);
   useLayoutEffect(() => {
     map.current = start(box.current);
@@ -1297,7 +1297,7 @@ export function ZoneMap(props) {
       ${button("Zoom out", "M3 8h10", () => map.current.zoom(1 / 1.5))}
       ${button("Show it all", "M3 6V3h3M10 3h3v3M13 10v3h-3M6 13H3v-3", () => map.current.all())}
     </div>
-    <${GroundPicker} choice=${choice} choose=${choose} globe=${globe} kinds=${props.grounds} />
+    <${GroundPicker} choice=${choice} choose=${choose} globe=${globe} kinds=${props.grounds} why=${chosen.kind ? "" : without} />
     </div>
     <div class="zm-foot">
       ${foot.length ? html`<div class="zm-credit">${foot.map((line) => html`<div>${line}</div>`)}</div>` : null}

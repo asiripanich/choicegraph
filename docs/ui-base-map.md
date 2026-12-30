@@ -1,6 +1,6 @@
 # A map under the results
 
-**Press Base map, on any map of the [browser app](ui.md), to see where the zones and the roads are.** The choice holds for every map: [where a scenario changes something](ui-map.md),
+**A quiet map of the place lies under every map of the [browser app](ui.md), so you see where the zones and the roads are.** Press **Base map** to pick another, or none. The choice holds for every map: [where a scenario changes something](ui-map.md),
 [the roads and the transit lines](ui-roads.md) and [the day of a household](ui-results.md).
 
 ```{raw} html
@@ -11,13 +11,13 @@
 
 | Pick | What it is | Who is asked for it |
 |---|---|---|
-| **None** | the zones alone, as at first, light or dark as the app is | nobody |
-| **Quiet** | water, parks, roads and names in a few pale colours, so that the colours of a result stay what their key says; light or dark as [the app](ui-look.md) is | openfreemap.org |
+| **None** | the zones alone, light or dark as the app is | nobody |
+| **Quiet**, at first | water, parks, roads and names in a few pale colours, so that the colours of a result stay what their key says; light or dark as [the app](ui-look.md) is | openfreemap.org |
 | **Quiet, dark** | the same at night, in a light app: the largest numbers shine, and the key turns with the map. A dark app has **Quiet, light** here | openfreemap.org |
 | **OpenStreetMap** | its well-known map, made pale: more detail, and more colour under yours | openstreetmap.org |
 | **Your own address** | a map that your office or a provider offers | that address |
 
-The map stays off until you pick one, and your browser remembers which. OpenStreetMap and your own address stay light in a dark app, with the key and the list beside them.
+Your browser remembers what you pick, **None** too. OpenStreetMap and your own address stay light in a dark app, with the key and the list beside them.
 
 ## The quiet map
 
@@ -40,7 +40,7 @@ The address stays in this browser, with any key in it, and is in no file of the 
 
 ## When there is no map
 
-The corner of the map says why.
+The corner of the map says why once you have picked one. Before that, the zones are there without a map, and the menu **Base map** says why.
 
 - **It has to know where on the earth the zones are.** A file in degrees, or in the coordinates of web maps, says that by itself. For other flat maps, such as UTM or
   State Plane, install pyproj beside choicegraph: `pip install pyproj`.
@@ -49,5 +49,5 @@ The corner of the map says why.
 
 ## What is sent
 
-Nothing of your model. The server of the map you picked sees which place you look at, as with any map on the web, and nobody is asked for anything while the
-pick is **None**.
+Nothing of your model. The server of the map sees which place you look at, as with any map on the web: openfreemap.org as soon as a map opens, as the quiet map is there at first. Pick **None**, and nobody is
+asked for anything.
