@@ -78,7 +78,7 @@ the project's options.
 
 Start the run waits for two things:
 
-- **Every step fits.** The app makes the check of [`choicegraph lint`](cli.md#lint), and lists each problem with a link to its step.
+- **No problems found.** The app makes the check of [`choicegraph lint`](cli.md#lint), and lists each problem with a link to its step.
 - **Everything the run needs is on this machine.** When a data file or a Python package is missing, the tab shows the command that brings it:
 
 ![the Run tab of a new project: its data files are missing, with the command that downloads them, and the buttons Get it and Copy under it](ui-to-get.png)
@@ -159,7 +159,7 @@ The colour before a step is the table that it writes.
   **Open the step** goes to its page. **Show in the graph**, in the step's **⋯** menu, comes back.
 - **All the way** adds the steps that are linked through others: everything that a change to this step can reach.
 - **Click a table** above the drawing: blue steps write it, orange ones only read it.
-- **!** marks a step that does not fit.
+- **!** marks a step with a problem.
 
 **Save as a page** gives you the same drawing, without the times, [as a page to send](ui-model.md#save-as-a-page).
 

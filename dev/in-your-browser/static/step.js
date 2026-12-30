@@ -77,13 +77,13 @@ export function StepPage({ step, open, edit, stepEdit, undo, turn, changes, show
   };
   return html`<${Spec.Provider} value=${spec}><div class="head" ref=${top}><h1>${step.label}</h1><p class="mut say">${step.says}</p>
       <div class="menus" ref=${menus}>
-        ${!step.checked ? html`<span class="mut sm">Checking…</span>` : problems.length ? html`<button class="nofit" aria-expanded=${pop === "fits" ? "true" : "false"} onClick=${() => menu("fits")}>Does not fit</button>` :
-          step.reads_unfit.length ? html`<button class="nofit" aria-expanded=${pop === "fits" ? "true" : "false"} onClick=${() => menu("fits")}>Reads a step that does not fit</button>` : html`<span class="fits" title="Lint finds nothing wrong with this step">✓ Fits</span>`}
+        ${!step.checked ? html`<span class="mut sm">Checking…</span>` : problems.length ? html`<button class="nofit" aria-expanded=${pop === "fits" ? "true" : "false"} onClick=${() => menu("fits")}>${plural(problems.length, "problem")}</button>` :
+          step.reads_unfit.length ? html`<button class="nofit" aria-expanded=${pop === "fits" ? "true" : "false"} onClick=${() => menu("fits")}>Reads a step with a problem</button>` : html`<span class="fits" title="Lint finds nothing wrong with this step">✓ No problems</span>`}
         ${model ? null : html`<span class="mut sm">${step.kind === "own code" ? "Your code" : step.kind === "code" ? "Python step" : "Matrix step"} <span class="mono">${step.uses}</span></span>`}
         ${model ? html`<button class="link" aria-expanded=${pop === "links" ? "true" : "false"} onClick=${() => menu("links")}>${reads.length ? `Reads ${plural(reads.length, "step")}` : "Reads the inputs"}, read by ${step.read_by.length}</button>` : null}
         ${apart ? null : html`<button class="dots" aria-label="More about this step" aria-expanded=${pop === "more" ? "true" : "false"} onClick=${() => menu("more")}>⋯</button>`}
         ${pop === "fits" && (problems.length || step.reads_unfit.length) ? html`<div class="pop">${problems.map((p) => html`<p class="bad">${p}</p>`)}
-          ${step.reads_unfit.length ? html`<p>This step reads the spec of ${step.reads_unfit.map((s, i) => html`${i ? " and " : ""}<button class="slink" onClick=${() => go(s)}>${labelOf(s)}</button>`)}, which does not fit. Mend it there.</p>` : null}</div>` : null}
+          ${step.reads_unfit.length ? html`<p>This step reads the spec of ${step.reads_unfit.map((s, i) => html`${i ? " and " : ""}<button class="slink" onClick=${() => go(s)}>${labelOf(s)}</button>`)}: there is a problem in it. Mend it there.</p>` : null}</div>` : null}
         ${pop === "links" ? html`<div class="pop"><h3>Reads what these steps write</h3>
           ${reads.length ? reads.map((d) => html`<p class="sm"><button class="slink" onClick=${() => go(d.step)}>${labelOf(d.step)}</button>${d.next_pass ? " (the pass before)" : ""} <span class="mut">${d.columns.join(", ")}</span></p>`) : html`<p class="mut sm">Only the inputs and skims.</p>`}
           ${inputs.length ? html`<p class="sm">The inputs <span class="mut">${inputs.flatMap((d) => d.columns).join(", ")}</span></p>` : null}
