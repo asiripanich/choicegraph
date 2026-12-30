@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/f86e63befba82c524d15de6ea20ae35b60a3b4ff">f86e63b</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/466bd55f142ccfc83fccbaf6200a63fad20b49f5">466bd55</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -633,6 +633,8 @@ this way is left out of that alternative, so it needs no coefficient row there.
 <code class="docutils literal notranslate"><span class="pre">lint</span></code> notes an attribute that only one alternative has, as that is often a
 misspelt name, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">spec</span> <span class="pre">show</span> <span class="pre">SPEC</span></code> prints the grid of alternatives by
 attributes, where a blank is such a gap.</p></li>
+<li><p><strong>Give an attribute the data that differs, not a switch.</strong> Where the formulas of several alternatives have one shape, give each its
+own <code class="docutils literal notranslate"><span class="pre">travel:</span> <span class="pre">od.CAR_TIME</span></code> or <code class="docutils literal notranslate"><span class="pre">travel:</span> <span class="pre">od.WALK_DIST</span></code>, and write the formula once: <code class="docutils literal notranslate"><span class="pre">places</span> <span class="pre">*</span> <span class="pre">exp(-travel</span> <span class="pre">/</span> <span class="pre">p.reach[alt])</span></code>.</p></li>
 <li><p>An attribute may read skims, chooser and zone columns, numbers and other
 attributes, in any order; not parameters.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">utilities:</span></code> and <code class="docutils literal notranslate"><span class="pre">availability:</span></code> read any attribute. <code class="docutils literal notranslate"><span class="pre">filter:</span></code> and <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code>
