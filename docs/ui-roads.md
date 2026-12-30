@@ -70,7 +70,7 @@ A click on a road or a line says who uses it, and **how sure each share is**. Lo
 mark is their share of the whole network, 11%: it lies outside the range, so this road does have more of them.
 
 - **Pale**, or dim in the dark look, means under 30 sampled trips: too few to tell. A larger sample has fewer pale roads, and so has **Whole day**, which adds up its times.
-- **The likely range** would hold the share 95 times in 100, had the run had other households like these. It rests on the sampled trips: the more a road has, the narrower.
+- **The likely range** holds the share that a run of every household would give, about 95 times in 100. It rests on the sampled trips: the more a road has, the narrower.
   It is [Wilson's range](https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval#Wilson_score_interval), with three trips counted as two, as trips of one home are
   alike. The seeds of a run have the same homes, so they don't make it narrower. Like every range of [chance](how-sure.md), it says nothing of whether the model is right.
 - **Residents only.** Traffic that comes from a file, such as trucks and cars from outside, has no group, and the shares leave it out.
