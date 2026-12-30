@@ -69,12 +69,13 @@ The last steps of `package.yaml`, made from the configs:
 
 ## Constants
 
-13 named constants made in `constants.yaml` (a spec reads `c.name`); 0 renamed because model yamls give the name different values; 30 left as plain values.
+17 named constants made in `constants.yaml` (a spec reads `c.name`); 0 renamed because model yamls give the name different values; 38 left as plain values.
 
-Written as plain numbers:
+Written as plain values:
 
 - read by the accessibility step, which does not read constants.yaml yet: `dispersion_parameter_automobile`, `dispersion_parameter_transit`, `dispersion_parameter_walk`, `maximum_walk_distance`, `out_of_vehicle_time_weight`
 - no imported model reads it: `FULL`, `PART`, `UNIVERSITY`, `NONWORK`, `RETIRED`, `DRIVING`, `SCHOOL`, `PRESCHOOL`, `costShareSr2`, `costShareSr3`, `waitThresh`, `shortWalk`, `longWalk`, `bikeThresh`, `maxCbdAreaTypeThresh`, `indivTour`, `upperEA`, `upperAM`, `upperMD`, `upperPM`, `time_cap`, `I_WALK_MODE`, `I_BIKE_MODE`, `OCC_SHARED2`, `OCC_SHARED3`
+- a list that no row asks with in: `I_SOV_MODES`, `I_SR2_MODES`, `I_SR3P_MODES`, `I_SHARED_MODES`, `I_AUTO_MODES`, `I_TRANSIT_MODES`, `I_WALK_TRANSIT_MODES`, `I_DRIVE_TRANSIT_MODES`
 
 ## Shared and fixed coefficients
 

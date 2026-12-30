@@ -46,18 +46,15 @@ attributes:
   work_tour_is_bike: chooser.parent_tour_mode == 'BIKE'
   i_tour_mode: |-
     where(chooser.tour_mode == 'DRIVEALONEFREE', 1, where(chooser.tour_mode == 'DRIVEALONEPAY', 2, where(chooser.tour_mode == 'SHARED2FREE', 3, where(chooser.tour_mode == 'SHARED2PAY', 4, where(chooser.tour_mode == 'SHARED3FREE', 5, where(chooser.tour_mode == 'SHARED3PAY', 6, where(chooser.tour_mode == 'WALK', 7, where(chooser.tour_mode == 'BIKE', 8, where(chooser.tour_mode == 'WALK_LOC', 9, where(chooser.tour_mode == 'WALK_LRF', 10, where(chooser.tour_mode == 'WALK_EXP', 11, where(chooser.tour_mode == 'WALK_HVY', 12, where(chooser.tour_mode == 'WALK_COM', 13, where(chooser.tour_mode == 'DRIVE_LOC', 14, where(chooser.tour_mode == 'DRIVE_LRF', 15, where(chooser.tour_mode == 'DRIVE_EXP', 16, where(chooser.tour_mode == 'DRIVE_HVY', 17, where(chooser.tour_mode == 'DRIVE_COM', 18, where(chooser.tour_mode == 'TAXI', 19, where(chooser.tour_mode == 'TNC_SINGLE', 20, where(chooser.tour_mode == 'TNC_SHARED', 21, 0 / 0)))))))))))))))))))))
-  tour_mode_is_SOV: i_tour_mode == 1 or i_tour_mode == 2
-  tour_mode_is_SR2: i_tour_mode == 3 or i_tour_mode == 4
-  tour_mode_is_SR3P: i_tour_mode == 5 or i_tour_mode == 6
-  tour_mode_is_auto: |-
-    i_tour_mode == 1 or i_tour_mode == 2 or i_tour_mode == 3 or (i_tour_mode == 4) or (i_tour_mode == 5) or (i_tour_mode == 6)
+  tour_mode_is_SOV: i_tour_mode in c.I_SOV_MODES
+  tour_mode_is_SR2: i_tour_mode in c.I_SR2_MODES
+  tour_mode_is_SR3P: i_tour_mode in c.I_SR3P_MODES
+  tour_mode_is_auto: i_tour_mode in c.I_AUTO_MODES
   tour_mode_is_walk: i_tour_mode == 7
   tour_mode_is_bike: i_tour_mode == 8
-  tour_mode_is_walk_transit: |-
-    i_tour_mode == 9 or i_tour_mode == 10 or i_tour_mode == 11 or (i_tour_mode == 12) or (i_tour_mode == 13)
-  tour_mode_is_drive_transit: |-
-    i_tour_mode == 14 or i_tour_mode == 15 or i_tour_mode == 16 or (i_tour_mode == 17) or (i_tour_mode == 18)
-  tour_mode_is_ride_hail: i_tour_mode == 19 or i_tour_mode == 20 or i_tour_mode == 21
+  tour_mode_is_walk_transit: i_tour_mode in c.I_WALK_TRANSIT_MODES
+  tour_mode_is_drive_transit: i_tour_mode in c.I_DRIVE_TRANSIT_MODES
+  tour_mode_is_ride_hail: i_tour_mode in c.I_RIDE_HAIL_MODES
   inbound: not chooser.outbound
   first_trip: chooser.trip_num == 1
   last_trip: chooser.trip_num == chooser.trip_count

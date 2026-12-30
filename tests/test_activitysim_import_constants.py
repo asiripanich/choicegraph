@@ -38,14 +38,33 @@ def test_a_name_with_one_value_is_one_constant_and_a_name_that_disagrees_is_one_
     assert isinstance(tour["walkThresh"], NamedFloat) and tour["walkThresh"] == 1.5  # still a number to the importer
 
 
-def test_lists_text_and_flags_are_not_constants(tmp_path):
+def test_text_and_flags_are_not_constants(tmp_path):
     cfgs = _configs(
         tmp_path,
-        m={"modes": ["A", "B"], "label": "x", "flag": True, "nested": {"a": {"b": 1}}, "I_MODE_MAP": {"A": 1, "B": 2}},
+        m={"mixed": [1, "A"], "label": "x", "flag": True, "nested": {"a": {"b": 1}}, "I_MODE_MAP": {"A": 1, "B": 2}},
     )
     got = cfgs.yaml("m")["CONSTANTS"]
-    assert not any(hasattr(v, "cname") for v in got.values())  # lists, text, a flag, a nested table, a recoding
+    assert not any(hasattr(v, "cname") for v in got.values())  # text, a flag, a nested table, a recoding, a mixed list
     assert not cfgs.constants.declared
+
+
+def test_a_list_that_a_row_asks_with_in_keeps_its_name(tmp_path):
+    cfgs = _configs(tmp_path, m={"AUTO": [1, 2], "ACTIVE": ["walk", "bike"], "UNREAD": [7]})
+    constants = cfgs.yaml("m")["CONSTANTS"]
+    assert _text(constants, "df.mode in AUTO") == "chooser.mode in c.AUTO"
+    assert _text(constants, "df.mode.isin(ACTIVE)") == "chooser.mode in c.ACTIVE"
+    assert _text(constants, "~df.mode.isin(ACTIVE)") == "not chooser.mode in c.ACTIVE"
+    assert _text(constants, "df.mode.isin([1, 2])") == "chooser.mode == 1 or chooser.mode == 2"
+    assert cfgs.constants.read == {"AUTO", "ACTIVE"}
+
+
+def test_a_list_of_the_global_configs_keeps_its_name_in_an_annotate_row(tmp_path):
+    folder = tmp_path / "configs"
+    folder.mkdir()
+    (folder / "constants.yaml").write_text("HHT_FAMILY: [1, 2, 3]\nPTYPE_FULL: 1\n")
+    cfgs = Configs([folder])
+    assert _text(cfgs.yaml("constants"), "df.HHT.isin(HHT_FAMILY)") == "chooser.HHT in c.HHT_FAMILY"
+    assert _text(cfgs.yaml("constants"), "df.ptype == PTYPE_FULL") == "chooser.ptype == 1"
 
 
 def test_a_constant_is_read_as_c_name_and_a_code_it_is_compared_with_stays_a_number(tmp_path):

@@ -82,7 +82,7 @@ The last steps of `package.yaml`, made from the configs:
 
 ## Constants
 
-69 named constants made in `constants.yaml` (a spec reads `c.name`); 16 renamed because model yamls give the name different values; 39 left as plain values.
+81 named constants made in `constants.yaml` (a spec reads `c.name`); 16 renamed because model yamls give the name different values; 39 left as plain values.
 
 Renamed (`<name>_<model yaml>`):
 
@@ -103,7 +103,7 @@ Renamed (`<name>_<model yaml>`):
 - `density_index_multiplier` in tour_mode_choice.yaml is `c.density_index_multiplier_tour_mode_choice`
 - `density_index_multiplier` in trip_mode_choice.yaml is `c.density_index_multiplier_trip_mode_choice`
 
-Written as plain numbers:
+Written as plain values:
 
 - no imported model reads it: `longWalk`, `maxCbdAreaTypeThresh`, `indivTour`, `upperEA`, `upperAM`, `upperMD`, `upperPM`, `ID_SAN_MATEO`, `ID_CONTRA_COSTA`, `FULL`, `PART`, `UNIVERSITY`, `NONWORK`, `RETIRED`, `DRIVING`, `SCHOOL`, `PRESCHOOL`, `OCC_SHARED2`, `OCC_SHARED3`
 - tables indexed by a computed value, not a column: `Taxi_waitTime_mean`, `Taxi_waitTime_sd`, `TNC_single_waitTime_mean`, `TNC_single_waitTime_sd`, `TNC_shared_waitTime_mean`, `TNC_shared_waitTime_sd`
