@@ -1,0 +1,111 @@
+# What you can do, and where
+
+choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **command line**, the **browser app**
+(`choicegraph ui`) and an **AI chat** (`choicegraph mcp`). This page shows which of them does what.
+
+| Mark | Means |
+| --- | --- |
+| ✅ | it can, with the command, tool, function or screen that is named |
+| ○ | not yet |
+| ✕ | left out on purpose, and why |
+
+## Start a project
+
+| You want to | Python | Command line | Browser app | AI chat |
+| --- | --- | --- | --- | --- |
+| Make a project from a starter | ○ | ✅ `new` | ✅ first page | ○ |
+| Bring in ActivitySim configs | ○ | ✅ `import activitysim` | ✅ first page | ○ |
+| Check it against an ActivitySim run | ○ | ✅ `compare activitysim` | ✅ Against ActivitySim | ○ |
+| Use your own data files | ✅ `cg.open` | ✅ `run --inputs-dir` | ✅ Project › Data | ✕ it never changes the project |
+| Download the data that is missing | ○ | ✅ `fetch` | ✅ Project, Run | ○ |
+
+## Look at the model
+
+| You want to | Python | Command line | Browser app | AI chat |
+| --- | --- | --- | --- | --- |
+| See what the project holds | ✅ `Project`, `Project.plan`, `Project.models` | ✅ `config` | ✅ Project, Models | ✅ `about_project` |
+| Read a model's terms and coefficients | ✅ `load_spec`, `load_coefficients` | ✅ `spec show`, `coefficients` | ✅ Models | ✅ `coefficients` |
+| See the tables and their columns | ✅ `Project.view` | ✅ `tables` | ✅ Project › Tables | ○ |
+| See what feeds what | ✅ `Project.graph` | ✅ `graph`, `trace` | ✅ Run, Models | ○ |
+| Check for mistakes before a run | ○ | ✅ `lint` | ✅ Models, Run | ○ |
+
+## Change the model
+
+| You want to | Python | Command line | Browser app | AI chat |
+| --- | --- | --- | --- | --- |
+| Change a coefficient or a term | ✕ edit the files | ✕ edit the files | ✅ Models | ✕ in a scenario only |
+| Change a constant or a setting | ✕ edit the files | ✕ edit the files | ✅ Project, Models | ✕ in a scenario only |
+| Copy a step's files to edit them | ✕ edit the files | ✅ `copy` | ✅ the first edit does it | ✕ it never changes the project |
+| Reorder the run, or add a step | ✕ edit the files | ✕ edit the files | ✅ Models › Arrange, Add a step | ✕ it never changes the project |
+| Write your own step | ✅ `StepContext`, `World`, `Snapshot`, `Project.attach` | ✕ it is Python code | ✕ it is Python code | ✕ it is Python code |
+| Write a new kind of model | ✅ `cg.extend`, `Kind`, `ExtensionStep`, `never`, `ChoiceResult` | ✕ it is Python code | ✕ it is Python code | ✕ it is Python code |
+| Compute a spec in your own code | ✅ `parse_spec`, `ChoiceModel`, `compile_model`, `CompiledModel`, `BoundModel`, `Evaluator`, `RandomStreams`, `ShadowPrices` | ✕ for your own code | ✕ for your own code | ✕ for your own code |
+| Read and write skims | ✅ `SkimStore`, `SkimStoreWriter`, `convert_omx`, `export_omx`, `sync_store`, `store_digest`, `TwoZoneSkims`, `SmallZonesWriter` | ○ | ○ | ○ |
+
+## Run it
+
+| You want to | Python | Command line | Browser app | AI chat |
+| --- | --- | --- | --- | --- |
+| Run the model | ✅ `cg.run`, `RunResult`, `Project.simulate`, `Project.run_package` | ✅ `run` | ✅ Run | ✅ `run_scenario` |
+| Choose the households | ✅ `cg.run` | ✅ `run --sample` | ✅ Run | ✅ `run_scenario` |
+| Choose the seed, cores and memory | ✅ `cg.run`, cores in local.yaml | ✅ `run` | ✅ Run | ○ |
+| Follow a run, and stop it | ○ | ✅ `run`, and Ctrl-C | ✅ Run | ✅ `run_status`, `stop_run` |
+| Carry on from the middle of a run | ✅ `run_until`, `finish`, `cg.resume`, `checkpoint_to` | ✅ `run --from` | ✅ Run › Only what changed | ○ |
+| Keep each pass of a loop, to debug it | ✅ `Project` | ✅ `run --option save.passes=all`, `explain --pass` | ✅ Project › What a run keeps | ○ |
+| See what an edit put out of date | ○ | ✅ `status` | ✅ Results | ○ |
+| Build the kernels before a run | ✕ a run builds them | ✅ `compile` | ✕ stays in the terminal | ✕ a run builds them |
+
+## Read the results
+
+| You want to | Python | Command line | Browser app | AI chat |
+| --- | --- | --- | --- | --- |
+| List, save and reopen runs | ✅ `cg.load`, `Project.save` | ✅ `list` | ✅ Results | ✅ `about_project` |
+| Read totals and shares | ✅ `Project.summaries` | ✅ `compare` | ✅ Results | ✅ `results` |
+| Compare one run with another | ○ | ✅ `compare` | ✅ Results | ✅ `results` |
+| Look at one group of people | ✅ `ChoiceLog` | ✅ `compare --segment` | ✅ Results | ✅ `results` |
+| Name a group to use again | ✕ edit the files | ✕ edit the files | ✅ Results | ✅ `name_group` |
+| Add a summary table of your own | ✕ edit the files | ✕ edit the files | ✅ Results › New summary | ✕ it never changes the project |
+| See who gains, and by how much | ○ | ✅ `compare --benefits` | ✅ Results | ○ |
+| See which change did what | ○ | ✅ `compare --parts` | ✅ Results | ○ |
+| See what roads and lines carry | ○ | ✅ `compare` | ✅ Results › Roads | ✅ `network_map` |
+| See who uses a road | ○ | ○ | ✅ Results › Roads | ○ |
+| See a change on a map of zones | ○ | ✕ needs a screen | ✅ Results › Map | ○ |
+| Read every choice of a run | ✅ `ChoiceLog`, `LogQuery`, `Project.sample_rate` | ○ | ✅ Explain | ✕ never a household |
+| Follow a household through its day | ○ | ✕ needs a screen | ✅ Explain | ✕ never a household |
+| Ask why somebody chose something | ✅ `Project.explain`, `Explanation` | ✅ `explain` | ✅ Explain | ✕ never a household |
+| Explain a whole model, and ask what if | ✅ `Project.explain` | ✅ `explain --what-if` | ✅ Explain | ○ |
+| See what people could choose | ✅ `ModelCall` | ○ | ✅ Results | ○ |
+| Compute one model without a run | ✅ `Project.model`, `ModelCall` | ○ | ○ | ○ |
+| See the time and memory of a run | ○ | ✅ `compare`, `list` | ✅ Results › How it ran | ○ |
+
+## Scenarios and forecasts
+
+| You want to | Python | Command line | Browser app | AI chat |
+| --- | --- | --- | --- | --- |
+| Make a scenario | ✕ edit the files | ✕ edit the files | ✅ Scenarios | ✅ `write_scenario` |
+| Run scenarios | ✅ `cg.run` | ✅ `run --scenario` | ✅ Run | ✅ `run_scenario` |
+| Turn a scenario into a project | ○ | ✅ `promote`, `new` | ✅ Scenarios | ✕ it never changes the project |
+| See how sure a forecast is | ○ | ✅ `study`, `run --seeds` | ✅ Scenarios | ○ |
+| Find the value that meets a goal | ○ | ✅ `find` | ✅ Scenarios › Find | ○ |
+
+## Calibrate and estimate
+
+| You want to | Python | Command line | Browser app | AI chat |
+| --- | --- | --- | --- | --- |
+| Calibrate to targets | ○ | ✅ `calibrate` | ✅ Run › Calibrate | ○ |
+| Estimate from a survey | ○ | ✅ `estimate` | ✅ Run › Estimate | ○ |
+| Compare specifications | ○ | ✅ `estimate --compare` | ✅ Estimate | ○ |
+
+## Tools around it
+
+| You want to | Python | Command line | Browser app | AI chat |
+| --- | --- | --- | --- | --- |
+| Open the browser app | ○ | ✅ `ui` | ✅ this is it | ✅ `open_app` |
+| Connect an AI chat | ○ | ✅ `mcp` | ○ | ✕ it is connected |
+| Have your editor check the YAML | ○ | ✅ `schema` | ✕ stays in the terminal | ✕ for editing files |
+| Give an AI agent the skills | ○ | ✅ `skills install`, `skills list` | ✕ stays in the terminal | ✕ for editing files |
+
+```{seealso}
+[Command line](cli.md) has every option. [Browser app](ui.md), [AI chat](ai-chat.md) and [API reference](api/index.md) describe
+the other three.
+```
