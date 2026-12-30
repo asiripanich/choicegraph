@@ -56,6 +56,9 @@ No starter chooses otherwise than with 0.5.0. This does:
   **Show me where** goes to what is still empty. **Make the estimation**, **Make the calibration** and **Start the calibration** moved there from the end of their pages ([Estimate in the app](docs/ui-estimate.md)).
 - **Point at a name in a formula to see how the model works it out.** A term such as `jobs_auPkRetail` is only a name, and its formula, under `attributes:` or `prepare:`, showed once the row was opened. In the browser app such a name now has
   a dotted line under it, and its formula shows beside it when you point at it, or tap it on a phone. Where options have their own, it says which has what. **Find a term** looks in these formulas too ([Reading a model](docs/ui.md#reading-a-model)).
+- **The browser app writes the whole utility of each option in one line.** On the **Attributes** tab, Brisbane's *Reach by car* read `by_car = places`, and the car minutes that count against those places were in the term, on the **Utility** tab.
+  Under each option the app now shows *places × exp(−minutes by car / 10)*: its terms added up, the numbers in place of the names of the coefficients, and nothing of a term that is 0 for it. A long one shows its first terms, and all of them when asked
+  ([The whole utility of an option](docs/ui-model.md#the-whole-utility-of-an-option)).
 - **The browser app has a dark look.** It is light or dark as the computer is, and the half circle beside **? Help** picks one for good: **As this device**, **Light** or **Dark**. On a phone the choice is at the foot of the Help panel. Tables, charts, the graph
   and the maps have colours of their own for it, in `choicegraph ui` and in a browser tab. **Quiet** under **Base map** is as the app is, and the other look of it is beside it ([Light or dark](docs/ui-look.md)).
 - **The browser app says which step uses a number.** A model's page listed every row of its coefficients file that none of its terms names under *numbers no term uses*, also one that another step reads from the same file, such as the two walking
@@ -124,6 +127,8 @@ No starter chooses otherwise than with 0.5.0. This does:
   bring the files that are missing, go on with a download that broke off, and refuse a file with another checksum. `choicegraph lint` says when the files on this computer are of an older archive than the project names
   ([Say where the files come from](docs/models/inputs.md#say-where-the-files-come-from)). The data of the
   Brisbane example come this way, ready-made, from [a repository of their own](https://github.com/asiripanich/choicegraph-data).
+- **The accessibility model of the Brisbane example is one formula.** Its three options, by car, by transit and on foot, share `places * exp(-travel / p.reach[alt])`, and each says how far a place is for it, where each had a formula of its own
+  and an attribute that switched it on. The coefficients `car_minutes`, `transit_minutes` and `walk_km` are now the columns of `reach`. The choices are the same.
 
 ### Installing
 

@@ -93,19 +93,22 @@ export function Formula({ model, one, ask, on }) {
   const { view } = useContext(Spec);
   return useMemo(() => formulaOf(model, one, view, { ask, on }), [model, one, view, ask && on]);
 }
-export function formulaOf(model, one, view = "words", { narrow = false, ask = null, on = null, made = null } = {}) {
-  const have = !ask && drawn.get(one), how = `${view}${narrow}${!!made}`;
+// hide: the pieces that are left out; said: a piece -> {text, title} of the number that stands in its place
+export function formulaOf(model, one, view = "words", { narrow = false, ask = null, on = null, made = null, hide = null, said = null } = {}) {
+  const plain = !ask && !hide && !said;
+  const have = plain && drawn.get(one), how = `${view}${narrow}${!!made}`;
   if (have && have.how === how) return have.it;
   if (view === "text") return html`<code class="raw">${made && made.size ? one.tokens.map((t) => t.ref && made.has(t.ref) ? html`<span class="made" data-made=${t.ref}>${t.text}</span>` : t.text) : one.text}</code>`;
   const names = readerOf(model), { ps, means } = cut(names, one), missing = one.missing || [];
   const draw = (i) => {
-    const x = shown(names, ps, i, view, (j) => means[j]), its = made && means[i] && made.has(means[i].ref) ? means[i].ref : null;
+    const x = said && said.has(i) ? { as: "num", ...said.get(i) } : shown(names, ps, i, view, (j) => means[j]), its = made && means[i] && made.has(means[i].ref) ? means[i].ref : null;
     if (its) Object.assign(x, { title: undefined, made: its });  // the box says it
     const it = piece(x, i, `${its ? "made " : ""}${view === "names" ? "mono" : ""}${ps[i].k === "coef" ? missing.includes(ps[i].name) ? " gone" : "" : means[i] && means[i].nowhere ? " gone" : ""}${ask && means[i] && means[i].ref === on ? " on" : ""}`, narrow && !i && x.look === COEF && view === "words");
     return ask && means[i] ? html`<button class="asks" aria-expanded=${means[i].ref === on ? "true" : "false"} aria-label=${`${ps[i].t}: show what it is`} onClick=${() => ask(means[i].ref)}>${it}</button>` : it;
   };
-  const it = html`<span class="fx">${groups(ps).map((g) => g.length > 1 ? html`<span class="tied">${g.map(draw)}</span>` : draw(g[0]))}</span>`;
-  if (!ask) drawn.set(one, { how, it });
+  const kept = groups(ps).map((g) => hide ? g.filter((i) => !hide.has(i)) : g).filter((g) => g.length);
+  const it = html`<span class="fx">${kept.map((g) => g.length > 1 ? html`<span class="tied">${g.map(draw)}</span>` : draw(g[0]))}</span>`;
+  if (plain) drawn.set(one, { how, it });
   return it;
 }
 

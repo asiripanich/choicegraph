@@ -11,10 +11,12 @@ destination's columns, p.X the constants in the coefficients file):
     unit: zones
     od: {orig: chooser.zone_id, period: AM, back_period: PM}
     coefficients: accessibility.csv
-    alternatives: [auPkRetail]
+    alternatives: [auPkRetail, auPkTotal]
+    attributes:
+      auPkRetail: {jobs: dest.RETEMPN}
+      auPkTotal: {jobs: dest.TOTEMP}
     utilities:
-      auPkRetail:
-        - dest.RETEMPN * exp((od.SOVTOLL_TIME + do.SOVTOLL_TIME) * p.dispersion_auto)
+    - jobs * exp((od.SOVTOLL_TIME + do.SOVTOLL_TIME) * p.dispersion_auto)
 
 The columns go on the zones, for later steps to read. Nothing is
 chosen, so the step logs nothing. Columns at other periods go in a second spec

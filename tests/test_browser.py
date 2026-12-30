@@ -445,6 +445,16 @@ def test_the_keyboard_that_an_edit_gives_back_late_takes_no_click(app, page):
     page.locator(".savebar:not(.dirty)").wait_for()
 
 
+def test_each_option_shows_its_whole_utility_with_its_numbers(app, page):
+    go(page, app, "travel.tour_mode")
+    page.get_by_role("navigation", name="Parts of the model").get_by_role("button", name="Alternatives").click()
+    walk = page.get_by_role("group", name="Utility of Walk")
+    sees(page, "1.6", '[aria-label="Utility of Walk"]')  # its own number for walking, in the place of the name
+    assert "cost" not in words(page, '[aria-label="Utility of Walk"]')  # it has no cost, so no term of cost
+    assert walk.locator(".wt").count() == 2  # its constant and the distance walked
+    page.get_by_role("group", name="Utility of Drive alone").wait_for()
+
+
 def test_formulas_are_edited_added_and_taken_out_with_the_names_that_fit(app, page, city):
     spec = city / "packages/travel/models/tour_mode.yaml"
     was = spec.read_text(encoding="utf-8")
