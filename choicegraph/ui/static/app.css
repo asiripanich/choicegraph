@@ -1191,6 +1191,7 @@ details.summary summary { cursor: pointer; }
   .brand:has(~ .others) { display: none; }  /* else the header takes a row more */
 }
 @media (max-width: 500px) {
+  .fits .found { display: none; }  /* else a longer name of a project takes the header to a third row */
   .ver .sha { display: none; }  /* dev is the link to the commit, or opens the menu that says it */
   .ver > a { color: var(--acc); text-decoration: underline; }
   .top { position: relative; }
