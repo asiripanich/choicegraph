@@ -126,7 +126,7 @@ GROUPS = {
     ),
     "city": Group(
         (("capture_city.py", "OUT"),),
-        "ui-estimate ui-estimate-held ui-estimate-new ui-estimate-result ui-segment-change ui-summary ui-summary-new",
+        "ui-estimate ui-estimate-held ui-estimate-new ui-estimate-result ui-help ui-segment-change ui-summary ui-summary-new",
     ),
     "tab": Group(
         (("capture_tab.py", str(SMALL), "OUT"),),

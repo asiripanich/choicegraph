@@ -5,6 +5,8 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **Help on every screen of the browser app.** **? Help** at the top right, or the `?` key, opens a panel beside the work. It says what you can do on the screen that is open, in a few short lines, with its video, which plays large over the page, and
+  a link to its section of the docs. Its box searches all screens. Pictures and videos come from the docs' site and from GitHub, and only while the panel is open ([Help](docs/ui-help.md)).
 - **The numbers that an estimation fits are a table.** The Estimate page listed them by the names of the files, such as *School_location: \*: Km 0 2, 0, -*. Each model now has a table: a row for each number in words, a column for each segment
   or option by its name, and a tick for what is fitted. Without a tick, a number keeps its value, so one part of the page does what two did. A model imported from ActivitySim opens sooner: 0.5 seconds in place of 5 for five models of
   its MTC example, as a file that names thousands of numbers one by one is read much faster, in `choicegraph estimate` too. The Brisbane example has words for its numbers ([Estimate in the app](docs/ui-estimate.md#say-which-numbers-are-fitted)).

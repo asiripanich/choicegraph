@@ -9,6 +9,7 @@ import math
 import re
 import shutil
 import struct
+import sys
 import threading
 import zlib
 from contextlib import contextmanager, suppress
@@ -5731,3 +5732,95 @@ def test_the_map_in_a_chat_is_the_one_of_the_app(page, city, tmp_path):
     }  # as an app may say its own
     page.evaluate(dressed, {"styles": {"variables": both}})
     once(page, lambda: inside.locator("html").evaluate(look), lambda now: now[0] == "rgb(38, 38, 36)")
+
+
+HELPED = {  # places of the app (their hash), and the topic that Help opens there
+    "travel.tour_mode": "Read the table",
+    "project/data": "Use your own data",
+    "project/tables": "Describe a column",
+    "project/constants": "Change a constant",
+    "project/run": "Try fewer households",
+    "project/keep": "Choose what a run keeps",
+    "project/machine": "Limit memory and cores",
+    "project/files": "See what you changed in the files",
+    "scenarios": "Read the scenarios side by side",
+    "scenarios/find": "Find the value that meets a goal",
+    "run": "Start a run",
+    "run/calibrate": "Start a calibration",
+    "run/estimate": "Fit a model to a survey",
+    "results": "Compare runs",
+    "summary": "Add a table of your own",
+    "against": "Compare with ActivitySim",
+    "explain": "Follow a household through its day",
+}
+
+
+@pytest.fixture
+def helped(page, monkeypatch):
+    """A page that may ask for the pictures and videos of the docs, and gets a small picture. A video never comes. With a route
+    set, WebKit also tells of the pieces that a map makes of its own (blob:)."""
+    monkeypatch.setattr(
+        sys.modules[__name__],
+        "OURS",
+        (*OURS, "blob:http://127.0.0.1:", "https://cg.amarin.dev/", "https://raw.githubusercontent.com/"),
+    )
+    dot = "<svg xmlns='http://www.w3.org/2000/svg' width='16' height='9'/>"
+    page.route("https://cg.amarin.dev/**", lambda r: r.fulfill(body=dot, content_type="image/svg+xml"))
+    page.route("https://raw.githubusercontent.com/**", lambda r: None)
+    return page
+
+
+def test_help_says_what_can_be_done_on_the_screen_that_is_open(app, helped):
+    from playwright.sync_api import expect
+
+    page = helped
+    page.goto(f"{app.url}#travel.tour_mode")
+    page.locator(".sheet").first.wait_for()
+    page.keyboard.press("?")
+    opened = page.locator(".help-list section.on b")
+    for place, topic in HELPED.items():
+        page.evaluate("place => { location.hash = place; }", place)
+        expect(opened).to_have_text(topic)
+    page.keyboard.press("Escape")
+    expect(page.locator(".help")).to_have_count(0)
+
+
+def test_help_finds_a_topic_and_plays_its_video_and_gives_the_keyboard_back(app, helped):
+    from playwright.sync_api import expect
+
+    page = helped
+    page.goto(f"{app.url}#run")
+    button = page.get_by_role("button", name="Help", exact=True)
+    button.click()
+    panel = page.get_by_role("complementary", name="Help")
+    panel.get_by_label("Find in help").fill("zebra")
+    expect(panel.get_by_role("status")).to_have_text("Nothing found. Try another word, or look in the docs.")
+    panel.get_by_label("Find in help").fill("order run")
+    expect(panel.locator("section.on b")).to_have_text("Change the order of the run")
+    docs = panel.get_by_role("link", name="Read more in the docs").get_attribute("href")
+    assert re.fullmatch(r"https://cg\.amarin\.dev/(dev|\d+\.\d+\.\d+\S*)/ui-model\.html#the-order-of-the-run", docs)
+    panel.get_by_role("button", name="Watch").click()
+    film = page.get_by_role("dialog")
+    film.locator("video").dispatch_event("error")  # as when it can't be fetched; browsers differ in when they say so
+    expect(film.get_by_role("alert")).to_contain_text("The video can't be played")
+    page.keyboard.press("Escape")
+    expect(film).to_have_count(0)
+    expect(panel).to_be_visible()
+    panel.get_by_role("button", name="Close").click()
+    expect(panel).to_have_count(0)
+    expect(button).to_be_focused()
+
+
+def test_help_leaves_the_header_in_two_rows_on_a_phone_and_a_question_mark_in_a_box(app, helped):
+    from playwright.sync_api import expect
+
+    page = helped
+    page.set_viewport_size({"width": 390, "height": 800})
+    page.goto(f"{app.url}#travel.tour_mode")
+    page.locator(".sheet").first.wait_for()
+    assert page.locator(".top").bounding_box()["height"] < 90
+    page.get_by_role("button", name="Help", exact=True).click()
+    box = page.locator(".help").bounding_box()
+    assert box["y"] > 250 and box["y"] + box["height"] == 800, "the work stays in sight above it"
+    page.get_by_label("Find in help").press("?")
+    expect(page.get_by_label("Find in help")).to_have_value("?")
