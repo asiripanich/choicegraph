@@ -335,7 +335,11 @@ def examples(tmp_path_factory):
 
 @pytest.mark.slow
 @pytest.mark.parametrize("name", agencies.HOMES)
-def test_an_example_of_an_agency_is_ready_to_run_with_the_skim_store_alone(name, examples, tmp_path, capsys):
+def test_an_example_of_an_agency_is_ready_to_run_with_the_skim_store_alone(
+    name, examples, tmp_path, capsys, monkeypatch
+):
+    # The shapes of the zones come from the agencies' own servers: test_example_activitysim.py tries what is done with them
+    monkeypatch.setattr(agencies._builder().zone_maps, "SOURCES", {})
     project = tmp_path / name
     agencies.make(name, project, examples, SOURCE)
     left = {p.name for p in (project / "inputs").iterdir()}
