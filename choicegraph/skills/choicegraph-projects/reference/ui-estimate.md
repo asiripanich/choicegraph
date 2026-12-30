@@ -41,6 +41,7 @@ model:
 
 ![the set-up of an estimation: ready, it fits up to 23 numbers of tour mode. The survey, the model, and the table of its numbers, with a row for each, a column for each mode, and the constant of the ferry, which stays](https://cg.amarin.dev/stable/_images/ui-estimate.png)
 
+
 - **A row is a number**, in words, with the name that the files have for it beside it.
 - **A column is a segment or an option**, such as each kind of school or each mode, where a number differs by it.
 - **A tick means that the row is fitted.** Take the tick away and it keeps the value it has now, whatever the survey says. A base option belongs here, and so does a number
