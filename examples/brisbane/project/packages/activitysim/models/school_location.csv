@@ -32,3 +32,15 @@ size_residents,1,0.001
 size_residents,2,0.001
 size_residents,3,0
 mode_logsum,,0.5
+km_from_work,0,0
+km_from_work,1,0
+km_from_work,2,0
+km_from_work,3,0
+at_work,0,0
+at_work,1,0
+at_work,2,0
+at_work,3,0
+at_teacher,0,0
+at_teacher,1,0
+at_teacher,2,0
+at_teacher,3,0

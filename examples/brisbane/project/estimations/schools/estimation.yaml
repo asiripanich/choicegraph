@@ -1,6 +1,0 @@
-# Where pupils go, fitted alone and over every zone, so that its specifications are compared on the same choices.
-survey: ../../../survey
-models:
-  school_location: {observed: persons.school_seen}
-parameters:   # each coefficient by itself
-- {rows: {school_location: "*"}, group: each}

@@ -665,6 +665,25 @@ def test_who_may_drive_the_children_to_school(scripts):
     assert parents.rows() == [(1, 12, 14)]
 
 
+def test_where_the_parents_of_a_child_work(scripts):
+    """Of the adults of the home, the two nearest to 31 years older than the child. The grandmother is too old and the brother too young.
+    One of the two teaches. In the second home one parent has a workplace, and in the third nobody has."""
+    import survey  # noqa: F401  puts the example's own steps on the path
+
+    parents = importlib.import_module("parents")
+    rows = [
+        (11, 40, "education", 7), (12, 43, "health", 8), (13, 70, "retail", 9), (14, 18, "food", 9), (15, 10, "none", None),
+        (21, 35, "retail", 5), (22, 36, "education", None), (23, 4, "none", None), (31, 30, "none", None), (32, 3, "none", None),
+    ]  # fmt: skip
+    people = pl.DataFrame(rows, schema=["person_id", "age", "industry", "known_workplace"], orient="row")
+    people = people.with_columns(household=pl.col("person_id") // 10, home_zone_id=pl.col("person_id") // 10)
+    step = SimpleNamespace(table=lambda name: people)
+    found = parents.work_zones(step, people.filter(pl.col("age") <= 18))
+    assert found.rows() == [
+        (14, False, 1, 1, -1, -1), (15, True, 7, 8, 7, -1), (23, True, 5, 5, -1, -1), (32, False, 3, 3, -1, -1)
+    ]  # fmt: skip
+
+
 def test_children_who_go_with_one_parent_share_the_car(scripts):
     """The youngest and the third go with the mother, who drops them on her way to work and brings the second home on the way
     back. The second goes with the father, who drives only for it."""

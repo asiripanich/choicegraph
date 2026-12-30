@@ -1,11 +1,14 @@
-# Where a pupil or student goes: 0 child care, 1 primary school, 2 high school, 3 university or college.
+# Where a pupil or student goes: 0 child care, 1 primary school, 2 high school, 3 university or college. The parents' workplaces are
+# chosen before: a school near one of them is easier to reach, and children of teachers often go where the parent teaches.
 unit: persons
 filter: where(chooser.school_segment >= 0, True, False)
 alternatives_from: zones
-od: {orig: chooser.home_zone_id, period: MD}
+od: {orig: chooser.home_zone_id, period: MD, via: chooser.work_1, primary: chooser.work_2}   # vd is the way from one parent's workplace, dp to the other's
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
 sample: {size: 30, cap_at_available: true}
 prepare:
+  python: parents.work_zones
+  adds: [parent_works, work_1, work_2, teaches_1, teaches_2]
   derived:   # what the mode choice logsum reads
     purpose: where(school_segment == 3, 'univ', 'school')
     origin: home_zone_id
@@ -29,6 +32,9 @@ keys:
   segment: {from: chooser.school_segment, values: [0, 1, 2, 3]}
 attributes:
   km: od.CAR_DIST
+  km_from_work: where(chooser.parent_works, min(vd.CAR_DIST, dp.CAR_DIST, 40), 0)   # of the parent who works nearer to the school
+  at_work: chooser.parent_works and (dest.zone_id == chooser.work_1 or dest.zone_id == chooser.work_2)
+  at_teacher: dest.schools > 0 and (dest.zone_id == chooser.teaches_1 or dest.zone_id == chooser.teaches_2)
 utilities:
   - p.km_0_2[segment] * min(km, 2)
   - p.km_2_10[segment] * clip(km - 2, 0, 8)
@@ -38,7 +44,11 @@ utilities:
   - >-
     log(1 + p.size_schools[segment] * dest.schools + p.size_colleges[segment] * dest.colleges + p.size_residents[segment] * dest.residents)
   - p.mode_logsum * logsum.tour_mode_choice
+  - p.km_from_work[segment] * km_from_work
+  - p.at_work[segment] * at_work
+  - p.at_teacher[segment] * at_teacher
 labels:
+  a parent's workplace: [km_from_work, at_work, at_teacher]
   distance: [CAR_DIST]
   home zone: [same_zone]
   schools: [schools]

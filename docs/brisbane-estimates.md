@@ -81,6 +81,21 @@ utilities:
 
 Four more groups, one for each purpose, explain little more for the numbers that they add. By bus and train the purpose says too little, so it is not there.
 
+## A parent's workplace counts for the school
+
+**Children of teachers often go to school where the parent teaches.** In the survey, 27 of 100 children with a parent who works in education go to school in the zone where that
+parent works. Of other children it is 2 of 100. So workplaces are chosen first, and then the model of schools reads three things about them:
+
+| What counts for a school | For whom |
+| --- | --- |
+| how far it is from a parent's workplace, the one nearer to the school | every child: a km from there counts for about an eighth to a sixth of a km from home |
+| that it is in the zone where a parent works | every child, and most for child care |
+| that a parent who works in education works there | pupils of primary and high schools |
+
+- **This needs teachers who work at schools.** Schools and colleges count by themselves for people who work in education, who also live nearer to their work.
+- **It is the parent's own workplace that counts.** With a neighbour's in its place, the fit is no better than without any.
+- **The survey knows the workplace only of parents who went there that day.** The others count as if it were not known.
+
 ## The day counts in half hours
 
 **Of 100 pupils, one leaves school between 14:00 and 14:30, and 18 in the half hour after that.** To the hour they would look the same. So a tour leaves home in one of 40 half hours, from 4:00 in
