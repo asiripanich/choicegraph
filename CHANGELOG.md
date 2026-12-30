@@ -47,8 +47,9 @@ can change between releases, and no compatibility shims are kept.
   another time of day. It has the look of the browser app's own, and no numbers by zone or of fewer than 20 vehicles or riders ([Roads and lines on a map](docs/ai-chat.md#roads-and-lines-on-a-map)).
 - **An AI chat opens the browser app straight on a map.** Ask it for a road, a transit line or where people change, and the app opens on that map, close to the road or line, in the time of day that you named
   ([Straight to a map](docs/ai-chat.md#straight-to-a-map)).
-- **A quiet map under every map of the browser app.** **Base map** takes the place of **Streets** and offers five: none, a quiet map in light or dark, OpenStreetMap, or the address of a map
-  of your own. The quiet one is cut once from the open files of Overture Maps and kept in the project's folder (`.choicegraph/quiet_map.json.gz`), so it works without the internet after that.
+- **A quiet map under every map of the browser app.** It is there at first, where the zones say where on the earth they are, and asks openfreemap.org for the place in sight; pick **None** and nobody is asked. **Base map** takes the place of **Streets** and offers five: none, a quiet map in light or dark, OpenStreetMap, or the address of a map
+  of your own. The quiet one is painted from OpenFreeMap's open tiles for any place, with more streets and names as you zoom in. It works in a browser tab, on a phone and in the map of an AI chat too, and needs the internet
+  while you look.
   No result changes ([A map under the results](docs/ui-base-map.md)).
 - **The page that runs in your browser has five of ActivitySim's own examples.** The list **Example** on the black bar has San Francisco with vehicles, Atlanta, Washington, Seattle and Southeast Michigan, each with 2,000 or 5,000 homes and
   a policy to try. Each is a small part of its region and says nothing about the whole ([ActivitySim's examples](docs/in-your-browser.md#activitysims-examples)).
