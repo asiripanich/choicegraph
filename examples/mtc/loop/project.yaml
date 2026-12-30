@@ -15,7 +15,7 @@ steps:                           # no shadow pricing: it needs more choosers per
   school_location: {shadow_pricing: null}
   workplace_location: {shadow_pricing: null}
 inputs:                          # beside the starter's
-  links: {file: network/links, python: adapters.py:region_links}
+  links: {file: network/links, python: "adapters.py:region_links"}
   transit_segments: {file: network/transit_segments}
   walk_links: {file: network/walk_links}
 map:                             # beside the starter's zones
