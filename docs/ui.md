@@ -70,7 +70,7 @@ Pick a step on the left. One table is its model:
   less likely, such as a divisor, has no colour.
 - **The formula is under the name of its term.** Each name in it is a pill in plain words, with a colour for whose data it is. The switch
   beside **Term** shows the **Names** of the files instead, or their **Text**.
-- **Click the name of a term** to see what the names in its formula are. **Find** keeps the rows with a word.
+- **What the model works out itself** has its formula below. Click the term's name to see all. **Find** keeps the rows with a word.
 - **The violet button over the table** is the segment that you see, such as Purpose: Work. Its row has the others.
 - **A nest is one column** until you open it with ▸. **1 of 5** under a number says that only one option of the closed nest has one.
   A row with one number for every column shows it once, and says so when it is only for some.

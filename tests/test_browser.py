@@ -938,7 +938,7 @@ def test_a_new_number_has_the_name_that_was_typed_and_one_made_up_begins_with_no
 
 def test_what_is_typed_narrows_the_list_and_short_names_are_written_out(app, page, city):
     go(page, app, "travel.tour_mode")
-    page.locator('.row[data-term="3"] .pill', has_text="transit pass").click()  # what is typed takes its place
+    page.locator('.row[data-term="3"] .ft .pill', has_text="transit pass").click()  # what is typed takes its place
     page.keyboard.type("p.")
     options = page.get_by_role("option")
     options.first.wait_for()
@@ -1012,6 +1012,29 @@ def test_the_names_of_a_formula_show_in_words_as_names_or_as_the_text_of_the_fil
     assert page.locator(".sheet textarea").input_value() == "p.b_pass * transit_pass"
     page.keyboard.press("Escape")
     assert term.inner_text() == "p.b_pass * transit_pass"
+
+
+def test_every_row_has_the_formulas_of_the_names_that_the_model_works_out(app, page):
+    go(page, app, "travel.tour_mode")
+    how = page.get_by_role("group", name="How the names show")
+    made = page.locator('.row[data-term="1"] .made')
+    how.get_by_role("button", name="Text").click()
+    said = made.inner_text().splitlines()
+    assert said == [
+        "cost: a formula for each option",
+        "income_scale: clip(hh.income_k / 100, 0.3, 3.0)",
+    ]  # ivt: od[alt].ivt says nothing more
+    how.get_by_role("button", name="Names").click()
+    made.locator(".pill.mono", has_text="hh.income_k").wait_for()
+    assert not page.locator(
+        '.row[data-term="2"] .made'
+    ).count()  # hh.cars is a column, which no formula of this model makes
+    made.click()  # opens the row, which has them whole, and writes nothing
+    sees(page, "clip", ".det .names")
+    assert not made.count() and not page.locator(".wr").count()
+    page.get_by_label("Find", exact=True).fill("0.3, 3.0")  # found by a formula under it
+    page.locator('.row[data-term="3"]').wait_for(state="detached")
+    assert page.locator('.row[data-term="1"]').count() == 1
 
 
 def test_what_the_colours_mean_does_not_move_revert_all_when_it_comes(app, page):
@@ -2143,7 +2166,7 @@ def test_on_a_phone_a_term_is_written_on_a_page_of_its_own(app, browser, city):
     window = browser.new_context(viewport={"width": 402, "height": 700}, has_touch=True)
     page = window.new_page()
     go(page, app, "travel.tour_mode")
-    page.locator('.row[data-term="3"] .pill', has_text="transit pass").click()
+    page.locator('.row[data-term="3"] .ft .pill', has_text="transit pass").click()
     sheet = page.get_by_role("dialog", name="Term 4")
     sheet.wait_for()
     at = sheet.bounding_box()
