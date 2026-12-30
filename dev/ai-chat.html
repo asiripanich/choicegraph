@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/749997c101fae5fc5f88e23d67da441c7dd58ccc">749997c</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/d3f1a21c94e97fe46ed40cb5ccf5862329c8657d">d3f1a21</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -542,6 +542,52 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <li><p><strong>Your runs must put their trips on roads or lines</strong>, and the project must say where the nodes are. <a class="reference internal" href="ui-roads.html"><span class="std std-doc">Roads and transit</span></a> says how.</p></li>
 </ul>
 </section>
+<section id="who-gains-and-which-change-did-what">
+<h2>Who gains, and which change did what<a class="headerlink" href="#who-gains-and-which-change-did-what" title="Link to this heading">¶</a></h2>
+<p>Two more questions that have an answer of their own. Here transit costs half as much and driving a tenth more a mile, for 50,000 households of
+the whole Bay Area:</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/chat-who-gains.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/cc0a3bfecc2a9f6e217db9781cb9638d1aa36837/videos/chat-who-gains.mp4" aria-label="Video: Ask your AI chat who gains, 0:57"></video>
+<figcaption><strong>Video, 0:57.</strong> Half fares and dearer driving: the chat says what each income group gains a day, and how much of the change each of the two did. Recorded with the development version, December 2026, with ActivitySim&#x27;s Bay Area example; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="You ask who gains, and the chat calls who_gains: it asks the model about each person's trips again. You ask which change did it, and the chat calls what_did_what: it runs each change by itself too, then splits the total between them" src="_images/chat-two-questions.svg" /></p>
+<p><strong>&quot;Who gains from that?&quot;</strong> On average a household ends about where it was: it loses a cent a day, which may be chance, and gains 1.2 minutes.
+The average hides people. Those with the lowest incomes gain 26 cents a day, and those with the highest lose 19:</p>
+<p><img alt="The chart of who gains: on average a household loses 20,000 a year it gains 20,000 it gains 40,000 it loses: 0.17 and, from 0.19" src="_images/chat-gains.png" /></p>
+<p><strong>&quot;Which of the two changes did it?&quot;</strong> The dearer driving and the cheaper transit each take about half of the fall in vehicle miles. The new tours that drive to commuter rail are mostly the fares' doing:</p>
+<p><img alt="The chart of what did what. Vehicle miles fall by 97,505 in all, 49,299 of them by the dearer driving and 48,206 by the half fares. Tours that drive to commuter rail rise by 192, of which the fares did 176" src="_images/chat-parts.png" /></p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p></p></th>
+<th class="head"><p>Who gains</p></th>
+<th class="head"><p>Which change did what</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>It takes</p></td>
+<td><p>a run of the scenario and of what it is beside</p></td>
+<td><p>a scenario that changes <a class="reference internal" href="what-did-what.html"><span class="std std-doc">two things or more</span></a></p></td>
+</tr>
+<tr class="row-odd"><td><p>What it costs</p></td>
+<td><p>under a minute for 50,000 households, and no new run</p></td>
+<td><p>more runs: 4 runs in all for two changes, 8 for three. The chat starts them</p></td>
+</tr>
+<tr class="row-even"><td><p>It needs</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code> and a <a class="reference internal" href="who-gains.html#what-a-run-needs"><span class="std std-ref">model that says what a dollar is worth</span></a></p></td>
+<td><p>nothing more</p></td>
+</tr>
+<tr class="row-odd"><td><p>Ask for more</p></td>
+<td><p>by age, cars or another column, or a segment</p></td>
+<td><p>one table in full, or a segment</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The numbers are those of <a class="reference internal" href="who-gains.html"><span class="std std-doc">Who gains</span></a> and <a class="reference internal" href="what-did-what.html"><span class="std std-doc">What did what</span></a>, which say how they are worked out and what they leave out. A group under 20 is not shown, and the chat gets no map of who gains.</p>
+</section>
 <section id="connect-it">
 <h2>Connect it<a class="headerlink" href="#connect-it" title="Link to this heading">¶</a></h2>
 <p>Install choicegraph with what the protocol needs, then start the command once by hand, in a terminal:</p>
@@ -661,6 +707,12 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <tr class="row-odd"><td><p>How does that differ by income?</p></td>
 <td><p>reads another table of the same run</p></td>
 </tr>
+<tr class="row-even"><td><p>Who gains from that, and who loses?</p></td>
+<td><p>says <a class="reference internal" href="#who-gains-and-which-change-did-what">what a day is worth</a> to each group, in dollars and minutes</p></td>
+</tr>
+<tr class="row-odd"><td><p>Which of the changes mattered?</p></td>
+<td><p>splits the change <a class="reference internal" href="#who-gains-and-which-change-did-what">between them</a>, making the runs that it needs</p></td>
+</tr>
 <tr class="row-even"><td><p>How far is it? Stop it.</p></td>
 <td><p>follows a long run, or stops one that the chat started</p></td>
 </tr>
@@ -760,6 +812,7 @@ use the <a class="reference internal" href="ui.html"><span class="std std-doc">b
 values of the settings. A <a class="reference internal" href="#roads-and-lines-on-a-map">map</a> holds roads and lines with their names, places and what they carry in all. They never hold:</p>
 <ul class="simple">
 <li><p>a household, a person or a zone, or a table by zone</p></li>
+<li><p>a map of who gains</p></li>
 <li><p>a count under 20, or a road that fewer than 20 vehicles use</p></li>
 <li><p>the name of the project's folder or a path on your computer. The AI knows a project only by the <code class="docutils literal notranslate"><span class="pre">--name</span></code> that you gave it. When a run fails, the chat only learns at which step, as the message could quote your data</p></li>
 </ul>
@@ -832,6 +885,7 @@ This page is for asking questions of a project that already runs. You can have b
 <li><a class="reference internal" href="#">Ask from an AI chat</a><ul>
 <li><a class="reference internal" href="#what-you-get">What you get</a></li>
 <li><a class="reference internal" href="#roads-and-lines-on-a-map">Roads and lines on a map</a></li>
+<li><a class="reference internal" href="#who-gains-and-which-change-did-what">Who gains, and which change did what</a></li>
 <li><a class="reference internal" href="#connect-it">Connect it</a></li>
 <li><a class="reference internal" href="#several-projects">Several projects</a></li>
 <li><a class="reference internal" href="#what-to-ask">What to ask</a></li>
