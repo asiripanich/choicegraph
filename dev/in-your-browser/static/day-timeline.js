@@ -24,7 +24,7 @@ export function hm(t) {
 // a time in a sentence, and from one to another: "0:36 to 8:29 the next day"
 export const timeSays = (t) => Math.floor(t) > 1440 ? `${hm(t)} the next day` : hm(t);
 export const span = (a, b) => `${hm(a)} to ${timeSays(b)}`;
-export const ONLY = 0.9995;  // a chance above this is as good as certain, whatever else was available
+export const ONLY = 0.9995;  // a chance above this is no real alternative, whatever else was available
 export const RARE = 0.99;  // in the least likely 1% of its kind: the share of the run's choices of that kind that were more likely
 export function chanceSays(p) {
   const q = p * 100;
