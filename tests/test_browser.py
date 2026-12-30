@@ -201,7 +201,7 @@ def once(page, value, holds=bool):
 
 def test_every_screen_opens_and_the_address_keeps_the_place(app, page):
     go(page, app)
-    sees(page, "Every step fits", "header")
+    sees(page, "No problems found", "header")
     assert words(page, "main h1") == "tour_mode"  # the first model, when the address names no step
     screens = page.get_by_role("navigation", name="Screens")
     screens.get_by_role("button", name="Run").click()
@@ -252,7 +252,7 @@ def test_the_graph_shows_what_a_step_feeds_and_opens_it(app, page, city):
     panel.get_by_role("heading", name="make_tours", exact=True).wait_for()
     find.press("Enter")  # the same name once more
     panel.get_by_role("heading", name="tours", exact=True).wait_for()
-    # a file changes: the drawing follows, and says which step does not fit
+    # a file changes: the drawing follows, and says which step has a problem
     spec = city / "packages/travel/models/tour_mode.yaml"
     spec.write_text(spec.read_text(encoding="utf-8").replace("transit_pass", "transit_past"), encoding="utf-8")
     page.get_by_role("button", name=re.compile("^tour mode,")).get_by_text("!").wait_for()
@@ -404,11 +404,17 @@ def test_a_term_that_does_not_fit_is_a_problem_until_it_is_undone(app, page, cit
     page.locator(".sheet textarea").fill("p.b_pass * transit_past")
     sees(page, "There is no transit_past.", ".sheet")
     page.get_by_role("button", name="Save anyway").click()
+    found, helps = (page.locator(f"header {name}").first.bounding_box() for name in (".nofit", ".right > button"))
+    assert found["y"] < helps["y"] + helps["height"] / 2 < found["y"] + found["height"]  # side by side
     page.get_by_role("button", name="1 problem found").click()
     sees(page, "transit_past", ".pop")
+    page.keyboard.press("Escape")
+    page.locator(".head").get_by_role("button", name="1 problem", exact=True).click()
+    sees(page, "transit_past", ".head .pop")
     assert spec.read_bytes() == was.replace(b"p.b_pass * transit_pass", b"p.b_pass * transit_past") != was
     page.get_by_role("button", name="Revert all").click()
-    sees(page, "Every step fits", "header")
+    sees(page, "No problems found", "header")
+    sees(page, "No problems", ".head .fits")
     assert spec.read_bytes() == was
 
 
@@ -508,7 +514,7 @@ def test_options_and_nests_are_moved_added_and_taken_out(app, page, city):
     assert "  e_bike: od.dist <= 12\n" in spec.read_text(encoding="utf-8")
     page.get_by_role("button", name="Take out Ferry").click()
     page.get_by_role("button", name="Take out Ferry").wait_for(state="detached")
-    sees(page, "Every step fits", "header")
+    sees(page, "No problems found", "header")
 
 
 def test_what_an_edit_wrote_shows_with_its_answer_and_not_before(app, page):
@@ -2579,7 +2585,7 @@ def test_the_first_page_imports_a_project_and_opens_another(tmp_path, first_page
     page.get_by_role("button", name="Another folder…").click()
     page.get_by_role("button", name="city project").click()
     page.get_by_role("button", name="Open this project").click()
-    page.get_by_text("✓ Every step fits").wait_for()
+    page.get_by_text("✓ No problems found").wait_for()
     page.go_back()
     page.get_by_role("button", name="Take ours off this list").click()
     page.get_by_role("button", name="ours today").wait_for(state="hidden")
@@ -3124,7 +3130,7 @@ def test_a_household_file_with_other_column_names_is_matched_and_run_with_no_fil
     assert page.get_by_label("Column for home_zone").input_value() == "home_taz"
     said = "households: {file: my_households.csv, rename: {hhno: hh_id, hh_income: income, autos: cars}"
     assert said in (root / "project.yaml").read_text(encoding="utf-8")
-    page.wait_for_selector(".fits")  # lint has looked: every step fits
+    page.wait_for_selector(".fits")  # lint has looked: no problems found
 
     page.get_by_role("navigation", name="Screens").get_by_role("button", name="Run").click()
     page.get_by_label("Save it as").fill("first")
@@ -3603,7 +3609,7 @@ def test_what_was_read_before_an_edit_does_not_hide_the_edit(app, page, city):
     for file in files:
         file.write_text("constants: {walk_limit: 8}\n", encoding="utf-8")
     go(page, app, "scenarios")
-    sees(page, "Every step fits", ".top")
+    sees(page, "No problems found", ".top")
     late = first_late(page, "/api/changes")
     types(page, cell(page, "walk_limit", "short_walks"), "7")
     while not late:
@@ -3820,7 +3826,7 @@ def test_a_project_that_does_not_load_is_mended_on_the_files_page(app, page, cit
     page.get_by_role("button", name="Edit as text").click()
     page.get_by_label("The text of project.yaml").fill(before)
     page.get_by_role("button", name="Check and save").click()
-    page.get_by_text("Every step fits").first.wait_for()
+    page.get_by_text("No problems found").first.wait_for()
     assert file.read_text(encoding="utf-8") == before
 
 
@@ -3974,7 +3980,7 @@ def test_an_answer_from_before_a_revert_does_not_bring_the_changes_back(app, pag
     page.get_by_label("Constant, Shared ride").first.fill("-1.25")
     page.keyboard.press("Enter")
     sees(page, "1 number changed", ".savebar")
-    sees(page, "Every step fits", ".top")
+    sees(page, "No problems found", ".top")
     late: list = []
 
     def first_waits(route):
@@ -4001,7 +4007,7 @@ def test_a_step_that_was_read_before_an_edit_does_not_hide_the_edit(app, page):
     go(page, app, "travel.tour_mode")
     ride, train = page.get_by_label("Constant, Shared ride").first, page.get_by_label("Constant, Train").first
     ride.wait_for()
-    sees(page, "Every step fits", ".top")
+    sees(page, "No problems found", ".top")
     late = first_late(page, "/api/step[?]")
     ride.fill("-1.25")
     page.keyboard.press("Enter")
@@ -4555,7 +4561,7 @@ def test_a_new_step_gets_a_term_a_rule_and_a_place_in_the_loop_and_runs_with_no_
     page.keyboard.type("person.age >= 18")
     page.keyboard.press("Enter")
     sees(page, "3 things changed", ".savebar")
-    sees(page, "Every step fits", "header")
+    sees(page, "No problems found", "header")
 
     page.get_by_role("button", name="Run", exact=True).click()
     page.get_by_label("Save it as").fill("with_bikes")

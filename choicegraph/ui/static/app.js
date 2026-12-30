@@ -339,7 +339,7 @@ function App() {
   const problems = project.problems || [];
   // what a screen reader is told as it changes
   const status = [saving ? "Saving" : changes.total ? `${plural(changes.total, "change")}` : "", project.error ? "A file does not read" :
-    project.looking || (step && step.checked === false) ? "Checking" : problems.length ? `${plural(problems.length, "problem")} found` : "Every step fits"].filter(Boolean).join(". ");
+    project.looking || (step && step.checked === false) ? "Checking" : problems.length ? `${plural(problems.length, "problem")} found` : "No problems found"].filter(Boolean).join(". ");
   const skip = () => focusOn(() => { const to = document.querySelector(".page .sheet") || document.querySelector("main"); if (to) to.tabIndex = -1; return to; });
   const helpAt = placeOf(place, { tab, look: place.screen === "results" ? readHash(place.hash).look : "", loop: isLoop(where.id), arrange: isRun(where.id), add: isAdd(where.id) });
   const frame = (body) => html`<${Stopped.Provider} value=${stopped}><div class=${helps ? "app helped" : "app"}>
@@ -404,7 +404,7 @@ function Top({ project, problems, screen, setScreen, open, stopped, help }) {
     ${OTHERS ? html`<a class="others" href=${OTHERS} title="Open another project, or make one">Projects</a>` : null}<span class="proj">${project.name}</span>${project.extends && project.extends.length ? html`<span class="ext">extends ${project.extends.join(", which extends ")}</span>` : null}
     <nav class="tabs" aria-label="Screens">${tab("project", "Project")}${tab("models", "Models")}${tab("scenarios", "Scenarios")}${tab("run", "Run")}${tab("results", "Results")}${tab("explain", "Explain")}</nav>
     <span class="right">${stopped ? null : project.error ? html`<span class="nofit">A file does not read</span>` :
-      project.looking ? html`<span class="mut">Checking…</span>` : problems.length ? html`<${ProblemCount} problems=${problems} open=${open} />` : html`<span class="fits">✓ Every step fits</span>`}${help}</span>
+      project.looking ? html`<span class="mut">Checking…</span>` : problems.length ? html`<${ProblemCount} problems=${problems} open=${open} />` : html`<span class="fits">✓ No problems<span class="found"> found</span></span>`}${help}</span>
   </header>`;
 }
 
