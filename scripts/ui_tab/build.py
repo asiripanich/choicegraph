@@ -137,6 +137,9 @@ def copy_pages(app: str, out: Path, title: str, ours: Sequence[Path]) -> None:
         if name.endswith(".js"):
             for other in re.findall(r"""(?:from|import)\s*\(?["'](\.{0,2}/[^"']+)["']""", body.decode()):
                 todo.append(urljoin(f"/{name}", other).lstrip("/"))
+        elif name.endswith(".css"):
+            for other in re.findall(r"""url\(["']?([\w./-]+\.\w+)""", body.decode()):
+                todo.append(urljoin(f"/{name}", other).lstrip("/"))
     page = page.replace('"/static/', '"static/').replace("<title>choicegraph<", f"<title>{title}<")
     first = page.index("<script")
     for file in ours:
