@@ -122,7 +122,7 @@ GROUPS = {
             ("capture_chat.py", "WORK/households/quickstart/myregion", "OUT"),
         ),
         """ui-household ui-household-changed ui-household-choice ui-household-find ui-household-modes ui-household-mtc ui-household-person ui-household-starter
-        ui-household-streets ui-household-why ui-other-region _static/chat-chart _static/chat-open-app""",
+        ui-household-streets ui-household-why ui-other-region _static/chat-chart _static/chat-gains _static/chat-open-app _static/chat-parts""",
     ),
     "calibration": Group(
         (("capture_calibrate.py", "DATA", "OUT", "WORK/calibration/myregion"),),

@@ -878,6 +878,17 @@ VIDEOS = (
         section="#roads-and-lines-on-a-map",
     ),
     Video(
+        "chat-who-gains",
+        "Ask your AI chat who gains",
+        "0:54",
+        "ai-chat",
+        "Half fares and dearer driving: the chat says what each income group gains a day, and how much of the change each of the two did.",
+        "Recorded with the development version, December 2026, with ActivitySim's example data",
+        commit="eb019ed56941c8bb1d61f84356dab627bab15a99",
+        group="videos-app",
+        section="#who-gains-and-which-change-did-what",
+    ),
+    Video(
         "in-your-browser",
         "Run a model in your browser",
         "1:14",
