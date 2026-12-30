@@ -111,7 +111,7 @@ export function OnMap({ base, runs, run, asks, found, panels, go, some, clear })
       ${some ? html`<button class="btn" onClick=${clear}>Clear filters</button>` : null}${usual ? html`<button class="btn" onClick=${() => go({ pick: "", at: "", area: "" })}>Start with the usual map</button>` : null}</div></section>` : null}
     ${wait ? html`<${Working}>Counting zone by zone. The first time, this takes some seconds…<//>` : null}
     ${view && ground.view && !wrong ? html`<div class=${wait ? "cresult cdim" : "cresult"} inert=${wait}>${view.why ? html`<section class="ccard cstate"><h2 class="mono">${soft(view.panel)}</h2>
-      <p>This can't be shown on a map: ${view.why}${/[.!?]$/.test(view.why) ? "" : "."}</p>${Object.values(view.panels).some((why) => !why) ? html`<p class="mut">Pick another decision.</p>` : null}</section>`
+      <p>This can't be shown on a map: ${view.why}${/[.!?]$/.test(view.why) ? "" : "."}</p>${Object.values(view.panels).some((why) => !why) ? html`<p class="mut">Pick another choice model.</p>` : null}</section>`
       : html`<${Card} key=${`${view.panel} ${view.by} ${view.at}`} view=${view} ground=${ground.view} panel=${panels.find((p) => p.name === view.panel)} base=${base} asks=${asks} some=${some} go=${go} clear=${clear} />`}</div>` : null}`;
 }
 

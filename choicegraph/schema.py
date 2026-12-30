@@ -255,7 +255,7 @@ PROJECT = obj(
         ),
         "seed": described(
             INT,
-            "where the random draws start: the same seed makes the same choices again, another one shows how much is luck",
+            "where the random draws start: the same seed makes the same choices again, another one shows how much of a result is random variation",
             "Random seed",
         ),
         "data": described(
@@ -357,7 +357,7 @@ PROJECT = obj(
             {"type": ["string", "integer"]},
             "go on without households whose choosers have no available alternative: none (stop, the default), "
             "a number of households, or a share of them such as 0.01%",
-            "Someone with no possible choice",
+            "A chooser with no available alternative",
         ),
         "method": described(
             {"enum": ["monte_carlo", "eet"]},
@@ -396,9 +396,9 @@ PROJECT = obj(
                                 }
                             ),
                         ],
-                        "description": "checkpoints a run writes as it goes, to carry on from: all, none (the default) or "
+                        "description": "checkpoints a run writes as it goes, to restart from: all, none (the default) or "
                         "the steps; keep: latest leaves the newest",
-                        "title": "Places to carry on from",
+                        "title": "Checkpoints",
                     },
                     "passes": {
                         "anyOf": [
@@ -663,7 +663,7 @@ _BALANCE = described(
 _SUPPLY = described(
     STR, "a formula of how many there is room for in each alternative, such as dest.jobs", "Room in each"
 )
-_SEGMENT = described(STR, "a column of the choosers: each of its values has prices of its own", "Prices by")
+_SEGMENT = described(STR, "a column of the choosers: each of its values has prices of its own", "Separate prices by")
 _DEMAND = described(STR, "a formula of how much room one chooser takes; 1 without it", "Room that one takes")
 LEGS = {
     "orig": ("the zone that skims start from", "From"),
@@ -695,7 +695,7 @@ CHOICE_SPEC = obj(
         "unit": described(STR, "the table of choosers", "Who chooses"),
         "type": described(
             {"enum": ["mnl", "nested_logit"]},
-            "mnl: options compete alike; nested_logit: options of one nest compete more with each other",
+            "mnl: alternatives compete alike; nested_logit: alternatives of one nest compete more with each other",
             "Type of model",
         ),
         "alternatives": described(
@@ -889,23 +889,29 @@ _PLAIN_MODEL = {
 
 
 _FOUND = {  # how shadow prices are found: a key -> what it does, and its name
-    "max_iterations": ("the most rounds; it stops sooner once everything fits", "Rounds at most"),
-    "damping": ("how far each round moves the prices, above 0 and at most 1", "Size of a move"),
-    "tolerance": ("the largest gap allowed, as a share of the target: 0.005 is half a percent", "Gap allowed"),
+    "max_iterations": ("the most iterations; it stops sooner once every target is met", "Iterations at most"),
+    "damping": ("how far each iteration moves the prices, above 0 and at most 1", "Size of a move"),
+    "tolerance": ("the largest gap allowed, as a share of the target: 0.005 is half a percent", "Tolerance"),
     "max_iterations_saved": (
-        "the most rounds of a run that starts from saved prices; as many as without them when it is empty",
-        "Rounds at most, from saved prices",
+        "the most iterations of a run that starts from saved prices; as many as without them when it is empty",
+        "Iterations at most, from saved prices",
     ),
-    "size_threshold": ("targets of this size or less do not count in the check of the fit", "Ignore targets up to"),
-    "target_threshold": ("zones with a smaller target are not looked at", "Smallest target looked at"),
-    "percent_tolerance": ("how far a zone may be off its target, in percent", "Off target allowed"),
-    "fail_threshold": ("it stops once this share of the zones or fewer are off, in percent", "Zones that may be off"),
-    "daysim_absolute_tolerance": ("how far a zone may be off its target, in people", "Off target allowed, in people"),
-    "daysim_percent_tolerance": ("how far a zone may be off its target, in percent", "Off target allowed"),
+    "size_threshold": (
+        "targets of this size or less are left out when the targets are checked",
+        "Ignore targets up to",
+    ),
+    "target_threshold": ("zones with a smaller target are not checked", "Smallest target checked"),
+    "percent_tolerance": ("how far a zone may be off its target, in percent", "Tolerance"),
+    "fail_threshold": (
+        "it stops once this share of the zones or fewer are off, in percent",
+        "Zones that may be outside it",
+    ),
+    "daysim_absolute_tolerance": ("how far a zone may be off its target, in people", "Tolerance, in people"),
+    "daysim_percent_tolerance": ("how far a zone may be off its target, in percent", "Tolerance"),
 }
 _SOLVE = {
     "method": described(
-        STR, "how the prices are found: expected, or a method of the step's kind", "How they are found"
+        STR, "how the prices are found: expected, or a method of the step's kind", "Shadow pricing method"
     ),
     **{k: described({"type": ["number", "null"], "minimum": 0}, *_FOUND[k]) for k in SOLVE_KEYS if k in _FOUND},
     "scale_targets": described(
@@ -1401,7 +1407,7 @@ CALIBRATION = obj(
         "parameters": {
             "anyOf": [{"type": "array", "items": _MOVED}, _MOVED, {"type": "null"}],
             "description": "the coefficients that may move: a list of entries with rows:",
-            "title": "What may move",
+            "title": "Coefficients to adjust",
         },
         "survey": {
             "anyOf": [
@@ -1426,7 +1432,7 @@ CALIBRATION = obj(
         },
         "watch": described(NAMES, "summaries to report before and after, with no target", "Also report"),
         "passes": described(
-            {"type": "integer", "minimum": 1}, "how many times it runs the models again at most (6)", "Rounds at most"
+            {"type": "integer", "minimum": 1}, "how many times it runs the models again at most (6)", "Passes at most"
         ),
         "method": {
             "anyOf": [

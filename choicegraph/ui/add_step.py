@@ -320,12 +320,12 @@ def _options(given: Any) -> list[str]:
     said = given.split(",") if isinstance(given, str) else given or []
     options = [str(x).strip() for x in said if str(x).strip()]
     if len(options) < 2:
-        raise EditError("a choice has two options at least: write them with a comma between")
+        raise EditError("a choice has two alternatives at least: write them with a comma between")
     if len(set(options)) < len(options):
-        raise EditError("two of the options have the same name")
+        raise EditError("two of the alternatives have the same name")
     wrong = next((x for x in options if not re.fullmatch(r"\w+", x) or x in ("name", "index", "value")), None)
     if wrong:
-        raise EditError(f"{wrong!r} is not a name for an option: use letters, digits and _")
+        raise EditError(f"{wrong!r} is not a name for an alternative: use letters, digits and _")
     return options
 
 

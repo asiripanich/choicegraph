@@ -295,13 +295,16 @@ def _run(ws: "Workspace", loaded: "_Loaded") -> dict:
     project, here = _project(ws, loaded), _own(ws.root / local.FILE)[1]
     methods = [["eet", "Explicit error terms"], ["monte_carlo", "Monte Carlo draws"]]
     luck = (
-        "Each person keeps the same luck from pass to pass, so a loop settles in fewer passes."
+        "Each person keeps the same random draws from pass to pass, so a loop settles in fewer passes."
         if project.holds("method") == "eet"
         else "One draw against the probabilities, as ActivitySim does. A loop needs more passes."
     )
     rows = [
         project.row("method", control={"kind": "buttons", "choices": methods}, says=luck),
-        project.row("seed", says="The same seed makes the same choices again. Another one shows how much is luck."),
+        project.row(
+            "seed",
+            says="The same seed makes the same choices again. Another one shows how much of a result is random variation.",
+        ),
         project.row(
             "sample",
             control=_sample(project.holds("sample")),
@@ -311,7 +314,7 @@ def _run(ws: "Workspace", loaded: "_Loaded") -> dict:
         project.row(
             "skip_failed_households",
             control=_skipped(project.holds("skip_failed_households")),
-            says="A household whose person has nothing to choose from. Those left out are listed in the results.",
+            says="What to do with a household where somebody has no available alternative. Those left out are listed in the results.",
         ),
     ]
     add = {

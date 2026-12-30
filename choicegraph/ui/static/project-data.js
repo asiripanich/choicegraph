@@ -142,14 +142,14 @@ function Skims({ skims: s, changes, send, undo }) {
       ${k ? html`<div class="sfrom"></div>` : html`<${From} from=${s.from} mine=${mine} name="the skims" undo=${undo} />`}</div>
       ${k || !l.files.length ? null : html`<div class="srow under"><div class="sname">Small zones</div><div class="sctl"><${Control} control=${{ kind: "file", choices: s.choices.filter((c) => !c.endsWith(".omx") && !l.files.includes(c)), empty: "none" }} value=${l.small} label="Small zones" save=${(f) => layer(0, { small: f || "" })} /></div>
         <div class="ssays">Two levels of zones: the folder of the small ones, with the skims between pairs of them.</div><div class="sfrom"></div></div>`}`)}
-    ${s.times.map((x, k) => html`<div class="srow stimes" key=${x.pattern}><div class="sname">Read times a number</div>
+    ${s.times.map((x, k) => html`<div class="srow stimes" key=${x.pattern}><div class="sname">Scaled skims</div>
       <div class="sctl"><${Box} class="sbox left mono" aria-label=${`Which skims ${k + 1}`} value=${x.pattern} save=${(p) => put(k, ([, n]) => [p, n])} />
         <span class="mut">×</span><${Box} class="sbox" inputmode="decimal" aria-label=${`Number for ${x.pattern}`} value=${x.number} save=${(n) => put(k, ([p]) => [p, n])} />
         <button class="link" disabled=${locked} aria-label=${`Delete ${x.pattern}`} onClick=${() => save(s.layers, times.filter((_, i) => i !== k))}>Delete</button></div>
       <div class="ssays">${x.warn ? html`<span class="warn">${x.warn}</span>` : `${x.fits === null ? "" : `${plural(x.fits, "skim")}. `}${k ? "" : "* is any text, a|b is either. Every period of them."}`}</div><div class="sfrom"></div></div>`)}
     ${more ? html`<${NewOne} more=${more} choices=${s.choices} taken=${times.map(([p]) => p)} close=${() => setMore(null)}
       add=${(a, n) => more.kind === "layer" ? save([...s.layers, { files: [a], small: "" }]) : save(s.layers, [...times, [a, n]])} />` : s.layers.length ? html`<div class="sadd row-gap">
-      <button class="btn" disabled=${locked} onClick=${() => setMore({ kind: "times" })}>Read some times a number</button>
+      <button class="btn" disabled=${locked} onClick=${() => setMore({ kind: "times" })}>Scale some skims</button>
       <button class="btn" disabled=${locked} onClick=${() => setMore({ kind: "layer" })}>Lay ${many ? "more" : "other"} skims over these</button></div>` : null}</div></section>`;
 }
 
@@ -161,9 +161,9 @@ function NewOne({ more, choices, taken, add, close }) {
   const ready = name.trim() && (!times || number.trim()) && !wrong;
   const save = () => { if (ready) add(name.trim(), number.trim()); };
   return html`<div class="srow adding" onKeyDown=${(e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") save(); if (e.key === "Escape") close(); }}>
-    <div class="sname">${times ? "Read times a number" : "Skims over them"}</div>
+    <div class="sname">${times ? "Scaled skims" : "Skims over them"}</div>
     <div class="sctl"><input ref=${box} class=${`sbox left mono${times ? "" : " wide"}`} list=${times ? null : "skims-to-lay-over"} aria-label=${times ? "Which skims" : "File of the skims"} placeholder=${times ? "*_FAR" : "a file"} value=${name} onInput=${(e) => setName(e.target.value)} />
       ${times ? html`<span class="mut">×</span><input class="sbox" inputmode="decimal" aria-label="Number" placeholder="1.2" value=${number} onInput=${(e) => setNumber(e.target.value)} />` : html`<datalist id="skims-to-lay-over">${choices.map((c) => html`<option value=${c}></option>`)}</datalist>`}</div>
-    <div class="ssays">${wrong ? html`<span class="warn">${wrong}</span>` : times ? "* is any text, a|b is either. 1.2 is 20% more. For one scenario, see the Scenarios tab." : "A skim that both have is read from this one."}</div>
+    <div class="ssays">${wrong ? html`<span class="warn">${wrong}</span>` : times ? "* is any text, a|b is either. They are multiplied by the number: 1.2 is 20% more. For one scenario, see the Scenarios tab." : "A skim that both have is read from this one."}</div>
     <div class="sfrom row-gap"><button class="btn strong" disabled=${!ready} onClick=${save}>Add</button><button class="link" onClick=${close}>Cancel</button></div></div>`;
 }

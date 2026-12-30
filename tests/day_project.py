@@ -227,7 +227,7 @@ labels: {the way: [walk, wait]}
 
 WORDS = """
 steps: {trip_mode_choice: Each trip chooses how it goes.}
-asks: {trip_mode_choice: How to make this trip, workplace_location: Where to work}
+asks: {trip_mode_choice: Trip mode choice, workplace_location: Workplace location}
 names: {WALK: On foot, CAR: By car, BUS: By bus}
 terms: {trip_mode_choice.car: a car of one's own}
 data: {orig.access: jobs in reach}

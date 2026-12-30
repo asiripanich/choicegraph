@@ -7,7 +7,7 @@ PROJECT is the project of docs/quickstart.md, with its run `base` (docs/capture_
 a browser to use instead of Playwright's own. What the AI would ask for is asked for here: a scenario in which transit costs half as much is written and
 run, unless the project has it. The words of the page's example come from the same run.
 
-The charts of who gains and of which change did what (docs/_static/chat-gains.png and chat-parts.png) need trips as long as a region's, or dearer
+The charts of who gains and of the effect of each change (docs/_static/chat-gains.png and chat-parts.png) need trips as long as a region's, or dearer
 driving costs next to nothing. They are of a project made beside PROJECT, PROJECT-gains: the MTC starter on 50,000 households of the whole
 region, with explicit error terms and no shadow prices (docs/who-gains.md). DATA holds `region-50k/` and `skims/`, as
 `scripts/data_pack.sh use DATA region-50k skims` copies them.
@@ -62,7 +62,7 @@ def finish(chat: Chat, scenario: str = "") -> None:
 
 
 def told_apart(project: Path, data: Path) -> dict[str, dict]:
-    """The charts of who gains and of which change did what, by the name of their picture."""
+    """The charts of who gains and of the effect of each change, by the name of their picture."""
     region = project.with_name(f"{project.name}-gains")
     if not region.exists():
         (region / "inputs").mkdir(parents=True)

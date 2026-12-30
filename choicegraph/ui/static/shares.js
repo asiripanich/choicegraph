@@ -56,7 +56,7 @@ export function Shares({ step, edit, undo, open, find, finder, changes }) {
     ${key ? html`<${MatchPanel} key=${key.name} item=${key} file=${step.model.file} change=${changeOf(key)} edit=${edit} undo=${undo} open=${open} />` : null}
     <div class=${`sheet${sheet.clock ? " clock" : ""}`}><div style=${`min-width: ${20 + widths.reduce((a, b) => a + b, 0) + sheet.columns.length * wide}px`}>
       <div class="tr th sgh" style=${`grid-template-columns: ${cols}`}><span class="stick" style="left: 0"></span><span class="lastk stick" style=${`grid-column: span ${n}; left: 20px`}><b>Match by</b>, the keys of this table</span>
-        <span style=${`grid-column: span ${sheet.columns.length}`}>${sheet.clock ? "Chance of each hour" : "Chance of each option"}</span></div>
+        <span style=${`grid-column: span ${sheet.columns.length}`}>${sheet.clock ? "Probability of each hour" : "Probability of each alternative"}</span></div>
       <div class="tr th shh" style=${`grid-template-columns: ${cols}`}><span class="stick" style="left: 0"></span>
         ${keys.map((k, j) => html`<span class=${`stick ${mark(j)}`} style=${`left: ${from[j]}px`}><button class=${`kh${j === on ? " on" : ""}`} onClick=${() => flip(k.name)}>${soft(k.name)}</button></span>`)}
         ${sheet.columns.map((c) => html`<span class="hc" title=${c.id}>${sheet.clock ? hourName(c.hour) : c.name}</span>`)}</div>

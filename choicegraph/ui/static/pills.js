@@ -32,7 +32,7 @@ const words = (key) => key === "alt" ? "option" : key.replace(/_/g, " ");
 export function shown(names, ps, i, view, mean) {
   const { k, t, key, name } = ps[i], file = view === "names";
   if (k === "coef") {
-    const by = key.join() === names.usualKey.join() ? "" : key.length ? `by ${key.map(words).join(", ")}` : "one number";
+    const by = key.join() === names.usualKey.join() ? "" : key.length ? `by ${key.map(words).join(", ")}` : "one coefficient";
     return { as: "pill", look: COEF, text: file ? name : bare(name), title: t, by };
   }
   if (k === "name") {
@@ -112,7 +112,7 @@ export function formulaOf(model, one, view = "words", { narrow = false, ask = nu
   return it;
 }
 
-export const VIEWS = [["words", "Words", "What each name is, in a word or two"], ["names", "Names", "The names as the file has them"], ["text", "Text", "The text of the file, as it is"]];
+export const VIEWS = [["words", "Labels", "What each name is, in a word or two"], ["names", "Names", "The names as the file has them"], ["text", "YAML", "The YAML of the file, as it is"]];
 // the switch between them: beside the head of the table of the formulas, or over formulas that stand in no table
 export function Views() {
   const { view, pick } = useContext(Spec), small = usePhone();

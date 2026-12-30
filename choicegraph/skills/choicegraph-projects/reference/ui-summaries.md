@@ -13,7 +13,7 @@ On the Results tab you make both with a few clicks. Runs that you saved before s
 
 ## Make a summary
 
-On the Results tab, **+ New summary** stands under the list of decisions. It opens a page of three parts.
+On the Results tab, **+ New summary** stands under the list of choice models. It opens a page of three parts.
 
 ![a new summary: the rows of tours, the share of each tour mode within each income group, and below, the table counted in the run base](https://cg.amarin.dev/stable/_images/ui-summary-new.png)
 

@@ -19,9 +19,9 @@ changes:
   school_escort_trip_modes: {why: A parent drove the child., first: "Alone, the child would have chosen"}
 
 asks:
-  school_ride_there: Who drives the child to school
-  school_ride_back: Who drives the child home
-  school_run_hours: How long a school run takes
+  school_ride_there: Ride to school
+  school_ride_back: Ride home from school
+  school_run_hours: School run duration
 
 names:
   RIDE: Passenger in a car
@@ -54,8 +54,8 @@ names:
   chauf2: Second parent who may drive
   run_rank: Place among the children who go to school
   same_school: Same school as the next younger child
-  ride_there: Who drives the child to school
-  ride_back: Who drives the child home
+  ride_there: Ride to school
+  ride_back: Ride home from school
   drop_off: Leaves for work with a child
   pick_up: Leaves work to bring a child home
   run_out: Leaves only to take a child to school
@@ -541,5 +541,5 @@ pills:
   PARK_BACK_WAIT: minutes waiting, park and ride back
   PARK_BACK_RIDE: minutes on board, park and ride back
   PARK_BACK_BOARDS: boardings, park and ride back
-  logsum.mode_out: ease of travel out
-  logsum.mode_back: ease of travel back
+  logsum.mode_out: mode choice logsum, outbound
+  logsum.mode_back: mode choice logsum, return

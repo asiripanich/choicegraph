@@ -163,7 +163,7 @@ function Card({ view, ground, base, run, first, wanted, others, asks, go, slot, 
   return html`<div class="cask">
       ${roads && transit ? html`<div class="cviews" role="group" aria-label="What to see"><button aria-pressed=${!onLines} onClick=${() => show({ what: "" })}>Roads</button><button aria-pressed=${onLines} onClick=${() => show({ what: "transit" })}>Transit</button></div>` : null}
       ${live ? html`<${HomesAsk} view=${homes.view} splits=${splits} group=${theirGroup} area=${asks.area} go=${go} />` : null}
-      ${!live && (run || splits.length) ? html`<div class="cviews" role="group" aria-label="What the map says"><button aria-pressed=${!compared && !group} onClick=${() => go({ see: "" })}>${onLines ? "Riders" : "How full"}</button>
+      ${!live && (run || splits.length) ? html`<div class="cviews" role="group" aria-label="What the map says"><button aria-pressed=${!compared && !group} onClick=${() => go({ see: "" })}>${onLines ? "Riders" : "Volume / capacity"}</button>
         ${splits.length ? html`<button aria-pressed=${!!group} onClick=${() => go({ see: "who" })}>Who uses it</button>` : null}${run ? html`<button aria-pressed=${compared} onClick=${() => go({ see: "change" })}>Change from ${base}</button>` : null}</div>` : null}
       ${group && !live ? html`<label class="cask-one"><span>Group</span><select value=${`${group.by}:${group.value}`} onChange=${(e) => go({ who: e.target.value })}>${splits.map((s) =>
         html`<optgroup key=${s.by} label=${s.said}>${s.values.map((v) => html`<option key=${v.value} value=${`${s.by}:${v.value}`}>${v.said}</option>`)}</optgroup>`)}</select></label>` : null}

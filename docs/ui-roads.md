@@ -13,7 +13,7 @@ This is the [whole Bay Area](bay-area.md) in the evening peak: 360 km of road ar
 
 | Map | Width | Colour |
 |---|---|---|
-| **Roads**, **How full** | vehicles | the volume over the capacity: grey under 70%, then darker, and darkest over 100% |
+| **Roads**, **Volume / capacity** | vehicles | the volume over the capacity: grey under 70%, then darker, and darkest over 100% |
 | **Transit**, **Riders** | riders | the type of line |
 | **Who uses it** | how many of the group that you picked | their share there: grey for much less than on the whole network, then darker violet for more |
 | **Change from** the base | how many more or fewer | blue for more, orange for less, grey within 2% |

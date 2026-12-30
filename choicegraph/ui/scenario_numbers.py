@@ -268,13 +268,13 @@ def set_numbers(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
         _, model, name = sheet.parts_of(str(args.get("row") or ""))
         whole = sheet.Project(ws, ws._loaded()).whole(model, name)
         if whole is None:
-            raise EditError(f"{name} of {model} has no numbers to change one by one")
+            raise EditError(f"{name} of {model} has no values to change one by one")
         state = said(lambda m, n: whole if (m, n) == (model, name) else None, column.cells()).get(whole.row, State())
         asked = {k: str(v or "").strip() for k, v in (args.get("values") or {}).items()}
         if "all" in args:
             asked = dict.fromkeys((whole.cells[k].shown for k in whole.live), str(args["all"] or "").strip())
         if unknown := next((n for n in asked if n not in whole.at), None):
-            raise EditError(f"{name} of {model} has no number {unknown}")
+            raise EditError(f"{name} of {model} has no value {unknown}")
         for shown_as, value in asked.items():
             if value:
                 _number(shown_as if len(asked) == 1 else name, value)

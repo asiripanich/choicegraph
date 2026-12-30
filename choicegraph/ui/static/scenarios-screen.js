@@ -18,7 +18,7 @@ import { edited, everyone, forGroup, Legend, Lines, underTheirs } from "./scenar
 const MANY = 12;  // the rows of one part, or of one model, that show without being asked for
 const REST = 600;  // milliseconds that the typing rests before the saved runs are asked for: each answer takes about a second
 const DATA = "People, land use and networks";
-const PARTS = { inputs: DATA, "skim files": DATA, skims: "Skims, read times a number", constants: "Constants", options: "Options", coefficients: "Coefficients" };
+const PARTS = { inputs: DATA, "skim files": DATA, skims: "Scaled skims", constants: "Constants", options: "Options", coefficients: "Coefficients" };
 const partOf = (row) => `${row.part === "skim files" ? "inputs" : row.part}/${row.model}`;
 // the changes of the project, so that what an edit did is said until something else changes
 const signOf = (changes) => JSON.stringify(changes.groups.flatMap((g) => g.items.map((c) => [c.id, c.now])));
@@ -214,13 +214,13 @@ export function ScenariosScreen({ changes, post, promote, undo, reads, open, run
           ${(r) => html`<${r.numbers ? Numbers : Row} key=${r.id} r=${r} ...${r.numbers ? { shown: opened[r.id], show: (column) => setOpened({ ...opened, [r.id]: column }), change: (c, args) => change(c, r, args), tell: say, latest: () => lately.current } : {}} columns=${columns} first=${first} grid=${grid} fresh=${says && said.row === r.id ? said.its : []} changes=${changes} put=${put} undo=${undo} drop=${() => drop(r)} groups=${sheet.offers.groups} addFor=${addFor} every=${everyone(rows, r)} note=${notes[r.id]} />`}<//>`)}
         ${rows.length && depths.length && sheet.offers.coefficients.length && !rows.some((r) => r.part === "coefficients") ? html`<${Same} grid=${grid} columns=${columns} change=${() => { kept.set("scenarios kind", "coefficients"); setForm(null); setTimeout(() => setForm("row")); }} />` : null}
         </div>` : html`<div class="scn-none"><p><b>There is no scenario yet.</b> A scenario is a small file of what differs from the project: a price, a skim that is read 20% faster, the people and the roads of another year. Another scenario can start from it, and the project itself stays as it is.</p>
-        <p>A study says which numbers nobody knows exactly, and by how much they may be off. It runs the project many times and tells how far the results can move.</p></div>`}
+        <p>An uncertainty study says which values nobody knows exactly, and by how much they may be off. It runs the project many times and tells how far the results can move.</p></div>`}
       <div class="scn-more">${adding ? html`<${NewScenario} key=${`${form.kind} ${form.like ? form.like.id : ""} ${form.extends || ""}`} kind=${form.kind} columns=${columns} offers=${sheet.offers} like=${form.like} below=${form.extends} send=${send} done=${(name) => made(`${form.kind}/${name}`)} begin=${begin} close=${() => setForm(null)} />` :
         form && form.start ? html`<${StartFrom} key=${form.start.id} c=${form.start} save=${(from) => start(form.start, from)} close=${() => setForm(null)} />` :
         html`<button class=${`btn${form || bare ? "" : " strong"}`} onClick=${() => setForm({ kind: "scenario" })}>New scenario</button>
-          <button class="btn" disabled=${Boolean(draft)} title=${draft ? `Give ${draft} a range first` : ""} onClick=${() => setForm({ kind: "study" })}>New study</button>
+          <button class="btn" disabled=${Boolean(draft)} title=${draft ? `Give ${draft} a range first` : ""} onClick=${() => setForm({ kind: "study" })}>New uncertainty study</button>
           ${columns.length ? html`<button class=${`btn${bare && !form ? " strong" : ""}`} aria-expanded=${form === "row" ? "true" : "false"} onClick=${() => setForm(form === "row" ? null : "row")}>Change something${bare ? "" : " else"}</button>` : null}
-          ${sheet.finds ? html`<button class="btn" title="The value of one number at which a result is what you want" onClick=${() => find()}>Find a value</button>` : null}`}</div>
+          ${sheet.finds ? html`<button class="btn" title="Search for the value at which a result reaches your goal" onClick=${() => find()}>Goal seek</button>` : null}`}</div>
       ${settled ? html`<${StudySettings} c=${settled} set=${setting(settled)} changes=${changes} undo=${undo} close=${() => setForm(null)} />` : null}
       ${form === "row" ? html`<${SomethingElse} ranges=${columns.every(isStudy)} offers=${sheet.offers} there=${rows.map((r) => r.id)} add=${add} close=${() => setForm(null)} />` : null}
     </div>` : error ? null : html`<p class="loading">Reading the scenarios…</p>`}

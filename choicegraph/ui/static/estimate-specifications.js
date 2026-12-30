@@ -67,16 +67,16 @@ function List({ all, to, on, best, late, pick }) {
   const row = (x) => {
     const g = gain(x), t = x.test, width = `${50 * Math.abs(g || 0) / most}%`, says = x.error ? "Its files do not read" : STATES[x.state];
     return html`<tr key=${x.name} class=${on && on.name === x.name ? "on" : ""} onClick=${() => x.name !== to && pick(x.name)}>
-      <td><button class="sp-name" disabled=${x.name === to} aria-pressed=${on && on.name === x.name ? "true" : "false"}>${soft(plainly(x.name))}</button>${x.in_project && x.name !== PROJECT ? html`<span class="chip">in the project</span>` : null}${x.name === best ? html`<span class="chip good" title="It has the lowest BIC">best for its size</span>` : null}
+      <td><button class="sp-name" disabled=${x.name === to} aria-pressed=${on && on.name === x.name ? "true" : "false"}>${soft(plainly(x.name))}</button>${x.in_project && x.name !== PROJECT ? html`<span class="chip">in the project</span>` : null}${x.name === best ? html`<span class="chip good" title="It has the lowest BIC">lowest BIC</span>` : null}
         <small>${x.name === PROJECT ? "The project's model" : x.description}</small>${says ? html`<small class="sp-care">${first(says)}</small>` : null}</td>
       <td class="r sp-wide">${x.side ? x.side.fitted : ""}</td><td class="r sp-wide">${x.side ? signed(x.side.log_likelihood) : ""}</td>
       <td class="sp-bar sp-wide" aria-hidden="true">${x.side && base !== null ? html`<span>${g ? html`<i class=${g > 0 ? "up" : "down"} style=${{ width }}></i>` : null}</span>` : null}</td>
       <td class="r">${g === null || x.name === to ? "" : group(Math.abs(g), 1)}<small>${!g || x.name === to ? "" : g > 0 ? "better" : "worse"}</small></td>
       <td>${x.name === to ? html`<span class="mut">compared with</span>` : !x.side ? "" : !x.same_choices ? html`<span class="mut">other choices</span>` : t ? html`<span class=${t.tone}>${t.word}</span>${t.chance === null || t.word === "The same" ? null : html`<small>by chance: ${chance(t.chance)}</small>`}` : ""}</td></tr>`;
   };
-  return html`<table class=${`sp-list${late ? " late" : ""}`}><thead><tr><th>Click one to see what it says</th><th class="r sp-wide">fitted</th><th class="r sp-wide">log-likelihood</th><th class="sp-wide"></th><th class="r" title="BIC: twice the log-likelihood, with a charge for each number that is fitted">fit for its size</th><th title="By chance: how often a survey of other people would show as large a difference between two that are as good">test</th></tr></thead>
+  return html`<table class=${`sp-list${late ? " late" : ""}`}><thead><tr><th>Click one to see what it says</th><th class="r sp-wide">fitted</th><th class="r sp-wide">log-likelihood</th><th class="sp-wide"></th><th class="r" title="BIC: twice the log-likelihood, with a charge for each coefficient that is fitted">BIC</th><th title="By chance: how often a survey of other people would show as large a difference between two that are as good">test</th></tr></thead>
     <tbody>${sorted.map(row)}</tbody></table>
-    ${all.some((x) => x.test && x.test.tone && gain(x) && (gain(x) > 0) !== (x.test.tone === "better")) ? html`<p class="mut sm">The two can disagree: BIC charges each number that is fitted, and the test asks only whether chance alone could make the difference.</p>` : null}`;
+    ${all.some((x) => x.test && x.test.tone && gain(x) && (gain(x) > 0) !== (x.test.tone === "better")) ? html`<p class="mut sm">The two can disagree: BIC charges each coefficient that is fitted, and the test asks only whether chance alone could make the difference.</p>` : null}`;
 }
 
 // ---------------------------------------------------------------------- one more
@@ -130,12 +130,12 @@ function Pair({ name, signature, on, to, best, going, fitted, fit, send, terms, 
 function Verdict({ c, many, first: a, second: b }) {
   const about = many ? html`<b>${first(c.models.join(" and ").replace(/_/g, " "))}: </b>` : null;
   if (c.why) return html`<div class="fit care">${about}<b>These two can't be compared.</b> ${first(c.why)}.</div>`;
-  const how = c.test === "ratio" ? `One is a special case of the other, so this is a likelihood ratio test: ${group(c.value, 1)} for ${plural(c.extra, "number")}.` :
+  const how = c.test === "ratio" ? `One is a special case of the other, so this is a likelihood ratio test: ${group(c.value, 1)} for ${plural(c.extra, "coefficient")}.` :
     c.test === "closeness" ? `Neither is a special case of the other, so this is Vuong's test, with the choices of a household taken together: z = ${signed(c.value)}.` : "";
   const row = (words, key, d) => html`<tr><td>${words}</td>${[c.first, c.second].map((s) => html`<td class="r">${s[key] === null ? "" : signed(s[key], d)}</td>`)}</tr>`;
   return html`<p>${about}${c.tone ? html`<span class=${c.tone}>${c.word}.</span> ` : null}${[a, b].some((n) => n !== PROJECT && c.said.startsWith(n)) ? c.said : first(c.said)}.</p>
     <table class="sp-num sp-sides"><thead><tr><th>${group(c.choices)} choices of ${group(c.households)} households</th><th class="r">${soft(plainly(a))}</th><th class="r">${soft(plainly(b))}</th></tr></thead>
-      <tbody>${row("Numbers that are fitted", "fitted", 0)}${row("Log-likelihood (nearer 0 is better)", "log_likelihood", 1)}${c.weighted ? null : row("BIC (lower is better)", "bic", 1)}</tbody></table>
+      <tbody>${row("Coefficients that are fitted", "fitted", 0)}${row("Log-likelihood (nearer 0 is better)", "log_likelihood", 1)}${c.weighted ? null : row("BIC (lower is better)", "bic", 1)}</tbody></table>
     ${how ? html`<p class="mut sm">${how}</p>` : null}`;
 }
 
@@ -150,11 +150,11 @@ function Numbers({ rows, names, many }) {
   const told = rows.filter((r) => [r.first, r.second].some((s) => s && s.fitted) || !r.first || !r.second), shown = all || told.length <= LONG + 2 ? told : told.slice(0, LONG), same = rows.length - told.length;
   const cell = (s) => !s ? html`<span class="mut">not in it</span>` : !s.fitted ? html`${said(s.value)} <small>${s.why ? `stays: ${s.why}` : "stays"}</small>` :
     html`${said(s.value)} <small>${s.error === null ? "" : `±${said(SURE * s.error)}`}</small>${s.turned ? html` <span class="chip bad" title="It started on the other side of 0">sign turned</span>` : null}`;
-  return html`<h3>Their numbers</h3><p class="mut sm">Those that differ most come first. ± holds the value 95 times of 100, by the chance of who was asked.</p>
+  return html`<h3>Their coefficients</h3><p class="mut sm">Those that differ most come first. ± holds the value 95 times of 100, by the chance of who was asked.</p>
     <div class="es-wide"><table class="sp-num"><thead><tr><th></th>${names.map((n) => html`<th class="r">${soft(plainly(n))}</th>`)}</tr></thead>
       <tbody>${shown.map((r, i) => html`${many && r.model !== (shown[i - 1] || {}).model ? html`<tr class="es-of"><th colspan="3" scope="colgroup"><b>${first(r.model.replace(/_/g, " "))}</b></th></tr>` : null}<tr><td title=${r.name}>${soft(first(r.said))}</td><td class="r">${cell(r.first)}</td><td class="r">${cell(r.second)}</td></tr>`)}</tbody></table></div>
     ${shown.length < told.length ? html`<button class="link" onClick=${() => setAll(true)}>Show the other ${told.length - shown.length}</button>` : null}
-    ${same ? html`<p class="mut sm">${plural(same, "number")} ${same === 1 ? "stays" : "stay"} as ${same === 1 ? "it was" : "they were"} in both.</p>` : null}`;
+    ${same ? html`<p class="mut sm">${plural(same, "coefficient")} ${same === 1 ? "stays" : "stay"} as ${same === 1 ? "it was" : "they were"} in both.</p>` : null}`;
 }
 
 // ---------------------------------------------------------------------- a run with it, which changes nothing in the project

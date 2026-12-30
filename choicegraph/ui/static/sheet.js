@@ -56,8 +56,8 @@ export function Legend({ model }) {
   const scale = scaleOf(model);
   const steps = [-1, -0.6, -0.3, -0.1, -0.02, 0, 0.02, 0.1, 0.3, 0.6, 1].map((k) => tint(k * scale, scale));
   const cap = fmt(scale, 1);
-  return html`<span class="legend"><span class="lgd" title=${`The colour stops growing at ${cap}: a number further from 0 looks the same`}><span>less likely<span class="far">, -${cap} or less</span></span><i class="ramp" style=${`background: linear-gradient(90deg, ${steps.join(", ")}) var(--page)`}></i><span><span class="far">${cap} or more, </span>more likely</span></span>
-    ${refs.some((r) => r.sign && r.amounts.length) ? html`<span class="lgd" title="This number multiplies an amount, such as minutes, dollars or people. The colour says which way more of it works, not how much it matters"><i class="less"></i><i class="moreso"></i>pale: times an amount</span>` : null}</span>`;
+  return html`<span class="legend"><span class="lgd" title=${`The colour stops growing at ${cap}: a coefficient further from 0 looks the same`}><span>less likely<span class="far">, -${cap} or less</span></span><i class="ramp" style=${`background: linear-gradient(90deg, ${steps.join(", ")}) var(--page)`}></i><span><span class="far">${cap} or more, </span>more likely</span></span>
+    ${refs.some((r) => r.sign && r.amounts.length) ? html`<span class="lgd" title="This coefficient multiplies an amount, such as minutes, dollars or people. The colour says which way more of it works, not how much it matters"><i class="less"></i><i class="moreso"></i>pale: times an amount</span>` : null}</span>`;
 }
 
 // what a term is multiplied by, in words: chooser.income_in_thousands as "income in thousands"
@@ -306,7 +306,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
     const real = ids.filter((c) => c >= 0);
     const on = touches(ref, h);
     const some = real.length && real.length < ids.length;  // a nest where only some options have a number
-    const label = `${name}, ${some ? sheet.columns.slice(h.from, h.from + h.count).filter((_, i) => ids[i] >= 0).map((c) => c.name).join(", ") : h.name}${on ? "" : " (0 whatever the number: the term does not hold for this option)"}`;
+    const label = `${name}, ${some ? sheet.columns.slice(h.from, h.from + h.count).filter((_, i) => ids[i] >= 0).map((c) => c.name).join(", ") : h.name}${on ? "" : " (0 whatever the coefficient: the term does not hold for this alternative)"}`;
     const colour = (v) => on ? shade(v, ref, numbers.scale) : "transparent";
     const of = some ? html`<span class="of">${real.length} of ${ids.length}</span>` : null;
     const blank = ids.filter((c) => c < NO_CELL);
@@ -319,13 +319,13 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
   };
   // the options that a row of one number holds for, in a few words, and all of their names
   const whichOptions = (ref) => {
-    if (sheet.shape === "keys") return [`one number, not by ${amountName(sheet.key)}`, ""];
-    if (!ref.off.length) return ["one number for the whole row", ""];
+    if (sheet.shape === "keys") return [`one coefficient, not by ${amountName(sheet.key)}`, ""];
+    if (!ref.off.length) return ["one coefficient for the whole row", ""];
     const on = sheet.columns.filter((c) => !ref.off.includes(c.id)).map((c) => c.name);
     const off = sheet.columns.filter((c) => ref.off.includes(c.id)).map((c) => c.name);
-    const named = on.length <= off.length ? on.join(" and ") : `every option but ${off.join(" and ")}`;
-    const said = Math.min(on.length, off.length) < 3 && named.length * 7 < n * wide - 220 ? named : `${on.length} of the ${sheet.columns.length} options`;
-    return [on.length ? `one number, for ${said}` : "one number, but the term is 0 for every option", `It holds for ${on.join(", ") || "none"}. The term is 0 for ${off.join(", ")}`];
+    const named = on.length <= off.length ? on.join(" and ") : `every alternative but ${off.join(" and ")}`;
+    const said = Math.min(on.length, off.length) < 3 && named.length * 7 < n * wide - 220 ? named : `${on.length} of the ${sheet.columns.length} alternatives`;
+    return [on.length ? `one coefficient, for ${said}` : "one coefficient, but the term is 0 for every alternative", `It holds for ${on.join(", ") || "none"}. The term is 0 for ${off.join(", ")}`];
   };
   // the columns that one number is drawn for, as they all hold it: [the first, the one after the last]; null where each has its own
   const runOf = (ref) => {
@@ -367,7 +367,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
       const values = some.filter((c) => c >= 0).map((c) => numbers.at(c).value).filter((v) => v !== null), lo = Math.min(...values), hi = Math.max(...values);
       return html`<span class="td still" style=${`grid-column: span ${span}`}>${!values.length ? "" : lo === hi ? fmt(lo, narrow ? 2 : 3) : `${fmt(lo, 1)} to ${fmt(hi, 1)}`}</span>`;
     };
-    if (refs.length > 1) return html`<span class="td still" style=${`grid-column: span ${n}`}>${refs.length} numbers</span>`;
+    if (refs.length > 1) return html`<span class="td still" style=${`grid-column: span ${n}`}>${refs.length} coefficients</span>`;
     if (ref && ref.span === "each") return heads.map((h) => still(cells.slice(h.from, h.from + h.count)));
     return html`${still(cells.filter((c) => c !== NO_CELL).slice(0, 1))}${n > 1 ? html`<${Empty} span=${n - 1} />` : null}`;
   };
@@ -388,13 +388,13 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
     const missing = some.flatMap((i) => terms[i].missing);
     const opens = (e) => { if (marked()) return; if (alone) start(some[0], pieceAt(e)); else flipRow(some, on); };
     return html`<div key=${some[0]} data-own=${some[0]}><div class=${`tr row${on ? " sel" : ""}`} style=${`grid-template-columns: ${cells.cols || cols}`} data-term=${some[0]} data-l=${missing.length ? null : cells.line}>
-        <span class="rn" title="Choose the numbers of this term">${some[0] + 1}</span>
+        <span class="rn" title="Choose the coefficients of this term">${some[0] + 1}</span>
         ${alone && writing === some[0] ? html`<span class="rh writes">${writer({ term: writing, title: `Term ${writing + 1}`, save: change })}</span>` : html`<span class="rh">
           <button class="tb" onClick=${(e) => { e.currentTarget.focus(); flipRow(some, on); }} onKeyDown=${(e) => { if (e.key === "F2") { e.preventDefault(); if (alone) start(some[0]); } }} aria-expanded=${on ? "true" : "false"}>
             <span class="tl" title=${lines.moves(some) ? "Click to open, drag to move" : null}>${name}${alone ? null : html`<span class="chip">${some.length} terms</span>`}</span></button>
           <span class="ft" onClick=${opens}>${formulaOf(model, t, view, { narrow: !!cells.cols, made: madeIn(model, t) })}</span>
           ${alone ? null : html`<span class="moreterms" onClick=${opens}>and ${plural(some.length - 1, "more term")}</span>`}</span>`}
-        ${missing.length ? html`<span class="td" style="grid-column: 3 / -1"><span class="warn">p.${missing[0]} has no number yet</span>
+        ${missing.length ? html`<span class="td" style="grid-column: 3 / -1"><span class="warn">p.${missing[0]} has no coefficient yet</span>
           <button class="link sm" onClick=${() => edit("add_rows", { rows: newRows(model, missing[0], t.text) })}>Add it</button></span>` : cells.body}
       </div>
       ${on ? html`<${Detail} model=${model} some=${some} asked=${asked} lines=${lines} start=${start} notes=${notesOf(some)} writing=${writing} writer=${() => writer({ term: writing, title: `Term ${writing + 1}`, save: change })} />` : null}
@@ -414,7 +414,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
       if (!reads.length) { if (mine.size) out.push(`The same for every ${p.name.toLowerCase()}.`); return; }
       if (!shares.length) return;
       const all = shares.length === p.options.length - 1;
-      out.push(`Some of these numbers also hold for ${all ? `every other ${p.name.toLowerCase()}` : shares.map((o) => o.name).join(", ")}.`);
+      out.push(`Some of these coefficients also hold for ${all ? `every other ${p.name.toLowerCase()}` : shares.map((o) => o.name).join(", ")}.`);
     });
     for (const t of some) for (const name of terms[t].coefficients) {
       const note = model.rows.find((r) => r.name === name && r.note);
@@ -479,7 +479,7 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
   const longest = hours ? Math.max(0, ...hours.parts.map((p) => p.hours.length)) : 0;
   const least = longest ? `${Math.max(1090, longest > 20 ? 274 + longest * 48 : 0)}px` : minWidth;
   return html`<${Chosen.Provider} value=${range}><div class="sheet" tabindex="-1" ...${lined(lines)}><div style=${`min-width: ${least}`}>
-    ${model.shared_with.length ? html`<p class="note">${model.shared_with.map(labelOf).join(" and ")} ${model.shared_with.length === 1 ? "uses" : "use"} the same numbers, so an edit here changes ${model.shared_with.length === 1 ? "both" : "them all"}.</p>` : null}
+    ${model.shared_with.length ? html`<p class="note">${model.shared_with.map(labelOf).join(" and ")} ${model.shared_with.length === 1 ? "uses" : "use"} the same coefficients, so an edit here changes ${model.shared_with.length === 1 ? "both" : "them all"}.</p>` : null}
     ${tables}
     ${isNew ? writes(terms.length + 1, "New term") : null}
     ${lost ? html`<div class="det new"><p class="warn">The file no longer has the term you are editing (it was term ${editing.index + 1}).</p>${writer({ title: "Your term", word: "Add as a new term", save: addNew })}</div>` : null}
@@ -487,8 +487,8 @@ export function Sheet({ step, edit, open, find, picked, setPicked, changes, turn
       ${left ? html`<button class="link" onClick=${() => setEverything(true)}>Show the other ${left} rows</button>` : null}
       ${hidden ? html`<button class="link" onClick=${() => setZeros(!zeros)}>${zeros ? "Hide" : "Show"} ${plural(hidden, "row")} that ${hidden === 1 ? "is" : "are"} all 0</button>` : null}
       ${model.key && !isNew ? html`<button class="link addterm" onClick=${() => start(null)}>Add a term</button>` : null}
-      ${elsewhere.length ? html`<button class="link" aria-expanded=${theirs ? "true" : "false"} onClick=${() => setTheirs(!theirs)}>${theirs ? "Hide" : "Show"} ${plural(elsewhere.length, "number")} ${others}</button>` : null}
-      ${unused.length ? html`<button class="link" aria-expanded=${extra ? "true" : "false"} onClick=${() => setExtra(!extra)}>${extra ? "Hide" : "Show"} ${plural(unused.length, "number")} no term uses</button>` : null}
+      ${elsewhere.length ? html`<button class="link" aria-expanded=${theirs ? "true" : "false"} onClick=${() => setTheirs(!theirs)}>${theirs ? "Hide" : "Show"} ${plural(elsewhere.length, "coefficient")} ${others}</button>` : null}
+      ${unused.length ? html`<button class="link" aria-expanded=${extra ? "true" : "false"} onClick=${() => setExtra(!extra)}>${extra ? "Hide" : "Show"} ${plural(unused.length, "coefficient")} no term uses</button>` : null}
     </div>
     <${Legend} model=${model} />
     ${theirs ? html`<${Elsewhere} model=${model} list=${elsewhere} />` : null}
@@ -573,7 +573,7 @@ function Hours({ sheet, hours, picked, cellsOf, numbers, number, rowOf, matches,
     return html`<section key=${p.by}>
       <div class="tr th" style=${`grid-template-columns: ${cols}`} data-h=${range.count}><span></span><${Title} name=${known ? word.title : word.title.replace(" at", ", period").replace("Hours away", "Periods away")} top=${p === parts.find(drawn)} />
         ${p.hours.map((h) => html`<span class="hc mid">${name(h)}</span>`)}</div>
-      ${chance && !words ? html`<div class="tr cbars" style=${`grid-template-columns: ${cols}`}><span></span><span class="sm mut barsay">Chance, from the terms that hold for ${common}</span>
+      ${chance && !words ? html`<div class="tr cbars" style=${`grid-template-columns: ${cols}`}><span></span><span class="sm mut barsay">Probability, from the terms that hold for ${common}</span>
         ${p.hours.map((h) => { const c = chance[p.by][h] || 0; return html`<span class="bar" title=${`${name(h)}: ${(c * 100).toFixed(1)}%`}><span style=${`height: ${Math.max(1, 30 * c / top).toFixed(1)}px`}></span></span>`; })}</div>` : null}
       ${rows.map((r) => {
         const label = r.label || sheet.labels[r.terms[0]];
@@ -658,8 +658,8 @@ export function Files({ model }) {
   const { numbers_go_to: to, coefficients_changed: over } = model;
   const from = (owned, stands) => owned ? stands ? "this project's own copy" : "this project's file" : "from the starter: the first edit copies it into this project";
   const files = [[model.file, from(model.owned, model.overrides)]];
-  if (model.coefficients_shown) files.push([model.coefficients_shown, to ? html`from the starter, and stays as it is: a number you change goes to <span class="mono">${to}</span>` : from(model.coefficients_owned, model.coefficients_overrides)]);
-  for (const f of over || []) files.push([f.file, `gives ${f.rows} of these numbers`]);
+  if (model.coefficients_shown) files.push([model.coefficients_shown, to ? html`from the starter, and stays as it is: a coefficient you change goes to <span class="mono">${to}</span>` : from(model.coefficients_owned, model.coefficients_overrides)]);
+  for (const f of over || []) files.push([f.file, `gives ${f.rows} of these coefficients`]);
   return html`<div class="where">${files.map(([f, says]) => html`<p><span class="mono">${f}</span> <span>${says}</span></p>`)}</div>`;
 }
 
@@ -713,7 +713,7 @@ export function Together({ step, edit, find, changes, turn }) {
     ${sizes.map((k) => { const rows = sheet.sets.filter((s) => s.types.length === k).map((s) => [setName(s.types, names), s.cells]).filter(([label]) => fits(label));
       const used = sheet.sets.filter((s) => s.types.length === k).flatMap((s) => Object.values(s.cells));
       return rows.length ? html`<section>${head(k === 1 ? "On their own" : `${COUNTS[k] || `${k} people`} do the same`, days, three)}
-        ${new Set(used).size < used.length ? html`<p class="note">Some rows share one number in the file, so they change together.</p>` : null}
+        ${new Set(used).size < used.length ? html`<p class="note">Some rows share one coefficient in the file, so they change together.</p>` : null}
         ${rows.map(([label, cells]) => row(label, days, alternatives.map((a) => [cells[a.id], `${label}, ${a.name}`]), three))}</section>` : null; })}
     ${sheet.everyone.length && fits("the whole household people") ? html`<section>${head("The whole household does the same", days, three)}
       ${sheet.everyone.map((s) => { const label = `${s.count} people${s.count === sheet.most ? " who choose together" : ""}`; return row(label, days, alternatives.map((a) => [s.cells[a.id], `${label}, ${a.name}`]), three); })}</section>` : null}
@@ -730,7 +730,7 @@ function NewGain({ sheet, edit, done }) {
   useLayoutEffect(() => { if (open) box.current.querySelector("select").focus(); }, [open]);
   const sent = useDraft(form && form.value.trim() ? form.value : null, "number");
   const types = sheet.every_type;
-  if (!open) return html`<div class="sadd"><button class="btn" onClick=${() => setForm({ alt: sheet.alternatives[0].id, who: types.length ? ["", ""] : [], count: "3", value: "" })}>Add a number</button></div>`;
+  if (!open) return html`<div class="sadd"><button class="btn" onClick=${() => setForm({ alt: sheet.alternatives[0].id, who: types.length ? ["", ""] : [], count: "3", value: "" })}>Add a coefficient</button></div>`;
   const set = (more) => setForm({ ...form, ...more });
   const whole = !form.who.length, picked = form.who.filter(Boolean);
   const number = form.value.trim(), ready = number !== "" && !isNaN(number) && (whole ? /^\d+$/.test(form.count.trim()) : picked.length > 0);
@@ -741,7 +741,7 @@ function NewGain({ sheet, edit, done }) {
   };
   const pick = (k, id) => { const who = form.who.map((t, j) => j === k ? id : t); set({ who: who.every(Boolean) && who.length < sheet.at_once ? [...who, ""] : who }); };
   const list = (label, value, options, change) => html`<label class="sm">${label}<select value=${value} onChange=${(e) => change(e.target.value)}>${options.map(([v, word]) => html`<option value=${v}>${word}</option>`)}</select></label>`;
-  return html`<div class="tnew" ref=${box} role="group" aria-label="A new number" onKeyDown=${(e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") add(); if (e.key === "Escape") setForm(null); }}>
+  return html`<div class="tnew" ref=${box} role="group" aria-label="A new coefficient" onKeyDown=${(e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") add(); if (e.key === "Escape") setForm(null); }}>
     ${list("All of them choose", form.alt, sheet.alternatives.map((a) => [a.id, a.name]), (alt) => set({ alt }))}
     ${types.length ? list("Who", whole ? "all" : "some", [["some", "These people"], ["all", "The whole household"]], (v) => set({ who: v === "all" ? [] : ["", ""] })) : null}
     ${whole ? html`<label class="sm">People in it<input class="sbox" inputmode="numeric" value=${form.count} onInput=${(e) => set({ count: e.target.value })} /></label>` :

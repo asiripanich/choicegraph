@@ -188,8 +188,8 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
   const changed = {};  // a segment -> the runs that change something for these people alone
   for (const name of ticked) for (const group of (run(name) || {}).groups || []) (changed[group] = changed[group] || []).push(name);
   return html`<div class="cols compare">
-    <aside class=${`rail folds${listed ? " shown" : ""}`} aria-label="Runs and decisions">
-      <${Fold} name="Runs and decisions" at=${ticked.join(", ")} shown=${listed} show=${setListed} />
+    <aside class=${`rail folds${listed ? " shown" : ""}`} aria-label="Runs and choice models">
+      <${Fold} name="Runs and choice models" at=${ticked.join(", ")} shown=${listed} show=${setListed} />
       <${Runs} runs=${runs} saved=${saved} ticked=${ticked} state=${state} view=${fresh ? view : null} columns=${columns} gone=${gone} toggle=${toggle} only=${only} rebase=${rebase} each=${Object.keys(own).length > 0}
         anyway=${(name) => go({ anyway: [...state.anyway, name] })} />
       ${decisions ? html`<${Decisions} panels=${decisions} columns=${could || map || parts ? [] : columns} rank=${rank} order=${state.order} current=${current} open=${open} faded=${!fresh} summary=${could || map || parts ? null : summary} />` : null}

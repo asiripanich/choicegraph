@@ -81,44 +81,25 @@ changes:
     first: Alone, the child would have chosen
   school_escort_trip_modes: *with_an_adult
 
-# The question that each choice of a step answers, for the Explain screen.
+# What the Explain screen calls the choice of a step, where the plain name of the step would not do.
 asks:
-  workplace_location: Where to work
-  school_location: Where to go to school
-  auto_ownership: How many cars to own
-  work_from_home: Work at home for good, or go in
-  telecommute_frequency: How often to work at home
-  free_parking: Free parking at work, or not
-  vehicle_type_choice: What kind of car it is
-  cdap: What kind of day to have
-  mandatory_tour_frequency: How often to go to work or school
-  mandatory_tour_scheduling_work: When to leave for work and come back
-  mandatory_tour_scheduling_school: When to leave for school and come back
-  school_escorting_outbound: Who takes the children to school
-  school_escorting_inbound: Who brings the children home
-  school_escorting_outbound_cond: Who takes the children, now that the way home is known
-  joint_tour_frequency: What to do together
-  joint_tour_composition: Who it is for
-  joint_tour_participation: Come along, or not
-  joint_tour_destination: Where to go together
-  joint_tour_scheduling: When to go together
-  non_mandatory_tour_frequency: What else to go out for
-  non_mandatory_tour_destination: Where to go
-  non_mandatory_tour_scheduling: When to go
-  vehicle_allocation: Which car to take
-  vehicle_allocation_1: Which car to take when one goes alone
-  vehicle_allocation_2: Which car to take when two go
-  vehicle_allocation_3_5: Which car to take when three or more go
-  tour_mode_choice: How to get there
-  atwork_subtour_frequency: Go out during work, or not
-  atwork_subtour_destination: Where to go from work
-  atwork_subtour_scheduling: When to go out from work
-  atwork_subtour_mode_choice: How to get there from work
-  stop_frequency: How many stops on the way
-  trip_purpose: What the stop is for
-  trip_destination: Where to stop
-  trip_scheduling: Which hour to leave
-  trip_mode_choice: How to make this trip
+  cdap: Daily activity pattern (CDAP)
+  mandatory_tour_scheduling_work: Work tour scheduling
+  mandatory_tour_scheduling_school: School tour scheduling
+  mandatory_tour_scheduling_univ: University tour scheduling
+  school_escorting_outbound: School escorting, outbound
+  school_escorting_inbound: School escorting, return
+  school_escorting_outbound_cond: School escorting, outbound given the return
+  non_mandatory_tour_frequency: Non-mandatory tour frequency
+  non_mandatory_tour_destination: Non-mandatory tour destination
+  non_mandatory_tour_scheduling: Non-mandatory tour scheduling
+  vehicle_allocation_1: Vehicle allocation, one person
+  vehicle_allocation_2: Vehicle allocation, two people
+  vehicle_allocation_3_5: Vehicle allocation, three or more people
+  atwork_subtour_frequency: At-work subtour frequency
+  atwork_subtour_destination: At-work subtour destination
+  atwork_subtour_scheduling: At-work subtour scheduling
+  atwork_subtour_mode_choice: At-work subtour mode choice
 
 # Alternatives, nests and the values of keys, in the order they are listed; then columns and the stages of a run.
 names:
@@ -255,10 +236,10 @@ names:
   pemploy: Work
   pstudent: Studies
   pstudent_input: Studies
-  joint_tours: Outings together
-  non_mandatory_tours: Other outings
+  joint_tours: Joint tours
+  non_mandatory_tours: Non-mandatory tours
   tour_mode: Ways to travel
-  atwork_subtours: Outings from work
+  atwork_subtours: At-work subtours
   tdd_alts: Times
   schedule_alts: Times
   nmtf_alts: Sets of tours
@@ -410,7 +391,7 @@ terms:
   dist_15_up: Distance beyond 15
   dist_0_5_high: Higher income, distance 0 to 5
   dist_5_up_high: Higher income, distance beyond 5
-  mode_logsum: Ease of getting there, over all modes
+  mode_logsum: Mode choice logsum
   coef_drivers_2: 2 drivers
   coef_drivers_3: 3 drivers
   coef_drivers_4_up: 4 or more drivers
@@ -529,7 +510,7 @@ terms:
   coef_subsequent_of_2plus_work_tours_duration_lt_8_hrs: Second work tour
   coef_tours_by_worker_duration_lt_8_hrs: Worker who also studies
   coef_tours_by_student_duration_lt_8_hrs: Student who also works
-  coef_mode_choice_logsum: Ease of travel at those hours, over all modes
+  coef_mode_choice_logsum: Mode choice logsum at those hours
   coef_previously_scheduled_tour_ends_in_this_departure_hour: Leaves in the hour the last tour ended
   coef_previously_scheduled_tour_begins_in_this_arrival_hour: Gets back in the hour the next tour starts
   coef_adjacent_window_exists_before_this_departure_hour_first_tour_interaction: Free hour just before, first of
@@ -659,10 +640,10 @@ pills:
   num_workers: workers
   auto_ownership: cars
   joint_tour_frequency: joint tours of the day
-  workplace_location_accessibility: ease of reaching work
-  school_location_accessibility: ease of reaching schools
-  shopping_accessibility: ease of reaching shops
-  othdiscr_accessibility: ease of reaching leisure
+  workplace_location_accessibility: workplace location logsum
+  school_location_accessibility: school location logsum
+  shopping_accessibility: shopping destination logsum
+  othdiscr_accessibility: leisure destination logsum
   income_in_thousands: income in $1,000
   income_segment: income group
   num_non_workers: people without work
@@ -903,10 +884,10 @@ pills:
   longest_free: longest free stretch
   remaining: free time left
   # logsums
-  logsum.tour_mode_choice: ease of travel
-  logsum.trip_mode_out: ease of travel out
-  logsum.trip_mode_back: ease of travel back
-  logsum.trip_mode_on: ease of travel on
+  logsum.tour_mode_choice: mode choice logsum
+  logsum.trip_mode_out: mode choice logsum, outbound
+  logsum.trip_mode_back: mode choice logsum, return
+  logsum.trip_mode_on: mode choice logsum, onward
   # who takes which child to school
   alt.chauf1: who takes child 1
   alt.chauf2: who takes child 2
@@ -1077,7 +1058,7 @@ tables:
 # One in a mapping may have words of its own under both names, as pnr.modes.
 settings:
   activitysim.location:
-    logsum_as: {name: Column for its logsum, says: "How good the zones on offer are to each one, kept in this column.", takes: text}
+    logsum_as: {name: Column for its logsum, says: "The logsum over the available zones for each one, kept in this column.", takes: text}
     keep: {says: "The logsum of the zone that was chosen, kept for later steps: a column, and which of the logsums."}
     shadow_pricing:
       simulation:
@@ -1086,11 +1067,11 @@ settings:
         standard: {max_iterations: 5, percent_tolerance: 5, fail_threshold: 10, target_threshold: 20}
       daysim:
         name: DaySim
-        says: "Everyone chooses again in each round, with prices that move by how far a zone is off. The same as ActivitySim's DaySim method."
+        says: "Everyone chooses again in each iteration, with prices that move by how far a zone is off. The same as ActivitySim's DaySim method."
         standard: {max_iterations: 5, daysim_absolute_tolerance: 50, daysim_percent_tolerance: 10, percent_tolerance: 5, fail_threshold: 10, size_threshold: 10, scale_targets: true, max_iterations_saved: null}
       ctramp:
         name: CTRAMP
-        says: "Everyone chooses again in each round, with the size of each zone scaled. As ActivitySim's."
+        says: "Everyone chooses again in each iteration, with the size of each zone scaled. As ActivitySim's."
         standard: {max_iterations: 5, damping: 1, percent_tolerance: 5, fail_threshold: 10, size_threshold: 10, scale_targets: true, max_iterations_saved: null}
   activitysim.cdap:
     workers: {name: Workers, says: "The person types that count as workers in what a household gains by the same day."}
@@ -1113,9 +1094,9 @@ settings:
     pnr.modes: {name: Modes that park, says: "Tours by one of them fill a lot."}
     pnr.spaces: {name: Spaces of a lot, says: "The column of zones that says how many there are.", of: zones}
     pnr.full: {name: Column for a full lot, says: "It is 1 at a full lot when tours choose again.", of: zones}
-    pnr.max_iterations: {name: Rounds at most, says: "The first choice is one of them.", standard: 5}
+    pnr.max_iterations: {name: Iterations at most, says: "The first choice is one of them.", standard: 5}
     pnr.tolerance: {name: Full from, says: "The share of its spaces from which a lot is full.", standard: 0.95}
-    pnr.resample: {name: Who chooses again, says: "latest: those who start last; random: by chance.", standard: latest}
+    pnr.resample: {name: Who chooses again, says: "latest: those who start last; random: at random.", standard: latest}
     pnr.sample_rate: {name: Share of households in the run, says: "Empty uses the run's own.", takes: number}
     cars: {says: "A household shares its cars. Where it has too few, the tours that gain the most by one have them."}
     cars.modes: {name: Modes that take a car, says: "A tour by one of them has a car of its home from its start to its end."}
@@ -1124,7 +1105,7 @@ settings:
     counts: {name: Table of the counts, says: "The table that says how many of each type an option makes.", takes: text, empty: the one table of the model}
     order: {name: Order of the types, says: "The order in which new rows are numbered.", takes: names}
     extend: {says: "Some who choose the most of a type make more of it."}
-    probs: {name: Table of the chances, says: "The chance of 0, 1 or 2 more, a row for each kind of chooser."}
+    probs: {name: Table of the probabilities, says: "The probability of 0, 1 or 2 more, a row for each kind of chooser."}
     by: {name: Matched by, says: "The columns that pick the row of that table."}
   activitysim.od:
     origins: {name: Where a tour can start, says: "A column of zones that is above 0 there.", of: zones}
