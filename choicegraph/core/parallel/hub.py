@@ -19,6 +19,8 @@ from ..packages.depends import ALL, node_id
 from ..packages.phases import COMBINE
 from ..reporting.board import Board
 from ..steps.loop import LoopState
+from ..steps.team import Carried
+from ..world.catalog import newest_versions
 from ..world.layout import block_saves, shared_saves
 from .block_plan import Part
 from .combine import finish
@@ -196,6 +198,12 @@ class Hub:
             saves = [(r.part.steps, r.saves) for r in ran]
             finish(self.job, before, saves, lambda at: self.board.tell("", at), looped)
 
+    def prune_skims(self, keep: int | None) -> None:
+        """Delete the skim versions before the newest `keep`, as a catalog does, once a pass that is kept is saved."""
+        carried = self.job.carried
+        assert carried is not None
+        self._go_on_with(replace(carried, versions=newest_versions(carried.versions, keep)))
+
     def outcome(self, rows: int, passes: int = 0) -> Outcome:
         carried = self.job.carried
         assert carried is not None  # a phase has run
@@ -226,11 +234,14 @@ class Hub:
             self._peaks[kind] = max(self._peaks.get(kind, 0), watch.peak)
 
     def _go_on(self, done: PhaseResult) -> None:
-        """The next phase starts with what this one left. A catalog keeps the newest few skim versions: the files of those
-        it dropped go."""
+        """The next phase starts with what this one left."""
+        self._go_on_with(done.carried)
+
+    def _go_on_with(self, carried: Carried) -> None:
+        """A catalog keeps the newest few skim versions: the files of those it dropped go."""
         if self.job.carried is not None:
-            kept = {v["folder"] for v in done.carried.versions}
+            kept = {v["folder"] for v in carried.versions}
             for v in self.job.carried.versions:
                 if v["folder"] not in kept:
                     shutil.rmtree(v["folder"], ignore_errors=True)
-        self.job = replace(self.job, carried=done.carried)
+        self.job = replace(self.job, carried=carried)

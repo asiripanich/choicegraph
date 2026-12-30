@@ -63,7 +63,7 @@ STANDARD: dict[str, dict] = {
         "seed": 0,
         "sample": "all",
         "skip_failed_households": "none",
-        "save": {"reasons": "none", "state": True, "margin": False, "checkpoints": "none"},
+        "save": {"reasons": "none", "state": True, "margin": False, "checkpoints": "none", "passes": "none"},
     },
     "local": {"chunk_mb": int(DEFAULT_CHUNK_MB), "heartbeat": int(HEARTBEAT)},
 }

@@ -71,7 +71,7 @@ from .core.project import Project
 from .core.reporting.colour import mark, show
 from .core.reporting.progress import FILE as EVENTS, working
 from .core.reporting.words import few, note, problem, said, signed, ticked, warnings_as_notes
-from .core.saved import runs, seeds, study_runs, why, why_words
+from .core.saved import passes, runs, seeds, study_runs, why, why_words
 from .core.saved.against import nearest, read_against
 from .core.settings import calibration, extends, scenarios
 from .core.settings.options import check as check_options
@@ -1715,6 +1715,13 @@ def add_explain(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser("explain", help="why choosers chose what they chose, from a saved run")
     p.add_argument("run", help="a saved run: its folder, or its name in this project's runs/")
     p.add_argument("model")
+    p.add_argument(
+        "--pass",
+        dest="loop_pass",
+        type=int,
+        metavar="K",
+        help="explain pass K of the loop, not the last one (of a run made with save: {passes: ...})",
+    )
     p.add_argument("--where", action="append", help="filter, e.g. chosen_zone=412 or option=bus (repeatable)")
     p.add_argument("--top", type=int, default=3, help="how many reasons to name for and against (default 3)")
     p.add_argument("--detail", action="store_true", help="a table of every term, side by side with the best rivals")
@@ -1739,6 +1746,8 @@ def add_explain(commands: argparse._SubParsersAction) -> None:
 
 def cmd_explain(args) -> int:
     run = runs.resolve_run(args.run)
+    if args.loop_pass is not None:
+        run = passes.find(run, args.model, args.loop_pass)
     project = Project.load(run)
     if (args.analytic or args.by) and not args.shares:
         raise SpecError("--analytic and --by go with --shares")

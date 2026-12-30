@@ -38,7 +38,11 @@ if TYPE_CHECKING:
 PROJECT = "project.yaml"
 ELSEWHERE = ("steps", "run", "coefficients")  # of project.yaml
 WHOLE = ("scenario", "study", "calibration", "estimation")  # the kinds of file that are one change when they are new
-ONE_VALUE = (("save", "reasons"), ("save", "checkpoints"))  # of project.yaml: one setting, also written as a mapping
+ONE_VALUE = (
+    ("save", "reasons"),
+    ("save", "checkpoints"),
+    ("save", "passes"),
+)  # of project.yaml: one setting, also written as a mapping
 FOLDERS = {"calibrations": "calibration.yaml", "estimations": "estimation.yaml"}  # with a folder for each of them
 
 # a key of project.yaml -> the page of the Project tab that has it

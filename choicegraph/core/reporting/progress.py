@@ -58,7 +58,7 @@ from ...errors import SpecError
 from ...machine import interrupt
 from ...machine.memory import memory
 from ...machine.shared_log import open_shared
-from . import colour, failure
+from . import colour, failure, words
 from .colour import mark
 
 if TYPE_CHECKING:
@@ -322,6 +322,10 @@ class Progress:
     def __init__(self) -> None:
         self.rows: list[dict] = []
         self.before = pl.DataFrame(schema=SCHEMA)  # the rows of the saved run that the project was opened from
+
+    def note(self, text: str) -> None:
+        """A line about the run among its rows, and so in run.log."""
+        _row(f"  {words.note(text)}")
 
     def package(self, pkg: "PackageDecl") -> None:
         """Head the rows of a package's steps."""

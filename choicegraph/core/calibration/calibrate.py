@@ -69,7 +69,7 @@ from ..saved import runs
 from ..saved.results import ZERO_WHEN_MISSING, key_columns
 from ..settings import calibration, coefficient_rows, fitted, parameters
 from ..settings.calibration import OF_FILE, Calibration, Goal, link_of
-from ..settings.options import STATE_OPTION
+from ..settings.options import PASSES_OPTION, STATE_OPTION
 from ..settings.parameters import Cell, Group
 from ..settings.project_decl import ProjectDecl
 from ..steps.call import ModelCall
@@ -2398,7 +2398,10 @@ def run(
         insist(lambda: shutil.rmtree(work), work)
     work.mkdir(parents=True)
     keep_state = Project(decl, packages, options, build=False)._save_state  # as the user set it, not as a pass runs
-    project = Project(decl, packages, {**options, STATE_OPTION: True}, run_id=run_name, run_dir=work / "pass1")
+    # a calibration runs a loop many times over, and keeps the passes of none (core.saved.passes)
+    project = Project(
+        decl, packages, {**options, STATE_OPTION: True, PASSES_OPTION: "none"}, run_id=run_name, run_dir=work / "pass1"
+    )
     at = plan(project, cal)
     limit = passes or cal.passes
     if done is not None:

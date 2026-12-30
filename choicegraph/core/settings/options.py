@@ -32,6 +32,7 @@ KERNELS_OPTION = "kernels"  # kernels=require: a model with no kernel is an erro
 REASONS_OPTION = "save.reasons"  # save: reasons: for one run
 STATE_OPTION = "save.state"  # save: state: for one run
 MARGIN_OPTION = "save.margin"  # save: margin: for one run
+PASSES_OPTION = "save.passes"  # save: passes: for one run
 SHADOW_PRICES_OPTION = "shadow_prices"  # the run whose shadow prices this one starts from
 KEEP_PRICES_OPTION = "keep_shadow_prices"  # a scenario keeps the shadow prices of its base run
 # settings of project.yaml and local.yaml that a run takes as options, each with a flag of its own (--sample 1000)
@@ -42,6 +43,7 @@ RUN_OPTIONS = (
     REASONS_OPTION,
     STATE_OPTION,
     MARGIN_OPTION,
+    PASSES_OPTION,
     SHADOW_PRICES_OPTION,
     KEEP_PRICES_OPTION,
     SKIP_OPTION,
@@ -52,6 +54,7 @@ FROM_COMMAND = {
     REASONS_OPTION: "write save: {reasons: ...} in project.yaml",
     STATE_OPTION: "write save: {state: ...} in project.yaml",
     MARGIN_OPTION: "write save: {margin: ...} in project.yaml",
+    PASSES_OPTION: "write save: {passes: ...} in project.yaml",
     SKIP_OPTION: f"write {SKIP_OPTION}: at the top of project.yaml",
     KERNELS_OPTION: "",  # only the command says it
 }

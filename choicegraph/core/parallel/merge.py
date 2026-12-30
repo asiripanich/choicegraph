@@ -42,17 +42,19 @@ def merge(
     partitioned: frozenset[str],
     before: list[Path] | None = None,
     data: str | None = None,
+    keep: bool = False,
 ) -> dict:
     """Write the saved run that `saves` (the folders the blocks saved to, in block order) make, into
     out, and return the first save's run.json, which the caller completes and writes.
     before: folders of choices made before the blocks began (the log of the shared phase of a run in blocks,
     core.parallel.blocks), which the blocks do not repeat: their choices go in the merged log with the blocks'.
-    data: the project's data: function."""
+    data: the project's data: function.
+    keep: the saves stay as they are, to be read again (a pass of a loop that is kept, core.saved.passes)."""
     out.mkdir(parents=True, exist_ok=True)
     where = Layout(out)
     _world([Layout(p, flat=True).world for p in saves], where.world, decl, partitioned, data)
     logs = [Layout(p, flat=True).log for p in [*(before or []), *saves]]
-    ChoiceLog._merge(logs, where.log, where.record, partitioned)
+    ChoiceLog._merge(logs, where.log, where.record, partitioned, keep)
     metas = [runs.read(p) for p in saves]
     meta = metas[0]
     meta["views"] = state.views(metas)

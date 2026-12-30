@@ -28,19 +28,32 @@ from __future__ import annotations
 
 import shutil
 import time
-from dataclasses import dataclass, field
+from collections.abc import Iterator
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import polars as pl
 
+from ...errors import SpecError
+from ...machine.files import delete
+from ..choices.skip import skipped_share
+from ..packages.decl import HOUSEHOLDS
 from ..packages.phases import BLOCKS, ONCE, SHARED
+from ..packages.runplan import PlanLoop
 from ..reporting.colour import mark
 from ..reporting.progress import FILE as EVENTS, SCHEMA, passed, working
+from ..reporting.words import note
+from ..saved import checkpoints, passes, runs, state as saved_state
 from ..saved.resume import Made
+from ..settings.options import PASSES_OPTION, STATE_OPTION
+from ..settings.save import Passes
 from ..steps.loop import LoopState
 from ..tables.matrices import OdMatrices
+from ..world.layout import Layout
+from ..world.links import partitioned_entities
+from ..world.log import ChoiceLog
 from .hub import Hub, Outcome, Ran, Start
-from .merge import read_shadow_rounds, read_skipped, read_steps
+from .merge import merge, read_shadow_rounds, read_skipped, read_steps, write_skipped
 from .phase_work import OncePass, SharedPass, shared
 
 
@@ -84,12 +97,117 @@ class _Pass:
 AFTER = "after the last pass, "
 
 
+class _Keeping:
+    """The passes of a loop that the run keeps (core.saved.passes), put together here from the blocks' saves."""
+
+    def __init__(self, hub: Hub, wanted: Passes, folder: Path, loop: PlanLoop) -> None:
+        self.hub, self.wanted, self.loop = hub, wanted, loop
+        self.folder = passes.of_loop(folder, loop.name, len(hub.job.plan.graph.plan.loops) > 1)
+        self.changes = passes.Changes(folder, loop.name)
+
+    @classmethod
+    def of(cls, hub: Hub) -> _Keeping | None:
+        """None when the run keeps no passes, or is not saved."""
+        job = hub.job
+        decl = job.request.decl()
+        wanted = decl.save.keeps_passes(job.request.options.get(PASSES_OPTION))
+        if not wanted.on:
+            return None
+        if not decl.save.keeps_state(job.request.options.get(STATE_OPTION)):
+            raise SpecError("save: passes need the tables and the choices, so not save: {state: false}")
+        if job.out is None:
+            hub.board.say(
+                note("save: passes asks for the passes of the loop, which a run with --no-save does not keep")
+            )
+            return None
+        assert job.plan.loop is not None
+        return cls(hub, wanted, job.folder, job.plan.loop)
+
+    def add(self, k: int, start: list[Path], last: _Pass, looped: Looped) -> None:
+        """Compare pass k with the one before, and save it if it is kept."""
+        job = self.hub.job
+        decl = job.request.decl()
+        partitioned = partitioned_entities(decl.declarations(job.request.packages))
+        logs = [Layout(p, flat=True).log for p in [*last.shared, *(s for r in last.ran for s in r.saves)]]
+        self.changes.add(k, _chosen(ChoiceLog._files_of(logs, partitioned)), last.state.raw)
+        if not self.wanted.wants(k):
+            return
+        self._save(k, last, looped, partitioned)
+        passes.drop_old(self.folder, k, self.wanted.last)
+
+    def close(self, k: int) -> None:
+        self.changes.close()
+        if missed := [n for n in self.wanted.numbers if n > k]:
+            self.hub.board.say(
+                note(
+                    f"loop {self.loop.name} ended at pass {k}, so there is no pass {', '.join(map(str, missed))} to keep"
+                )
+            )
+
+    def _save(self, k: int, last: _Pass, looped: Looped, partitioned: frozenset[str]) -> None:
+        """Pass k as a saved run stopped after the loop's last step, in the layout of a checkpoint."""
+        job, carried = self.hub.job, self.hub.job.carried
+        assert carried is not None
+        decl = job.request.decl()
+        declarations = decl.declarations(job.request.packages)
+        folder = self.folder / str(k)
+        delete(folder)  # of an earlier run in the folder
+        checkpoints.copy_outputs(job.folder, folder)
+        *others, saves = [*last.before, *(r.saves for r in last.ran)]
+        earlier = [save for phase in others for save in phase]
+        meta = merge(saves, folder, declarations, partitioned, earlier, decl.data, keep=True)
+        for name in ("world", "log", "shadow_prices"):  # the layout of a checkpoint, which the saves merged have not
+            made = Layout(folder)
+            source = {"world": made.world, "log": made.log, "shadow_prices": made.shadow}[name]
+            if source.is_dir():
+                shutil.move(source, folder / name)
+        flat = Layout(folder, flat=True)
+        averages = last.state.averages()
+        record = ChoiceLog()
+        for row in looped.rows:
+            record._record_loop(run=job.run_id, loop=self.loop.name, **row)
+        record._save_record(flat.log)
+        passes.write_demand(flat.log, job.run_id, averages, last.state.raw)
+        for name, summed in averages.items():
+            (folder / "state" / "matrices").mkdir(parents=True, exist_ok=True)
+            summed.save(folder / "state" / "matrices" / f"{name}.npz")
+        versions = saved_state.link_skims(carried.versions, folder)
+        meta["state"] = {
+            **meta["state"],
+            "upto": [self.loop.last + 1, False],
+            "matrices": list(averages),
+            "skim_versions": saved_state.rebase(versions, folder, folder),
+        }
+        write_skipped(looped.skipped, folder)
+        meta["skipped"] = skipped_share(carried.skipped, carried.skip_total)
+        homes = pl.scan_parquet(flat.world / "entity" / f"{HOUSEHOLDS}.parquet")
+        meta["households"] = homes.select(pl.len()).collect().item() + len(carried.skipped)
+        meta["project"] = runs.project_ref(decl.root, folder)
+        meta.update(name=job.name, status="checkpoint", saved_run=True)
+        meta.update(job.warm.record())
+        meta[passes.META] = {"loop": self.loop.name, "iteration": k}
+        steps = pl.concat(looped.steps) if looped.steps else pl.DataFrame(schema=SCHEMA)
+        if steps.height:
+            steps.write_csv(flat.steps)
+        runs.write(folder, meta)
+
+
+def _chosen(files: dict[str, tuple[bool, list[Path]]]) -> Iterator[tuple[str, pl.DataFrame]]:
+    """What each model chose in a pass, as core.saved.passes compares it, from the files of its choices."""
+    for model, (fractional, found) in sorted(files.items()):
+        yield model, passes.compared(pl.scan_parquet(found), fractional)
+
+
 def run_passes(hub: Hub) -> Outcome:
     """Run the plan's loop pass by pass, then what is left of the run (core.parallel.blocks.run calls this when the
     plan has a loop that runs in blocks)."""
     plan, lp, board = hub.job.plan, hub.job.plan.loop, hub.board
     assert lp is not None
     looped = Looped()
+    keeping = _Keeping.of(hub)
+    keep_versions = lp.keep_versions
+    if keeping is not None:  # what a pass read must outlive what it writes, until it is saved
+        lp = replace(lp, settings=replace(lp.settings, keep_versions=None))
     first, start = hub.run(shared, "before the loop", len(plan.steps_in(SHARED, "before")), note=", together")
     board.say(f"{mark('good', 'before the loop done')} in {hub.seconds} s ({len(first.steps)} steps)")
     looped.take(start)
@@ -98,11 +216,14 @@ def run_passes(hub: Hub) -> Outcome:
         k += 1
         board.loop_pass(f"pass {k}")
         began = time.perf_counter()
-        last = _run_pass(hub, k, start, last, looped)
+        last = _run_pass(hub, lp, k, start, last, looped, keeping is not None)
         if k > 1:  # the pass is whole: the one before it is not needed
             shutil.rmtree(hub.job.folder / "passes" / str(k - 1), ignore_errors=True)
         row = last.state.row()
         looped.rows.append(row)
+        if keeping is not None:
+            keeping.add(k, start, last, looped)
+            hub.prune_skims(keep_versions)
         change, done = row["demand_change"], row["converged"]
         said = [] if change is None else [f"demand changed {change:.2%}"]
         said += ["the demand has settled"] if done else []
@@ -112,6 +233,8 @@ def run_passes(hub: Hub) -> Outcome:
             passed(lp.name, row, seconds)
         board.loop_pass(f"pass {k}", ", ".join(said))
     looped.averages = last.state.averages()
+    if keeping is not None:
+        keeping.close(k)
     # blocks again, from the last pass's saves
     after = hub.parts(plan.parts("after"), [*last.before, *(r.saves for r in last.ran)], name=AFTER, within="tail")
     for ran in after:
@@ -120,13 +243,14 @@ def run_passes(hub: Hub) -> Outcome:
     return hub.outcome(first.rows + last.rows + sum(r.done.rows for r in after), passes=k)
 
 
-def _run_pass(hub: Hub, k: int, start: list[Path], last: _Pass, looped: Looped) -> _Pass:
-    """Pass k of the loop. start: the save of the steps before the loop. last: the pass before."""
-    plan, lp = hub.job.plan, hub.job.plan.loop
-    assert lp is not None
+def _run_pass(hub: Hub, lp: PlanLoop, k: int, start: list[Path], last: _Pass, looped: Looped, keep_raw: bool) -> _Pass:
+    """Pass k of the loop. start: the save of the steps before the loop. last: the pass before. keep_raw: hold the
+    matrices of the pass as summed."""
+    plan = hub.job.plan
     meeting, once = (plan.steps_in(phase, "in") for phase in (SHARED, ONCE))
     name, within = f"pass {k}", f"passes/{k}"
     state, rows = LoopState(lp, k), 0
+    state.keep_raw = keep_raw
     of_shared: list[Path] = []
     left = last.saves[0] if k > 1 else None  # every process holds the whole of its prices and measures
     if meeting:

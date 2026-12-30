@@ -27,7 +27,7 @@ from ..core.choices.skip import parse_skip_limit
 from ..core.packages.decl import DEFAULT_CHUNK_MB, HOUSEHOLDS
 from ..core.settings import local
 from ..core.settings.options import named
-from ..core.settings.save import parse_checkpoints
+from ..core.settings.save import parse_checkpoints, parse_passes
 from ..core.tables import constants
 from ..core.world.store import parse_sample
 from ..errors import ChoicegraphError, SpecError
@@ -268,6 +268,28 @@ def _checkpoints(value: object, steps: list[str]) -> dict:
     return _ways(value, choices, read_it)
 
 
+def _passes(value: object) -> dict:
+    """Which passes of a loop a run keeps: none, every one, the last few, these."""
+    these = _ids("[", "]", "1, 2")
+    last = {"kind": "number", "unit": "passes", "wrap": ["{last: ", "}"]}
+    choices = [
+        ["none", "None", "none"],
+        ["all", "Every pass", "all"],
+        ["last", "The last", {"last": 3}],
+        ["these", "These", None, these],
+    ]
+
+    def read_it(v: Any) -> tuple[str, object, dict | None]:
+        found = parse_passes(v, "save: passes:")
+        if found.last is not None:
+            return "last", str(found.last), last
+        if found.numbers:
+            return "these", ", ".join(map(str, found.numbers)), these
+        return ("all" if found.every else "none"), "", None
+
+    return _ways(value, choices, read_it)
+
+
 # ---------------------------------------------------------------------- How it runs, What a run keeps, This machine
 def _run(ws: "Workspace", loaded: "_Loaded") -> dict:
     project, here = _project(ws, loaded), _own(ws.root / local.FILE)[1]
@@ -393,6 +415,16 @@ def _keep(ws: "Workspace", loaded: "_Loaded") -> dict:
             says="Lets a run start again from the middle. It is then run in one piece, so a big one takes longer.",
         ),
     ]
+    rows.append(
+        project.row(
+            "save",
+            "passes",
+            control=_passes(project.holds("save", "passes")),
+            says="To see why a loop does not settle: the tables, choices and road times of each pass, in the run's folder."
+            if loaded.graph.plan.loops
+            else "This project has no loop, so it has no passes to keep.",
+        )
+    )
     return {
         "title": "What a run keeps",
         "says": "Beside its results, in the folder of the run.",
