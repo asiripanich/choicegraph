@@ -41,8 +41,20 @@
 .tb:focus-visible .tl { width: fit-content; border-radius: 3px; outline: 2px solid var(--acc); outline-offset: 1px; }
 .ft { padding: 0 10px 7px 8px; cursor: text; }
 .ft .fx, .ft .raw { border-radius: 6px; }
-.ft > .mut { display: block; font-size: var(--t-small); }
+.moreterms { margin-top: -5px; padding: 0 10px 7px 8px; cursor: pointer; font-size: var(--t-small); color: var(--mut); }
 .ft:hover .fx, .ft:hover .raw { outline: 1px solid var(--edge); outline-offset: 3px; background: #fff; }
+
+/* under it, the formulas of the names that the spec works out: two lines of each at most, as text, so that a long one ends in … */
+.made { display: flex; flex-direction: column; gap: 3px; padding: 0 10px 7px 8px; margin-top: -3px; font-size: var(--t-small); cursor: pointer; }
+.mline { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.5; color: var(--mut); overflow-wrap: anywhere; }
+.mline:has(.pill, .fx), .names > span:has(.fx) { line-height: 23px; }
+.mline .raw { line-height: inherit; white-space: normal; }
+.mline .fx, .names .fx { display: inline; line-height: inherit; color: var(--ink); }
+.mline .fx > *, .names .fx > * { margin-right: 5px; }
+.mline > *, .names > span:has(.fx) > *, .mline .fx > *, .names .fx > * { vertical-align: middle; }
+.mline > .fx, .names > span > .fx { vertical-align: baseline; }
+@media (max-width: 760px) { .mline { -webkit-line-clamp: 3; } }
+.offr .made { cursor: default; filter: grayscale(1); opacity: .85; }
 
 /* the box that a formula is written in: over the row, as wide as it needs, like a cell of a spreadsheet that is typed in */
 .row > .rh.writes { z-index: 2; background: transparent; }

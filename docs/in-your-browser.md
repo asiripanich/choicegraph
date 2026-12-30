@@ -1,11 +1,14 @@
 # Run a model in your browser
 
 Open one page, change a number and run a real model, without installing anything. Python itself runs in the page, so there is no server and
-nothing you do is sent anywhere. (**Base map**, a button on every map, asks openstreetmap.org for pictures of that place once you pick its map.)
+nothing you do is sent anywhere. (**Base map**, a button on every map, asks openstreetmap.org for pictures of that place once you pick its map, and **? Help** gets its pictures and videos from this site and GitHub.)
 
 <p><a class="reference external" href="in-your-browser/index.html"><b>Open choicegraph in your browser</b></a>, or go
 <a class="reference external" href="in-your-browser/index.html?example=brisbane"><b>straight to Brisbane</b></a> (it downloads about 40 MB and starts in some
 10 seconds)</p>
+
+The short address of the app is **[cg.amarin.dev/app](https://cg.amarin.dev/app/)**, and **cg.amarin.dev/app/?example=brisbane** starts with Brisbane.
+It opens the same version of the app as [cg.amarin.dev](https://cg.amarin.dev) does of these pages.
 
 <a href="in-your-browser/index.html"><img src="_static/in-your-browser.png" width="100%"
   alt="The Results screen inside a browser tab, under a black bar that says that everything runs in this tab: a run with a change beside the run without it"></a>

@@ -58,7 +58,7 @@ export function RunOrder({ order, current, open, stepEdit, counts }) {
         onDrop=${(e) => { e.preventDefault(); const d = drag; setDrag(null); setOver(null);
           if (d && fits) stepEdit(d.id, "move_step", { index: d.index, to: s.index }); }}>
       <span class="sn">${s.number}</span><span class="sl">${soft(s.label)}</span>
-      ${s.problems ? html`<span class="bang" title="It does not fit: open it to see why">!</span>` : null}
+      ${s.problems ? html`<span class="bang" title="It has a problem: open it to see what">!</span>` : null}
       ${n ? html`<span class="nc" title=${`${n} changed here`}>${n}</span>` : null}
     </button>`);
   }

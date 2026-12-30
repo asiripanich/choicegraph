@@ -132,22 +132,82 @@ def held(city):
     return app, file
 
 
+def table(app):
+    (one,) = app.ask("setup", name="modes")["tables"]
+    return one
+
+
+def fitted(app):
+    """The numbers of the mode model that have a tick, as the files write them."""
+    its = table(app)
+    return {c["id"] for r in its["rows"] for c in r["cells"] if its["fit"][c["i"]]}
+
+
+def test_the_numbers_of_a_model_are_a_table_with_names(app, city):
+    words = city / "packages/travel/words.yaml"
+    words.write_text("terms: {b_cost: Each dollar}\ncodes:\n  income_group: {low: Lower income}\n")
+    new(App(city))
+    its = table(App(city))
+    assert its["by"] == "option" and its["columns"][:2] == ["Drive alone", "Shared ride"]  # as the spec lists them
+    rows = {r["name"]: r for r in its["rows"]}
+    assert (rows["b_cost"]["said"], rows["b_cost"]["cells"][0]["at"]) == ("Each dollar", None)
+    assert rows["b_pass"]["said"] is None and rows["asc[low]"]["of"] == ["Lower income"]
+    assert [c["at"] for c in rows["asc[low]"]["cells"]] == [[1], [2], [3]]
+    assert rows["asc"]["of"] == ["Every other"] and all(its["fit"])  # the file's own `*` row
+
+
+def test_a_tick_writes_what_stays_and_what_is_fitted(app, city):
+    new(app)
+    every = fitted(app)
+
+    def tick(on, *cells):
+        assert app.do("fit", model="tour_mode", cells=cells, fit=on)["name"] == "modes"
+        return written(city).get("fixed"), written(city)["parameters"]
+
+    buses = ["asc[low/bus]", "asc[*/bus]"]
+    assert tick(False, *buses)[0] == {"tour_mode": "asc[*/bus]"}
+    assert tick(False, "b_cost")[0] == {"tour_mode": ["asc[*/bus]", "b_cost"]}
+    assert fitted(app) == every - {*buses, "b_cost"}
+    alone = {"re": r"^asc\[\*/bus\]$"}  # the `*` row by itself, which as a pattern is every row
+    assert tick(True, "asc[low/bus]")[0] == {"tour_mode": ["b_cost", alone]}
+    assert fitted(app) == every - {"asc[*/bus]", "b_cost"}
+    assert tick(True, *every)[0] is None and fitted(app) == every
+    assert tick(False, *every)[0] == {"tour_mode": "*"} and not fitted(app)
+    app.do("key", path=["fixed"], value=None)
+    app.do("parameter", index=0, entry={"rows": {"tour_mode": "asc"}, "group": "each"})
+    assert "b_cost" not in fitted(app)  # nothing names it
+    fixed, entries = tick(True, "b_cost")
+    assert fixed is None and entries == [{"rows": {"tour_mode": ["asc", "b_cost"]}, "group": "each"}]
+    assert "has none of these" in app.do("fit", model="tour_mode", cells=["nothing"], fit=False)
+
+
+def test_numbers_fitted_as_one_say_so(app):
+    new(app, parameters=[{"rows": {"tour_mode": ["wtp_ivt", "wtp_wait"]}}, {"rows": {"tour_mode": "b_cost"}}])
+    groups = {c["id"]: c["group"] for r in table(app)["rows"] for c in r["cells"]}
+    assert groups["wtp_ivt[bus]"] == groups["wtp_wait"] is not None and groups["b_cost"] is None
+
+
 def test_the_numbers_that_the_file_beside_a_model_holds_are_shown_and_let_go(held, city):
     app, file = held
     assert "parameters" not in written(city)
-    (its,) = app.ask("setup", name="modes")["beside"]
-    assert (its["file"], its["entries"], its["error"]) == (file.relative_to(city).as_posix(), 1, None)
-    assert [(s["pattern"], s["cells"], s["values"]) for s in its["stay"]][0] == ("b_cost", 1, [-0.35])
-    assert "nothing" in app.do("free", model="tour_mode", pattern="nothing") and file.read_text() == BESIDE
-    app.do("free", model="tour_mode", pattern="b_cost")
+    assert (table(app)["file"], fitted(app)) == (file.relative_to(city).as_posix(), {"wtp_wait"})
+    app.do("fit", model="tour_mode", cells=["b_cost"], fit=True)
     now = load_yaml(file.read_text())
     assert now["fixed"] == {"tour_mode": ["asc[*/ferry]", "asc[*/bus]"]}
-    assert now["parameters"][1] == {"rows": {"tour_mode": "b_cost"}, "group": "one"}
+    assert now["parameters"][1] == {"rows": {"tour_mode": "b_cost"}, "group": "each"}
     assert "# as an import" in file.read_text() and "parameters" not in written(city)
-    app.do("free", model="tour_mode", pattern="asc[*/bus]")
-    app.do("free", model="tour_mode", pattern="asc[*/ferry]")
+    app.do("fit", model="tour_mode", cells=["b_cost"], fit=False)  # in this estimation alone
+    assert written(city)["fixed"] == {"tour_mode": "b_cost"} and load_yaml(file.read_text()) == now
+    app.do("fit", model="tour_mode", cells=["asc[low/bus]", "asc[*/ferry]"], fit=True)
     assert "fixed" not in load_yaml(file.read_text())
     assert app.ask("plan", name="modes")["problems"] == []
+
+
+def test_a_number_that_the_file_beside_a_model_does_not_name_is_fitted_in_this_estimation(held, city):
+    app, file = held
+    app.do("fit", model="tour_mode", cells=["b_pass"], fit=True)
+    assert file.read_text() == BESIDE and fitted(app) == {"wtp_wait", "b_pass"}
+    assert written(city)["fixed"] == {"tour_mode": ["b_cost", "asc[*/ferry]", "asc[*/bus]"]}
 
 
 @pytest.mark.parametrize("op", [{"op": "here", "model": "tour_mode"}, {"op": "parameter", "entry": CONSTANTS}])
@@ -159,7 +219,7 @@ def test_what_is_held_beside_a_model_still_is_once_the_estimation_says_more_of_i
     assert now["fixed"] == {"tour_mode": ["wtp_xfer", "b_cost", "asc[*/ferry]", "asc[*/bus]"]}
     assert now["parameters"][0] == {"name": "coef_time", "rows": {"tour_mode": "wtp_wait"}, "group": "one"}
     assert now["parameters"][1:] == ([CONSTANTS] if "entry" in op else [])
-    assert file.read_text() == BESIDE and app.ask("setup", name="modes")["beside"] == []
+    assert file.read_text() == BESIDE and table(app)["file"] is None
 
 
 def test_what_stops_it_is_told_before_it_starts(app, city):
@@ -224,3 +284,20 @@ def test_in_a_browser_tab_the_worker_of_a_run_does_the_fit(app, city, tmp_path, 
     assert "coefficients fitted" in "\n".join(now["lines"])
     assert (city / "runs/modes/estimation/report.md").is_file()
     assert (city / "scenarios/modes_estimated.yaml").is_file()
+
+
+def test_an_edit_of_an_estimation_reads_the_project_no_second_time(app, city):
+    new(app, parameters=[CONSTANTS])
+    ws = app.answers.workspace
+    read = ws.state().loaded
+    out = app.do("key", path=["min_choosers"], value=5)
+    assert ws.state().loaded is read and out["signature"] == ws.project()["signature"] == ws.signature()
+    assert app.ask("setup", name="modes")["min_choosers"] == 5
+    assert [i["name"] for g in out["changes"]["groups"] for i in g["items"]] != []
+
+    csv = city / "packages/travel/models/tour_mode.csv"
+    csv.write_text(csv.read_text().replace("b_cost,,-0.35", "b_cost,,-0.45"))  # by hand, and then an edit
+    app.do("key", path=["min_choosers"], value=6)
+    assert ws.state().loaded is not read
+    now = app.ask("picked", parameters=[{"rows": {"tour_mode": "b_cost"}}])["picked"][0]["groups"][0]["cells"]
+    assert [c["value"] for c in now] == [-0.45]

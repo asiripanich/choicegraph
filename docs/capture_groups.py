@@ -84,7 +84,7 @@ def main(data: Path, out: Path, project: Path, chromium: str | None = None) -> N
         page.goto(f"{address}scenarios")
         page.get_by_text("Who is also in over_65").first.wait_for()  # lint has read the scenarios
         page.get_by_text("1 saved run").nth(1).wait_for()
-        page.get_by_text("✓ Every step fits").wait_for()
+        page.get_by_text("✓ No problems found").wait_for()
         page.wait_for_timeout(700)  # colours and boxes fade in
         page.screenshot(path=out / "ui-scenarios-group.png", clip={"x": 0, "y": 0, "width": 1180, "height": 495})
         page.set_viewport_size({"width": 1180, "height": 500})

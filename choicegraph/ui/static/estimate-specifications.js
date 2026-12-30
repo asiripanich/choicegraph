@@ -92,7 +92,7 @@ function Another({ it, send, cancel, made }) {
   };
   const taken = names.includes(named.trim());
   return html`<div class="cs-card sp-new" role="group" aria-label="Another specification"><h3>Another specification</h3>
-    <div class="cs-rows"><label><span>Name</span><input ref=${box} class="cbox mono" value=${named} placeholder="car_nest" onInput=${(e) => setNamed(e.target.value)} /></label>
+    <div class="cs-rows"><label><span>Name</span><input ref=${box} class="cbox wide mono" value=${named} placeholder="car_nest" onInput=${(e) => setNamed(e.target.value)} /></label>
       <label><span>What it is<small>In one line.</small></span><input class="cbox wide" value=${says} placeholder="The ways by car in a nest" onInput=${(e) => setSays(e.target.value)} /></label>
       <label><span>Starts as a copy of</span><select value=${like} onChange=${(e) => setLike(e.target.value)}><option value=${PROJECT}>the project's model</option>${it.specifications.filter((x) => x.name !== PROJECT && !x.error).map((x) => html`<option value=${x.name}>${x.name}</option>`)}</select></label></div>
     ${it.models.length > 1 && like === PROJECT ? html`<p>The models that it writes in another way:</p>${it.models.map((m) => html`<label class="sp-tick"><input type="checkbox" checked=${models.includes(m.name)} onChange=${(e) => setModels(e.target.checked ? [...models, m.name] : models.filter((x) => x !== m.name))} /> ${m.said}</label>`)}` : null}
@@ -177,7 +177,7 @@ function Write({ name, one, signature, order, done, cancel }) {
   const [way, setWay] = useState("replace"), [named, setNamed] = useState(null), [busy, setBusy] = useState(false);
   const got = useAsked(`${signature} ${one}`, () => ask("ahead", { name, specification: one }));
   const it = got.said, top = useRef(null);
-  useEffect(() => { top.current.scrollIntoView({ block: "start" }); }, []);
+  useEffect(() => { top.current.scrollIntoView({ block: "start" }); }, [Boolean(it)]);  // and when it has grown
   const node = (words, cls) => html`<span class=${`sp-node ${cls}`}>${soft(words)}</span>`, kid = (...x) => html`<span class="kid">${x}</span>`;
   const radio = (id, title, says, tree, end) => html`<button class="sp-way" role="radio" aria-checked=${way === id ? "true" : "false"} onClick=${() => setWay(id)}><h3>${title}</h3><span>${says}</span><span class="sp-tree">${tree}</span><span class="mut sm">${end}</span></button>`;
   const scenario = named === null ? it ? it.keep.name : "" : named, replaces = way === "replace";

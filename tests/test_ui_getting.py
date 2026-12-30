@@ -114,3 +114,18 @@ def test_one_that_breaks_and_one_that_brings_nothing_say_so(app):
     now = ended(app)
     assert (now["status"], now["lacking"], now["size"]) == ("finished", ["zones"], 0)
     assert ask(app, "project")["to_get"]
+
+
+def test_a_file_that_only_an_extending_project_reads_is_not_said_to_be_lacking(app, tmp_path):
+    parent = app.workspace.root
+    yaml = (parent / "project.yaml").read_text(encoding="utf-8")
+    (parent / "project.yaml").write_text(yaml.replace("files: [zones]", "files: [zones, areas]"), encoding="utf-8")
+    child = tmp_path / "survey"
+    child.mkdir()
+    (child / "project.yaml").write_text("extends: ../my project\ninputs: {zones: {file: areas}}\n", encoding="utf-8")
+    begin(app)
+    assert (ended(app)["lacking"], ask(app, "project")["to_get"]) == ([], [])
+    other = Answers(Workspace(child))  # it does read it, and the command does not bring it
+    (one,) = ask(other, "project")["to_get"]
+    send(other, name=one["get"]["name"], command=one["command"])
+    assert ended(other)["lacking"] == ["areas"]

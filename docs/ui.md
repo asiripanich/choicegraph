@@ -31,6 +31,8 @@ In a folder without a project, it opens on [a page that opens or makes one](ui-s
 | **Results** | [one saved run, or several side by side](ui-results.md#results), [where they differ](ui-map.md), [what people could choose](ui-results.md#what-people-could-choose), [summaries of your own](ui-summaries.md), and the [report of a calibration](ui-results.md#the-report-of-a-calibration) |
 | **Explain** | [the day of one household](ui-results.md#explain), and [a whole model](ui-whole-model.md): why people chose what they did |
 
+**Not sure what to press?** Click [**? Help**](ui-help.md), or press `?`.
+
 On other pages:
 
 (running)=
@@ -70,12 +72,12 @@ Pick a step on the left. One table is its model:
   less likely, such as a divisor, has no colour.
 - **The formula is under the name of its term.** Each name in it is a pill in plain words, with a colour for whose data it is. The switch
   beside **Term** shows the **Names** of the files instead, or their **Text**.
-- **Click the name of a term** to see what the names in its formula are. **Find** keeps the rows with a word.
+- **What the model works out itself** has its formula below. Click the term's name to see all. **Find** keeps the rows with a word.
 - **The violet button over the table** is the segment that you see, such as Purpose: Work. Its row has the others.
 - **A nest is one column** until you open it with ▸. **1 of 5** under a number says that only one option of the closed nest has one.
   A row with one number for every column shows it once, and says so when it is only for some.
-- **Fits** or **Does not fit** is what [`choicegraph lint`](cli.md#lint) says about the step. Click it to see why. **2 problems found**, at the top
-  right, lists all problems of the project. **Reads a step that does not fit** links to the spec to mend.
+- **No problems** or **2 problems** is what [`choicegraph lint`](cli.md#lint) says about the step. Click it to see why. **No problems found** or **3 problems found**, at the top
+  right, is about the whole project. **Reads a step with a problem** links to the spec to mend.
 - **Reads 14 steps, read by 7** links to them.
 - **The address is where you are**, so Back, a reload and a bookmark work.
 
@@ -235,7 +237,7 @@ hand. In a project that owns its files, it is any difference from what the file 
 
 - **Settings** has a row for each thing the step can be told, with what it does and where its value comes from ([Settings of a step](ui-model.md#settings-of-a-step)).
 - **Move a step**: drag it to another place in its package, or use **Move up** and **Move down** in its **⋯** menu. The steps it cannot go beside
-  fade. A step that then reads a column before it is written does not fit.
+  fade. A step that then reads a column before it is written has a problem.
 - **Move whole stages, or change a loop**: press **Arrange** ([The order of the run](ui-model.md#the-order-of-the-run)). **Add a step** [puts in one more](ui-model.md#add-a-step).
 - **Take out**, in the same menu, takes a step out of the run. It is then listed under the run order, with **Put back**, which also brings its
   settings back. A step that `steps:` in project.yaml adds comes back with **Undo**.
@@ -297,15 +299,21 @@ $ ssh -L 8765:127.0.0.1:8765 big-machine choicegraph ui project --port 8765 --no
 
 Then open the address it prints on your own machine.
 
+<details>
+<summary>Options of the command</summary>
+
 | Option | Does |
 |---|---|
 | `--port N` | the port (default: a free one) |
 | `--no-open` | print the address, but do not open a browser |
 | `--flow NAME` | show another flow of `run:` (default: the first) |
 
+</details>
+
 ```{toctree}
 :hidden:
 
+ui-help
 ui-start
 ui-project
 ui-model

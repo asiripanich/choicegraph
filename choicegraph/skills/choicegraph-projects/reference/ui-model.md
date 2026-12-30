@@ -174,7 +174,7 @@ starter, this project, or the standard value that holds when nobody says another
 - **A value in grey** comes from the starter, or is the standard one. Type over it to set your own, and empty the box to have it back.
 - **More settings** opens those that one hardly ever changes. One that you change stays in view.
 - **Set by the extension** lists what the step's code needs as it is.
-- **Add a setting** is for one that has no row yet. A misspelt one, or one that the step does not take, shows under **Does not fit**.
+- **Add a setting** is for one that has no row yet. A misspelt one, or one that the step does not take, shows under **1 problem**, at the top of the page.
 
 ## Add a step
 

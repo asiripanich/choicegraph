@@ -2,6 +2,7 @@
 // target, and what the calibration changed. The numbers come from ui/calibration.py.
 import { html, useState } from "./vendor/preact-htm.js";
 import { api, first, labelOf, plural } from "./common.js";
+import { CALIBRATE, Next, point } from "./next.js";
 import { Table } from "./runs.js";
 
 const LONG = 12;  // a target with more rows than this shows those that were or are off
@@ -30,7 +31,12 @@ const off = (r) => r.after === null ? 0 : Math.abs(r.after - r.target) / r.toler
 export function Calibration({ c, open, compare, accepted }) {
   const calibrated = c.targets.filter((t) => t.calibrated);
   const only = c.targets.filter((t) => !t.calibrated);
+  const { is } = c.standing, left = c.rows - c.met;
   return html`<div class="calib">
+    ${is === "kept" ? html`<${Next} way=${CALIBRATE} at=${3} says=${left ? `decide about the ${plural(left, "row")} still off` : "see what else the new numbers move"}
+      more=${left ? "Why it ended is below. Change the calibration and run it again, or accept the numbers as they are." : "If you like them, accept them: only then does your project change."}>
+      <button class="link" onClick=${() => point(".vnext .btn.strong")}>Where do I accept?</button>${compare ? html`<button class="btn strong" onClick=${compare}>Compare the runs</button>` : null}</${Next}>` :
+      is === "accepted" ? html`<${Next} way=${CALIBRATE} at=${5} says="go on with your project" more="Every new run and scenario uses these numbers now." />` : null}
     <${Verdict} c=${c} targets=${calibrated} compare=${compare} accepted=${accepted} />
     <section class="card wide" aria-label="Targets">
       <h2>Before and after</h2>

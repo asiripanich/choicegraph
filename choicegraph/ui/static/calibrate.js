@@ -3,6 +3,7 @@
 import { html, useState } from "./vendor/preact-htm.js";
 import { apart, Sample, value } from "./calibration.js";
 import { first, labelOf, plural, soft } from "./common.js";
+import { CALIBRATE, Next, Where } from "./next.js";
 import { given, Rare } from "./run-rare.js";
 import { useStart, useWould } from "./run-would.js";
 
@@ -28,9 +29,16 @@ export function CalibrateForm({ list, name, pick, what, form, setForm, runs, hol
   const trouble = !chosen ? [`This project has no calibration ${name}.`] : chosen.error ? [chosen.error] : what ? what.problems : [];
   const off = lint || trouble.length > 0 || !what || !what.plan || Boolean(wrong), press = useStart(ask, sure, off, start);
   const more = html`<button class="btn" onClick=${() => setUp("")}>+ New calibration</button>`;
-  if (!list.length) return html`<div><p>A calibration moves the numbers that you pick until the model gives the shares that you ask for, such as those of a survey.</p>
-    <p class="mut">This project has none yet.</p><div class="run-tools">${more}</div></div>`;
+  if (!list.length) return html`<div><${Next} way=${CALIBRATE} at=${0} says="make your first one" more="Say what the model should give, such as how many go by train."><button class="btn strong" onClick=${() => setUp("")}>+ New calibration</button></${Next}>
+    <p class="mut">A calibration moves the numbers that you pick until the model gives the shares that you ask for, such as those of a survey.</p></div>`;
+  const goesOn = cuts(chosen ? [chosen] : []).some((c) => c.stopped.passes && !c.stopped.refused);
   return html`<div>
+    ${!chosen ? html`<${Next} way=${CALIBRATE} at=${0} says="pick one below" more="Or make a new one." />` : trouble.length ? html`<${Next} way=${CALIBRATE} at=${1} says="repair the calibration" more="The red box says what is wrong."><button class="btn strong" onClick=${() => setUp(name)}>Change it</button></${Next}>` :
+      goesOn && !asking ? html`<${Next} way=${CALIBRATE} at=${2} says="carry on where it stopped" more="Or start it again from the first pass."><button class="link" disabled=${off} onClick=${press}>Start again from pass 1</button><${Where} at=".cgo .btn.strong" /></${Next}>` :
+      html`<${Next} way=${CALIBRATE} at=${2} says=${asking && replaces ? "say what goes with the saved result" : "start the calibration"} more=${lint ? "The project has problems to repair first: see above." : asking && replaces ? "" : "Your project does not change until you accept the result."}>
+        <button class="btn strong" disabled=${off} onClick=${press}>${asking && replaces ? `Replace runs/${to}` : chosen.stopped ? "Start again from pass 1" : "Start the calibration"}</button></${Next}>`}
+    ${asking && replaces ? html`<div class="notice" role="alert"><span>The result saved in <span class="mono">runs/${to}</span> is replaced once this one finishes. If you stop it, the saved result comes back.</span>
+      <button class="btn" onClick=${() => setAsking(null)}>Keep it</button></div>` : null}
     <ul class="saved cpick" aria-label="Calibrations">${list.map((c) => html`<li class=${c.name === name ? "picked" : ""}>
       <button aria-pressed=${c.name === name ? "true" : "false"} onClick=${() => { setAsking(null); pick(c.name); }}><span class="mono">${c.name}</span>
         ${c.description ? html`<span class="mut sm">${first(c.description)}</span>` : null}
@@ -48,10 +56,7 @@ export function CalibrateForm({ list, name, pick, what, form, setForm, runs, hol
     </div>
     <${Rare} ...${{ form, put: (more) => { setAsking(null); setForm({ ...form, ...more }); }, holds, calibrates: true }} />
     ${wrong ? html`<div class="fit bad why" role="alert">${wrong}</div>` : null}
-    <p class="mut">${would && !wrong ? html`Runs <span class="mono">${would.commands[0]}</span>, the same as from a shell. ` : ""}It saves to <span class="mono">runs/${to}</span>${replaces ? html`, <strong>replacing the result saved there</strong>` : ""}. Your project does not change until you accept the result.</p>
-    ${asking && replaces ? html`<div class="notice" role="alert"><span>The result saved in <span class="mono">runs/${to}</span> is replaced once this one finishes. If you stop it, the saved result comes back.</span>
-      <button class="btn" onClick=${() => setAsking(null)}>Keep it</button></div>` : null}
-    <div class="run-tools"><button class="btn strong" disabled=${off} onClick=${press}>${asking && replaces ? `Replace runs/${to}` : chosen && chosen.stopped ? "Start again from pass 1" : "Start the calibration"}</button></div>
+    <p class="mut">${would && !wrong ? html`Runs <span class="mono">${would.commands[0]}</span>, the same as from a shell. ` : ""}It saves to <span class="mono">runs/${to}</span>${replaces ? html`, <strong>replacing the result saved there</strong>` : ""}.</p>
   </div>`;
 }
 

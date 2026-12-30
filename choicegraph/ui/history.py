@@ -233,7 +233,11 @@ def changes(ws: "Workspace") -> list[Item]:
                     nothing=c.nothing,
                 )
             )  # fmt: skip
-    out += _number_items(ws, loaded)
+    if (
+        loaded._numbers is None
+    ):  # the same until the project is read again, which an edit of an estimation doesn't ask for
+        loaded._numbers = _number_items(ws, loaded)
+    out += loaded._numbers
     out += _step_items(ws, loaded)
     out += _loop_items(ws, loaded)
     out += _run_items(ws, loaded)
