@@ -42,13 +42,15 @@ export function Pointed({ model }) {
     let on = null, shown = null, wait = 0, touch = false, finger = -1e9;
     const touched = () => { finger = performance.now(); };
     const isMouse = (e) => e.pointerType === "mouse" && performance.now() - finger > 700;  // some browsers send those of a mouse after a tap
-    const show = (it) => { on = it; setAt(shown = { name: it.dataset.made, box: it.getClientRects()[0] }); };
+    const show = (it) => { if (!it.isConnected) return; on = it; setAt(shown = { name: it.dataset.made, box: it.getClientRects()[0] }); };
     const hide = () => { clearTimeout(wait); if (on) { on = null; setAt(null); } };
-    const moved = () => {  // a scroll, or the step read again: the box stays as long as its name is where it was
-      const now = on && on.isConnected && on.dataset.made === shown.name && on.getClientRects()[0];
-      if (!now || Math.abs(now.top - shown.box.top) > 1 || Math.abs(now.left - shown.box.left) > 1) hide();
+    // a scroll that moved the name closes the box; when the step is read again the box follows its name, as long as that is there.
+    // Neither stops one that is about to open: a mouse at rest does not ask twice
+    const scrolled = () => {
+      const now = on && on.getClientRects()[0];
+      if (on && !(now && Math.abs(now.top - shown.box.top) <= 1 && Math.abs(now.left - shown.box.left) <= 1)) hide();
     };
-    again.current = moved;
+    again.current = () => { if (on && on.isConnected && on.dataset.made) show(on); else if (on) hide(); };
     const over = (e) => {
       if (!isMouse(e) || e.buttons) return;
       const it = named(e);
@@ -63,7 +65,7 @@ export function Pointed({ model }) {
       if (it && it !== on) { e.preventDefault(); e.stopPropagation(); show(it); } else hide();
     };
     const key = (e) => { if (on && e.key === "Escape") e.stopPropagation(); hide(); };
-    const all = [[sheet, "pointerover", over], [sheet, "pointerleave", away], [sheet, "click", click], [window, "touchstart", touched], [window, "pointerdown", down], [window, "keydown", key], [window, "scroll", moved], [window, "hashchange", hide]];
+    const all = [[sheet, "pointerover", over], [sheet, "pointerleave", away], [sheet, "click", click], [window, "touchstart", touched], [window, "pointerdown", down], [window, "keydown", key], [window, "scroll", scrolled], [window, "hashchange", hide]];
     all.forEach(([where, what, does]) => where.addEventListener(what, does, true));
     return () => { clearTimeout(wait); all.forEach(([where, what, does]) => where.removeEventListener(what, does, true)); };
   }, []);

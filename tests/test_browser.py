@@ -1030,6 +1030,7 @@ def test_a_name_that_the_model_works_out_shows_its_formula_when_it_is_pointed_at
     box, first = page.get_by_role("tooltip"), page.locator('.row[data-term="1"] .ft')
     how.get_by_role("button", name="Names").click()
     first.locator(".pill", has_text="income_scale").hover()
+    page.evaluate("document.querySelector('.sheet').dispatchEvent(new Event('scroll'))")  # it opens all the same
     assert "".join(box.inner_text().split()) == "income_scaleclip(hh.income_k/100,0.3,3.0)"
     page.keyboard.press("Escape")
     box.wait_for(state="detached")
@@ -2204,7 +2205,9 @@ def test_the_formula_of_a_name_stays_when_the_step_is_read_again(app, browser, c
     page.evaluate("document.querySelector('.sheet').dispatchEvent(new Event('scroll'))")  # one that moved nothing
     with page.expect_response(lambda answer: "/api/step?" in answer.url):
         (city / CSV).write_text((city / CSV).read_text().replace("b_cost,,-0.35", "b_cost,,-0.15"))
-    page.wait_for_function("[...document.querySelectorAll('.sheet input')].some((one) => /^.0.15$/.test(one.value))")  # as read
+    page.wait_for_function(
+        "[...document.querySelectorAll('.sheet input')].some((one) => /^.0.15$/.test(one.value))"
+    )  # as read
     assert box.count()
     name.tap()
     page.get_by_role("dialog", name="Term 2").wait_for()
