@@ -75,7 +75,7 @@ function Blank({ kind, tables, places, add, close }) {
     <label>Its name<input ref=${box} class="txt" placeholder="owns_ebike" value=${f.name} onInput=${put("name")} /></label>
     <label class="long">What it decides<input class="txt" data-words placeholder="Each person owns an e-bike, or not." value=${f.says} onInput=${put("says")} /></label>
     ${pick("who", kind === "python" ? "A column for each of the" : "Who chooses", own.map((t) => t.name))}
-    ${listed ? html`<label>The options, with a comma between<input class="txt" placeholder="none, one, two_or_more" value=${f.options} onInput=${put("options")} /></label>` : null}
+    ${listed ? html`<label>The alternatives, with a comma between<input class="txt" placeholder="none, one, two_or_more" value=${f.options} onInput=${put("options")} /></label>` : null}
     ${kind === "shares" ? pick("by", "Other shares for each", Object.keys(table.codes), "the same for all") : null}
     ${kind === "one_of_the_zones" ? html`${pick("where", "One of the", zones.map((t) => t.name))}${pick("size", "What draws people there", sizes, "pick a column")}` : null}
     <${After} places=${places} value=${f.after} set=${(v) => setF((old) => ({ ...old, after: v }))} />

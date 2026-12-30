@@ -430,7 +430,7 @@ function OnePerson({ h, person: p, clock, open }) {
     ${h.timed ? null : html`<${Trips} h=${h} trips=${p.trips.map(h.trip)} open=${open} />`}
     <p class="mut">${plural(mine.length, "choice")}, in the order they were made.${mine.some(isSure) ? ` ${GREYED}` : ""}</p>
     ${stages.map((stage) => html`<${Choices} key=${stage} h=${h} name=${stage || "Choices"} list=${mine.filter((c) => c.stage === stage)} open=${open} />`)}
-    <p class="hh-foot"><i class="hh-rare"></i> marks a choice in the least likely 1% of its kind in this run. The chances come from the choice log.</p>`;
+    <p class="hh-foot"><i class="hh-rare"></i> marks a choice in the least likely 1% of its kind in this run. The probabilities come from the choice log.</p>`;
 }
 
 // what the run has of a person or a household besides their choices, folded
@@ -455,7 +455,7 @@ const Whose = ({ who }) => html`<span class="hh-whose">${who.slice(0, 3).map((k)
 function Choice({ h, c, who, open }) {
   const trip = c.trip === null ? null : h.trip(c.trip), rare = c.below >= RARE && c.chance <= 0.5 && c.chance > 0;
   const when = trip && h.timed && c.kind !== "when" ? `, the trip at ${timeSays(trip.leave)}` : "";
-  const chance = c.chance ? `Chance ${chanceSays(c.chance)}${rare ? ", in the least likely 1% of its kind" : ""}` : notDrawn(c);
+  const chance = c.chance ? `Probability ${chanceSays(c.chance)}${rare ? ", in the least likely 1% of its kind" : ""}` : notDrawn(c);
   const says = `${c.title}: ${c.took}${c.now ? `, which a later step changed to ${c.now.says}` : ""}. ${whoseSays(h, c)}${when}. ${chance}${isSure(c) ? ", no real alternative" : ""}`;
   return html`<button class=${`hh-ch${isSure(c) ? " hh-sure" : ""}`} title=${says} aria-label=${says} onClick=${() => open({ choice: c.id })}><${Icon} is=${kindIcon(c)} />
     <span class="hh-took"><b>${c.took}</b> <span class="mut">${c.now ? `then ${c.now.says}, ` : ""}${lower(c.title)}</span></span>${who && c.who.length ? html`<${Whose} who=${c.who} />` : null}

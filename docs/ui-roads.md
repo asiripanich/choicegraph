@@ -1,6 +1,6 @@
 # The roads and the transit lines, on a map
 
-**Press Roads and transit, at the top of the Results tab, to see what every road and every transit line carries, who uses it and where they live, and what a
+**Press Network, at the top of the Results tab, to see what every road and every transit line carries, who uses it and where they live, and what a
 scenario changes there.** This page shows how to read that map in [the browser app](ui.md).
 
 ```{raw} html
@@ -13,7 +13,7 @@ This is the [whole Bay Area](bay-area.md) in the evening peak: 360 km of road ar
 
 | Map | Width | Colour |
 |---|---|---|
-| **Roads**, **How full** | vehicles | the volume over the capacity: grey under 70%, then darker, and darkest over 100% |
+| **Roads**, **Volume / capacity** | vehicles | the volume over the capacity: grey under 70%, then darker, and darkest over 100% |
 | **Transit**, **Riders** | riders | the type of line |
 | **Who uses it** | how many of the group that you picked | their share there: grey for much less than on the whole network, then darker violet for more |
 | **Change from** the base | how many more or fewer | blue for more, orange for less, grey within 2% |

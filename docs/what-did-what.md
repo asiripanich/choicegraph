@@ -1,4 +1,4 @@
-# What did what?
+# Effect of each change
 
 **A scenario often changes several things at once: driving costs more, transit is free, and it is faster too. choicegraph says how much of the result each change did.**
 
@@ -15,8 +15,8 @@ Free transit takes away 18,101 car trips here, more than half of the 32,417 that
 It works for any project, with nothing to set up. In the browser app:
 
 1. Open **Results** and tick the scenario beside its base.
-2. Press **What did what**, which is there when the scenario changes two things or more, then **Find out**. The page says how many runs that takes, and shows how far they are.
-3. Pick what to count at the right: a mode, a total, or any other result. A click on a decision in the list does it too.
+2. Press **Effect of each change**, which is there when the scenario changes two things or more, then **Find out**. The page says how many runs that takes, and shows how far they are.
+3. Pick what to count at the right: a mode, a total, or any other result. A click on a choice model in the list does it too.
 
 In a terminal, one command makes the runs that are missing, and prints every summary with a column for each change:
 
@@ -29,7 +29,7 @@ A project of the MTC starter with 50,000 households prints:
 ```{literalinclude} compare_output/parts.txt
 :language: console
 :class: cg-wide
-:start-at: what did what
+:start-at: effect of each change
 :end-before: tour_mode_choice (share)
 ```
 
@@ -115,7 +115,7 @@ A line that no part names stays a change of its own. `parts:` changes nothing in
 ## Good to know
 
 - **It needs a scenario.** Two runs of different projects can't be taken apart.
-- **The scenario starts from the project.** One that [starts from another scenario](future-years.md), as a policy in 2050 does, can't be taken apart, and its page has no **What did what**.
+- **The scenario starts from the project.** One that [starts from another scenario](future-years.md), as a policy in 2050 does, can't be taken apart, and its page has no **Effect of each change**.
 - **[Terms of its own](other-terms.md) are one change**, `specs`, whatever the folder holds.
 - **What changes [for one group of people](one-group.md) is a change of its own**, such as `*_FAR for over_65`.
 - **It is about this scenario.** Free transit may do more or less beside other changes, or in another town.

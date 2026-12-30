@@ -14,9 +14,9 @@ export function Found({ it, name, late, start, runs, accepted }) {
   const { fit, rows, shares } = it, told = rows.filter((r) => r.fitted), held = rows.filter((r) => !r.fitted);
   return html`<div class=${`calib es-found${late ? " late" : ""}`}>
     <section class="card wide verdict" aria-label="What it found">
-      <p class="vbig"><strong class=${fit.settled ? "vmet" : "voff"}>${told.length} of ${rows.length}</strong> numbers fitted${fit.settled ? "" : ", but it did not settle"}</p>
+      <p class="vbig"><strong class=${fit.settled ? "vmet" : "voff"}>${told.length} of ${rows.length}</strong> coefficients fitted${fit.settled ? "" : ", but it did not settle"}</p>
       ${fit.fits.map((f) => html`<${Better} f=${f} of=${start ? (start.models.find((m) => m.name === f.models[0]) || {}).choosers : ""} many=${fit.fits.length > 1} />`)}
-      ${told.length ? html`<p class="mut sm">Log-likelihood: nearer 0 is better. The bar is empty for a model that gives every option the same share, and full for one that knows each choice.</p>` : null}
+      ${told.length ? html`<p class="mut sm">Log-likelihood: nearer 0 is better. The bar is empty for a model that gives every alternative the same share, and full for one that knows each choice.</p>` : null}
       ${it.changed ? html`<div class="fit plain">The set-up has changed since this fit. Fit it again to see what that does.</div>` : null}
       <${Standing} it=${it} name=${name} runs=${runs} accepted=${accepted} /></section>
     ${shares.map((s) => html`<${Shares} s=${s} names=${["the model as it was", "the model as fitted"]} />`)}
@@ -46,12 +46,12 @@ function Standing({ it, name, runs, accepted }) {
     try { accepted((await api("estimation", { op: "accept", name })).changes); } catch (e) { setError(String(e.message || e)); }
     setBusy(false);
   };
-  if (it.standing === "kept") return html`<div class="fit vnext"><p><b>Your project has not changed.</b> The fitted numbers wait in the scenario <span class="mono">${it.scenario}</span>. <button class="link" onClick=${() => runs(it.scenario)}>Run it to see what they do</button></p>
+  if (it.standing === "kept") return html`<div class="fit vnext"><p><b>Your project has not changed.</b> The fitted coefficients wait in the scenario <span class="mono">${it.scenario}</span>. <button class="link" onClick=${() => runs(it.scenario)}>Run it to see what they do</button></p>
     ${error ? html`<p class="cs-why" role="alert">${error}</p>` : null}
-    <div class="run-tools"><button class="btn strong" disabled=${busy} onClick=${accept}>${busy ? "Accepting…" : "Accept these numbers"}</button><span>They become the project's own. The changes list on Models can take them back.</span></div></div>`;
-  if (it.standing === "accepted") return html`<div class="fit good vnext"><b>Accepted.</b> The project now has these numbers. You can still change each of them on Models.</div>`;
-  if (it.standing === "dropped") return html`<div class="fit vnext">The project does not have these numbers: its coefficients changed since, or the scenario <span class="mono">${it.scenario}</span> was taken away. Fit it again to use them.</div>`;
-  return html`<div class="fit vnext">${it.fit.settled ? "No number could be fitted" : "The search for the best values did not end"}, so there is nothing to accept.</div>`;
+    <div class="run-tools"><button class="btn strong" disabled=${busy} onClick=${accept}>${busy ? "Accepting…" : "Accept these coefficients"}</button><span>They become the project's own. The changes list on Models can take them back.</span></div></div>`;
+  if (it.standing === "accepted") return html`<div class="fit good vnext"><b>Accepted.</b> The project now has these coefficients. You can still change each of them on Models.</div>`;
+  if (it.standing === "dropped") return html`<div class="fit vnext">The project does not have these coefficients: its coefficients changed since, or the scenario <span class="mono">${it.scenario}</span> was taken away. Fit it again to use them.</div>`;
+  return html`<div class="fit vnext">${it.fit.settled ? "No coefficient could be fitted" : "The search for the best values did not end"}, so there is nothing to accept.</div>`;
 }
 
 // ---------------------------------------------------------------------- the shares
@@ -63,7 +63,7 @@ export function Shares({ s, names = ["as it was", "fitted"] }) {
   const top = Math.max(...s.rows.flatMap((r) => [r.observed, r.now, r.fitted]), 0.01) * 1.04, at = (x) => `${100 * x / top}%`;
   return html`<section class="card wide" aria-label=${`Shares of ${s.said}`}><h2>${first(s.said)}: what people chose</h2>
     <div class="clegend"><span><i class="es-saw"></i>in the survey</span><span><i class="es-was"></i>${soft(names[0])}</span><span><i class="es-is"></i>${soft(names[1])}</span></div>
-    <table class="es-shares"><thead><tr><th><span class="sr-only">Option</span></th><th></th><th class="r">survey</th><th class="r">${soft(names[0])}</th><th class="r">${soft(names[1])}</th></tr></thead>
+    <table class="es-shares"><thead><tr><th><span class="sr-only">Alternative</span></th><th></th><th class="r">survey</th><th class="r">${soft(names[0])}</th><th class="r">${soft(names[1])}</th></tr></thead>
       <tbody>${shown.map((r) => html`<tr><th scope="row">${first(r.said)}</th><td class="es-plot" aria-hidden="true"><span><i class="es-saw" style=${{ width: at(r.observed) }}></i><i class="es-was" style=${{ left: at(r.now) }}></i><i class="es-is" style=${{ left: at(r.fitted) }}></i></span></td>
         <td class="r cnum" title=${plural(r.chosen, "choice")}>${share(r.observed)}</td><td class="r cnum mut">${share(r.now)}</td><td class="r cnum"><b>${share(r.fitted)}</b></td></tr>`)}</tbody></table>
     ${shown.length < s.rows.length ? html`<button class="link" onClick=${() => setAll(true)}>Show the ${rare.length} that hardly anybody chose</button>` : null}</section>`;
@@ -75,9 +75,9 @@ function Numbers({ rows, many }) {
   const [all, setAll] = useState(false);
   const shown = all || rows.length <= LONG + 2 ? rows : rows.slice(0, LONG);
   const unsure = (r) => r.error !== null && r.t !== null && Math.abs(r.t) < SURE;
-  return html`<section class="card wide" aria-label="The numbers"><h2>The numbers</h2>
-    <p class="mut sm es-band">Each band is where the number could be, 95 times of 100, by the chance of who was asked. The ring is where it was. When the ring is outside its band, the survey asks for the change.</p>
-    <div class="es-wide"><table class="es-numbers"><thead><tr><th>number</th><th class="es-band"></th><th class="r">was</th><th class="r">fitted</th><th class="r" title="Two standard errors, about">give or take</th></tr></thead>
+  return html`<section class="card wide" aria-label="The coefficients"><h2>The coefficients</h2>
+    <p class="mut sm es-band">Each band is where the coefficient could be, 95 times of 100, by the chance of who was asked. The ring is where it was. When the ring is outside its band, the survey asks for the change.</p>
+    <div class="es-wide"><table class="es-numbers"><thead><tr><th>coefficient</th><th class="es-band"></th><th class="r">was</th><th class="r">fitted</th><th class="r" title="Two standard errors, about">give or take</th></tr></thead>
       <tbody>${shown.map((r, i) => html`${many && r.model !== (shown[i - 1] || {}).model ? html`<tr class="es-of"><th colspan="5" scope="colgroup">${first(r.model.replace(/_/g, " "))}</th></tr>` : null}<tr><td title=${r.name}>${soft(first(r.said))}${r.cells > 1 ? html` <span class="mut sm">${r.cells} cells</span>` : null}
           ${unsure(r) ? html` <span class="chip" title="Its band holds 0: the survey can't tell whether it does anything">could be 0</span>` : null}${r.why ? html`<small class="mut">${first(r.why)}</small>` : null}</td>
         <td class="es-band" aria-hidden="true"><${Band} r=${r} /></td><td class="r cnum mut">${range(r.before)}</td><td class="r cnum"><b>${said(r.value)}</b></td><td class="r cnum mut">${r.error === null ? "" : `±${said(SURE * r.error)}`}</td></tr>`)}</tbody></table></div>
@@ -96,6 +96,6 @@ function Held({ rows }) {
   const why = new Map();
   for (const r of rows) { const [reason] = (r.why || "").split(":"); why.set(reason, [...(why.get(reason) || []), r]); }
   return html`<section class="card wide" aria-label="What stayed as it was"><h2>What stayed as it was</h2>
-    ${[...why].map(([reason, those]) => html`<details class="summary"><summary>${first(reason) || "Held"} <span class="mut sm">${plural(those.length, "number")}</span></summary>
+    ${[...why].map(([reason, those]) => html`<details class="summary"><summary>${first(reason) || "Held"} <span class="mut sm">${plural(those.length, "coefficient")}</span></summary>
       <ul class="es-held">${those.map((r) => html`<li title=${r.name}>${soft(first(r.said))} <span class="mono">${range(r.before)}</span>${(r.why || "").includes(":") ? html` <small class="mut">${r.why.split(":").slice(1).join(":").trim()}</small>` : null}</li>`)}</ul></details>`)}</section>`;
 }

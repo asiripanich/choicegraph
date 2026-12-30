@@ -109,11 +109,11 @@ const mineOf = (got, its) => got.answer && got.answer.model === its.model ? got.
 // ---------------------------------------------------------------------- who took an option, and who did not
 function Apart({ its, own, got, many, pick }) {
   const view = mineOf(got, its), wait = !got.fresh && !got.error;
-  const picker = html`<label class="wm-pick"><span>Option</span><select value=${own.option} onChange=${(e) => pick(e.target.value)}>
+  const picker = html`<label class="wm-pick"><span>Alternative</span><select value=${own.option} onChange=${(e) => pick(e.target.value)}>
     ${its.options.map((o) => html`<option key=${o.option} value=${o.option}>${o.says}: ${whole(o.taken)}</option>`)}</select></label>`;
-  return html`<section class="ccard wm-card" aria-label="Who took an option, and who did not">
-    <div class="wm-head"><h2>Who took ${own.says}, and who did not</h2>${picker}</div>
-    ${its.more ? html`<p class="mut csmall">The ${its.options.length} options that were taken most are listed.</p>` : null}
+  return html`<section class="ccard wm-card" aria-label="Who chose an alternative, and who did not">
+    <div class="wm-head"><h2>Who chose ${own.says}, and who did not</h2>${picker}</div>
+    ${its.more ? html`<p class="mut csmall">The ${its.options.length} alternatives that were chosen most are listed.</p>` : null}
     ${got.error ? html`<p class="error" role="alert">${ended(got.error)}</p>` : null}
     ${wait && !view ? html`<${Working}>Working out what each of them had to choose from…<//>` : null}
     ${!view || got.error ? null : html`<div class=${wait ? "cdim" : ""}>${view.why ? html`<p>This can't be worked out again. ${ended(view.why)}</p>` : html`<${Told} view=${view} many=${many} />`}</div>`}
@@ -123,12 +123,12 @@ function Apart({ its, own, got, many, pick }) {
 function Told({ view, many }) {
   const { took, others, parts } = view, most = parts.length ? parts[0].by : 1;
   return html`
-    <p><b>${whole(took)}</b> ${many} took <b>${view.says}</b>. The model expected ${about(view)}${whole(view.expected)}.
-      ${" "}${others ? html`Another ${about(view)}<b>${whole(others)}</b> could have, and did not.` : "All that could have, did."}</p>
+    <p><b>${whole(took)}</b> ${many} chose <b>${view.says}</b>. The model expected ${about(view)}${whole(view.expected)}.
+      ${" "}${others ? html`It was available to another ${about(view)}<b>${whole(others)}</b>, who did not choose it.` : "All who had it available chose it."}</p>
     ${!took || !others ? null : parts.length ? html`<h3>What sets them apart</h3>
       <ol class="wm-parts">${parts.map((p, i) => html`<li key=${p.says} title=${p.side}><span>${p.says}</span><i style=${{ width: `${Math.max(1, 100 * p.by / most)}%` }}></i>
         ${i ? null : html`<small class="mut">${p.side}</small>`}</li>`)}</ol>` : html`<p class="mut">Nothing in the utility stands out between the two.</p>`}
-    ${view.chance ? html`<p class="mut">The random draw decided ${view.chance === took ? "all of them" : `${about(view)}${whole(view.chance)} of the ${whole(took)}`}: the model's favourite for them was another, mostly ${view.favourite}.</p>` : null}
+    ${view.chance ? html`<p class="mut">The random draw decided ${view.chance === took ? "all of them" : `${about(view)}${whole(view.chance)} of the ${whole(took)}`}: another alternative had the highest probability for them, mostly ${view.favourite}.</p>` : null}
     <${Notes} notes=${view.notes} />`;
 }
 
@@ -146,7 +146,7 @@ function WhatIf({ its, got, many, part, times, set, toMethod }) {
   if (got.error) return card(html`<p class="error" role="alert">${ended(got.error)}</p>`);
   if (!view) return card(wait ? html`<${Working}>Making the choices again…<//>` : null);
   if (view.why) return card(html`<p>${ended(view.why)}</p>`);
-  if (!view.parts.length) return card(html`<p>Nobody would take another option, whichever part counts for more or less.</p><${Notes} notes=${view.notes} />`);
+  if (!view.parts.length) return card(html`<p>Nobody would choose another alternative, whichever part counts for more or less.</p><${Notes} notes=${view.notes} />`);
   const now = view.parts.find((p) => p.label === part) || view.parts[0];
   const stops = [...view.stops, 1].sort((a, b) => a - b), asked = over === null ? times : over;
   const near = stops.reduce((a, b) => Math.abs(b - asked) < Math.abs(a - asked) ? b : a), k = view.stops.indexOf(near), at = stops.indexOf(near);
@@ -159,7 +159,7 @@ function WhatIf({ its, got, many, part, times, set, toMethod }) {
       <label class="wm-slide"><span>counts</span><input type="range" min="0" max=${stops.length - 1} step="1" value=${at} aria-valuetext=${says(near)} aria-label=${`How much ${now.says} counts`}
         onInput=${(e) => setOver(stops[e.target.value])} onChange=${save} /></label>
       <output><b>${says(near)}</b></output></div>
-    <p aria-live="polite">${moved ? html`${first(about(view))}<b>${whole(moved)}</b> of the ${whole(view.of)} ${many} would take another option.` : k < 0 ? "This is the run as it is. Move the slider." : "Nobody would take another option."}</p>
+    <p aria-live="polite">${moved ? html`${first(about(view))}<b>${whole(moved)}</b> of the ${whole(view.of)} ${many} would choose another alternative.` : k < 0 ? "This is the run as it is. Move the slider." : "Nobody would choose another alternative."}</p>
     <ul class="wm-change">${now.change.map((c) => {
       const by = k < 0 ? 0 : c.by[k];
       return html`<li key=${c.option} class=${by < 0 ? "less" : ""}><span>${c.says}</span>

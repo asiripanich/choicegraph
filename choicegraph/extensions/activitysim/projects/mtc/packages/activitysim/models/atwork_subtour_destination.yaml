@@ -36,7 +36,7 @@ utilities:
 labels:
   distance: [DIST]
   places to go: [RETEMPN, HEREMPN]
-  ease of travel: [mode_logsum]
+  mode choice logsum: [mode_logsum]
 availability: dest.RETEMPN + dest.HEREMPN > 0
 logsum_inputs:
   tour_mode_choice: {duration: 0, number_of_participants: 1}

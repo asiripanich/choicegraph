@@ -33,7 +33,7 @@ def before(split: Split, there: Mapping[str, Path | None], why: str, again: bool
 def lines(board: Board, base: str, split: Split, segment: str | None = None) -> list[str]:
     """The tables."""
     found = compared(board, base, split, segment)
-    first = f"what did what: {split.parts.scenario.name} beside {base}"
+    first = f"effect of each change: {split.parts.scenario.name} beside {base}"
     if found.segment is not None:
         first += f", for {found.segment.name}"
     head = [mark("strong", first), f"  {WHOLE}: every part at once, and then the share of each part in that"]

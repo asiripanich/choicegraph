@@ -106,7 +106,7 @@ def estimation(camera: Camera, city: Path) -> None:
     camera.shoot("ui-estimate-new")
     page.get_by_role("button", name="Make the estimation").click()
     page.get_by_text("Ready.").wait_for()
-    numbers = page.get_by_role("group", name="Numbers of Tour mode")
+    numbers = page.get_by_role("group", name="Coefficients of Tour mode")
     numbers.get_by_role("button", name=re.compile("Every other, Ferry")).click()
     page.wait_for_timeout(1200)
     whole(camera, "ui-estimate")

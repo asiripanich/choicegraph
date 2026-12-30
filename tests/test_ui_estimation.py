@@ -148,7 +148,7 @@ def test_the_numbers_of_a_model_are_a_table_with_names(app, city):
     words.write_text("terms: {b_cost: Each dollar}\ncodes:\n  income_group: {low: Lower income}\n")
     new(App(city))
     its = table(App(city))
-    assert its["by"] == "option" and its["columns"][:2] == ["Drive alone", "Shared ride"]  # as the spec lists them
+    assert its["by"] == "alternative" and its["columns"][:2] == ["Drive alone", "Shared ride"]  # as the spec lists them
     rows = {r["name"]: r for r in its["rows"]}
     assert (rows["b_cost"]["said"], rows["b_cost"]["cells"][0]["at"]) == ("Each dollar", None)
     assert rows["b_pass"]["said"] is None and rows["asc[low]"]["of"] == ["Lower income"]

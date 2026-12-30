@@ -20,8 +20,8 @@
 export const VIEWS = { change: "Change", values: "Values", table: "Table" };
 
 // what the screen shows of the runs that are ticked; the address names none till one is picked: then it is the report of a calibration
-// that is looked at alone, and else what they chose
-export const LOOKS = { calibration: "Calibration", chose: "What they chose", could: "What they could choose", map: "On a map", gains: "Who gains", parts: "What did what", roads: "Roads and transit", how: "How it ran" };
+// that is looked at alone, and else Choices
+export const LOOKS = { calibration: "Calibration", chose: "Choices", could: "Options", map: "Map", gains: "Who gains", parts: "Effect of each change", roads: "Network", how: "Run details" };
 
 export function readHash(hash) {
   const p = new URLSearchParams(hash.replace(/^#results\??/, ""));

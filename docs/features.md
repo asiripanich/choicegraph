@@ -66,7 +66,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | Name a group to use again | ✕ edit the files | ✕ edit the files | ✅ Results | ✅ `name_group` |
 | Add a summary table of your own | ✕ edit the files | ✕ edit the files | ✅ Results › New summary | ✕ it never changes the project |
 | See who gains, and by how much | ○ | ✅ `compare --benefits` | ✅ Results | ✅ `who_gains` |
-| See which change did what | ○ | ✅ `compare --parts` | ✅ Results | ✅ `what_did_what` |
+| See the effect of each change | ○ | ✅ `compare --parts` | ✅ Results | ✅ `what_did_what` |
 | See what roads and lines carry | ○ | ✅ `compare` | ✅ Results › Roads | ✅ `network_map` |
 | See who uses a road | ○ | ○ | ✅ Results › Roads | ○ |
 | See a change on a map of zones | ○ | ✕ needs a screen | ✅ Results › Map | ○ |
@@ -76,7 +76,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | Explain a whole model, and ask what if | ✅ `Project.explain` | ✅ `explain --what-if` | ✅ Explain | ○ |
 | See what people could choose | ✅ `ModelCall` | ○ | ✅ Results | ○ |
 | Compute one model without a run | ✅ `Project.model`, `ModelCall` | ○ | ○ | ○ |
-| See the time and memory of a run | ○ | ✅ `compare`, `list` | ✅ Results › How it ran | ○ |
+| See the time and memory of a run | ○ | ✅ `compare`, `list` | ✅ Results › Run details | ○ |
 
 ## Scenarios and forecasts
 

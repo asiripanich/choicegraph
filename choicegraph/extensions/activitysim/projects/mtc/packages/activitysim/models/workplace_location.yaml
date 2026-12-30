@@ -55,5 +55,5 @@ utilities:
 labels:
   distance: [DIST]
   jobs: [RETEMPN, FPSEMPN, HEREMPN, OTHEMPN, AGREMPN, MWTEMPN]
-  ease of travel: [mode_logsum]
+  mode choice logsum: [mode_logsum]
 availability: dest.RETEMPN + dest.FPSEMPN + dest.HEREMPN + dest.OTHEMPN + dest.AGREMPN + dest.MWTEMPN > 0

@@ -311,7 +311,7 @@ function Cars({ cars, at, room: [before, after], faded, children }) {
   const a = Math.min(...cars.out.map(([x]) => x)), b = Math.max(...cars.out.map(([, y]) => y));
   const beside = !over ? null : after(b) > need ? { left: `calc(${at(b)} + 6px)` } : before(a) > need ? { right: `calc(100% - ${at(a)} + 6px)` } : null;
   const piece = ([x, y, k]) => html`<i class=${`hh-car${k > cars.owned ? " hh-more" : ""}${faded ? " hh-later" : ""}`} title=${`${many(k)}, ${span(x, y)}`} style=${{ left: at(x), width: `calc(${at(y)} - ${at(x)})` }}></i>`;
-  return html`<div class="hh-row"><span class=${`hh-lab ${over && !beside ? "hh-bad" : "mut"}`}>${over && !beside ? says : "Cars out"}</span>
+  return html`<div class="hh-row"><span class=${`hh-lab ${over && !beside ? "hh-bad" : "mut"}`}>${over && !beside ? says : "Cars in use"}</span>
     <div class="hh-track">${children}<i class="hh-line"></i><span class="unseen">${most ? `At most ${says}.` : "None."}</span>
       ${cars.out.map(piece)}${beside ? html`<span class="hh-carsay hh-bad" aria-hidden="true" style=${beside}>${says}</span>` : null}</div></div>`;
 }

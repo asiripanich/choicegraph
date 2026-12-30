@@ -30,10 +30,10 @@ export function EstimateForm({ signature, show }) {
   if (!got.said) return html`<p>${got.error || "Reading…"}</p>`;
   const all = got.said.estimations;
   return html`<${Next} way=${ESTIMATE} at=${0} says=${all.length ? "open one below" : "make your first one"} more=${all.length ? "It is set up already. Or make a new one for another model." : "Say which survey you have, and which models it tells something of."}>${all.length ? null : html`<button class="btn strong" onClick=${() => show("")}>+ New estimation</button>`}</${Next}>
-    <p class="mut">An estimation fits a model's numbers to what the people of a survey chose. A calibration moves them to meet totals.</p>
+    <p class="mut">An estimation fits a model's coefficients to what the people of a survey chose. A calibration moves them to meet totals.</p>
     ${all.length ? html`<ul class="saved cpick" aria-label="Estimations">${all.map((e) => html`<li><button onClick=${() => show(e.name)}><span class="mono">${e.name}</span>
       <span class="mut sm">${e.error ? "Its file does not read" : first(e.description) || e.models.join(", ")}</span>
-      ${e.fit ? html`<span class="mut sm">${e.fit.settled ? `Last time: ${plural(e.fit.fitted, "number")} fitted` : "Last time: it did not settle"}</span>` : null}</button></li>`)}</ul>` : null}
+      ${e.fit ? html`<span class="mut sm">${e.fit.settled ? `Last time: ${plural(e.fit.fitted, "coefficient")} fitted` : "Last time: it did not settle"}</span>` : null}</button></li>`)}</ul>` : null}
     ${all.length ? more : null}`;
 }
 
@@ -72,7 +72,7 @@ function New({ signature, go, saved }) {
     !it.models.length ? ["add a model to fit", "Pick one that the survey tells something of, such as how people travel.", ".es-add select"] : !it.name.trim() ? ["give it a name", "It is saved under that name.", ".cs-foot input"] : null;
   return html`<main class="page csetup"><div class="cs-in">
     <div class="cs-head"><h1>New estimation</h1></div>
-    <${Next} way=${ESTIMATE} at=${1} says=${lacks ? lacks[0] : "make the estimation"} more=${lacks ? lacks[1] : "Every number that the survey can tell is fitted, until you say less."}>
+    <${Next} way=${ESTIMATE} at=${1} says=${lacks ? lacks[0] : "make the estimation"} more=${lacks ? lacks[1] : "Every coefficient that the survey can tell is fitted, until you say less."}>
       ${lacks ? html`<${Where} at=${lacks[2]} />` : html`<button class="btn strong" disabled=${busy} onClick=${make}>Make the estimation</button>`}</${Next}>
     ${error ? html`<div class="fit bad" role="alert"><b>Not made.</b> ${error}</div>` : null}
     <${WhichSurvey} path=${path} start=${start} said=${survey.said} save=${ops.survey} />
@@ -163,10 +163,10 @@ function Now({ fit, its, found, ready, checked, failed, stop, start, setUp, resu
   if (failed) return next(2, "see why it did not finish", "Result says what went wrong. Change the set-up, or fit it again.", again);
   if (!found) return next(2, "start the fit", "Everything in Set-up is filled in, and can stay as it is. Your project changes only when you accept the result.", press("Start the fit", start, !ready));
   if (found.changed) return next(2, "fit it again", "The set-up has changed since the last fit.", again);
-  if (found.standing === "accepted") return next(5, "run your project with its new numbers", "They are the project's own now.", press("Go to Run", toRun));
-  if (found.standing === "dropped") return next(2, "fit it again", "The project does not have these numbers any more.", again);
-  if (found.standing !== "kept") return next(1, "change the set-up", "There is nothing to accept: Result says why. Fewer numbers to fit, or more people in the survey, can help.", press("Go to Set-up", setUp));
-  return next(3, "see what the new numbers do", "Run them beside your project. If you like them, accept them on Result: only then does your project change.",
+  if (found.standing === "accepted") return next(5, "run your project with its new coefficients", "They are the project's own now.", press("Go to Run", toRun));
+  if (found.standing === "dropped") return next(2, "fit it again", "The project does not have these coefficients any more.", again);
+  if (found.standing !== "kept") return next(1, "change the set-up", "There is nothing to accept: Result says why. Fewer coefficients to fit, or more people in the survey, can help.", press("Go to Set-up", setUp));
+  return next(3, "see what the new coefficients do", "Run them beside your project. If you like them, accept them on Result: only then does your project change.",
     html`<button class="link" onClick=${() => { result(); point(".vnext .btn.strong"); }}>Where do I accept?</button>${press("Run with them", () => runs(found.scenario))}`);
 }
 
@@ -176,7 +176,7 @@ function Ready({ what, error, late }) {
   if (!what) return html`<div class="fit plain mut">Checking the survey against the models…</div>`;
   if (what.problems.length) return html`<div class=${`fit care${late ? " late" : ""}`}><b>Not ready to start.</b> ${what.problems.map((p) => html`<p>${p}</p>`)}</div>`;
   const n = what.fits.reduce((sum, f) => sum + f.numbers, 0);
-  return html`<div class=${`fit good${late ? " late" : ""}`}><b>Ready.</b> It fits up to ${plural(n, "number")} of ${what.fits.map((f) => f.models.join(" and ")).join(", then ")}. Those that the survey can't tell stay as they are.
+  return html`<div class=${`fit good${late ? " late" : ""}`}><b>Ready.</b> It fits up to ${plural(n, "coefficient")} of ${what.fits.map((f) => f.models.join(" and ")).join(", then ")}. Those that the survey can't tell stay as they are.
     ${what.runs.length ? html`<p>Before that it runs ${what.runs.join(", ")} on the survey${what.draws.length ? `; ${what.draws.join(", ")} ${what.draws.length > 1 ? "are" : "is"} drawn, not observed` : ""}.</p>` : null}
     ${what.notes.length ? html`<details><summary>${plural(what.notes.length, "note")} on what it takes for granted</summary>${what.notes.map((w) => html`<p>${first(w)}.</p>`)}</details>` : null}</div>`;
 }
@@ -261,12 +261,12 @@ function Parts({ it, start, survey, send }) {
   return html`
     <${WhichSurvey} path=${it.survey} start=${start} said=${survey} save=${(path) => send("survey", { path })} />
     <${Models} models=${models} start=${start} tables=${survey && !survey.error ? survey.tables : {}} ops=${ops} />
-    <section class="cs-part" aria-label="What is fitted"><h2><i>3</i>Which numbers are fitted</h2>
-      <p class="mut">A number with a tick is fitted to the survey. Without one it keeps the value it has now, whatever the survey says. In a row of several, press a number to keep that one alone.</p>
+    <section class="cs-part" aria-label="What is fitted"><h2><i>3</i>Which coefficients are fitted</h2>
+      <p class="mut">A coefficient with a tick is fitted to the survey. Without one it keeps the value it has now, whatever the survey says. In a row of several, press a coefficient to keep that one alone.</p>
       ${it.tables.map((t) => html`<${NumberTable} key=${t.model} t=${t} put=${(cells, on) => send("fit", { model: t.model, cells, fit: on })} here=${() => send("here", { model: t.model })} />`)}
-      <button class="link" aria-expanded=${rules ? "true" : "false"} onClick=${() => setRules(!rules)}>${rules ? "Hide limits and shared numbers" : "Limits, and numbers that are fitted as one"}</button>${special && !rules ? html` <span class="mut sm">${plural(special, "set")} of this estimation</span>` : null}
+      <button class="link" aria-expanded=${rules ? "true" : "false"} onClick=${() => setRules(!rules)}>${rules ? "Hide limits and shared coefficients" : "Limits, and coefficients that are fitted as one"}</button>${special && !rules ? html` <span class="mut sm">${plural(special, "set")} of this estimation</span>` : null}
       ${rules ? html`<div class="en-rules">
-        <p class="mut">The sets of numbers as the file has them. A set can be fitted as one number, or stay within limits.</p>
+        <p class="mut">The sets of coefficients as the file has them. A set can be fitted as one coefficient, or stay within limits.</p>
         ${numbers.map((p, i) => html`<${MovesEntry} key=${i} free=${true} entry=${p.entry} picked=${p} models=${mine} read=${read} save=${(entry) => send("parameter", { index: i, entry })} drop=${numbers.length > 1 ? () => setNumbers(numbers.filter((_, k) => k !== i), () => send("no_parameter", { index: i })) : null} />`)}
         <button class="btn" onClick=${() => { const model = mine[0].name, used = JSON.stringify(it.parameters.map((p) => p.entry.rows)); const free = (names[model] || []).find((n) => !used.includes(`"${n.name}`)); send("parameter", { entry: { rows: { [model]: free ? free.name : "*" }, group: "each" } }); }}>+ Add a set</button>
         ${keeps.map((m) => { const list = listed(fixed[m]); return html`<div class="cs-card" role="group" aria-label=${`What stays of ${m}`}><b>${first((start.models.find((x) => x.name === m) || { said: m }).said)}</b>: what stays, as the file has it
@@ -274,6 +274,6 @@ function Parts({ it, start, survey, send }) {
             save=${(t) => stays(m, list.map((x, k) => k === i ? /^re:/.test(t) ? { re: t.slice(3).trim() } : t : x))} drop=${() => stays(m, list.filter((_, k) => k !== i))} />`)}</div>`; })}</div>` : null}</section>
     <section class="cs-part" aria-label="More settings"><button class="link" aria-expanded=${more ? "true" : "false"} onClick=${() => setMore(!more)}>${more ? "Fewer settings" : "More settings"}</button>
       ${more ? html`<div class="cs-rows">
-        <label><span>A number needs at least<small>This many choices that ask for more of it, and as many for less. With fewer it stays as it is.</small></span><${Box} class="cbox" inputmode="numeric" placeholder=${String(start.standard.min_choosers)} value=${it.raw.min_choosers === undefined ? "" : String(it.raw.min_choosers)} save=${(v) => send("key", { path: ["min_choosers"], value: numeric(v) })} /></label>
+        <label><span>A coefficient needs at least<small>This many choices that ask for more of it, and as many for less. With fewer it stays as it is.</small></span><${Box} class="cbox" inputmode="numeric" placeholder=${String(start.standard.min_choosers)} value=${it.raw.min_choosers === undefined ? "" : String(it.raw.min_choosers)} save=${(v) => send("key", { path: ["min_choosers"], value: numeric(v) })} /></label>
         <label><span>Hold one weight of each size term<small>The others are then relative to it. Without it they have no scale of their own.</small></span><${Tick} value=${it.hold_size_unit} save=${(on) => send("key", { path: ["hold_size_unit"], value: on ? null : false })} /></label></div>` : null}</section>`;
 }

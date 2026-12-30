@@ -2,7 +2,7 @@
 
 # Where it changes, on a map
 
-**Press On a map, at the top of the Results tab, to see in which zones a scenario changes something.** This page shows how to read that map in
+**Press Map, at the top of the Results tab, to see in which zones a scenario changes something.** This page shows how to read that map in
 [the browser app](ui.md).
 
 
@@ -22,13 +22,13 @@ A quiet map of the place lies under the colours, as in the picture. **Base map**
 
 ## Pick what it shows
 
-1. Tick a run beside the base, as under [What they chose](ui-results.md#compare). With several, buttons above the map pick one.
-2. Pick a decision in the list at the left. Until you do, the map has the one that changed most.
+1. Tick a run beside the base, as under [Choices](ui-results.md#compare). With several, buttons above the map pick one.
+2. Pick a choice model in the list at the left. Until you do, the map has the one that changed most.
 3. Set the rest above the map:
 
 | Setting | Picks |
 |---|---|
-| **Count** | one option, such as Bike, a nest of options, such as all of transit, or every row |
+| **Count** | one alternative, such as Bike, a nest of alternatives, such as all of transit, or every row |
 | **By zone of** | whose zone: the home, the workplace or the school, or the start or end of a tour or a trip |
 | **Show** | every zone, or larger areas, such as suburbs or counties |
 | **Numbers** or **Percent** | the change itself, or as a share of what the base has there |

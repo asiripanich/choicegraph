@@ -4,7 +4,7 @@ $ choicegraph compare free_and_fast --parts
   free transit    [2m*_FAR: times 0[0m
   faster transit  [2m*_TOTIVT|*_KEYIVT: times 0.8[0m
 
-[1mwhat did what: free_and_fast beside base[0m
+[1meffect of each change: free_and_fast beside base[0m
   all: every part at once, and then the share of each part in that
 
 [2m                                                      dearer                                faster[0m

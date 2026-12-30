@@ -70,7 +70,7 @@ function goalOf(text, base, value) {
 export function FindPage({ name, reads, post, notices, run, go, toRuns }) {
   return html`<main class="page fnd">${notices}<div class="fnd-in">
     <button class="link fnd-back" onClick=${() => go(null)}>‹ Scenarios</button>
-    <h1>Find a value</h1><p class="mut">The model runs until a result is what you want.</p>
+    <h1>Goal seek</h1><p class="mut">The model runs with one value changed until a result reaches your goal.</p>
     ${name ? html`<${Search} key=${name} name=${name} reads=${reads} post=${post} run=${run} go=${go} />` : html`<${Ask} reads=${reads} go=${go} toRuns=${toRuns} />`}
   </div></main>`;
 }
@@ -139,7 +139,7 @@ function Form({ start, form, setForm, go, reads }) {
   const group = (label, its) => its.length ? html`<optgroup label=${label}>${its.map((t) => html`<option value=${t.name}>${t.said}</option>`)}</optgroup>` : null;
   return html`<section class="fnd-form" aria-label="What to find">
     <label class="fnd-row"><span>Change</span><span><input class="fnd-box mono" aria-label="Change" list="fnd-numbers" value=${form.what} placeholder="a constant, or skims as *_FAR" onInput=${(e) => pick(e.target.value)} />
-      <datalist id="fnd-numbers">${start.numbers.map((n) => html`<option value=${n.name}>${n.says || n.base}</option>`)}${start.skims.map((n) => html`<option value=${n}>a skim, read times the number</option>`)}</datalist>
+      <datalist id="fnd-numbers">${start.numbers.map((n) => html`<option value=${n.name}>${n.says || n.base}</option>`)}${start.skims.map((n) => html`<option value=${n}>a skim, multiplied by the value</option>`)}</datalist>
       ${own ? html`<small>${number ? `${own} now${number.says ? `, ${number.says}` : ""}` : `read times ${own} now`}</small>` : null}</span></label>
     <label class="fnd-row"><span>Until</span><span><select class="fnd-box" aria-label="Until" value=${form.table} onChange=${(e) => put({ table: e.target.value, picked: [], value: "" })}>
       <option value="">a result…</option>${group("Summaries", start.tables.filter((t) => !t.model))}${group("What each model chose", start.tables.filter((t) => t.model))}</select>

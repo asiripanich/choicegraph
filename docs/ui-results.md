@@ -5,16 +5,16 @@
 | You want to know | Go to |
 |---|---|
 | what a run gave | [Results](#results) |
-| what a scenario changes, and for whom | [What they chose](#compare) |
-| where it changes something | [On a map](ui-map.md) |
-| which change did what | [What did what](what-did-what.md) |
+| what a scenario changes, and for whom | [Choices](#compare) |
+| where it changes something | [Map](ui-map.md) |
+| the effect of each change | [Effect of each change](what-did-what.md) |
 | who gains, in dollars and minutes | [Who gains](who-gains.md) |
-| which roads are full | [Roads and transit](ui-roads.md) |
+| which roads are full | [Network](ui-roads.md) |
 | why few people take the bus | [What people could choose](#what-people-could-choose) |
-| how long each step took, and what an edit makes out of date | [How it ran](#how-it-ran) |
+| how long each step took, and what an edit makes out of date | [Run details](#run-details) |
 | whether a calibration met its targets | [The report of a calibration](#the-report-of-a-calibration) |
 | why one person chose this | [Explain](#explain) |
-| why few take an option | [A whole model](ui-whole-model.md) |
+| why few choose an alternative | [A whole model](ui-whole-model.md) |
 
 ## Results
 
@@ -40,13 +40,14 @@
 The tab opens with `base` beside one other run. The address holds all you picked.
 
 (compare)=
-## What they chose
+(what-they-chose)=
+## Choices
 
-![a scenario beside its base for poorer households of two counties: the runs and the decisions on the left, what is counted at each level, and the headline figures](ui-compare.png)
+![a scenario beside its base for poorer households of two counties: the runs and the choice models on the left, what is counted at each level, and the headline figures](ui-compare.png)
 
 1. Tick the runs. With one, every number is that run's own.
 2. Under **Who and what to count**, add filters to look at a part of the population.
-3. Read the headline figures, then the panel of each decision, in run order or the biggest change first.
+3. Read the headline figures, then the panel of each choice model, in run order or the biggest change first.
 
 With two runs or more, the line under the title is the [`choicegraph compare`](cli.md#compare) command that prints the same numbers, and **Save these tables** writes the
 tables that it writes.
@@ -68,7 +69,7 @@ Where a scenario changes something [for one group of people](one-group.md), a li
 
 ### The panels
 
-![the decisions with the biggest clear changes first, each by its nests: a dot for each run beside a line at zero, with its range](ui-compare-panels.png)
+![the choice models with the biggest clear changes first, each by its nests: a dot for each run beside a line at zero, with its range](ui-compare-panels.png)
 
 - **Change** draws a dot for each run: how far a share moved, in percentage points, or a count, in percent. The line is its
   [range](how-sure.md#chance-shown-by-itself). One run alone has no change to show.
@@ -76,7 +77,7 @@ Where a scenario changes something [for one group of people](one-group.md), a li
   About 1 change in 20 looks clear by chance.
 - **Faded** changes are of fewer than 500 rows.
 - **Values** draws the base and each run as bars, and **Table** gives the numbers.
-- **Open** shows one decision with all its options.
+- **Open** shows one choice model with all its alternatives.
 - **+ New summary** at the left [adds a table of your own](ui-summaries.md).
 
 At the foot are the roads, transit and the matrices, and the summary tables with every column. They are for
@@ -100,43 +101,45 @@ one, where there are 20 or more), and a hollow one up in some and down in others
 
 ![tour_mode_choice, open, with two studies: the range of the project as it is and of free transit in each, and the input that moves each mode most](ui-compare-study.png)
 
-Click a row of an open decision to see **every run** behind it, a dot for each draw or seed. **What moves it** has a bar for each input of a
+Click a row of an open model to see **every run** behind it, a dot for each draw or seed. **What moves it** has a bar for each input of a
 study: how far the result goes when that input goes from low to high, and its share of the ups and downs.
 
 ![the transit row, open: a dot for each draw of two studies, with and without free transit, and bars for the inputs that move it](ui-compare-runs.png)
 
-## What people could choose
+(what-people-could-choose)=
+## Options: what people could choose
 
-Few people take the bus. Is there none for them, or do they prefer something else? Press **What they could choose**, under the title. The light
-bar is how many an option was **available** to, and the dark bar on it how many **chose** it.
+Few people take the bus. Is there none for them, or do they prefer something else? Press **Options**, under the title. The light
+bar is how many an alternative was **available** to, and the dark bar on it how many **chose** it.
 
 ![tour_mode_choice by the kind of person: for each mode, a light bar for the tours it was available to and a dark one for those that chose it, for everyone and for each group](ui-could.png)
 
-- **A short light bar**: the option was not there for most of them. Look at its `availability:` in the model, or at the times and distances it reads.
+- **A short light bar**: the alternative was not there for most of them. Look at its `availability:` in the model, or at the times and distances it reads.
 - **A long light bar with a short dark one**: they could, and chose something else. Look at the coefficients.
-- **Chosen when available** is the share of those with the option who took it.
+- **Chosen when available** is the share of those with the alternative who chose it.
 
-An option can be available and still far too slow or dear. Under **Count an option when it**, **had a 5% chance or more** counts only the options that the model
-gave a real chance:
+An alternative can be available and still far too slow or dear. Under **Count an alternative when it**, **had a 5% probability or more** counts only the alternatives that the model
+gave a real probability:
 
-![the same tours, with only the options counted that had a 5% chance or more: the light bars of cycling and transit are much shorter](ui-could-likely.png)
+![the same tours, with only the alternatives counted that had a 5% probability or more: the light bars of cycling and transit are much shorter](ui-could-likely.png)
 
 **Group by** splits the choosers by any column of their own, or of their person or household. The filters work here too, and buttons above the table pick the run.
 
-Working the options out takes a few seconds for each decision.
+Working the alternatives out takes a few seconds for each model.
 
 <details>
 <summary>Its limits</summary>
 
 - Of more than 100,000 households it reads 100,000, evenly picked, and says so.
 - When a later step changed what a choice had read, a line counts the choices that do not fit any more.
-- Some decisions are grey in the list: a choice of a zone, as every zone has its own answer (follow it on [Explain](#explain)), one with more than
-  64 options, and one that chooses several times for the same chooser. Click a grey name, and the page says why.
+- Some models are grey in the list: a choice of a zone, as every zone has its own answer (follow it on [Explain](#explain)), one with more than
+  64 alternatives, and one that chooses several times for the same chooser. Click a grey name to see why.
 - A fractional run, and one saved without its tables, cannot be shown.
 
 </details>
 
-## How it ran
+(how-it-ran)=
+## Run details
 
 ![Three runs side by side: when each ran, how long it took, its memory and disk, how many of its steps are out of date, and the seconds of every step with the difference from the base](ui-results-how.png)
 
@@ -180,14 +183,15 @@ Below it are the targets that were only reported, the watched summaries and the 
 
 **Calibrate again** goes back to [the Run tab](ui-run.md#a-calibration).
 
-### Accept its numbers
+(accept-its-numbers)=
+### Accept its coefficients
 
-**Accept these numbers** writes them in your project, as [`--accept`](calibration.md#5-keep-it) does. Each one is then in the changes list of the **Models** tab, with **Undo**,
-and you can still change it there like any other number:
+**Accept these coefficients** writes them in your project, as [`--accept`](calibration.md#5-keep-it) does. Each one is then in the changes list of the **Models** tab, with **Undo**, and can still
+be changed there:
 
-![the changes list after a calibration was accepted: each number before and after, with Undo, and Revert all](ui-calibrate-accepted.png)
+![the changes list after a calibration was accepted: each coefficient before and after, with Undo, and Revert all](ui-calibrate-accepted.png)
 
-When a number is no longer what the calibration started from, the page says which, and writes nothing.
+When a coefficient is no longer what the calibration started from, the page says which, and writes nothing.
 
 ## Explain
 
@@ -224,7 +228,7 @@ only trips that take a car of the household for certain, as when someone drives 
 
 ### Find a household
 
-![The list of households, the least likely choices first: each row has the people, the place they live in, the choice it is listed for with its chance, the trips and the cars](ui-household-find.png)
+![The list of households, the least likely choices first: each row has the people, the place they live in, the choice it is listed for with its probability, the trips and the cars](ui-household-find.png)
 
 **Find a household** takes a number, or a part of the name of the place they live in. The list has three orders: **Least likely** (the household with the least
 likely choice of each kind first), **Most trips** and **Number**.
@@ -241,7 +245,7 @@ one says little. When many of one kind look odd in the same way, look at that mo
 
 ![The woman's day: her trips on the map, a line each for walking and transit, and her 36 choices in order](ui-household-person.png)
 
-Every choice is listed in the order it was made, with its chance. An orange diamond marks the least likely 1% of its kind. Grey means no real alternative, mostly because of
+Every choice is listed in the order it was made, with its probability. An orange diamond marks the least likely 1% of its kind. Grey means no real alternative, mostly because of
 earlier choices. This woman works in zone 19, the 22nd likeliest of 25: click it to see why.
 
 **How has a line for each mode**, so a short trip says how it was made. This woman walks to three places, takes transit to work and back, and walks again. On a busier day:
@@ -250,24 +254,24 @@ earlier choices. This woman works in zone 19, the 22nd likeliest of 25: click it
 
 ### One choice
 
-![Where the woman goes to work: the map with the chance of every zone, dark around her home, and her work outside of it; the panel with the zone she took and the likeliest others](ui-household-choice.png)
+![Where the woman goes to work: the map with the probability of every zone, dark around her home, and her work outside of it; the panel with the zone she chose and the likeliest others](ui-household-choice.png)
 
 - **The box at the top** says how likely the choice was. A run [samples some zones](models/spec.md#sampling-alternatives), here 13, and chooses among these.
-- **What was available** lists the likeliest zones, and a darker zone on the map has a higher chance. Click one to set it beside the one that was taken.
+- **What was available** lists the likeliest zones, and a darker zone on the map has a higher probability. Click one to set it beside the one that was chosen.
 
-![Why zone 19 and not zone 2: a bar for each part of the utility and one for the random draw, then what would have changed the choice, and small maps of what the chance is made of, with distance on the large map](ui-household-why.png)
+![Why zone 19 and not zone 2: a bar for each part of the utility and one for the random draw, then what would have changed the choice, and small maps of what the probability is made of, with distance on the large map](ui-household-why.png)
 
-- **Why this and not** another one: each bar is a part of the utility, and how far it speaks for one side. The jobs speak for zone 2, and the random draw for
+- **Why this and not** another one: each bar is a part of the utility, and how far it favours one side. The jobs favour zone 2, and the random draw for
   zone 19. The draw stands for all that the model does not know about the woman: this is a rare draw, and no fault of the model.
 - **What would have changed it** says how much more or less one part must count for another choice.
-- **What the chance is made of** has a small map for each part. Click one to see it on the large map.
+- **What the probability is made of** has a small map for each part. Click one to see it on the large map.
 
-A choice of **when** has a table of hours, and one of **how** a bar for each option.
+A choice of **when** has a table of hours, and one of **how** a bar for each alternative.
 
 <details>
 <summary>A choice that a later step changed</summary>
 
-![This boy went to school in a shared car, says the box, as a parent drove the child. Below a line: alone, the child would have chosen the school bus, with a 90% chance](ui-household-changed.png)
+![This boy went to school in a shared car, says the box, as a parent drove the child. Below a line: alone, the child would have chosen the school bus, with a 90% probability](ui-household-changed.png)
 
 The box begins with what it became and why. What was chosen first is below the line, and the rest of the panel explains that.
 
@@ -295,7 +299,7 @@ Tab goes to everything that you can click, with a way past the timeline to the p
 | --- | --- |
 | the time | left and right arrow for five minutes, Page Up and Page Down for an hour, Home and End for the ends of the day |
 | the map | the arrows move it, `+` and `-` zoom, and `0` goes back to the whole day |
-| a list of what was available | the arrows, Page Up and Page Down for ten rows, Home and End, and Enter to set a row beside what was taken |
+| a list of what was available | the arrows, Page Up and Page Down for ten rows, Home and End, and Enter to set a row beside what was chosen |
 | the table of hours | the arrows |
 
 </details>
@@ -312,7 +316,7 @@ The page needs none of these, and says more with them:
 | `map:` in `project.yaml` | the [shapes of the zones](models/inputs.md#the-shapes-of-the-zones) | each zone is a dot, at its `x` and `y` or `lon` and `lat` in the zones table. With neither there is no map, and the page says what to add |
 | a column of text among the `attrs:` of the zones table | the name of each place; the first such column counts | *zone 614* |
 | `looks:` in a [`words.yaml`](ui.md#plain-names) | how a mode is drawn: `walk`, `bike`, `car`, `taxi` or `transit` | the page goes by its plain name, such as *Walk to bus*, and for a mode without one by the nest that it is in |
-| `asks:` in a [`words.yaml`](ui.md#plain-names) | what a step decides, such as *Where to go to school* | the [plain name](ui.md#plain-names) of the step |
+| `asks:` in a [`words.yaml`](ui.md#plain-names) | what Explain calls a step, such as *School location* | the [plain name](ui.md#plain-names) of the step |
 | `changes:` in a [`words.yaml`](ui.md#plain-names) | why a step changes a choice, such as *A parent drove the child.* | the name of the step |
 | `labels:` in a model | the [parts of its utility](models/spec.md#labels), for the bars and the small maps | a part for each coefficient, with its plain name |
 | `minutes`, a derived column of the trips | how long each trip takes | every trip is drawn ten minutes long |
@@ -324,7 +328,7 @@ The steps and modes of ActivitySim have their words already. For a step or a mod
 
 ```yaml
 asks:
-  bike_parking: Where to leave the bike
+  bike_parking: Bicycle parking location
 names:
   WALK_BRT: Rapid line
 looks:

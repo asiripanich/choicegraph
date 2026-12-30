@@ -81,7 +81,7 @@ is the first example with its car trips on real roads. Full roads get slower, th
 
 ![The Results tab in the browser tab, on a map of downtown San Francisco in the morning peak, when driving costs more: roads with fewer vehicles than in the saved run are orange](_static/in-your-browser-roads.png)
 
-**Try it:** open **Run**, tick `dearer_driving`, where a mile costs 25 cents in place of 18, and press **Start the run**. Then open **Roads and transit** under **Results**
+**Try it:** open **Run**, tick `dearer_driving`, where a mile costs 25 cents in place of 18, and press **Start the run**. Then open **Network** under **Results**
 ([how to read the map](ui-roads.md)).
 
 - **A run takes about 2 minutes on a computer,** and 2.3 GB of memory in Chrome or 3.4 GB in Safari's engine. The page downloads 15 MB for this example, and 18 MB more with its first run.
@@ -203,7 +203,7 @@ worker, which does the run and sends its progress and results back. Stopping the
 
 - **The choices are the same** as those of an installed choicegraph: a test holds every share of all 45 steps to them.
 - **What is left out:** a run uses one core, so the form has no **Memory, cores, checkpoints**. What makes many runs needs choicegraph on a computer: studies, other
-  seeds, [the value that meets a goal](find-a-value.md), and which change of a scenario did what. The project is one of the nine examples; you can't bring your own files yet.
+  seeds, [the value that meets a goal](find-a-value.md), and the effect of each change of a scenario. The project is one of the nine examples; you can't bring your own files yet.
 
 <details>
 <summary>How it is made</summary>

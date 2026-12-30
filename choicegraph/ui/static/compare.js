@@ -37,8 +37,8 @@ export function Decisions({ panels, columns, rank, order, current, open, faded, 
     return html`<button key=${p.name} class=${p.cannot ? "step cant" : "step"} aria-current=${p.name === current ? "true" : "false"} title=${p.cannot ? `${p.name}: ${p.cannot}` : big ? `${big.column.label}: ${big.label}, ${big.text}` : null} onClick=${() => open(p.name)}>
       <span class="sn">${place.get(p)}</span><span class="cstep">${soft(p.name)}</span>${big ? html`<${Mark} slot=${big.column.slot} size=${9} hollow=${!big.clear} /><span class="cnum">${big.text}</span>` : null}</button>`;
   };
-  return html`<nav class=${`cdecisions${faded ? " cdim" : ""}`} aria-label="Decisions">
-    <h2>Decisions</h2>
+  return html`<nav class=${`cdecisions${faded ? " cdim" : ""}`} aria-label="Choice models">
+    <h2>Choice models</h2>
     <p class="mut csmall">${says}</p>
     ${stages.map((s) => html`<div class="stage">${s.title}</div>${s.items.map(item)}`)}
     ${zones.length ? html`<details class="czones" open=${zones.some((p) => p.name === current)}><summary class="stage">Tables by zone (${zones.length})</summary>${zones.map(item)}</details>` : null}
@@ -68,11 +68,11 @@ export function Numbers({ view, ask, groups, columns, rank, base, state, go, ope
     <div ref=${charts}></div>
     <div class="cbarrow">
       <div class="cviews" role="group" aria-label="What the charts show">${Object.entries(VIEWS).filter(([k]) => !alone || k !== "change").map(([k, name]) => html`<button aria-pressed=${shows === k} onClick=${() => go({ view: k })}>${name}</button>`)}</div>
-      ${one ? html`<button class="btn cevery" onClick=${() => go({ open: "" })}>Every decision</button>` : alone ? null : html`<label class="mut sm">Order <select value=${state.order} onChange=${(e) => go({ order: e.target.value })}>
+      ${one ? html`<button class="btn cevery" onClick=${() => go({ open: "" })}>All choice models</button>` : alone ? null : html`<label class="mut sm">Order <select value=${state.order} onChange=${(e) => go({ order: e.target.value })}>
         <option value="run">Run order</option><option value="moved">${rank.title}</option></select></label>`}
       <${Legend} groups=${groups} columns=${columns} base=${base} view=${shows} open=${!!one} own=${view.panels.some((p) => (p.alternatives || []).some((r) => r.spans[""]))} />
     </div>
-    <section class=${one ? "cpanels one" : "cpanels"} aria-label="Decisions">${panels.map(panel)}</section>
+    <section class=${one ? "cpanels one" : "cpanels"} aria-label="Choice models">${panels.map(panel)}</section>
     ${!one && zones.length ? html`<${ByZone} zones=${zones} panel=${panel} />` : null}
     ${!one && left.length ? html`<p class="mut sm">Without a panel: ${left.map(([name, why], i) => html`${i ? "; " : ""}<span class="mono">${name}</span>, as ${why}`)}.</p>` : null}`;
 }
@@ -137,7 +137,7 @@ export function Waiting() {
 }
 
 // ---------------------------------------------------------------------- what no filter reaches: roads, transit, trips in the matrices, time and memory
-const TABLES = { roads: "Roads", transit: "Transit", trips: "Trips in the matrices" };  // `runs`, time and memory, is under How it ran
+const TABLES = { roads: "Roads", transit: "Transit", trips: "Trips in the matrices" };  // `runs`, time and memory, is under Run details
 
 // baseOf(run): what it stands beside
 export function Beside({ baseOf, made, columns, anyway, filtered }) {

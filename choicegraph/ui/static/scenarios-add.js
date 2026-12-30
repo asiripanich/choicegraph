@@ -49,7 +49,7 @@ export function SomethingElse({ offers, ranges, there, add, close }) {
         onKeyDown=${(e) => { if (e.key === "Enter" && typed) add(skim(typed)); }} /></div>
     ${error ? html`<p class="warn">${error}</p>` : null}
     <div class="scn-offers">
-      ${typed ? html`<button class="scn-offer" onClick=${() => add(skim(typed))}><span class="mono">${soft(typed)}</span><small>every skim of this name, times a number</small></button>` : null}
+      ${typed ? html`<button class="scn-offer" onClick=${() => add(skim(typed))}><span class="mono">${soft(typed)}</span><small>every skim of this name, multiplied by a number</small></button>` : null}
       ${left.slice(0, MOST).map(({ r, c }) => c ? html`<button class="scn-offer" key=${c.name} onClick=${() => several(c)}><span class="mono">${soft(c.name)}</span><small>${c.rows[0].n > 1 ? `${c.rows[0].base}, ` : ""}${c.rows[0].n > 1 ? c.rows[0].n : c.rows.length} numbers</small></button>` :
         html`<button class="scn-offer" key=${r.id} onClick=${() => add(r)}><span class="mono">${soft(r.name)}</span><small>${[r.unit === "times" ? "" : r.base, r.unit === "times" ? "" : r.unit, r.says].filter(Boolean).join(", ")}</small></button>`)}
       ${left.length > MOST ? html`<p class="mut sm">and ${left.length - MOST} more: type a part of the name</p>` : null}

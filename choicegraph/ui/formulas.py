@@ -207,7 +207,7 @@ def _at(raw: Any, path: tuple[str, ...]) -> Any:
 def _of_page(raw: dict, args: dict) -> tuple[str, ...]:
     path = path_of(str(args.get("section")), str(args.get("under") or ""), str(args.get("name") or ""))
     if path[0] == AVAILABILITY and len(path) > 1 and isinstance(raw.get(AVAILABILITY), str):
-        raise EditError("one rule holds for every option of this model; change that one")
+        raise EditError("one rule holds for every alternative of this model; change that one")
     now, was = _at(raw, path), args.get("was")
     if was is not None and (now is None or one_line(now) != str(was)):
         raise EditError(MOVED_ON)
@@ -315,7 +315,7 @@ def set_list(text: str, path: tuple[str, ...], want: list) -> str:
 def _options(raw: dict) -> list:
     held = raw.get("alternatives")
     if not isinstance(held, list):
-        raise EditError("the options of this model are the rows of a table; change them there")
+        raise EditError("the alternatives of this model are the rows of a table; change them there")
     return held
 
 
@@ -341,7 +341,7 @@ def _after(members: list, like: str | None, name: str) -> list:
 def add_option(text: str, raw: dict, name: str, like: str | None) -> str:
     options = _options(raw)
     if name in map(str, options):
-        raise EditError(f"the model has an option {name} already")
+        raise EditError(f"the model has an alternative {name} already")
     text = set_list(text, ("alternatives",), _after(options, like, name))
     if like is None:
         root = _at(raw, (NESTS, ROOT))
@@ -362,7 +362,7 @@ def delete_option(text: str, raw: dict, name: str) -> str:
     if name not in map(str, options):
         raise EditError(MOVED_ON)
     if len(options) < 3:
-        raise EditError("a model needs two options at least; add another before taking this one out")
+        raise EditError("a model needs two alternatives at least; add another before taking this one out")
     for path in ((AVAILABILITY, name), (ATTRIBUTES, name)):
         if _at(raw, path) is not None:
             text = set_value(text, path, None)
@@ -384,7 +384,7 @@ def set_group(text: str, raw: dict, args: dict) -> str:
         raise EditError(MOVED_ON)
     members = _members(args)
     if not members:
-        raise EditError("a group needs one option at least; to take it out, press Delete")
+        raise EditError("a group needs one alternative at least; to take it out, press Delete")
     if set(members) - set(map(str, _options(raw))):
         raise EditError(MOVED_ON)
     return set_list(text, ("sets", name), [a for a in _options(raw) if str(a) in members])
@@ -458,7 +458,9 @@ def add_nest(text: str, raw: dict, args: dict) -> str:
     name, nests = _word(args, "name"), _nests(raw)
     members = _members(args)
     if name in nests or name == ROOT or name in map(str, _options(raw)):
-        raise EditError(f"{name} is the name of {'a nest' if name in nests else 'an option'} already; give another")
+        raise EditError(
+            f"{name} is the name of {'a nest' if name in nests else 'an alternative'} already; give another"
+        )
     if not members:
         raise EditError("choose what the nest holds")
     within = _around(nests, members)
@@ -490,10 +492,10 @@ def _gain(ws: "Workspace", loaded: "_Loaded", label: str, found: tuple, raw: dic
     if alt is None:
         raise EditError(MOVED_ON)
     if csv is None:
-        raise EditError("the model has no file of numbers: name one in Settings first")
+        raise EditError("the model has no file of coefficients: name one in Settings first")
     rule, who = {"alt": alt, **_who(raw, args)}, sorted(map(str, args.get("types") or ()))
     if any(_whose(r) == _whose(rule) for r in rules):
-        raise EditError("the model has a number for that already: change it in the table")
+        raise EditError("the model has a coefficient for that already: change it in the table")
     name = _name_of_gain(
         rules, str(alt), who or ["all", str(rule["all_members"])], set(_names_in(ws, loaded, pkg, csv))
     )

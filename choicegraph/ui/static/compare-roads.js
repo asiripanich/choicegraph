@@ -1,4 +1,4 @@
-// The part Roads and transit of the Results screen: what each road and each piece of the transit network carries in a run, how full it is, and
+// The part Network of the Results screen: what each road and each piece of the transit network carries in a run, how full it is, and
 // how that differs from the base. Where a run says who makes the trips, one group of people can be seen on the same map. A click on a road, or
 // on a line, opens a card with its numbers by time of day, and who uses it. The filters of the other parts do not reach it.
 import { html, useEffect, useMemo, useState } from "./vendor/preact-htm.js";
@@ -107,7 +107,7 @@ export function OnRoads({ base, first, others, run, asks, found, go, slot, anywa
     ${error ? html`<section class="ccard cstate" role="alert"><h2>This can't be shown</h2><p class="error">${error}</p></section>` : null}
     ${wait ? html`<${Working}>Reading what every road and line carries…<//>` : null}
     ${view && !error && (!wait || ground.view) ? html`<div class=${wait ? "cresult cdim" : "cresult"} inert=${wait}>${view.why ? html`<section class="ccard cstate"><h2>There is no map of the roads yet</h2><p>${sentence(view.why)}</p>
-        <p class="mut">What the roads and lines carried in all is under What they chose.</p></section>`
+        <p class="mut">What the roads and lines carried in all is under Choices.</p></section>`
       : html`<${Card} key=${view.base} view=${view} ground=${ground.view} base=${view.base} run=${view.run} first=${first} wanted=${run} others=${others} asks=${asks} go=${go} slot=${slot} anyway=${anyway} />`}</div>` : null}`;
 }
 
@@ -172,7 +172,7 @@ function Card({ view, ground, base, run, first, wanted, others, asks, go, slot, 
   return html`<div class="cask">
       ${roads && transit ? html`<div class="cviews" role="group" aria-label="What to see"><button aria-pressed=${!onLines} onClick=${() => show({ what: "" })}>Roads</button><button aria-pressed=${onLines} onClick=${() => show({ what: "transit" })}>Transit</button></div>` : null}
       ${live ? html`<${HomesAsk} view=${homes.view} splits=${splits} group=${theirGroup} area=${asks.area} go=${go} />` : null}
-      ${!live && (run || splits.length) ? html`<div class="cviews" role="group" aria-label="What the map says"><button aria-pressed=${!compared && !group} onClick=${() => go({ see: "" })}>${onLines ? "Riders" : "How full"}</button>
+      ${!live && (run || splits.length) ? html`<div class="cviews" role="group" aria-label="What the map says"><button aria-pressed=${!compared && !group} onClick=${() => go({ see: "" })}>${onLines ? "Riders" : "Volume / capacity"}</button>
         ${splits.length ? html`<button aria-pressed=${!!group} onClick=${() => go({ see: "who" })}>Who uses it</button>` : null}${run ? html`<button aria-pressed=${compared} onClick=${() => go({ see: "change" })}>Change from ${base}</button>` : null}</div>` : null}
       ${group && !live ? html`<label class="cask-one"><span>Group</span><select value=${`${group.by}:${group.value}`} onChange=${(e) => go({ who: e.target.value })}>${splits.map((s) =>
         html`<optgroup key=${s.by} label=${s.said}>${s.values.map((v) => html`<option key=${v.value} value=${`${s.by}:${v.value}`}>${v.said}</option>`)}</optgroup>`)}</select></label>` : null}
@@ -182,6 +182,7 @@ function Card({ view, ground, base, run, first, wanted, others, asks, go, slot, 
     ${compared && view.households ? html`<p class="mut chomes">${sentence(view.households, [base, run])}</p>` : null}
     ${view.refused ? html`<div class="cwarned" role="note"><p>${sentence(view.refused, [base, wanted])} <button class="link" onClick=${() => go({ anyway: [...asks.anyway, wanted] })}>Show ${wanted} all the same</button></p></div>` : null}
     <article class="ccard cmap" aria-label="Map of the network">
+      <div class="cpanel-head"><h2>Loaded network</h2></div>
       <div class="cmap-both"><div>
         <div class="cmap-box"><${ZoneMap} zones=${zones} lines=${lines} ...${onHomes} pad=${sight ? PAD_ONE : PAD} frame=${sight} frameKey=${live && drawn ? "homes" : aim ? aim.key : ""}
           says=${live ? `Map of where the people on ${called} live ${words.when}. The list beside it says the same.` : `Map of the ${onLines ? "transit lines" : "roads"}: ${compared ? `how ${run} differs from ${base}` : group ? `where ${group.said} is of the people on them in ${shown}` : `what they carry in ${shown}`} ${words.when}. The list beside it says the same.`}>
