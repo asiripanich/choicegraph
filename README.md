@@ -44,8 +44,8 @@ ActivitySim, change it in the browser app, or ask it questions from an AI chat.
 ## Faster than ActivitySim, in less memory
 
 On the MTC region, choicegraph ran 100,000 households **about 7 times faster** than ActivitySim with sharrow, in
-**a third to a half of the memory**. The whole region, 2.9 million households, took **6.3 minutes** on 8 cores
-against 2 hours.
+**a third to a half of the memory**. The whole region, 2.9 million households, takes **4.8 minutes** on 8 cores of a
+laptop (choicegraph 0.6). Set against ActivitySim with shadow pricing off, 0.1.0 took 6.3 minutes against 2 hours.
 
 <p align="center">
   <picture>
@@ -58,8 +58,8 @@ ActivitySim could not run the whole region in one go on this laptop, so it ran a
 Each of those runs peaked at 18 to 19 GB; choicegraph held all the households at once in 23 to 24 GB. Shadow pricing
 was off in both.
 
-Measured in December 2026 with choicegraph 0.1.0 and ActivitySim 1.6.0, on an Apple M3 Pro with 36 GB.
-[All the numbers and how they were measured](https://cg.amarin.dev/dev/performance.html#v0-1-0-benchmark).
+The comparison was measured in December 2026 with choicegraph 0.1.0 and ActivitySim 1.6.0, on an Apple M3 Pro with 36 GB.
+[All the numbers and how they were measured](https://cg.amarin.dev/dev/performance.html).
 
 ## Try it in five minutes
 
