@@ -1,7 +1,7 @@
 # The models in the order they choose. A step's settings and spec are in models/<step>.yaml.
 steps:
   accessibility: [accessibility]
-  long_term: [auto_ownership, school_location, siblings, work_from_home, workplace_location, telecommute_frequency]
+  long_term: [auto_ownership, work_from_home, workplace_location, school_location, siblings, telecommute_frequency]
   daily_pattern: [cdap]
   mandatory_tours: [mandatory_tour_frequency, mandatory_tour_scheduling_school, school_times]
   school_runs: [school_run_people, school_ride_there, school_ride_back, school_run_cars]

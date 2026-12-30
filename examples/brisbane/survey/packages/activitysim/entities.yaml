@@ -10,6 +10,8 @@ entities:
     attrs:
       workplace_seen: {description: the zone of the workplace where its address is known}
       school_seen:    {description: the zone of the school where its address is known}
+    derived:
+      known_workplace: workplace_seen
   tours:
     key: tour_id
     attrs:

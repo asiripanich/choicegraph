@@ -122,6 +122,7 @@ entities:
         where(home_worker, 5, where(isnull(telecommute_frequency), 0, where(telecommute_frequency == '1_day_week', 1,
         where(telecommute_frequency == '2_days_week', 2, where(telecommute_frequency == '3_days_week', 3,
         where(telecommute_frequency == '4_days_week', 4, 0))))))
+      known_workplace: where(home_worker, None, workplace_zone_id)   # the survey has its own: the workplace whose address it knows
       distance_to_work: where(workplace_zone_id >= 0, skim('CAR_DIST', 'MD', home_zone_id, workplace_zone_id), 0)
       distance_to_school: where(school_zone_id >= 0, skim('CAR_DIST', 'MD', home_zone_id, school_zone_id), 0)
       school_later: where(school_segment == 1, c.primary_schools_later, where(school_segment == 2, c.high_schools_later, 0))   # minutes, a policy
