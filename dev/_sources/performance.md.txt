@@ -217,19 +217,27 @@ split, such as writing the trip matrices.
 ## Less memory: `--memory`
 
 A run's peak grows with the number of households, until it goes in blocks: then the size of a block sets it
-([how it works](workers-memory-chunks.md#memory-memory)). All 2,875,192 households of the MTC region, with shadow pricing on, on
-an 11-core Mac (memory without the skims, added up over every process):
+([how it works](workers-memory-chunks.md#memory-memory)), and more blocks at once take more of it. All 2,875,192 households of
+the MTC region, with shadow pricing on, on an 11-core Mac (memory without the skims, added up over every process):
 
-| how it ran | peak memory | the shared, blocks and combine phases | time |
-|---|---|---|---|
-| one piece | 15.6 GB | | 1,212 s |
-| 2 blocks, one at a time | 9.1 GB | 6.2, 9.1, 3.1 GB | 1,217 s |
-| 16 blocks, 4 at once | 8.9 GB | 5.7, 8.9, 2.9 GB | 602 s |
-| 16 blocks, 4 at once, `--workers 4` (shared phase on 4 processes) | 10.0 GB | 9.2 GB for the shared phase | 577 s |
-| `--memory 16`: it picked 24 blocks, 7 at once | 11.7 GB | 4.1, 11.7, 3.0 GB | not comparable (on battery) |
+| how it ran | options | peak memory | the shared, blocks and combine phases | time |
+|---|---|---|---|---|
+| one piece | `--workers 1 --memory 28` | 15.7 GB | | 743 s |
+| 2 blocks, one at a time | `--blocks 2 --workers 1` | 8.5 GB | 3.1, 8.5, 2.9 GB | 734 s |
+| 16 blocks, 4 at once (shared phase on 4 processes) | `--blocks 16 --workers 4` | 7.2 GB | 6.7, 7.2, 6.1 GB | 330 s |
+| 40 blocks, 8 at once: what the run picked | `--memory 16` | 11.8 GB | 10.9, 11.8, 4.3 GB | 300 s |
 
-The choices, tables and shadow prices were the same as in one piece in every row. These runs are of an older commit than the figures
-above, so compare the rows with each other and not with those.
+Households, persons, tours and trips were the same in every run.
+
+<details>
+<summary>How it was measured</summary>
+
+- choicegraph 0.6 on an Apple M3 Pro (11 cores, 36 GB), 30 and 31 December 2026, on mains power. No run made the computer swap more.
+- Each row ran twice. The memory is the higher peak. The time is the mean, except for one piece: its first run also converted the
+  skim data (about 33 s), so the time is that of the second.
+- Memory is the physical footprint of all the run's processes together, read every 50 ms from outside.
+
+</details>
 
 <details>
 <summary>Memory that macOS and Polars hold but do not use</summary>

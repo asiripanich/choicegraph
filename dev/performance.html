@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/4f59ca1d91991712f99a9cc16fbed3c97374e7fe">4f59ca1</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/6a85203a80bc60972b461a85895f489c3d5053b2">6a85203</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -949,12 +949,13 @@ split, such as writing the trip matrices.</p>
 <section id="less-memory-say-how-much-you-have">
 <span id="less-memory-memory"></span><span id="less-memory---memory"></span><h2>Less memory: <code class="docutils literal notranslate"><span class="pre">--memory</span></code><a class="headerlink" href="#less-memory-say-how-much-you-have" title="Link to this heading">¶</a></h2>
 <p>A run's peak grows with the number of households, until it goes in blocks: then the size of a block sets it
-(<a class="reference internal" href="workers-memory-chunks.html#memory-memory"><span class="std std-ref">how it works</span></a>). All 2,875,192 households of the MTC region, with shadow pricing on, on
-an 11-core Mac (memory without the skims, added up over every process):</p>
+(<a class="reference internal" href="workers-memory-chunks.html#memory-memory"><span class="std std-ref">how it works</span></a>), and more blocks at once take more of it. All 2,875,192 households of
+the MTC region, with shadow pricing on, on an 11-core Mac (memory without the skims, added up over every process):</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>how it ran</p></th>
+<th class="head"><p>options</p></th>
 <th class="head"><p>peak memory</p></th>
 <th class="head"><p>the shared, blocks and combine phases</p></th>
 <th class="head"><p>time</p></th>
@@ -962,35 +963,42 @@ an 11-core Mac (memory without the skims, added up over every process):</p>
 </thead>
 <tbody>
 <tr class="row-even"><td><p>one piece</p></td>
-<td><p>15.6 GB</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">1</span> <span class="pre">--memory</span> <span class="pre">28</span></code></p></td>
+<td><p>15.7 GB</p></td>
 <td><p></p></td>
-<td><p>1,212 s</p></td>
+<td><p>743 s</p></td>
 </tr>
 <tr class="row-odd"><td><p>2 blocks, one at a time</p></td>
-<td><p>9.1 GB</p></td>
-<td><p>6.2, 9.1, 3.1 GB</p></td>
-<td><p>1,217 s</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">--blocks</span> <span class="pre">2</span> <span class="pre">--workers</span> <span class="pre">1</span></code></p></td>
+<td><p>8.5 GB</p></td>
+<td><p>3.1, 8.5, 2.9 GB</p></td>
+<td><p>734 s</p></td>
 </tr>
-<tr class="row-even"><td><p>16 blocks, 4 at once</p></td>
-<td><p>8.9 GB</p></td>
-<td><p>5.7, 8.9, 2.9 GB</p></td>
-<td><p>602 s</p></td>
+<tr class="row-even"><td><p>16 blocks, 4 at once (shared phase on 4 processes)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">--blocks</span> <span class="pre">16</span> <span class="pre">--workers</span> <span class="pre">4</span></code></p></td>
+<td><p>7.2 GB</p></td>
+<td><p>6.7, 7.2, 6.1 GB</p></td>
+<td><p>330 s</p></td>
 </tr>
-<tr class="row-odd"><td><p>16 blocks, 4 at once, <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">4</span></code> (shared phase on 4 processes)</p></td>
-<td><p>10.0 GB</p></td>
-<td><p>9.2 GB for the shared phase</p></td>
-<td><p>577 s</p></td>
-</tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--memory</span> <span class="pre">16</span></code>: it picked 24 blocks, 7 at once</p></td>
-<td><p>11.7 GB</p></td>
-<td><p>4.1, 11.7, 3.0 GB</p></td>
-<td><p>not comparable (on battery)</p></td>
+<tr class="row-odd"><td><p>40 blocks, 8 at once: what the run picked</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">--memory</span> <span class="pre">16</span></code></p></td>
+<td><p>11.8 GB</p></td>
+<td><p>10.9, 11.8, 4.3 GB</p></td>
+<td><p>300 s</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>The choices, tables and shadow prices were the same as in one piece in every row. These runs are of an older commit than the figures
-above, so compare the rows with each other and not with those.</p>
+<p>Households, persons, tours and trips were the same in every run.</p>
+<details>
+<summary>How it was measured</summary>
+<ul class="simple">
+<li><p>choicegraph 0.6 on an Apple M3 Pro (11 cores, 36 GB), 30 and 31 December 2026, on mains power. No run made the computer swap more.</p></li>
+<li><p>Each row ran twice. The memory is the higher peak. The time is the mean, except for one piece: its first run also converted the
+skim data (about 33 s), so the time is that of the second.</p></li>
+<li><p>Memory is the physical footprint of all the run's processes together, read every 50 ms from outside.</p></li>
+</ul>
+</details>
 <details>
 <summary>Memory that macOS and Polars hold but do not use</summary>
 <ul class="simple">

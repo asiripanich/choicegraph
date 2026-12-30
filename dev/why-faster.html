@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/4f59ca1d91991712f99a9cc16fbed3c97374e7fe">4f59ca1</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/6a85203a80bc60972b461a85895f489c3d5053b2">6a85203</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -638,8 +638,8 @@ memory (or you say how much it may use, <code class="docutils literal notranslat
 Then it splits the households into blocks, runs as many at a time as the cores and the
 memory allow, and puts the results together at the end. So every core has work, and the
 peak depends on the size of a block and not on the size of the region.</p>
-<p><strong>What it was worth.</strong> The whole MTC region (2,875,192 households) took 15.6 GB in one piece and 8.9 GB in 16 blocks, four at
-once, in half the time and with the same choices (<a class="reference internal" href="performance.html#less-memory-say-how-much-you-have"><span class="std std-ref">every row</span></a>). On a 4-core
+<p><strong>What it was worth.</strong> The whole MTC region (2,875,192 households) took 15.7 GB in one piece and 7.2 GB in 16 blocks, four at
+once, in less than half the time and with the same households, tours and trips (<a class="reference internal" href="performance.html#less-memory-say-how-much-you-have"><span class="std std-ref">every row</span></a>). On a 4-core
 16 GB cloud machine <code class="docutils literal notranslate"><span class="pre">--memory</span> <span class="pre">10</span></code> chose 24 blocks and ran in 22.4 min with a 9.64 GB peak, set by the final step that puts the
 blocks together.</p>
 <p>Blocks do not help below about 6 GB: one stage has to hold every household at once. Details
