@@ -5725,13 +5725,13 @@ HELPED = {  # places of the app (their hash), and the topic that Help opens ther
 
 @pytest.fixture
 def helped(page, monkeypatch):
-    """A page that may ask for the pictures and videos of the docs, and gets a small picture and no video."""
+    """A page that may ask for the pictures and videos of the docs, and gets a small picture. A video never comes."""
     monkeypatch.setattr(
         sys.modules[__name__], "OURS", (*OURS, "https://cg.amarin.dev/", "https://raw.githubusercontent.com/")
     )
     dot = "<svg xmlns='http://www.w3.org/2000/svg' width='16' height='9'/>"
     page.route("https://cg.amarin.dev/**", lambda r: r.fulfill(body=dot, content_type="image/svg+xml"))
-    page.route("https://raw.githubusercontent.com/**", lambda r: r.fulfill(body="", content_type="video/mp4"))
+    page.route("https://raw.githubusercontent.com/**", lambda r: None)
     return page
 
 
@@ -5766,7 +5766,8 @@ def test_help_finds_a_topic_and_plays_its_video_and_gives_the_keyboard_back(app,
     assert re.fullmatch(r"https://cg\.amarin\.dev/(dev|\d+\.\d+\.\d+\S*)/ui-model\.html#the-order-of-the-run", docs)
     panel.get_by_role("button", name="Watch").click()
     film = page.get_by_role("dialog")
-    expect(film.get_by_role("alert")).to_contain_text("The video can't be played")  # there is none in this test
+    film.locator("video").dispatch_event("error")  # as when it can't be fetched; browsers differ in when they say so
+    expect(film.get_by_role("alert")).to_contain_text("The video can't be played")
     page.keyboard.press("Escape")
     expect(film).to_have_count(0)
     expect(panel).to_be_visible()
