@@ -45,6 +45,10 @@ out: that of the modes had not ended after two and a half minutes in a browser.
 **See what the traffic does to people's choices, and what they do to the traffic.** <a href="in-your-browser/index.html?example=bay-area-roads">San Francisco Bay Area, with road traffic</a>
 is the first example with its car trips on real roads. Full roads get slower, the slower times go back to the models, and people choose again: three times in one run, until the trips settle.
 
+```{raw} html
+:file: _generated/showcase/video-roads-tab.html
+```
+
 ![The Results tab in the browser tab, on a map of downtown San Francisco in the morning peak, when driving costs more: roads with fewer vehicles than in the saved run are orange](_static/in-your-browser-roads.png)
 
 **Try it:** open **Run**, tick `dearer_driving`, where a mile costs 25 cents in place of 18, and press **Start the run**. Then open **Roads and transit** under **Results**

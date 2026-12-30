@@ -919,6 +919,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "roads-tab",
+        "Traffic on the roads, in your browser",
+        "1:06",
+        "in-your-browser",
+        "Pick the example with road traffic on the page that runs in your browser, make driving dearer, and see which roads get quieter.",
+        commit="2f9dafbbd0c8ef245d064c9e1917d092252d7e28",
+        section="#traffic-on-the-roads",
+        group="videos-app",
+    ),
+    Video(
         "agencies-tab",
         "ActivitySim's models in your browser",
         "1:02",
