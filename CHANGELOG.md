@@ -5,6 +5,8 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **A run can keep each pass of a loop, to find why it does not settle.** `save: {passes: all}` (or a list, or `{last: N}`; `--option save.passes=all` for one run) saves each pass in `state/passes/<k>/`, with its tables, choices, trips and road times, and writes
+  `outputs/loop_changes.csv`, the share of each model's choices that changed from the pass before, and `loop_trips_moved.csv`. `choicegraph explain RUN MODEL --pass K` explains a choice as that pass made it. It works in blocks too ([Look inside each pass](docs/models/loops.md#look-inside-each-pass)).
 - **An AI chat says who gains, and which change did what.** Ask who is better or worse off, and `choicegraph mcp` answers with dollars and minutes a day for each group. Ask which of a scenario's changes mattered, and it makes the runs that tell them apart and gives each its share. Both come with a chart ([Ask from an AI chat](docs/ai-chat.md#who-gains-and-which-change-did-what)).
 - **One page shows what each way in can do.** [What you can do, and where](docs/features.md) has a row for each thing to do, and says for Python, the command line, the browser app and the AI chat whether it can, cannot yet, or is meant not to.
 - **The numbers under the colours of a zone map no longer run into each other.** From a thousand on the key writes them short, as `+2.5k`, `+10k` or `+1.5M`. The list beside the map and the map's own values are written in full, as before.

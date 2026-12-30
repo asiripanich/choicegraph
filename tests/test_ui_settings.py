@@ -420,6 +420,7 @@ def test_a_setting_says_its_value_and_whether_the_project_the_starter_or_nobody_
         "options.households": (3000, "../city", False), "options.firms": (2000, "../city", False),
         "save.reasons": ("all", "../city", False), "save.state": (True, "standard value", False),
         "save.margin": (False, "standard value", False), "save.checkpoints": ("none", "standard value", False),
+        "save.passes": ("none", "standard value", False),
     }  # fmt: skip
     assert run["sample"]["note"] == "to try" and run["sample"]["below"] == "all"
     assert run["sample"]["warn"] == "This computer takes 50 instead, as This machine says."
@@ -445,6 +446,8 @@ def test_a_setting_says_its_value_and_whether_the_project_the_starter_or_nobody_
         ("keep", "save.checkpoints", {"steps": "all", "keep": "latest"}, "latest", ""),
         ("keep", "save.checkpoints", ["travel.tour_mode"], "steps", ["travel.tour_mode"]),
         ("keep", "save.checkpoints", {"steps": ["tour_mode"], "keep": "latest"}, "", "{steps: [tour_mode], keep: latest}"),
+        ("keep", "save.passes", "all", "all", ""), ("keep", "save.passes", {"last": 3}, "last", "3"),
+        ("keep", "save.passes", [1, 2], "these", "1, 2"),
         ("machine", "chunk_mb", 64, "mb", "64"), ("machine", "sample", 20, "number", "20"),
     ],
 )  # fmt: skip

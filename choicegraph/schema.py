@@ -400,6 +400,16 @@ PROJECT = obj(
                         "the steps; keep: latest leaves the newest",
                         "title": "Places to carry on from",
                     },
+                    "passes": {
+                        "anyOf": [
+                            {"enum": ["all", "none"]},
+                            {"type": "array", "items": {"type": "integer", "minimum": 1}},
+                            obj({"last": {"type": "integer", "minimum": 1}}),
+                        ],
+                        "description": "passes of a loop a run keeps whole, to debug it: none (the default), all, a list "
+                        "such as [1, 2], or {last: 3}",
+                        "title": "Passes of a loop",
+                    },
                 }
             ),
             "what a run keeps on disk beside its results",

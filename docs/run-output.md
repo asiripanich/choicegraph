@@ -28,8 +28,9 @@ anywhere else. A few folders are shown collapsed:
 |---|---|---|
 | `outputs/<package>/` | the tables, trip matrices and road volumes that the package's steps write, and its [summaries](models/summaries.md) in `summaries/` | you |
 | `outputs/loop.parquet` | one row for each pass of a [loop](models/loops.md) | you |
+| `outputs/loop_changes.csv`, `loop_trips_moved.csv` | what changed from one pass of a loop to the next, when [its passes are kept](models/loops.md#look-inside-each-pass) | you |
 | `outputs/skipped_households.parquet` | the households the run [left out](models/spec.md#utilities), if any | you |
-| `state/` | the tables as the run ended, the [choice log](concepts/choice-log.md), a loop's last skims, shadow prices and checkpoints | `explain`, `Project.load`, `cg.model`, `--from` |
+| `state/` | the tables as the run ended, the [choice log](concepts/choice-log.md), a loop's last skims, shadow prices, checkpoints and kept passes of a loop | `explain`, `Project.load`, `cg.model`, `--from` |
 | `config/` | a copy of what the run was made from: `project.yaml`, `constants.yaml`, the models and their coefficients | `explain`, `cg.model` |
 | `run.json` | how the run went: status, time, peak memory, seed, how many households it had, options, the version of choicegraph and the project's git commit, and of one [carried on](cli.md#run) from another run, which one (`carried_on`) | `list`, `compare` |
 | `steps.csv` | [the time and memory of each step](#the-time-and-memory-of-each-step) | you |
@@ -150,17 +151,19 @@ save:
   checkpoints: all       # save the run after each step, to carry on from; default: none
   state: true            # false keeps the results only, not what `state/` holds to read back; default: true
   margin: true           # keep how far ahead of the runner-up each choice came; default: false
+  passes: all            # keep each pass of a loop, to find out why it does not settle; default: none
 ```
 
 | key | takes | more |
 | --- | --- | --- |
 | `reasons` | `none`, `all`, a share of the households such as `1%`, or `{households: [1001, 1002]}` | [the choice log](concepts/choice-log.md#whose-reasons-are-kept) |
 | `checkpoints` | `none`, `all`, a list of steps, or `{steps:, keep: latest}` | [checkpoints](models/call.md#checkpoints-as-the-run-goes) |
-| `state` | `true`, or `false`, which does not go with `checkpoints` | below |
+| `state` | `true`, or `false`, which does not go with `checkpoints` or `passes` | below |
 | `margin` | `true` or `false` | [the choice log](concepts/choice-log.md#how-big-it-is) |
+| `passes` | `none`, `all`, a list such as `[1, 2]`, or `{last: 3}` | [look inside each pass](models/loops.md#look-inside-each-pass) |
 
-Leave `save:` out and a run keeps its state, no reasons, no checkpoints and no margins. For one run, use
-`--option save.reasons=1%`, `--option save.state=false` or `--checkpoint all`.
+Leave `save:` out and a run keeps its state, no reasons, no checkpoints, no passes and no margins. For one run, use
+`--option save.reasons=1%`, `--option save.state=false`, `--option save.passes=all` or `--checkpoint all`.
 
 ### Keep the results only
 

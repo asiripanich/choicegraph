@@ -38,7 +38,7 @@ from .saved import checkpoints, runs, seeds, state, warm
 from .settings import calibration, coefficient_rows, extends, fitted, local, segments
 from .settings.options import STATE_OPTION, given as given_options
 from .settings.project_decl import ProjectDecl
-from .settings.save import Checkpoint, parse_checkpoints
+from .settings.save import Checkpoint, Passes, parse_checkpoints
 from .status import checkpoint_before_stale, format_text, status
 from .steps.steps import ModelStep
 from .tables.targets import lines_of
@@ -449,6 +449,9 @@ def _walk(request: RunRequest, project: Project, saved: Saved, go: Callable[[], 
             project.checkpoint_to(Layout(saved.folder).checkpoints, every.steps, every.keep)
         else:
             show(note("project.yaml asks for checkpoints, which a run with --no-save does not make"))
+    if saved.folder is None and project._keep_passes.on:
+        show(note("save: passes asks for the passes of the loop, which a run with --no-save does not keep"))
+        project._keep_passes = Passes()
     board = saved.board()
     with (
         contextlib.nullcontext() if request.quiet or board.live else rows_to(runlog.terminal(), coloured=True),

@@ -355,7 +355,7 @@ def write(project: Project, folder: Path, part: bool, kept: bool = True) -> dict
         **said,
         **project._held.write(folder / "state"),
         "matrices": list(matrices),
-        "skim_versions": rebase(versions if part else _link_skims(versions, folder), folder, folder),
+        "skim_versions": rebase(versions if part else link_skims(versions, folder), folder, folder),
     }
 
 
@@ -410,7 +410,7 @@ def merge(saves: list[Path], states: list[dict], out: Path, partitioned: frozens
     return {**states[0], **named, "extra": list(extra), "skim_versions": versions}
 
 
-def _link_skims(records: list[dict], folder: Path) -> list[dict]:
+def link_skims(records: list[dict], folder: Path) -> list[dict]:
     """The records of these skim versions as `folder` keeps them: each version is under its state/skims, a link to the
     files its step wrote, which the run deletes once newer versions follow."""
     out = []

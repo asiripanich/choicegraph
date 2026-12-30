@@ -49,8 +49,9 @@ WORK/run/
 |---|---|---|
 | `outputs/<package>/` | the tables, trip matrices and road volumes that the package's steps write, and its [summaries](https://cg.amarin.dev/stable/models/summaries.html) in `summaries/` | you |
 | `outputs/loop.parquet` | one row for each pass of a [loop](loops.md) | you |
+| `outputs/loop_changes.csv`, `loop_trips_moved.csv` | what changed from one pass of a loop to the next, when [its passes are kept](loops.md#look-inside-each-pass) | you |
 | `outputs/skipped_households.parquet` | the households the run [left out](https://cg.amarin.dev/stable/models/spec.html#utilities), if any | you |
-| `state/` | the tables as the run ended, the [choice log](https://cg.amarin.dev/stable/concepts/choice-log.html), a loop's last skims, shadow prices and checkpoints | `explain`, `Project.load`, `cg.model`, `--from` |
+| `state/` | the tables as the run ended, the [choice log](https://cg.amarin.dev/stable/concepts/choice-log.html), a loop's last skims, shadow prices, checkpoints and kept passes of a loop | `explain`, `Project.load`, `cg.model`, `--from` |
 | `config/` | a copy of what the run was made from: `project.yaml`, `constants.yaml`, the models and their coefficients | `explain`, `cg.model` |
 | `run.json` | how the run went: status, time, peak memory, seed, how many households it had, options, the version of choicegraph and the project's git commit, and of one [carried on](https://cg.amarin.dev/stable/cli.html#run) from another run, which one (`carried_on`) | `list`, `compare` |
 | `steps.csv` | [the time and memory of each step](#the-time-and-memory-of-each-step) | you |
@@ -197,17 +198,19 @@ save:
   checkpoints: all       # save the run after each step, to carry on from; default: none
   state: true            # false keeps the results only, not what `state/` holds to read back; default: true
   margin: true           # keep how far ahead of the runner-up each choice came; default: false
+  passes: all            # keep each pass of a loop, to find out why it does not settle; default: none
 ```
 
 | key | takes | more |
 | --- | --- | --- |
 | `reasons` | `none`, `all`, a share of the households such as `1%`, or `{households: [1001, 1002]}` | [the choice log](https://cg.amarin.dev/stable/concepts/choice-log.html#whose-reasons-are-kept) |
 | `checkpoints` | `none`, `all`, a list of steps, or `{steps:, keep: latest}` | [checkpoints](https://cg.amarin.dev/stable/models/call.html#checkpoints-as-the-run-goes) |
-| `state` | `true`, or `false`, which does not go with `checkpoints` | below |
+| `state` | `true`, or `false`, which does not go with `checkpoints` or `passes` | below |
 | `margin` | `true` or `false` | [the choice log](https://cg.amarin.dev/stable/concepts/choice-log.html#how-big-it-is) |
+| `passes` | `none`, `all`, a list such as `[1, 2]`, or `{last: 3}` | [look inside each pass](loops.md#look-inside-each-pass) |
 
-Leave `save:` out and a run keeps its state, no reasons, no checkpoints and no margins. For one run, use
-`--option save.reasons=1%`, `--option save.state=false` or `--checkpoint all`.
+Leave `save:` out and a run keeps its state, no reasons, no checkpoints, no passes and no margins. For one run, use
+`--option save.reasons=1%`, `--option save.state=false`, `--option save.passes=all` or `--checkpoint all`.
 
 ### Keep the results only
 

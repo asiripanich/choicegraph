@@ -123,7 +123,7 @@ Write `PACKAGE.STEP` when two packages have a step of that name. `lint` says to 
 - **What a run keeps** is `save:`, such as `save: {reasons: 1%, checkpoints: all}` (default: neither). `state: false`
   there keeps the results only (`outputs/`, and shadow prices), which saves most of the disk, but that run can't be explained,
   resumed or loaded again, and no scenario's loop can start from its road times: keep the base run whole. `margin: true`
-  (default false) fills the choice log's `margin` column: how far ahead of the runner-up each choice came, with `method: eet`.
+  (default false) fills the choice log's `margin` column: how far ahead of the runner-up each choice came, with `method: eet`. A loop that does not settle: `--option save.passes=all`, then `outputs/loop_changes.csv` and `explain --pass K`.
 - **Named numbers** (costs per mile, a walk speed) go in `constants.yaml`, read as `c.name` in a spec; a project that extends another overrides one value
   by listing it alone. A coefficient is an estimated value (see "An estimation" below); a constant is not.
 - **Options** of the project's own are `options:` of `project.yaml`, each changed for one run with `--option name=value`

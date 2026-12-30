@@ -740,8 +740,8 @@ options:
 ### choicegraph explain
 
 ```text
-usage: choicegraph explain [-h] [--where WHERE] [--top TOP] [--detail] [--what-if [PART=TIMES]]
-                           [--shares] [--analytic] [--by BY]
+usage: choicegraph explain [-h] [--pass K] [--where WHERE] [--top TOP] [--detail]
+                           [--what-if [PART=TIMES]] [--shares] [--analytic] [--by BY]
                            run model
 
 positional arguments:
@@ -750,6 +750,8 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
+  --pass K              explain pass K of the loop, not the last one (of a run made with save:
+                        {passes: ...})
   --where WHERE         filter, e.g. chosen_zone=412 or option=bus (repeatable)
   --top TOP             how many reasons to name for and against (default 3)
   --detail              a table of every term, side by side with the best rivals
