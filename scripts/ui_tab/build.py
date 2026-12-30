@@ -83,7 +83,9 @@ SMALL_BRISBANE_SHA256 = "32e595e07f24f0e81e8a102d384487416903f00817b5a251e5334fd
 # What examples/brisbane/web.py made, with every zone: the page fetches it itself, from the pages of the same repository, as a browser
 # can't read the files of a release
 WEB_BRISBANE = "https://asiripanich.github.io/choicegraph-data/brisbane-1-web/brisbane-web.tar.gz"
-WEB_BRISBANE_RELEASE = "https://github.com/asiripanich/choicegraph-data/releases/download/brisbane-1-web/brisbane-web.tar.gz"
+WEB_BRISBANE_RELEASE = (
+    "https://github.com/asiripanich/choicegraph-data/releases/download/brisbane-1-web/brisbane-web.tar.gz"
+)
 WEB_BRISBANE_SHA256 = "eaf5430033f5a5d0797ae8cc5aa43aee5e56f8550bddc493f9fe1c84c8e98e10"
 WHOLE = "brisbane-all-zones"
 ESTIMATIONS = {  # those that end in a tab in some 15 seconds, and what the app says of them
@@ -358,7 +360,9 @@ if __name__ == "__main__":
         ).unlink()  # the store that the run made has the same numbers, and is the smaller
         if (web := args.brisbane_web) is None:
             otherwise = "Make the file with examples/brisbane/web.py and give it with --brisbane-web FILE."
-            data_of_brisbane(web := within / "brisbane-web.tar.gz", WEB_BRISBANE_RELEASE, WEB_BRISBANE_SHA256, otherwise)
+            data_of_brisbane(
+                web := within / "brisbane-web.tar.gz", WEB_BRISBANE_RELEASE, WEB_BRISBANE_SHA256, otherwise
+            )
         make_whole_brisbane(whole := within / WHOLE, web)
         run(whole)
         cache = (args.cache or within / "cache").resolve()
