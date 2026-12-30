@@ -79,11 +79,11 @@ SHAPEFILE = tuple(f"bayarea_rtaz1454_rev1_WGS84.{part}" for part in ("shp", "dbf
 CITY = ROOT / "examples" / "brisbane"
 # What examples/brisbane/small.py made, in a release of the repository of the examples' data
 SMALL_BRISBANE = "https://github.com/asiripanich/choicegraph-data/releases/download/brisbane-1/brisbane-small.tar.gz"
+SMALL_BRISBANE_SHA256 = "32e595e07f24f0e81e8a102d384487416903f00817b5a251e5334fd972d6a17b"
 # What examples/brisbane/web.py made, with every zone: the page fetches it itself, from the pages of the same repository
 WEB_BRISBANE = "https://asiripanich.github.io/choicegraph-data/brisbane-1-web/brisbane-web.tar.gz"
 WEB_BRISBANE_SHA256 = "eaf5430033f5a5d0797ae8cc5aa43aee5e56f8550bddc493f9fe1c84c8e98e10"
 WHOLE = "brisbane-all-zones"
-SMALL_BRISBANE_SHA256 = "32e595e07f24f0e81e8a102d384487416903f00817b5a251e5334fd972d6a17b"
 ESTIMATIONS = {  # those that end in a tab in some 15 seconds, and what the app says of them
     "long_term": "Cars owned, working from home, and days a week worked at home",
     "rides": "Who drives each child to school, and home",
@@ -270,10 +270,10 @@ def run(project: Path) -> None:
     subprocess.run([sys.executable, "-c", plain, "run", str(project), "--name", RUN], check=True)
 
 
-def make_agency(name: str, within: Path, examples: Path) -> Path:
+def make_agency(name: str, within: Path, examples: Path, cache: Path) -> Path:
     """One of ActivitySim's examples with its saved run."""
     project = within / name
-    agencies.make(name, project, examples, [within / "myregion" / "inputs" / part for part in SHAPEFILE])
+    agencies.make(name, project, examples, cache)
     run(project)
     return project
 
@@ -367,7 +367,7 @@ if __name__ == "__main__":
         source = agencies.source(cache, within / "source")
         # started afresh: a copy of this process would wait for ever for the threads of Polars, which it has not
         with ProcessPoolExecutor(mp_context=get_context("spawn")) as pool:
-            others = list(pool.map(partial(make_agency, within=within, examples=source), agencies.HOMES))
+            others = list(pool.map(partial(make_agency, within=within, examples=source, cache=cache), agencies.HOMES))
         projects = (bay_area, with_roads, brisbane, whole, *others)
         build(args.out.resolve(), *projects, pyodide=args.pyodide, aequilibrae=aequilibrae, web=web)
     size = sum(p.stat().st_size for p in args.out.rglob("*") if p.is_file())

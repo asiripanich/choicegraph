@@ -3,6 +3,7 @@
 // docs/_help.yaml. Pictures and videos come from the docs' site and from GitHub, and only once the panel is open.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { focusOn } from "./common.js";
+import { LookChoice } from "./look.js";
 import { TOPICS } from "./help-topics.js";
 
 const SITE = "https://cg.amarin.dev/";
@@ -75,6 +76,7 @@ export function HelpPanel({ at, version, commit, close }) {
       ${on ? html`<ul>${t.says.map((s) => html`<li key=${s}>${s}</li>`)}</ul>
         ${t.video ? html`<button class="help-film" onClick=${() => setFilm(t.video)}><img src=${`${site}_static/video/${t.video.name}.jpg`} alt="" onError=${(e) => { e.target.hidden = true; }} /><span>▶ Watch: ${t.video.title}, ${t.video.length}</span></button>` : null}
         <p>${link(t.docs, "Read more in the docs")}</p>` : null}</section>`; })}</div>
+    <${LookChoice} alone />
     <p class="help-foot">${link("index", "All docs")} ${link("videos", "All videos")}</p>
     ${film ? html`<${Film} video=${film} close=${() => setFilm(null)} />` : null}</aside>`;
 }

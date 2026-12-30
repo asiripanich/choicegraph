@@ -2994,7 +2994,7 @@ def test_a_run_made_again_under_its_name_is_compared_again(app, page, city):
     walk.get_by_text(was).first.wait_for()
     page.get_by_text("The line of a run is chance alone").wait_for()
     go(page, app, "results?base=base")  # a run alone says what the ranges of its own numbers are
-    page.get_by_text("The dark line at the end of a bar is chance alone").wait_for()
+    page.get_by_text("The thin line at the end of a bar is chance alone").wait_for()
     go(page, app, "results?base=base&runs=short_walks")
     walk.get_by_text(was).first.wait_for()
     page.get_by_text("Roads, transit and the trips in the matrices").click()
@@ -4313,6 +4313,7 @@ def test_a_tick_in_the_table_of_numbers_shows_at_once_and_is_taken_back_when_it_
     numbers.get_by_role("button", name=train).click()  # one of the row
     numbers.get_by_text("22 of 24 numbers fitted").wait_for()
     assert low.evaluate("box => box.indeterminate")
+    late = first_late(page, "/api/estimation$")
     low.click()  # some of them: a click fits them all
     numbers.get_by_text("24 of 24 numbers fitted").wait_for()
     once(page, mine.read_text, lambda text: "fixed" not in text)
@@ -4322,6 +4323,10 @@ def test_a_tick_in_the_table_of_numbers_shows_at_once_and_is_taken_back_when_it_
     )
     low.click()
     page.get_by_role("alert").get_by_text("the file is read only").wait_for()
+    with page.expect_response(re.compile("/api/estimation$")):
+        late[0][0].fulfill(response=late[0][1])  # the answer to the edit before comes only now
+    page.wait_for_timeout(500)  # the page has read it
+    assert page.get_by_role("alert").get_by_text("the file is read only").is_visible()
     numbers.get_by_text("24 of 24 numbers fitted").wait_for()
     assert low.is_checked()
     assert page.evaluate("document.documentElement.scrollWidth") == 390  # the columns slide inside the table
@@ -4340,6 +4345,27 @@ def test_what_is_picked_or_typed_in_a_calibration_stays_in_sight_while_it_is_sav
     assert painted(target.get_by_label("Only report it"), lambda box: box.click()) == [True, False]
     gap = target.get_by_label("How a gap counts")
     assert painted(gap, lambda box: box.select_option("absolute")) == ["squared", "absolute"]
+
+
+def test_why_an_edit_of_a_calibration_was_refused_stays_when_the_answer_before_comes_late(calibrated, page):
+    go(page, calibrated, "calibration/tight")
+    only = page.get_by_role("group", name="Target by_income")
+    only.get_by_role("button", name="More settings").click()
+    late = first_late(page, "/api/calibration$")
+    page.get_by_label("Highest").first.fill("2")
+    page.get_by_label("Highest").first.press("Enter")
+    once(page, lambda: late)
+    page.route(
+        re.compile("/api/calibration$"),
+        lambda route: route.fulfill(status=409, json={"error": "the file is read only"}),
+    )
+    only.get_by_label("How a gap counts").select_option("absolute")
+    said = page.get_by_role("alert").get_by_text("the file is read only")
+    said.wait_for()
+    with page.expect_response(re.compile("/api/calibration$")):
+        late[0][0].fulfill(response=late[0][1])
+    page.wait_for_timeout(500)  # the page has read it
+    assert said.is_visible()
 
 
 def test_an_estimation_is_made_and_changed_on_a_phone(surveyed, page):
@@ -4811,7 +4837,8 @@ def test_a_household_is_found_by_its_number_and_the_next_is_one_click_away(days,
     rows.first.click()
     box.wait_for(state="detached")
     arrives(page, address("base", WORKERS))
-    sees(page, "3 adults in North", "main h1")
+    sees(page, "3 adults in North", "main h1")  # in full for a screen reader, and short on the screen
+    assert page.locator("main h1 .hh-some").all_inner_texts() == ["3"] and words(page, "main h1 .hh-town") == "North"
 
     # from the last one of a page of the list to the first of the page after it, and back
     button.click()
@@ -5147,13 +5174,80 @@ def test_the_quiet_map_is_fetched_once_and_lies_under_the_zones_light_or_dark(sh
         once(page, lambda: seen(17, 22, 31), lambda n: n > 5000)
         assert before and light < before and seen(*strongest) < 50  # it shines now, as its key does
         key = page.locator(".ckeys i").first
-        assert key.evaluate("i => getComputedStyle(i).filter").startswith("invert(1)")
+        colour = "i => getComputedStyle(i).backgroundColor"
+        assert key.evaluate(colour) != page.locator(".ckeys i").last.evaluate(colour)
+        assert land.evaluate("l => getComputedStyle(l.parentElement).colorScheme") == "dark"  # in an app that is light
         page.reload()
         once(page, lambda: seen(17, 22, 31), lambda n: n > 5000)
         assert len(asked) == 1
     finally:
         may.set()
         (root / quiet.FILE).unlink(missing_ok=True)
+
+
+GROUND = "() => getComputedStyle(document.body).backgroundColor"
+PAPER, NIGHT = "rgb(255, 255, 255)", "rgb(22, 22, 27)"
+
+
+def test_the_app_is_as_dark_as_the_computer_until_somebody_picks_a_look(shaped, page):
+    page.emulate_media(color_scheme="dark", reduced_motion="reduce")
+    go(page, shaped, "results?base=base&show=map&area=zones")
+    page.get_by_role("article", name="Map").wait_for()
+    drawn = lambda: page.locator(".zm-ground").evaluate("(c) => c.toDataURL()")
+    colour = lambda: page.locator(".cmap-list li i").first.evaluate("(i) => getComputedStyle(i).backgroundColor")
+    assert page.evaluate(GROUND) == NIGHT
+    page.locator(".cmap-list li").first.wait_for()
+    dark, strongest = drawn(), colour()
+    page.emulate_media(color_scheme="light")
+    once(page, lambda: page.evaluate(GROUND), lambda now: now == PAPER)
+    light = once(page, drawn, lambda now: now != dark)  # a canvas has to be drawn again
+    assert colour() != strongest
+
+    page.get_by_role("button", name="Light or dark").click()
+    page.get_by_role("radio", name="Dark", exact=True).check()
+    assert page.evaluate(GROUND) == NIGHT
+    once(page, drawn, lambda now: now not in (light, ""))
+    page.keyboard.press("Escape")
+    assert page.get_by_role("radio", name="Dark", exact=True).count() == 0
+    page.route(
+        "**/static/app.js", lambda route: route.fulfill(body="", content_type="text/javascript")
+    )  # as before any module has run
+    page.reload()
+    assert page.evaluate(GROUND) == NIGHT
+    page.unroute("**/static/app.js")
+    page.reload()
+    page.get_by_role("button", name="Light or dark").click()
+    page.get_by_role("radio", name="As this device").check()
+    assert page.evaluate(GROUND) == PAPER
+    page.reload()
+    page.get_by_role("article", name="Map").wait_for()
+    assert page.evaluate(GROUND) == PAPER
+
+
+@pytest.mark.parametrize("width", [1210, 1110, 1010])
+def test_the_header_has_room_for_all_its_buttons(shaped, page, width):
+    page.set_viewport_size({"width": width, "height": 700})
+    go(page, shaped, "results?base=base")
+    box = page.get_by_role("button", name="Help").first.bounding_box()
+    assert box["x"] + box["width"] <= width
+
+
+def test_a_light_map_in_a_dark_app_keeps_the_light_colours_of_its_key_and_its_list(shaped, browser):
+    window = browser.new_context(viewport={"width": 1440, "height": 900}, color_scheme="dark", reduced_motion="reduce")
+    white = picture((255, 255, 255))
+    window.route("https://tile.openstreetmap.org/**", lambda r: r.fulfill(body=white, content_type="image/png"))
+    page = window.new_page()
+    page.set_default_timeout(PATIENCE)
+    go(page, shaped, "results?base=base&show=map&area=zones")
+    row, key = page.locator(".cmap-list li i").first, page.locator(".ckeys i").last
+    colours = lambda: [i.evaluate("(i) => getComputedStyle(i).backgroundColor") for i in (row, key)]
+    row.wait_for()
+    before = colours()
+    lies_under(page, "OpenStreetMap")
+    after = once(page, colours, lambda now: now[0] != before[0] and now[1] != before[1])
+    assert "rgb(91, 33, 201)" in after  # the strongest of a light map
+    assert page.evaluate(GROUND) == NIGHT
+    window.close()
 
 
 def test_a_browser_tab_does_not_say_that_it_gets_the_quiet_map(shaped, page):
@@ -5246,7 +5340,7 @@ def test_a_click_on_a_zone_compares_it_and_the_map_shows_a_choice_in_three_ways(
 
     # one part of the utility, over the same zones
     why.get_by_role("button", name="The way there, on the large map").click()
-    sees(page, "darker speaks more for the zone", ".hh-legend")
+    sees(page, "stronger speaks more for the zone", ".hh-legend")
     part = next(part for part in every["parts"] if part["says"] == "The way there")
     spot(page, name, f"The way there {part['adds'][at]:.2f}")
     page.get_by_role("button", name="Show the chance").click()

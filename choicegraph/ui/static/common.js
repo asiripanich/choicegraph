@@ -173,18 +173,22 @@ const short = (v) => Math.abs(v) >= 1 ? String(Number(v.toFixed(Math.abs(v) >= 1
 
 export const percent = (v) => v ? `${(v * 100).toFixed(v < 0.0995 ? 1 : 0)}%` : "";
 
+// the two colours of a table of numbers, a: how strong. A dark page needs them lighter
+export const blue = (a) => `light-dark(rgba(30,99,214,${a}), rgba(90,150,255,${a * 1.25}))`;
+const orange = (a) => `light-dark(rgba(226,98,20,${a}), rgba(240,130,50,${a * 1.25}))`;
+
 // blue for a number that makes a choice more likely, orange for less; scale: the number that gets the full colour
 export function tint(v, scale) {
   if (!v || Number.isNaN(v)) return "transparent";
   const a = (Math.sqrt(Math.min(Math.abs(v) / scale, 1)) * 0.42).toFixed(3);
-  return v > 0 ? `rgba(30,99,214,${a})` : `rgba(226,98,20,${a})`;
+  return v > 0 ? blue(a) : orange(a);
 }
 
 // The colour of a number as its term uses it (ui/effects.py): turned round where the term takes it away, none where
 // more or less likely has no meaning, and a pale one that says only which way when it multiplies an amount
 export function shade(v, how, scale) {
   if (!v || !how.sign) return "transparent";
-  return how.amounts.length ? v * how.sign > 0 ? "rgba(30,99,214,.12)" : "rgba(226,98,20,.13)" : tint(v * how.sign, scale);
+  return how.amounts.length ? v * how.sign > 0 ? blue(0.12) : orange(0.13) : tint(v * how.sign, scale);
 }
 
 // one cell over several columns of one width, each with its own colour

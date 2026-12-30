@@ -8,12 +8,12 @@
 .zm-over { position: absolute; left: 14px; top: 14px; max-width: calc(100% - 74px); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; }
 .zm-over > * { pointer-events: auto; }
 .zm-side { position: absolute; right: 14px; top: 14px; bottom: 14px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
-.zm-side > * { pointer-events: auto; background: #fff; border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 1px 3px rgba(23, 23, 28, .06); }
+.zm-side > * { pointer-events: auto; background: var(--page); border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 1px 3px light-dark(rgba(23, 23, 28, .06), rgba(0, 0, 0, .42)); }
 .zm-zoom { display: flex; flex-direction: column; }
 .zm-ground-pick > button { display: block; min-height: 28px; padding: 0 8px; border: 0; border-radius: 7px; background: transparent; font-size: var(--t-small); color: var(--mut); touch-action: manipulation; }
 .zm-ground-pick > button:hover { background: var(--soft); color: var(--ink); }
-.zm-ground-pick > button.on { background: var(--ink); color: #fff; }
-.zm-grounds { position: absolute; z-index: 6; right: calc(100% + 8px); top: 0; width: 264px; max-height: 100%; overflow-y: auto; padding: 8px 12px 10px; background: #fff; border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 4px 14px rgba(23, 23, 28, .12); font-size: var(--t-small); line-height: 1.4; }
+.zm-ground-pick > button.on { background: var(--ink); color: var(--page); }
+.zm-grounds { position: absolute; z-index: 6; right: calc(100% + 8px); top: 0; width: 264px; max-height: 100%; overflow-y: auto; padding: 8px 12px 10px; background: var(--page); border: 1px solid var(--edge); border-radius: 8px; box-shadow: 0 4px 14px light-dark(rgba(23, 23, 28, .12), rgba(0, 0, 0, .54)); font-size: var(--t-small); line-height: 1.4; }
 .zm-grounds label { display: flex; align-items: center; gap: 7px; min-height: 26px; cursor: pointer; }
 .zm-grounds input[type="radio"], .zm-grounds input[type="checkbox"] { flex: none; margin: 0; accent-color: var(--acc); }
 .zm-grounds [role="radiogroup"] + * { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--thin); }
@@ -32,20 +32,21 @@
 .zm-zoom svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 /* the credit on the left and the scale on the right, which never cover each other */
 .zm-foot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: flex-end; gap: 14px; pointer-events: none; }
-.zm-credit { font-size: var(--t-small); line-height: 16px; color: var(--mut); background: rgba(255, 255, 255, .85); padding: 1px 7px; border-top-right-radius: 6px; }
+.zm-credit { font-size: var(--t-small); line-height: 16px; color: var(--mut); background: light-dark(rgba(255, 255, 255, .85), rgba(22, 22, 27, .85)); padding: 1px 7px; border-top-right-radius: 6px; }
 .zm-credit a { color: inherit; pointer-events: auto; }
-.zm-scale { flex: none; box-sizing: border-box; margin: 0 16px 10px auto; border: solid var(--mut); border-width: 0 1.5px 1.5px; height: 8px; display: flex; align-items: flex-end; justify-content: center; font-size: var(--t-small); font-weight: 500; line-height: 16px; color: var(--mut); white-space: nowrap; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 4px #fff, 0 0 4px #fff; }
-.zm-tip { position: absolute; z-index: 5; pointer-events: none; width: max-content; max-width: min(260px, calc(100% - 12px)); white-space: pre-line; background: var(--ink); color: #fff; border-radius: 7px; padding: 6px 9px; font-size: var(--t-small); line-height: 1.4; }
+.zm-scale { flex: none; box-sizing: border-box; margin: 0 16px 10px auto; border: solid var(--mut); border-width: 0 1.5px 1.5px; height: 8px; display: flex; align-items: flex-end; justify-content: center; font-size: var(--t-small); font-weight: 500; line-height: 16px; color: var(--mut); white-space: nowrap; text-shadow: 0 0 2px var(--page), 0 0 2px var(--page), 0 0 4px var(--page), 0 0 4px var(--page); }
+.zm-tip { position: absolute; z-index: 5; pointer-events: none; width: max-content; max-width: min(260px, calc(100% - 12px)); white-space: pre-line; background: var(--ink); color: var(--page); border-radius: 7px; padding: 6px 9px; font-size: var(--t-small); line-height: 1.4; }
 .zm-tip[hidden], .zm-scale[hidden] { display: none; }
 .zm-mini { display: block; }
 
-/* on a dark map the colours of a result are turned round, as `turned` in ground.js does it on the canvas, and so are those that explain them */
+/* A map has a look of its own: a dark one can lie in a light app, and a light one, such as OpenStreetMap's, in a dark app. What lies over the
+   map follows it, and so do the colours of the list beside it, which mean what the map's do */
+.zm-light, .cmap-both:has(.zm-light) .cmap-list li button > i { color-scheme: light; }
+.zm-dark, .cmap-both:has(.zm-dark) .cmap-list li button > i { color-scheme: dark; }
+.zm { color: var(--ink); }
 .zm-dark { background: #1b1d24; }
-.zm-dark .zm-credit { background: rgba(20, 22, 28, .8); color: #b9bcc9; }
-.zm-dark .zm-scale { border-color: #b9bcc9; color: #d9dbe4; text-shadow: 0 0 3px #14161c, 0 0 3px #14161c, 0 0 5px #14161c; }
-.zm-dark .ckeys, .zm-dark .hh-legend { --ink: #e8e9ef; --mut: #a9acba; --line: #3a3d49; --acc: #bda0ff; background: #1b1d24; color: var(--ink); }
-.zm-dark .ckeys i, .zm-dark .hh-legend i { mix-blend-mode: screen; }
-.zm-dark .ckeys i, .zm-dark .hh-legend i, .cmap-both:has(.zm-dark) .cmap-list li button > i { filter: invert(1) hue-rotate(180deg) saturate(1.25); }
+.zm-dark .ckeys, .zm-dark .hh-legend { background: #1b1d24; }
+.zm-dark .ckeys i, .zm-dark .hh-legend i { mix-blend-mode: screen; }  /* as the zones shine on the land */
 @container (max-width: 480px) {
   .zm-over { left: 8px; top: 8px; max-width: calc(100% - 58px); }
   .zm-side { right: 8px; top: 8px; bottom: 8px; }
