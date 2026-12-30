@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/2700d4aaff3b7c3c010abd25516c7c5263469791">2700d4a</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/87a7dd647688bd1b872883fe9fb7026ccdc8666b">87a7dd6</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -442,8 +442,38 @@
           <section class="tex2jax_ignore mathjax_ignore" id="what-s-new-in-0-6">
 <span id="whats-new-in-06"></span><h1>What's new in 0.6<a class="headerlink" href="#what-s-new-in-0-6" title="Link to this heading">¶</a></h1>
 <p><strong>Change one group of people, one number or one model at a time, and see where it matters on better maps.</strong> Compare several ways to write a model, and calibrate to the traffic that was counted. In
-the Brisbane example a parent who takes a child to school really drives there, so a policy for schools changes the parents' day and the traffic too. Version 0.6 is not released yet: all of this is on the main
-branch, and the <a class="reference internal" href="../roadmap.html"><span class="std std-doc">roadmap</span></a> says what comes next. <a class="reference internal" href="changelog.html"><span class="std std-doc">Every change</span></a> says which results can differ.</p>
+the Brisbane example a parent who takes a child to school really drives there, and the day counts in half hours, so a policy for schools changes the parents' day and the traffic too. Version 0.6 came out on 30 December 2026.
+<a class="reference internal" href="changelog.html"><span class="std std-doc">Every change</span></a> says which results can differ.</p>
+<section id="help-on-every-screen">
+<h2>Help on every screen<a class="headerlink" href="#help-on-every-screen" title="Link to this heading">¶</a></h2>
+<p>Not sure what to press? Click <strong>? Help</strong> at the top right of the browser app, or press <code class="docutils literal notranslate"><span class="pre">?</span></code>. It says what you can do on the screen that is open, in a few short lines, with a video and a link to the docs.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-help.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/186486767146a70f26e743e83d78e32e43bccf33/videos/help-on-every-screen.mp4" aria-label="Play the video: Help on every screen, 0:47">
+<img src="../_static/video/help-on-every-screen.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Help on every screen</strong> <span>0:47</span></figcaption></figure>
+</div>
+<p><img alt="The Help panel beside an estimation: three short lines on how to fit a model to a survey, a video, and a link to the docs" src="../_images/ui-help.png" /></p>
+<p><strong>Try it:</strong> open any screen, press <code class="docutils literal notranslate"><span class="pre">?</span></code>, and type a word such as <em>undo</em> (<a class="reference internal" href="../ui-help.html"><span class="std std-doc">more</span></a>).</p>
+</section>
+<section id="the-next-step-in-one-box">
+<h2>The next step, in one box<a class="headerlink" href="#the-next-step-in-one-box" title="Link to this heading">¶</a></h2>
+<p>To fit a model to a survey takes five steps, and to calibrate one does too. A box at the top says which one you are at, and has the one button to press next.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../ui-estimate.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/16ad1cc1ad9ba13a5a365b51feebd87a29487cd3/videos/what-to-press-next.mp4" aria-label="Play the video: What to press next, 0:51">
+<img src="../_static/video/what-to-press-next.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>What to press next</strong> <span>0:51</span></figcaption></figure>
+</div>
+<p><img alt="An estimation that is set up. The violet box at the top has the steps Choose, Set up, Fit, Read and Accept, and the button Start the fit" src="../_images/ui-estimate.png" /></p>
+<p><strong>Try it:</strong> on the Run tab, open <strong>Estimate it</strong> and follow the box (<a class="reference internal" href="../ui-estimate.html"><span class="std std-doc">more</span></a>).</p>
+</section>
+<section id="each-option-s-whole-formula">
+<span id="each-options-whole-formula"></span><h2>Each option's whole formula<a class="headerlink" href="#each-option-s-whole-formula" title="Link to this heading">¶</a></h2>
+<p>Under each option, the browser app writes its utility in one line: the terms added up, with their numbers, and nothing of a term that is 0 for it. Brisbane's <em>Reach by car</em> reads <em>places × exp(−minutes by car / 10)</em>.</p>
+<p><img alt="The Alternatives tab of auto_ownership: under each number of cars, its utility on one line, with the numbers in place of the names of the coefficients" src="../_images/ui-option-formula.png" /></p>
+<p><strong>Try it:</strong> open a model in <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> and click <strong>Alternatives</strong> (<a class="reference internal" href="../ui-model.html#the-whole-utility-of-an-option"><span class="std std-ref">more</span></a>).</p>
+</section>
 <section id="for-one-group-of-people">
 <h2>For one group of people<a class="headerlink" href="#for-one-group-of-people" title="Link to this heading">¶</a></h2>
 <p>Transit is free from age 65, or driving costs less for poorer households. Name the group and what changes for it in the scenario's file, and everybody else goes on as before.</p>
@@ -954,17 +984,6 @@ the same homes choose again: when the parents leave, who has the car, and how ma
 </div>
 <p><strong>Try it:</strong> open a schedule of <code class="docutils literal notranslate"><span class="pre">examples/brisbane/calibrated</span></code> in the app: it says 8, 8:30 and 9 over its columns (<a class="reference internal" href="../brisbane-estimates.html#the-day-counts-in-half-hours"><span class="std std-ref">more</span></a>).</p>
 </section>
-<section id="data-with-one-command">
-<h2>Data with one command<a class="headerlink" href="#data-with-one-command" title="Link to this heading">¶</a></h2>
-<p>A project names the address of its data files and their checksum, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">fetch</span></code> brings them. Another file than the one named is refused.</p>
-<div class="cg-clips">
-<figure class="cg-clip">
-<a href="../models/inputs.html#say-where-the-files-come-from" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/beb4da7a1d4ec629ed1e4f7b68185788fdb8b1b4/videos/project-data.mp4" aria-label="Play the video: Get a project&#x27;s data with one command, 0:49">
-<img src="../_static/video/project-data.jpg" alt="" width="1280" height="720" loading="lazy"></a>
-<figcaption><strong>Get a project&#x27;s data with one command</strong> <span>0:49</span></figcaption></figure>
-</div>
-<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">choicegraph</span> <span class="pre">fetch</span> <span class="pre">examples/brisbane/survey</span></code> brings the data of the Brisbane example, ready-made (<a class="reference internal" href="../models/inputs.html#say-where-the-files-come-from"><span class="std std-ref">more</span></a>).</p>
-</section>
 <section id="brisbane-in-your-browser">
 <h2>Brisbane in your browser<a class="headerlink" href="#brisbane-in-your-browser" title="Link to this heading">¶</a></h2>
 <p>The page that runs a model in your browser has Brisbane too. Pick it from the list on the black bar: follow a home through its day, see what a later start of high schools does to the
@@ -979,6 +998,17 @@ parents' mornings, and estimate two sets of models on 5,000 homes of a real trav
 <p>It is a small Brisbane, for learning and not for a forecast: whole suburbs as zones, no traffic on the roads, and too few people who walk.</p>
 <p><strong>Try it:</strong> <a class="reference internal" href="../in-your-browser.html#two-examples"><span class="std std-ref">Run a model in your browser</span></a>.</p>
 </section>
+<section id="data-with-one-command">
+<h2>Data with one command<a class="headerlink" href="#data-with-one-command" title="Link to this heading">¶</a></h2>
+<p>A project names the address of its data files and their checksum, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">fetch</span></code> brings them. Another file than the one named is refused.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../models/inputs.html#say-where-the-files-come-from" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/beb4da7a1d4ec629ed1e4f7b68185788fdb8b1b4/videos/project-data.mp4" aria-label="Play the video: Get a project&#x27;s data with one command, 0:49">
+<img src="../_static/video/project-data.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Get a project&#x27;s data with one command</strong> <span>0:49</span></figcaption></figure>
+</div>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">choicegraph</span> <span class="pre">fetch</span> <span class="pre">examples/brisbane/survey</span></code> brings the data of the Brisbane example, ready-made (<a class="reference internal" href="../models/inputs.html#say-where-the-files-come-from"><span class="std std-ref">more</span></a>).</p>
+</section>
 <section id="activitysim-s-models-in-your-browser">
 <span id="activitysims-models-in-your-browser"></span><h2>ActivitySim's models in your browser<a class="headerlink" href="#activitysim-s-models-in-your-browser" title="Link to this heading">¶</a></h2>
 <p>The same list has five of ActivitySim's own examples: San Francisco with a type for every car, Atlanta, Washington, Seattle and Southeast Michigan. Open the one that is most like your region's model, read every
@@ -992,6 +1022,12 @@ term of it, change a number and run it, with nothing to install.</p>
 <p>San Francisco, Atlanta and Seattle have a map with the real shapes of their zones, from the agencies that drew them, and Washington has a dot for each zone. So you can see a household's day and where a scenario changes something.</p>
 <p>Each is a small part of its region, to learn the model from, so the results say nothing about the region.</p>
 <p><strong>Try it:</strong> <a class="reference internal" href="../in-your-browser.html#activitysim-s-examples"><span class="std std-ref">ActivitySim's examples in your browser</span></a>.</p>
+</section>
+<section id="the-browser-app-in-the-dark">
+<h2>The browser app in the dark<a class="headerlink" href="#the-browser-app-in-the-dark" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, and the app inside a browser tab, are dark when your computer is: the tables, the charts, the graph and the maps.</p>
+<p><img alt="A model in the dark app, with the menu open under the half circle at the top right: As this device, Light, Dark" src="../_images/ui-dark.png" /></p>
+<p><strong>Try it:</strong> click the half circle beside <strong>? Help</strong> and pick <strong>Dark</strong> (<a class="reference internal" href="../ui-look.html"><span class="std std-doc">more</span></a>).</p>
 </section>
 <section id="a-quiet-map-under-the-results">
 <h2>A quiet map under the results<a class="headerlink" href="#a-quiet-map-under-the-results" title="Link to this heading">¶</a></h2>
@@ -1018,42 +1054,6 @@ while you look. OpenStreetMap's own map is still there, and so are a box for the
 </div>
 <p><img alt="The map in the chat: how the ridership of the Bay Area's lines changes in the morning peak if every fare is halved. Most lines are blue, which is more riders, and the widest are BART's through San Francisco and Oakland. A few thin ones are orange, which is fewer. Above the map: Roads or Transit, Riders or Change, and the time of day" src="../_images/chat-map.png" /></p>
 <p><strong>Try it:</strong> connect your project with <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">mcp</span></code>, and ask <em>&quot;Which lines gain riders?&quot;</em> of a scenario (<a class="reference internal" href="../ai-chat.html#roads-and-lines-on-a-map"><span class="std std-ref">more</span></a>).</p>
-</section>
-<section id="the-browser-app-in-the-dark">
-<h2>The browser app in the dark<a class="headerlink" href="#the-browser-app-in-the-dark" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code>, and the app inside a browser tab, are dark when your computer is: the tables, the charts, the graph and the maps.</p>
-<p><img alt="A model in the dark app, with the menu open under the half circle at the top right: As this device, Light, Dark" src="../_images/ui-dark.png" /></p>
-<p><strong>Try it:</strong> click the half circle beside <strong>? Help</strong> and pick <strong>Dark</strong> (<a class="reference internal" href="../ui-look.html"><span class="std std-doc">more</span></a>).</p>
-</section>
-<section id="help-on-every-screen">
-<h2>Help on every screen<a class="headerlink" href="#help-on-every-screen" title="Link to this heading">¶</a></h2>
-<p>Not sure what to press? Click <strong>? Help</strong> at the top right of the browser app, or press <code class="docutils literal notranslate"><span class="pre">?</span></code>. It says what you can do on the screen that is open, in a few short lines, with a video and a link to the docs.</p>
-<div class="cg-clips">
-<figure class="cg-clip">
-<a href="../ui-help.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/186486767146a70f26e743e83d78e32e43bccf33/videos/help-on-every-screen.mp4" aria-label="Play the video: Help on every screen, 0:47">
-<img src="../_static/video/help-on-every-screen.jpg" alt="" width="1280" height="720" loading="lazy"></a>
-<figcaption><strong>Help on every screen</strong> <span>0:47</span></figcaption></figure>
-</div>
-<p><img alt="The Help panel beside an estimation: three short lines on how to fit a model to a survey, a video, and a link to the docs" src="../_images/ui-help.png" /></p>
-<p><strong>Try it:</strong> open any screen, press <code class="docutils literal notranslate"><span class="pre">?</span></code>, and type a word such as <em>undo</em> (<a class="reference internal" href="../ui-help.html"><span class="std std-doc">more</span></a>).</p>
-</section>
-<section id="the-next-step-in-one-box">
-<h2>The next step, in one box<a class="headerlink" href="#the-next-step-in-one-box" title="Link to this heading">¶</a></h2>
-<p>To fit a model to a survey takes five steps, and to calibrate one does too. A box at the top says which one you are at, and has the one button to press next.</p>
-<div class="cg-clips">
-<figure class="cg-clip">
-<a href="../ui-estimate.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/16ad1cc1ad9ba13a5a365b51feebd87a29487cd3/videos/what-to-press-next.mp4" aria-label="Play the video: What to press next, 0:51">
-<img src="../_static/video/what-to-press-next.jpg" alt="" width="1280" height="720" loading="lazy"></a>
-<figcaption><strong>What to press next</strong> <span>0:51</span></figcaption></figure>
-</div>
-<p><img alt="An estimation that is set up. The violet box at the top has the steps Choose, Set up, Fit, Read and Accept, and the button Start the fit" src="../_images/ui-estimate.png" /></p>
-<p><strong>Try it:</strong> on the Run tab, open <strong>Estimate it</strong> and follow the box (<a class="reference internal" href="../ui-estimate.html"><span class="std std-doc">more</span></a>).</p>
-</section>
-<section id="each-option-s-whole-formula">
-<span id="each-options-whole-formula"></span><h2>Each option's whole formula<a class="headerlink" href="#each-option-s-whole-formula" title="Link to this heading">¶</a></h2>
-<p>Under each option, the browser app writes its utility in one line: the terms added up, with their numbers, and nothing of a term that is 0 for it. Brisbane's <em>Reach by car</em> reads <em>places × exp(−minutes by car / 10)</em>.</p>
-<p><img alt="The Alternatives tab of auto_ownership: under each number of cars, its utility on one line, with the numbers in place of the names of the coefficients" src="../_images/ui-option-formula.png" /></p>
-<p><strong>Try it:</strong> open a model in <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> and click <strong>Alternatives</strong> (<a class="reference internal" href="../ui-model.html#the-whole-utility-of-an-option"><span class="std std-ref">more</span></a>).</p>
 </section>
 </section>
 
@@ -1113,6 +1113,9 @@ while you look. OpenStreetMap's own map is still there, and so are a box for the
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">What's new in 0.6</a><ul>
+<li><a class="reference internal" href="#help-on-every-screen">Help on every screen</a></li>
+<li><a class="reference internal" href="#the-next-step-in-one-box">The next step, in one box</a></li>
+<li><a class="reference internal" href="#each-option-s-whole-formula">Each option's whole formula</a></li>
 <li><a class="reference internal" href="#for-one-group-of-people">For one group of people</a></li>
 <li><a class="reference internal" href="#each-number-of-a-coefficient-in-a-scenario">Each number of a coefficient, in a scenario</a></li>
 <li><a class="reference internal" href="#a-scenario-with-terms-of-its-own">A scenario with terms of its own</a></li>
@@ -1122,15 +1125,12 @@ while you look. OpenStreetMap's own map is still there, and so are a box for the
 <li><a class="reference internal" href="#who-takes-the-children-to-school">Who takes the children to school?</a></li>
 <li><a class="reference internal" href="#policies-for-schools">Policies for schools</a></li>
 <li><a class="reference internal" href="#a-day-in-half-hours">A day in half hours</a></li>
-<li><a class="reference internal" href="#data-with-one-command">Data with one command</a></li>
 <li><a class="reference internal" href="#brisbane-in-your-browser">Brisbane in your browser</a></li>
+<li><a class="reference internal" href="#data-with-one-command">Data with one command</a></li>
 <li><a class="reference internal" href="#activitysim-s-models-in-your-browser">ActivitySim's models in your browser</a></li>
+<li><a class="reference internal" href="#the-browser-app-in-the-dark">The browser app in the dark</a></li>
 <li><a class="reference internal" href="#a-quiet-map-under-the-results">A quiet map under the results</a></li>
 <li><a class="reference internal" href="#results-on-a-map-in-an-ai-chat">Results on a map, in an AI chat</a></li>
-<li><a class="reference internal" href="#the-browser-app-in-the-dark">The browser app in the dark</a></li>
-<li><a class="reference internal" href="#help-on-every-screen">Help on every screen</a></li>
-<li><a class="reference internal" href="#the-next-step-in-one-box">The next step, in one box</a></li>
-<li><a class="reference internal" href="#each-option-s-whole-formula">Each option's whole formula</a></li>
 </ul>
 </li>
 </ul>
@@ -1142,7 +1142,7 @@ while you look. OpenStreetMap's own map is still there, and so are a box for the
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=1dd76d02"></script>
+</div><script src="../_static/documentation_options.js?v=8fa8b3e9"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
