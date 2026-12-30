@@ -2,8 +2,8 @@
 
     data      a part of the homes, always the same ones, and only the files that the model reads
     skims     the store alone, which a run would make first, as it is smaller than the files it is made from
-    map       the shapes of the zones, as examples/activitysim/zone_maps.py gets them. Washington has a point for each
-              zone, from its own table, and the shapes of Michigan are of its large zones
+    map       the shapes of the zones, as examples/activitysim/zone_maps.py gets them. Those of Michigan are of its large zones. Washington
+              has a point for each zone too, from its own table, for when the server with the shapes does not answer
 
 SANDAG's is not here, since its skims alone would be a download of 180 MB, nor plain MTC, which myregion is.
 """

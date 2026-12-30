@@ -13,7 +13,8 @@ Census Bureau's file of the traffic analysis zones of 2010, where they have othe
 and a zone's number is its place there by the Bureau's number, counted from 2042: so each has the very outline that SEMCOG gives it in a
 file of its own, which names no licence. In some other parts of the region the two orders differ, so the larger data get no map.
 
-MWCOG has no map. It gives the shapes of its zones out on request, and says nowhere that others may pass them on.
+MWCOG itself gives the shapes of its zones out on request, and names no licence. The District of Columbia publishes those inside it, where all
+the zones of the small data are, under CC BY 4.0. They come from its map server, so when that is away or its data have changed there is no map.
 """
 
 from __future__ import annotations
@@ -36,7 +37,7 @@ BENCH = Path(__file__).resolve().parents[2] / "benchmarks" / "aequilibrae"
 FILE = "zones.geojson"
 DECIMALS = 5  # of a degree: a metre
 KM_A_DEGREE = 111.32
-ACRE = 1 / 247.105  # in square kilometres
+ACRE, SQUARE_MILE = 1 / 247.105, 2.58999  # in square kilometres
 
 
 @dataclass(frozen=True)
@@ -45,12 +46,14 @@ class Source:
     credit: str
     id: str = ""  # the property with the zone's number; "": it is the row of the shape, from 1
     sha256: Mapping[str, str] = field(default_factory=dict)  # of the files, that with the shapes first
-    size: str = ""  # the column of the zones table with their size, in acres
+    size: str = ""  # the column of the zones table with their size
+    unit: float = ACRE  # of that column, in square kilometres
     of: str = (
         ""  # the column of the zones table with the larger zones that the shapes are of; "": they are of the zones
     )
     county: str = ""  # only its shapes, which are numbered in the order of `id`, not by it: enough for the small data
     first: int = 1  # the number of the first of those
+    live: bool = False  # the file is the answer of a server: without it, or with another one, the project gets no map
     share: float = 1.0  # of a zone's area that the column counts, for half the zones
 
 
@@ -74,6 +77,16 @@ SOURCES = {
         "MTAZ10",
         {"ZoneShape.GeoJSON": "114396f14296b2e212c7f7997cbf52579fd8806a4c05f2c7be02b0a815675207"},
         "acres",
+    ),
+    "mwcog": Source(  # arcgis.com/home/item.html?id=c07b6b2053ed4ba8b939b581e3288a4d states the licence
+        "https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Demographic_WebMercator/MapServer/23/query?where=1%3D1&outFields=TAZ"
+        "&orderByFields=TAZ&outSR=4326&geometryPrecision=6&f=geojson&as=",  # the server passes over `as`, which takes the file's name
+        "Zones: Metropolitan Washington Council of Governments, District of Columbia, CC BY 4.0",
+        "TAZ",
+        {"zones.geojson": "63dd535902cbbfc07de304a0bde63ac8b6faa90e864f4447267ff6666c7cd6cd"},
+        "LANDAREA",
+        unit=SQUARE_MILE,
+        live=True,
     ),
     "psrc": Source(
         "https://www2.census.gov/geo/tiger/TIGER2010/TABBLOCK/2010",
@@ -112,7 +125,7 @@ def fetched(name: str, cache: Path) -> Path:
 
 def add(name: str, project: Path, cache: Path, larger: bool = False) -> None:
     """Give the project the shapes of its zones. Nothing, for a model without a source. larger: it has the data of more of the region."""
-    if name not in SOURCES or (larger and SOURCES[name].county):
+    if name not in SOURCES or (larger and (SOURCES[name].county or SOURCES[name].live)):
         return
     source, settings = SOURCES[name], project / "project.yaml"
     text = settings.read_text(encoding="utf-8")
@@ -123,11 +136,18 @@ def add(name: str, project: Path, cache: Path, larger: bool = False) -> None:
         key, zones = source.of, zones.group_by(source.of).agg(pl.col(source.size).sum()).sort(source.of)
     numbers = zones[key].to_list()
     try:
-        shapes = cut(fetched(name, cache), source, numbers)
+        file = fetched(name, cache)
+    except (OSError, SystemExit) as exc:
+        if not source.live:
+            raise
+        print(f"{name} gets no shapes of its zones: {exc}", file=sys.stderr)
+        return
+    try:
+        shapes = cut(file, source, numbers)
     except DataError as exc:  # pyproj is not here
         print(f"{name} gets no map: {exc}")
         return
-    check(shapes, dict(zip(numbers, (zones[source.size] * ACRE / source.share).to_list(), strict=True)))
+    check(shapes, dict(zip(numbers, (zones[source.size] * source.unit / source.share).to_list(), strict=True)))
     name_of_id = source.of or "zone_id"
     features = [
         {

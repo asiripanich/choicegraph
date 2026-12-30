@@ -212,6 +212,22 @@ def test_a_project_of_small_zones_gets_the_shapes_of_its_large_ones(three_zones,
     assert entities.read_text(encoding="utf-8").endswith("    attrs:\n    - big\n    - acres\n")
 
 
+def test_a_server_that_is_away_leaves_a_project_without_a_map(three_zones, tmp_path, monkeypatch, capsys):
+    _, project = three_zones
+    maps = build.zone_maps
+
+    def away(*_):
+        raise OSError("refused")
+
+    monkeypatch.setattr(maps, "fetched", away)
+    before = (project / "project.yaml").read_text(encoding="utf-8")
+    maps.add("mwcog", project, tmp_path)
+    assert (project / "project.yaml").read_text(encoding="utf-8") == before
+    assert "mwcog gets no shapes of its zones: refused" in capsys.readouterr().err
+    with pytest.raises(OSError, match="refused"):  # a file that stays as it is has to come
+        maps.add("arc", project, tmp_path)
+
+
 def test_zones_with_other_numbers_are_taken_in_the_order_of_their_county(tmp_path):
     named = [("0030", "1"), ("0010", "1"), ("0005", "2"), ("0020", "1")]  # the number and the county of each shape
     shapes = [
