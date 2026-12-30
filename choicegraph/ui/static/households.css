@@ -19,6 +19,7 @@
 .hh-bar .hh-title { font-size: var(--t-body); }
 .hh-who, .hh-some { flex: none; display: flex; align-items: center; gap: 8px; }
 .hh-some > .hh-i { width: 20px; height: 20px; }
+.hh-some > .hh-i-child { background: linear-gradient(#f5383f, #f5383f) 100% 0 / 45% 38.750% no-repeat, currentColor; }  /* the corner with the balloon in it is red */
 .hh-some { gap: 2px; font-variant-numeric: tabular-nums; }
 .hh-town { min-width: 0; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; color: var(--mut); }
 .hh-step { flex: none; display: flex; border: 1px solid var(--edge); border-radius: 7px; }
