@@ -418,7 +418,7 @@ function Everyone({ h, clock, open }) {
     ${h.timed ? null : html`<${Trips} h=${h} trips=${h.trips} open=${open} />`}
     ${unlikely.length ? html`<section><h2>The least likely choices of the day</h2>${unlikely.map((c) => html`<${Choice} key=${c.id} h=${h} c=${c} who=${true} open=${open} />`)}
       ${unlikely[0].below < RARE ? html`<p class="mut">None is in the least likely 1% of its kind in this run.</p>` : null}</section>` : null}
-    <${Choices} h=${h} name="Chosen together" list=${h.choices.filter((c) => c.who.length !== 1)} open=${open} />
+    <${Choices} h=${h} name="Chosen together" says=${true} list=${h.choices.filter((c) => c.who.length !== 1)} open=${open} />
     <p class="hh-foot">These people are simulated.${!h.trips.length ? "" : h.timed ? " The run knows the zone and the hour of each trip: the minute inside the hour and the straight lines are drawn here." :
       " The run knows the zones of each trip: the straight lines are drawn here."}</p>`;
 }
@@ -428,7 +428,7 @@ function OnePerson({ h, person: p, clock, open }) {
   return html`<div class="hh-one"><${Disc} n=${p.n} /><div><h2>${p.name}</h2><p class="mut">${p.about}</p>${h.timed && h.trips.length ? html`<p><${Now} h=${h} person=${p} clock=${clock} /></p>` : null}</div></div>
     <${Facts} list=${p.facts} />
     ${h.timed ? null : html`<${Trips} h=${h} trips=${p.trips.map(h.trip)} open=${open} />`}
-    <p class="mut">${plural(mine.length, "choice")}, in the order they were made:</p>
+    <p class="mut">${plural(mine.length, "choice")}, in the order they were made.${mine.some(isSure) ? ` ${GREYED}` : ""}</p>
     ${stages.map((stage) => html`<${Choices} key=${stage} h=${h} name=${stage || "Choices"} list=${mine.filter((c) => c.stage === stage)} open=${open} />`)}
     <p class="hh-foot"><i class="hh-rare"></i> marks a choice in the least likely 1% of its kind in this run. The chances come from the choice log.</p>`;
 }
@@ -439,13 +439,12 @@ function Facts({ list }) {
   return list.length ? html`<details class="hh-facts"><summary>What the run knows about them</summary><dl>${list.map(fact)}</dl></details>` : null;
 }
 
-// a group of choices; those with a chance near 100% are in one folded line at its end
-function Choices({ h, name, list, open }) {
-  const some = list.filter((c) => c.chance <= ONLY), only = list.filter((c) => c.chance > ONLY);
-  const line = (c) => html`<${Choice} key=${c.id} h=${h} c=${c} open=${open} />`;
-  if (!list.length) return null;
-  return html`<section><h2>${name}</h2>${some.map(line)}
-    ${only.length ? html`<details class="hh-only"><summary>${only.length} that were as good as certain</summary>${only.map(line)}</details>` : null}</section>`;
+// a group of choices, each where it was made. One with a chance near 100% is grey, and the list says once what that means
+const isSure = (c) => c.chance > ONLY;
+const GREYED = "Grey: no real alternative, mostly because of earlier choices.";
+function Choices({ h, name, list, says, open }) {
+  return list.length ? html`<section><h2>${name}</h2>${says && list.some(isSure) ? html`<p class="hh-greyed mut">${GREYED}</p>` : null}
+    ${list.map((c) => html`<${Choice} key=${c.id} h=${h} c=${c} open=${open} />`)}</section>` : null;
 }
 
 const KINDS = { where: "where", when: "when", how: "bus" };
@@ -457,8 +456,8 @@ function Choice({ h, c, who, open }) {
   const trip = c.trip === null ? null : h.trip(c.trip), rare = c.below >= RARE && c.chance <= 0.5 && c.chance > 0;
   const when = trip && h.timed && c.kind !== "when" ? `, the trip at ${timeSays(trip.leave)}` : "";
   const chance = c.chance ? `Chance ${chanceSays(c.chance)}${rare ? ", in the least likely 1% of its kind" : ""}` : notDrawn(c);
-  const says = `${c.title}: ${c.took}${c.now ? `, which a later step changed to ${c.now.says}` : ""}. ${whoseSays(h, c)}${when}. ${chance}`;
-  return html`<button class="hh-ch" title=${says} aria-label=${says} onClick=${() => open({ choice: c.id })}><${Icon} is=${kindIcon(c)} />
+  const says = `${c.title}: ${c.took}${c.now ? `, which a later step changed to ${c.now.says}` : ""}. ${whoseSays(h, c)}${when}. ${chance}${isSure(c) ? ", no real alternative" : ""}`;
+  return html`<button class=${`hh-ch${isSure(c) ? " hh-sure" : ""}`} title=${says} aria-label=${says} onClick=${() => open({ choice: c.id })}><${Icon} is=${kindIcon(c)} />
     <span class="hh-took"><b>${c.took}</b> <span class="mut">${c.now ? `then ${c.now.says}, ` : ""}${lower(c.title)}</span></span>${who && c.who.length ? html`<${Whose} who=${c.who} />` : null}
     ${c.chance ? html`<span class="hh-meter"><i style=${{ width: `${Math.max(2, c.chance * 100)}%` }}></i></span>` : null}
     <span class="hh-chance">${rare ? html`<i class="hh-rare"></i>` : null}${c.chance ? chanceSays(c.chance) : html`<span class="mut">not drawn</span>`}</span></button>`;
