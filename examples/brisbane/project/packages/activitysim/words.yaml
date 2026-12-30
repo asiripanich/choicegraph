@@ -148,6 +148,307 @@ terms:
   stop_frequency.other_tours: Other tours that day
   stop_frequency.park_ride: By park and ride
   stop_frequency.out_7_to_8: Leaves at 7 or 8 in the morning
+  km_0_2: Each km, first 2 km
+  km_2_10: Each km, 2 to 10 km
+  km_10_25: Each km, 10 to 25 km
+  km_25_up: Each km beyond 25 km
+  same_zone: In the zone they start from
+  school_location.same_zone: In the home zone
+  workplace_location.same_zone: In the home zone
+  part_time_km: Each km, for part-time workers
+  female_km: Each km, for women
+  to_city: To the city centre
+  home_km_to_city: Each km from home to the city centre
+  km_to_work: Each km to work
+  work_within_5_km: Work within 5 km
+  detour: Each km out of the way
+  detour_on_foot: Each km out of the way, on foot or by bike
+  detour_by_transit: Each km out of the way, by transit
+  detour_joint: Each km out of the way, on a joint tour
+  log_detour: How far out of the way, less for each km more
+  near_start: Distance from where the trip starts
+  near_end: Distance to where the tour goes next
+  drivers_1: One driver at home
+  drivers_3: 3 drivers at home
+  drivers_4_up: 4 or more drivers at home
+  workers: Each worker, up to 3
+  retired: Retired people
+  young_adults: Each person aged 18 to 24, up to 2
+  children: Has children
+  joint_tour_composition.children: Each more child who goes out that day
+  joint_tour_composition.adults: Each more adult who goes out that day
+  young_children: Each child under 5
+  reach_on_foot: Places reached on foot
+  reach_by_transit: Places reached by transit
+  reach_by_car: Places reached by car
+  industry: Industry
+  trade: In construction, making or transport
+  office: Works in an office
+  part_time: Works part time
+  female: Women
+  young_child: Has a child under 5
+  school_child: Has a child aged 5 to 17
+  under_12: Under 12
+  age_12_to_17: Aged 12 to 17
+  age_18_to_24: Aged 18 to 24
+  under_35: Under 35
+  age_under_35: Under 35
+  age_55_to_64: Aged 55 to 64
+  age_55_up: Aged 55 or over
+  age_65_up: Aged 65 or over
+  age_80_up: Aged 80 or over
+  child: Children
+  single: Lives alone
+  lives_alone: Lives alone
+  lives_with_one: Lives with one other person
+  no_cars: No car at home
+  few_cars: Fewer cars than drivers
+  few_cars_work: Fewer cars than drivers, to work
+  no_cars_escort: No car at home, to escort someone
+  no_cars_other: No car at home, for the rest
+  home_worker: Always works at home
+  home_days: Each day a week at home
+  work_from_home_not_asked: Was not asked about work at home
+  after_covid: After June 2020
+  worker_after_covid: Workers, after June 2020
+  student_after_covid: Students, after June 2020
+  others_after_covid: People without work or school, after June 2020
+  friday: On a Friday
+  worker_friday: Workers, on a Friday
+  student_friday: Students, on a Friday
+  worker_female: Women who work
+  non_worker_female: Women without work
+  worker_under_35: Workers under 35
+  worker_60_up: Workers aged 60 or over
+  retired_80_up: Retired, aged 80 or over
+  adults_without_work: Each adult without work that day
+  adults_at_work_or_school: Each adult at work or school that day
+  adults_free: Time that adults have free together
+  children_free: Time that children have free together
+  adult_and_child_free: Time that adults and children have free together
+  children_without_school: Each child without school that day
+  adult_with_adults: Adults, with adults only
+  adult_with_children: Adults, where children come along
+  child_with_adults: Children, where adults come along
+  young_child_with_adults: Children under 5, where adults come along
+  discretionary: For leisure
+  shopping: Shopping
+  social: Social visits
+  escort: To escort someone
+  second_tour: A second tour
+  third_tour: A third tour
+  fourth_tour: A fourth tour
+  fifth_tour: A fifth tour
+  after_work_or_school: Each tour of a day with work or school
+  after_work_or_school_escort: The same, to escort someone
+  joint_tours: Each joint tour of the day
+  free_time: Time left by work, school and joint tours
+  parent_escort: Parents, to escort someone
+  parent_of_young_escort: Parents of a child under 5, to escort someone
+  parent_other: Parents, for the rest
+  female_escort: Women, to escort someone
+  female_shopping: Women, for shopping
+  joint: On a joint tour
+  on_foot_or_bike: On foot or by bike
+  by_transit: By transit
+  shared_car: With others in the car
+  drove_alone: Drove to work alone
+  back_after_18: "Back after 18:00"
+  hours: The longer the work tour
+  walk: Each minute on foot
+  bike: Each minute by bike
+  bike_work: Each minute by bike, to work
+  bike_study: Each minute by bike, to study
+  bike_other: Each minute by bike, for the rest
+  ride: Each minute in a vehicle
+  ride_work: Each minute in a vehicle, to work
+  ride_other: Each minute in a vehicle, for the rest
+  outside: Each minute on foot or waiting, by transit
+  outside_work: Each minute on foot or waiting, to work
+  outside_study: Each minute on foot or waiting, to study
+  outside_other: Each minute on foot or waiting, for the rest
+  walk_on_transit_tour: Each minute on foot, on a tour by transit
+  way_home: On the way home
+  no_stops: No stop on the way
+  shared2_for: Tour with 2 in the car
+  shared3_for: Tour with 3 or more in the car
+  ride_for: Tour as a passenger
+  whole_day: A whole school day
+  lunch: "Leaves for lunch from 12:00 to 13:30"
+  km_start: Each km, for each half hour later
+  km_duration: Each km, for each half hour longer
+  long_tour: Each half hour beyond 3 hours
+  retired_after_16: "Retired, back at 17:00 or later"
+  trade_before_7: "In construction, making or transport, before 7:00"
+  services_after_11: "In services, leaves at 12:00 or later"
+  services_after_18: "In services, back at 19:00 or later"
+  shopping_start_1000: "Shopping, leaves at 10:00"
+  escort_start_1430: "To escort someone, leaves at 14:30"
+  escort_end_1430_to_1500: "To escort someone, back at 14:30 or 15:00"
+  share: Shares of the members beyond the fifth
+  # when a tour leaves and is back, and how long it is
+  business_duration: "Business, each half hour longer"
+  business_start: "Business, each half hour later"
+  child_duration: "Children, each half hour longer"
+  child_start: "Children, each half hour later"
+  eat_duration: "To eat, each half hour longer"
+  end_0700_to_0730: "Is back at 7:00 or 7:30"
+  end_0800_to_0830: "Is back at 8:00 or 8:30"
+  end_0900_to_0930: "Is back at 9:00 or 9:30"
+  end_0900_to_1130: "Is back from 9:00 to 11:30"
+  end_1000_to_1030: "Is back at 10:00 or 10:30"
+  end_1200_to_1230: "Is back at 12:00 or 12:30"
+  end_1200_to_1330: "Is back from 12:00 to 13:30"
+  end_1300_to_1330: "Is back at 13:00 or 13:30"
+  end_1400: "Is back at 14:00"
+  end_1400_to_1430: "Is back at 14:00 or 14:30"
+  end_1430: "Is back at 14:30"
+  end_1500: "Is back at 15:00"
+  end_1500_to_1530: "Is back at 15:00 or 15:30"
+  end_1530: "Is back at 15:30"
+  end_1600: "Is back at 16:00"
+  end_1600_to_1630: "Is back at 16:00 or 16:30"
+  end_1630: "Is back at 16:30"
+  end_1700: "Is back at 17:00"
+  end_1700_to_1730: "Is back at 17:00 or 17:30"
+  end_1730: "Is back at 17:30"
+  end_1800: "Is back at 18:00"
+  end_1800_to_1830: "Is back at 18:00 or 18:30"
+  end_1830: "Is back at 18:30"
+  end_1900_to_1930: "Is back at 19:00 or 19:30"
+  end_1900_to_2030: "Is back from 19:00 to 20:30"
+  end_2000_to_2030: "Is back at 20:00 or 20:30"
+  end_2100_to_2130: "Is back at 21:00 or 21:30"
+  end_2100_up: "Is back at 21:00 or later"
+  end_2200_to_2300: "Is back from 22:00 to 23:00"
+  end_2200_up: "Is back at 22:00 or later"
+  end_2330: "Is back at 23:30"
+  end_on_the_hour: "Is back on the hour"
+  end_to_0630: "Is back at 6:30 or before"
+  end_to_0830: "Is back at 8:30 or before"
+  female_duration: "Women, each half hour longer"
+  female_start: "Women, each half hour later"
+  first_of_two_duration: "First of two work tours, each half hour longer"
+  first_of_two_start: "First of two work tours, each half hour later"
+  hours_0: "There and back within the half hour"
+  hours_1: "Away 1 hour"
+  hours_10: "Away 10 hours"
+  hours_10_half: "Away 10.5 hours"
+  hours_10_to_11_half: "Away 10 to 11.5 hours"
+  hours_11: "Away 11 hours"
+  hours_11_half: "Away 11.5 hours"
+  hours_12_to_13_half: "Away 12 to 13.5 hours"
+  hours_12_up: "Away 12 hours or more"
+  hours_14_up: "Away 14 hours or more"
+  hours_1_half: "Away 1.5 hours"
+  hours_1_to_2_half: "Away 1 to 2.5 hours"
+  hours_2: "Away 2 hours"
+  hours_2_half: "Away 2.5 hours"
+  hours_2_to_2_half: "Away 2 to 2.5 hours"
+  hours_3: "Away 3 hours"
+  hours_3_half: "Away 3.5 hours"
+  hours_3_to_3_half: "Away 3 to 3.5 hours"
+  hours_3_to_4_half: "Away 3 to 4.5 hours"
+  hours_3_up: "Away 3 hours or more"
+  hours_4_to_4_half: "Away 4 to 4.5 hours"
+  hours_4_to_5_half: "Away 4 to 5.5 hours"
+  hours_5_to_5_half: "Away 5 to 5.5 hours"
+  hours_5_to_6_half: "Away 5 to 6.5 hours"
+  hours_5_up: "Away 5 hours or more"
+  hours_6: "Away 6 hours"
+  hours_6_half: "Away 6.5 hours"
+  hours_6_to_7_half: "Away 6 to 7.5 hours"
+  hours_7: "Away 7 hours"
+  hours_7_half: "Away 7.5 hours"
+  hours_8: "Away 8 hours"
+  hours_8_half: "Away 8.5 hours"
+  hours_8_up: "Away 8 hours or more"
+  hours_9: "Away 9 hours"
+  hours_9_half: "Away 9.5 hours"
+  hours_to_0_half: "Away half an hour or less"
+  hours_to_2_half: "Away 2.5 hours or less"
+  later_tour_duration: "A later tour of the day, each half hour longer"
+  later_tour_start: "A later tour of the day, each half hour later"
+  parents_work_duration: "All adults of the home work, each half hour longer"
+  part_time_duration: "Part-time workers, each half hour longer"
+  part_time_start: "Part-time workers, each half hour later"
+  retired_duration: "Retired, each half hour longer"
+  second_duration: "Second work tour, each half hour longer"
+  second_start: "Second work tour, each half hour later"
+  start_0400: "Leaves at 4:00"
+  start_0430: "Leaves at 4:30"
+  start_0500: "Leaves at 5:00"
+  start_0500_to_0530: "Leaves at 5:00 or 5:30"
+  start_0530: "Leaves at 5:30"
+  start_0600: "Leaves at 6:00"
+  start_0600_to_0630: "Leaves at 6:00 or 6:30"
+  start_0630: "Leaves at 6:30"
+  start_0700: "Leaves at 7:00"
+  start_0700_to_0730: "Leaves at 7:00 or 7:30"
+  start_0730: "Leaves at 7:30"
+  start_0800: "Leaves at 8:00"
+  start_0800_to_0830: "Leaves at 8:00 or 8:30"
+  start_0830: "Leaves at 8:30"
+  start_0900: "Leaves at 9:00"
+  start_0900_to_0930: "Leaves at 9:00 or 9:30"
+  start_0930_to_1130: "Leaves from 9:30 to 11:30"
+  start_1000_to_1030: "Leaves at 10:00 or 10:30"
+  start_1000_to_1130: "Leaves from 10:00 to 11:30"
+  start_1100: "Leaves at 11:00"
+  start_1100_to_1130: "Leaves at 11:00 or 11:30"
+  start_1130: "Leaves at 11:30"
+  start_1200_to_1230: "Leaves at 12:00 or 12:30"
+  start_1200_to_1330: "Leaves from 12:00 to 13:30"
+  start_1200_to_1430: "Leaves from 12:00 to 14:30"
+  start_1230: "Leaves at 12:30"
+  start_1300: "Leaves at 13:00"
+  start_1300_to_1330: "Leaves at 13:00 or 13:30"
+  start_1330: "Leaves at 13:30"
+  start_1400: "Leaves at 14:00"
+  start_1400_to_1430: "Leaves at 14:00 or 14:30"
+  start_1400_to_1530: "Leaves from 14:00 to 15:30"
+  start_1400_up: "Leaves at 14:00 or later"
+  start_1430: "Leaves at 14:30"
+  start_1500_to_1530: "Leaves at 15:00 or 15:30"
+  start_1500_to_1630: "Leaves from 15:00 to 16:30"
+  start_1600_to_1630: "Leaves at 16:00 or 16:30"
+  start_1700_to_1730: "Leaves at 17:00 or 17:30"
+  start_1700_to_1830: "Leaves from 17:00 to 18:30"
+  start_1700_up: "Leaves at 17:00 or later"
+  start_1800_to_1830: "Leaves at 18:00 or 18:30"
+  start_1900_to_1930: "Leaves at 19:00 or 19:30"
+  start_1900_up: "Leaves at 19:00 or later"
+  start_2000_up: "Leaves at 20:00 or later"
+  start_on_the_hour: "Leaves on the hour"
+  start_to_0430: "Leaves at 4:30 or before"
+  start_to_0530: "Leaves at 5:30 or before"
+  start_to_0930: "Leaves at 9:30 or before"
+  to_city_duration: "To the city centre, each half hour longer"
+  to_city_start: "To the city centre, each half hour later"
+  tours_left_duration: "Each tour still to come, each half hour longer"
+  tours_left_start: "Each tour still to come, each half hour later"
+  trade_duration: "In construction, making or transport, each half hour longer"
+  trade_start: "In construction, making or transport, each half hour later"
+  under_35_duration: "Under 35, each half hour longer"
+  under_35_start: "Under 35, each half hour later"
+  with_children_duration: "With children, each half hour longer"
+  with_children_start: "With children, each half hour later"
+  worked_or_studied_duration: "After work or school, each half hour longer"
+  worked_or_studied_start: "After work or school, each half hour later"
+  young_child_duration: "Has a child under 5, each half hour longer"
+
+# What makes a zone attractive, on a line of its own where a term has several
+parts:
+  size_schools: "Size: schools"
+  size_colleges: "Size: universities and colleges"
+  size_residents: "Size: people who live there"
+  size_offices: "Size: jobs in offices"
+  size_shops: "Size: shops"
+  size_food: "Size: places to eat"
+  size_health: "Size: health"
+  size_personal: "Size: personal services"
+  size_leisure: "Size: leisure"
+  size_errands: "Size: health and personal services"
 
 codes:
   tour_mode: &of_a_tour   # whoever goes by car drives or is a passenger, on the whole tour. A trip only says how many are in the car
@@ -174,6 +475,15 @@ codes:
     3: Wednesday
     4: Thursday
     5: Friday
+  segment:   # of a school day
+    0: Child care
+    1: Primary school
+    2: High school
+    3: University or college
+  industry:
+    accom: Hotels and food
+    it: Computing
+    admin: Administration
 
 data:
   od.CAR_DIST: Kilometres to the zone

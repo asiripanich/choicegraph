@@ -26,7 +26,7 @@ from surveydata import make_city, make_survey
 
 HELD = """\
 parameters:
-- {name: b_cost, rows: {tour_mode: [b_cost]}, group: one}
+- {rows: {tour_mode: '*'}, group: each}
 fixed:   # numbers of a study elsewhere
   tour_mode: ['asc[*/ferry]', 'asc[*/bus]', 'wtp_ivt[bus]', wtp_xfer, wtp_auto_time]
 """
@@ -95,10 +95,8 @@ def estimation(camera: Camera, city: Path) -> None:
     camera.shoot("ui-estimate-new")
     page.get_by_role("button", name="Make the estimation").click()
     page.get_by_text("Ready.").wait_for()
-    page.get_by_role("button", name="+ Keep a number as it is").click()
-    page.get_by_role("button", name="Which of them").click()
-    stays = page.get_by_role("region", name="What stays")
-    stays.locator(".cs-chip", has_text=re.compile("ferry", re.I)).click()
+    numbers = page.get_by_role("group", name="Numbers of Tour mode")
+    numbers.get_by_role("button", name=re.compile("Every other, Ferry")).click()
     page.wait_for_timeout(1200)
     whole(camera, "ui-estimate")
     page.get_by_role("button", name="Start the fit").click()
@@ -113,8 +111,8 @@ def estimation(camera: Camera, city: Path) -> None:
     camera.serve(city)
     camera.go("estimation/modes", height=1400)
     page.get_by_role("button", name="Set-up").or_(page.get_by_role("tab", name="Set-up")).first.click()
-    stays.get_by_text("Fit it", exact=True).first.wait_for()
-    part(page, stays, camera.out / "ui-estimate-held.png")
+    numbers.get_by_role("button", name="Change it for this one").wait_for()
+    part(page, numbers, camera.out / "ui-estimate-held.png")
 
 
 def summaries(camera: Camera, folder: Path) -> None:
