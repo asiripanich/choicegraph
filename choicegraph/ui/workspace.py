@@ -595,6 +595,7 @@ class Workspace:
         """One step: where it runs, what it reads and writes, whether it fits, its settings, and its model (the
         spec `file`, a path relative to the step's own spec, else the step's own spec)."""
         from . import numbers
+        from .option_formulas import option_formulas
         from .page import io_tables, sentence
         from .parts import sets_of
         from .sheet import lay_out, nests_of
@@ -666,12 +667,14 @@ class Workspace:
             if not key["written"]:
                 key["source"] = key["standard"]
             key["steps"], key["inputs"] = names_in.sources(key["key"], key["source"])
+        formulas = option_formulas(view, names_in)
         in_words = Vocabulary(names_in, words, [t.text for t in view.terms])
         in_words.mark()
         view.names = names_in.json()
         model = view.to_json()
         model["whose"] = {w: in_words.whose[w] for w in sorted({m.whose for m in names_in.found.values()})}
         model["sheet"] = sheet
+        model["formulas"] = formulas
         model["options"] = [{"code": a, "name": words.name(a, step.label)} for a in view.alternatives]
         model["sets"] = sets_of(view.raw)
         model["brief"] = {k: self._brief(loaded, view.parts, k, v) for k, v in names_in.found.items()}
