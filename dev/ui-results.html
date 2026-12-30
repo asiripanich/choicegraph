@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ddcf6be1088135c609ced5da742b0309e8944af2">ddcf6be</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/5806f67bbedb735f82a6e62f59272a1deefaebb8">5806f67</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -456,10 +456,10 @@
 <td><p><a class="reference internal" href="#results">Results</a></p></td>
 </tr>
 <tr class="row-odd"><td><p>what a scenario changes, and for whom</p></td>
-<td><p><a class="reference internal" href="#compare">What they chose</a></p></td>
+<td><p><a class="reference internal" href="#compare">Choices</a></p></td>
 </tr>
 <tr class="row-even"><td><p>where it changes something</p></td>
-<td><p><a class="reference internal" href="ui-map.html"><span class="std std-doc">On a map</span></a></p></td>
+<td><p><a class="reference internal" href="ui-map.html"><span class="std std-doc">Map</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>the effect of each change</p></td>
 <td><p><a class="reference internal" href="what-did-what.html"><span class="std std-doc">Effect of each change</span></a></p></td>
@@ -468,13 +468,13 @@
 <td><p><a class="reference internal" href="who-gains.html"><span class="std std-doc">Who gains</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>which roads are full</p></td>
-<td><p><a class="reference internal" href="ui-roads.html"><span class="std std-doc">Roads and transit</span></a></p></td>
+<td><p><a class="reference internal" href="ui-roads.html"><span class="std std-doc">Network</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>why few people take the bus</p></td>
 <td><p><a class="reference internal" href="#what-people-could-choose">What people could choose</a></p></td>
 </tr>
 <tr class="row-odd"><td><p>how long each step took, and what an edit makes out of date</p></td>
-<td><p><a class="reference internal" href="#how-it-ran">How it ran</a></p></td>
+<td><p><a class="reference internal" href="#run-details">Run details</a></p></td>
 </tr>
 <tr class="row-even"><td><p>whether a calibration met its targets</p></td>
 <td><p><a class="reference internal" href="#the-report-of-a-calibration">The report of a calibration</a></p></td>
@@ -524,8 +524,8 @@ beside the project. <strong>Compared with</strong> puts them all beside one.</p>
 </ul>
 <p>The tab opens with <code class="docutils literal notranslate"><span class="pre">base</span></code> beside one other run. The address holds all you picked.</p>
 </section>
-<section id="compare">
-<span id="what-they-chose"></span><h2>What they chose<a class="headerlink" href="#compare" title="Link to this heading">¶</a></h2>
+<section id="what-they-chose">
+<span id="choices"></span><span id="compare"></span><h2>Choices<a class="headerlink" href="#what-they-chose" title="Link to this heading">¶</a></h2>
 <p><img alt="a scenario beside its base for poorer households of two counties: the runs and the choice models on the left, what is counted at each level, and the headline figures" src="_images/ui-compare.png" /></p>
 <ol class="arabic simple">
 <li><p>Tick the runs. With one, every number is that run's own.</p></li>
@@ -583,8 +583,8 @@ study: how far the result goes when that input goes from low to high, and its sh
 </section>
 </section>
 <section id="what-people-could-choose">
-<h2>What people could choose<a class="headerlink" href="#what-people-could-choose" title="Link to this heading">¶</a></h2>
-<p>Few people take the bus. Is there none for them, or do they prefer something else? Press <strong>What they could choose</strong>, under the title. The light
+<span id="options-what-people-could-choose"></span><h2>Options: what people could choose<a class="headerlink" href="#what-people-could-choose" title="Link to this heading">¶</a></h2>
+<p>Few people take the bus. Is there none for them, or do they prefer something else? Press <strong>Options</strong>, under the title. The light
 bar is how many an alternative was <strong>available</strong> to, and the dark bar on it how many <strong>chose</strong> it.</p>
 <p><img alt="tour_mode_choice by the kind of person: for each mode, a light bar for the tours it was available to and a dark one for those that chose it, for everyone and for each group" src="_images/ui-could.png" /></p>
 <ul class="simple">
@@ -609,7 +609,7 @@ gave a real probability:</p>
 </details>
 </section>
 <section id="how-it-ran">
-<h2>How it ran<a class="headerlink" href="#how-it-ran" title="Link to this heading">¶</a></h2>
+<span id="run-details"></span><h2>Run details<a class="headerlink" href="#how-it-ran" title="Link to this heading">¶</a></h2>
 <p><img alt="Three runs side by side: when each ran, how long it took, its memory and disk, how many of its steps are out of date, and the seconds of every step with the difference from the base" src="_images/ui-results-how.png" /></p>
 <ul class="simple">
 <li><p><strong>One run</strong>: under <strong>Since this run</strong>, the steps that an edit made since makes out of date, and <a class="reference internal" href="ui-run.html#run-only-what-changed"><span class="std std-ref"><strong>Run only what changed</strong></span></a>. Then the time,
@@ -906,14 +906,14 @@ project, so run it again after you change one.</p>
             <ul>
 <li><a class="reference internal" href="#">Results and Explain</a><ul>
 <li><a class="reference internal" href="#results">Results</a></li>
-<li><a class="reference internal" href="#compare">What they chose</a><ul>
+<li><a class="reference internal" href="#what-they-chose">Choices</a><ul>
 <li><a class="reference internal" href="#filters-and-segments">Filters and segments</a></li>
 <li><a class="reference internal" href="#the-panels">The panels</a></li>
 <li><a class="reference internal" href="#how-sure-the-numbers-are">How sure the numbers are</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#what-people-could-choose">What people could choose</a></li>
-<li><a class="reference internal" href="#how-it-ran">How it ran</a></li>
+<li><a class="reference internal" href="#what-people-could-choose">Options: what people could choose</a></li>
+<li><a class="reference internal" href="#how-it-ran">Run details</a></li>
 <li><a class="reference internal" href="#the-report-of-a-calibration">The report of a calibration</a><ul>
 <li><a class="reference internal" href="#accept-its-numbers">Accept its coefficients</a></li>
 </ul>

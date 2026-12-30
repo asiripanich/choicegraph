@@ -64,7 +64,7 @@ finishes, and stays when the new one fails. To keep both, run it alone and give 
 | **Result** | **probabilities** gives each row the probability of every alternative in place of one simulated choice, for a model of [weighted segments](concepts/micro-fractional.md). When a step needs one simulated choice for each person, as most of the starters' do, the box is grey and names the step | `--mode fractional` |
 | **The project's options** | another value of [an option of your own code](concepts/packages.md) for these runs | `--option` |
 
-Nobody makes one choice in a run of probabilities, so Explain and What they could choose can't open it.
+Nobody makes one choice in a run of probabilities, so Explain and the Options view can't open it.
 
 The number in brackets, such as **More settings (2 set)**, counts what is not as usual when the fold is closed. Under **Calibrate it** the same fold holds the processor cores and
 the project's options.
