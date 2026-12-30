@@ -301,6 +301,19 @@ def test_a_zone_without_a_shape_keeps_its_point(tmp_path):
         assert got.why.startswith("not every zone is on the map") and got.why.endswith("no shape for 1 of them (5)")
 
 
+def test_zones_whose_shapes_are_of_larger_ones_stand_at_the_point_of_theirs(tmp_path):
+    file = write(tmp_path / "zones.geojson", {n: square(n / 100, 0, 0.01) for n in (7, 8)}, key="TAZ")
+    table, given = Places([1, 2, 3, 4], ["a", "b", "c", "d"]), ZoneMap((file,), of="TAZ")
+    got = shapes.onto(table, given, "zone_id", [8, 7, 8, None])
+    assert (got.ids, got.names, got.larger.ids, got.larger.of) == (table.ids, table.names, [7, 8], [1, 0, 1, -1])
+    assert got.x[0] == got.x[2] > got.x[1] and got.x[3] is None and not got.why
+    assert [shape is not None for shape in got.shapes] == [True, True, False, False]  # each shape once
+    lost = shapes.onto(table, given, "zone_id", [8, 7, 8, 9])
+    assert lost.why.startswith("not every TAZ is on the map") and lost.why.endswith("no shape for 1 of them (9)")
+    none = shapes.onto(table, given, "zone_id")
+    assert none.shapes is None and "no whole numbers in a column TAZ" in none.why
+
+
 def test_without_the_file_the_zones_stay_as_they_are(tmp_path):
     table = Places([1, 2], ["", ""], [-5.0, 5.0], [0.0, None], "feet")
     assert shapes.onto(table, None, "zone_id") is table
@@ -386,6 +399,10 @@ def test_lint_says_what_is_wrong_with_the_file_and_passes(tmp_path):
     assert notes(root) == ["map: inputs/zones.geojson has no property 'TAZ'; did you mean 'TAZ1454'?"]
     shapes_of(root)
     assert not notes(root)
+    said = (root / "project.yaml").read_text(encoding="utf-8")
+    (root / "project.yaml").write_text(said.replace(MAP, MAP.replace("}", ", of: district}")), encoding="utf-8")
+    (note,) = notes(root)
+    assert note.startswith("map: of: names district, which is not among the columns of zones in entities.yaml")
 
 
 def test_lint_says_when_no_property_is_called_as_the_key_and_the_block_names_none(tmp_path):

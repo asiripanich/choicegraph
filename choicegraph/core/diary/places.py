@@ -66,6 +66,15 @@ class Way:
 
 
 @dataclass(frozen=True)
+class Larger:
+    """The larger zones that the shapes are of, when nobody has those of the zones."""
+
+    column: str  # of the zones table: which of them each zone is in
+    ids: list[int]
+    of: list[int]  # for each zone the place of its larger one in `ids`; -1: in none
+
+
+@dataclass(frozen=True)
 class Places:
     ids: list[int] = field(default_factory=list)
     names: list[str] = field(default_factory=list)  # "" for a zone that has none
@@ -75,6 +84,7 @@ class Places:
     shapes: list[list[list[int]] | None] | None = (
         None  # each zone's outlines and holes, [x0, y0, x1, y1, ...]; None: only points
     )
+    larger: Larger | None = None  # each zone is then at the point of its larger one, whose shape the first of them has
     credit: str = ""  # whose shapes they are
     why: str = ""  # why there are no points or no shapes, though the project should have them
     globe: Globe | str = "nothing says in which coordinates the zones are"  # or why it is not known

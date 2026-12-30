@@ -5,7 +5,7 @@ import { useAsked, Working } from "./compare-asked.js";
 import { colours, inOrder } from "./compare-map.js";
 import { whole } from "./compare-numbers.js";
 import { onPage } from "./look.js";
-import { joined } from "./zone-areas.js";
+import { canJoin, drawnOf, joined } from "./zone-areas.js";
 
 const PAGE = Math.random().toString(36).slice(2);  // this page, so that the server can drop its older questions
 const ZONES = "zones";  // the address, for the zones as they are
@@ -34,16 +34,17 @@ function mainly(view, ground, at) {
 export function useDrawn(view, ground, group) {
   const map = useMemo(() => {  // the same for every group, so that the map stays where it is
     if (!view || !ground) return null;
-    const at = new Map(ground.ids.map((id, i) => [id, i]));
-    return { at, near: mainly(view, ground, at), zones: view.by && ground.points ? joined(ground, inOrder(view.of, ground.ids), view.names) : ground };
+    const at = new Map(ground.ids.map((id, i) => [id, i])), area = view.by && ground.points ? inOrder(view.of, ground.ids) : null;
+    const fits = area ? canJoin(ground, area) : !ground.larger;  // else the list alone says it
+    return { at, near: mainly(view, ground, at), zones: area && fits ? joined(ground, area, view.names) : drawnOf(ground).zones, fits };
   }, [view, ground]);
   return useMemo(() => {
     if (!map) return null;
     const its = view.groups.find((g) => group ? g.by === group.by && g.value === group.value : !g.by) || { amount: [], sampled: [] };
-    const total = its.amount.reduce((a, b) => a + b, 0), sampled = its.sampled.reduce((a, b) => a + b, 0), { at, near, zones } = map;
+    const total = its.amount.reduce((a, b) => a + b, 0), sampled = its.sampled.reduce((a, b) => a + b, 0), { at, near, zones, fits } = map;
     const area = view.areas.find((a) => a.column === view.by);
     const entries = view.ids.map((id, k) => {
-      const i = view.by ? k : at.get(id) ?? -1, said = view.by ? view.names[k] : ground.names[i];
+      const own = at.get(id) ?? -1, i = !fits ? -1 : view.by ? k : own, said = view.by ? view.names[k] : ground.names[own];
       const name = view.by ? /^-?[\d.]+$/.test(said) ? `${area.said} ${said}` : said : said ? `${said}, zone ${id}` : `Zone ${id}`;
       return { name, i, amount: its.amount[k] || 0, sampled: its.sampled[k] || 0, x: 100 * (its.amount[k] || 0) / (total || 1), clear: true };
     }).filter((e) => e.amount);

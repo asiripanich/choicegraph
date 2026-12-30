@@ -298,6 +298,12 @@ PROJECT = obj(
                             "the layer of a GeoPackage that has the zones, when it has several",
                             "Layer of the file",
                         ),
+                        "of": described(
+                            or_null(STR),
+                            "when the shapes are of larger zones: the column of the zones table that says in which of them each "
+                            "zone is, such as TAZ. The maps then draw and colour the larger ones, and say so",
+                            "The shapes are of",
+                        ),
                         "nodes": described(
                             or_null(STR),
                             "the file with a point for each node of the road and transit network, for the map of its volumes: "
