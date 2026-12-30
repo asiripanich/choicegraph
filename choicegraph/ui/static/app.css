@@ -77,7 +77,9 @@ b, strong { font-weight: 600; }
 .skip:focus { top: 8px; }
 .app { height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
 .top { flex: none; height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 16px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-.mark { width: 18px; height: 18px; border-radius: 5px; background: linear-gradient(135deg, #7b2ff7, #ff2e7e 60%, #ffb21e); }
+.mark { flex: none; width: 24px; height: 24px; margin: -3px 0; background: url("icon.svg") center / contain no-repeat; }  /* the margin: no row grows */
+:root[data-look="dark"] .mark { background-image: url("icon-dark.svg"); }
+@media (prefers-color-scheme: dark) { :root:not([data-look="light"]) .mark { background-image: url("icon-dark.svg"); } }
 .brand { font-weight: 600; font-size: var(--t-head); }
 .ver { position: relative; margin-left: -4px; font-size: var(--t-small); color: var(--mut); }
 .ver > a { color: inherit; text-decoration: none; }
