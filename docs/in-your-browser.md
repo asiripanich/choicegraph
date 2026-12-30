@@ -214,7 +214,7 @@ worker, which does the run and sends its progress and results back. Stopping the
 Type a number in **Again with other seeds** and each thing that you tick is run that many times, one run after the other. **Results** then pairs the seeds and shows the range of each change, also
 for [what one run gives no range](how-sure.md#when-to-run-several-seeds).
 
-The form takes any number. Under the button it says about how long the runs take, and it warns when the saved runs would take much of the tab's memory. A run of the Bay Area takes
+The form takes any number. Under the button it says about how long the runs take, and it warns when the runs would take much of the tab's memory, sooner on a phone and in Safari. A run of the Bay Area takes
 about half a minute, so 4 seeds of two scenarios take about 4 minutes. Keep the tab open: a reload forgets the runs.
 
 <details>

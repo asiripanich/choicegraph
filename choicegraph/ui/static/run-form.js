@@ -48,12 +48,15 @@ export function RunForm({ data, form, what, setForm, plan, flows, chosen, reads,
 }
 
 // in a tab, whose runs go one after the other and stay in its memory: how long they take, and how much room
-const MUCH_MB = 250;  // some 50 runs of the Bay Area, with which the page took 2.3 GB while they went
+// A phone ends a page much sooner than a computer, and Safari takes more than other browsers: a run of the Bay Area leaves 5 MB.
+// Measured while 12 runs went in Safari's engine: 2.4 GB the way a phone runs them, and 3.4 GB the way a computer does
+const phone = () => matchMedia("(pointer: coarse)").matches;
+const muchMb = () => phone() ? 25 : navigator.vendor.startsWith("Apple") ? 50 : 250;
 function Expected({ seconds, at_most, mb, runs }) {
   const time = seconds < 90 ? plural(Math.max(5, Math.round(seconds / 5) * 5), "second") :
     seconds < 5400 ? plural(Math.round(seconds / 60), "minute") : `${(seconds / 3600).toFixed(1)} hours`;
   return html`<p class="r-hint" role="status">${at_most ? "Less than about" : "About"} ${time}${runs > 1 ? ", one run after another" : ""}. Keep this tab open.</p>
-    ${mb >= MUCH_MB ? html`<div class="fit bad">The saved runs take about ${mb < 1000 ? `${mb} MB` : `${(mb / 1000).toFixed(1)} GB`} of this tab's memory, and a browser may end a page that takes too much. Fewer seeds take less.</div>` : null}`;
+    ${mb >= muchMb() ? html`<div class="fit bad">The saved runs take about ${mb < 1000 ? `${mb} MB` : `${(mb / 1000).toFixed(1)} GB`} of this tab's memory, and more while they go. ${phone() ? "A phone ends a page that takes too much" : "A browser may end a page that takes too much"}: fewer seeds take less.</div>` : null}`;
 }
 
 const BOXES = ["sample", "seed", "seeds", "memory", "workers", "at_once", "cores", "checkpoint"];
