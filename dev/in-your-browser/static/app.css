@@ -1025,7 +1025,12 @@ details.summary summary { cursor: pointer; }
 .cramp > span { position: relative; width: 42px; }
 .cramp i { display: block; height: 12px; margin-top: 2px; }
 .cramp b { position: absolute; left: 100%; top: 15px; transform: translateX(-50%); font-weight: 400; font-size: var(--t-small); color: var(--mut); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.ckeys > div:has(b) { padding-bottom: 14px; }
+.ckeys > div:not(.csides):has(b) { padding-bottom: 14px; }
+/* the key of a zone map: room for a signed number such as −250k under each edge, and the two sides under each other where they don't fit in one line */
+.ckeys > .csides { flex-wrap: wrap; }
+.csides > span { display: flex; align-items: flex-start; gap: 7px; }
+.csides > span:has(b) { padding-bottom: 14px; }
+.csides .cramp > span { width: 48px; }
 .cmap-list h3 { font-size: var(--t-body); margin-bottom: 6px; }
 .cmap-list ol { list-style: none; margin: 0 0 6px; padding: 0; max-height: 560px; overflow-y: auto; }
 .cmap-list li + li { border-top: 1px solid var(--thin); }
