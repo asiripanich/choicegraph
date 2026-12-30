@@ -134,17 +134,9 @@ Match observed targets <calibration>
 :hidden:
 :caption: Compare scenarios
 
-Scenarios: what if? <scenarios>
-Future years: what if, in 2050? <future-years>
-For one group of people <one-group>
-With terms of its own <other-terms>
-A new base: make a scenario the project <new-base>
-Segments: who is affected? <segments>
-What did what? <what-did-what>
-How sure is a forecast? <how-sure>
-Studies: uncertain numbers <studies>
-Find a value that meets a goal <find-a-value>
-Who gains, in dollars and minutes <who-gains>
+Set up and run a scenario <scenarios>
+Who is affected, and why? <segments>
+How sure is it? <how-sure>
 ```
 
 ```{toctree}

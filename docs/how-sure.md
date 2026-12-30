@@ -144,3 +144,9 @@ No range says whether the model has the right form. These doubts stay outside of
 
 What helps is a test on something the model has not seen: [households kept aside, tickets, a census](brisbane-calibration.md#what-is-left-to-check-against). For an assumption that you can
 change, run it as [a scenario](scenarios.md) of its own.
+
+```{toctree}
+:hidden:
+
+Studies <studies>
+```
