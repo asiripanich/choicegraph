@@ -21,7 +21,7 @@ import yaml
 from choicegraph._yaml import load_foreign_yaml, load_yaml
 from choicegraph.errors import SpecError
 
-from .constants import Book
+from .constants import Book, NamedList
 from .translator import CODE, ZONE_ID, ImportError_
 
 NOT_FOUND = "not found in the configs folders (a folder that this one inherits from? --configs-dir)"
@@ -58,7 +58,7 @@ class Settings(dict):
 
 def as_settings(value: Any) -> Any:
     """A yaml's value whose maps, in lists too, are Settings."""
-    if isinstance(value, list):
+    if isinstance(value, list) and not isinstance(value, NamedList):
         return [as_settings(v) for v in value]
     return Settings(value) if isinstance(value, dict) and not isinstance(value, Settings) else value
 
@@ -76,6 +76,8 @@ class Configs:
     def _model_constants(self) -> dict[str, dict]:
         """The CONSTANTS of each model's yaml, by the yaml's name."""
         found: dict[str, dict] = {}
+        if lists := {k: v for k, v in self.merged("constants").items() if isinstance(v, list)}:
+            found["constants"] = lists
         for name in dict.fromkeys(file.stem for d in self.dirs for file in sorted(d.glob("*.yaml"))):
             if name in NOT_MODELS:
                 continue
@@ -169,6 +171,8 @@ class Configs:
 
     def _read_yaml(self, name: str) -> dict:
         got = self.merged(name)
+        if name == "constants":
+            got = self.constants.wrap(name, got)
         if isinstance(got.get("CONSTANTS"), dict):
             got["CONSTANTS"] = self.constants.wrap(name, got["CONSTANTS"])
         base = got.pop("include_settings", None)  # another model's yaml, which this one adds to

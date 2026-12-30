@@ -28,7 +28,19 @@ import numpy as np
 
 from .errors import SpecError
 from .expressions import apply_numpy
-from .spec_tree import SKIM_NS, Expr, Key, Names, Ref, attribute_key, is_param_leaf, param_read, parse_expr
+from .spec_tree import (
+    SKIM_NS,
+    Expr,
+    Key,
+    Names,
+    Ref,
+    attribute_key,
+    is_list_read,
+    is_param_leaf,
+    listed_name,
+    param_read,
+    parse_expr,
+)
 
 if TYPE_CHECKING:
     from .engine import CompiledModel
@@ -273,6 +285,10 @@ class _MadeUp:
                 return node.value
             if isinstance(node, ast.List):
                 return ast.literal_eval(node)
+            if is_list_read(node):
+                constants = self.compiled.spec.constants
+                assert constants is not None
+                return constants.values[listed_name(node)]
             if is_param_leaf(node):
                 return self._param(node)
             if (ref := _ref(node)) is not None:

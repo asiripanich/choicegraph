@@ -1,11 +1,13 @@
 """ActivitySim's model-yaml CONSTANTS kept as named constants: `constants.yaml` and `c.name` in the specs.
 
-A number, or a table of numbers keyed by a code, that a model yaml's `CONSTANTS:` gives is written once to the
-output project's constants.yaml and read as `c.name` (`c.name[column]` for a table), so a fuel cost is one
+A number, a table of numbers keyed by a code, or a list, that a model yaml's `CONSTANTS:` gives (a list also
+from the global configs `constants.yaml`) is written once to the output project's constants.yaml and read as `c.name` (`c.name[column]` for a table), so a fuel cost is one
 number to change. When two model yamls give a name with different values (MTC's walkThresh is 1.5 for tour
 mode choice and 1.0 for trip mode choice) each model's gets `<name>_<model yaml>`.
 
-Stays a plain value in the specs: the global configs `constants.yaml` (code names such as PTYPE_FULL), lists,
+A list is named where a row asks `x in it` or `x.isin(it)`: the spec writes `x in c.name`.
+
+Stays a plain value in the specs: the numbers of the global configs `constants.yaml` (code names such as PTYPE_FULL),
 text, `setting:` values, nested tables, recodings (a table of whole numbers named *_MAP, such as I_MODE_MAP), and
 a constant that is only compared with ==, !=, in or not in (a code such as ID_SAN_FRANCISCO).
 
@@ -40,6 +42,16 @@ def _is_table(v: object) -> bool:
         and all(_is_number(x) for x in v.values())
         and all(isinstance(k, int | str) and not isinstance(k, bool) for k in v)
         and not any(any(c in str(k) for c in "/|*") or not str(k).strip() for k in v)
+    )
+
+
+def _is_list(v: object) -> bool:
+    """A list that constants.yaml takes: numbers, or words, none of them twice."""
+    return (
+        isinstance(v, list)
+        and bool(v)
+        and (all(map(_is_number, v)) or all(isinstance(x, str) for x in v))
+        and len(set(v)) == len(v)
     )
 
 
@@ -79,6 +91,16 @@ class NamedTable(dict):
         return self  # a copy of an expression that reads it tells the same Book
 
 
+class NamedList(list):
+    """A list of numbers or of words."""
+
+    cname: str
+    book: "Book"
+
+    def __deepcopy__(self, memo: dict) -> "NamedList":
+        return self
+
+
 Named = (NamedInt, NamedFloat)
 
 
@@ -90,6 +112,8 @@ def plain(v):
         return float(v)
     if isinstance(v, NamedTable):
         return dict(v)
+    if isinstance(v, NamedList):
+        return list(v)
     return v
 
 
@@ -97,7 +121,12 @@ def _represent(dumper, data):
     return dumper.represent_data(plain(data))
 
 
-for _cls in (NamedInt, NamedFloat, NamedTable):  # a named value that reaches a yaml dump is written as itself
+for _cls in (
+    NamedInt,
+    NamedFloat,
+    NamedTable,
+    NamedList,
+):  # a named value that reaches a yaml dump is written as itself
     for _dumper in (Dumper, yaml.SafeDumper):
         _dumper.add_representer(_cls, _represent)
 
@@ -118,7 +147,9 @@ class Book:
         book = cls()
         for stem, constants in models.items():
             for name, value in constants.items():
-                if _usable(name) and (_is_number(value) or _is_table(value)) and not _recoding(name, value):
+                if not _usable(name) or _recoding(name, value):
+                    continue
+                if _is_list(value) or stem != "constants" and (_is_number(value) or _is_table(value)):
                     book.declared[(stem, name)] = value
         by_name: dict[str, list[tuple[str, str]]] = {}
         for key in book.declared:
@@ -138,8 +169,10 @@ class Book:
             if cname is None:
                 out[name] = value
                 continue
-            if isinstance(value, dict):
-                named: object = NamedTable(value)
+            if isinstance(value, list):
+                named: object = NamedList(value)
+            elif isinstance(value, dict):
+                named = NamedTable(value)
             elif isinstance(value, int):
                 named = NamedInt(value)
             else:
@@ -164,7 +197,7 @@ class Book:
     def plain_for(self, constants: dict, step: str) -> dict:
         """`constants` as plain values, for a step that cannot read constants.yaml (its own expressions)."""
         for v in constants.values():
-            if isinstance(v, (*Named, NamedTable)):
+            if isinstance(v, (*Named, NamedTable, NamedList)):
                 self.why.setdefault(v.cname, f"read by the {step} step, which does not read constants.yaml yet")
         return {k: plain(v) for k, v in constants.items()}
 
@@ -184,13 +217,11 @@ class Book:
                 value, models = made.setdefault(cname, (self.declared[(stem, name)], []))
                 models.append(stem)
         summary = Summary()
-        lines = [
-            "# named constants from the ActivitySim model yamls' CONSTANTS (import_report.md lists what was left out)"
-        ]
+        lines = ["# named constants from ActivitySim's CONSTANTS and lists (import_report.md lists what was left out)"]
         for cname, (value, models) in made.items():
             shown = (
                 yaml.safe_dump(value, default_flow_style=True, width=10_000).strip()
-                if isinstance(value, dict)
+                if isinstance(value, (dict, list))
                 else repr(value)
             )
             if shown.endswith("\n..."):
@@ -202,7 +233,12 @@ class Book:
             if cname in made:
                 summary.made.append((cname, name, stem, self.declared[(stem, name)]))
             else:
-                summary.inlined.append((cname, stem, self.why.get(cname, "no imported model reads it")))
+                unread = (
+                    "a list that no row asks with in"
+                    if isinstance(self.declared[(stem, name)], list)
+                    else "no imported model reads it"
+                )
+                summary.inlined.append((cname, stem, self.why.get(cname, unread)))
         return summary
 
 
@@ -231,6 +267,6 @@ class Summary:
             for name, _stem, why in self.inlined:
                 if name not in groups.setdefault(why, []):
                     groups[why].append(name)
-            out += ["", "Written as plain numbers:", ""]
+            out += ["", "Written as plain values:", ""]
             out += [f"- {why}: {', '.join(f'`{n}`' for n in names)}" for why, names in groups.items()]
         return out

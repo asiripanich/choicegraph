@@ -19,11 +19,9 @@ prepare:
     num_age_5_15: person.household.n_age_5_and_age_16
     num_adult: person.household.n_age_16
     more_cars_than_workers: person.household.auto_ownership >= num_full + num_part
-    tour_mode_is_transit: |-
-      tour_mode == 'WALK_AB' or tour_mode == 'WALK_BM' or tour_mode == 'WALK_MR' or (tour_mode == 'WALK_CR') or (tour_mode == 'PNR_AB') or (tour_mode == 'PNR_BM') or (tour_mode == 'PNR_MR') or (tour_mode == 'PNR_CR') or (tour_mode == 'KNR_AB') or (tour_mode == 'KNR_BM') or (tour_mode == 'KNR_MR') or (tour_mode == 'KNR_CR')
-    tour_mode_is_drive_transit: |-
-      tour_mode == 'PNR_AB' or tour_mode == 'PNR_BM' or tour_mode == 'PNR_MR' or (tour_mode == 'PNR_CR') or (tour_mode == 'KNR_AB') or (tour_mode == 'KNR_BM') or (tour_mode == 'KNR_MR') or (tour_mode == 'KNR_CR')
-    tour_mode_is_non_motorized: tour_mode == 'WALK' or tour_mode == 'BIKE'
+    tour_mode_is_transit: tour_mode in c.TRANSIT_MODES
+    tour_mode_is_drive_transit: tour_mode in c.DRIVE_TO_TRANSIT_MODES
+    tour_mode_is_non_motorized: tour_mode in c.NONMOTORIZED_MODES
     num_school_tours: person.n_where_tour_category_atwork_where_tour_ty
     num_univ_tours: person.is_university * num_school_tours
     num_shop_tours: person.n_not_tour_category_joint_and_tour_type_sh

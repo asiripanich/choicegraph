@@ -121,6 +121,8 @@ def _constant(constants: dict, name: str) -> Knob:
     if bare not in constants:
         raise SpecError(f"{CONSTANTS_FILE} has no {bare}{closest(bare, list(constants))}")
     own = constants[bare]
+    if isinstance(own, list):
+        raise SpecError(f"{bare} is a list, and find looks for a number")
     if isinstance(own, dict):
         if key not in own:
             what = f"{bare} has no {key}" if key is not None else f"{bare} is a table: name one number of it"

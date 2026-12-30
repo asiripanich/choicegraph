@@ -90,7 +90,7 @@ def blank_keys(
                 note(key, _empty(read(key)))
     for param in spec.param_reads:
         refs = [k for k in param.index if isinstance(k, Ref)]
-        if not all(map(has_row, refs)):
+        if param.listed or not all(map(has_row, refs)):
             continue
         blank = {ref: _empty(read(ref)) for ref in refs}
         some = np.flatnonzero(np.any([no, *blank.values()], axis=0))

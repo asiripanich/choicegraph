@@ -29,8 +29,8 @@ entities:
       num_children_16_to_17: count(members, 16 <= age and age <= 17)
       num_college_age: count(members, 18 <= age and age <= 24)
       num_young_adults: count(members, 25 <= age and age <= 34)
-      non_family: HHT == 4 or HHT == 5 or HHT == 6 or (HHT == 7)
-      family: HHT == 1 or HHT == 2 or HHT == 3
+      non_family: HHT in c.HHT_NONFAMILY
+      family: HHT in c.HHT_FAMILY
       home_is_urban: home_zone_id.area_type < 4
       home_is_rural: home_zone_id.area_type > 6
       hh_work_auto_savings_ratio: sum(members, work_auto_savings_ratio)

@@ -263,7 +263,12 @@ def test_an_edit_of_a_value_that_changed_meanwhile_is_refused(child):
 @pytest.mark.parametrize(
     ("file", "path", "value", "why"),
     [
-        ("constants.yaml", "fuel", "a lot", "fuel: a number, or a table of numbers by code, got a string"),
+        (
+            "constants.yaml",
+            "fuel",
+            "a lot",
+            "fuel: a number, a table of numbers by code, or a list of numbers or words, got a string",
+        ),
         ("project.yaml", "method", "dice", "method: 'dice' is not one of"),
         ("project.yaml", "sed", "3", "unknown key 'sed'"),
         ("project.yaml", "extends", "../nowhere", "nowhere"),
