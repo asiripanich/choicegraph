@@ -5,6 +5,7 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **The browser app says No problems found when `choicegraph lint` finds nothing wrong**, in place of Every step fits, which read like the fit of an estimation. A step says No problems or how many it has ([The browser app](docs/ui.md)).
 - **Estimate and Calibrate say what to press next.** A box at the top of their pages has the five steps, where you are in them, one line on what to do now, and one button for it: **Start the fit**, for example, and then **Run with them**.
   **Show me where** goes to what is still empty. **Make the estimation**, **Make the calibration** and **Start the calibration** moved there from the end of their pages ([Estimate in the app](docs/ui-estimate.md)).
 - **Help on every screen of the browser app.** **? Help** at the top right, or the `?` key, opens a panel beside the work. It says what you can do on the screen that is open, in a few short lines, with its video, which plays large over the page, and

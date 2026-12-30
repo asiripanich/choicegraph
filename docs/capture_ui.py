@@ -70,7 +70,7 @@ class Camera:
         self.page.set_viewport_size({"width": self.width, "height": height})
         self.page.goto("about:blank")
         self.page.goto(self.address + place)
-        self.page.get_by_text(re.compile("Every step fits|problems? found")).first.wait_for()
+        self.page.get_by_text(re.compile("problems? found")).first.wait_for()
 
     def screen(self) -> bytes:
         self.page.get_by_text(re.compile("^Checking")).first.wait_for(state="hidden")

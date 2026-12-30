@@ -54,7 +54,7 @@
 - {at: run, name: Start a run, says: ["Tick the project as it is, and any scenario to compare with it.", "Press the Start button under the form.", "When they are done, press Compare them."], video: run-in-one-go, docs: ui-run#start-a-run}
 - {at: run, name: See where the time goes, says: ["Each step on the graph has its time.", "Click a step to see its rows and memory, and what feeds it."], video: run-tab, docs: ui-run#while-it-runs}
 - {at: run, name: Run only what changed, says: ["Have a run keep places to carry on from.", "After an edit, choose Only what changed."], video: run-only-what-changed, docs: ui-run#run-only-what-changed}
-- {at: run, name: The Start button is grey, says: ["Either a step does not fit, or a file is missing. The form says which.", "Press Get it to bring files that are missing."], video: get-the-data, docs: ui-run#when-the-button-is-grey}
+- {at: run, name: The Start button is grey, says: ["Either a step has a problem, or a file is missing. The form says which.", "Press Get it to bring files that are missing."], video: get-the-data, docs: ui-run#when-the-button-is-grey}
 - {at: run, name: Settings that few runs need, says: ["Rarely needed, in the form, opens them."], video: rarely-needed, docs: ui-run#rarely-needed}
 - {at: run, name: See why a run failed, says: ["Its step is red on the graph, and the panel says why.", "The button in the panel opens the step."], docs: ui-run#when-it-ends}
 - {at: run/calibrate, name: Start a calibration, says: ["Use it when you know totals, such as how many should drive.", "Pick a calibration, look at what it will do, and press Start.", "Your project changes only when you accept the result."], video: app-calibrate, docs: ui-run#a-calibration}
