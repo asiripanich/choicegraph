@@ -188,7 +188,7 @@ When a number is no longer what the calibration started from, the page says whic
 
 ## Explain
 
-![The day of a household of three: a map with a line for each trip, a timeline with a row for each person, and a panel that says what each of them does at 7:27 and which choices of the day were the least likely](https://cg.amarin.dev/stable/_images/ui-household.png)
+![The day of a household of three: a map with a line for each trip, a timeline with a row for each person, and a panel that says what each of them does at 7:29 and which choices of the day were the least likely](https://cg.amarin.dev/stable/_images/ui-household.png)
 
 <span id="households"></span>The **Explain** tab follows one simulated household through its day. Look at a few before you trust a run, or to explain a result.
 In a terminal, use [`choicegraph explain`](explain.md).
@@ -261,7 +261,7 @@ A choice of **when** has a table of hours, and one of **how** a bar for each opt
 <details>
 <summary>A choice that a later step changed</summary>
 
-![This boy went to school in a shared car, says the box, as a parent drove the child. Below a line: alone, the child would have chosen the school bus, with a 78% chance](https://cg.amarin.dev/stable/_images/ui-household-changed.png)
+![This boy went to school in a shared car, says the box, as a parent drove the child. Below a line: alone, the child would have chosen the school bus, with a 90% chance](https://cg.amarin.dev/stable/_images/ui-household-changed.png)
 
 The box begins with what it became and why. What was chosen first is below the line, and the rest of the panel explains that.
 
