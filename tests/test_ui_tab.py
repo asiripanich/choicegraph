@@ -104,6 +104,16 @@ def test_a_zip_has_the_project_without_what_a_run_makes_again(tmp_path):
         assert whole.read("myregion/scenarios/a.yaml") == b"scenarios/a.yaml"
 
 
+def test_what_a_worker_is_told_and_says_goes_through_files_whole(tmp_path):
+    at = 1_798_610_107_123_456_789  # more digits than a number of the page has
+    said = {"run": 3, "argv": ["run", "é"], "gone": [], "files": {"a/b.txt": (b"\0\xff", at), "c": (b"", at + 1)}}
+    tab.leave(said, tmp_path)
+    assert tab.given(tmp_path) == said
+    assert [p.name for p in tmp_path.iterdir()] == ["said.json"]  # a file is taken away once it was read
+    (tmp_path / "said.json").write_text('{"run": 3, "files": {}}')  # as the page writes it
+    assert tab.given(tmp_path) == {"run": 3}
+
+
 # ---------------------------------------------------------------------------- packed travel times
 @pytest.fixture
 def tight(tmp_path, monkeypatch):
@@ -131,6 +141,14 @@ def test_a_packed_store_has_every_number_of_the_store_that_it_was_made_from(tigh
     np.testing.assert_array_equal(
         np.asarray(store.transposed("BOARDS", "AM")), np.asarray(whole.matrix("BOARDS", "AM")).T
     )
+
+
+def test_two_runs_that_are_compared_share_the_tables_that_were_unpacked(tight):
+    _, folder = tight
+    base, twice = SkimStore(folder), SkimStore(folder, times={"BOARDS": 2.0})
+    one, other = base.matrix("BOARDS", "AM"), twice.matrix("BOARDS", "AM")
+    assert np.shares_memory(one.codes, other.codes)
+    np.testing.assert_array_equal(np.asarray(other), np.asarray(one) * 2)
 
 
 def test_a_packed_store_leaves_the_tab_as_a_computer_reads_it(tight):
@@ -168,7 +186,7 @@ def two_sides(tmp_path, monkeypatch):
         order = asked[-1]
         heard: list[dict] = []
         argv = [str(other) if a == str(app.runner.root) else a for a in order["argv"]]
-        tab.run(str(other), [*argv, "--no-compile"], order["files"], order["gone"], lambda **more: heard.append(more))
+        tab.run(str(other), [*argv, "--no-compile"], order["gone"], lambda **more: heard.append(more), order["files"])
         for said in heard:
             app.runner.heard(order["run"], said)
             if part and said.get("files"):  # with run.json: its first step has begun
