@@ -106,9 +106,9 @@ function Made({ name, signature, go, saved, runs, terms, toRun, compare }) {
     return () => { stop = true; clearTimeout(timer); };
   }, [goes]);
   const write = async (op, more) => {
+    setError(null);  // as it is sent: the answer to an edit before this one must not take away why this one was refused
     try {
       const out = await api("estimation", { op, name, ...more });
-      setError(null);
       left.current = out.signature;
       saved(out.changes);
       return true;
@@ -122,7 +122,8 @@ function Made({ name, signature, go, saved, runs, terms, toRun, compare }) {
   const run = async (body) => { try { setError(null); setFit(await api("estimate", body)); if (!body.stop) setTab(others ? "specifications" : "result"); } catch (e) { setError(String(e.message || e)); } };
   if (!it) return html`<main class="page csetup"><p class="loading">${got.error || "Reading the estimation…"}</p></main>`;
   const order = async (body) => {  // what is written to the project from the list of the specifications
-    try { const out = await api("estimation", { ...body, name }); setError(null); saved(out.changes); again(out.signature); return out; } catch (e) { setError(String(e.message || e)); return null; }
+    setError(null);
+    try { const out = await api("estimation", { ...body, name }); saved(out.changes); again(out.signature); return out; } catch (e) { setError(String(e.message || e)); return null; }
   };
   const its = fit && fit.name === name && fit.status !== "none", mine = its && !fit.specification, has = Boolean(report.said && report.said.fit);
   const on = tab || (has ? "result" : "setup"), ready = others || plan.said && !plan.said.problems.length;
