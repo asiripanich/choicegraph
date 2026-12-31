@@ -370,8 +370,8 @@ positional arguments:
 
 options:
   -h, --help         show this help message and exit
-  --from STARTER     copy every file of this starter (mtc, sandag), example (brisbane, bay-area-
-                     roads, arc, ...) or project folder (default mtc)
+  --from STARTER     copy every file of this starter (mtc, sandag), example (brisbane, arc, ...)
+                     or project folder (default mtc)
   --extends STARTER  hold only what you change: the rest is read from this starter or project
                      folder, with its later fixes
   --scenario NAME    with --from: the project as this scenario of it is, with the scenarios that
