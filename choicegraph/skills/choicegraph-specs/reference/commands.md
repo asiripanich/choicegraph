@@ -9,13 +9,13 @@ Each command with its options, as `choicegraph COMMAND --help` prints them.
 ```text
 usage: choicegraph [-h] [--version]
                    {graph,ui,mcp,lint,estimate,config,list,compare,compare
-                   activitysim,calibrate,new,copy,promote,import,trace,fetch,status,compile,run,tune,study,find,explain,coefficients,spec,tables,schema,skills}
+                   activitysim,calibrate,new,copy,promote,import,trace,fetch,status,compile,run,tune,benchmark,study,find,explain,coefficients,spec,tables,schema,skills}
                    ...
 
 Declare, check, draw, run and explain choice models.
 
 positional arguments:
-  {graph,ui,mcp,lint,estimate,config,list,compare,compare activitysim,calibrate,new,copy,promote,import,trace,fetch,status,compile,run,tune,study,find,explain,coefficients,spec,tables,schema,skills}
+  {graph,ui,mcp,lint,estimate,config,list,compare,compare activitysim,calibrate,new,copy,promote,import,trace,fetch,status,compile,run,tune,benchmark,study,find,explain,coefficients,spec,tables,schema,skills}
     graph               draw the model system: entities, links, models, inputs and run order
     ui                  open the project in the app, in your browser: the run order, each model's
                         utilities and coefficients
@@ -51,6 +51,9 @@ positional arguments:
     run                 run the project in its run order
     tune                find how many blocks of households are best run at once on this machine,
                         and save it as max_workers: in local.yaml
+    benchmark           time the project on this computer: how long a run takes and how much
+                        memory it needs (tune, not this, finds and saves how many blocks to run at
+                        once)
     study               run the project many times with uncertain numbers drawn, and say how far
                         its results can move and why
     find                find the value of one number at which a result is what you want, by
@@ -678,6 +681,53 @@ options:
                         threads. The command starts itself again once with the pools sized, a
                         second or two. Default: cores: in local.yaml, else every core
   --dry-run             time and say, and save nothing
+```
+
+### choicegraph benchmark
+
+```text
+usage: choicegraph benchmark [-h] [--runs N] [-o FOLDER] [--anyway] [--packages PACKAGES]
+                             [--flow FLOW] [--scenario NAME|FILE] [--seed K]
+                             [--sample N|PERCENT|IDS] [--inputs-dir FOLDER] [--skims-dir FOLDER]
+                             [--option OPTION] [--memory GB] [--cores N] [--workers N]
+                             [--blocks B] [--no-compile]
+                             [project]
+
+positional arguments:
+  project               project folder (default: the project this folder is in)
+
+options:
+  -h, --help            show this help message and exit
+  --runs N              timed runs; the middle one counts (default 3)
+  -o FOLDER, --out FOLDER
+                        where benchmark.json and each run's output go (default:
+                        PROJECT/benchmarks/DATE-TIME). With a folder of an earlier benchmark of
+                        the same flags, the runs that are done are kept
+  --anyway              time the runs although the computer is on battery or busy; benchmark.json
+                        says so
+  --packages PACKAGES   comma-separated subset of packages
+  --flow FLOW           the flow of run: to time, by name (default: the first one in project.yaml)
+  --scenario NAME|FILE  time the project with this scenario, as for run
+  --seed K              the seed of the random draws, instead of project.yaml's seed:
+  --sample N|PERCENT|IDS
+                        the households to use: a number or a share of them at random (1000, 10%),
+                        ids ('[12, 15]'), a CSV or parquet file of ids, or all (over sample: in
+                        project.yaml and local.yaml)
+  --inputs-dir FOLDER   the folder of the input files (default: inputs/ in the project;
+                        inputs_dir: in local.yaml keeps another)
+  --skims-dir FOLDER    the folder of the skim stores (default: the inputs folder; skims_dir: in
+                        local.yaml keeps another)
+  --option OPTION       one of the project's own options, name=value (repeatable)
+  --memory GB           the memory a run may use, as for run (16, 16GB or 80%)
+  --cores N             the cores the run may use in all: every thread pool (Numba, BLAS, OpenMP,
+                        Polars) and every process (--workers, blocks at once, the shared phase,
+                        kernel compiling) is held to N; --cores 1 is one process on one thread, on
+                        macOS too. --workers above N is cut to N, and each of W workers gets N//W
+                        threads. The command starts itself again once with the pools sized, a
+                        second or two. Default: cores: in local.yaml, else every core
+  --workers N           blocks of households run at the same time, as for run
+  --blocks B            the number of blocks of households, as for run
+  --no-compile          time runs that do not compile their kernels, as for run
 ```
 
 ### choicegraph study

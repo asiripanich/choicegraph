@@ -8,18 +8,29 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "docs"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "release"))
 from _look import FONT, token
+from figures import amount, ours
 
 CG, SOFT, TEXT, PAPER = token("focus"), token("rest-soft"), token("mid"), token("paper")
 OURS, THEIRS_TIME, THEIRS_MEMORY = "choicegraph", "ActivitySim, published¹", "ActivitySim, published²"
+
+
+def cg(key: str) -> tuple:
+    """choicegraph's row: the figure of the release benchmark, as docs/_figures.yaml holds it."""
+    written = ours(f"four_cores.{key}")[0]
+    said = next((form for form in written if form.endswith(" min")), written[0])
+    return (OURS, amount(said), CG, said)
+
+
 REGIONS = [  # each panel has a scale of its own
     ("The Bay Area (MTC), 2.9 million households", [
-        ("Run time, 4 cores", [(OURS, 15.6, CG, "16 min"), (THEIRS_TIME, 253.8, SOFT, "4 h 14 min")]),
-        ("Peak memory", [(OURS, 13.6, CG, "13.6 GB"), (THEIRS_MEMORY, 145, SOFT, "about 145 GB")]),
+        ("Run time, 4 cores", [cg("bay_area.seconds"), (THEIRS_TIME, 253.8, SOFT, "4 h 14 min")]),
+        ("Peak memory", [cg("bay_area.total_gb"), (THEIRS_MEMORY, 145, SOFT, "about 145 GB")]),
     ]),
     ("San Diego (SANDAG), 1.3 million households", [
-        ("Run time, 4 cores", [(OURS, 207.1, CG, "3 h 27 min"), (THEIRS_TIME, 309.5, SOFT, "5 h 10 min")]),
-        ("Peak memory", [(OURS, 14.3, CG, "14.3 GB"), (THEIRS_MEMORY, 540, SOFT, "about 540 GB")]),
+        ("Run time, 4 cores", [cg("san_diego.seconds"), (THEIRS_TIME, 309.5, SOFT, "5 h 10 min")]),
+        ("Peak memory", [cg("san_diego.total_gb"), (THEIRS_MEMORY, 540, SOFT, "about 540 GB")]),
     ]),
 ]  # fmt: skip
 NOTES = [
