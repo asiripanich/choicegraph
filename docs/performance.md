@@ -85,10 +85,10 @@ The machines and the versions differ, so read the two columns as a rough guide. 
 
 - `choicegraph run PROJECT --memory 14` chose the blocks: 12 for MTC and 8 for SANDAG, 4 at once. The file cache was cleared before
   each run, and the kernels were compiled beforehand.
-- MTC has 2,875,192 households, and its time is the middle of three runs (15.4, 15.6 and 15.9 minutes). SANDAG has 1,276,883 households, 24,333 small zones
+- MTC has 2,875,192 households, and its time is the middle of three runs (15.4 to 15.9 minutes). SANDAG has 1,276,883 households, 24,333 small zones
   and 4,947 large ones, and its time is one run. The runs made 174,156,768 and 93,447,776 choices.
 - "Its own" is what all the processes hold together, read every second. The rest is files, such as skims, that Linux keeps in spare
-  memory and gives back when a program needs it. A run could use 14.3 GB at most, and SANDAG's files filled what was left of that.
+  memory and gives back when a program needs it. SANDAG's files filled what was left of the memory that the run could use.
 - SANDAG's matrices take 51 GB on the disk, far more than the memory, so its run often waits for the disk: it read 3.1 TB in all,
   46,000 pieces a second, and kept 2.1 of the 4 cores busy. The disk reads about 1 GB/s.
 - MTC ran at commit `5f055d46`, and SANDAG at `c200a3c5` with [#831](https://github.com/asiripanich/choicegraph/pull/831), both under Python 3.13.

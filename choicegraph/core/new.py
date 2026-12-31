@@ -30,7 +30,7 @@ from .settings import calibration, extends, scenarios, segments, studies
 from .tables import constants
 from .world.catalog import parse_catalog
 
-GITIGNORE = "inputs/\nruns/\nlocal.yaml\n.choicegraph/\n__pycache__/\n"
+GITIGNORE = "inputs/\nruns/\nbenchmarks/\nlocal.yaml\n.choicegraph/\n__pycache__/\n"
 OFTEN = "new.yaml"  # a starter's own part of what people change most: what a project that extends it would write
 # what a project may hold beside its models, looked up along `extends:` file by file: a copy has these too
 _FOLDERS = [Path(part) for part in (scenarios.FOLDER, studies.FOLDER, calibration.FOLDER, estimation.FOLDER)]

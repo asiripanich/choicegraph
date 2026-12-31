@@ -35,6 +35,7 @@ prints the same options.
 | [`trace`](#trace) | YAML only | says where a column comes from and which steps use it |
 | [`compile`](#compile) | YAML and the skims | builds the kernels the project's models need, so that runs start warm |
 | [`tune`](#tune) | the project's data | finds how many blocks of households to run at once on this computer, and saves it in local.yaml |
+| [`benchmark`](#benchmark) | the project's data | times whole runs on this computer: the time and the memory a run takes |
 | [`explain`](#explain) | a saved run | says why choosers chose what they chose |
 | [`coefficients`](#coefficients) | one spec and its CSV | prints coefficients by key and alternative |
 | [`spec show`](#spec-show) | one spec | prints the joined terms and attributes |
@@ -268,7 +269,7 @@ $ choicegraph run
 
 `brisbane` and `bay-area-roads` need AequilibraE (`pip install "choicegraph[aequilibrae]"`). An example is copied whole: `--extends` takes a starter.
 
-- **The folder** must not exist, or be empty. Its `.gitignore` keeps `inputs/`, `runs/` and `local.yaml` out of Git.
+- **The folder** must not exist, or be empty. Its `.gitignore` keeps `inputs/`, `runs/`, `benchmarks/` and `local.yaml` out of Git.
 - **A copy of a project folder** has its segments, scenarios, studies, calibrations and estimations too, but not its data, runs or
   `local.yaml`. If that project extends another, the copy is one project with the files of both.
 - **`project.yaml` ends with the settings that people change most**, as comments. Take the `# ` off a line to use it:
@@ -586,6 +587,51 @@ It takes a few minutes and is worth doing once on a computer with many cores. [H
 | `--dry-run` | time and print, and save nothing |
 | `--cores N`, `--memory 16` | as for [run](#run): the cores and the memory the runs will have |
 | `--sample`, `--inputs-dir`, `--skims-dir`, `--option`, `--packages`, `--flow` | as for [run](#run) |
+
+## benchmark
+
+```
+choicegraph benchmark PROJECT
+```
+
+Says how long a run of your project takes on this computer, and how much memory it needs. It changes nothing in the project.
+
+```text
+compile the kernels ─► for each of 3 runs: drop the skims from memory ─► choicegraph run, seen from outside
+(not timed)            └────────────────────────────────────────────►   the middle of the runs is the answer
+```
+
+With a sample of 5,000 households of the MTC starter, on a cloud machine of 4 cores:
+
+```text
+                         run 1   run 2   run 3   middle
+
+time, seconds             23.8    25.0    24.6     24.6
+memory of its own, GB      1.5     1.5     1.5      1.5
+skims in memory, GB        2.9     2.9     2.9      2.9
+both at one moment, GB     4.3     4.3     4.3      4.3
+```
+
+- **Time** is the wall clock of the whole run, from reading the data to the last step.
+- **Memory of its own** is what all the run's processes hold together at the most, without the skims that they share.
+- **Skims in memory** is how much of the skim files the computer holds, each part once. Windows does not say, so these two rows are missing there.
+
+It refuses a computer on battery or in Low Power Mode, waits for other work to end, and stops a run that swaps. A figure from
+such a computer says nothing. `--anyway` times it all the same, and the result says so. The figures go to
+`benchmarks/DATE-TIME/benchmark.json` in the project, with the machine, the version and the flags. After a stop, the same
+command with `--out` and that folder goes on from the runs that are done. Compare figures only between runs with the same flags
+on the same computer.
+
+| Option | |
+|---|---|
+| `--runs N` | the number of timed runs (default 3); the middle one counts |
+| `--out FOLDER` | where the result goes (default `PROJECT/benchmarks/DATE-TIME`) |
+| `--anyway` | time the runs although the computer is on battery or busy |
+| `--sample`, `--inputs-dir`, `--skims-dir`, `--option`, `--packages`, `--flow`, `--scenario`, `--seed` | as for [run](#run) |
+| `--memory 16`, `--cores N`, `--workers N`, `--blocks B`, `--no-compile` | as for [run](#run) |
+
+`benchmark` only measures. To find how many blocks to run at once, and save it, use [`tune`](#tune).
+The figures of choicegraph's own releases are measured with it ([how](https://github.com/asiripanich/choicegraph/blob/main/benchmarks/README.md)).
 
 ## compile
 

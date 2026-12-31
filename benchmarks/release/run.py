@@ -113,8 +113,6 @@ def measured(name: str, regions: dict[str, dict]) -> dict:
             region: {"households": found["households"], **found["middle"], "runs": found["runs"]}
             for region, found in regions.items()
         },
-        # the memory over time of the Bay Area's middle run, for its picture
-        **({"trace": regions["bay_area"]["trace"]} if "bay_area" in regions else {}),
     }
 
 
@@ -144,7 +142,9 @@ def parse(argv: list[str] | None) -> argparse.Namespace:
     trial.add_argument("--sample", help="run only these households, as choicegraph run --sample")
     args = ap.parse_args(argv)
     if not args.trial and (args.regions or args.bay_inputs or args.sample):
-        ap.error("a release is measured whole and with fixed settings; --regions, --bay-inputs and --sample need --trial")
+        ap.error(
+            "a release is measured whole and with fixed settings; --regions, --bay-inputs and --sample need --trial"
+        )
     return args
 
 
@@ -202,7 +202,7 @@ def main(argv: list[str] | None = None) -> int:
         print(text)
         return 0
     RESULT.write_text(text, encoding="utf-8")
-    return subprocess.run([sys.executable, str(HERE / "pages.py")], cwd=ROOT).returncode
+    return subprocess.run([sys.executable, str(HERE / "figures.py")], cwd=ROOT).returncode
 
 
 if __name__ == "__main__":

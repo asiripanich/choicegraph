@@ -84,8 +84,17 @@ def family(root: int) -> list[int]:
 class Cached:
     """A file, to ask how much of it is in the file cache and to drop it from there. Linux and macOS."""
 
+    path: Path
+    size: int
+    _libc: ctypes.CDLL
+    _page: int
+    _at: int | None
+    _pages: ctypes.Array[ctypes.c_char]
+    _low_bit: bytes
+
     def __init__(self, path: Path) -> None:
-        assert sys.platform != "win32"
+        if sys.platform == "win32":
+            raise OSError("Windows does not say what is in the file cache")
         libc = ctypes.CDLL(None, use_errno=True)
         libc.mmap.restype = ctypes.c_void_p
         libc.mmap.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_long]
@@ -113,7 +122,7 @@ class Cached:
         """Take the file out of the file cache, so that the next read is from the disk."""
         if sys.platform == "darwin":
             self._libc.msync(self._at, self.size, 2)  # MS_INVALIDATE
-        else:
+        elif sys.platform != "win32":
             fd = os.open(self.path, os.O_RDONLY)
             try:
                 os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)

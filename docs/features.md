@@ -55,6 +55,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | See what an edit put out of date | ○ | ✅ `status` | ✅ Results | ○ |
 | Build the kernels before a run | ✕ a run builds them | ✅ `compile` | ✕ stays in the terminal | ✕ a run builds them |
 | Find the best number of blocks at once for this computer | ✕ stays in the terminal | ✅ `tune` | ✕ shows the saved number | ✕ stays in the terminal |
+| Measure the time and memory a run takes on this computer | ✕ stays in the terminal | ✅ `benchmark` | ✕ stays in the terminal | ✕ stays in the terminal |
 
 ## Read the results
 

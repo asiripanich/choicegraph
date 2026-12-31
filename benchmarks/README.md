@@ -3,9 +3,47 @@
 | Folder | What it measures |
 |---|---|
 | `run_region.sh` (this page) | Two git refs of choicegraph on the MTC region: time per step, peak and held memory, cold and warm. The one to run for "is this change faster or smaller?" |
+| `release/` | [The release benchmark](#the-release-benchmark): the figures of every release, measured the same way |
 | `activitysim/` | choicegraph against ActivitySim and sharrow, and parity of results. The results (the whole region on a Mac) are on the [Performance page](../docs/performance.md) |
 | `kernels/`, `memory/` | Numba kernels, and what a run holds in memory |
 | `aequilibrae/` | the data scripts of the road assignment examples, and the figures of the loop's first runs |
+
+## The release benchmark
+
+The figures that the README and the docs show for a release. One command times that release's own code with
+[`choicegraph benchmark`](../docs/cli.md#benchmark), with fixed settings, and puts the result on the pages.
+
+```text
+run.py COMMIT ─► checkout + locked packages ─► choicegraph benchmark, whole regions ─► docs/_benchmark.json
+                                                                                         │ figures.py
+                                                              pages and charts ◄─ docs/_figures.yaml
+```
+
+```bash
+uv run python benchmarks/release/run.py COMMIT               # on the maintainer's Mac: the headline figures
+uv run python benchmarks/release/run.py COMMIT --four-cores  # on a Linux machine: the comparison on 4 cores
+uv run python benchmarks/release/run.py v0.7.0 --check       # after the tag: is this the code that was measured?
+```
+
+| Set | Settings | Runs |
+| --- | --- | --- |
+| on the Mac | `--cores 8 --workers 8 --memory 20` | Bay Area 3 times (the middle one counts), San Diego once |
+| on 4 cores | `--cores 4 --memory 14` | the same |
+
+Shadow prices are on, the draws are Monte Carlo and every household runs. The kernels are compiled first, and the skims are
+dropped from memory before each run. It waits for a quiet computer, and it refuses one on battery or in Low Power Mode. A run
+that is done is kept, so after a stop the same command goes on. On the Mac it takes a bit over two hours.
+
+Only a released version is measured: a release tag, or a commit with a new version that becomes it.
+
+**The data**, once per computer, in `~/choicegraph-bench` (or `--work`):
+
+| Region | Folder | How to get it |
+| --- | --- | --- |
+| Bay Area (MTC) | `data/region-full/`, `data/skims/` | `scripts/data_pack.sh build`, then `use ~/choicegraph-bench/data skims region-full`, both with `CHOICEGRAPH_DATA_PACK` set to a folder for the pack |
+| San Diego (SANDAG), 58 GB of matrices | `sandag/work/fullin/`, `sandag/work/skfull/` | `uv run --with h5py --with hdf5plugin python benchmarks/release/sandag_data.py ~/choicegraph-bench/sandag/work` |
+
+To try the benchmark on a sample without changing a page: `run.py HEAD --trial --regions bay_area --bay-inputs FOLDER`.
 
 ## Compare two refs: `run_region.sh`
 

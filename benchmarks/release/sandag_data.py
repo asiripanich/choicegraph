@@ -76,7 +76,8 @@ def store(work: Path) -> None:
     """The skim stores, without the matrices that no model reads (sandag/unused.json)."""
     import hdf5plugin
 
-    os.environ["HDF5_PLUGIN_PATH"] = hdf5plugin.PLUGIN_PATH  # the OMX files are blosc2, also in the converting processes
+    # the OMX files are blosc2, also in the converting processes
+    os.environ["HDF5_PLUGIN_PATH"] = hdf5plugin.PLUGIN_PATH
     import polars as pl
 
     from choicegraph.twozone import write_two_zone_store
@@ -141,14 +142,15 @@ def share_equal(work: Path) -> None:
 def main() -> None:
     work = Path(sys.argv[1]).expanduser().resolve()
     work.mkdir(parents=True, exist_ok=True)
-    if (work / "fullin" / "land_use.parquet").exists():
-        print(f"{work} has the data already")
-        return
-    if not (work / "full" / "land_use.parquet").exists() or (work / "download").exists():
-        fetch(work)
-        (work / "download").rmdir()
-    store(work)
-    share_equal(work)
+    if not (work / "fullin" / "land_use.parquet").exists():  # the last table that store() makes
+        if not (work / "full" / "land_use.parquet").exists() or (work / "download").exists():
+            fetch(work)
+            (work / "download").rmdir()
+        store(work)
+    if not (work / "shared").exists():
+        share_equal(work)
+        (work / "shared").touch()
+    print(f"{work} has the data")
 
 
 if __name__ == "__main__":

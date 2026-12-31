@@ -1501,13 +1501,16 @@ def add_benchmark(commands: argparse._SubParsersAction) -> None:
     p.add_argument("--packages", help="comma-separated subset of packages")
     p.add_argument("--flow", help="the flow of run: to time, by name (default: the first one in project.yaml)")
     p.add_argument("--scenario", metavar="NAME|FILE", help="time the project with this scenario, as for run")
-    p.add_argument("--seed", type=int, metavar="K", help="the seed of the random draws, instead of project.yaml's seed:")
+    p.add_argument(
+        "--seed", type=int, metavar="K", help="the seed of the random draws, instead of project.yaml's seed:"
+    )
     _data_flags(p)
     p.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
     p.add_argument("--memory", metavar="GB", help="the memory a run may use, as for run (16, 16GB or 80%%)")
     p.add_argument("--cores", metavar="N", help=CORES_HELP)
     p.add_argument("--workers", metavar="N", help="blocks of households run at the same time, as for run")
     p.add_argument("--blocks", metavar="B", type=int, help="the number of blocks of households, as for run")
+    p.add_argument("--no-compile", action="store_true", help="time runs that do not compile their kernels, as for run")
     p.set_defaults(fn=cmd_benchmark)
 
 
@@ -1520,6 +1523,9 @@ def cmd_benchmark(args) -> int:
         if (value := getattr(args, name)) is not None:
             flags += [f"--{name}", str(value)]
             named += [f"--{name}", Path(value).name if name == "scenario" else str(value)]
+    if args.no_compile:
+        flags.append("--no-compile")
+        named.append("--no-compile")
     for option in args.option or []:
         flags += ["--option", option]
         key, _, value = option.partition("=")
@@ -1532,6 +1538,7 @@ def cmd_benchmark(args) -> int:
         flow=args.flow,
         scenario=args.scenario,
         seed=args.seed,
+        compile=not args.no_compile,
         save=False,
     )
     asked = Benchmark(

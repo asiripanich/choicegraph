@@ -3,8 +3,8 @@
 <text class="cg-title" x="16" y="24">The Bay Area (MTC), 2.9 million households</text>
 <text x="16" y="50" font-weight="600" font-size="12">Run time, 4 cores</text>
 <text x="308" y="50" text-anchor="end">choicegraph</text>
-<rect x="316" y="36" width="17.0" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
-<text x="339.0" y="50">16 min</text>
+<rect x="316" y="36" width="17.4" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+<text x="339.4" y="50">16 min</text>
 <text x="308" y="74" text-anchor="end">ActivitySim, published¹</text>
 <rect x="316" y="60" width="276.0" height="18" rx="3" fill="var(--cg-rest-soft, #d0ccd9)"/>
 <text x="598.0" y="74">4 h 14 min</text>
@@ -18,8 +18,8 @@
 <text class="cg-title" x="16" y="182">San Diego (SANDAG), 1.3 million households</text>
 <text x="16" y="208" font-weight="600" font-size="12">Run time, 4 cores</text>
 <text x="308" y="208" text-anchor="end">choicegraph</text>
-<rect x="316" y="194" width="184.7" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
-<text x="506.7" y="208">3 h 27 min</text>
+<rect x="316" y="194" width="184.6" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+<text x="506.6" y="208">3 h 27 min</text>
 <text x="308" y="232" text-anchor="end">ActivitySim, published¹</text>
 <rect x="316" y="218" width="276.0" height="18" rx="3" fill="var(--cg-rest-soft, #d0ccd9)"/>
 <text x="598.0" y="232">5 h 10 min</text>
