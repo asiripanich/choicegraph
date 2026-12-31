@@ -8,7 +8,7 @@ name: browser
 on:
   push:
     branches: [main]
-    paths-ignore: &docs_only
+    paths-ignore:   # as in `changes` below
       - "docs/**"
       - "CHANGELOG.md"
       - ".github/release-notes/**"
@@ -16,7 +16,6 @@ on:
       - "LICENSE"
       - "NOTICE"
   pull_request:
-    paths-ignore: *docs_only
   workflow_dispatch:
 
 concurrency:  # as in tests.yml: a run on main is left to finish
@@ -27,7 +26,35 @@ permissions:
   contents: read
 
 jobs:
+  # Whether a pull request changes more than documentation. Not paths-ignore: a workflow that never starts leaves its required
+  # check pending, and the pull request could not be merged.
+  changes:
+    name: what changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.look.outputs.code }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2   # the merge commit and main, its first parent
+          persist-credentials: false
+      - name: Look for more than documentation
+        id: look
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          code=true
+          if [ "$EVENT" = pull_request ]; then
+            files=$(git diff --name-only HEAD^1 HEAD)
+            others=$(grep -vE '^(docs/|CHANGELOG\.md$|\.github/release-notes/|README\.md$|LICENSE$|NOTICE$)' <<< "$files" || true)
+            [ -n "$files" ] && [ -z "$others" ] && code=false
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
   browser:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     name: ${{ matrix.browser }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -71,3 +98,22 @@ jobs:
         env:  # a test that hangs is named, as in tests.yml
           PYTEST_ADDOPTS: -o faulthandler_timeout=300 -o faulthandler_exit_on_timeout=true
           CHOICEGRAPH_TAB_CACHE: ~/tab-cache
+
+  # The one check that main requires of this workflow (Settings > Rules). It is green when every job above passed, or when
+  # there was only documentation to change. A job that failed, was cancelled or never ran keeps it red.
+  passed:
+    name: browser passed
+    needs: [changes, browser]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Look at the results
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          CODE: ${{ needs.changes.outputs.code }}
+          RESULT: ${{ needs.browser.result }}
+        run: |
+          echo "changes: $CHANGES, code: $CODE, browser: $RESULT"
+          [ "$CHANGES" = success ] || exit 1
+          [ "$RESULT" = success ] || { [ "$CODE" = false ] && [ "$RESULT" = skipped ]; }
