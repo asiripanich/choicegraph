@@ -6263,6 +6263,22 @@ def test_help_finds_a_topic_and_plays_its_video_and_gives_the_keyboard_back(app,
     expect(button).to_be_focused()
 
 
+def test_help_leaves_the_keyboard_in_its_box_that_is_used_as_it_opens(app, helped):
+    page = helped
+    page.goto(f"{app.url}#run")
+    page.get_by_role("button", name="Help", exact=True).wait_for()
+    # in one go, so that the box is taken the moment that it is there, before anything that the panel puts off
+    stays = page.evaluate("""async () => {
+        document.querySelector(".help-open").click();
+        for (let i = 0; i < 100 && !document.querySelector(".help input"); i++) await null;
+        const box = document.querySelector(".help input");
+        box.focus();
+        await new Promise((done) => setTimeout(done, 300));
+        return document.activeElement === box;
+    }""")
+    assert stays
+
+
 @pytest.mark.parametrize("width", [402, 360])
 def test_the_header_has_two_rows_on_a_phone_with_a_long_name_and_with_problems(ran, tmp_path, page, width):
     root = shutil.copytree(ran, tmp_path / "brisbane-with-every-zone")

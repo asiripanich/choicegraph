@@ -1,7 +1,7 @@
 // Help, on every screen: a button in the header, or the ? key, opens a panel beside the work with what can be done on the screen that
 // is open, a search over all screens, a video that plays large over the page, and the section of the docs. The topics are written in
 // docs/_help.yaml. Pictures and videos come from the docs' site and from GitHub, and only once the panel is open.
-import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
+import { html, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { focusOn } from "./common.js";
 import { LookChoice } from "./look.js";
 import { TOPICS } from "./help-topics.js";
@@ -61,7 +61,8 @@ export function HelpPanel({ at, version, commit, close }) {
   const site = `${SITE}${commit ? "dev" : version}/`;
   const [looked, setLooked] = useState(""), [picked, setPicked] = useState({}), [film, setFilm] = useState(null);
   const head = useRef(null), list = useRef(null);
-  useEffect(() => { if (head.current) head.current.focus(); }, []);
+  // before the panel is painted: later, it would take the keyboard from a box that someone types in already, and the word would be lost
+  useLayoutEffect(() => { if (head.current) head.current.focus(); }, []);
   const shown = useRef(at);  // on another screen it begins again; not as it opens, when a word may be typed already
   useEffect(() => { if (shown.current === at) return; shown.current = at; setLooked(""); setPicked({}); if (list.current) list.current.scrollTop = 0; }, [at]);
   const finds = Boolean(looked.trim()), topics = finds ? found(looked) : topicsAt(at);
