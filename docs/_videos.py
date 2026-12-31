@@ -919,10 +919,10 @@ VIDEOS = (
     Video(
         "browser-seeds",
         "Run several seeds in your browser",
-        "0:38",
+        "0:37",
         "in-your-browser",
         "In the app, online, run the project and a scenario with 4 seeds each, and see the range of each change.",
-        commit="539a12caafa9ed97fbd9ac76d5f8faa230185156",
+        commit="c8a6d5db1e7073329ad23ff5e0727872e3fb6fa4",
         section="#several-seeds-for-a-range",
         group="videos-app",
     ),
