@@ -268,6 +268,10 @@ earlier choices. This woman works in zone 19, the 22nd likeliest of 25: click it
 
 ### One choice
 
+```{raw} html
+:file: _generated/showcase/video-total-utility.html
+```
+
 ![Where the woman goes to work: the map with the probability of every zone, dark around her home, and her work outside of it; the panel with the zone she chose, highest in total utility, and bars for the other sampled zones](ui-household-choice.png)
 
 - **The box at the top** says how likely the choice was. A run [samples some zones](models/spec.md#sampling-alternatives), here 13, and chooses among these.
