@@ -13,6 +13,7 @@
 .sname small { display: block; font: var(--t-small)/1.4 var(--sans); color: var(--mut); }
 .sname small.mono { font: var(--t-code)/1.4 var(--mono); }
 .sctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.sctl > .sexample { width: 100%; font-size: var(--t-small); color: var(--mut); }
 .ssays { font-size: var(--t-small); color: var(--mut); overflow-wrap: anywhere; }
 .ssays .warn { margin-top: 2px; }
 .sfrom { font-size: var(--t-small); color: var(--mut); display: flex; flex-direction: column; align-items: flex-start; }
