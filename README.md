@@ -41,7 +41,7 @@ ActivitySim, change it in the app, or ask it questions from an AI chat.
 
 ## Faster than ActivitySim, in less memory
 
-choicegraph 0.6 runs the whole MTC region, 2.9 million households, in **5.1 minutes and 12.0 GB** on an Apple M3 Pro laptop, and San Diego, 1.3 million, in **109 minutes and 17.1 GB**. The memory leaves out the skims, which all processes share. ActivitySim's fastest published times are **110 minutes** on 24 processes (the Bay Area) and **141.1 minutes** on 40 processes (San Diego), and its memory **about 145 GB** and **about 540 GB**, from other runs on one process.
+choicegraph 0.6 runs the whole MTC region, 2.9 million households, in **5.1 minutes and 12.0 GB** on an Apple M3 Pro laptop, and San Diego, 1.3 million, in **109 minutes and 17.1 GB**. The memory leaves out the skims, which all processes share. San Diego is most likely slower because its skims, 57.9 GB, do not fit in the Mac's 36 GB of memory, so the run reads them from disk: [why](https://cg.amarin.dev/dev/performance.html#why-san-diego-takes-longer-than-the-bay-area-on-the-mac). ActivitySim's fastest published times are **110 minutes** on 24 processes (the Bay Area) and **141.1 minutes** on 40 processes (San Diego), and its memory **about 145 GB** and **about 540 GB**, from other runs on one process.
 
 <p align="center">
   <picture>

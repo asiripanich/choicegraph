@@ -14,156 +14,6 @@ from _look import FONT, alone, token
 
 CG, ASIM, SOFT = token("focus"), token("rest"), token("rest-soft")
 TEXT, LINE, PAPER = token("mid"), token("line"), token("paper")
-# Memory of choicegraph 0.6 (commit 438adb2a, 30 December 2026), whole region on 8 cores of an M3 Pro: the physical footprint of
-# all processes together, without the skims, sampled from outside; highest value in each 2 s. The middle of three runs.
-REGION_MEMORY = [
-    0.1,
-    0.6,
-    4.4,
-    7.5,
-    7.6,
-    9.2,
-    9.3,
-    9.7,
-    9.8,
-    10.0,
-    10.1,
-    10.0,
-    10.4,
-    10.4,
-    10.3,
-    10.4,
-    0.8,
-    4.3,
-    5.2,
-    6.1,
-    8.3,
-    9.7,
-    10.7,
-    11.4,
-    11.4,
-    11.4,
-    11.0,
-    9.2,
-    9.7,
-    9.7,
-    9.9,
-    9.8,
-    10.2,
-    10.3,
-    10.5,
-    10.6,
-    10.5,
-    9.3,
-    10.1,
-    11.1,
-    11.3,
-    11.0,
-    8.8,
-    8.8,
-    8.8,
-    8.7,
-    8.4,
-    7.7,
-    7.9,
-    7.8,
-    8.2,
-    8.4,
-    8.9,
-    9.7,
-    9.6,
-    9.3,
-    7.1,
-    4.9,
-    4.6,
-    5.3,
-    7.2,
-    8.3,
-    9.8,
-    10.7,
-    11.1,
-    11.2,
-    11.1,
-    10.3,
-    9.7,
-    9.6,
-    10.0,
-    10.3,
-    9.8,
-    10.1,
-    10.2,
-    10.4,
-    10.5,
-    10.1,
-    9.7,
-    10.0,
-    10.5,
-    10.6,
-    10.1,
-    8.9,
-    8.4,
-    8.5,
-    8.5,
-    8.1,
-    7.8,
-    7.5,
-    7.8,
-    7.9,
-    7.8,
-    8.4,
-    8.0,
-    7.9,
-    5.8,
-    5.3,
-    4.6,
-    5.7,
-    7.5,
-    8.6,
-    10.0,
-    10.7,
-    11.3,
-    11.1,
-    10.9,
-    10.3,
-    9.8,
-    9.8,
-    10.0,
-    10.0,
-    10.1,
-    10.2,
-    10.3,
-    10.4,
-    10.4,
-    10.5,
-    10.9,
-    11.6,
-    12.0,
-    12.2,
-    12.2,
-    12.2,
-    12.1,
-    11.7,
-    11.4,
-    11.2,
-    10.2,
-    10.1,
-    10.4,
-    10.6,
-    9.7,
-    9.6,
-    9.6,
-    8.5,
-    6.1,
-    3.8,
-    1.3,
-    1.1,
-    2.5,
-    2.4,
-    3.0,
-    4.6,
-    3.3,
-]
-REGION_PHASES = [("shared", 0, 33), ("24 blocks, 8 at once", 33, 277), ("combine", 277, 290)]
 
 
 GAPS = [  # gap in standard errors, expected by chance, seen as run, seen with the four causes removed
@@ -262,6 +112,41 @@ def region_vs():
     return "\n".join(out) + "\n"
 
 
+def skims_vs_memory(path):
+    """The skims of each region beside the memory of the Mac. Writes the SVG."""
+    left, plot = 230, 290
+    rows = [
+        ("Bay Area skims", 3.0, CG, "about 3 GB", ""),
+        ("San Diego skims", 57.9, ASIM, "57.9 GB", "the whole store"),
+        ("Mac memory", 36.0, SOFT, "36 GB", "the Mac's whole memory"),
+    ]
+    most = max(v for _, v, *_ in rows)
+    h = 120 + 34 * len(rows) + 40
+    out = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 {h}" width="760" height="{h}" '
+        f'font-family="{FONT}" font-size="13" fill="{TEXT}">',
+        f'<rect width="760" height="{h}" rx="8" fill="{PAPER}"/>',
+        '<text class="cg-title" x="20" y="28" font-size="15" font-weight="600">The skims of San Diego do not fit in the Mac\'s memory</text>',
+    ]
+    for i, (name, value, colour, said, rest) in enumerate(rows):
+        y = 60 + 34 * i
+        wide = plot * value / most
+        tail = f" · {rest}" if rest else ""
+        out.append(f'<text x="{left - 10}" y="{y + 16}" text-anchor="end">{name}</text>')
+        out.append(f'<rect x="{left}" y="{y}" width="{wide:.1f}" height="22" rx="4" fill="{colour}"/>')
+        out.append(
+            f'<text x="{left + wide + 10:.1f}" y="{y + 16}"><tspan font-weight="600" font-size="14">{said}</tspan>{tail}</text>'
+        )
+    notes = [
+        "When the skims do not fit in memory, the run has to read them from disk.",
+        "The 0.6.0 run on the Mac read 2,559 GB from disk. The Bay Area's skims fit in memory.",
+    ]
+    for i, line in enumerate(notes):
+        out.append(f'<text x="20" y="{60 + 34 * len(rows) + 16 + 20 * i}" font-size="12">{line}</text>')
+    out.append("</svg>")
+    path.write_text("\n".join(out) + "\n")
+
+
 if __name__ == "__main__":
     d = Path(sys.argv[1])
     versus = region_vs()
@@ -269,3 +154,4 @@ if __name__ == "__main__":
     for name, dark in (("light", False), ("dark", True)):  # the README has no style sheet
         (d / f"readme-{name}.svg").write_text(alone(versus, dark))
     gaps(d / "parity-gaps.svg")
+    skims_vs_memory(d / "skims-vs-memory.svg")
