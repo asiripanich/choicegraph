@@ -399,6 +399,11 @@ class TwoZoneSkims(Skims):
         """These skims with a version laid over the ones between large zones."""
         return TwoZoneSkims(SkimStack(self.large, version), self.small)
 
+    def between_large(self, name: str) -> bool:
+        """Whether a skim is between large zones, with or without pairs of small ones."""
+        self._check(name)
+        return name in self._large_names
+
     def names(self) -> set[str]:
         return self._large_names | set(self.small.pairs)
 
