@@ -5,6 +5,7 @@
 import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 import { first } from "./common.js";
 import { onPage } from "./look.js";
+import { lineOf } from "./zone-map.js";
 
 // ---------------------------------------------------------------------- what every part of the screen shows alike
 // by the number of a person, which always stands beside it; 0 is the household as one, and what a number without a colour of its own gets
@@ -287,12 +288,19 @@ export function Timeline({ h, n, choice, clock, open, skip }) {
       <${Axis} clock=${clock} still=${!!choice} from=${from} to=${to} at=${at} marks=${marks} near=${36 * (to - from) / wide} /></div>
     <div class="hh-rows">
       ${rows.map((row) => html`<div class=${row.thin ? "hh-row hh-lane" : "hh-row"} key=${row.person ? row.person.n : row.id || row.name}>${label(row)}
-        <div class="hh-track">${grid}${row.line ? html`<i class="hh-line"></i>` : null}${named(row)}${row.blocks.map((b) => block(b, !!row.mode))}${row.person ? frame(row.person) : null}</div></div>`)}
+        <div class="hh-track">${grid}${row.mode ? html`<${Way} look=${row.mode.look} />` : row.line ? html`<i class="hh-line"></i>` : null}${named(row)}${row.blocks.map((b) => block(b, !!row.mode))}${row.person ? frame(row.person) : null}</div></div>`)}
       ${!n && h.cars ? html`<${Cars} cars=${h.cars} at=${at} room=${[(t) => wide * (t - from) / (to - from), (t) => wide * (to - t) / (to - from)]} faded=${!!choice}>${grid}<//>` : null}
       <div class="hh-over" ref=${track}>${n || choice ? null : h.tours.filter((x) => x.who.length > 1).map((x) => html`<${Tie} h=${h} tour=${x} at=${at} />`)}
         ${choice ? null : html`<i class="hh-now" ref=${line}></i>`}</div>
     </div>
   </section>`;
+}
+
+// the line of a mode's row, as the map draws a trip by it: what the map's lines mean can be read off these
+function Way({ look }) {
+  const { width, dash, inner } = lineOf(look);
+  const stroke = (thick, more) => html`<line x1=${width / 2} y1="50%" x2="100%" y2="50%" stroke-width=${thick} ...${more} />`;
+  return html`<svg class="hh-way" aria-hidden="true">${stroke(width, { "stroke-dasharray": dash.join(" ") || null })}${inner ? stroke(inner, { class: "hh-inner-line" }) : null}</svg>`;
 }
 
 // the people of a tour made together, tied where it begins

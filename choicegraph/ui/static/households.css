@@ -89,6 +89,7 @@ button.hh-lab:focus-visible { outline-offset: -2px; border-radius: 6px; }
 .hh-hours .hh-lab:has(> .hh-faded) { align-items: flex-start; padding-top: 4px; }  /* above the first hour, which it would touch */
 .hh-single .hh-play + span { display: none; }  /* the button says it to a pointer and to a screen reader */
 .hh-single .hh-lab > .hh-i { margin-left: auto; color: var(--mut); }
+.hh-single .hh-hours:has(.hh-faded) .hh-tick:first-child { visibility: hidden; }  /* half of it would stand on "chosen later" */
 .hh-lane { height: 24px; }
 .hh-lane .hh-b { top: 4px; bottom: 4px; }
 .hh-lane .hh-trip::before { inset: -4px; }
@@ -102,6 +103,8 @@ button.hh-lab:focus-visible { outline-offset: -2px; border-radius: 6px; }
 .hh-flag { position: absolute; top: 4px; transform: translateX(-50%); padding: 2px 6px; border-radius: 5px; background: var(--ink); color: var(--page); font-size: var(--t-small); line-height: 1.35; }
 .hh-grid { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--thin); }
 .hh-line { position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; background: light-dark(#dcdde4, #3a3b45); }
+.hh-way { position: absolute; left: 0; top: 0; width: 100%; height: 100%; stroke: light-dark(#a9abb8, #60626f); stroke-linecap: round; }
+.hh-way .hh-inner-line { stroke: var(--page); }
 .hh-b { position: absolute; top: 5px; bottom: 5px; min-width: 2px; padding: 0 7px; border: 0; border-radius: 4px; font-size: var(--t-small); line-height: calc(var(--hh-row) - 10px); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
 .hh-stay { background: var(--hh-pale); }
 .hh-home { background: var(--soft); box-shadow: inset 0 0 0 1px var(--line); color: var(--mut); }
@@ -334,6 +337,8 @@ button.hh-b:hover { filter: brightness(.94); }
   .hh-right select { max-width: 92px; }
   .hh-pop { max-height: calc(100vh - 180px); max-height: calc(100dvh - 180px); }  /* the button is on the second line of the bar */
   .hh-single { --hh-lab: 70px; }
+  .hh-single .hh-hours .hh-lab:has(> .hh-faded) { padding-left: 6px; gap: 4px; }  /* or "chosen" is cut */
+  .hh-single .hh-faded { width: 8px; }
   .hh-lab { padding-left: 12px; gap: 6px; }
   .hh-hours .mut { font-size: var(--t-small); }
   .hh-hours .hh-lab { padding-right: 14px; }

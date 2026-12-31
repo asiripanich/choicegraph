@@ -5192,6 +5192,11 @@ def test_the_day_of_one_person_has_a_line_for_each_mode(days, page):
             ["Taxi", "taxi", "Taxi", each("taxi"), False],
             ["By ferry", "dot", "By ferry", each(""), False],
         ]
+        # each line is drawn as the map draws a trip by its mode: walk in dots, the others here solid, and none of them double
+        drawn = lanes.evaluate_all(
+            "rows => rows.map((row) => [...row.querySelectorAll('.hh-way line')].map((e) => e.hasAttribute('stroke-dasharray')))"
+        )
+        assert drawn == [[True], [False], [False], [False]]
 
 
 def test_a_choice_that_was_changed_later_and_a_time_after_midnight_say_so(days, page):

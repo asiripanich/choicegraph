@@ -232,8 +232,12 @@ only trips that take a car of the household for certain, as when someone drives 
 **Find a household** takes a number, or a part of the name of the place they live in. The list has three orders: **Least likely** (the household with the least
 likely choice of each kind first), **Most trips** and **Number**.
 
+**Random**, the button with a die, opens any household of the run. Click again for another.
+
 <details>
-<summary>What the least likely choices tell you</summary>
+<summary>What the least likely choices tell you, and what a random household does</summary>
+
+**The first of a list are there because they are unusual.** A few random households show what an ordinary day in your run looks like. Each is as likely as the others, so some stay at home. Go back in the browser for the one before.
 
 **Rare means rare for its kind.** A choice is set beside all others that the same model made in the run. One in 100 is always among the least likely 1%, so a single
 one says little. When many of one kind look odd in the same way, look at that model.
@@ -247,7 +251,7 @@ one says little. When many of one kind look odd in the same way, look at that mo
 Every choice is listed in the order it was made, with its probability. An orange diamond marks the least likely 1% of its kind. Grey means no real alternative, mostly because of
 earlier choices. This woman works in zone 19, the 22nd likeliest of 25: click it to see why.
 
-**How has a line for each mode**, so a short trip says how it was made. This woman walks to three places, takes transit to work and back, and walks again. On a busier day:
+**How has a line for each mode**, drawn as on the map, so a short trip says how it was made. This woman walks to three places, takes transit to work and back, and walks again. On a busier day:
 
 ![A day with 14 trips, each on the line of its mode: walk, transit, car or taxi](https://cg.amarin.dev/stable/_images/ui-household-modes.png)
 

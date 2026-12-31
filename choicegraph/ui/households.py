@@ -24,8 +24,8 @@ from typing import TYPE_CHECKING, Any
 
 import polars as pl
 
-from ..errors import ChoicegraphError, SpecError
 from ..core.packages.decl import HOUSEHOLDS
+from ..errors import ChoicegraphError, SpecError
 from . import whole_model
 from .choice import ChoiceInWords
 from .dashboard import Dashboard, areas_said
