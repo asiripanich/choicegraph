@@ -1,11 +1,12 @@
-"""AGENTS.md's generated blocks match the code, and the classes it names exist (see scripts/update_agents_md.py)."""
+"""AGENTS.md and its developer pages match the code, and it stays short (see scripts/update_agents_md.py)."""
 
 import importlib.util
 import subprocess
 import sys
 from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "update_agents_md.py"
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPT = ROOT / "scripts" / "update_agents_md.py"
 
 
 def test_agents_md_is_current():
@@ -22,3 +23,14 @@ def test_a_class_name_the_code_does_not_have_is_named_with_its_line():
         "AGENTS.md line 2 names World.in_slice, which choicegraph/ does not have (class World has no in_slice)",
         "AGENTS.md line 2 names Gone.away, which choicegraph/ does not have (no class Gone)",
     ]
+
+
+def test_agents_md_is_short_and_says_when_to_read_each_page():
+    text = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    assert len(text.split()) <= 2_000, "move what not every change needs to a page in docs/develop/rules/"
+    missing = [
+        p.name
+        for p in (ROOT / "docs" / "develop" / "rules").glob("*.md")
+        if p.name != "index.md" and f"| `{p.name}` |" not in text
+    ]
+    assert not missing, f"add these pages to the table of AGENTS.md: {missing}"
