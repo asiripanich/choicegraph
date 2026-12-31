@@ -77,6 +77,11 @@ are not counted. Without it a run is given the memory available when it starts, 
 both are of its limit. Files that the system only keeps in memory to read them again count as available.
 [Figures for the MTC region](performance.md#less-memory-say-how-much-you-have).
 
+**A project learns its own figure.** The first run in blocks estimates a block's memory from the MTC region, which is well above what many
+projects take. A finished run in blocks writes what its busiest block took to run.json, and the next run of the
+project uses that and 15% more, for blocks up to twice as large, on the same system with the same packages. Fewer and larger blocks
+save some time. The run says which earlier run the figure is from. A run saved with `--no-save` teaches nothing.
+
 Below about 6 GB more blocks can't help a region like MTC's: the shared phase holds every household at once while location choice finds
 its shadow prices. The run then says that the shared phase alone is over the budget, and goes on.
 
