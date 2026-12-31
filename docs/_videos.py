@@ -163,6 +163,16 @@ VIDEOS = (
         section="#what-a-run-picks",
     ),
     Video(
+        "carry-on-in-blocks",
+        "Carry on a large run from the middle",
+        "0:59",
+        "models/call",
+        "The blocks of a run save checkpoints as they go. After an edit, another run takes the steps before it from there, in any number of blocks.",
+        "Measured on a cloud machine with 4 cores and 16 GB, December 2026",
+        commit="ff8ee6f6fba3e95868c3a1bcb549c98d7d54ffdb",
+        section="#checkpoints-of-a-run-in-blocks",
+    ),
+    Video(
         "blocks-per-step",
         "Choose the blocks for each step",
         "1:13",

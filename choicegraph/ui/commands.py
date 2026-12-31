@@ -24,7 +24,7 @@ What the form sends (POST run):
     start        what scenarios start from: a saved run (--base), or :cold (--cold); empty: the run of the project as it is
     mode         fractional: shares in place of one choice for each person
     options      {name: value} of the project's own options, for these runs alone; an empty value: as the project says
-    from, name, cores, checkpoint                `choicegraph run --from` instead: the saved run to carry on from (carry.py)
+    from, name, memory, workers, cores, checkpoint    `choicegraph run --from` instead: the saved run to carry on from (carry.py)
     calibration, name, sample, passes, cores, options, resume    `choicegraph calibrate` instead
     find         `choicegraph find` instead: {what, low, high, until, value, is, within, runs, again}
     split        {run, base, again}: `choicegraph compare RUN --parts` instead, asked for in Results
@@ -207,10 +207,6 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
     at_once = _whole(args, "at_once", "Runs at once", 1)
     machine = _machine(args)
     whole = _text(args, "checkpoint") == "all"
-    if whole and (machine["--memory"] or machine["--workers"]):
-        raise SpecError(
-            "Checkpoints: a run that keeps them goes in one piece, so leave Memory and Blocks at once empty"
-        )
     if not several and (of["study"] or at_once or any(machine.values())):
         raise SpecError(ONE_PROCESS.format("one run at a time, no study, and nothing to say of the machine"))
     mode, own = _text(args, "mode"), _options(root, args, decl)
@@ -327,10 +323,10 @@ def _carried_on(root: Path, args: dict, several: bool) -> Command:
     name = _name(_text(args, "name") or free_name(root, runs.DEFAULT_NAME if usual == "run" else usual))
     if name == source:
         raise SpecError(f"The run that it carries on from stays as it is: give the new one another name than {source}")
-    machine = _whole(args, "cores", "Processor cores", 1)
-    if machine and not several:
-        raise SpecError("the app, online, has one process, so there is nothing to say of the cores")
-    flags = {"--name": name, "--cores": machine, "--checkpoint": "all" if _text(args, "checkpoint") == "all" else ""}
+    machine = _machine(args)
+    if any(machine.values()) and not several:
+        raise SpecError("the app, online, has one process, so there is nothing to say of the machine")
+    flags = {"--name": name, **machine, "--checkpoint": "all" if _text(args, "checkpoint") == "all" else ""}
     short = folder.relative_to(root).as_posix() if folder.is_relative_to(root) else str(folder)
     return Command(
         ("run", "--from", str(folder), *_flags(flags)),

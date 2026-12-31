@@ -53,7 +53,8 @@ memory: 14.2 GB (15.9 GB available at start, less a 10% margin of 1.7 GB on 16.9
 
 - **One piece, when blocks would save little time**: a run on one core, or one of fewer than about 33,000 households on 4 cores (80,000 on 2).
 - **One piece, when blocks could change a result**: where a Python step of your own [works out one number from every
-  row](https://cg.amarin.dev/stable/models/write-your-own-step.html#5-blocks-and-chunks), where rows of an input link two households, or where project.yaml asks for checkpoints.
+  row](https://cg.amarin.dev/stable/models/write-your-own-step.html#5-blocks-and-chunks), where rows of an input link two households, or where you ask for a
+  [checkpoint that blocks can't make](https://cg.amarin.dev/stable/models/call.html#checkpoints-of-a-run-in-blocks).
   A run that finds such rows late begins again in one piece, and says so.
 - **It takes more memory than one piece**, within the budget: 4.3 GB and not 2.9 GB in the run above. For less, give `--workers 1`
   or a smaller `--memory`.
@@ -196,7 +197,7 @@ piece, whatever the memory, also one with a step that can't run in blocks.
 A python summary that reads a household table keeps the columns it reads whole in the combine phase. Name the columns it needs
 (`reads: [trips.auto_distance]`), or have it take other [summaries](https://cg.amarin.dev/stable/models/summaries.html) instead (`summaries: [trips_by_zone]`).
 
-Blocks do not go with `--from`, `--until` or `--checkpoint`.
+Blocks do not go with `--until`. They [make checkpoints, and carry on from them](https://cg.amarin.dev/stable/models/call.html#checkpoints-of-a-run-in-blocks).
 
 ## Blocks for one step: `blocks:`
 

@@ -92,7 +92,7 @@ def test_the_command_takes_the_rest_from_the_run_and_leaves_that_as_it_is(city):
         return commands.plan(city, args)
 
     got = typed(**{"from": "base", "name": "again", "cores": "2", "checkpoint": "all", "sample": "10", "memory": "8"})
-    assert got["commands"] == ["choicegraph run --from runs/base --name again --cores 2 --checkpoint all"]
+    assert got["commands"] == ["choicegraph run --from runs/base --name again --memory 8 --cores 2 --checkpoint all"]
     assert (got["saves"], got["way"], got["no_base"]) == ({"from/base": "again"}, [], False)
     shutil.copytree(city / "runs/base", city / "runs/run-2")
     assert typed(**{"from": "run-2"})["saves"] == {"from/run-2": "run-3"}  # and not run-2-2

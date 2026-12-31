@@ -7,7 +7,6 @@ from polars.testing import assert_frame_equal
 
 import pnr_capacity_project
 from blockdata import (
-    MODE,
     MOVES,
     OWN_HOUSEHOLDS,
     TRUCK_TOURS,
@@ -21,6 +20,7 @@ from blockdata import (
     plan_of,
     shadow_with_tours,
     whole_run,
+    with_steps,
 )
 from choicegraph.core.launch import RunRequest
 from choicegraph.core.packages.phases import SHARED
@@ -30,49 +30,6 @@ from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.world.layout import WORKING, Layout
 from choicegraph.core.world.share import overlap
 from choicegraph.errors import DataError, SpecError
-
-# a number that every tour takes part in, the choices of a model that ran before, and what a zone gets from every tour
-MORE_STEPS = '''
-
-def crowding(step):
-    """Whether each tour goes by bus, less the share of all that do, and how many tours go to each zone."""
-    tours = step.table("tours").select("tour_id", "commute_mode", person_id="person")
-    tours = tours.join(step.table("persons").select("person_id", zone_id="workplace_zone_id"), on="person_id")
-    step.attach("tours", tours.select("tour_id", gap=(pl.col("commute_mode") == "bus") - (pl.col("commute_mode") == "bus").mean()))
-    step.attach("zones", tours.group_by("zone_id").agg(tours_to=pl.len().cast(pl.Int64)))
-
-
-def look_back(step):
-    """What the log says of a tour's person and mode, whichever phase of the run chose it, and what its zone has."""
-    place = step.log.choices("workplace_location").select(person_id="key", zone_id="option")
-    mode = step.log.choices("commute_mode").select(tour_id="key", mode="option")
-    tours = step.table("tours").select("tour_id", person_id="person").join(mode, on="tour_id").join(place, on="person_id")
-    tours = tours.join(step.table("zones").select("zone_id", seen="tours_to"), on="zone_id")
-    step.attach("tours", tours.select("tour_id", "seen", back=pl.col("zone_id") * 10 + pl.col("mode")))
-'''
-STEPS = """  - python: steps.crowding
-    reads: [tours, persons]
-    writes: [tours.gap, zones.tours_to]
-  - python: steps.look_back
-    reads: [log, tours, persons, zones]
-    writes: [tours.back, tours.seen]
-  - model: models/way_back.yaml
-"""
-
-
-def with_steps(path, method="ctramp", late=False, **asked):
-    """shadow_with_tours and three steps more. asked: the blocks each step asks for, by its name."""
-    project = shadow_with_tours(path, method, late=late)
-    work = project / "packages" / "work"
-    edit(work / "package.yaml", more=STEPS)
-    edit(work / "steps.py", more=MORE_STEPS)
-    (work / "models" / "way_back.yaml").write_text(MODE.replace("model: commute_mode", "model: way_back"))
-    if asked:
-        edit(
-            project / "project.yaml",
-            more="steps:\n" + "".join(f"  work.{s}: {{blocks: {n}}}\n" for s, n in asked.items()),
-        )
-    return project
 
 
 def parts(plan, where="before"):

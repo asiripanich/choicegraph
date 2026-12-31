@@ -422,7 +422,7 @@ def _keep(ws: "Workspace", loaded: "_Loaded") -> dict:
             "save",
             "checkpoints",
             control=_checkpoints(project.holds("save", "checkpoints"), _to_carry_on_from(loaded)),
-            says="Lets a run start again from the middle. It is then run in one piece, so a big one takes longer.",
+            says="Lets a run start again from the middle, for some disk space.",
         ),
         project.row(
             "save",

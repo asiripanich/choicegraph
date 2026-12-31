@@ -36,7 +36,7 @@ from ..world.links import partitioned_entities
 
 if TYPE_CHECKING:
     from ..lint.graph import SystemGraph
-    from ..packages.runplan import PlanLoop
+    from ..packages.runplan import PlanLoop, RunPlan
     from ..project import Project
 
 
@@ -105,6 +105,13 @@ class Plan:
     own_numbers: list[tuple[str, bool]] = field(default_factory=list)
     # why a run that nobody asked to divide stays in one piece where that fits the memory: blocks could change what it does
     whole_because: str = ""
+    # the position of the first step that leaves something for the end of the run (trips to add up, a file in parts), or that
+    # is in a loop: a run in blocks makes its checkpoints, and carries on from one, up to it (core.parallel.places)
+    left_from: int = 0
+
+    def places(self) -> list[int]:
+        """The positions of the steps that a run in blocks can make a checkpoint before: not the first."""
+        return list(range(1, min(self.left_from + 1, len(self.steps))))
 
     def own_note(self, shared: bool, mark: str = "") -> str:
         """What to say of own_numbers, '' for none. shared: also of those that only several processes of the shared phase
@@ -274,8 +281,6 @@ def _whole_because(project: Project, plan: Plan) -> str:
     if plan.own_numbers:
         text, _ = plan.own_numbers[0]
         return f"blocks would change a number that the project's own code works out from every row: {text}"
-    if project.decl.save.checkpoints.on:
-        return "project.yaml asks for checkpoints, which a run in blocks does not make"
     if not plan.shared_alone and plan.loop is None:
         return ""  # its processes check the rows below as they load them (core.world.checks), and stop the run
     decl = project.declarations
@@ -403,6 +408,9 @@ def _plan(project: Project, graph: SystemGraph, apart: bool = True) -> Plan:
         plan.alone[part.steps[0].position] = _alone(project, part.steps, order, partitioned)
     _check_reads(plan, order, touched, writes_od)
     plan.own_numbers = _own_numbers(project, plan, order, partitioned)
+    plan.left_from = next(
+        (s.position for (pkg, i), s in zip(order, plan.steps) if _leaves(plan, run, pkg.steps[i], s)), len(order)
+    )
     before_loop = reasons.get(last) == BEFORE_LOOP
     made = plan.made = _rows_made(plan, order, touched, partitioned, last if before_loop else last - 1)
     if made:
@@ -435,6 +443,12 @@ def _wrong_blocks(planned: Planned, n: int, step: StepDecl, meets: bool, shared:
     if shared is not None:
         return f"asks for blocks: {n}, and it runs once, with the steps before the blocks ({shared})"
     return ""
+
+
+def _leaves(plan: Plan, run: RunPlan, step: StepDecl, planned: Planned) -> bool:
+    """Whether a step leaves something for the end of the run, or is in a loop (Plan.left_from)."""
+    waits = planned.phase in (COMBINE, ONCE) or step.joins() or isinstance(step, MatricesStep)
+    return waits or run.loop_of(planned.position) is not None
 
 
 def _first_rows(order, touched, partitioned: frozenset[str]) -> int:

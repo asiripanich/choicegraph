@@ -16,7 +16,9 @@ reads them:
 Deleting `state/` keeps every output, and a finished run with `save: {state: false}` has only the shadow prices in it
 (core.saved.state `drop`). A checkpoint, and each part of a run in blocks, is a small saved
 run with the inner layout it always had: world/, log/, state/ (extra, chains, matrices, skims), shadow_prices/ at its own
-top (`flat`), and outputs/ with what the steps before it wrote; a run holds its checkpoints in state/checkpoints.
+top (`flat`), and outputs/ with what the steps before it wrote; a run holds its checkpoints in state/checkpoints. The
+checkpoint of a run in blocks has world/, log/ and state/ in saves/<phase>/<process>/, a small saved run for each process
+that had a share of the households, and what they share at its top (core.parallel.places).
 """
 
 from __future__ import annotations
@@ -27,7 +29,10 @@ from pathlib import Path
 OUTPUTS = "outputs"
 STATE = "state"
 SKIMS = "state/skims"  # the versions a loop writes
+SAVES = "saves"  # of a checkpoint of a run in blocks: what each process of each phase saved
 WORKING = (
+    "carried",
+    "places",
     "blocks",
     "shared",
     "parts",
@@ -46,8 +51,9 @@ class Layout:
 
     @classmethod
     def of(cls, root: str | Path) -> "Layout":
-        """The layout a folder on disk has: a checkpoint keeps its log at its top, a run in state/."""
-        return cls(root, flat=(Path(root) / "log").is_dir())
+        """The layout a folder on disk has: a checkpoint keeps its log, or the saves of its blocks, at its top, a run in
+        state/."""
+        return cls(root, flat=any((Path(root) / name).is_dir() for name in ("log", SAVES)))
 
     @property
     def state(self) -> Path:
@@ -117,6 +123,14 @@ def shared_saves(base: Path, processes: int) -> list[Path]:
     keyed share of the households). base: the run's folder, or that of a pass of a loop (core.parallel.passes)."""
     where = base / "shared"
     return [where] if processes == 1 else [where / str(r) for r in range(processes)]
+
+
+def phases_of(checkpoint: Path) -> list[list[Path]]:
+    """What a checkpoint of a run in blocks is made of: the saves of each phase so far, of which the last hold the
+    households as the checkpoint has them. None for a checkpoint that one process saved."""
+    numbered = lambda folder: sorted(folder.iterdir(), key=lambda p: int(p.name))
+    where = checkpoint / SAVES
+    return [numbered(phase) for phase in numbered(where)] if where.is_dir() else []
 
 
 def block_saves(base: Path, blocks: int) -> list[Path]:

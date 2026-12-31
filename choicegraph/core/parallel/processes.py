@@ -58,11 +58,15 @@ class Job:
     warm: Warm = COLD  # where a scenario's loop and its shadow prices start
     # the segments whose tables the run works out as it ends (core.panels.kept); None: it keeps its state, or nothing
     segments: Mapping[str, Segment] | None = None
+    carried_on: dict | None = None  # what run.json says of the run whose checkpoint this one carries on from
     specs: Path | None = None  # the file of the specs the hub parsed and compiled (`hand_over_specs`)
     # ---- of one phase
     place: str = ""  # what the log and the errors call it: shared phase; pass 2, once
     within: str = ""  # the part of the run's folder that it saves in: that of a pass of a loop (core.parallel.passes)
     carried: Carried | None = None  # from the phases before it; None: it is the first
+    places: tuple[
+        int, ...
+    ] = ()  # the positions of the plan before which its processes save their shares (core.parallel.places)
     steps: int | None = None  # the steps each of its processes runs
     verbose: bool = False  # a line for every step on the console
     live: bool = False  # the hub draws a screen, so what a process prints goes to it, to put above

@@ -54,7 +54,8 @@ from ..world.links import partitioned_entities
 from ..world.log import ChoiceLog
 from .hub import Hub, Outcome, Ran, Start
 from .merge import merge, read_shadow_rounds, read_skipped, read_steps, write_skipped
-from .phase_work import OncePass, SharedPass, shared
+from .phase_work import OncePass, PhaseResult, Rest, SharedPass, shared
+from .places import Before
 
 
 @dataclass
@@ -123,7 +124,7 @@ class _Keeping:
         assert job.plan.loop is not None
         return cls(hub, wanted, job.folder, job.plan.loop)
 
-    def add(self, k: int, start: list[Path], last: _Pass, looped: Looped) -> None:
+    def add(self, k: int, last: _Pass, looped: Looped) -> None:
         """Compare pass k with the one before, and save it if it is kept."""
         job = self.hub.job
         decl = job.request.decl()
@@ -198,9 +199,37 @@ def _chosen(files: dict[str, tuple[bool, list[Path]]]) -> Iterator[tuple[str, pl
         yield model, passes.compared(pl.scan_parquet(found), fractional)
 
 
-def run_passes(hub: Hub) -> Outcome:
+def before_the_blocks(hub: Hub, before: Before | None = None) -> tuple[PhaseResult, list[list[Path]]]:
+    """The steps up to where the blocks start, or before the loop that runs in passes: what its process gives back, and the
+    saves of every phase so far. before: the checkpoint that the run carries on from, which has some of them."""
+    plan = hub.job.plan
+    assert plan.split is not None
+    lp, over = plan.loop, before.position if before else 0
+    stop = plan.split.position if lp is None else lp.first
+    steps = sum(s.position >= over for s in plan.steps_in(SHARED, "before"))
+    processes = hub.shared_procs if lp is None else 1
+    name, note, place = ("shared", "", "shared phase") if lp is None else ("before the loop", ", together", "")
+    if processes > 1:
+        note = f", on {processes} processes"
+    elif lp is None and hub.job.at_once > 1 and plan.shared_alone:
+        note = f" (in one process: {plan.shared_alone})"
+    phases = before.phases if before else []
+    work = (
+        Rest(phases[-1], stop, True, tuple(phases), first=before.checkpoint, loop=lp is not None, sums=False)
+        if before
+        else shared
+    )
+    done, saves = hub.run(
+        work, name, steps, note=note, place=place, processes=processes, before=phases, span=(over, stop)
+    )
+    if before is not None:
+        done = replace(done, rows=done.rows + before.rows)
+    return done, [*phases, saves]
+
+
+def run_passes(hub: Hub, before: Before | None = None) -> Outcome:
     """Run the plan's loop pass by pass, then what is left of the run (core.parallel.blocks.run calls this when the
-    plan has a loop that runs in blocks)."""
+    plan has a loop that runs in blocks). before: the checkpoint that the run carries on from."""
     plan, lp, board = hub.job.plan, hub.job.plan.loop, hub.board
     assert lp is not None
     looped = Looped()
@@ -208,10 +237,11 @@ def run_passes(hub: Hub) -> Outcome:
     keep_versions = lp.keep_versions
     if keeping is not None:  # what a pass read must outlive what it writes, until it is saved
         lp = replace(lp, settings=replace(lp.settings, keep_versions=None))
-    first, start = hub.run(shared, "before the loop", len(plan.steps_in(SHARED, "before")), note=", together")
+    first, start = before_the_blocks(hub, before)
     board.say(f"{mark('good', 'before the loop done')} in {hub.seconds} s ({len(first.steps)} steps)")
-    looped.take(start)
-    last, done, k = _Pass(LoopState(lp), frozenset(), [], [start], [], 0), False, 0
+    for saves in start:
+        looped.take(saves)
+    last, done, k = _Pass(LoopState(lp), frozenset(), [], start, [], 0), False, 0
     while k < lp.max_iterations and not done:
         k += 1
         board.loop_pass(f"pass {k}")
@@ -222,7 +252,7 @@ def run_passes(hub: Hub) -> Outcome:
         row = last.state.row()
         looped.rows.append(row)
         if keeping is not None:
-            keeping.add(k, start, last, looped)
+            keeping.add(k, last, looped)
             hub.prune_skims(keep_versions)
         change, done = row["demand_change"], row["converged"]
         said = [] if change is None else [f"demand changed {change:.2%}"]
@@ -248,12 +278,12 @@ def first_pass(hub: Hub) -> Outcome:
     before the loop, the pass's shared phase and its blocks."""
     plan, lp = hub.job.plan, hub.job.plan.loop
     assert lp is not None
-    first, start = hub.run(shared, "before the loop", len(plan.steps_in(SHARED, "before")))
-    state, before, rows = LoopState(lp, 1), [start], first.rows
+    first, start = before_the_blocks(hub)
+    state, before, rows = LoopState(lp, 1), start, first.rows
     meeting = plan.steps_in(SHARED, "in")
     if meeting:
         done, saves = hub.run(
-            SharedPass(start[0], lp.first + len(meeting), None),
+            SharedPass(tuple(start), lp.first + len(meeting), None),
             "shared",
             len(meeting),
             within="passes/1",
@@ -261,13 +291,15 @@ def first_pass(hub: Hub) -> Outcome:
             processes=hub.shared_procs,
         )
         assert done.carried.loop is not None
-        state, rows, before = done.carried.loop, rows + done.rows, [start, saves]
+        state, rows, before = done.carried.loop, rows + done.rows, [*start, saves]
     ran = hub.parts(plan.parts("in"), before, within="passes/1", state=state, sums=False)
     return hub.outcome(rows + sum(r.done.rows for r in ran), passes=1)
 
 
-def _run_pass(hub: Hub, lp: PlanLoop, k: int, start: list[Path], last: _Pass, looped: Looped, keep_raw: bool) -> _Pass:
-    """Pass k of the loop. start: the save of the steps before the loop. last: the pass before. keep_raw: hold the
+def _run_pass(
+    hub: Hub, lp: PlanLoop, k: int, start: list[list[Path]], last: _Pass, looped: Looped, keep_raw: bool
+) -> _Pass:
+    """Pass k of the loop. start: the saves of the phases before the loop. last: the pass before. keep_raw: hold the
     matrices of the pass as summed."""
     plan = hub.job.plan
     meeting, once = (plan.steps_in(phase, "in") for phase in (SHARED, ONCE))
@@ -281,7 +313,7 @@ def _run_pass(hub: Hub, lp: PlanLoop, k: int, start: list[Path], last: _Pass, lo
         if hub.shared_procs == 1:  # a step on one of several may not read it (StepContext.kept)
             state.kept = last.state.kept
         done, of_shared = hub.run(
-            SharedPass(start[0], lp.first + len(meeting), left),
+            SharedPass(tuple(start), lp.first + len(meeting), left),
             f"{name}, shared",
             len(meeting),
             place=f"{name}, shared phase",
@@ -294,7 +326,7 @@ def _run_pass(hub: Hub, lp: PlanLoop, k: int, start: list[Path], last: _Pass, lo
         state, rows = done.carried.loop, done.rows
         looped.take(of_shared)
     summed = frozenset(state.msa)
-    before = [start, of_shared] if of_shared else [start]
+    before = [*start, of_shared] if of_shared else start
     ran = hub.parts(
         plan.parts("in"),
         before,
