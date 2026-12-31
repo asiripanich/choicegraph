@@ -35,6 +35,7 @@
 .hh-right { flex: none; margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .hh-right select { max-width: 180px; padding: 6px 8px; }
 .hh-right .btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; }
+.hh-right .btn .hh-word { text-box: trim-both cap alphabetic; position: relative; top: .5px; }  /* the capitals, not the line, are level with the icon, whatever the font */
 .hh-right .btn[aria-expanded="true"] { background: var(--hover); }
 
 /* the box that finds a household */
