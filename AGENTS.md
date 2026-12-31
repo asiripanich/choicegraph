@@ -60,6 +60,7 @@ merge and record the results in the PR.
 `.github/workflows/tests.yml` and `docs-check.yml` run on GitHub's own runners (`ubuntu-latest`, and `windows-latest` and `macos-latest` for the tests), never on a
 self-hosted one, because a PR from a fork runs them. The kernel cache comes from `actions/cache`.
 `main` can require three checks, which every pull request has: `tests passed` and `browser passed` (the last job of each workflow, green too when only documentation changed) and `sphinx build`. `rerun.yml` asks again for a Mac that GitHub did not give; it never runs a failed test again.
+`pr-text.yml` fails a pull request whose title, description or commit messages hold a private link or path (`scripts/check_pr_text.py` has the list), and runs again when the description is edited.
 `browser.yml` clicks through `choicegraph ui` in real browsers (`tests/test_browser.py`, marker `browser`): change a label or a screen of the app and run it with `--browser chrome`.
 `scripts/ui_tab/` runs the app inside a browser tab with no server, on Pyodide: `tab.py` has the app and a run in a worker each (on a phone one worker does both, for its memory), `lacks.py` what stands in for what
 Python lacks there (threads, Parquet), `page.js` and `worker.js` join them, and `build.py` makes the page of the docs, with `agencies.py` for ActivitySim's examples in it and `roads.py` for the one with road traffic, whose AequilibraE `aequilibrae_wasm/compile.py` compiles (Linux only; a new version of Pyodide or AequilibraE needs new addresses there). `packed.py` holds the travel times of Brisbane with all its zones in a tenth of the room. `tests/test_ui_tab.py` tests it without a browser and
@@ -243,6 +244,12 @@ These were decided by the project owner. Don't change them without being asked.
 - **One PR per model or feature.** It may include the small core change that feature
   needs. Core changes that alter shared design or other projects (like link naming)
   get their own PR first.
+- **One shape for PR descriptions.** `.github/pull_request_template.md`: video cover, 1 to 3 sentences,
+  `## What changes`, `## Checked`, with empty parts left out. `gh api` and `--body` do not fill the
+  template in, so write the body in this order yourself.
+- **Show what changes.** A new feature has a short video, its cover at the very top of the description. A small repair that users
+  can see has before and after pictures. A change inside the code or to tests needs only a short text. Elsewhere, add a picture
+  or a graph where it helps. Video files never go into `main`.
 - **Tests stay quick.** Tiny fixtures by default; anything over about a second gets
   `@pytest.mark.slow` (or `benchmark` if it needs outside data). The test run fails
   any unmarked test that uses over 3 s of CPU time (`QUICK_LIMIT` in `tests/conftest.py`), not counting
