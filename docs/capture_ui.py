@@ -91,6 +91,25 @@ class Camera:
         print(name)
 
 
+def disk_space(camera: "Camera", data: Path, folder: Path) -> None:
+    """The Disk space page of a project with a base run that keeps its checkpoints, a scenario's run, and a run that failed."""
+    folder.mkdir()
+    project = new(folder, "disk_region", data, settings="")
+    (project / "scenarios").mkdir(exist_ok=True)
+    (project / "scenarios" / "dearer_fuel.yaml").write_text("constants: {costPerMile: 30}\n", encoding="utf-8")
+    for words in (("--checkpoint", "all"), ("--scenario", "dearer_fuel"), ("--name", "first_try")):
+        command(project, "run", *words).wait()
+    record = project / "runs" / "first_try" / "run.json"
+    meta = json.loads(record.read_text(encoding="utf-8"))
+    record.write_text(json.dumps({**meta, "status": "failed"}), encoding="utf-8")
+    camera.serve(project)
+    camera.go("project/disk", height=760)
+    camera.page.get_by_role("checkbox", name=re.compile("failed or stopped")).check()
+    camera.page.get_by_role("checkbox", name=re.compile("Tables and choices")).check()
+    camera.page.get_by_role("button", name=re.compile(r"Free (about )?\d")).wait_for()
+    camera.shoot("ui-project-disk")
+
+
 def type_number(page: Page, label: str, number: str) -> None:
     page.wait_for_timeout(500)  # the page may still be reading the files again after the last edit
     page.get_by_role("textbox", name=label).first.fill(number)
@@ -669,6 +688,7 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         edits(camera)
         settings(camera, project)
         saved_tables(camera, project)
+        disk_space(camera, data, folder / "disk")
         only_what_changed(camera, project)
         few_need(camera, folder / "segments", data)
         phone = browser.new_context(device_scale_factor=2, has_touch=True, is_mobile=True).new_page()

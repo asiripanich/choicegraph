@@ -13,6 +13,7 @@ on each page of the tab, in [the app](ui.md).
 | | [Choice simulation](#choice-simulation) | the method, the random seed, no available alternative |
 | **Runs** | [Run size and speed](#run-size-and-speed) | households, memory and cores |
 | | [Saved outputs](#saved-outputs) | tables and choices, checkpoints, the folder of the runs |
+| | [Disk space](#disk-space) | what the runs take, and deleting some of it |
 | **Files** | [Settings files](#settings-files) | the files themselves |
 
 **Coming from ActivitySim:** the tab stands for `settings.yaml`, the `CONSTANTS:` of each model's YAML, and options such as `chunk_size`.
@@ -141,6 +142,16 @@ A run always writes its results. These say what it saves beside them, and where:
 | **Checkpoints** | [a checkpoint](models/call.md#checkpoints-as-the-run-goes) after the steps you pick, so that after an edit [only what changed runs again](ui-run.md#run-only-what-changed) |
 | **Passes of a loop** | keeps [what each pass did](models/loops.md#look-inside-each-pass), to find why a loop does not settle |
 | **Folder of the runs** | where the runs are on this computer, as they can take many GB |
+
+## Disk space
+
+![Disk space: a box for each part that can go, with what you lose and what it frees, then a box for each whole run. Two parts are ticked, and the button says Free 2.5 MB](ui-project-disk.png)
+
+The page measures the runs and lists what can go. **By kind** leaves the results of finished runs. **Whole runs** deletes a run with its results. Tick some, and the button says what
+they free together. Press it, and the app asks once more, with what you lose. There is no undo, and nothing goes by itself.
+
+A run that is going, or that a going run starts from, can't be ticked. Inputs, skims and models are never touched.
+The same from a terminal: [`choicegraph prune`](cli.md#prune).
 
 (files)=
 ## Settings files

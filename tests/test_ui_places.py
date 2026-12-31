@@ -203,7 +203,7 @@ def test_the_pages_of_the_project_tab_have_a_row_for_each_key_that_is_said_to_be
 
 def test_the_app_lists_a_page_for_all_that_the_server_has_pages_of():
     listed = re.findall(r'^  \["(\w+)", "', (STATIC / "project-screen.js").read_text(encoding="utf-8"), re.MULTILINE)
-    assert sorted(listed) == sorted(["tables", *pages.PAGES, "files"])
+    assert sorted(listed) == sorted(["tables", *pages.PAGES, "files", "disk"])
 
 
 def test_every_key_has_a_title_which_the_rows_and_the_list_of_changes_show():

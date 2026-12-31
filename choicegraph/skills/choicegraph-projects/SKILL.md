@@ -54,7 +54,7 @@ Read a reference page when you need its rules, not all of them first:
 5. **Run it all.** Leave `--sample` out. A big run needs no option: it picks its blocks by the cores and the free memory.
    `--memory GB` holds it to less. See "A big run" below.
 6. **Read the results.** A run is saved to `runs/NAME/` (`--name NAME`, default `base`; a rerun under the same
-   name replaces it). `choicegraph list PROJECT` shows the saved runs. The files to open are in
+   name replaces it). `choicegraph list PROJECT` shows the saved runs, and `choicegraph prune PROJECT` lists what of them can be deleted to free disk (it deletes only with a flag, and asks first: let the user choose). The files to open are in
    `runs/NAME/outputs/PACKAGE/` (Parquet and CSV; the starter README names them). `choicegraph explain RUN MODEL
    --shares` says how a model's choices split; without `--shares`, and with `--where option=WALK` or `--where
    key=ID`, it says why, from the saved run (no rerun needed); `--detail` adds a table of every term. `--what-if` says

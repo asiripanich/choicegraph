@@ -287,7 +287,8 @@ class Board:
         warned = {n: notes for n, b in beside.items() if (notes := self._notes(b, without, len(shown_of(b.base))))}
         top = own[0]
         if _stateless(ours[0]):
-            warned[base] = ["it keeps no tables (save: {state: false}), so the rows of each table are not known"]
+            gone = saved_runs.why_no_state(ours[0].meta)
+            warned[base] = [f"it keeps no tables ({gone}), so the rows of each table are not known"]
         elif asked:
             with self._lock:
                 if meant := self._ask(ours[0], lambda index: index.notes(asked)):
@@ -449,7 +450,7 @@ class Board:
         first, asked = self._run(run).first, segments.parse("filter", dict(filters)).filters if filters else {}
         if _stateless(first):
             raise SpecError(
-                f"{run} kept its results only (save: {{state: false}}), so what its people could choose can't be worked "
+                f"{run} kept its results only ({saved_runs.why_no_state(first.meta)}), so what its people could choose can't be worked "
                 "out: run it again with --option save.state=true"
             )
         with self._lock:
@@ -497,7 +498,7 @@ class Board:
         for one in {str(r.folder): r for pair in pairs for r in pair}.values():
             if _stateless(one):
                 raise SpecError(
-                    f"{one.name} kept its results only (save: {{state: false}}), so where its rows are can't be told: run "
+                    f"{one.name} kept its results only ({saved_runs.why_no_state(one.meta)}), so where its rows are can't be told: run "
                     "it again with --option save.state=true"
                 )
         filters = view.said["filters"]
@@ -861,7 +862,7 @@ class Board:
         name = next((n for n, (f, _) in sets.items() if segments.same(f, asked)), None)
         if name is None:
             raise SpecError(
-                f"{run.name} keeps no tables (save: {{state: false}}), so a filter reaches it only as a segment that was "
+                f"{run.name} keeps no tables ({saved_runs.why_no_state(run.meta)}), so a filter reaches it only as a segment that was "
                 "saved before it ran: save this filter as a segment, and run it again"
             )
         shown, decl = _declared(run)
@@ -1255,7 +1256,8 @@ def _stateless(run: Results) -> bool:
 
 
 def _cannot_leave_out(run: Results, n: int) -> str:
-    return f"{run.name} keeps no tables (save: {{state: false}}), so it can't be shown without the {_several(n, 'household')}"
+    why = saved_runs.why_no_state(run.meta)
+    return f"{run.name} keeps no tables ({why}), so it can't be shown without the {_several(n, 'household')}"
 
 
 def _declared(run: Results, of_models: bool = True) -> tuple[Panels, Declarations]:

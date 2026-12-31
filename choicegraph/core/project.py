@@ -1614,8 +1614,9 @@ class Project:
             see = f" (see {log})" if log.exists() else f": {meta['message']}" if meta.get("message") else ""
             raise DataError(f"the run in {folder} {state}, so it cannot be read back{see}")
         if not meta["saved_run"]:
+            how = "had its tables and choices deleted by choicegraph prune" if runs.pruned(meta) else None
             raise DataError(
-                f"{folder} was run with save: {{state: false}}, so it kept its results only: its tables, summaries and "
+                f"{folder} {how or 'was run with save: {state: false}'}, so it kept its results only: its tables, summaries and "
                 f"matrices are in {Layout(folder).outputs}, and the choices and the state that load, explain and --from "
                 "read are gone. Run it again with --option save.state=true to keep them"
             )

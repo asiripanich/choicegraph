@@ -43,7 +43,7 @@ import polars as pl
 
 from . import __version__, schema
 from ._near import near
-from .core import agent_skills, examples, new, own_files, status
+from .core import agent_skills, examples, new, own_files, prune, status
 from .core.calibration import calibrate, observed
 from .core.calibration.progress import GOES_ON, Progress
 from .core.calibration.solve import reason_text
@@ -2090,6 +2090,114 @@ class _Parser(argparse.ArgumentParser):
         sys.exit(2)
 
 
+def add_prune(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "prune",
+        help="free the disk that the runs take: lists what can go, and deletes only what you ask for",
+        description="With none of --failed, --checkpoints, --detail and --run it lists what can go and deletes nothing. "
+        "It never touches inputs, skims or models, nor a run that is going.",
+    )
+    p.add_argument("project", nargs="?", help="the project folder (default: the one this folder is in)")
+    p.add_argument("--failed", action="store_true", help="delete the runs that failed or were stopped")
+    p.add_argument(
+        "--checkpoints",
+        action="store_true",
+        help="delete the checkpoints of runs; of a run that others start from, only with --run",
+    )
+    p.add_argument(
+        "--detail",
+        action="store_true",
+        help="delete the tables and choices of finished runs; their results stay, but Explain and new filters do not",
+    )
+    p.add_argument(
+        "--run",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="this run: alone, all of it; with --failed, --checkpoints or --detail, that of it. Can be given again",
+    )
+    p.add_argument("--yes", action="store_true", help="delete without asking first")
+    p.set_defaults(fn=cmd_prune)
+
+
+def cmd_prune(args) -> int:
+    root = Path(args.project) if args.project else runs.find_project()
+    if root is None:
+        raise SpecError("no project.yaml in this folder or above: give the project folder")
+    kinds = [kind for kind in prune.KINDS if getattr(args, kind)]
+    survey = prune.Survey(root)
+    if not kinds and not args.run:
+        _say_offers(survey)
+        return 0
+    asked = prune.picks(kinds, args.run)
+    items = survey.items(asked)
+    for name, reason in survey.busy.items():
+        if name in survey.runs:
+            show(said(note(f"runs/{name} is left alone: {reason}")))
+    if not items:
+        show("nothing to delete")
+        return 0
+    if not args.yes:
+        if not sys.stdin.isatty():
+            raise SpecError("nothing was deleted: add --yes to delete without being asked")
+        _say_items(items)
+        try:
+            yes = input("delete? [y/N] ").strip().lower() in ("y", "yes")
+        except EOFError:
+            yes = False
+        if not yes:
+            show("nothing was deleted")
+            return 0
+    done = prune.prune(root, asked)
+    for line in done.notes:
+        show(said(note(line)))
+    for item in done.items:
+        if item.restores is not None:
+            show(f"runs/{item.run.name} is the finished run again that was kept as {item.restores.name}")
+    show(f"{mark('good', 'freed')} {runs.size_of(done.freed)}")
+    return 0 if len(done.items) == len(items) else 1
+
+
+def _say_items(items: list[prune.Item]) -> None:
+    what = {
+        prune.RUN: "all of it",
+        prune.FAILED: "all of it",
+        prune.CHECKPOINTS: "checkpoints",
+        prune.DETAIL: "tables and choices",
+    }
+    rows = [(item.run.name, what[item.kind], runs.size_of(prune.freed(item.paths))) for item in items]
+    widths = [max(len(row[i]) for row in rows) for i in range(3)]
+    for item, (name, kind, size) in zip(items, rows):
+        then = f"  {', '.join(item.scenarios)} would run every step" if item.scenarios else ""
+        show(f"  {mark('strong', name.ljust(widths[0]))}  {kind.ljust(widths[1])}  {size.rjust(widths[2])}{then}")
+    roughly = "about " if prune.about(items) else ""
+    show(f"frees {roughly}{runs.size_of(prune.freed(prune.paths_of(items)))}. Lost for good:")
+    for kind in dict.fromkeys(item.kind for item in items):
+        show(f"  {prune.LOST[kind]}")
+
+
+def _say_offers(survey: prune.Survey) -> None:
+    offers = prune.offers(survey)
+    show(f"{survey.folder} takes {mark('strong', runs.size_of(prune.used(survey.folder)))}")
+    for name, reason in survey.busy.items():
+        if name in survey.runs:
+            show(said(note(f"runs/{name} is left alone: {reason}")))
+    if not offers:
+        show("nothing to delete but whole runs (choicegraph list names them): --run NAME")
+        return
+    rows = [("what", "frees", "what is lost")]
+    rows += [(offer.what, runs.size_of(offer.freed), offer.lost) for offer in offers]
+    widths = [max(len(row[i]) for row in rows) for i in range(2)]
+    for n, (what, size, lost) in enumerate(rows):
+        line = f"  {what.ljust(widths[0])}  {size.rjust(widths[1])}  {lost}"
+        show(mark("quiet", line) if n == 0 else line)
+    show("nothing was deleted; delete with " + mark("next", "--failed, --checkpoints, --detail or --run NAME"))
+    for offer in offers:
+        kind, run = offer.pick
+        if run is not None:
+            show(f"  the checkpoints of {run} go with: " + mark("next", f"--{kind} --run {run}"))
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The command line's parser, without running anything. A command is in one place above: add_NAME declares its flags,
     and cmd_NAME below it does the work and returns the exit code."""
@@ -2105,6 +2213,7 @@ def build_parser() -> argparse.ArgumentParser:
         add_estimate,
         add_config,
         add_list,
+        add_prune,
         add_compare,
         add_compare_activitysim,
         add_calibrate,

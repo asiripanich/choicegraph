@@ -220,16 +220,28 @@ def list_runs(root: str | Path) -> list[dict]:
     return out
 
 
+def size_of(bytes_: int) -> str:
+    """A number of bytes as a reader takes it: 512 B, 1.2 MB, 3.4 GB."""
+    x = float(bytes_)
+    for unit in ("B", "KB", "MB"):
+        if x < 1000:
+            return f"{x:.0f} {unit}" if unit == "B" else f"{x:.1f} {unit}"
+        x /= 1000
+    return f"{x:.1f} GB"
+
+
+def pruned(meta: dict) -> bool:
+    """Whether `choicegraph prune` took the tables and choices of the run of this run.json."""
+    return "detail" in meta.get("pruned", ())
+
+
+def why_no_state(meta: dict) -> str:
+    """What left a run whose run.json says saved_run: false without its tables and choices."""
+    return "choicegraph prune" if pruned(meta) else "save: {state: false}"
+
+
 def format_runs(rows: list[dict]) -> str:
     """The table `choicegraph list` prints, with marks (core.reporting.colour)."""
-
-    def size(n: int) -> str:
-        x = float(n)
-        for unit in ("B", "KB", "MB", "GB"):
-            if x < 1000 or unit == "GB":
-                return f"{x:.0f} {unit}" if unit == "B" else f"{x:.1f} {unit}"
-            x /= 1000
-        return ""
 
     table = [["name", "status", "started", "seconds", "peak GB", "sample", "scenario", "seed", "disk"]]
     for r in rows:
@@ -246,7 +258,7 @@ def format_runs(rows: list[dict]) -> str:
                 str(opts.get(SAMPLE_OPTION, "all")) if "options" in m else "-",
                 str(m.get("scenario") or "-"),
                 str(m.get("seed", "-")),
-                size(r["bytes"]),
+                size_of(r["bytes"]),
             ]
         )
     widths = [max(len(row[i]) for row in table) for i in range(len(table[0]))]

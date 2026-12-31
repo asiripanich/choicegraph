@@ -27,6 +27,7 @@ prints the same options.
 | [`promote`](#promote) | the YAML and the skim names | makes a scenario the project, and what the project was a scenario |
 | [`import`](#import) | another tool's configs | turns an ActivitySim configs folder into a project |
 | [`list`](#list) | each run's run.json | lists the project's saved runs |
+| [`prune`](#prune) | the runs | frees disk, only what you ask for |
 | [`status`](#status) | a saved run and the YAML | says which steps of a saved run an edit made stale |
 | [`compare`](#compare) | saved runs | puts the results of scenarios beside their base run's |
 | [`compare activitysim`](#compare-activitysim) | a finished ActivitySim run | lists the choices that differ from ActivitySim's, model by model |
@@ -448,7 +449,33 @@ base            finished  2026-12-16 09:12  612.4    6.4      50000   -         
 dearer_driving  finished  2026-12-16 10:30  598.1    6.4      50000   dearer_driving  0     1.8 GB
 ```
 
-A run whose process is gone without writing its end shows as `stopped`. To delete a run, delete its folder: `rm -r runs/NAME`.
+A run whose process is gone without writing its end shows as `stopped`. To delete runs, or parts of them, use [`prune`](#prune).
+
+## prune
+
+Frees the disk that the runs take. With no flag it lists what can go and what you lose, and deletes nothing. With flags it shows what goes and asks before it does.
+
+```console
+$ choicegraph prune myproject
+myproject/runs takes 4.1 GB
+  what                           frees  what is lost
+  1 failed or stopped run      40.4 MB  each goes whole, logs too; nothing that finished
+  tables and choices of 5 runs  2.1 GB  no more Explain, Who gains, new filters or carrying on for them, nor road times for a scenario to start from
+  checkpoints of base           750 MB  an edit, or running dearer_fuel, then computes every step again
+nothing was deleted; delete with --failed, --checkpoints, --detail or --run NAME
+  the checkpoints of base go with: --checkpoints --run base
+```
+
+| Flag | What goes |
+| --- | --- |
+| `--failed` | runs that failed or were stopped. A finished run that such a run was to replace comes back |
+| `--checkpoints` | [checkpoints](models/call.md#checkpoints-as-the-run-goes), but those of runs that others start from |
+| `--detail` | the tables and choices of finished runs: all of `state/` but the shadow prices and checkpoints. Results stay |
+| `--run NAME` | that run, all of it. With one of the flags above, only that part of it, also of a run that others start from. Can be given again |
+| `--yes` | delete without asking, for scripts |
+
+It never touches inputs, skims or models. It leaves alone a run that is going, the run that a going one starts from, and a folder whose `run.json` it cannot read.
+The space it says is the space it frees: a file that a run that stays also links to counts for nothing. [More](run-output.md#free-disk-space).
 
 ## status
 

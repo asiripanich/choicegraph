@@ -18,6 +18,7 @@ first page, which opens and makes projects, has answers of its own (start.py).
     GET estimation/...      start, survey, numbers, picked, setup, plan, report, listed, specifications, pair, ahead, terms: an estimation, from setting it up to what it
                              found (estimation_setup.py), and going: the one that the app started (estimating.py)
     GET settings?page=  one page of the project's own settings: constants (pages.py)
+    GET disk            the runs, what they take and what of them can go (disk_page.py)
     GET scenarios       what every scenario changes, side by side; scenarios/problems: those that would not run;
                              scenarios/notes: what to know of what they change for one group of people;
                              scenarios/numbers?model=   the coefficients that a row can be of; scenarios/row?id=   a row that no
@@ -56,6 +57,7 @@ first page, which opens and makes projects, has answers of its own (start.py).
     GET network/homes?run=&what=&of=&time=   where those live who use one road, or one line, of a run
     POST dashboard/segment   add a segment to segments.yaml ({name, filters, description, replace, seen}; dry: only say its lines)
     POST dashboard/save      write the tables of {base, runs, segment}, as `choicegraph compare` does
+    POST disk           delete what was ticked: {picks: [[kind, run], ...]}; dry: true only says what it would free
     POST edit           one edit of a model's files: {step, file, op, ...} (edits.py); answers the step again. Or of a settings
                              file of the project: {file, op: set_key, path, value, was}, {file, op: set_text, text, was}
                              (settings.py); page: answers that page of settings again
@@ -102,6 +104,7 @@ from . import (
     calibration_setup,
     carry,
     dashboard,
+    disk_page,
     estimation_edit,
     estimation_setup,
     files_page,
@@ -205,6 +208,8 @@ class Answers:
                 return vocabulary.names_of(ws, query.get("id", ""), query.get("file") or None)
             case "settings":
                 return pages.page(ws, query.get("page", ""))
+            case "disk":
+                return disk_page.shown(ws)
             case "scenarios":
                 return scenario_sheet.sheet(ws)
             case "scenarios/problems":
@@ -267,6 +272,10 @@ class Answers:
     def _done(self, route: str, body: dict) -> object:
         ws = self.workspace
         match route:
+            case "disk":
+                if body.get("dry"):
+                    return disk_page.would(ws, body)
+                return self._with_other_names(lambda: disk_page.free(ws, body))
             case "edit":
                 args = {k: v for k, v in body.items() if k not in ("step", "file", "op")}
                 return ws.edit(str(body.get("step", "")), body.get("file") or None, str(body.get("op")), args)
