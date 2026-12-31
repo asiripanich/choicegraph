@@ -64,12 +64,12 @@ which, and the columns between them). `choicegraph graph PROJECT -o page.html` m
 
 ## Faster than ActivitySim, in less memory
 
-The whole MTC region, 2.9 million households, takes **4.8 minutes and 12.2 GB** on a laptop. ActivitySim's best published figures are
-110 minutes and 145 GB, on other machines ([every figure, and how it was measured](performance.md#against-activitysim), and
+The whole MTC region, 2.9 million households, takes **5.1 minutes and 12.0 GB** on a laptop, and San Diego **109 minutes and 17.1 GB**. ActivitySim's published figures on 4 cores are
+254 and 310 minutes, and its memory about 145 and 540 GB, from other runs ([every figure, and how it was measured](performance.md#against-activitysim), and
 [why choicegraph is faster](why-faster.md)).
 
 ```{image} _static/performance/region-vs.svg
-:alt: Whole MTC region. Run time: choicegraph 0.6 4.8 minutes, ActivitySim 110 minutes on 24 processes. Peak memory: choicegraph 12.2 GB without the skims, ActivitySim 145 GB in another run, on one process, which took 10.7 hours. ActivitySim's figures are the best its developers have published, on other machines.
+:alt: Two whole regions, choicegraph 0.6 on a laptop beside ActivitySim's published figures. Bay Area: 5.1 minutes and 12.0 GB, ActivitySim 254 minutes on 4 cores and about 145 GB. San Diego: 109 minutes and 17.1 GB, ActivitySim 310 minutes on 4 cores and about 540 GB. The machines differ, so read this as a rough guide.
 :width: 100%
 ```
 
