@@ -232,6 +232,27 @@ def test_a_run_that_fits_goes_in_blocks_for_its_cores_and_says_why_or_why_not(tm
     assert pick.blocks is None and "tours rows are made before the blocks" in pick.why
 
 
+def test_at_most_half_of_a_large_machines_processors_run_blocks_at_once():
+    for cores_, most in ((1, 1), (4, 4), (8, 8), (11, 8), (16, 8), (17, 8), (18, 9), (28, 14), (64, 32), (128, 64)):
+        assert budget.most_at_once(cores_) == most, cores_
+
+
+def test_a_large_machine_runs_more_than_8_at_once_and_a_small_run_takes_fewer(tmp_path):
+    plan = plan_of(shadow_with_tours(tmp_path / "project", "ctramp"))
+
+    def at_once(households, cores_, limit):
+        return budget.pick(households, gb(limit), plan=plan, cores=cores_).at_once
+
+    for cores_ in (11, 16):  # up to 16 processors, 8 at the most
+        assert at_once(2_875_192, cores_, 500.0) == 8
+    assert at_once(2_875_192, 32, 500.0) == 16
+    assert at_once(2_875_192, 50, 500.0) == 24  # 25 would be allowed: 24 is within 5% of the fastest
+    assert at_once(45_000, 50, 500.0) < at_once(2_875_192, 50, 500.0)
+    assert at_once(2_875_192, 50, 16.0) < 24  # memory still rules
+    pick = budget.pick(2_875_192, gb(64.0), plan=plan, cores=50)
+    assert pick.fits and pick.phases["shared"] <= 64.0  # the shared phase on as many processes
+
+
 def test_a_run_nobody_divided_stays_in_one_piece_where_blocks_could_change_it(tmp_path):
     project = shadow_with_tours(tmp_path / "project", "ctramp")
     assert plan_of(project).whole_because == ""
@@ -384,6 +405,17 @@ def test_workers_auto_keeps_the_blocks_the_user_gave(tmp_path, monkeypatch):
         assert main(["run", str(project), *auto, "--memory", limit]) == 0
     assert main(["run", str(project), *auto]) == 0  # 4 GB: what is available, less the margin
     assert asked == [(40, 4), (40, 3), (40, 1), (40, 1)]  # as many at once as fit, the shared phase on as many too
+
+
+def test_workers_auto_on_a_large_machine_is_what_a_run_picks(tmp_path, monkeypatch):
+    from choicegraph.cli import main
+
+    project = shadow_with_tours(tmp_path / "project", "ctramp")
+    asked = fake_blocks(monkeypatch)
+    monkeypatch.setattr(budget, "count_households", lambda decl, options: 2_875_192)
+    monkeypatch.setattr(cores, "available", lambda: 50)
+    assert main(["run", str(project), "--workers", "auto", "--memory", "500", "--no-compile", "-q"]) == 0
+    assert asked[0][1] == 24  # of 25 at most, not 12 (half of half the processors)
 
 
 def test_workers_that_do_not_fit_are_lowered_and_it_is_said():

@@ -1517,9 +1517,9 @@ def add_run(commands: argparse._SubParsersAction) -> None:
     p.add_argument(
         "--workers",
         metavar="N",
-        help="run N blocks of households at the same time (a number; 1: one after another; auto: as many as the cores, "
+        help="run N blocks of households at the same time (a number; 1: one after another; auto: as many as the cores, up to 8 or half of them, "
         "in blocks however small the run). The shared phase (steps where households meet) runs on N processes too when shadow prices are the "
-        "only place they meet, else on one. The choices are the same as in one piece. Default: as many as the cores and the memory allow, and one piece "
+        "only place they meet, else on one. The choices are the same as in one piece. Default: as many as the cores (up to 8, or half of them) and the memory allow, and one piece "
         "for a run so small that blocks would save little time",
     )
     p.add_argument(

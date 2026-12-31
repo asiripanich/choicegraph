@@ -642,7 +642,7 @@ def _split(request: RunRequest, memory: float | None, workers: int | str | None,
                 )
             return None
         one_piece = budget.one_piece_gb(households, loop=has_loop(decl))
-        if one_piece <= limit.gb and (why := budget.why_whole(households, budget.cores_at_once())):
+        if one_piece <= limit.gb and (why := budget.why_whole(households, _cores.available())):
             fit = f"{households:,} households in one piece (about {one_piece:.1f} GB): {why}"
             runlog.say(mark("quiet", f"memory: {limit.gb:.1f} GB ({limit.how}); {fit}"))
             return None
@@ -712,14 +712,13 @@ def _by_workers(
         return None
     picked = None
     notes: list[str] = []
-    cores = budget.cores_at_once()
     if households is not None and limit is not None and workers == "auto":  # which asks for as many at once as fit
         asked = replace(limit, asked=True)
-        picked = budget.pick(households, asked, plan=plan, cores=cores, blocks=request.blocks)
+        picked = budget.pick(households, asked, plan=plan, blocks=request.blocks)
     if picked is not None and picked.blocks is not None:
         blocks, at_once = picked.blocks, picked.at_once
     else:
-        want = workers if isinstance(workers, int) else cores
+        want = workers if isinstance(workers, int) else budget.cores_at_once()
         shared = not plan.shared_alone
         blocks, at_once, notes = budget.for_workers(households, limit, want, request.blocks, shared=shared)
     if households is not None and limit is not None:
