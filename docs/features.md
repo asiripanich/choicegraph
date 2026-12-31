@@ -51,6 +51,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | Choose the seed, cores and memory | ✅ `cg.run`, cores in local.yaml | ✅ `run` | ✅ Run | ○ |
 | Follow a run, and stop it | ○ | ✅ `run`, and Ctrl-C | ✅ Run | ✅ `run_status`, `stop_run` |
 | Carry on from the middle of a run | ✅ `run_until`, `finish`, `cg.resume`, `checkpoint_to` | ✅ `run --from` | ✅ Run › Only what changed | ○ |
+| Run only the steps that a scenario changes | ✅ `cg.run` | ✅ `run --scenario` | ✅ Run | ✅ `run_scenario` |
 | Keep each pass of a loop, to debug it | ✅ `Project` | ✅ `run --option save.passes=all`, `explain --pass` | ✅ Project › Saved outputs | ○ |
 | See what an edit put out of date | ○ | ✅ `status` | ✅ Results | ○ |
 | Build the kernels before a run | ✕ a run builds them | ✅ `compile` | ✕ stays in the terminal | ✕ a run builds them |

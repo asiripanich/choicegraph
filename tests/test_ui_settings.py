@@ -437,7 +437,7 @@ def test_a_setting_says_its_value_and_whether_the_project_the_starter_or_nobody_
         "sample": (1000, "this project", True), "skip_failed_households": ("none", "standard value", False),
         "options.households": (3000, "../city", False), "options.firms": (2000, "../city", False),
         "save.reasons": ("all", "../city", False), "save.state": (True, "standard value", False),
-        "save.margin": (False, "standard value", False), "save.checkpoints": ("none", "standard value", False),
+        "save.margin": (False, "standard value", False), "save.checkpoints": ("auto", "standard value", False),
         "save.passes": ("none", "standard value", False),
     }  # fmt: skip
     assert run["sample"]["note"] == "to try" and run["sample"]["below"] == "all"

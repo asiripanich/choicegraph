@@ -53,7 +53,7 @@ WORK/run/
 | `outputs/skipped_households.parquet` | the households the run [left out](https://cg.amarin.dev/stable/models/spec.html#utilities), if any | you |
 | `state/` | the tables as the run ended, the [choice log](https://cg.amarin.dev/stable/concepts/choice-log.html), a loop's last skims, shadow prices, checkpoints and kept passes of a loop | `explain`, `Project.load`, `cg.model`, `--from` |
 | `config/` | a copy of what the run was made from: `project.yaml`, `constants.yaml`, the models and their coefficients | `explain`, `cg.model` |
-| `run.json` | how the run went: status, time, peak memory, seed, how many households it had, options, the version of choicegraph and the project's git commit, and of one [carried on](https://cg.amarin.dev/stable/cli.html#run) from another run, which one (`carried_on`) | `list`, `compare` |
+| `run.json` | how the run went: status, time, peak memory, seed, how many households it had, options, the version of choicegraph and the project's git commit, and of one that took steps [from another run](scenario-reuse.md), which one (`carried_on`) | `list`, `compare` |
 | `steps.csv` | [the time and memory of each step](#the-time-and-memory-of-each-step) | you |
 | `run.log` | what the run printed, every step of every block, and the traceback if it failed | you |
 | `progress.jsonl` | a line as each step starts and ends, [while the run goes](#follow-a-run-from-a-program) | programs |
@@ -172,7 +172,7 @@ full traceback: runs/base/run.log
 | `stopped` | was stopped with Ctrl-C |
 | `checkpoint` | stopped before the step that `--until` names, and can be carried on |
 
-To start again from the middle, a run must have saved [checkpoints](https://cg.amarin.dev/stable/models/call.html#checkpoints-as-the-run-goes); they are off by default.
+To start again from the middle, a run must have saved [checkpoints](https://cg.amarin.dev/stable/models/call.html#checkpoints-as-the-run-goes); the project's own run saves them after each stage.
 
 ## Run again under the same name
 
@@ -195,7 +195,7 @@ A run writes the results that its `run:` lists. `save:` in `project.yaml` says w
 ```yaml
 save:
   reasons: 1%            # whose reasons to keep, for `choicegraph explain`; default: none
-  checkpoints: all       # save the run after each step, to carry on from; default: none
+  checkpoints: all       # save the run after each step, to carry on from; default: auto
   state: true            # false keeps the results only, not what `state/` holds to read back; default: true
   margin: true           # keep how far ahead of the runner-up each choice came; default: false
   passes: all            # keep each pass of a loop, to find out why it does not settle; default: none
@@ -204,12 +204,12 @@ save:
 | key | takes | more |
 | --- | --- | --- |
 | `reasons` | `none`, `all`, a share of the households such as `1%`, or `{households: [1001, 1002]}` | [the choice log](https://cg.amarin.dev/stable/concepts/choice-log.html#whose-reasons-are-kept) |
-| `checkpoints` | `none`, `all`, a list of steps, or `{steps:, keep: latest}` | [checkpoints](https://cg.amarin.dev/stable/models/call.html#checkpoints-as-the-run-goes) |
+| `checkpoints` | `auto`: after each stage, in a run that [scenarios start from](scenario-reuse.md). `stages`, `all`, `none`, a list of steps, or `{steps:, keep: latest}` | [checkpoints](https://cg.amarin.dev/stable/models/call.html#checkpoints-as-the-run-goes) |
 | `state` | `true`, or `false`, which does not go with `checkpoints` or `passes` | below |
 | `margin` | `true` or `false` | [the choice log](https://cg.amarin.dev/stable/concepts/choice-log.html#how-big-it-is) |
 | `passes` | `none`, `all`, a list such as `[1, 2]`, or `{last: 3}` | [look inside each pass](loops.md#look-inside-each-pass) |
 
-Leave `save:` out and a run keeps its state, no reasons, no checkpoints, no passes and no margins. For one run, use
+Leave `save:` out and a run keeps its state, no reasons, no passes and no margins, and checkpoints only where scenarios start from it. For one run, use
 `--option save.reasons=1%`, `--option save.state=false`, `--option save.passes=all` or `--checkpoint all`.
 
 ### Keep the results only
@@ -222,7 +222,7 @@ in `state/` but the shadow prices goes once the run has finished. You can also d
 - It can't be loaded, explained or carried on from. The message says so.
 - The [Results screen](ui-results.md#compare) of `choicegraph ui` shows it for everyone and for the segments that `segments.yaml` had when it ran (kept
   in `outputs/panels.parquet`), but under no other filter.
-- A scenario's loop can't [start from its road times](scenarios.md#starting-from-another-run). Keep the base run whole, and only
+- A scenario's loop can't [start from its road times](scenario-reuse.md). Keep the base run whole, and only
   the results of its scenarios.
 - `compare` can't leave out the households that either run skipped.
 
