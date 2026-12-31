@@ -49,7 +49,7 @@ figures that ActivitySim's developers have published are **110 minutes** and **1
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/performance/readme-dark.svg">
-    <img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/performance/readme-light.svg" alt="Whole MTC region. Run time: choicegraph 0.6 4.8 minutes, ActivitySim 110 minutes on 24 processes. Peak memory: choicegraph 12.2 GB without the skims, ActivitySim 145 GB in another run, on one process. ActivitySim's figures are the best its developers have published, on other machines." width="760">
+    <img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/performance/readme-light.svg" alt="Whole MTC region. Run time: choicegraph 0.6 4.8 minutes, ActivitySim 110 minutes on 24 processes. Peak memory: choicegraph 12.2 GB without the skims, ActivitySim 145 GB in another run, on one process, which took 10.7 hours. ActivitySim's figures are the best its developers have published, on other machines." width="760">
   </picture>
 </p>
 

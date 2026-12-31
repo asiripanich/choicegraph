@@ -43,7 +43,7 @@ A faster run is only worth having if the results agree: they do, and [Match with
 **These are the best figures that ActivitySim's developers have published for the whole region. The machines differ, so read them as a rough guide.**
 
 ```{image} _static/performance/region-vs.svg
-:alt: Whole MTC region. Run time: choicegraph 0.6 4.8 minutes, ActivitySim 110 minutes on 24 processes. Peak memory: choicegraph 12.2 GB without the skims, ActivitySim 145 GB in another run, on one process. ActivitySim's figures are the best its developers have published, on other machines.
+:alt: Whole MTC region. Run time: choicegraph 0.6 4.8 minutes, ActivitySim 110 minutes on 24 processes. Peak memory: choicegraph 12.2 GB without the skims, ActivitySim 145 GB in another run, on one process, which took 10.7 hours. ActivitySim's figures are the best its developers have published, on other machines.
 :width: 100%
 ```
 

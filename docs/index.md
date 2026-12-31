@@ -69,7 +69,7 @@ The whole MTC region, 2.9 million households, takes **4.8 minutes and 12.2 GB** 
 [why choicegraph is faster](why-faster.md)).
 
 ```{image} _static/performance/region-vs.svg
-:alt: Whole MTC region. Run time: choicegraph 0.6 4.8 minutes, ActivitySim 110 minutes on 24 processes. Peak memory: choicegraph 12.2 GB without the skims, ActivitySim 145 GB in another run, on one process. ActivitySim's figures are the best its developers have published, on other machines.
+:alt: Whole MTC region. Run time: choicegraph 0.6 4.8 minutes, ActivitySim 110 minutes on 24 processes. Peak memory: choicegraph 12.2 GB without the skims, ActivitySim 145 GB in another run, on one process, which took 10.7 hours. ActivitySim's figures are the best its developers have published, on other machines.
 :width: 100%
 ```
 

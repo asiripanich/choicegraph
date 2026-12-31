@@ -225,9 +225,9 @@ def region_vs():
         ),
     ]
     out = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 326" width="760" height="326" '
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 344" width="760" height="344" '
         f'font-family="{FONT}" font-size="13" fill="{TEXT}">',
-        f'<rect width="760" height="326" rx="8" fill="{PAPER}"/>',
+        f'<rect width="760" height="344" rx="8" fill="{PAPER}"/>',
         '<text class="cg-title" x="20" y="28" font-size="15" font-weight="600">The whole Bay Area, 2.9 million households</text>',
     ]
     for title, top, rows in panels:
@@ -245,8 +245,9 @@ def region_vs():
     notes = [
         "The machines differ, so read this as a rough guide.",
         "choicegraph: a laptop (Apple M3 Pro, 36 GB), 8 cores, December 2026. Its skims add about 3 GB.",
-        "ActivitySim: its developers' best published figures, with sharrow, 2024. The time and the memory are from",
-        "two runs. The memory run took 10.7 hours on a 512 GB server; the machine of the time run is not named.",
+        "ActivitySim's two figures come from two separate runs by its developers, both with sharrow, in 2024:",
+        "•  a fast one on 24 processes: 110 minutes, memory not published, machine not named;",
+        "•  a slow one on one process: 145 GB of memory, 10.7 hours long, on a 512 GB server.",
     ]
     for i, line in enumerate(notes):
         weight = ' font-weight="600"' if i == 0 else ""
