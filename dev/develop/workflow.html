@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/c0d41dcd4b7abb850ace2987ace473853c912d5e">c0d41dc</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/46bbfb547c5231cf0c0c3004be57f454725f8a02">46bbfb5</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -637,7 +637,8 @@ then lead nowhere. It downloads ActivitySim's example data (18 MB) and the shape
 </div>
 <ol class="arabic simple">
 <li><p><strong>Open the release pull request:</strong> the version in <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>, the date in <code class="docutils literal notranslate"><span class="pre">CHANGELOG.md</span></code>, and the release's description in
-<code class="docutils literal notranslate"><span class="pre">.github/release-notes/X.Y.Z.md</span></code>, a copy of <code class="docutils literal notranslate"><span class="pre">TEMPLATE.md</span></code> beside it. When the release holds work by others than the maintainer, its <strong>🙏 Thanks</strong> section
+<code class="docutils literal notranslate"><span class="pre">.github/release-notes/X.Y.Z.md</span></code>, a copy of <code class="docutils literal notranslate"><span class="pre">TEMPLATE.md</span></code> beside it. For a new X.Y its checks fail until <a class="reference internal" href="#public-figures">the public figures</a>,
+the roadmap and the README's video are of that release. When the release holds work by others than the maintainer, its <strong>🙏 Thanks</strong> section
 names each of them, with what they did and their pull request.</p></li>
 <li><p><strong>Merge it, and merge nothing else until the release is out.</strong> The full tests, macOS too, and the browser tests run on that commit. When a
 job is red or got no machine, repair it or run it again.</p></li>
@@ -648,6 +649,31 @@ upload to PyPI and the release's docs start by themselves. PyPI never takes the 
 </ol>
 <p><strong>Something wrong in the draft?</strong> Merge the repair. New notes change its description at once, and new code moves the draft when its tests have
 passed. Don't edit it on GitHub: the next update writes over that.</p>
+<details>
+<summary>The public figures</summary>
+<p><code class="docutils literal notranslate"><span class="pre">docs/_figures.yaml</span></code> holds every time and amount of memory that the README and the main pages show, with its version, machine, draw method,
+source and date. <code class="docutils literal notranslate"><span class="pre">tests/test_figures.py</span></code> holds the pages and charts to it: change a figure there and on each page that it lists.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>What fails for a new release</p></th>
+<th class="head"><p>What to do</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>a figure of choicegraph's is older</p></td>
+<td><p>measure it again, or keep it for this release: <code class="docutils literal notranslate"><span class="pre">kept:</span> <span class="pre">{at:</span> <span class="pre">&quot;X.Y&quot;,</span> <span class="pre">why:</span> <span class="pre">...}</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>the roadmap does not mark it out</p></td>
+<td><p>mark it in <code class="docutils literal notranslate"><span class="pre">docs/roadmap.md</span></code> and <code class="docutils literal notranslate"><span class="pre">docs/_static/roadmap.svg</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>the README's video is older</p></td>
+<td><p>make it again, or keep it: <code class="docutils literal notranslate"><span class="pre">readme_video:</span></code> in the same file</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</details>
 <details>
 <summary>Which commit is released</summary>
 <p>The newest commit of <code class="docutils literal notranslate"><span class="pre">main</span></code> with the version of <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> on which the tests and the browser tests passed. While that version is out
