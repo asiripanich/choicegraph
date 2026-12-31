@@ -835,7 +835,7 @@ VIDEOS = (
         "1:09",
         "ui-roads",
         "A road's card says who drives there, and where each share likely is: many sampled trips give a narrow range, few a wide one.",
-        commit="08c197f636c4ae28411b2da8b76e9cefe01fb75f",
+        commit="eb3baa953c51b707d7c29970eac532216df402a8",
         section="#who-uses-it",
         group="videos-app",
     ),
