@@ -442,7 +442,6 @@ class Board:
         panel: str = "",
         filters: Mapping[str, str] | None = None,
         by: tuple[str, str] | None = None,
-        likely: bool = False,
     ) -> dict:
         """What the choosers of a decision could choose in the run (of several seeds, the first), beside what they chose
         (core.dashboard.could)."""
@@ -454,7 +453,7 @@ class Board:
             )
         with self._lock:
             still = saved_runs.claim(first.folder)
-            found = self._ask(first, lambda i: could.could(i, self._about_rows(i.decl), panel, asked, by, likely))
+            found = self._ask(first, lambda i: could.could(i, self._about_rows(i.decl), panel, asked, by))
             still()
             return {"run": run, **found}
 

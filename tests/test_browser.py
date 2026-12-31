@@ -2722,9 +2722,7 @@ def test_what_people_could_choose_beside_what_they_chose(app, page, city):
     shows("short_walks", "income < 60000")
     page.get_by_label("Group by").select_option("households.cars")
     card.get_by_role("columnheader", name=re.compile("^One car")).wait_for()
-    page.get_by_role("button", name="had a 5% probability or more").click()
-    card.get_by_role("columnheader", name="Chosen when likely enough").wait_for()
-    for part in ("of=short_walks", "by=households.cars", "likely=1", "f.households=income"):
+    for part in ("of=short_walks", "by=households.cars", "f.households=income"):
         assert part in page.url
     page.reload()
     card.get_by_role("columnheader", name=re.compile("^One car")).wait_for()  # the address has it all
@@ -2739,17 +2737,17 @@ def test_the_last_click_is_the_one_that_is_answered(app, page):
         "const ring = setTimeout; window.setTimeout = (fn, ms = 0, ...more) => ring(fn, ms + 150, ...more)"
     )
     late: list = []
-    page.route(re.compile("dashboard/could.*likely=1"), lambda route: late.append(route))
-    go(page, app, "results?base=base&show=could")
+    page.route(re.compile("dashboard/could.*run=short_walks"), lambda route: late.append(route))
+    go(page, app, "results?base=base&runs=short_walks&show=could")
     card = page.get_by_role("article", name="tour_mode")
     card.get_by_role("columnheader", name="Chosen when available").wait_for()
     numbers = card.locator("tbody").inner_text()
-    with page.expect_request(re.compile("dashboard/could.*likely=1")):  # it is dimmed before it has asked
-        page.get_by_role("button", name="had a 5% probability or more").click()
+    with page.expect_request(re.compile("dashboard/could.*run=short_walks")):  # it is dimmed before it has asked
+        page.get_by_role("button", name="short_walks", exact=True).click()
     page.wait_for_function("document.querySelector('.cresult.cdim')")
-    page.get_by_role("button", name="was available").click()
+    page.get_by_role("button", name="base", exact=True).click()
     page.wait_for_function("!document.querySelector('.cresult.cdim')")
-    with page.expect_response(re.compile("likely=1")):
+    with page.expect_response(re.compile("run=short_walks")):
         late[0].continue_()
     page.wait_for_timeout(500)  # it is drawn, if it is
     assert card.get_by_role("columnheader", name="Chosen when available").is_visible()

@@ -1,4 +1,4 @@
-"""Take the pictures of what people could choose that docs/ui.md shows (docs/ui-could*.png).
+"""Take the picture of what people could choose that docs/ui-results.md shows (docs/ui-could.png).
 
     uv run --group browser --with pillow python docs/capture_could.py PROJECT RUN OUT_DIR [CHROMIUM]
 
@@ -16,8 +16,6 @@ from playwright.sync_api import sync_playwright
 from choicegraph.ui.server import App
 from choicegraph.ui.workspace import Workspace
 
-SHOTS = {"ui-could": "", "ui-could-likely": "&likely=1"}  # a picture: what its address has beside the decision
-
 
 def main(project: Path, run: str, out: Path, chromium: str | None = None) -> None:
     server = App(Workspace(project), token="pictures")
@@ -25,15 +23,14 @@ def main(project: Path, run: str, out: Path, chromium: str | None = None) -> Non
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=chromium)
         page = browser.new_page(viewport={"width": 1360, "height": 1100}, device_scale_factor=1.5)
-        for name, more in SHOTS.items():
-            page.goto(f"http://127.0.0.1:{server.port}/?token=pictures#results?base={run}&show=could{more}")
-            table = page.get_by_role("article", name="tour_mode_choice")
-            table.wait_for(timeout=120_000)
-            page.wait_for_timeout(500)  # the shares have grown to their size
-            path = out / f"{name}.png"
-            table.screenshot(path=path)
-            Image.open(path).convert("RGB").quantize(128, dither=Image.Dither.NONE).save(path, optimize=True)
-            print(name, f"{path.stat().st_size / 1000:.0f} kB")
+        page.goto(f"http://127.0.0.1:{server.port}/?token=pictures#results?base={run}&show=could")
+        table = page.get_by_role("article", name="tour_mode_choice")
+        table.wait_for(timeout=120_000)
+        page.wait_for_timeout(500)  # the shares have grown to their size
+        path = out / "ui-could.png"
+        table.screenshot(path=path)
+        Image.open(path).convert("RGB").quantize(128, dither=Image.Dither.NONE).save(path, optimize=True)
+        print(path.name, f"{path.stat().st_size / 1000:.0f} kB")
         browser.close()
     server.shutdown()
     server.server_close()

@@ -5,6 +5,7 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **What people could choose counts every available alternative.** The Options view of Results has no switch for counting only the alternatives with a 5% probability or more: it shows how many an alternative was available to and how many chose it ([What people could choose](docs/ui-results.md#what-people-could-choose)).
 - **Help keeps the word that you type as it opens.** A word typed in its box the moment that the panel appeared could be lost, as the panel then moved the keyboard to its heading.
 - **A run in blocks makes checkpoints, and carries on from one.** A run with `--checkpoint`, or `save: {checkpoints: all}`, uses every core as any other. `choicegraph run --from` and **Only what changed** in the app carry on in any number of
   blocks, whatever the number of the run that they start from, with the same choices as a whole run. `--workers`, `--blocks` and `--memory` go with both ([Checkpoints of a run in blocks](docs/models/call.md#checkpoints-of-a-run-in-blocks)).

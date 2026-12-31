@@ -122,11 +122,6 @@ bar is how many an alternative was **available** to, and the dark bar on it how 
 - **A long light bar with a short dark one**: they could, and chose something else. Look at the coefficients.
 - **Chosen when available** is the share of those with the alternative who chose it.
 
-An alternative can be available and still far too slow or dear. Under **Count an alternative when it**, **had a 5% probability or more** counts only the alternatives that the model
-gave a real probability:
-
-![the same tours, with only the alternatives counted that had a 5% probability or more: the light bars of cycling and transit are much shorter](https://cg.amarin.dev/stable/_images/ui-could-likely.png)
-
 **Group by** splits the choosers by any column of their own, or of their person or household. The filters work here too, and buttons above the table pick the run.
 
 Working the alternatives out takes a few seconds for each model.

@@ -39,7 +39,6 @@ if TYPE_CHECKING:
     from .source import Source
 
 HOMES = 100_000  # households that are read: a model of them takes seconds, and one or two GB for a while
-LEAST = 0.05  # the chance from which an option counts as one that a chooser might take
 GROUPS = 8  # the groups of a table; of a column with more values, the most common are named and the others put together
 BANDS = 5  # the groups of a number that has many values
 SHARED = "this is a fractional run, where everybody takes a share of every option they have"
@@ -53,16 +52,16 @@ class Sets:
 
     lines: list[object]  # what each line is: the value that the choosers' column holds, or the option's name
     nests: dict[str, list[int]]  # of a nested logit: each nest at the top of its tree -> its lines
-    rows: pl.DataFrame  # row (of the choosers' table), available, likely (a bit for each line, then each nest), chosen
+    rows: pl.DataFrame  # row (of the choosers' table), available (a bit for each line, then each nest), chosen
     homes: tuple[int, int]  # the households that were read, and those that the run has
     model: str = ""  # its name in the choice log
     options: list[int | None] = field(default_factory=list)  # each line as the log has it (None: it is several options)
     notes: list[str] = field(default_factory=list)  # what is not as the run had it
 
-    def had(self, likely: bool, nests: bool = False) -> np.ndarray:
-        """(choosers, lines or nests): which were available, or had at least a chance of LEAST."""
+    def had(self, nests: bool = False) -> np.ndarray:
+        """(choosers, lines or nests): which were available."""
         places = np.arange(len(self.nests)) + len(self.lines) if nests else np.arange(len(self.lines))
-        sets = self.rows["likely" if likely else "available"].to_numpy()
+        sets = self.rows["available"].to_numpy()
         return (sets[:, None] >> places.astype(np.uint64)) & np.uint64(1) > 0
 
     def took(self, nests: bool = False) -> np.ndarray:
@@ -189,7 +188,7 @@ def worked_out(run: Project, panel: Panel, source: Source, lend: Callable[[Proje
             if len(lines) > MOST:
                 raise SpecError(f"{panel.name}: {_too_many(len(lines))}")
         each = list(lines.values())
-        return call.sets(some, [*each, *([o for k in its for o in each[k]] for its in nests.values())], LEAST)
+        return call.sets(some, [*each, *([o for k in its for o in each[k]] for its in nests.values())])
 
     found, _, priced = asked.compute(choices, sets)
     line_of = {option: k for k, options in enumerate(lines.values()) for option in options}
@@ -198,7 +197,7 @@ def worked_out(run: Project, panel: Panel, source: Source, lend: Callable[[Proje
     assert ids is not None
     chosen = both["option"].replace_strict(line_of, default=None, return_dtype=pl.UInt8)
     rows = both.select(
-        pl.Series("row", rows_of(both["key"], ids)), "available", "likely", chosen.alias("chosen")
+        pl.Series("row", rows_of(both["key"], ids)), "available", chosen.alias("chosen")
     ).filter(pl.col("row") >= 0, pl.col("chosen").is_not_null())
     single = [options[0] if len(options) == 1 else None for options in lines.values()]
     return Sets(list(lines), nests, rows, (len(read), len(homes)), name, single, _notes(both, choices.height, priced))

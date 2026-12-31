@@ -37,7 +37,7 @@ CANNOT = (ChoicegraphError, KeyError, pl.exceptions.PolarsError)  # what a model
 
 
 def could(
-    index: Index, about: About, panel: str, filters: Mapping[str, str], by: tuple[str, str] | None, likely: bool
+    index: Index, about: About, panel: str, filters: Mapping[str, str], by: tuple[str, str] | None
 ) -> dict:
     """panel: "" for the one to look at first. by: None for the column whose groups differ most."""
     if index.project._mode != "micro":
@@ -54,7 +54,7 @@ def could(
     if by is not None:
         index.path(str(out["table"]), by)
     try:
-        found = index.choice_sets(name, masks, by, likely)
+        found = index.choice_sets(name, masks, by)
     except FolderGone:
         raise  # the board opens the run again
     except CANNOT as exc:
