@@ -216,7 +216,14 @@ class Rest:
         where = (shared_saves if self.together else block_saves)(job.base, size)[rank]
         first = self.saves[overlap(rank, size, len(self.saves))[0]]
         project = Project._resume(
-            first, where, team=team, saves=self.saves, shared=self.together, carried=job.carried, first=self.first
+            first,
+            where,
+            team=team,
+            saves=self.saves,
+            shared=self.together,
+            carried=job.carried,
+            first=self.first,
+            under=None if self.first is None else job.under,  # what this run saves says itself what it is
         )
         if self.together:
             if rank == 0:  # as `shared` does: what the steps write as they run is the run's

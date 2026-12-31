@@ -3910,10 +3910,9 @@ def test_a_setting_with_several_forms_is_written_as_the_one_that_is_picked(app, 
     page.get_by_role("switch", name="Tables and choices").click()
     sees(page, "Only the results stay.")
     sees(page, "was Kept")
-    page.get_by_role("group", name="Checkpoints").get_by_role("button", name="Every step").click()
+    page.get_by_label("Checkpoints").select_option("all")
     sees(page, "checkpoints need the tables and the choices")  # it is refused, and shows as it was
-    none = page.get_by_role("group", name="Checkpoints").get_by_role("button", name="None")
-    assert none.get_attribute("aria-pressed") == "true"
+    assert page.get_by_label("Checkpoints").input_value() == "auto"
     page.get_by_role("complementary").get_by_role("button", name="Run size and speed").click()
     page.get_by_label("Households here").select_option("share")
     page.get_by_role("button", name="Undo Households here").wait_for()

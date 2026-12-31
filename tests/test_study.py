@@ -301,6 +301,9 @@ def test_a_run_starts_where_the_first_one_ended(city, capsys, monkeypatch):
     assert city.study("--runs", "2") == 0
     assert city.names()[:3] == ["base_000", "base_again", "short_000"] and "7 runs" in capsys.readouterr().out
     assert yaml.safe_load((city.folder / "changes" / "base_again.yaml").read_text()).keys() == {"description"}
+    first, again, *others = city.started  # the steps before a change come from the run that the results are beside
+    assert all(argv[argv.index("--checkpoint") + 1] == "stages" for argv in (first, again))
+    assert {argv[argv.index("--steps-from") + 1] for argv in others} == {again[again.index("--out") + 1]}
     totals = pl.read_csv(city.folder / "ranges" / "totals.csv").filter(row="tour_count")
     assert totals["project"].to_list() == [1300, 1100, -200]
 

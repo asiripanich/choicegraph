@@ -703,6 +703,7 @@ class Runner:
             "message": message,
             "study": how,
             "carried_on": _meta(folder).get("carried_on"),
+            "every_step": _every_step(folder / "run.log"),
             "console": self._tail(folder / "run.log"),
             "progress": _failed_steps(progress, status),
             "batch": _batch(several) if several is not None and not study else None,
@@ -710,6 +711,18 @@ class Runner:
             if calibrates
             else None,
         }
+
+
+def _every_step(log: Path) -> str:
+    """Why a scenario's run took no steps from another one, as one of its first lines says; empty when it took some."""
+    from ..core.saved import runs
+
+    try:
+        with log.open(encoding="utf-8", errors="replace") as lines:
+            said = next((line for line in itertools.islice(lines, 20) if line.startswith(runs.EVERY_STEP)), "")
+    except OSError:  # it has printed nothing yet
+        return ""
+    return said.removeprefix(runs.EVERY_STEP).strip()
 
 
 def _took(job: Job) -> float:
@@ -739,6 +752,7 @@ def _blank(name: str, going: bool, status: str | None) -> dict:
         "batch": None,
         "study": None,
         "carried_on": None,
+        "every_step": "",
         "put_back": False,
     }
 

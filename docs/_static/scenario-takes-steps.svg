@@ -1,0 +1,39 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 262" role="img" aria-label="The project's own run, runs/base, runs all 45 steps and saves a checkpoint after each stage. A scenario that changes trip mode choice takes the first 33 steps from its last checkpoint before the change, and runs the 12 steps of trips and outputs.">
+  <defs><marker id="cg-stshead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <text class="cg-name" x="16" y="24" text-anchor="start">runs/base: every step runs</text>
+  <rect class="cg-cmd" x="16" y="38" width="96" height="50" rx="4"/>
+  <text class="cg-name" x="64" y="60" text-anchor="middle">Accessibility</text>
+  <text class="cg-sub" x="64" y="77" text-anchor="middle">2 steps</text>
+  <rect class="cg-cmd" x="122" y="38" width="96" height="50" rx="4"/>
+  <text class="cg-name" x="170" y="60" text-anchor="middle">Long term</text>
+  <text class="cg-sub" x="170" y="77" text-anchor="middle">4 steps</text>
+  <rect class="cg-cmd" x="228" y="38" width="96" height="50" rx="4"/>
+  <text class="cg-name" x="276" y="60" text-anchor="middle">Vehicles, day</text>
+  <text class="cg-sub" x="276" y="77" text-anchor="middle">3 steps</text>
+  <rect class="cg-cmd" x="334" y="38" width="96" height="50" rx="4"/>
+  <text class="cg-name" x="382" y="60" text-anchor="middle">Tours</text>
+  <text class="cg-sub" x="382" y="77" text-anchor="middle">20 steps</text>
+  <rect class="cg-cmd" x="440" y="38" width="96" height="50" rx="4"/>
+  <text class="cg-name" x="488" y="60" text-anchor="middle">Subtours</text>
+  <text class="cg-sub" x="488" y="77" text-anchor="middle">4 steps</text>
+  <rect class="cg-cmd" x="546" y="38" width="96" height="50" rx="4"/>
+  <text class="cg-name" x="594" y="60" text-anchor="middle">Trips</text>
+  <text class="cg-sub" x="594" y="77" text-anchor="middle">8 steps</text>
+  <rect class="cg-cmd" x="652" y="38" width="96" height="50" rx="4"/>
+  <text class="cg-name" x="700" y="60" text-anchor="middle">Outputs</text>
+  <text class="cg-sub" x="700" y="77" text-anchor="middle">4 steps</text>
+  <path class="cg-zone" d="M541,30 L541,104"/>
+  <path class="cg-arrow" d="M541,108 L541,158" marker-end="url(#cg-stshead)"/>
+  <text class="cg-sub cg-strong" x="529" y="128" text-anchor="end">the last checkpoint before the change</text>
+  <text class="cg-name" x="16" y="152" text-anchor="start">A scenario that changes trip mode choice</text>
+  <rect class="cg-wait" x="16" y="166" width="520" height="50" rx="4"/>
+  <text class="cg-name" x="276" y="188" text-anchor="middle">33 steps taken from runs/base</text>
+  <text class="cg-sub" x="276" y="205" text-anchor="middle">they would do the same again</text>
+  <rect class="cg-cmd" x="546" y="166" width="96" height="50" rx="4"/>
+  <text class="cg-name" x="594" y="188" text-anchor="middle">Trips</text>
+  <text class="cg-sub" x="594" y="205" text-anchor="middle">8 steps</text>
+  <rect class="cg-cmd" x="652" y="166" width="96" height="50" rx="4"/>
+  <text class="cg-name" x="700" y="188" text-anchor="middle">Outputs</text>
+  <text class="cg-sub" x="700" y="205" text-anchor="middle">4 steps</text>
+  <text class="cg-sub" x="647" y="238" text-anchor="middle">12 steps run</text>
+</svg>
