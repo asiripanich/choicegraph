@@ -38,7 +38,7 @@ class Kind:
 
 
 KINDS = {
-    "laptop": Kind(("--cores", "8", "--workers", "8", "--memory", "20"), "darwin"),
+    "laptop": Kind(("--cores", "8", "--workers", "8", "--memory", "32"), "darwin"),
     "four_cores": Kind(("--cores", "4", "--memory", "14"), "linux"),
 }
 
