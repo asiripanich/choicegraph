@@ -100,12 +100,13 @@ b, strong { font-weight: 600; }
 .ver ul { list-style: none; margin: 0 0 8px; padding: 0; }
 .ver li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 4px 0; }
 .ver .pop p { font-size: var(--t-small); }
+.proj, .ext { min-width: 0; overflow: hidden; text-overflow: ellipsis; }  /* a long name gives way, else Help is cut off */
 .proj { font-weight: 600; margin-left: 14px; }
 .others { margin-left: 14px; color: var(--mut); text-decoration: none; }
 .others:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .others + .proj { margin-left: 0; }
 .others + .proj::before { content: "/"; margin-right: 10px; font-weight: 400; color: var(--mut); }
-.ext { color: var(--mut); font-size: var(--t-body); }
+.ext { flex-shrink: 1000; color: var(--mut); font-size: var(--t-body); }
 .tabs { display: flex; gap: 2px; margin-left: 18px; }
 .tab { border: 0; background: transparent; border-radius: 7px; padding: 6px 13px; color: var(--mut); }
 .tab[aria-current="page"] { background: var(--hover); color: var(--ink); font-weight: 500; }
@@ -113,6 +114,7 @@ b, strong { font-weight: 600; }
   .tabs { order: 1; flex-wrap: wrap; margin-left: 0; }
   .tab { padding: 6px; font-size: var(--t-body); }
 }
+@media (max-width: 380px) { .tabs { gap: 0; } .tab { padding-inline: 4px; } }  /* else Explain falls to a row of its own */
 .fits { color: var(--good); font-size: var(--t-body); }
 .nofit { color: var(--bad); font-size: var(--t-body); font-weight: 600; border: 0; background: transparent; padding: 0; }
 button.nofit { text-decoration: underline dotted; text-underline-offset: 3px; }
@@ -1214,15 +1216,17 @@ details.summary summary { cursor: pointer; }
 }
 @media (max-width: 500px) {
   .look { display: none; }  /* else the header takes a row more: Help has the choice */
-  .fits .found { display: none; }  /* else a longer name of a project takes the header to a third row */
+  /* two rows, whatever the project is called: its name gives way, and nothing is said when nothing is wrong */
+  .brand, .right > .fits, .right > .mut, .nofit .found { display: none; }
+  .proj { flex: 1 1 0; margin-left: 4px; }
+  .tabs { width: 100%; }
   .ver .sha { display: none; }  /* dev is the link to the commit, or opens the menu that says it */
   .ver > a { color: var(--acc); text-decoration: underline; }
   .top { position: relative; }
-  .ver:has(> button) { position: static; }
-  .ver .pop { left: 12px; right: 12px; top: 44px; width: auto; }
-}
-@media (max-width: 380px) {
-  .brand:has(~ .ver > button) { display: none; }  /* the mark stays; else the header takes a row more */
+  .help-open, .others, button.nofit { position: relative; }
+  .top :is(.help-open, .others, button.nofit)::after { content: ""; position: absolute; inset: -8px -6px; }  /* a finger needs more than is drawn */
+  .ver:has(> button), .top .menus { position: static; }
+  .ver .pop, .top .menus .pop { left: 12px; right: 12px; top: 44px; width: auto; }
 }
 
 /* the Results screen: the runs, and how they went */
