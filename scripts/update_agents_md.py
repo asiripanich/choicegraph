@@ -1,8 +1,9 @@
-"""Keep the generated parts of AGENTS.md in step with the code.
+"""Keep the generated parts of AGENTS.md and its developer pages in step with the code.
 
-AGENTS.md has two generated blocks, each between ``<!-- BEGIN GENERATED: name -->``
-and ``<!-- END GENERATED: name -->``:
+AGENTS.md and the pages in docs/develop/rules/ have generated blocks, each between
+``<!-- BEGIN GENERATED: name -->`` and ``<!-- END GENERATED: name -->``:
 
+- ``checks`` (AGENTS.md): setup, the quick tests, the CI checks and the docs build.
 - ``commands``: setup extras from pyproject.toml, test tiers from tests/conftest.py,
   CLI subcommands from choicegraph.cli, the CI test command and the docs build from
   .github/workflows.
@@ -13,10 +14,10 @@ and ``<!-- END GENERATED: name -->``:
   described by the first line of its own docstring.
 
 Everything outside the blocks is written by hand; ``--check`` also lists each ``Class.name``
-there that choicegraph/ does not have. Run from anywhere:
+in these files that choicegraph/ does not have. Run from anywhere:
 
-    python scripts/update_agents_md.py          # rewrite AGENTS.md
-    python scripts/update_agents_md.py --check  # exit 1 if AGENTS.md is stale (tests run this)
+    python scripts/update_agents_md.py          # rewrite the blocks
+    python scripts/update_agents_md.py --check  # exit 1 if a block is stale (tests run this)
 """
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 AGENTS = ROOT / "AGENTS.md"
+PAGES = ROOT / "docs" / "develop" / "rules"  # what an agent reads only when its work touches it
 PLACEHOLDER = "(describe this folder)"
 CODE_FOLDERS = ("choicegraph/core", "choicegraph/kernels", "choicegraph/machine")
 MODELS_TO_READ = re.compile(r"examples/activitysim/[^/]+/model/")  # written by model_files.py: one line says them all
@@ -81,7 +83,8 @@ def _pytest_options() -> list[tuple[str, str]]:
     return found
 
 
-def commands() -> str:
+def commands(short: bool = False) -> str:
+    """Every command, or with `short` only what every change needs."""
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     project = pyproject["project"]
     extras = ", ".join(project.get("optional-dependencies", {}))
@@ -95,10 +98,14 @@ def commands() -> str:
         ("uv run pytest", "quick suite on every core; run this while developing (tiers in tests/conftest.py)"),
         ("uv run pytest -n 0", "the same in one process, for pdb or a single test"),
     ]
+    tests, docs = _workflow("tests.yml"), _workflow("docs.yml")
+    checks = [(run, note) for name, note in CHECKS.items() if (run := _step_run(tests, name, required=False))]
+    if short:
+        lines += [(run, note) for run, note in checks if "--cov" not in run]
+        return _code(lines + [(_step_run(docs, "Build"), "docs build")])
     lines += [(f"uv run pytest {flag}", help_) for flag, help_ in _pytest_options()]
-    tests = _workflow("tests.yml")
-    lines.append((_step_run(tests, "Run tests"), "every test, as CI runs them (Python versions below)"))
-    lines += [(run, note) for name, note in CHECKS.items() if (run := _step_run(tests, name, required=False))]
+    lines.append((_step_run(tests, "Run tests"), "every test, as CI runs them (checks.md has the Python versions)"))
+    lines += checks
 
     sys.path.insert(0, str(ROOT))
     from choicegraph.cli import build_parser
@@ -109,7 +116,6 @@ def commands() -> str:
         args = " ".join(a.dest.upper() for a in parser._actions if not a.option_strings)
         lines.append((f"uv run choicegraph {name} {args}", helps.get(name, "")))
 
-    docs = _workflow("docs.yml")
     triggers = docs.get("on", docs.get(True)) or {}
     when = "manual-only workflow" if list(triggers) == ["workflow_dispatch"] else "also run by the docs workflow"
     lines.append((_step_run(docs, "Build"), f"docs build; {when}"))
@@ -149,17 +155,24 @@ def folder_map(current: str) -> str:
 def render(text: str) -> str:
     def fill(m: re.Match) -> str:
         name = m.group(2)
-        body = {"commands": lambda _: commands(), "map": folder_map}[name](m.group(3))
+        blocks = {"checks": lambda _: commands(short=True), "commands": lambda _: commands(), "map": folder_map}
+        body = blocks[name](m.group(3))
         return m.group(1) + body + m.group(4)
 
     return BLOCK.sub(fill, text)
 
 
-def unknown_names(text: str) -> list[str]:
-    """A problem for each ``Class.name`` in the text that choicegraph/ does not have, with its line. An inherited
-    name counts as missing: the text names the class that defines it."""
-    found = [(n, *m) for n, line in enumerate(text.splitlines(), 1) for m in CLASS_NAME.findall(line)]
-    classes = dict.fromkeys((cls for _, cls, _ in found), "")  # the source of every class of that name
+def unknown_names(texts: dict[str, str]) -> list[str]:
+    """A problem for each ``Class.name`` in the texts ({file: text}) that choicegraph/ does not have, with its file and
+    line. An inherited name counts as missing: the text names the class that defines it. All the texts at once, as
+    reading the package once for each takes seconds."""
+    found = [
+        (file, n, *m)
+        for file, text in texts.items()
+        for n, line in enumerate(text.splitlines(), 1)
+        for m in CLASS_NAME.findall(line)
+    ]
+    classes = dict.fromkeys((cls for *_, cls, _ in found), "")  # the source of every class of that name
     for path in (ROOT / "choicegraph").rglob("*.py"):
         source = path.read_text(encoding="utf-8")
         if classes.keys().isdisjoint(re.findall(r"^class (\w+)", source, re.M)):
@@ -168,34 +181,37 @@ def unknown_names(text: str) -> list[str]:
             if isinstance(node, ast.ClassDef) and node.name in classes:
                 classes[node.name] += (ast.get_source_segment(source, node) or "") + "\n"
     problems = []
-    for n, cls, name in found:
+    for file, n, cls, name in found:
         # a method or a field in the class's body, or an attribute its methods use
         if not re.search(rf"^    (def )?{name}\b|\bself\.{name}\b", classes[cls], re.M):
             why = f"class {cls} has no {name}" if classes[cls] else f"no class {cls}"
-            problems.append(f"AGENTS.md line {n} names {cls}.{name}, which choicegraph/ does not have ({why})")
+            problems.append(f"{file} line {n} names {cls}.{name}, which choicegraph/ does not have ({why})")
     return problems
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--check", action="store_true", help="fail if AGENTS.md is stale instead of rewriting it")
+    ap.add_argument("--check", action="store_true", help="fail if a block is stale instead of rewriting it")
     args = ap.parse_args(argv)
-    text = AGENTS.read_text(encoding="utf-8")
-    new = render(text)
+    problems, texts = [], {}
+    for path in [AGENTS, *sorted(PAGES.glob("*.md"))]:
+        file = path.relative_to(ROOT).as_posix()
+        text = path.read_text(encoding="utf-8")
+        new = render(text)
+        texts[file] = text
+        if args.check:
+            if new != text:
+                problems.append(f"{file} is stale: run python scripts/update_agents_md.py and commit the result")
+            if PLACEHOLDER in new:
+                problems.append(f"{file} has a new folder marked {PLACEHOLDER}: describe it in a few words")
+        elif new != text:
+            path.write_text(new, encoding="utf-8", newline="\n")
+            print(f"{file} updated" + (f"; describe the folders marked {PLACEHOLDER}" if PLACEHOLDER in new else ""))
     if args.check:
-        problems = []
-        if new != text:
-            problems.append("AGENTS.md is stale: run python scripts/update_agents_md.py and commit the result")
-        if PLACEHOLDER in new:
-            problems.append(f"AGENTS.md map has a new folder marked {PLACEHOLDER}: describe it in a few words")
-        problems += unknown_names(text)
-        for p in problems:
-            print(p, file=sys.stderr)
-        return 1 if problems else 0
-    if new != text:
-        AGENTS.write_text(new, encoding="utf-8", newline="\n")
-        print("AGENTS.md updated" + (f"; describe the folders marked {PLACEHOLDER}" if PLACEHOLDER in new else ""))
-    return 0
+        problems += unknown_names(texts)
+    for p in problems:
+        print(p, file=sys.stderr)
+    return 1 if problems else 0
 
 
 if __name__ == "__main__":

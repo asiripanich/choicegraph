@@ -53,9 +53,8 @@ The folders of `core/` are layers: each uses only the ones below it, and `tests/
 touch one folder, and a folder can be read without those above it.
 
 
-`AGENTS.md` in the repository keeps a generated map of every folder and the commands
-that go with it. `python scripts/update_agents_md.py` rewrites it, and a test fails while
-it is stale.
+`docs/develop/rules/commands-and-map.md` lists every folder and command.
+`python scripts/update_agents_md.py` rewrites it, and a test fails while it is stale.
 
 </details>
 
