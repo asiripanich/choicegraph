@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 262" width="760" height="262" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="760" height="262" rx="8" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="20" y="28" font-size="15" font-weight="600">The skims of San Diego do not fit in the Mac's memory</text>
+<text x="220" y="76" text-anchor="end">Bay Area skims</text>
+<rect x="230" y="60" width="15.0" height="22" rx="4" fill="var(--cg-focus, #6d28e8)"/>
+<text x="255.0" y="76"><tspan font-weight="600" font-size="14">about 3 GB</tspan></text>
+<text x="220" y="110" text-anchor="end">San Diego skims</text>
+<rect x="230" y="94" width="290.0" height="22" rx="4" fill="var(--cg-rest, #9a96a6)"/>
+<text x="530.0" y="110"><tspan font-weight="600" font-size="14">57.9 GB</tspan> · the whole store</text>
+<text x="220" y="144" text-anchor="end">Mac memory</text>
+<rect x="230" y="128" width="180.3" height="22" rx="4" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="420.3" y="144"><tspan font-weight="600" font-size="14">36 GB</tspan> · the Mac's whole memory</text>
+<text x="20" y="178" font-size="12">When the skims do not fit in memory, the run has to read them from disk.</text>
+<text x="20" y="198" font-size="12">The 0.6.0 run on the Mac read 2,559 GB from disk. The Bay Area's skims fit in memory.</text>
+</svg>
