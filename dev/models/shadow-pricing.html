@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/d804c805d0f7f3df7d558bbff9df1c547ac69bf9">d804c80</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/d2125efc4e3bb22a8908aa72794670a51e86ca04">d2125ef</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -317,6 +317,7 @@
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../scenarios.html">Set up and run a scenario</a><input aria-label="Toggle navigation of Set up and run a scenario" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="../future-years.html">A future year</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../scenario-reuse.html">What it takes from its base</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../one-group.html">One group of people</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../other-terms.html">Other model terms</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../find-a-value.html">A value that meets a goal</a></li>
@@ -727,7 +728,7 @@ that share a supply, add up their <code class="docutils literal notranslate"><sp
 <p>The expected, ctramp and daysim methods start from prices already found: inside a
 <a class="reference internal" href="loops.html"><span class="std std-doc">loop</span></a> from the iteration before, else from an earlier run named with
 <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">.</span> <span class="pre">--option</span> <span class="pre">shadow_prices=runs/base</span></code>, else, in a
-<a class="reference internal" href="../scenarios.html#starting-from-another-run"><span class="std std-ref">scenario's run</span></a>, from its base run's prices, for each zone whose target
+<a class="reference internal" href="../scenario-reuse.html"><span class="std std-doc">scenario's run</span></a>, from its base run's prices, for each zone whose target
 the scenario leaves the same (<code class="docutils literal notranslate"><span class="pre">--cold</span></code> starts afresh). The simulation method always
 starts afresh, and leaves no prices to keep. With <code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">keep_shadow_prices=true</span></code> a scenario takes the base run's prices as they
 are, for every zone, so that only its own changes move people

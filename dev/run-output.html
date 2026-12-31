@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/d804c805d0f7f3df7d558bbff9df1c547ac69bf9">d804c80</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/d2125efc4e3bb22a8908aa72794670a51e86ca04">d2125ef</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -317,6 +317,7 @@
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="scenarios.html">Set up and run a scenario</a><input aria-label="Toggle navigation of Set up and run a scenario" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="future-years.html">A future year</a></li>
+<li class="toctree-l2"><a class="reference internal" href="scenario-reuse.html">What it takes from its base</a></li>
 <li class="toctree-l2"><a class="reference internal" href="one-group.html">One group of people</a></li>
 <li class="toctree-l2"><a class="reference internal" href="other-terms.html">Other model terms</a></li>
 <li class="toctree-l2"><a class="reference internal" href="find-a-value.html">A value that meets a goal</a></li>
@@ -545,7 +546,7 @@ anywhere else. A few folders are shown collapsed:</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">explain</span></code>, <code class="docutils literal notranslate"><span class="pre">cg.model</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">run.json</span></code></p></td>
-<td><p>how the run went: status, time, peak memory, seed, how many households it had, options, the version of choicegraph and the project's git commit, and of one <a class="reference internal" href="cli.html#run"><span class="std std-ref">carried on</span></a> from another run, which one (<code class="docutils literal notranslate"><span class="pre">carried_on</span></code>)</p></td>
+<td><p>how the run went: status, time, peak memory, seed, how many households it had, options, the version of choicegraph and the project's git commit, and of one that took steps <a class="reference internal" href="scenario-reuse.html"><span class="std std-doc">from another run</span></a>, which one (<code class="docutils literal notranslate"><span class="pre">carried_on</span></code>)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">list</span></code>, <code class="docutils literal notranslate"><span class="pre">compare</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">steps.csv</span></code></p></td>
@@ -722,7 +723,7 @@ if there is one. <code class="docutils literal notranslate"><span class="pre">ru
 </tbody>
 </table>
 </div>
-<p>To start again from the middle, a run must have saved <a class="reference internal" href="models/call.html#checkpoints-as-the-run-goes"><span class="std std-ref">checkpoints</span></a>; they are off by default.</p>
+<p>To start again from the middle, a run must have saved <a class="reference internal" href="models/call.html#checkpoints-as-the-run-goes"><span class="std std-ref">checkpoints</span></a>; the project's own run saves them after each stage.</p>
 </section>
 <section id="run-again-under-the-same-name">
 <h2>Run again under the same name<a class="headerlink" href="#run-again-under-the-same-name" title="Link to this heading">¶</a></h2>
@@ -758,7 +759,7 @@ if there is one. <code class="docutils literal notranslate"><span class="pre">ru
 <a class="reference internal" href="ui-project.html#saved-outputs"><span class="std std-ref">in the app</span></a>:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">save</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">reasons</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1%</span><span class="w">            </span><span class="c1"># whose reasons to keep, for `choicegraph explain`; default: none</span>
-<span class="w">  </span><span class="nt">checkpoints</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">all</span><span class="w">       </span><span class="c1"># save the run after each step, to carry on from; default: none</span>
+<span class="w">  </span><span class="nt">checkpoints</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">all</span><span class="w">       </span><span class="c1"># save the run after each step, to carry on from; default: auto</span>
 <span class="w">  </span><span class="nt">state</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">            </span><span class="c1"># false keeps the results only, not what `state/` holds to read back; default: true</span>
 <span class="w">  </span><span class="nt">margin</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span><span class="w">           </span><span class="c1"># keep how far ahead of the runner-up each choice came; default: false</span>
 <span class="w">  </span><span class="nt">passes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">all</span><span class="w">            </span><span class="c1"># keep each pass of a loop, to find out why it does not settle; default: none</span>
@@ -778,7 +779,7 @@ if there is one. <code class="docutils literal notranslate"><span class="pre">ru
 <td><p><a class="reference internal" href="concepts/choice-log.html#whose-reasons-are-kept"><span class="std std-ref">the choice log</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">checkpoints</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">none</span></code>, <code class="docutils literal notranslate"><span class="pre">all</span></code>, a list of steps, or <code class="docutils literal notranslate"><span class="pre">{steps:,</span> <span class="pre">keep:</span> <span class="pre">latest}</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">auto</span></code>: after each stage, in a run that <a class="reference internal" href="scenario-reuse.html"><span class="std std-doc">scenarios start from</span></a>. <code class="docutils literal notranslate"><span class="pre">stages</span></code>, <code class="docutils literal notranslate"><span class="pre">all</span></code>, <code class="docutils literal notranslate"><span class="pre">none</span></code>, a list of steps, or <code class="docutils literal notranslate"><span class="pre">{steps:,</span> <span class="pre">keep:</span> <span class="pre">latest}</span></code></p></td>
 <td><p><a class="reference internal" href="models/call.html#checkpoints-as-the-run-goes"><span class="std std-ref">checkpoints</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">state</span></code></p></td>
@@ -796,7 +797,7 @@ if there is one. <code class="docutils literal notranslate"><span class="pre">ru
 </tbody>
 </table>
 </div>
-<p>Leave <code class="docutils literal notranslate"><span class="pre">save:</span></code> out and a run keeps its state, no reasons, no checkpoints, no passes and no margins. For one run, use
+<p>Leave <code class="docutils literal notranslate"><span class="pre">save:</span></code> out and a run keeps its state, no reasons, no passes and no margins, and checkpoints only where scenarios start from it. For one run, use
 <code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">save.reasons=1%</span></code>, <code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">save.state=false</span></code>, <code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">save.passes=all</span></code> or <code class="docutils literal notranslate"><span class="pre">--checkpoint</span> <span class="pre">all</span></code>.</p>
 <section id="keep-the-results-only">
 <h3>Keep the results only<a class="headerlink" href="#keep-the-results-only" title="Link to this heading">¶</a></h3>
@@ -807,7 +808,7 @@ in <code class="docutils literal notranslate"><span class="pre">state/</span></c
 <li><p>It can't be loaded, explained or carried on from. The message says so.</p></li>
 <li><p>The <a class="reference internal" href="ui-results.html#compare"><span class="std std-ref">Results screen</span></a> of <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> shows it for everyone and for the segments that <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code> had when it ran (kept
 in <code class="docutils literal notranslate"><span class="pre">outputs/panels.parquet</span></code>), but under no other filter.</p></li>
-<li><p>A scenario's loop can't <a class="reference internal" href="scenarios.html#starting-from-another-run"><span class="std std-ref">start from its road times</span></a>. Keep the base run whole, and only
+<li><p>A scenario's loop can't <a class="reference internal" href="scenario-reuse.html"><span class="std std-doc">start from its road times</span></a>. Keep the base run whole, and only
 the results of its scenarios.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">compare</span></code> can't leave out the households that either run skipped.</p></li>
 </ul>

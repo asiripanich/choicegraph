@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/d804c805d0f7f3df7d558bbff9df1c547ac69bf9">d804c80</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/d2125efc4e3bb22a8908aa72794670a51e86ca04">d2125ef</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -317,6 +317,7 @@
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="scenarios.html">Set up and run a scenario</a><input aria-label="Toggle navigation of Set up and run a scenario" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="future-years.html">A future year</a></li>
+<li class="toctree-l2"><a class="reference internal" href="scenario-reuse.html">What it takes from its base</a></li>
 <li class="toctree-l2"><a class="reference internal" href="one-group.html">One group of people</a></li>
 <li class="toctree-l2"><a class="reference internal" href="other-terms.html">Other model terms</a></li>
 <li class="toctree-l2"><a class="reference internal" href="find-a-value.html">A value that meets a goal</a></li>
@@ -1668,10 +1669,10 @@ and builds the skim store if it is not there yet.</p>
 <td><p>run <a class="reference internal" href="scenarios.html#run-it"><span class="std std-ref">a scenario</span></a>, saved to <code class="docutils literal notranslate"><span class="pre">runs/NAME</span></code>. It also takes a file, <code class="docutils literal notranslate"><span class="pre">FILE.yaml</span></code>, or several names, <code class="docutils literal notranslate"><span class="pre">a,b</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--base</span> <span class="pre">RUN</span></code></p></td>
-<td><p>the run whose road times and shadow prices a scenario starts from, instead of <a class="reference internal" href="scenarios.html#starting-from-another-run"><span class="std std-ref">the one that it would take</span></a></p></td>
+<td><p>the run that a scenario takes the steps before its change from, with its road times and shadow prices, instead of <a class="reference internal" href="scenario-reuse.html"><span class="std std-doc">the one that it would take</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--cold</span></code></p></td>
-<td><p>start a scenario's loop from the project's own skims, and its shadow prices afresh</p></td>
+<td><p>run every step of a scenario, its loop from the project's own skims and its shadow prices afresh</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--seed</span> <span class="pre">K</span></code></p></td>
 <td><p>the seed of the random draws, instead of project.yaml's</p></td>
@@ -1770,7 +1771,7 @@ and builds the skim store if it is not there yet.</p>
 <td><p>stop before the step and save a checkpoint</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--checkpoint</span> <span class="pre">all</span></code></p></td>
-<td><p>save a checkpoint after every step, or after the steps named: <code class="docutils literal notranslate"><span class="pre">--checkpoint</span> <span class="pre">a,b</span></code></p></td>
+<td><p>save a checkpoint after every step, after each stage (<code class="docutils literal notranslate"><span class="pre">stages</span></code>), after none (<code class="docutils literal notranslate"><span class="pre">none</span></code>), or after the steps named (<code class="docutils literal notranslate"><span class="pre">a,b</span></code>). Default: <code class="docutils literal notranslate"><span class="pre">stages</span></code> for a run that <a class="reference internal" href="scenario-reuse.html"><span class="std std-doc">scenarios start from</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--checkpoint-keep</span> <span class="pre">latest</span></code></p></td>
 <td><p>keep only the newest checkpoint</p></td>

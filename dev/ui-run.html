@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/d804c805d0f7f3df7d558bbff9df1c547ac69bf9">d804c80</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/d2125efc4e3bb22a8908aa72794670a51e86ca04">d2125ef</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -317,6 +317,7 @@
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="scenarios.html">Set up and run a scenario</a><input aria-label="Toggle navigation of Set up and run a scenario" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="future-years.html">A future year</a></li>
+<li class="toctree-l2"><a class="reference internal" href="scenario-reuse.html">What it takes from its base</a></li>
 <li class="toctree-l2"><a class="reference internal" href="one-group.html">One group of people</a></li>
 <li class="toctree-l2"><a class="reference internal" href="other-terms.html">Other model terms</a></li>
 <li class="toctree-l2"><a class="reference internal" href="find-a-value.html">A value that meets a goal</a></li>
@@ -496,7 +497,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </tbody>
 </table>
 </div>
-<p>What a scenario <a class="reference internal" href="future-years.html"><span class="std std-doc">starts from</span></a>, most often the project as it is, goes first: the scenario <a class="reference internal" href="scenarios.html#starting-from-another-run"><span class="std std-ref">begins with its road times</span></a>
+<p>What a scenario <a class="reference internal" href="future-years.html"><span class="std std-doc">starts from</span></a>, most often the project as it is, goes first: the scenario runs <a class="reference internal" href="scenario-reuse.html"><span class="std std-doc">only the steps from its change on</span></a>
 and is compared with it. Several scenarios go <a class="reference internal" href="scenarios.html#memory-and-time"><span class="std std-ref">at the same time</span></a> where memory and cores allow.</p>
 <p><strong>An empty box means as the project says</strong>, which stands in it in grey. What holds for every run is on <a class="reference internal" href="ui-project.html"><span class="std std-doc">the Project tab</span></a>.</p>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -553,7 +554,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </thead>
 <tbody>
 <tr class="row-even"><td><p><strong>Scenarios start from</strong></p></td>
-<td><p>another run than <code class="docutils literal notranslate"><span class="pre">base</span></code>, or than that of the scenario <a class="reference internal" href="future-years.html"><span class="std std-doc">it starts from</span></a>: its final <a class="reference internal" href="scenarios.html#starting-from-the-base-run"><span class="std std-ref">road times and shadow prices</span></a> are where a scenario begins, and it is what the scenario is compared with. It has to be a run of the same households, seed and options. <strong>nothing: from the start</strong> starts as the base did, which takes longer</p></td>
+<td><p>another run than <code class="docutils literal notranslate"><span class="pre">base</span></code>, or than that of the scenario <a class="reference internal" href="future-years.html"><span class="std std-doc">it starts from</span></a>: a scenario <a class="reference internal" href="scenario-reuse.html"><span class="std std-doc">takes its first steps</span></a> from it, and it is what the scenario is compared with. <strong>nothing: from the start</strong> runs every step</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">--base</span></code>, <code class="docutils literal notranslate"><span class="pre">--cold</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>Result</strong></p></td>
@@ -640,6 +641,7 @@ what a shell would show.</p>
 The times stay on the graph, and the panel lists the steps that took the longest.</p>
 <ul class="simple">
 <li><p><strong>Each pass of a <a class="reference internal" href="models/loops.html"><span class="std std-doc">loop</span></a></strong> has a button with its time and how much of the demand it moved. The tick marks the pass that settled it.</p></li>
+<li><p><strong>A scenario</strong> says what it took from its base.</p></li>
 <li><p><strong>Click a step</strong> for its time, rows and memory in each pass and in each block.</p></li>
 <li><p><strong>Times of</strong> picks another saved run. The Results tab leads here too, with <strong>See the times on the graph</strong>.</p></li>
 </ul>
@@ -655,9 +657,9 @@ The times stay on the graph, and the panel lists the steps that took the longest
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
 <p><img alt="Only what changed is picked in the form: 12 steps run again, from stop frequency on, and 33 are taken from base. On the graph those 12 are marked again and the others are grey" src="_images/ui-run-only-changed.png" /></p>
-<p>After an edit, take the steps before it from a saved run, and run only the rest:</p>
+<p>After an edit, run only the steps from it on:</p>
 <ol class="arabic simple">
-<li><p><strong>Have a run keep checkpoints</strong>, under <strong>Memory, cores, checkpoints</strong> or, for every run, on <a class="reference internal" href="ui-project.html#saved-outputs"><span class="std std-ref">the Project tab</span></a>.</p></li>
+<li><p><strong>Have a run keep checkpoints</strong>: <code class="docutils literal notranslate"><span class="pre">base</span></code> does by itself, another run under <strong>Memory, cores, checkpoints</strong>.</p></li>
 <li><p><strong>Change the model</strong>, choose <strong>Only what changed</strong> and run it. The result is a run of its own, with the choices that a whole run makes.</p></li>
 <li><p><strong>Compare with base</strong> puts the two side by side.</p></li>
 </ol>

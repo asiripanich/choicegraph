@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/d804c805d0f7f3df7d558bbff9df1c547ac69bf9">d804c80</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/d2125efc4e3bb22a8908aa72794670a51e86ca04">d2125ef</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -317,6 +317,7 @@
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="scenarios.html">Set up and run a scenario</a><input aria-label="Toggle navigation of Set up and run a scenario" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="future-years.html">A future year</a></li>
+<li class="toctree-l2"><a class="reference internal" href="scenario-reuse.html">What it takes from its base</a></li>
 <li class="toctree-l2"><a class="reference internal" href="one-group.html">One group of people</a></li>
 <li class="toctree-l2"><a class="reference internal" href="other-terms.html">Other model terms</a></li>
 <li class="toctree-l2"><a class="reference internal" href="find-a-value.html">A value that meets a goal</a></li>
@@ -715,7 +716,7 @@ from the order blocks are added.</p>
 <summary>Rerun only what changed</summary>
 <p>A saved run records a hash of the files each step read. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">status</span></code> says which steps
 an edit made stale, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">--from</span></code> carries on from the latest checkpoint before
-the first stale step, when the run saved checkpoints (<code class="docutils literal notranslate"><span class="pre">--checkpoint</span></code>). Changing a
+the first stale step. A <a class="reference internal" href="scenario-reuse.html"><span class="std std-doc">scenario</span></a> does so by itself, from the run that it starts from. Changing a
 coefficient in a late model then does not mean running every model before it again.
 ActivitySim can also resume from a named checkpoint; choicegraph adds the check of which steps
 an edit made stale. This has not been timed.</p>

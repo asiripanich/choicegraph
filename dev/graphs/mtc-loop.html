@@ -84,7 +84,7 @@
 .graph .g-row[data-run=failed], .graph .g-row[data-run=stopped] { background: var(--g-bad); color: var(--g-page); font-weight: 600; }
 .g-row[data-run=failed]::before, .g-row[data-run=stopped]::before, .g-row.g-picked::before, .g-row.g-in::before, .g-row.g-out::before { display: none; }
 .g-row.g-off[data-run]::before { opacity: .45; }
-.graph .g-row.g-picked[data-run=now], .graph .g-row.g-picked[data-run=failed], .graph .g-row.g-picked[data-run=stopped] { background: var(--g-ink); color: var(--g-page); }
+.graph .g-row.g-picked[data-run=now], .graph .g-row.g-picked[data-run=failed], .graph .g-row.g-picked[data-run=stopped], .graph .g-row.g-picked[data-run=never] { background: var(--g-ink); color: var(--g-page); }
 .g-panel { width: 310px; flex: none; overflow: auto; border-left: 1px solid var(--g-edge); padding: 14px 16px 30px; font-size: var(--t-body); }
 .g-panel h3 { margin: 0 0 6px; font-size: var(--t-head); font-weight: 600; overflow-wrap: anywhere; }
 .g-panel h4 { margin: 16px 0 2px; font-size: var(--t-body); font-weight: 600; }

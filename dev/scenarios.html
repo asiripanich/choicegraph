@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/d804c805d0f7f3df7d558bbff9df1c547ac69bf9">d804c80</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/d2125efc4e3bb22a8908aa72794670a51e86ca04">d2125ef</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -317,6 +317,7 @@
 <ul class="current">
 <li class="toctree-l1 current has-children current-page"><a class="current reference internal" href="#">Set up and run a scenario</a><input aria-label="Toggle navigation of Set up and run a scenario" checked="" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="future-years.html">A future year</a></li>
+<li class="toctree-l2"><a class="reference internal" href="scenario-reuse.html">What it takes from its base</a></li>
 <li class="toctree-l2"><a class="reference internal" href="one-group.html">One group of people</a></li>
 <li class="toctree-l2"><a class="reference internal" href="other-terms.html">Other model terms</a></li>
 <li class="toctree-l2"><a class="reference internal" href="find-a-value.html">A value that meets a goal</a></li>
@@ -924,37 +925,16 @@ turn. Each run divides its households <a class="reference internal" href="worker
 4 cores, and 53 seconds in turn.</p>
 <p>Runs one after another each draw their <a class="reference internal" href="cli.html#run"><span class="std std-ref">screen</span></a>; of runs at the same time you see a line when each starts and
 ends, and the rest is in each run's <code class="docutils literal notranslate"><span class="pre">run.log</span></code>. A run that fails is reported and the others still run. A misspelt name stops
-all of them.</p>
+all of them. A scenario waits for the one that it <a class="reference internal" href="future-years.html"><span class="std std-doc">starts from</span></a>, to take steps from it.</p>
 <section id="starting-from-the-base-run">
 <span id="starting-from-another-run"></span><h3>Starting from another run<a class="headerlink" href="#starting-from-the-base-run" title="Link to this heading">¶</a></h3>
-<p>A scenario's run starts from what an earlier run found: that of the scenario it <a class="reference internal" href="future-years.html"><span class="std std-doc">starts from</span></a>, else <code class="docutils literal notranslate"><span class="pre">runs/base</span></code>. The earlier run must have
-finished with the same seed, flow, packages, mode and options. The first lines say which it is:</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>loop: starts from the final road times of runs/base (its skim version 4); --cold starts from the project's skims
-shadow prices: start from those of runs/base; --cold starts afresh
+<p><strong>A scenario runs only the steps from its change on.</strong> The steps before it would do again what they did in <code class="docutils literal notranslate"><span class="pre">runs/base</span></code>, so it takes them from there, with the same results:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> . <span class="na">--scenario</span> trip_time
+<span class="go">taking 33 of 45 steps from runs/base, starting at stop_frequency</span>
 </pre></div>
 </div>
-<p><strong>A <a class="reference internal" href="models/loops.html"><span class="std std-doc">loop</span></a></strong> between demand and supply starts from the base's final road times, which saves passes when the scenario leaves
-the roads much as they were. On <code class="docutils literal notranslate"><span class="pre">examples/mtc/loop</span></code> (5,000 households) the base takes 3 passes and a scenario that changes nothing 2.
-<code class="docutils literal notranslate"><span class="pre">dearer_driving</span></code> takes 4 with or without this start, as a handful of its about 350 car trips can add a pass.
-The two <code class="docutils literal notranslate"><span class="pre">dearer_driving</span></code> runs ended 1.3% apart in vehicle hours.</p>
-<ul class="simple">
-<li><p>Only the loop starts there. The steps before it read the skims that the base's read.</p></li>
-<li><p>The run's folder gets the road times as links (copies where the disk cannot link), so the base can be run again later.</p></li>
-<li><p>A scenario whose <code class="docutils literal notranslate"><span class="pre">skims:</span></code> names another store starts from that store's times; with <code class="docutils literal notranslate"><span class="pre">times:</span></code> alone it starts from the base's.</p></li>
-</ul>
-<p><strong><a class="reference internal" href="models/shadow-pricing.html#results-and-saved-prices"><span class="std std-ref">Shadow prices</span></a></strong> start from the base's, with or without a loop. A zone whose target changed,
-because the scenario moves jobs or school places, starts afresh. So does every zone with the <code class="docutils literal notranslate"><span class="pre">simulation</span></code> method. A model that
-the scenario leaves alone fits in its first round and makes the base's choices.</p>
-<p>Without a base to start from, the run says why and starts cold, as the base did. <code class="docutils literal notranslate"><span class="pre">--cold</span></code> does so anyway. <code class="docutils literal notranslate"><span class="pre">--base</span> <span class="pre">RUN</span></code> names another
-base run, by name or folder:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> . <span class="na">--name</span> base_2000 <span class="na">--option</span> households=2000
-<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> . <span class="na">--scenario</span> dearer_driving <span class="na">--option</span> households=2000 <span class="na">--base</span> base_2000
-</pre></div>
-</div>
-<p>That run must fit as <code class="docutils literal notranslate"><span class="pre">runs/base</span></code> would: one with other options, or of a scenario that this one does not start from, is no base. <code class="docutils literal notranslate"><span class="pre">compare</span></code> then puts the
-scenario beside it unless you give another. <code class="docutils literal notranslate"><span class="pre">run.json</span></code> names what the run started from (<code class="docutils literal notranslate"><span class="pre">base_run</span></code>, <code class="docutils literal notranslate"><span class="pre">warm_start</span></code>, <code class="docutils literal notranslate"><span class="pre">warm_prices</span></code>). A run
-<a class="reference internal" href="models/call.html#carrying-on-from-a-checkpoint"><span class="std std-ref">carried on from a checkpoint</span></a> starts as the checkpoint's run did, and warns
-when it cannot, because the base was run again since or is gone.</p>
+<p>Its loop and its shadow prices start from what that run ended on. <code class="docutils literal notranslate"><span class="pre">--cold</span></code> runs every step afresh, and <code class="docutils literal notranslate"><span class="pre">--base</span> <span class="pre">RUN</span></code> names another run to start from.
+<a class="reference internal" href="scenario-reuse.html"><span class="std std-doc">What a scenario takes from its base</span></a> says how much this saves, and when every step runs.</p>
 </section>
 </section>
 <section id="scenario-or-extends">
