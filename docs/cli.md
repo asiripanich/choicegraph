@@ -590,6 +590,10 @@ It takes a few minutes and is worth doing once on a computer with many cores. [H
 
 ## benchmark
 
+```{raw} html
+:file: _generated/showcase/video-benchmark.html
+```
+
 ```
 choicegraph benchmark PROJECT
 ```

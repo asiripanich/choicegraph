@@ -143,6 +143,16 @@ VIDEOS = (
         section="#find-the-best-number-for-your-computer-tune",
     ),
     Video(
+        "benchmark",
+        "Measure a run on your computer",
+        "1:09",
+        "cli",
+        "choicegraph benchmark times whole runs on your computer and says how much memory they need, the same way every time.",
+        "Recorded on a cloud machine with 4 cores and 16 GB, December 2026",
+        commit="55c6d316f4028922cd9b51da2b7c10dcacd86237",
+        section="#benchmark",
+    ),
+    Video(
         "every-core",
         "Every core, with nothing to set",
         "1:07",
