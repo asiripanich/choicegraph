@@ -110,7 +110,8 @@ then lead nowhere. It downloads ActivitySim's example data (18 MB) and the shape
 ```
 
 1. **Open the release pull request:** the version in `pyproject.toml`, the date in `CHANGELOG.md`, and the release's description in
-   `.github/release-notes/X.Y.Z.md`, a copy of `TEMPLATE.md` beside it.
+   `.github/release-notes/X.Y.Z.md`, a copy of `TEMPLATE.md` beside it. When the release holds work by others than the maintainer, its **🙏 Thanks** section
+   names each of them, with what they did and their pull request.
 2. **Merge it, and merge nothing else until the release is out.** The full tests, macOS too, and the browser tests run on that commit. When a
    job is red or got no machine, repair it or run it again.
 3. **The draft release makes itself** once both have passed, with the notes as its description ([release draft](https://github.com/asiripanich/choicegraph/actions/workflows/release-draft.yml)).

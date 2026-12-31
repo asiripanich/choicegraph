@@ -224,6 +224,7 @@ got the survey: 4 files in my_city/inputs
 
 - **A download that broke off goes on** where it stopped when you give the command again.
 - **A file that is there is left as it is**, also when you changed it, unless you say `--again`.
+- **Only files come.** Links and files whose name begins with a dot are left out, and outside the project's folder it writes data files alone, such as `.csv`, `.parquet`, `.omx` and `.geojson`. What is left out is named.
 - **An entry with a command** is shown and not run, as it is code of the project's own. The exit code is 1 then.
 
 ## new
