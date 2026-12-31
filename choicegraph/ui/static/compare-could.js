@@ -28,7 +28,7 @@ export function Could({ runs, run, asks, found, go, some, clear }) {
   const picks = runs.length > 1 ? html`<div class="cviews" role="group" aria-label="Which run">${runs.map((r) => html`<button key=${r} class="mono" aria-pressed=${r === run} onClick=${() => go({ of: r === runs[0] ? "" : r })}>${r}</button>`)}</div>` : null;
   return html`
     <div class="cask">${picks}
-      <div class="cask-one"><span>Count an alternative when it</span><div class="cviews" role="group" aria-label="When an alternative counts">
+      <div class="cask-one"><span>Count an alternative when it</span><div class="cviews cwhen" role="group" aria-label="When an alternative counts">
         <button aria-pressed=${!asks.likely} onClick=${() => go({ likely: 0 })}>was available</button>
         <button aria-pressed=${!!asks.likely} onClick=${() => go({ likely: asks.likely || USUAL })}>was ${real(asks.likely)}</button></div></div>
       ${asks.likely ? html`<div class="cask-one"><span>Lowest probability</span><div class="cviews" role="group" aria-label="Lowest probability">
