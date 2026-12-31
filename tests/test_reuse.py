@@ -90,6 +90,14 @@ def test_every_step_runs_when_a_file_that_no_step_names_changed(city, change):
     assert said in found(city)
 
 
+def test_what_a_run_makes_in_the_skim_store_is_no_new_input(city):
+    made = city / "inputs/skims/transposed/0123"  # a matrix with its axes swapped, when a step first asks for it
+    made.mkdir(parents=True)
+    (city / "inputs/skims/manifest.json").write_text("{}")
+    (made / "TIME__AM.npy").write_text("")
+    assert found(city) == "taking 6 of 9 steps from runs/base, starting at household_move"
+
+
 def test_every_step_runs_when_nobody_can_say_what_the_run_read(city):
     record = city / "runs" / "base" / "run.json"
     was = json.loads(record.read_text())

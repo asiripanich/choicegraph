@@ -96,7 +96,8 @@ def _files(folder: Path, suffix: str, but: frozenset[str] = frozenset()) -> Iter
     """The files under a folder whose names end so, but for hidden ones and those in folders of the names in `but`."""
     for top, folders, names in os.walk(folder):
         folders[:] = sorted(f for f in folders if not f.startswith(".") and f not in but)
-        if "manifest.json" in names:  # a skim store, which has a digest of its own
+        if "manifest.json" in names:  # a skim store, which has a digest of its own; runs make files in its folders too
+            folders.clear()
             continue
         yield from (Path(top, name) for name in sorted(names) if name.endswith(suffix) and not name.startswith("."))
 
