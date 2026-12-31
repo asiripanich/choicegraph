@@ -19,8 +19,12 @@ from pathlib import Path
 if sys.platform == "win32":
     from . import win32
 
-# a command line that runs a simulation, so that two timed runs never share the machine
-RUNNING = re.compile(r"(choicegraph(\.exe)?|activitysim(\.exe)?)['\"]?\s+(run|study|calibrate|estimate|tune|find)(\s|$)")
+# the command line of a simulation, so that two timed runs never share the machine: the program itself, not a shell
+# that only names it
+RUNNING = re.compile(
+    r"^(\S*[Pp]ython[\d.]*\s+(-[A-Za-z]+\s+)*)?(\S*/)?(choicegraph|activitysim)"
+    r"\s+(run|study|calibrate|estimate|tune|find|benchmark)(\s|$)"
+)
 
 
 def _said(*command: str) -> str:
