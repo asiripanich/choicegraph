@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "docs"))
-from _look import FONT, alone, over, token
+from _look import FONT, alone, token
 
 CG, ASIM, SOFT = token("focus"), token("rest"), token("rest-soft")
 TEXT, LINE, PAPER = token("mid"), token("line"), token("paper")
@@ -262,50 +262,6 @@ def region_vs():
     return "\n".join(out) + "\n"
 
 
-def region_memory(path):
-    """Memory over time of one whole-region run, with its phases."""
-    w, h, x0, pw, yb, ph = 720, 340, 56, 640, 280, 200
-    end = 2 * len(REGION_MEMORY)
-    xs = lambda t: x0 + t / end * pw
-    ys = lambda v: yb - v / 22 * ph
-    peak = max(REGION_MEMORY)
-    out = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
-        f'font-family="{FONT}" font-size="12" fill="{TEXT}">',
-        f'<rect width="{w}" height="{h}" rx="6" fill="{PAPER}"/>',
-        f'<text class="cg-title" x="16" y="24">The whole region takes 4.8 minutes and peaks at {peak:.1f} GB</text>',
-        '<text x="16" y="44">8 cores, 2,875,192 households, shadow pricing on. All processes together, without the skims.</text>',
-    ]
-    for i, (name, a, b) in enumerate(REGION_PHASES):
-        out.append(
-            f'<rect x="{xs(a):.1f}" y="56" width="{xs(b) - xs(a):.1f}" height="{yb - 56}" fill="{LINE}" fill-opacity="{0.9 if i % 2 == 0 else 0.4}"/>'
-        )
-        if i < len(REGION_PHASES) - 1:
-            out.append(f'<text x="{xs(a) + 4:.1f}" y="70" font-size="11">{name}</text>')
-        else:  # the last band is narrower than its name
-            out.append(f'<text x="{xs(b):.1f}" y="70" font-size="11" text-anchor="end">{name}</text>')
-    for v in (0, 4, 8, 12, 16, 20):
-        out.append(f'<line x1="{x0}" x2="{x0 + pw}" y1="{ys(v):.1f}" y2="{ys(v):.1f}" stroke="{LINE}"/>')
-        out.append(f'<text x="{x0 - 8}" y="{ys(v) + 4:.1f}" text-anchor="end">{v} GB</text>')
-    for t in range(5):
-        out.append(f'<text x="{xs(t * 60):.1f}" y="{yb + 18}" text-anchor="middle">{t} min</text>')
-    out.append(
-        f'<line x1="{x0}" x2="{x0 + pw}" y1="{ys(20):.1f}" y2="{ys(20):.1f}" stroke="{ASIM}" stroke-dasharray="5 4"/>'
-    )
-    out.append(f'<text x="{x0 + pw / 2:.1f}" y="{ys(20) - 6:.1f}" text-anchor="middle">20 GB allowed</text>')
-    d = " ".join(f"{'ML'[i > 0]}{xs(2 * i):.1f} {ys(v):.1f}" for i, v in enumerate(REGION_MEMORY))
-    out.append(f'<path d="{d} L{xs(end - 2):.1f} {yb} L{xs(0):.1f} {yb} Z" fill="{CG}" fill-opacity="0.25"/>')
-    out.append(f'<path d="{d}" fill="none" stroke="{CG}" stroke-width="2"/>')
-    t = 2 * REGION_MEMORY.index(peak)
-    out.append(f'<circle cx="{xs(t):.1f}" cy="{ys(peak):.1f}" r="4" fill="{CG}"/>')
-    out.append(over(f'<text x="{min(xs(t) + 8, x0 + pw - 80):.1f}" y="{ys(peak) - 8:.1f}">{peak:.1f} GB</text>'))
-    out.append(
-        f'<text x="16" y="{h - 14}" font-size="11">Memory read about every half second, highest value in each 2 s.</text>'
-    )
-    out.append("</svg>")
-    path.write_text("\n".join(out) + "\n")
-
-
 if __name__ == "__main__":
     d = Path(sys.argv[1])
     versus = region_vs()
@@ -313,4 +269,3 @@ if __name__ == "__main__":
     for name, dark in (("light", False), ("dark", True)):  # the README has no style sheet
         (d / f"readme-{name}.svg").write_text(alone(versus, dark))
     gaps(d / "parity-gaps.svg")
-    region_memory(d / "region-memory.svg")
