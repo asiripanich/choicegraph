@@ -132,7 +132,7 @@ reads every matrix of the file into memory before the model starts and keeps all
 the whole run. In a measurement on synthetic skims for 5,000 zones (4.9 GB of OMX, 12 December
 2026), the load took 51 s, and about 85% of it was unpacking the compression on one core. ActivitySim
 shares those matrices between its own worker processes. A script or a second run that opens
-the file itself makes a private copy: two processes took 12.2 GB.
+the file itself makes a private copy in each process.
 
 **choicegraph.** The skims are converted once into a **skim store**: one file of raw
 matrices. A run *memory-maps* it, which means the operating system reads a part of the file

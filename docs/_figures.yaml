@@ -14,47 +14,30 @@ readme_video:
   name: promo
 
 runs:
-  mac-whole-regions-0-6:
+  mac-bay-area-0-6:
     by: choicegraph
     version: "0.6"
     date: 2026-12-31
     machine: Apple M3 Pro laptop, 11 cores, 36 GB, macOS
     draws: monte_carlo
-    source: the MTC and SANDAG starters, 8 workers, --memory 20, shadow prices on; the Bay Area is the middle of three runs
+    source: the whole Bay Area (MTC) with every household, --cores 8 --workers 8 --memory 20, shadow prices on; median of three timed runs
     figures:
-      - value: [5.1 min, 5.1 minutes]
-        pages: [README.md, docs/index.md, docs/why-faster.md, docs/activitysim-users.md, docs/status.md, docs/performance.md,
-             docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]
-      - value: 12.0 GB
-        pages: [README.md, docs/index.md, docs/why-faster.md, docs/performance.md,
-             docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]
-      - value: [109 min, 109 minutes]
-        pages: [README.md, docs/index.md, docs/why-faster.md, docs/performance.md,
-             docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]
-      - value: 17.1 GB
-        pages: [README.md, docs/index.md, docs/why-faster.md, docs/performance.md,
-             docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]
-      - {value: 37.9 GB, pages: [docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
+      - {value: [5.1 min, 5.1 minutes], measure: Bay Area time, pages: [README.md, docs/index.md, docs/why-faster.md, docs/status.md, docs/performance.md, docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg, docs/activitysim-users.md]}
+      - {value: 12.0 GB, measure: Bay Area peak memory without the skims, pages: [README.md, docs/index.md, docs/why-faster.md, docs/performance.md, docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
+      - {value: [3 GB, 3.0 GB], measure: Bay Area skims, pages: [docs/performance.md]}
+      - {value: 310 s, measure: Bay Area time in seconds, pages: [docs/performance.md]}
 
-  mac-region:
+  mac-sandag-0-6:
     by: choicegraph
     version: "0.6"
-    date: 2026-12-30
+    date: 2026-12-31
     machine: Apple M3 Pro laptop, 11 cores, 36 GB, macOS
     draws: monte_carlo
-    source: the MTC starter with every household, at commit 438adb2a; the middle of three runs
+    source: the whole SANDAG region (1,276,883 households), --memory 20, shadow prices on; one run
     figures:
-      - value: [4.8 min, 4.8 minutes]
-        pages: [docs/performance.md, docs/_static/performance/region-memory.svg]
-      - value: 12.2 GB
-        pages: [docs/performance.md, docs/why-faster.md, docs/_static/performance/region-memory.svg]
-      - {value: 290.1 s, pages: [docs/performance.md]}
-      - {value: 4.7 min, pages: [docs/performance.md]}
-      - {value: 285.5 s, pages: [docs/performance.md]}
-      - {value: 24 s, pages: [docs/performance.md, docs/status.md]}
-      - {value: "2,210 s", pages: [docs/performance.md]}
-      - {value: 20 GB, pages: [docs/performance.md]}
-      - {value: 3 GB, pages: [docs/performance.md]}
+      - {value: [109 min, 109 minutes], measure: San Diego time, pages: [README.md, docs/index.md, docs/why-faster.md, docs/performance.md, docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
+      - {value: 17.1 GB, measure: San Diego peak memory without the skims, pages: [README.md, docs/index.md, docs/why-faster.md, docs/performance.md, docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
+      - {value: 37.9 GB, measure: San Diego highest sum with cached skims, pages: [docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
 
   mac-memory-option:
     by: choicegraph
