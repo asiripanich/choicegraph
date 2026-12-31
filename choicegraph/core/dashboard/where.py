@@ -11,7 +11,7 @@ ids, names         every area and what it is called; or the zones that have rows
 of                 {zones, area}: for each zone the place of its area in `ids`, -1 for none; None for the zones as they are
 zones              how many zones there are
 was, now           the rows in each, in the base and in the run; `was` alone where nothing stands beside the base
-change, low, high, clear   the change, the range that it lies in 95 times in 100 (None where nothing says it), and whether that leaves out zero
+change, low, high, clear   the change, the range that holds the average change of many runs 95 times in 100 (None where nothing says it), and whether that leaves out zero
 total, nowhere     the same of all of them together, and of the rows whose zone is not known
 ranged             what the ranges are from: `seeds`, or `households`
 

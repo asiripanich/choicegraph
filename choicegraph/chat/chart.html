@@ -107,7 +107,7 @@ const tiles = (part) => make("div", { class: "tiles" }, ...part.rows.map((r) => 
 function key() {
   const mark = (clear) => make("svg", {}, make("line", { x1: 0, x2: 30, y1: 6, y2: 6, stroke: "var(--run)", "stroke-width": 2, "stroke-opacity": clear ? 1 : .45 }),
     make("circle", { cx: 15, cy: 6, r: 4, fill: clear ? "var(--run)" : "var(--hollow)", stroke: "var(--run)", "stroke-width": 2 }));
-  return make("div", { class: "key" }, make("span", {}, mark(true), "a clear change, with the range where it lies 95 times in 100"), make("span", {}, mark(false), "could be chance"));
+  return make("div", { class: "key" }, make("span", {}, mark(true), "a clear change, with the range that holds the average change of many runs 95 times in 100"), make("span", {}, mark(false), "could be chance"));
 }
 
 function draw() {

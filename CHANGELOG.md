@@ -5,6 +5,8 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **The range of a change says what it holds.** It holds the average change of many runs 95 times in 100. `compare`, the app, the AI chat and the docs used to say so of the change in any other run, which falls in it less often, about 86 times in 100 in a test. No range is
+  worked out otherwise. Where no household changed a row, it says `none changed` in place of a range with no width. [How sure is a forecast?](docs/how-sure.md#how-to-read-it) explains the method with a picture and a test of 40 seeds.
 - **The app that `choicegraph ui` opens is called the app, and the one on this site the app, online.** The docs, Help and the messages used to say "the browser app" and "in a browser tab". The first lines of
   [the app, online](docs/in-your-browser.md) say that everything runs on your own computer. The command, the settings and the addresses of the pages are the same.
 - **The Project tab of the app is grouped by what you came to do.** Its pages stand under Inputs, Model, Runs and Files. The number of households, the memory and the cores are on one page, constants are beside options, and a folder is beside the files that it holds.

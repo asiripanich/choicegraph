@@ -257,8 +257,8 @@ For one scenario, `--parts` says [the effect of each change](https://cg.amarin.d
 
 ## Is the change real, or chance?
 
-One run is one set of random draws, and a small change, such as tours down 0.1%, may be only those draws. So `compare` gives each change a range: other random
-numbers, and other households like these, would leave the change in it 95 times in 100. A change with 0 in its range is marked `?`.
+One run is one set of random draws, and a small change, such as tours down 0.1%, may be only those draws. So `compare` gives each change a range. It holds
+the average change of many runs, with other random numbers and other households like these, [95 times in 100](how-sure.md#how-to-read-it). A change with 0 in its range is marked `?`.
 
 **One run of each side is enough.** `compare` sees how differently the households changed, and works the range out from that:
 

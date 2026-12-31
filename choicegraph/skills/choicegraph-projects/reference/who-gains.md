@@ -51,7 +51,7 @@ $ choicegraph compare dearer_driving --benefits
 dearer_driving beside base: what a day is worth to people, year-2000 dollars
 
 Households lose $4.08 a day on average, worth 46 minutes.
-Chance leaves it between -$4.12 and -$4.04, 95 times in 100.
+The average of many runs lies between -$4.12 and -$4.04, 95 times in 100.
 87% of the 50,000 households lose, and none gain. Everyone together: -$204,024 a day.
 
   households.income   households    a day   minutes   of a day's income

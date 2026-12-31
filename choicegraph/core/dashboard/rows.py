@@ -9,8 +9,9 @@ A row is an alternative of a model, a bin, or a group of one of the project's su
 each of these too (`groups`). Its parts are what the columns that name it hold, and its label is these in one. Its value is
 the panel's one value to show (core.saved.results.value_shown: a share where there is one), its change that value less the
 base's. Runs of several seeds are paired seed by seed: the change is the mean of the pairs' changes, and low and high the
-range it lies in 95 times in 100 (core.saved.seeds). With fewer than 3 seeds that range is worked out from how differently the
-lots of households changed (core.panels.lots), where the table can tell. Beside a study they are the range of its draws. A change is clear when
+range that holds the average change of many runs 95 times in 100 (core.saved.seeds). With fewer than 3 seeds that range is worked
+out from how differently the lots of households changed (core.panels.lots), where the table can tell. Where no household changed
+what a row counts, the range has no width, and `"nobody": true` stands beside it. Beside a study they are the range of its draws. A change is clear when
 its range leaves out zero and it is not zero itself. The range of a value (`spans`) is the same of the value itself: 95 in
 100 for the mean over the seeds, also of a base of several, and the range of a study's draws. The biggest change of a column
 is its largest clear one, of a nest or of an alternative, and where none is clear the largest of any.
@@ -47,6 +48,7 @@ BASE_SIDE = ""  # what a row's values call the base
 MOST = 60  # rows of one panel that are given: a table by zone has a thousand
 FEW = 500  # a change of fewer rows than this may well be chance: the screen fades it
 NO_ZONE = -1  # what stands in a column of zones for a row that has none
+NO_WIDTH = 0.00005  # a range of a share as close to 0 as this is shown as 0.00 points
 SAME = 1e-9  # a difference this small beside the numbers themselves is the rounding of a sum
 
 
@@ -64,6 +66,7 @@ class Column:
     weights: Sequence[float] | None = (
         None  # its change is that of the pairs, each times its number, added up; None: their mean
     )
+    study: bool = False  # of a study, whose ranges are not of chance
 
 
 @dataclass(frozen=True)
@@ -109,6 +112,7 @@ class _Numbers:
     high: np.ndarray | None = None
     moved_by: Sequence[str | None] | None = None
     span: tuple[np.ndarray, np.ndarray] | None = None  # the low and the high end of the value
+    nobody: np.ndarray | None = None  # the rows whose range has no width, as no household changed what they count
 
     @cached_property
     def clear(self) -> np.ndarray:
@@ -116,6 +120,8 @@ class _Numbers:
         if self.low is None or self.high is None:
             return np.zeros(len(self.value), bool)
         away = (self.low > 0) | (self.high < 0)
+        if self.nobody is not None:
+            away &= ~self.nobody
         return away if self.change is None else away & (self.change != 0)  # a study's draws can move what it does not
 
 
@@ -291,15 +297,16 @@ class _Grid:
             out = zero_where_missing(out.T, np.full(len(whole), self.value == "share"), whole, lacks.T).T
         return out
 
-    def lots(self, tables: Sequence[Table | None]) -> list[np.ndarray | None]:
-        """What each lot of households adds to each row of each table (core.panels.lots), None where a table does not say."""
+    def lots(self, tables: Sequence[Table | None], counts: bool = False) -> list[np.ndarray | None]:
+        """What each lot of households adds to each row of each table (core.panels.lots), None where a table does not say.
+        counts: of a share, what it adds to the count behind it."""
         out: list[np.ndarray | None] = []
         for table in tables:
             own = (
                 None
                 if table is None
                 else table.lots
-                if table.count_lots is None or self.value != "count"
+                if table.count_lots is None or not (counts or self.value == "count")
                 else table.count_lots
             )
             if own is None:
@@ -308,6 +315,20 @@ class _Grid:
             its = np.zeros((len(own), len(self._at)))
             its[:, [self._at[row] for row in self._read[id(table)][0]]] = own
             out.append(its)
+        return out
+
+    def unmoved(
+        self, pairs: Sequence[tuple[Table | None, Table | None]], inside: np.ndarray | None = None
+    ) -> np.ndarray:
+        """The rows that no lot of households changed in any of the pairs: a share also moves when the others in its whole do,
+        so of a share it is the count behind it. inside: which rows are added up to one."""
+        before, after = (self.lots(side, counts=True) for side in zip(*pairs, strict=True))
+        out = np.ones(len(self._at) if inside is None else inside.shape[1], bool)
+        for a, b in zip(before, after, strict=True):
+            if a is None or b is None:
+                return np.zeros(len(out), bool)
+            still = ~(a != b).any(axis=0)
+            out &= still if inside is None else ~((~still) @ inside > 0)
         return out
 
     def at(self, key: tuple) -> int | None:
@@ -327,7 +348,7 @@ def _numbers(c: Column, grid: _Grid, keys: list[str]) -> _Numbers:
         return _spanned(_several(c.name, now, after), of_value)
     found = _beside(c.name, was, now, before, after, c.weights)
     if c.ranges is None:
-        return found
+        return _without_width(found, grid, c)
     return _spanned(_within(found, _mean(was), placed(c.ranges), c.of_change), of_value)
 
 
@@ -348,6 +369,15 @@ def _range(lines: np.ndarray, lots: Lots) -> tuple[np.ndarray, np.ndarray] | Non
     if not there or len(there) < len(lines):
         return None
     return seeds.from_lots(_mean(lines), np.mean(there, axis=0))
+
+
+def _without_width(found: _Numbers, grid: _Grid, c: Column, inside: np.ndarray | None = None) -> _Numbers:
+    """The numbers with the rows told whose range has no width as no household changed what they count."""
+    if found.low is None or found.high is None or c.study:
+        return found
+    most = NO_WIDTH if grid.value == "share" else 0.0
+    narrow = (np.abs(found.low) <= most) & (np.abs(found.high) <= most)
+    return replace(found, nobody=narrow & grid.unmoved(c.pairs, inside))
 
 
 def _possible(found: _Numbers, value: str) -> _Numbers:
@@ -439,9 +469,12 @@ def one_row(
     columns = []
     for name, p in each.items():
         before, after = ([side[:, None] for side in sides] for sides in zip(*lots[name], strict=True))
-        columns.append(
-            _beside(name, line([a for a, _ in p]), line([b for _, b in p]), before, after, (weights or {}).get(name))
+        found = _beside(
+            name, line([a for a, _ in p]), line([b for _, b in p]), before, after, (weights or {}).get(name)
         )
+        if found.low is not None and found.high is not None:
+            found = replace(found, nobody=(found.low == 0) & (found.high == 0))
+        columns.append(found)
     columns += [_Numbers(name, _mean(line(numbers))) for name, numbers in (others or {}).items()]
     row = _row(0, (), [], _Numbers(BASE_SIDE, _mean(line(own))), columns)
     return {"values": row["values"], "changes": row["changes"]}
@@ -493,7 +526,7 @@ class Measured:
 
     @property
     def range(self) -> tuple[float, float] | None:
-        """The change's range of chance, 95 times in 100."""
+        """The range that holds the average change of many runs 95 times in 100."""
         return self.range_of(self.change, self.lots)
 
     @staticmethod
@@ -616,6 +649,8 @@ def _groups(
             found = _Numbers(c.name, found.value, span=found.span)
         elif c.ranges is not None:
             found = _within(found, _mean(added(was)), placed(c.ranges, c.nests), c.of_change)
+        else:
+            found = _without_width(found, grid, c, inside)
         of_nests = placed(c.of_value if c.of_change else c.ranges, c.nests_of_value if c.of_change else c.nests)
         each.append(_spanned(found, of_nests))
     each += [_several(name, added(its), lots(its)) for name, its in shown.others.items()]
@@ -640,6 +675,8 @@ def _row(k: int, key: tuple, parts: list[str], own: _Numbers, each: Sequence[_Nu
             "clear": bool(n.clear[k]),
             "moved_by": None if n.moved_by is None else n.moved_by[k],
         }
+        if n.nobody is not None and n.nobody[k]:
+            changes[n.name]["nobody"] = True
     said = {"parts": parts, "label": ", ".join(parts)}
     return {"key": [plain(v) for v in key], **said, "values": values, "spans": spans, "changes": changes}
 

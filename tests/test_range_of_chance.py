@@ -1,9 +1,12 @@
 """The range that one pair of runs gives a change: core.panels.lots, core.saved.seeds.from_lots and who shows it."""
 
+import shutil
+
 import numpy as np
 import polars as pl
 import pytest
 
+from choicegraph.cli import main
 from choicegraph.core.dashboard.board import HOUSEHOLDS, Board
 from choicegraph.core.dashboard.opened import opened
 from choicegraph.core.panels import counting, lots
@@ -129,3 +132,30 @@ def test_the_index_of_a_run_in_memory_says_the_same(two_runs, tmp_path):
 def test_the_column_says_what_its_ranges_are_worked_out_from(two_runs):
     (column,) = Board(two_runs).view("base", ["short_walks"])["columns"]
     assert column["n"] == 1 and column["range"] == HOUSEHOLDS
+
+
+# --------------------------------------------------------------------------- a range without width
+def test_a_row_that_no_household_changed_says_so(two_runs, capsys):
+    """A run beside its own copy: nothing changed, so no range says how far chance could move it."""
+    root = two_runs.parent / "still"
+    shutil.copytree(two_runs, root)
+    shutil.copytree(root / "runs" / "base", root / "runs" / "again")
+    changes = [
+        (r, r["changes"]["again"])
+        for p in Board(root).view("base", ["again"])["panels"]
+        if p.get("alternatives")
+        for r in p["alternatives"]
+    ]
+    ranged = [c for _, c in changes if c["low"] is not None]
+    assert ranged and all(c["nobody"] and not c["clear"] and c["low"] == c["high"] == 0 for c in ranged)
+    some = [
+        c
+        for p in Board(root).view("base", ["short_walks"])["panels"]
+        for r in p.get("alternatives", [])
+        for c in r["changes"].values()
+    ]
+    assert any(c["low"] is not None and "nobody" not in c for c in some)
+    assert all(abs(c["low"]) < 5e-5 and abs(c["high"]) < 5e-5 for c in some if "nobody" in c)
+    assert main(["compare", "again", str(root)]) == 0
+    printed = capsys.readouterr().out
+    assert "none changed" in printed and "None did in these runs" in printed
