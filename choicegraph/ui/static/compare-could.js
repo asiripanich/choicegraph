@@ -28,9 +28,9 @@ export function Could({ runs, run, asks, found, go, some, clear }) {
   const picks = runs.length > 1 ? html`<div class="cviews" role="group" aria-label="Which run">${runs.map((r) => html`<button key=${r} class="mono" aria-pressed=${r === run} onClick=${() => go({ of: r === runs[0] ? "" : r })}>${r}</button>`)}</div>` : null;
   return html`
     <div class="cask">${picks}
-      <div class="cask-one"><span>Count an alternative when it</span><div class="cviews cwhen" role="group" aria-label="When an alternative counts">
+      <div class="cask-one"><span>Count an alternative when it</span><div class="cviews" role="group" aria-label="When an alternative counts">
         <button aria-pressed=${!asks.likely} onClick=${() => go({ likely: 0 })}>was available</button>
-        <button aria-pressed=${!!asks.likely} onClick=${() => go({ likely: asks.likely || USUAL })}>was ${real(asks.likely)}</button></div></div>
+        <button aria-pressed=${!!asks.likely} title=${`The model gave it a probability of ${asks.likely || USUAL}% or more`} onClick=${() => go({ likely: asks.likely || USUAL })}>was a realistic choice</button></div></div>
       ${asks.likely ? html`<div class="cask-one"><span>Lowest probability</span><div class="cviews" role="group" aria-label="Lowest probability">
         ${LEASTS.map((n) => html`<button key=${n} aria-pressed=${asks.likely === n} onClick=${() => go({ likely: n })}>${n}%</button>`)}</div></div>` : null}
       ${told ? html`<${GroupBy} view=${view} pick=${(by) => go({ by })} />` : null}</div>
@@ -70,7 +70,7 @@ function Card({ view, run, filters, likely, some, clear }) {
   const rows = rowsIn(view, all);
   const never = options.filter((o) => !o.available.some((x) => x > 0) && !o.chosen.some((x) => x > 0));
   const shown = groups.map((g, k) => ({ ...g, k })).filter((g) => g.k === 0 || g.rows > 0);
-  const had = likely ? `Realistic (${likely}% probability or more)` : "Available";
+  const had = likely ? `Realistic (${likely}% or more)` : "Available";
   if (!groups[0].rows) return html`<section class="ccard cstate"><h2>Nobody is left</h2><p class="mut">None of the ${of} that make this choice pass${some ? " these filters" : ""}.</p>${some ? html`<button class="btn strong" onClick=${clear}>Clear filters</button>` : null}</section>`;
   const [read, homes] = view.homes;
   const why = (row) => row.option === null || row.option === undefined ? row.said : html`<a class="cwhy" href=${`#${wholeAddress({ run, model: view.model, option: row.option, filters })}`} title=${`Who chose it, and who did not: ${row.said}`}>${row.said}</a>`;
