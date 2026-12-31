@@ -95,6 +95,3 @@ function Cell({ row, at, of, who, few, likely }) {
   return html`<td class=${few ? "few" : ""} title=${says}><span class="cboth"><span class=${none ? "mut" : ""}>${share(had)}</span><strong>${none ? "" : share(chose)}</strong></span>
     <span class="cpair" aria-hidden="true"><i class="had" style=${{ width: `${100 * had}%` }}></i><i class="took" style=${{ width: `${100 * chose}%` }}></i></span></td>`;
 }
-
-// the decisions that the list on the left has here, each with why it can't be shown (`cannot`), which a click says in the page
-export const couldDecide = (panels, view) => panels.filter((p) => p.step !== null).map((p) => ({ ...p, cannot: view && view.panels[p.name] || "" }));

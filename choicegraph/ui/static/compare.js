@@ -2,21 +2,36 @@
 // figures, what no filter reaches, and what is said while there are no numbers to show.
 import { html, useEffect, useState } from "./vendor/preact-htm.js";
 import { api, plural, sentence, soft, stageName } from "./common.js";
-import { drawnWords, largest, Mark, whole } from "./compare-numbers.js";
+import { drawnWords, largest, Mark, signed, whole } from "./compare-numbers.js";
 import { byChange, Heads, Legend, Panel } from "./compare-panels.js";
 import { Uncertain } from "./compare-spread.js";
 import { VIEWS } from "./compare-state.js";
 import { Table } from "./runs.js";
 
+// What is of the whole run and of no single choice model, above the list of these. rows: [what, its name], with `overview` for all of them; current: the
+// one that is open; changes: roads and transit -> {was, now, slot} of the run that changes it most; compared: whether they can have a change
+export function WholeRun({ rows, current, changes, compared, go }) {
+  const percent = ({ was, now }) => 100 * (now / was - 1);
+  const told = { roads: "distance driven", transit: "boardings" }, those = compared.map((what) => told[what]);
+  return html`<nav class="cdecisions cwhole" aria-label="Whole run"><h2>Whole run</h2>
+    <p class="mut csmall">${those.length === 1 ? `Change in all ${those[0]}, over the day.` : those.length ? "Change in all distance driven and all boardings, over the day." : "What all the choice models give together."}</p>
+    ${rows.map(([what, name]) => {
+      const change = changes[what];
+      return html`<button key=${what} class="step" aria-current=${what === current ? "true" : "false"} title=${told[what] ? `${change ? `${change.run}: ${told[what]}, ${signed(percent(change))}% over the whole day. ` : ""}Of everyone: filters do not reach it.` : null} onClick=${() => go(what)}>
+        <span class="cstep">${name}</span>${change ? html`<${Mark} slot=${change.slot} size=${9} hollow=${true} /><span class="cnum">${signed(percent(change))}%</span>` : null}</button>`;
+    })}</nav>`;
+}
+
+// the choice models and the summaries, the same whichever of them is open and however it is looked at
 export function Decisions({ panels, columns, rank, order, current, open, faded, summary }) {
   const zones = panels.filter((p) => p.by_zone);
   const plain = panels.filter((p) => !p.by_zone);
   const place = new Map(plain.map((p, i) => [p, i + 1]));
   const sorted = order === "moved" && columns.length > 0;
-  const stages = sorted ? [{ title: rank.title, items: byChange(plain, rank) }] : [];
-  if (!sorted) for (const p of plain) {
-    const title = p.step === null ? "Summaries" : stageName(p.stage);
-    const last = stages[stages.length - 1];
+  const [models, summaries] = [plain.filter((p) => p.step !== null), plain.filter((p) => p.step === null)].map((its) => sorted ? byChange(its, rank) : its);
+  const stages = sorted && models.length ? [{ title: rank.title, items: models }] : [];
+  if (!sorted) for (const p of models) {
+    const title = stageName(p.stage), last = stages[stages.length - 1];
     if (last && last.title === title) last.items.push(p); else stages.push({ title, items: [p] });
   }
   const says_ = sorted ? "The biggest first" : "In run order";
@@ -27,20 +42,22 @@ export function Decisions({ panels, columns, rank, order, current, open, faded, 
     : changed.every((p) => p.few || p.by_zone) ? "Only tables by zone, or of fewer than 500 rows, changed." : "No change is large enough to name.";
   const unsure = changed.some((p) => !p.few && !p.by_zone && rank.of.some((c) => { const big = p.biggest[c.name] || {}; return big.change && !big.clear; }));
   const study = rank.of.length > 0 && rank.of.every((c) => c.kind === "study");
-  const says = !columns.length ? panels.some((p) => p.cannot) ? "A click opens one, or says why not." : "In run order. A click opens one."  // a line each: the list stays where it is
+  const says = !columns.length ? "In run order. A click opens one."
     : rank.own ? `${says_}, each with the farthest that the study's inputs move it.`
     : !rank.ranged ? any ? `${says_}, each with its largest change. A hollow mark could be chance.` : `In run order. ${unnamed}`
     : study ? any ? `${says_}, each with its largest change that goes ${drawnWords(rank.of[0]).same}.` : "In run order. No change goes the same way in every draw."
     : any ? `${says_}, each with its largest clear change.` : `In run order. ${unsure ? "No change is clear yet." : unnamed}`;
   const item = (p) => {
     const big = columns.length ? largest(p, rank) : null;
-    return html`<button key=${p.name} class=${p.cannot ? "step cant" : "step"} aria-current=${p.name === current ? "true" : "false"} title=${p.cannot ? `${p.name}: ${p.cannot}` : big ? `${big.column.label}: ${big.label}, ${big.text}` : null} onClick=${() => open(p.name)}>
+    return html`<button key=${p.name} class="step" aria-current=${p.name === current ? "true" : "false"} title=${big ? `${big.column.label}: ${big.label}, ${big.text}` : null} onClick=${() => open(p.name)}>
       <span class="sn">${place.get(p)}</span><span class="cstep">${soft(p.name)}</span>${big ? html`<${Mark} slot=${big.column.slot} size=${9} hollow=${!big.clear} /><span class="cnum">${big.text}</span>` : null}</button>`;
   };
-  return html`<nav class=${`cdecisions${faded ? " cdim" : ""}`} aria-label="Choice models">
-    <h2>Choice models</h2>
-    <p class="mut csmall">${says}</p>
+  const more = summaries.length > 0 || zones.length > 0 || !!summary;
+  return html`<nav class=${`cdecisions${faded ? " cdim" : ""}`} aria-label=${!models.length ? "Summaries" : more ? "Choice models and summaries" : "Choice models"}>
+    ${models.length ? html`<h2>Choice models</h2><p class="mut csmall">${says}</p>` : null}
     ${stages.map((s) => html`<div class="stage">${s.title}</div>${s.items.map(item)}`)}
+    ${more ? html`<h2 class="csums">Summaries</h2>` : null}${models.length || !summaries.length ? null : html`<p class="mut csmall">${says}</p>`}
+    ${summaries.map(item)}
     ${zones.length ? html`<details class="czones" open=${zones.some((p) => p.name === current)}><summary class="stage">Tables by zone (${zones.length})</summary>${zones.map(item)}</details>` : null}
     ${summary ? html`<button class="link sm cnew" onClick=${() => summary("")}>+ New summary</button>` : null}
   </nav>`;
@@ -62,13 +79,13 @@ export function Numbers({ view, ask, groups, columns, rank, base, state, go, ope
   const panels = one ? [one] : state.order === "moved" ? byChange(plain, rank) : plain;
   const panel = (p) => html`<${Panel} key=${p.name + (one ? "|open" : "")} panel=${p} groups=${groups} columns=${columns} base=${base} view=${shows} open=${!!one} onOpen=${() => open(p.name)} ask=${ask} row=${state.row} onRow=${(row) => go({ row })} summary=${summary} />`;
   const left = Object.entries(view.left_out);
-  return html`${alone && (runs.filter((r) => !r.study).length < 2 || refused) ? html`<section class="ccard cstate"><${Alone} base=${base} runs=${runs} refused=${refused} /></section>` : null}
+  return html`${!one && alone && (runs.filter((r) => !r.study).length < 2 || refused) ? html`<section class="ccard cstate"><${Alone} base=${base} runs=${runs} refused=${refused} /></section>` : null}
     <${Uncertain} studies=${view.studies} columns=${columns} />
-    <${Heads} heads=${view.heads} groups=${groups} levels=${view.levels} summary=${summary} />
+    ${one ? null : html`<${Heads} heads=${view.heads} groups=${groups} levels=${view.levels} summary=${summary} />`}
     <div ref=${charts}></div>
     <div class="cbarrow">
       <div class="cviews" role="group" aria-label="What the charts show">${Object.entries(VIEWS).filter(([k]) => !alone || k !== "change").map(([k, name]) => html`<button aria-pressed=${shows === k} onClick=${() => go({ view: k })}>${name}</button>`)}</div>
-      ${one ? html`<button class="btn cevery" onClick=${() => go({ open: "" })}>All choice models</button>` : alone ? null : html`<label class="mut sm">Order <select value=${state.order} onChange=${(e) => go({ order: e.target.value })}>
+      ${one || alone ? null : html`<label class="mut sm">Order <select value=${state.order} onChange=${(e) => go({ order: e.target.value })}>
         <option value="run">Run order</option><option value="moved">${rank.title}</option></select></label>`}
       <${Legend} groups=${groups} columns=${columns} base=${base} view=${shows} open=${!!one} own=${view.panels.some((p) => (p.alternatives || []).some((r) => r.spans[""]))} />
     </div>

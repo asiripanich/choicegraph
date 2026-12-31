@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 272" width="720" height="272" role="img" aria-label="The change of 19 fewer trips, worked out to a range. Step 1: two runs of the same households have 219 and 200 trips. Step 2: the households are in 100 lots: 78 did not change, 18 lost trips and 4 gained. Step 3: from how much the lots differ, the range is 19 fewer plus or minus 17, so 36 to 2 fewer." font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
+  <rect width="720" height="272" rx="6" fill="var(--cg-paper, #ffffff)"/>
+  <text class="cg-title" x="14" y="26" font-weight="600" font-size="15" fill="var(--cg-ink, #17141f)">From one run of each side to a range: trips of two in a car</text>
+  <text x="14" y="58" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">1. What changed</text>
+  <text x="250" y="58" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">2. Which lots changed</text>
+  <text x="506" y="58" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">3. How much they differ</text>
+  <rect x="14" y="74" width="180" height="54" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/><text x="28" y="96">today</text><text x="28" y="116" font-size="15" font-weight="600" fill="var(--cg-ink, #17141f)">219 trips</text>
+  <rect x="14" y="142" width="180" height="54" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/><text x="28" y="164">driving costs double</text><text x="28" y="184" font-size="15" font-weight="600" fill="var(--cg-ink, #17141f)">200 trips</text>
+  <text x="14" y="220">The same households and random</text><text x="14" y="237">numbers, so only the scenario</text><text x="14" y="254">differs: <tspan font-weight="600" fill="var(--cg-ink, #17141f)">19 fewer</tspan>.</text>
+  <rect x="250" y="74.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="270" y="74.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="290" y="74.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="310" y="74.0" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="319" y="83.4" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−1</text>
+  <rect x="330" y="74.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="350" y="74.0" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="359" y="83.4" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−1</text>
+  <rect x="370" y="74.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="390" y="74.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="410" y="74.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="430" y="74.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="250" y="87.4" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="259" y="96.8" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−2</text>
+  <rect x="270" y="87.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="290" y="87.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="310" y="87.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="330" y="87.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="350" y="87.4" width="18" height="11.8" rx="2" fill="var(--cg-high, #6d28e8)" stroke="var(--cg-high, #6d28e8)" stroke-width="1"/>
+  <text x="359" y="96.8" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">+1</text>
+  <rect x="370" y="87.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="390" y="87.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="410" y="87.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="430" y="87.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="250" y="100.8" width="18" height="11.8" rx="2" fill="var(--cg-high, #6d28e8)" stroke="var(--cg-high, #6d28e8)" stroke-width="1"/>
+  <text x="259" y="110.2" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">+2</text>
+  <rect x="270" y="100.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="290" y="100.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="310" y="100.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="330" y="100.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="350" y="100.8" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="359" y="110.2" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−1</text>
+  <rect x="370" y="100.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="390" y="100.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="410" y="100.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="430" y="100.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="250" y="114.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="270" y="114.2" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="279" y="123.6" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−2</text>
+  <rect x="290" y="114.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="310" y="114.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="330" y="114.2" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="339" y="123.6" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−2</text>
+  <rect x="350" y="114.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="370" y="114.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="390" y="114.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="410" y="114.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="430" y="114.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="250" y="127.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="270" y="127.6" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="279" y="137.0" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−1</text>
+  <rect x="290" y="127.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="310" y="127.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="330" y="127.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="350" y="127.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="370" y="127.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="390" y="127.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="410" y="127.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="430" y="127.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="250" y="141.0" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="259" y="150.4" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−1</text>
+  <rect x="270" y="141.0" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="279" y="150.4" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−2</text>
+  <rect x="290" y="141.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="310" y="141.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="330" y="141.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="350" y="141.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="370" y="141.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="390" y="141.0" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="399" y="150.4" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−1</text>
+  <rect x="410" y="141.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="430" y="141.0" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="250" y="154.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="270" y="154.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="290" y="154.4" width="18" height="11.8" rx="2" fill="var(--cg-high, #6d28e8)" stroke="var(--cg-high, #6d28e8)" stroke-width="1"/>
+  <text x="299" y="163.8" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">+3</text>
+  <rect x="310" y="154.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="330" y="154.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="350" y="154.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="370" y="154.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="390" y="154.4" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="399" y="163.8" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−3</text>
+  <rect x="410" y="154.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="430" y="154.4" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="250" y="167.8" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="259" y="177.2" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−1</text>
+  <rect x="270" y="167.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="290" y="167.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="310" y="167.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="330" y="167.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="350" y="167.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="370" y="167.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="390" y="167.8" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="410" y="167.8" width="18" height="11.8" rx="2" fill="var(--cg-high, #6d28e8)" stroke="var(--cg-high, #6d28e8)" stroke-width="1"/>
+  <text x="419" y="177.2" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">+1</text>
+  <rect x="430" y="167.8" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="439" y="177.2" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−1</text>
+  <rect x="250" y="181.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="270" y="181.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="290" y="181.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="310" y="181.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="330" y="181.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="350" y="181.2" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="359" y="190.6" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−1</text>
+  <rect x="370" y="181.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="390" y="181.2" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="410" y="181.2" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="419" y="190.6" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−2</text>
+  <rect x="430" y="181.2" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="439" y="190.6" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−1</text>
+  <rect x="250" y="194.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="270" y="194.6" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="279" y="204.0" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−1</text>
+  <rect x="290" y="194.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="310" y="194.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="330" y="194.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="350" y="194.6" width="18" height="11.8" rx="2" fill="var(--cg-low, #d4520e)" stroke="var(--cg-low, #d4520e)" stroke-width="1"/>
+  <text x="359" y="204.0" text-anchor="middle" font-size="9.5" font-weight="600" fill="var(--cg-paper, #ffffff)">−2</text>
+  <rect x="370" y="194.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="390" y="194.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="410" y="194.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <rect x="430" y="194.6" width="18" height="11.8" rx="2" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="1"/>
+  <text x="250" y="237">One box is a lot of about 50 homes.</text><text x="250" y="254">78 did not change, 18 lost, 4 gained.</text>
+  <path d="M462 140H494M488 134L494 140L488 146M206 140H238M232 134L238 140L232 146" fill="none" stroke="var(--cg-mid, #5e596b)"/>
+  <rect x="506" y="74" width="200" height="122" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="600.7" y="100" text-anchor="middle" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">−19 ± 17</text>
+  <path d="M520.8 132H680.6M520.8 125V139M680.6 125V139" stroke="var(--cg-focus, #6d28e8)" stroke-width="2"/><circle cx="600.7" cy="132" r="5.5" fill="var(--cg-focus, #6d28e8)"/>
+  <path d="M690.0 116V152" stroke="var(--cg-mid, #5e596b)" stroke-dasharray="3 3"/>
+  <text x="520.8" y="168" text-anchor="middle">−36</text>
+  <text x="600.7" y="168" text-anchor="middle">−19</text>
+  <text x="675.0" y="168" text-anchor="middle">−2</text>
+  <text x="694.7" y="168" text-anchor="middle">0</text>
+  <text x="506" y="220">Lots that all did the same would</text><text x="506" y="237">give a narrow range. These did</text><text x="506" y="254">not, so it is wide.</text>
+</svg>

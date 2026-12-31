@@ -16,7 +16,7 @@ The model you fit is the one you run: its own spec, skims and engine compute wha
 `choicegraph import activitysim` already says which coefficients to fit. Both tools fitted ActivitySim's own example survey:
 [how close they are](#beside-activitysims-own-tool).
 
-You make a small project of the survey. Then set the estimation up [in the browser app](ui-estimate.md), or write one file,
+You make a small project of the survey. Then set the estimation up [in the app](ui-estimate.md), or write one file,
 `estimations/NAME/estimation.yaml`, and use four commands:
 
 ```console

@@ -100,12 +100,13 @@ b, strong { font-weight: 600; }
 .ver ul { list-style: none; margin: 0 0 8px; padding: 0; }
 .ver li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 4px 0; }
 .ver .pop p { font-size: var(--t-small); }
+.proj, .ext { min-width: 0; overflow: hidden; text-overflow: ellipsis; }  /* a long name gives way, else Help is cut off */
 .proj { font-weight: 600; margin-left: 14px; }
 .others { margin-left: 14px; color: var(--mut); text-decoration: none; }
 .others:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .others + .proj { margin-left: 0; }
 .others + .proj::before { content: "/"; margin-right: 10px; font-weight: 400; color: var(--mut); }
-.ext { color: var(--mut); font-size: var(--t-body); }
+.ext { flex-shrink: 1000; color: var(--mut); font-size: var(--t-body); }
 .tabs { display: flex; gap: 2px; margin-left: 18px; }
 .tab { border: 0; background: transparent; border-radius: 7px; padding: 6px 13px; color: var(--mut); }
 .tab[aria-current="page"] { background: var(--hover); color: var(--ink); font-weight: 500; }
@@ -113,6 +114,7 @@ b, strong { font-weight: 600; }
   .tabs { order: 1; flex-wrap: wrap; margin-left: 0; }
   .tab { padding: 6px; font-size: var(--t-body); }
 }
+@media (max-width: 380px) { .tabs { gap: 0; } .tab { padding-inline: 4px; } }  /* else Explain falls to a row of its own */
 .fits { color: var(--good); font-size: var(--t-body); }
 .nofit { color: var(--bad); font-size: var(--t-body); font-weight: 600; border: 0; background: transparent; padding: 0; }
 button.nofit { text-decoration: underline dotted; text-underline-offset: 3px; }
@@ -593,7 +595,8 @@ p.nbar { padding-top: 12px; }
 .run-form label, .pick { display: flex; flex-direction: column; gap: 4px; font-size: var(--t-body); color: var(--mut); }
 .run-form label { max-width: 100%; }
 .run-form input { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; min-width: 140px; max-width: 100%; color: var(--ink); }
-.run-tools { display: flex; gap: 8px; margin-top: 10px; }
+.run-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.run-tools > .btn { white-space: nowrap; }
 .run-tools + .rfrom { margin-top: 12px; }
 .run-table, table.data { border-collapse: collapse; font-size: var(--t-body); margin-top: 8px; }
 .run-table th, .run-table td, table.data th, table.data td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--thin); }
@@ -756,6 +759,8 @@ details.summary summary { cursor: pointer; }
 .cdecisions .stage { margin: 12px 6px 3px; }
 .cdecisions .step { align-items: center; padding: 4px 6px; gap: 7px; }
 .cdecisions .step .cnum { min-width: 34px; text-align: right; font-size: var(--t-small); }
+.cwhole .csmall { margin-bottom: 5px; }
+.csums + .step { margin-top: 3px; }
 .czones .stage { cursor: pointer; }
 .czones[open] .stage { margin-bottom: 3px; }
 .cstep { flex: 1; min-width: 0; overflow-wrap: break-word; line-height: 1.3; }
@@ -763,7 +768,9 @@ details.summary summary { cursor: pointer; }
 /* its title, and who is counted */
 .ctitle { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px 20px; }
 .ctitle > div { min-width: 0; }
-.ctitle .btn { flex: none; background: var(--page); }
+.ctitle .btn, .ctell .btn { flex: none; background: var(--page); }
+.ctell { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px 20px; }
+.ctell > div { min-width: 0; min-height: 42px; }  /* room for where the tables were saved */
 .compare .ctitle h1 { font-size: var(--t-title); margin: 0 0 3px; overflow-wrap: anywhere; }
 .ctitle h1 span { font-weight: 400; }
 .ccommand { display: flex; align-items: baseline; gap: 12px; overflow-wrap: anywhere; }
@@ -1125,7 +1132,6 @@ details.summary summary { cursor: pointer; }
 .cask { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
 .cask-one { display: flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: 6px 9px; font-size: var(--t-body); }
 .cask-one select { max-width: min(420px, 100%); }
-.compare .step.cant:not([aria-current="true"]) { color: light-dark(#74767f, #8e909c); }  /* a click says why it can't be shown */
 .ccould { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .ccould > .cpanel-head, .ccould > .ctable { width: 100%; }
 .ccould > .cpanel-head { flex-wrap: wrap; }
@@ -1187,11 +1193,12 @@ details.summary summary { cursor: pointer; }
   .pickby.inner { position: sticky; left: 0; width: 100vw; padding: 10px 20px 2px; }
   .pickby select, select.views { min-height: 36px; }
   select.views { border-radius: 7px; padding: 4px 6px; background: var(--page); font-size: var(--t-small); }
-  .ctitle { flex-direction: column; }
+  .ctitle, .ctell { flex-direction: column; }
   .ccommand { display: block; }
   .ccommand .link { margin-left: 8px; }
   .cwho-head .right { margin-left: 0; }
   .compare .rlooks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-items: start; }
+  .rlooks > span { grid-column: 1 / -1; padding: 6px 0; }
 }
 
 @media (pointer: coarse) {
@@ -1214,15 +1221,17 @@ details.summary summary { cursor: pointer; }
 }
 @media (max-width: 500px) {
   .look { display: none; }  /* else the header takes a row more: Help has the choice */
-  .fits .found { display: none; }  /* else a longer name of a project takes the header to a third row */
+  /* two rows, whatever the project is called: its name gives way, and nothing is said when nothing is wrong */
+  .brand, .right > .fits, .right > .mut, .nofit .found { display: none; }
+  .proj { flex: 1 1 0; margin-left: 4px; }
+  .tabs { width: 100%; }
   .ver .sha { display: none; }  /* dev is the link to the commit, or opens the menu that says it */
   .ver > a { color: var(--acc); text-decoration: underline; }
   .top { position: relative; }
-  .ver:has(> button) { position: static; }
-  .ver .pop { left: 12px; right: 12px; top: 44px; width: auto; }
-}
-@media (max-width: 380px) {
-  .brand:has(~ .ver > button) { display: none; }  /* the mark stays; else the header takes a row more */
+  .help-open, .others, button.nofit { position: relative; }
+  .top :is(.help-open, .others, button.nofit)::after { content: ""; position: absolute; inset: -8px -6px; }  /* a finger needs more than is drawn */
+  .ver:has(> button), .top .menus { position: static; }
+  .ver .pop, .top .menus .pop { left: 12px; right: 12px; top: 44px; width: auto; }
 }
 
 /* the Results screen: the runs, and how they went */
@@ -1242,7 +1251,7 @@ details.summary summary { cursor: pointer; }
 .rtop .facts .chip { margin: 0; }
 .rsince { margin: 8px 0 0; font-size: var(--t-body); }
 .compare .rlooks { margin: 0; max-width: none; flex-wrap: wrap; gap: 0 22px; }
-.rlooks .sht:disabled { color: var(--mut); opacity: .75; cursor: default; }
+.rlooks > span { align-self: center; }
 .rhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .compare .rhead .cviews { align-self: auto; }
 .reach th[scope="row"] { font-weight: 500; }

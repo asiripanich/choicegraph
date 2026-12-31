@@ -1,4 +1,4 @@
-"""The browser app, opened from a chat: the one that runs on the project, or one that runs inside `choicegraph mcp`."""
+"""The app, opened from a chat: the one that runs on the project, or one that runs inside `choicegraph mcp`."""
 
 from __future__ import annotations
 

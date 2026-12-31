@@ -1,7 +1,7 @@
 """What came out of a run, for an AI chat: totals and shares in ready lines, beside the run that it is read against.
 
-The numbers are those of the Results screen (ui.dashboard). A line has what a number was and is, the change, and the range that the
-change lies in 95 times in 100, so that the chat need not work anything out. Left out: every table by zone, one that names its rows by
+The numbers are those of the Results screen (ui.dashboard). A line has what a number was and is, the change, and the range that
+holds the average change of many runs 95 times in 100, so that the chat need not work anything out. Left out: every table by zone, one that names its rows by
 ids, and a count under FEW in both runs, which would tell of a handful of people.
 """
 
@@ -55,7 +55,7 @@ def told(dashboard: "Dashboard", run: str, against: str = "", table: str = "", s
         out.append(f"It holds {kept:,} households. Counts are of these, and are not scaled up.")
         about = f"{kept:,} households" + of
     if beside:
-        out.append("The range after a change is where it lies 95 times in 100.")
+        out.append("The range after a change holds the average change of many runs 95 times in 100.")
     notes = (note, view["other_households"]["says"], *view["warned"].values())
     out += [f"Note: {words.rstrip('.')}." for words in filter(None, notes)]
     if view["warned"]:
@@ -280,7 +280,9 @@ def _number_of(panel: Mapping, row: Mapping, run: str) -> _Number:
             else f"stayed at {texts['now']}"
         )
         return _Number(text, {**texts, "by": "too few", "x": None})
-    if ends is not None:
+    if change.get("nobody"):
+        said += ", as no household changed it"
+    elif ends is not None:
         each = "" if share else "%"
         said += f", range {_signed(ends[0])}{each} to {_signed(ends[1])}{each}" + (
             "" if clear else "; it could be chance"
@@ -288,7 +290,8 @@ def _number_of(panel: Mapping, row: Mapping, run: str) -> _Number:
         between = f"{_signed(ends[0])} to {_signed(ends[1])}{unit}"
         drawn |= {"low": ends[0], "high": ends[1], "clear": clear, "range": between}
     if was == now:
-        return _Number(f"stayed at {texts['now']}", drawn)
+        still = "; no household changed it" if change.get("nobody") else ""
+        return _Number(f"stayed at {texts['now']}{still}", drawn)
     return _Number(f"went from {texts['was']} to {texts['now']} ({said})", drawn)
 
 

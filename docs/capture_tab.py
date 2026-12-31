@@ -22,7 +22,7 @@ from playwright.sync_api import Browser, Page, sync_playwright
 
 BUILD = Path(__file__).parents[1] / "scripts/ui_tab/build.py"
 COUPLE = 223096  # a household of Brisbane, where both work in the city
-RELEASES = ("0.5.0", "0.4.0")  # that have the page, the newest first
+RELEASES = ("0.6.0", "0.5.0")  # that have the page, the newest first
 
 
 class Quiet(SimpleHTTPRequestHandler):
@@ -33,7 +33,9 @@ class Quiet(SimpleHTTPRequestHandler):
 def opened(page: Page, address: str) -> None:
     page.goto(address)
     page.locator(".in-tab", has_text="Everything runs in this tab").wait_for(timeout=180_000)
-    page.get_by_text("✓ No problems found").first.wait_for(timeout=180_000)
+    page.get_by_text("✓ No problems found").first.wait_for(
+        state="attached", timeout=180_000
+    )  # a phone has it out of sight
 
 
 def started(page: Page, name: str) -> None:

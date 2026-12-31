@@ -33,8 +33,8 @@ trips_by_purpose_count (sum)
   and 2 rows that changed less
 
 changes are in percent of the base; those of shares are in points (pts): 12% to 13% is +1.0 pts
-means over 4 seeds; ? marks a change that may be chance: the range that holds it 95 times in 100 has
-  0 in it
+means over 4 seeds; ? marks a change that may be chance: its range has 0 in it. The range holds the
+  average change of many more seeds 95 times in 100
 chance is all that these ranges hold, and not how sure the coefficients and the inputs are:
   choicegraph study makes the range of those
 3 more tables changed, and 1 did not

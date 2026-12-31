@@ -1,4 +1,4 @@
-"""Take the pictures of people's days in the browser app: docs/ui-household*.png, which docs/ui-results.md, docs/quickstart.md, docs/examples.md and
+"""Take the pictures of people's days in the app: docs/ui-household*.png, which docs/ui-results.md, docs/quickstart.md, docs/examples.md and
 docs/models/inputs.md show, and docs/ui-other-region.png.
 
     uv run --group browser --with pillow python docs/capture_households.py DATA OUT_DIR WORK [CHROMIUM]

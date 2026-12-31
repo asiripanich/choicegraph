@@ -1,4 +1,4 @@
-"""Take the pictures of the browser app that need a survey, or a small city of our own: docs/ui-estimate*.png of docs/ui-estimate.md,
+"""Take the pictures of the app that need a survey, or a small city of our own: docs/ui-estimate*.png of docs/ui-estimate.md,
 docs/ui-help.png of docs/ui-help.md, and docs/ui-summary.png, docs/ui-summary-new.png and docs/ui-segment-change.png of docs/ui-summaries.md.
 
     uv run --group browser python docs/capture_city.py OUT_DIR [CHROMIUM]

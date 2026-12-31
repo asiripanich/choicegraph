@@ -65,7 +65,7 @@ fetch:
 
 ![project.yaml names an address and a checksum. The file is downloaded, by choicegraph fetch or by Get it in the app, and its checksum compared. The same: the files go to inputs/ and a run can start. Another: it stops, and no file is changed](https://cg.amarin.dev/stable/_images/fetch.svg)
 
-[`choicegraph fetch`](https://cg.amarin.dev/stable/cli.html#fetch) downloads what is missing, and so does **Get it** in [the browser app](ui-run.md#when-the-button-is-grey).
+[`choicegraph fetch`](https://cg.amarin.dev/stable/cli.html#fetch) downloads what is missing, and so does **Get it** in [the app](ui-run.md#when-the-button-is-grey).
 
 - **Everybody gets the same files.** A file with another checksum is refused. To print the checksum of yours: `shasum -a 256 FILE`, or `certutil -hashfile FILE SHA256` on Windows.
 - **New data gets a new address and a new checksum.** Whoever has the files of the old ones is told so by `choicegraph lint`.
@@ -84,7 +84,7 @@ fetch:
     command: curl -fsSL --create-dirs --output-dir {inputs} --remote-name-all "https://example.org/{land_use.csv,...}"
 ```
 
-While one of the files is not there, `choicegraph lint`, a run and the browser app name it with this
+While one of the files is not there, `choicegraph lint`, a run and the app name it with this
 command. Only the app runs it, when you press **Get it**: `choicegraph fetch` shows it, as it is code of the project's own.
 
 In the command, `{inputs}` is the folder that the run reads its inputs from, `{here}` the folder of this `project.yaml`
@@ -114,7 +114,7 @@ table's own name for it, or when another `rename:` gives it. Otherwise `lint` sa
 all of them.
 `choicegraph config PROJECT` shows each entry as the run reads it, and which file gave which part.
 
-The browser app's [Data page](ui-project.md#data) writes the entry.
+The page [Input tables](ui-project.md#input-tables) of the app writes the entry.
 
 ### What the models need from inputs
 
@@ -223,7 +223,7 @@ A function with an argument named `sample` gets the setting (a list of ids for a
 
 ### The shapes of the zones
 
-`map:` in `project.yaml` names a file with the shapes of the zones, for the map of a household's day in [the browser app](ui.md):
+`map:` in `project.yaml` names a file with the shapes of the zones, for the map of a household's day in [the app](ui.md):
 
 ![The day of one person on two maps, from home to work, to a shop and home. On the left each zone is a dot. On the right the zones
 have their shapes, with a river between them and an island](https://cg.amarin.dev/stable/_images/zone-shapes.svg)
@@ -329,7 +329,7 @@ The checks don't change the data. They cover the tables that `inputs:` fills, no
 ## Constants
 
 `constants.yaml`, at the project root beside `project.yaml`, holds named numbers and lists that aren't estimated
-([in the browser app](ui-project.md#constants)). A spec or a formula reads one as `c.name`:
+([in the app](ui-project.md#constants-and-options)). A spec or a formula reads one as `c.name`:
 
 ```yaml
 costPerMile: 18.29                                                   # cents per mile

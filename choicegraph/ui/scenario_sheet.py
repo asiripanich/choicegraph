@@ -51,7 +51,7 @@ from ..yaml_lines import key_lines
 from . import scenario_files, scenario_numbers, scenario_runs, settings, study_cells
 from .edits import Change, EditError
 from .files import as_was, plain, read
-from .settings import change_of, held, note_at, text_of, typed, value_at, with_key, without_key
+from .settings import GONE, change_of, held, note_at, text_of, typed, value_at, with_key, without_key
 
 if TYPE_CHECKING:
     from ..core.settings.project_decl import ProjectDecl
@@ -302,7 +302,7 @@ class Project:
 
     @property
     def constants(self) -> dict[str, dict]:
-        """The rows of the Constants page, by the name of a row here.
+        """The constants of the page Constants and options, by the name of a row here.
 
         No cached_property: up to Python 3.11 that holds one lock for every Project while it works, and this waits for the
         workspace's. An edit takes the two the other way round, and both would wait for ever."""
@@ -310,7 +310,7 @@ class Project:
 
         if self._constants is None:
             groups = page(self.ws, "constants")["groups"]
-            self._constants = {row["name"]: row for group in groups for row in group["rows"]}
+            self._constants = {row["name"]: row for row in groups[0]["rows"]}
         return self._constants
 
     @cached_property
@@ -814,7 +814,11 @@ def set_cell(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
                 model = parts_of(row)[1]
                 changes = _put(ws, changes, column.rel, lambda t: _without_csv(t, model))
         else:
-            after = _with_cell(base, row, now, text)
+            loaded = ws.state().loaded
+            part, _, name_of = parts_of(row)
+            known = loaded.decl.constants.values if loaded is not None and part == CONSTANTS else {}
+            holds = known.get(name_of, GONE)
+            after = _with_cell(base, row, now, text, holds)
         changes = _put(ws, changes, name, lambda _: after)
         return _done(ws, changes)
 
@@ -918,7 +922,7 @@ def _something(text: str) -> str:
     return without_key(text, (CONSTANTS,)) if raw.get(CONSTANTS) == {} and others else text
 
 
-def _with_cell(text: str, row: str, now: Cell | None, value: str) -> str:
+def _with_cell(text: str, row: str, now: Cell | None, value: str, holds: object = GONE) -> str:
     """A scenario's text with what was typed for a row."""
     part, model, name = parts_of(row)
     raw = held(text)
@@ -941,7 +945,8 @@ def _with_cell(text: str, row: str, now: Cell | None, value: str) -> str:
         text = with_key(text, path[:2], {FILE: file}, block=False)
     if group and value.startswith("{"):
         raise EditError(f"{thing} is one number for a group, not {value!r}")
-    return _something(with_key(text, path, _value(part, thing, value)))
+    items = settings.typed_list(value, holds) if part == CONSTANTS and holds is not GONE else None
+    return _something(with_key(text, path, _value(part, thing, value) if items is None else items))
 
 
 def _value(part: str, name: str, text: str) -> object:

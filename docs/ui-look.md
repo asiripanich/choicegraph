@@ -1,6 +1,6 @@
 # Light or dark
 
-[The browser app](ui.md) is as your computer is: dark at night, where your computer turns dark at night. To pick one for good, click the half circle beside **? Help**.
+[The app](ui.md) is as your computer is: dark at night, where your computer turns dark at night. To pick one for good, click the half circle beside **? Help**.
 
 ![A model in the dark app, with the menu open under the half circle at the top right: As this device, Light, Dark](ui-dark.png)
 

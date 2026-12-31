@@ -16,7 +16,7 @@ from choicegraph.core.steps.call import ModelCall
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGE = ROOT / "docs" / "features.md"
-COLUMNS = ["You want to", "Python", "Command line", "Browser app", "AI chat"]
+COLUMNS = ["You want to", "Python", "Command line", "App", "AI chat"]
 
 # a screen of the app, as docs/_help.yaml names it (`at:`) -> a row that the app can do there
 SCREENS = {
@@ -25,9 +25,11 @@ SCREENS = {
     "project/data": "Use your own data files",
     "project/tables": "See the tables and their columns",
     "project/constants": "Change a constant or a setting",
-    "project/run": "Choose the households",
+    "project/skims": "Use your own data files",
+    "project/maps": "Use your own data files",
+    "project/simulation": "Choose the seed, cores and memory",
+    "project/size": "Choose the households",
     "project/keep": "Change a constant or a setting",
-    "project/machine": "Choose the seed, cores and memory",
     "project/files": "See what the project holds",
     "models": "Change a coefficient or a term",
     "models/add": "Reorder the run, or add a step",
@@ -143,4 +145,4 @@ def test_every_screen_of_the_app_is_in_the_table() -> None:
     screens = {s for t in topics for s in (t["at"], *t.get("more", []))}
     assert screens == set(SCREENS), "say in SCREENS which row of docs/features.md a new screen is for"
     table = rows()
-    assert not [s for s, what in SCREENS.items() if not table.get(what, {}).get("Browser app", "").startswith("✅")]
+    assert not [s for s, what in SCREENS.items() if not table.get(what, {}).get("App", "").startswith("✅")]

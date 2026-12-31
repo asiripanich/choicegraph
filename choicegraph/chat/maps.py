@@ -1,4 +1,4 @@
-"""The maps of the Results screen that a chat can open the browser app on: what the roads or the transit lines of a run carry, or one
+"""The maps of the Results screen that a chat can open the app on: what the roads or the transit lines of a run carry, or one
 table by where people live.
 
 `page` turns what a person asked for, in their words, into the address of the map (ui/static/compare-state.js), and refuses a map that

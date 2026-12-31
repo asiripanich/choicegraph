@@ -8,7 +8,7 @@ value.
 :file: ../_generated/showcase/asim-model-psrc.html
 ```
 
-<p><b>Nothing to install:</b> <a class="reference external" href="../in-your-browser/index.html?example=psrc">open Seattle in your browser</a>, with some of its homes.</p>
+<p><b>Nothing to install:</b> <a class="reference external" href="../in-your-browser/index.html?example=psrc">open Seattle in the app, online</a>, with some of its homes.</p>
 
 ## Get it and run it
 

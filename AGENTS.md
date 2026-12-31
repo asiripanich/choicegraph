@@ -22,7 +22,7 @@ uv run ruff format --check .                                       # formatting;
 uv run mypy                                                        # mypy on choicegraph/, untyped functions included; CI fails on any error
 uv run pytest -q --runslow --cov                                   # tests with coverage; a manual CI job fails below the floor in pyproject.toml
 uv run choicegraph graph PROJECT                                   # draw the model system: entities, links, models, inputs and run order
-uv run choicegraph ui PROJECT                                      # open the project in a local browser app: the run order, each model's utilities and coefficients
+uv run choicegraph ui PROJECT                                      # open the project in the app, in your browser: the run order, each model's utilities and coefficients
 uv run choicegraph mcp PROJECT                                     # let an AI program on this computer, such as the Claude desktop app, read a project's totals, write scenarios and run them (Model Context Protocol; needs choicegraph[mcp])
 uv run choicegraph lint PROJECT                                    # check declarations, models, links and measures without loading data
 uv run choicegraph estimate NAME PROJECT                           # experimental: fit a model's coefficients to what a survey's people chose
@@ -40,6 +40,7 @@ uv run choicegraph fetch PROJECT                                   # download th
 uv run choicegraph status RUN PROJECT                              # which steps of a saved run an edit made stale; no data is loaded
 uv run choicegraph compile PROJECT                                 # build the kernels the project's models need, so that runs start warm; no data is loaded
 uv run choicegraph run PROJECT                                     # run the project in its run order
+uv run choicegraph tune PROJECT                                    # find how many blocks of households are best run at once on this machine, and save it as max_workers: in local.yaml
 uv run choicegraph study STUDY PROJECT                             # run the project many times with uncertain numbers drawn, and say how far its results can move and why
 uv run choicegraph find WHAT PROJECT                               # find the value of one number at which a result is what you want, by running the model
 uv run choicegraph explain RUN MODEL                               # why choosers chose what they chose, from a saved run
@@ -58,6 +59,7 @@ merge and record the results in the PR.
 
 `.github/workflows/tests.yml` and `docs-check.yml` run on GitHub's own runners (`ubuntu-latest`, and `windows-latest` and `macos-latest` for the tests), never on a
 self-hosted one, because a PR from a fork runs them. The kernel cache comes from `actions/cache`.
+`main` can require three checks, which every pull request has: `tests passed` and `browser passed` (the last job of each workflow, green too when only documentation changed) and `sphinx build`. `rerun.yml` asks again for a Mac that GitHub did not give; it never runs a failed test again.
 `browser.yml` clicks through `choicegraph ui` in real browsers (`tests/test_browser.py`, marker `browser`): change a label or a screen of the app and run it with `--browser chrome`.
 `scripts/ui_tab/` runs the app inside a browser tab with no server, on Pyodide: `tab.py` has the app and a run in a worker each (on a phone one worker does both, for its memory), `lacks.py` what stands in for what
 Python lacks there (threads, Parquet), `page.js` and `worker.js` join them, and `build.py` makes the page of the docs, with `agencies.py` for ActivitySim's examples in it and `roads.py` for the one with road traffic, whose AequilibraE `aequilibrae_wasm/compile.py` compiles (Linux only; a new version of Pyodide or AequilibraE needs new addresses there). `packed.py` holds the travel times of Brisbane with all its zones in a tenth of the room. `tests/test_ui_tab.py` tests it without a browser and
@@ -87,11 +89,12 @@ AR="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/bin/ar" uv sync -
 
 A new feature goes in `CHANGELOG.md` and in its guide, and a main one also gets a section in `docs/whats-new/<release>.md`: what it lets a user do, its video (`{clips} NAME`, from `docs/_videos.py`)
 and how to try it. The docs build stops when a video of that table is on none of these pages.
-What the Help panel of the browser app says is in `docs/_help.yaml`: a new screen gets its topics there, and so does a new thing to do: a test asks for a topic for each video about the app. `python scripts/update_help.py` writes them for the app, also after a change of `docs/_videos.py` (`tests/test_help.py`).
-`docs/features.md` says what Python, the command line, the browser app and the AI chat can each do: something new that a user can do gets a row there, or a mark in one.
+What the Help panel of the app says is in `docs/_help.yaml`: a new screen gets its topics there, and so does a new thing to do: a test asks for a topic for each video about the app. `python scripts/update_help.py` writes them for the app, also after a change of `docs/_videos.py` (`tests/test_help.py`).
+`docs/features.md` says what Python, the command line, the app and the AI chat can each do: something new that a user can do gets a row there, or a mark in one.
 A test fails for a command, a chat tool, a public Python name or a screen of the app that it lacks (`tests/test_features.py`).
 A docs page shows at most 2,500 words outside code and folds (`tests/test_docs_length.py`): split it, and leave `(old-heading)=` where a section was, so that links to it still work.
 
+A time or amount of memory on the README or a main page goes in `docs/_figures.yaml` too, with what it was measured on (`tests/test_figures.py`).
 A release's description is `.github/release-notes/X.Y.Z.md`, in the layout of `TEMPLATE.md` there (`scripts/release_notes.py check`, held by `tests/test_release_notes.py`). `release-draft.yml` makes
 the draft release by itself once the tests and the browser tests of `main` pass; the maintainer presses Publish. Never publish a release for them ([steps](docs/develop/workflow.md#making-a-release)).
 
@@ -147,7 +150,7 @@ Slow tests of one file that share a module fixture which runs a whole model are 
 ```
 benchmarks/                                          # activitysim and aequilibrae comparisons, and kernels (step timing, parity), with results
 choicegraph/                                         # package root: spec compiler, engines (NumPy reference, generated Numba logsum kernels), skim store, CLI
-choicegraph/chat/                                    # `choicegraph mcp`: a project for an AI chat over the Model Context Protocol. server.py has the tools and is the only file that imports the SDK (an extra); chart.html and map.html are what a chat app shows, and page.py puts the parts of the browser app that draw a map into the second
+choicegraph/chat/                                    # `choicegraph mcp`: a project for an AI chat over the Model Context Protocol. server.py has the tools and is the only file that imports the SDK (an extra); chart.html and map.html are what a chat app shows, and page.py puts the parts of the app that draw a map into the second
 choicegraph/core/                                    # A project and its run: what its files declare, the tables, the steps, and what a run leaves.
 choicegraph/core/calibration/                        # A calibration: passes of a run from a checkpoint, the solve that moves the shifts, and its report.
 choicegraph/core/choices/                            # Running a choice model on rows of choosers: in chunks, in rounds, among entities, with shadow prices.
@@ -175,8 +178,8 @@ choicegraph/extensions/aequilibrae/                  # road assignment with Aequ
 choicegraph/kernels/                                 # Compiled kernels: the plan of a spec, the Numba source written from it, and the cache folder of what was compiled.
 choicegraph/machine/                                 # The machine a run is on: its cores, memory and open files, new processes, locks on files and Ctrl-C.
 choicegraph/skills/                                  # agent skills that ship in the package (SKILL.md by hand, reference/ by scripts/update_skills.py)
-choicegraph/ui/                                      # `choicegraph ui`: a local browser app over a project's files (stdlib server, workspace, each model as one table with plain names, line edits, the list of changes with undo and revert, step settings and moves, a loop's limits, every scenario side by side in one sheet with the studies as columns of ranges, a study run and followed, setting a calibration or an estimation up and accepting it, making a summary, run start/watch/stop, results and compare, static/ page with vendored Preact + htm)
-docs/                                                # Sphinx site: index (run picture), status.md, concepts/, models/, develop/ (developer guide), api/, extensions/; capture_app.py takes every picture of the browser app again ([how](docs/develop/workflow.md#figures))
+choicegraph/ui/                                      # `choicegraph ui`: the app, a local server and its page over a project's files (stdlib server, workspace, each model as one table with plain names, line edits, the list of changes with undo and revert, step settings and moves, a loop's limits, every scenario side by side in one sheet with the studies as columns of ranges, a study run and followed, setting a calibration or an estimation up and accepting it, making a summary, run start/watch/stop, results and compare, static/ page with vendored Preact + htm)
+docs/                                                # Sphinx site: index (run picture), status.md, concepts/, models/, develop/ (developer guide), api/, extensions/; capture_app.py takes every picture of the app again ([how](docs/develop/workflow.md#figures))
 examples/                                            # the example projects: mtc/loop-region (the whole Bay Area, 50,000 households) is the one the docs' loop walkthrough runs; mtc/loop is its 25-zone base, which it extends; README.md says which to open
 examples/activitysim/                                # ActivitySim's models of six regions: build.py NAME WORK downloads one with its data, imports it (sandag: copies the starter) and lays NAME/ over it; NAME/model/ is that project without its data, to read, written by model_files.py (run it after an importer change: a test fails while they differ, never edit them); docs/activitysim-models.md shows them, from what docs/capture_activitysim_model.py keeps
 examples/brisbane/                                   # a new city from open data (South East Queensland), explained in docs/brisbane*.md: build.py downloads the files of sources.csv (and warns when one is newer than its checksum), makes zones, network, skims, synthetic people, jobs, the roads that a run loads (loads.py), other traffic (traffic.py) and survey tables, with --estimate fits every model again and with --calibrate moves the constants again; check.py compares a run with the survey households, tickets and census that nothing was calibrated to; docs/capture_brisbane.py draws its charts

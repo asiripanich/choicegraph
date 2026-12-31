@@ -1,4 +1,4 @@
-"""Take the pictures of saved runs in the browser app that docs/ui-results.md shows: docs/ui-results.png, docs/ui-results-how.png and docs/ui-compare*.png.
+"""Take the pictures of saved runs in the app that docs/ui-results.md shows: docs/ui-results.png, docs/ui-results-how.png and docs/ui-compare*.png.
 
     uv run --group browser python docs/capture_compare.py DATA OUT_DIR PROJECT [CHROMIUM]
 
@@ -70,6 +70,7 @@ def pictures(page: Page, address: str, out: Path) -> None:
     shoot("ui-results")
     go("results?base=base&runs=dearer_driving,fast_transit&show=how")
     page.get_by_role("heading", name="Every step").wait_for()
+    page.get_by_role("heading", name="Choice models").wait_for()
     shoot("ui-results-how")
     go("results?base=base_seeds&runs=dearer_seeds")
     page.locator(".cwho-head select").select_option("low_income_east_bay")

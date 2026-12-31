@@ -1,4 +1,4 @@
-"""Take the pictures of the browser app that docs/ui.md, docs/ui-start.md, docs/ui-model.md, docs/ui-scenarios.md, docs/ui-studies.md, docs/ui-run.md, docs/ui-results.md,
+"""Take the pictures of the app that docs/ui.md, docs/ui-start.md, docs/ui-model.md, docs/ui-scenarios.md, docs/ui-studies.md, docs/ui-run.md, docs/ui-results.md,
 docs/ui-whole-model.md, docs/import-check.md and docs/cli.md show. docs/capture_app.py says which these are, and which script takes the others.
 
     uv run --group browser python docs/capture_ui.py DATA OUT_DIR [CHROMIUM]
@@ -199,22 +199,22 @@ def settings(camera: Camera, project: Path) -> None:
     page.evaluate("document.activeElement.blur()")
     camera.shoot("ui-project-data")
     page.get_by_role("button", name="Undo Households").click()
-    camera.go("project/constants", height=770)
+    camera.go("project/constants", height=800)
     type_number(page, "costPerMile", "21")
     camera.shoot("ui-project")
-    camera.go("project/run", height=600)
+    camera.go("project/simulation", height=660)
     page.get_by_role("button", name="Explicit error terms").click()
     page.get_by_text("was Monte Carlo draws").wait_for()
-    camera.shoot("ui-project-run")
-    camera.go("project/keep", height=560)
+    camera.shoot("ui-project-simulation")
+    camera.go("project/keep", height=760)
     page.get_by_role("button", name="The latest step").click()
     page.get_by_text("was None", exact=True).wait_for()
     camera.shoot("ui-project-keep")
-    camera.go("project/machine", height=930)
+    camera.go("project/size", height=760)
     type_number(page, "Memory a run may use", "80%")
-    page.get_by_label("Households").first.select_option(label="A number")
-    camera.shoot("ui-project-machine")
-    camera.go("project/run")
+    page.get_by_label("Households here").first.select_option(label="A number")
+    page.get_by_role("button", name="Undo Households here").wait_for()
+    camera.shoot("ui-project-size")
     page.get_by_label("Households", exact=True).last.fill("1000")
     page.keyboard.press("Enter")
     page.get_by_role("button", name="Undo Households").wait_for()

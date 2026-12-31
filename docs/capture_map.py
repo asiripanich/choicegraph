@@ -40,7 +40,7 @@ def main(project: Path, run: str, out: Path, chromium: str | None = None) -> Non
     threading.Thread(target=server.serve_forever, daemon=True).start()
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=chromium)
-        page = browser.new_page(viewport={"width": 1360, "height": 960}, device_scale_factor=1.5)
+        page = browser.new_page(viewport={"width": 1360, "height": 1020}, device_scale_factor=1.5)
         page.goto(f"http://127.0.0.1:{server.port}/?token=pictures#results?base=base&runs={run}&{ASKS}")
         page.get_by_role("article", name="Map").wait_for(timeout=120_000)
         lay_under(page, "Quiet")

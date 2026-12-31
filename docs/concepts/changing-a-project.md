@@ -86,7 +86,7 @@ coef_age010_trn_multiplier,eatout,0.1
 ```
 
 - To give a CSV and values for one model, name the CSV with `file:`: `workplace_location: {file: coefficients/work.csv, mode_logsum: 0.4}`.
-- You need not write it by hand: the [browser app](../ui.md#which-file-an-edit-goes-to) puts the numbers you change there, and
+- You need not write it by hand: [the app](../ui.md#which-file-an-edit-goes-to) puts the numbers you change there, and
   [`choicegraph calibrate --accept`](../calibration.md#5-keep-it) those it moved.
 - A row for several keys (`work|school`) is one row, and takes those keys out of the rows that had them.
 
@@ -164,7 +164,7 @@ entities:
 ```
 
 A formula under `derived:` replaces the one below, and `null` takes it out. A link says its `to:` again beside what it changes. `lint` lists the columns
-that a file adds and changes. The browser app writes all of this under [Tables and columns](../ui-model.md#tables-and-columns).
+that a file adds and changes. The app writes all of this under [Tables and columns](../ui-model.md#tables-and-columns).
 
 ### constants.yaml
 
