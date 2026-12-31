@@ -36,10 +36,16 @@ from .about import About
 CANNOT = (ChoicegraphError, KeyError, pl.exceptions.PolarsError)  # what a model that can't be called again raises
 
 
-def could(index: Index, about: About, panel: str, filters: Mapping[str, str], by: tuple[str, str] | None) -> dict:
+def could(
+    index: Index, about: About, panel: str, filters: Mapping[str, str], by: tuple[str, str] | None, likely: int
+) -> dict:
     """panel: "" for the one to look at first. by: None for the column whose groups differ most."""
     if index.project._mode != "micro":
         raise SpecError(choice_sets.SHARED)
+    if likely and likely not in choice_sets.LEASTS:
+        raise SpecError(
+            f"a probability to count from is one of {', '.join(map(str, choice_sets.LEASTS))} (%), and not {likely}"
+        )
     shown = {n: p for n, p in index.shown.shown.items() if p.step is not None}
     whys = {n: why for n, why in index.no_choice_sets().items() if n in shown}
     name = panel or choice_sets.first(index.decl, [p for n, p in shown.items() if not whys[n]])
@@ -52,7 +58,7 @@ def could(index: Index, about: About, panel: str, filters: Mapping[str, str], by
     if by is not None:
         index.path(str(out["table"]), by)
     try:
-        found = index.choice_sets(name, masks, by)
+        found = index.choice_sets(name, masks, by, likely)
     except FolderGone:
         raise  # the board opens the run again
     except CANNOT as exc:

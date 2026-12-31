@@ -718,10 +718,11 @@ class Index:
 
     # ---------------------------------------------------------------- what they could choose
     def choice_sets(
-        self, name: str, masks: Mapping[str, np.ndarray | None], by: tuple[str, str] | None = None
+        self, name: str, masks: Mapping[str, np.ndarray | None], by: tuple[str, str] | None = None, likely: int = 0
     ) -> CouldChoose:
         """What the choosers of a panel's model could choose, of the rows that the masks keep: everyone, then each group.
-        by: the table and the column that the groups are of (None: the column whose groups differ most)."""
+        by: the table and the column that the groups are of (None: the column whose groups differ most). likely: an option
+        counts where it had a chance of at least this percent, one of choice_sets.LEASTS (0: wherever it was available)."""
         panel = self.shown.shown.get(name)
         if panel is None or panel.entity is None:
             raise SpecError(f"there is no decision {name!r} in this run")
@@ -736,7 +737,7 @@ class Index:
         weight = self._arrays.get(self._made.weights[table])[rows] if table in self._made.weights else None
         self._columns.rest()
         lines, nests = (
-            choice_sets.counted(sets.had(nest), sets.took(nest), at, len(groups), keep, weight)
+            choice_sets.counted(sets.had(likely, nest), sets.took(nest), at, len(groups), keep, weight)
             for nest in (False, True)
         )
         return CouldChoose(panel, sets, by, groups, lines, nests)

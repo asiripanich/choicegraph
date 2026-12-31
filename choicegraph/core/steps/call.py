@@ -869,9 +869,10 @@ class ModelCall:
         table, key = data.table(name), data.id_column(name)
         return options.tolist(), table.select(key, pl.all().exclude(key))
 
-    def sets(self, choices: pl.DataFrame, lines: Sequence[Collection[int]]) -> pl.DataFrame:
-        """Which lines of options the choosers of these choices of the log (key, option) had (core.choices.sets)."""
-        some = lambda b: sets(b, choices, lines)
+    def sets(self, choices: pl.DataFrame, lines: Sequence[Collection[int]], leasts: Sequence[int]) -> pl.DataFrame:
+        """Which lines of options the choosers of these choices of the log (key, option) had, and which had at least each of
+        these chances, in percent (core.choices.sets)."""
+        some = lambda b: sets(b, choices, lines, leasts)
         return pl.concat(self._each(some, choices["key"].implode(), chunks=True))
 
     def switches(

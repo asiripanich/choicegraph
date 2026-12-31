@@ -166,7 +166,7 @@ GROUPS = {
             ("capture_could.py", "WORK/brisbane/calibrated", "base", "OUT"),
             ("capture_map.py", "WORK/brisbane/calibrated", "electric_bikes", "OUT"),
         ),
-        "ui-base-map ui-base-map-dark ui-could ui-map",
+        "ui-base-map ui-base-map-dark ui-could ui-could-likely ui-map",
         brisbane,
     ),
     "specifications": Group(

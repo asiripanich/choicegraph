@@ -132,9 +132,13 @@ bar is how many an alternative was **available** to, and the dark bar on it how 
 - **A long light bar with a short dark one**: they could, and chose something else. Look at the coefficients.
 - **Chosen when available** is the share of those with the alternative who chose it.
 
+An alternative can be available and still too slow or dear. **Was a realistic choice** counts those with a probability of 5% or more; **Lowest probability** changes the 5% (try 1% where there are many alternatives):
+
+![the same tours, with only the alternatives counted that were a realistic choice, with a 5% probability or more: the light bars of cycling and transit are much shorter](ui-could-likely.png)
+
 **Group by** splits the choosers by any column of their own, or of their person or household. The filters work here too, and buttons above the table pick the run.
 
-Working the alternatives out takes a few seconds for each model.
+Working them out takes a few seconds a model.
 
 <details>
 <summary>Its limits</summary>

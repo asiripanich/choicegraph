@@ -87,6 +87,20 @@ def test_a_nest_is_there_for_who_has_any_of_its_options(board):
     assert pt["chosen"][0] == pytest.approx(sum(got["options"][k]["chosen"][0] for k in pt["holds"]), abs=1e-4)
 
 
+def test_an_option_counts_from_the_chance_that_is_asked_for(city, board):
+    chances = Project.load(city / "runs" / "base").model("tour_mode").probabilities()
+    for least in choice_sets.LEASTS:
+        got = board.could("base", "tour_mode", likely=least)
+        enough = chances.filter(pl.col("prob") >= least / 100).group_by("alternative").len()
+        expected = dict(enough.iter_rows())
+        for option in got["options"]:
+            assert option["available"][0] == pytest.approx(expected.get(option["value"], 0) / 79, abs=1e-4)
+    five = board.could("base", "tour_mode", likely=5)
+    assert of(five, "ferry")["available"][0] < of(board.could("base", "tour_mode"), "ferry")["available"][0]
+    with pytest.raises(SpecError, match="one of 1, 5, 10, 20"):
+        board.could("base", "tour_mode", likely=7)
+
+
 def test_a_schedule_is_by_the_hour_it_starts(day):
     """Each start is there while any window with it is: the hours that the tours before it left free."""
     board = Board(day.parent.parent)
