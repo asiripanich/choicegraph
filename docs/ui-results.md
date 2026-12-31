@@ -268,7 +268,7 @@ earlier choices. This woman works in zone 19, the 22nd likeliest of 25: click it
 
 ### One choice
 
-![Where the woman goes to work: the map with the probability of every zone, dark around her home, and her work outside of it; the panel with the zone she chose and the likeliest others](ui-household-choice.png)
+![Where the woman goes to work: the map with the probability of every zone, dark around her home, and her work outside of it; the panel with the zone she chose, highest in total utility, and bars for the other sampled zones](ui-household-choice.png)
 
 - **The box at the top** says how likely the choice was. A run [samples some zones](models/spec.md#sampling-alternatives), here 13, and chooses among these.
 - **What was available** shows each sampled zone's utility as a bar: the deterministic part, then the random draw. The bar that ends furthest right was chosen,
