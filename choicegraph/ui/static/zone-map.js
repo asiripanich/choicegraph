@@ -765,18 +765,27 @@ function trace(c, way) {
   for (let i = 2; i < way.length; i += 2) c.lineTo(way[i], way[i + 1]);
 }
 
-const thick = ({ look, width = 4 }) => look === "transit" ? width + 1.2 : look === "walk" || look === "bike" ? width * 0.8 : width;
+// How the line of a mode is drawn, on the map and on the timeline's line of How, which so says what the map's lines mean: walk is dots,
+// bike dashes, transit a double line and anything else a solid one. width: that of a car's line. inner: the white inside a double line
+export function lineOf(look, width = 4) {
+  if (look === "walk") return { width: width * 0.8, dash: [0.01, width * 1.45], inner: 0 };
+  if (look === "bike") return { width: width * 0.8, dash: [width * 1.8, width * 1.5], inner: 0 };
+  if (look === "transit") return { width: width + 1.2, dash: [], inner: Math.max(1, width * 0.3) };
+  return { width, dash: [], inner: 0 };
+}
+
+const thick = ({ look, width }) => lineOf(look, width).width;
 
 function drawPath(c, way, item, tone) {
-  const { look, width = 4 } = item;
+  const line = lineOf(item.look, item.width);
   trace(c, way);
-  c.setLineDash(look === "walk" ? [0.01, width * 1.45] : look === "bike" ? [width * 1.8, width * 1.5] : []);
-  c.lineWidth = thick(item);
+  c.setLineDash(line.dash);
+  c.lineWidth = line.width;
   c.strokeStyle = tone.of(item.colour) || tone.ink;
   c.stroke();
   c.setLineDash([]);
-  if (look !== "transit") return;
-  c.lineWidth = Math.max(1, width * 0.3);  // white inside: a double line
+  if (!line.inner) return;
+  c.lineWidth = line.inner;
   c.strokeStyle = tone.paper;
   c.stroke();
 }
