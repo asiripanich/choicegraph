@@ -25,19 +25,62 @@ A run of the whole region has almost no chance left in it. It looks sure, and sa
 :file: _generated/showcase/compare-one.html
 ```
 
-**How to read it.** Other random numbers, and other households like these, would leave the change in its range 95 times in 100. A change with 0 in its range is
-marked `?`, and has a hollow dot: it may be chance.
+### How to read it
 
-**How it is worked out.** Two runs of the same households and random numbers differ only where the scenario changed something. `compare` shares the households out into 100
-lots and sees how differently the lots changed. If a few households make the whole change, other households could have made another one, and the range is wide.
+Run the same comparison many times, each time with other random numbers and other households like these, and each gives a slightly different change. **The effect of the
+scenario is the average of them all.** Your one run is one of them, and its range says where that average lies: it is right 95 times in 100.
 
-**Is it right?** We ran 5,000 households with 8 or 10 seeds and set the range of one pair beside what the seeds really did:
+![One run says 19 fewer trips, with a range from 36 to 2 fewer. The average of 40 runs, 11 fewer, is in the range. Of the 39 other runs, 35 are in it and 4 are not](_static/range-of-one-run.svg)
 
-| Runs | Changes that lie in their range | How wide it is, beside what the seeds say |
+- **It is a range for the average, not for your next run.** One more run has luck of its own, so it falls in the range less often: about 86 times in 100 in our test.
+- **`?` and a hollow dot** mark a change with 0 in its range: it may be chance.
+- **`none changed`** marks a row that no household changed, so there is nothing to work a range out from. It says what happened in these runs, and not that it never would.
+
+### How it is worked out
+
+**One run is taken as 100 small ones.** The two runs have the same households and the same random numbers, so they differ only where the scenario changed something. What is
+left to ask is how much the change depends on which households are in the run. Here is one row of a real run:
+
+![Two runs of the same households have 219 and 200 trips of two in a car. Of 100 lots of households, 78 did not change, 18 lost trips and 4 gained. From how much the lots differ, the range is 19 fewer, plus or minus 17](_static/range-of-lots.svg)
+
+1. **The change.** 219 trips became 200, so it is −19.
+2. **The lots.** `compare` shares the 5,000 households out into 100 lots, by chance. A household is in the same lot in both runs. The changes of the lots add up to −19.
+3. **How much the lots differ.** 78 lots did not change, 18 lost up to 3 trips, and 4 gained up to 3. From that comes the *standard error*, how far the change moves by chance: 7.5 trips.
+4. **The range** is about twice that on each side, here 2.2 times, as only a few lots made the change. So −19 ± 17, which is −36 to −2.
+
+Had every lot lost the same, other households would do so too, and the range would be narrow. The more the change rests on a few lots, the wider it is.
+
+Survey statistics calls this the **method of random groups**: it says how sure a number from one sample is. Using the same random numbers on both sides, or *common random numbers*,
+is a usual way to compare two runs of a simulation.
+
+<details>
+<summary>The formula</summary>
+
+Take $e_i$, the change of lot $i$ less its share of the whole change, for the households that it has. With $n = 100$ lots, the standard error of the change is
+
+$$
+\text{SE} = \sqrt{\frac{n}{n-1} \sum_i e_i^2}
+$$
+
+and the range is the change plus or minus $t \times \text{SE}$, with $t$ from Student's distribution at 95%. When a few lots make most of the change, there is less to learn from, so $t$ is
+taken for a smaller number of lots, $(\sum e_i^2)^2 / \sum e_i^4$: 11 in the row above, which makes $t$ 2.2 and not 2.0. A share or a mean is worked out in the same way, from what
+each lot adds to it.
+
+</details>
+
+### Is it right?
+
+We ran a scenario that doubles the cost of driving, with 5,000 households and 40 seeds, and looked at the range that each seed gives alone:
+
+| Runs | Ranges that hold the average change | How wide they are, beside what the seeds say |
 | --- | ---: | ---: |
-| no loop, no shadow prices | 95 of 100 | the same |
-| with shadow prices | 94 of 100 | the same |
-| with a road loop | 93 of 100 | 5% wider |
+| the same households in each run | 96 of 100 | the same |
+| other households in each run | 96 of 100 | the same |
+| with shadow prices | 96 of 100 | the same |
+| with a road loop (12 seeds) | 93 of 100 | the same |
+
+These are for rows where at least six lots or so changed. **Take care with a row that only a few households changed**, such as a rare mode: a few households say little about the
+others, so its range is a rough one. Run more households to be surer.
 
 ### When to run several seeds
 
@@ -65,6 +108,8 @@ That is enough to say that dearer driving cuts driving: the range of `total_vmt`
 
 Seed 3 of the scenario is paired with seed 3 of the base. The change is the mean over the pairs, and the range is that mean plus or
 minus Student's t times the standard error of the pairs' changes. It needs 3 seeds or more. With fewer, the range is that of the households.
+
+Three seeds give a range about as wide as one run does, as three numbers say little about how far seeds differ. In our test 5 seeds halved it, and 8 made it a third.
 
 In the CSVs each `<value>_change` has `<value>_low` and `<value>_high` beside it. `compare.json` says under `ranges` what they are worked out from (`worked_out_from`), and
 which numbers have none (`without`).

@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ff893823c01e41022317876d89a8358e2c8c29d3">ff89382</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/e6f5fb1624a463d21f721e80ef48471acdd8ff31">e6f5fb1</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -736,8 +736,8 @@ more_chargers beside base
 seconds                  10.3             10     -0.3 (-2.9%)                   -  
 peak memory (GB)        0.365          0.367   +0.002 (+0.5%)                   -  
 trips in the matrices  26,533         26,532  -0.751 (-0.00%)                   - *
-person_tours            4,136          4,136                0                   -  
-person_trips           10,934         10,934                0                   -  
+person_tours            4,136          4,136                0        none changed  
+person_trips           10,934         10,934                0        none changed  
 
 vehicles_by_fuel (count)
   BEV                       7             21    +14 (+200.0%)   +79.9% to +320.1%  
@@ -755,9 +755,11 @@ trips_by_mode_count (sum)
   and 6 rows that changed less
 
 changes are in percent of the base; those of shares are in points (pts): 12% to 13% is +1.0 pts
-? marks a change that may be chance: other random numbers, and other households like these, would
-  leave it in a range that has 0 in it (95 times in 100, worked out from how differently these
-  households changed)
+? marks a change that may be chance: its range has 0 in it. The range holds the average change of
+  many runs, with other random numbers and other households like these, 95 times in 100 (worked out
+  from how differently these households changed)
+none changed: no household changed what the row counts. None did in these runs, which does not say
+  that none would
 * has no range, as the households alone can't tell it: running both with --seeds 4 gives it one
 chance is all that these ranges hold, and not how sure the coefficients and the inputs are:
   choicegraph study makes the range of those

@@ -53,7 +53,7 @@ export function delta(panel, row, name) {
   const at = (v) => scale === null ? null : v * scale;
   return {
     x: c.change === 0 ? 0 : at(c.change), lo: ranged ? at(c.low) : null, hi: ranged ? at(c.high) : null, ranged,
-    clear: ranged && (c.low > 0 || c.high < 0), still: ranged && !c.low && !c.high, by: c.moved_by || null, unit: isShare(panel) ? " pts" : "%",
+    clear: ranged && !c.nobody && (c.low > 0 || c.high < 0), still: ranged && !c.low && !c.high, nobody: !!c.nobody, by: c.moved_by || null, unit: isShare(panel) ? " pts" : "%",
     plain: `${c.change > 0 ? "+" : MINUS}${shown(Math.abs(c.change), panel)}`, at,
   };
 }
@@ -85,6 +85,7 @@ function note(d, column) {
 export function words(d, column) {
   if (!d) return { text: "none", range: "", note: "not in both runs" };
   if (d.x === null) return { text: d.plain, range: "from 0", note: note(d, column) };
+  if (d.nobody) return { text: d.x === 0 ? "0" + d.unit : signed(d.x, digits(d)) + d.unit, range: "no household changed", note: "" };
   if (d.lo === null) return { text: signed(d.x) + d.unit, range: "no range", note: note(d, column) };
   const k = digits(d);
   const range = d.still ? "no change" : `${signed(d.lo, k)} to ${signed(d.hi, k)}`;
