@@ -86,6 +86,10 @@ choicegraph run: --mode fractional does not fit these steps, so nothing was run:
 ## How a micro choice is drawn
 
 ```{raw} html
+:file: ../_generated/showcase/video-choice-draws.html
+```
+
+```{raw} html
 :file: ../_generated/showcase/choice-draws.html
 ```
 

@@ -39,6 +39,17 @@ The chat answers with dollars and minutes a day for each group, and gives each c
 
 **Try it:** [Who gains, and the effect of each change](../ai-chat.md#who-gains-and-the-effect-of-each-change).
 
+## Choose how a choice is drawn
+
+Make the bus better, and does anybody leave the car to walk? It depends on how each choice is drawn.
+
+```{clips} choice-draws
+```
+
+With explicit error terms, only those who move to the bus move. With Monte Carlo draws, as ActivitySim draws, others shuffle too, and the shares come out about the same.
+
+**Try it:** [How a micro choice is drawn](../concepts/micro-fractional.md#how-a-micro-choice-is-drawn).
+
 ## Michigan and Washington on a map
 
 ActivitySim's example of Southeast Michigan has a map now: follow a home through its day, or see where people work. In Washington you see the zones themselves, from the District
