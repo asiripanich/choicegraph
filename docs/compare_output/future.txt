@@ -4,8 +4,8 @@ note: 2050 has other households than base, 65,000 instead of 50,000. Totals hold
   shares and numbers per household or person do not
 
                                 base       2050             change               range
-seconds                           64       68.9       +4.9 (+7.7%)                   -  
-peak memory (GB)                2.27       2.33     +0.058 (+2.6%)                   -  
+seconds                         46.8       39.3      -7.5 (-16.0%)                   -  
+peak memory (GB)                2.08       2.56    +0.481 (+23.1%)                   -  
 trips in the matrices        356,869    463,177  +106,309 (+29.8%)                   - *
 households                    50,000     65,000   +15,000 (+30.0%)    +30.0% to +30.0%  
 persons                      131,787    169,701   +37,914 (+28.8%)    +28.8% to +28.8%  
@@ -22,8 +22,8 @@ $ choicegraph compare 2050_dearer_driving
 2050_dearer_driving beside 2050
 
                                 2050  2050_dearer_driving            change             range
-seconds                         68.9                102.2    +33.3 (+48.3%)                 -  
-peak memory (GB)                2.33                 1.08    -1.25 (-53.8%)                 -  
+seconds                         39.3                 75.7    +36.4 (+92.6%)                 -  
+peak memory (GB)                2.56                  1.1    -1.46 (-57.0%)                 -  
 trips in the matrices        463,177              463,329   +152.1 (+0.03%)                 - *
 tours                        244,004              243,914      -90 (-0.04%)   -0.1% to -0.01%  
 trips                        609,055              607,817    -1,238 (-0.2%)    -0.2% to -0.2%  
@@ -40,8 +40,8 @@ note: 2050_dearer_driving has other households than base, 65,000 instead of 50,0
   difference; shares and numbers per household or person do not
 
                                 base  2050_dearer_driving             change               range
-seconds                           64                102.2     +38.2 (+59.7%)                   -  
-peak memory (GB)                2.27                 1.08      -1.2 (-52.6%)                   -  
+seconds                         46.8                 75.7     +28.9 (+61.8%)                   -  
+peak memory (GB)                2.08                  1.1    -0.979 (-47.0%)                   -  
 trips in the matrices        356,869              463,329  +106,461 (+29.8%)                   - *
 households                    50,000               65,000   +15,000 (+30.0%)    +30.0% to +30.0%  
 persons                      131,787              169,701   +37,914 (+28.8%)    +28.8% to +28.8%  
