@@ -1153,7 +1153,8 @@ def _lint_blocks(args, g) -> int:
         show(f"  - {mark('bad', p)}")
     limit, households = budget.settle(None, decl), budget.count_households(decl, options)
     if limit is not None and households is not None:
-        print("  " + "\n  ".join(budget.pick(households, limit, plan=plan, tuned=decl.tuned).lines()))
+        with budget.learnt(runs.busiest_block(decl.root, list(plan.graph.packages))):
+            print("  " + "\n  ".join(budget.pick(households, limit, plan=plan, tuned=decl.tuned).lines()))
     return 1 if plan.problems else 0
 
 

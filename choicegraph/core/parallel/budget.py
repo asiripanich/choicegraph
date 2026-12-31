@@ -14,15 +14,16 @@ blocks: a project whose shared phase alone is over the budget is told so, becaus
 `--workers N` runs N blocks at once (`for_workers` picks the blocks for them) and `--blocks` overrides the count.
 
 The estimates are straight lines through measured runs of the MTC region (`FIGURES`, the only place the
-numbers live). After a run, `report` sets what each phase really took against its estimate and says the
+numbers live). A block's is replaced by what the project's last run in blocks took (`Learnt`), where there is one. After a run, `report` sets what each phase really took against its estimate and says the
 figure to put in `FIGURES` for this project.
 """
 
 from __future__ import annotations
 
+import contextlib
 import os
 import sys
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, ClassVar
 
@@ -106,7 +107,44 @@ def figures(platform: str) -> dict[str, Figure]:
 
 
 FIGURES = figures(sys.platform)
+
+
+@dataclass(frozen=True)
+class Learnt(Figure):
+    """The memory of a block as the project's last run in blocks took it: its busiest block, `seen_gb` for
+    `seen_households`, and LEARNT_SPARE more. It holds for blocks up to twice that size; larger ones go by `figure`. A
+    smaller block is taken to hold as much, and no more than the figure says unless the project is heavier than it."""
+
+    figure: Figure = field(default_factory=lambda: BLOCK_FIGURE)
+    seen_gb: float = 0.0
+    seen_households: float = 1.0
+    run: str = ""
+
+    def gb(self, households: float) -> float:
+        if households > 2 * self.seen_households:
+            return self.figure.gb(households)
+        took = LEARNT_SPARE * self.seen_gb * max(1.0, households / self.seen_households)
+        heavier = LEARNT_SPARE * self.seen_gb > self.figure.gb(self.seen_households)
+        return took if heavier else min(took, self.figure.gb(households))
+
+
+@contextlib.contextmanager
+def learnt(block: tuple[str, float, int] | None) -> Iterator[None]:
+    """Estimate blocks by what `block` took, (the run's name, GB, households), while inside; None: by FIGURES."""
+    was = FIGURES["block"]
+    if block is not None:
+        name, gb, households = block
+        FIGURES["block"] = Learnt(
+            was.fixed_gb, was.kb_per_household, figure=was, seen_gb=gb, seen_households=households, run=name
+        )
+    try:
+        yield
+    finally:
+        FIGURES["block"] = was
+
+
 SPARE = 0.85  # blocks run at once keep 15% of the budget spare: another project's blocks can be larger than the figure
+LEARNT_SPARE = 1.15  # a block is given this much of what the last run's busiest block took
 AT_ONCE_ON_ANY = 8  # this many blocks may run at once, however many cores there are (never more than the cores)
 # where more than AT_ONCE_ON_ANY may run at once, of the numbers within this of the fastest the fewest is taken
 NEAR = 0.05
@@ -348,6 +386,10 @@ def pick(
         blocks = -(-blocks // procs) * procs
     shared_gb = _shared_gb(plan, households, plan.shared_processes(k, blocks))
     out.blocks, out.at_once = blocks, k
+    if isinstance(of := FIGURES["block"], Learnt):
+        out.notes.append(
+            f"the memory of a block is from the run {of.run}: {of.seen_gb:.2f} GB for {of.seen_households:,.0f} households"
+        )
     out.block_households = households / blocks
     room = max(budget_gb, blocks_gb(households, blocks, k))
     for n in sorted({part.own for part in parts if part.own is not None}):
