@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/e814a424b073741034fd6a760e1dbc6cd5878e51">e814a42</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/aaf74cc1fd3817fb115e3e4f55a1db70e0d3f47a">aaf74cc</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -636,7 +636,7 @@ reads every matrix of the file into memory before the model starts and keeps all
 the whole run. In a measurement on synthetic skims for 5,000 zones (4.9 GB of OMX, 12 December
 2026), the load took 51 s, and about 85% of it was unpacking the compression on one core. ActivitySim
 shares those matrices between its own worker processes. A script or a second run that opens
-the file itself makes a private copy: two processes took 12.2 GB.</p>
+the file itself makes a private copy in each process.</p>
 <p><strong>choicegraph.</strong> The skims are converted once into a <strong>skim store</strong>: one file of raw
 matrices. A run <em>memory-maps</em> it, which means the operating system reads a part of the file
 only when a model looks at it, and keeps one copy that every process on the machine shares,
@@ -666,7 +666,7 @@ memory allow, and puts the results together at the end. So every core has work, 
 peak depends on the size of a block and not on the size of the region.</p>
 <p><strong>What it was worth.</strong> The whole MTC region (2,875,192 households) took 15.7 GB in one piece and 7.2 GB in 16 blocks, four at
 once, in less than half the time and with the same households, tours and trips (<a class="reference internal" href="performance.html#less-memory-say-how-much-you-have"><span class="std std-ref">every row</span></a>). On a 4-core
-16 GB cloud machine <code class="docutils literal notranslate"><span class="pre">--memory</span> <span class="pre">10</span></code> chose 24 blocks and ran in 22.4 min with a 9.64 GB peak, set by the final step that puts the
+cloud machine a whole region is cut into blocks to fit the memory it is given, and its peak is then set by the final step that puts the
 blocks together.</p>
 <p>Blocks do not help below about 6 GB: one stage has to hold every household at once. Details
 are on <a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">Workers, memory and chunks</span></a>.</p>

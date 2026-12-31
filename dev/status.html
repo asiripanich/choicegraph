@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/e814a424b073741034fd6a760e1dbc6cd5878e51">e814a42</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/aaf74cc1fd3817fb115e3e4f55a1db70e0d3f47a">aaf74cc</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -469,16 +469,11 @@ know of. This page lists what works today, what is experimental and what is miss
 </thead>
 <tbody>
 <tr class="row-even"><td><p>the models alone</p></td>
-<td><p>50,000</p></td>
-<td><p>a laptop, 11 cores</p></td>
-<td><p>24 s</p></td>
-</tr>
-<tr class="row-odd"><td><p>the models alone</p></td>
 <td><p>the whole Bay Area, 2.9 million</p></td>
 <td><p>8 cores</p></td>
 <td><p>5.1 minutes</p></td>
 </tr>
-<tr class="row-even"><td><p>with the road assignment loop, until the car trips settle</p></td>
+<tr class="row-odd"><td><p>with the road assignment loop, until the car trips settle</p></td>
 <td><p>the whole Bay Area</p></td>
 <td><p>4 cores, 16 GB</p></td>
 <td><p>76 minutes</p></td>
@@ -486,7 +481,7 @@ know of. This page lists what works today, what is experimental and what is miss
 </tbody>
 </table>
 </div>
-<p><a class="reference internal" href="performance.html"><span class="std std-doc">Performance</span></a> has how the first two were measured.</p>
+<p>The first row is choicegraph 0.6.0 on an Apple M3 Pro laptop, 31 December 2026. The second is choicegraph 0.1 on a 4-core cloud machine, kept from 25 December, so the two are not one comparison. <a class="reference internal" href="performance.html"><span class="std std-doc">Performance</span></a> has how each was measured.</p>
 <section id="works">
 <h2>Works<a class="headerlink" href="#works" title="Link to this heading">¶</a></h2>
 <p><strong>The models</strong></p>
@@ -527,7 +522,7 @@ coefficients that an <a class="reference internal" href="estimation.html"><span 
 vehicle distance and road times not yet.</p></li>
 </ul>
 <p><strong>Where it runs.</strong> Linux, macOS and Windows: every change is tested on Linux and Windows before it is merged and on macOS right after. The
-whole Bay Area, 2.9 million households, was run on Windows with 4 cores and 16 GB: 25 minutes and 4.4 GB for the models, 93 minutes and
+whole Bay Area, 2.9 million households, was run on Windows with 4 cores and 16 GB (choicegraph 0.3): 25 minutes and 4.4 GB for the models, 93 minutes and
 6.0 GB with the roads, and the same choices as on Linux (<a class="reference internal" href="performance.html#id2"><span class="std std-ref">figures</span></a>).</p>
 </section>
 <section id="experimental">
