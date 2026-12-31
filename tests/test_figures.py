@@ -53,7 +53,7 @@ def test_a_page_shows_the_figures_of_the_file(page):
 def test_every_time_and_memory_of_a_page_is_in_the_file(page):
     known = list(FIGURES["complete"][page])
     for _, run, figure in shown_on(page):
-        known += forms(figure["value"]) + AMOUNT.findall(f"{run['machine']} {run.get('limit', '')}")
+        known += forms(figure["value"]) + AMOUNT.findall(run["machine"])
     text = read(page)
     for form in sorted(known, key=len, reverse=True):  # "3 h 27 min" before "27 min"
         text = re.sub(pattern(form), " ", text)

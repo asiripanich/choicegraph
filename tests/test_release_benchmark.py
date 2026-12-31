@@ -24,13 +24,13 @@ figures = _load("release_figures", ROOT / "benchmarks" / "release" / "figures.py
 release = _load("release_run", ROOT / "benchmarks" / "release" / "run.py")
 
 
-def _region(seconds: float, own: float, total: float, count: int, limit: int = 20) -> dict:
+def _region(seconds: float, own: float, total: float, count: int) -> dict:
     runs = [{"seconds": seconds + 3 * i, "own_gb": own, "skims_gb": 3.2, "total_gb": total} for i in range(count)]
-    return {"households": 1, "memory_limit_gb": limit, **runs[count // 2], "runs": runs}
+    return {"households": 1, **runs[count // 2], "runs": runs}
 
 
 def _result() -> dict:
-    regions = {"bay_area": _region(290.0, 11.0, 14.0, 3), "san_diego": _region(5900.0, 16.0, 36.2, 1, 32)}
+    regions = {"bay_area": _region(290.0, 11.0, 14.0, 3), "san_diego": _region(5900.0, 16.0, 36.2, 1)}
     found = {
         "date": "2027-01-20",
         "machine": "A laptop, 11 cores, 36 GB, macOS",
@@ -95,13 +95,3 @@ def test_the_other_set_is_kept_only_beside_figures_of_the_same_code():
     before = {"version": "0.7.0", "code": "b", "four_cores": {"date": "x"}}
     assert release.merged(before, "0.7.0", "c", "b", "laptop", {})["four_cores"] == {"date": "x"}
     assert "four_cores" not in release.merged(before, "0.7.0", "c", "other", "laptop", {})
-
-
-def test_each_region_keeps_its_own_memory_limit_on_the_pages(tmp_path):
-    pages = {p for run in figures.runs_of(ROOT).values() for figure in run["figures"] for p in figure["pages"]}
-    for page in [*pages, "docs/_figures.yaml"]:
-        (tmp_path / page).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(ROOT / page, tmp_path / page)
-    figures.apply(_result(), tmp_path)
-    runs = figures.runs_of(tmp_path)
-    assert (runs["release-bay-area"]["limit"], runs["release-san-diego"]["limit"]) == ("20 GB", "32 GB")

@@ -33,16 +33,13 @@ REGIONS = {  # households: all of them, or the run is not the region's
 
 @dataclass(frozen=True)
 class Kind:
-    """Changing a setting changes what the figures mean: the pages name them."""
-
-    flags: tuple[str, ...]  # the same for both regions
-    memory: dict[str, int]  # --memory, GB, by region
+    flags: tuple[str, ...]  # changing these changes what the figures mean: the pages name them
     platform: str
 
 
 KINDS = {
-    "laptop": Kind(("--cores", "8", "--workers", "8"), {"bay_area": 20, "san_diego": 32}, "darwin"),
-    "four_cores": Kind(("--cores", "4"), {"bay_area": 14, "san_diego": 14}, "linux"),
+    "laptop": Kind(("--cores", "8", "--workers", "8", "--memory", "32"), "darwin"),
+    "four_cores": Kind(("--cores", "4", "--memory", "14"), "linux"),
 }
 
 
@@ -113,12 +110,7 @@ def measured(name: str, regions: dict[str, dict]) -> dict:
         "python": first["python"],
         "flags": " ".join(KINDS[name].flags),
         "regions": {
-            region: {
-                "households": found["households"],
-                "memory_limit_gb": KINDS[name].memory[region],
-                **found["middle"],
-                "runs": found["runs"],
-            }
+            region: {"households": found["households"], **found["middle"], "runs": found["runs"]}
             for region, found in regions.items()
         },
     }
@@ -192,8 +184,7 @@ def main(argv: list[str] | None = None) -> int:
             project = str(out / "sandag-project")
             shutil.copytree(HERE / "sandag", project, dirs_exist_ok=True)
         inputs, skims = data[region]
-        flags = (*kind.flags, "--memory", str(kind.memory[region]))
-        flags += ("--sample", args.sample) if args.sample else ()
+        flags = kind.flags + (("--sample", args.sample) if args.sample else ())
         run = command(tree, project, REGIONS[region]["runs"], flags, inputs, skims, out / region)
         print(f"== {region}", flush=True)
         if subprocess.run(run, cwd=tree, env=env).returncode:

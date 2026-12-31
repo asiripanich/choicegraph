@@ -122,16 +122,11 @@ def apply(result: dict, root: Path = ROOT) -> list[str]:
     now = {}
     for name, (kind, regions) in measured.items():
         found = result[kind]
-        limits = {region: found["regions"][region]["memory_limit_gb"] for region in regions}
-        counted = ", ".join(
-            f"{region} with --memory {limits[region]}, {count} run{'s' if count > 1 else ''}"
-            for region, count in regions.items()
-        )
+        counted = ", ".join(f"{region} {count} run{'s' if count > 1 else ''}" for region, count in regions.items())
         now[name] = {
             "version": f'"{result["version"].rsplit(".", 1)[0]}"',
             "release": f'"{result["version"]}"',
             "date": found["date"],
-            "limit": " and ".join(f"{gb} GB" for gb in sorted(set(limits.values()))),
             "machine": _plain(found["machine"]),
             "source": _plain(
                 f"the release benchmark with {found['flags']}, every household, shadow prices on; {counted}"

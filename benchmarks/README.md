@@ -25,10 +25,10 @@ uv run python benchmarks/release/run.py COMMIT --four-cores  # on a Linux machin
 uv run python benchmarks/release/run.py v0.7.0 --check       # after the tag: is this the code that was measured?
 ```
 
-| Set | Settings | Bay Area | San Diego | Runs |
-| --- | --- | --- | --- | --- |
-| on the Mac | `--cores 8 --workers 8` | `--memory 20` | `--memory 32` | Bay Area 3 times (the middle one counts), San Diego once |
-| on 4 cores | `--cores 4` | `--memory 14` | `--memory 14` | the same |
+| Set | Settings | Runs |
+| --- | --- | --- |
+| on the Mac | `--cores 8 --workers 8 --memory 32` | Bay Area 3 times (the middle one counts), San Diego once |
+| on 4 cores | `--cores 4 --memory 14` | the same |
 
 Shadow prices are on, the draws are Monte Carlo and every household runs. The kernels are compiled first, and the skims are
 dropped from memory before each run. It waits for a quiet computer, and it refuses one on battery or in Low Power Mode. A run

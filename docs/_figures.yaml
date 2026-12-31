@@ -8,7 +8,6 @@
 # figures: `value` is what a page shows (a list when pages write it in different ways), `pages` the pages that show it.
 # A figure with `from: <set>.<region>.<measure>` is the release benchmark's: benchmarks/release/figures.py takes it from
 # docs/_benchmark.json and writes it here and on its pages, so nobody types it.
-# limit: the runs' --memory.
 # draws: monte_carlo or eet (explicit error terms), for a run that simulates choices with the MTC or SANDAG starter.
 
 # The video at the top of the README, in docs/_videos.py: its `recorded` names the release it was made with. To release without a
@@ -23,7 +22,6 @@ runs:
     release: "0.6.0"
     date: 2026-12-31
     machine: Apple M3 Pro laptop, 11 cores, 36 GB, macOS
-    limit: 20 GB
     draws: monte_carlo
     source: the whole Bay Area (MTC) with every household, --cores 8 --workers 8 --memory 20, shadow prices on; median of three timed runs
     figures:
@@ -39,7 +37,6 @@ runs:
     release: "0.6.0"
     date: 2026-12-31
     machine: Apple M3 Pro laptop, 11 cores, 36 GB, macOS
-    limit: 20 GB
     draws: monte_carlo
     source: the whole SANDAG region (1,276,883 households), --memory 20, shadow prices on; one run
     figures:
@@ -86,7 +83,6 @@ runs:
     release: "0.5.0"
     date: 2026-12-29
     machine: 4 virtual cores of an Intel Xeon at 2.6 GHz, 16.9 GB, Linux
-    limit: 14 GB
     draws: monte_carlo
     source: the MTC and SANDAG starters on main of 28 and 29 December (commits 5f055d46 and c200a3c5), before 0.6.0
     kept: {at: "0.6", why: measured while 0.6 was being made, and not run again for it}

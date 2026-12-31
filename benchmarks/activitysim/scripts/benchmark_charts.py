@@ -111,8 +111,6 @@ def region_vs():
         "ActivitySim's fastest published times: the Bay Area on 24 processes; San Diego on 40 processes, on 64 cores.",
         "ActivitySim's memory is from other runs, on one process.",
     ]
-    if bay["limit"] != sd["limit"]:
-        notes.insert(3, f"Memory limit (--memory): Bay Area {bay['limit']}, San Diego {sd['limit']}.")
     h = 56 + 2 * (14 + 30 * 4 + 30) + 4 + 18 * len(notes) + 12
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 {h}" width="760" height="{h}" '
