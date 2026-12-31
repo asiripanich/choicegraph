@@ -70,45 +70,31 @@ Everything runs in the tab, on your own computer, and nothing is uploaded.
 ### Run it on your computer
 
 <p align="center">
-  <a href="https://cg.amarin.dev/dev/quickstart.html"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/video/getting-started.jpg" alt="Watch the getting started video, 4 minutes" width="560"></a><br>
-  <a href="https://cg.amarin.dev/dev/quickstart.html">Watch it first (4 minutes)</a> or see <a href="https://cg.amarin.dev/dev/videos.html">all the videos</a>
+  <a href="https://cg.amarin.dev/dev/quickstart.html"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/video/getting-started.jpg" alt="Watch the getting started video, 90 seconds" width="560"></a><br>
+  <a href="https://cg.amarin.dev/dev/quickstart.html">Watch it first (90 seconds)</a> or see <a href="https://cg.amarin.dev/dev/videos.html">all the videos</a>
 </p>
 
-You need Python 3.11 or newer, on Linux, macOS or Windows. This runs ActivitySim's prototype_mtc example (25 zones of
-San Francisco, 1,000 of its 5,000 households) on choicegraph's models.
+You need Python 3.11 or newer, on Linux, macOS or Windows. Two commands install choicegraph and open the app:
 
 ```
 pip install choicegraph
-choicegraph new myregion --from mtc
-cd myregion/inputs
-curl -fsSL --remote-name-all "https://raw.githubusercontent.com/ActivitySim/activitysim/v1.6.0/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"
-cd ..
-choicegraph run . --sample 1000
+choicegraph ui
 ```
 
-`myregion` is a copy of the MTC starter, yours to change: each model, with its coefficients beside it, is in
-`packages/activitysim/models/`. The download is 4.7 MB. The first run takes
-about a minute, most of it compiling the models' kernels (Numba); they are cached on disk, so later runs start warm.
+The rest is in the app:
 
-The run is saved under `runs/base/`: ActivitySim's final tables, its summaries, trip
-matrices, and the time and memory of each step. [Quickstart](https://cg.amarin.dev/dev/quickstart.html)
-says where to find them.
+1. **Make a project.** Keep the starter **MTC**, type a name and press **Make it**. It is ActivitySim's prototype_mtc example: 25 zones of San Francisco and 5,000 households.
+2. **Bring the data.** Press **Get it**, 4.7 MB.
+3. **Run it.** Press **Start the run**. The first run takes a minute or two, most of it compiling the models. Later runs take seconds.
+4. **Ask what if.** Under **Scenarios**, make driving cost twice as much, run it, and **Results** shows the change with its range of chance.
 
-**See the results, then change something:**
-
-```
-choicegraph ui .
-```
-
-This opens the app. **Results** shows how people travel, such as the share of tours by car. Then make a scenario, for example with driving at twice the cost, run it, and see the change with its range of chance.
-
-Prefer the terminal? `choicegraph explain runs/base tour_mode_choice --shares`
+[Quickstart](https://cg.amarin.dev/dev/quickstart.html) shows each step, and [the same in a terminal](https://cg.amarin.dev/dev/quickstart.html#in-a-terminal).
 
 ## What next
 
 | You want to | Start at |
 | --- | --- |
-| a slower, step-by-step first run | [Quickstart](https://cg.amarin.dev/dev/quickstart.html) |
+| a step-by-step first run | [Quickstart](https://cg.amarin.dev/dev/quickstart.html) |
 | let an AI agent do it with you | [Agent skills](https://cg.amarin.dev/dev/agent-skills.html): `choicegraph skills install` |
 | ask from an AI chat what a change would do | [Ask from an AI chat](https://cg.amarin.dev/dev/ai-chat.html): `choicegraph mcp` |
 | install, or get the road assignment (AequilibraE) | [Install](https://cg.amarin.dev/dev/install.html) |

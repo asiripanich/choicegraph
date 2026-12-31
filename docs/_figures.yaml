@@ -213,7 +213,7 @@ runs:
 # On these pages every time and every amount of memory is one of the figures above, one of its run's machine, or one of
 # `not_figures`. A page not listed here is only held to show what is listed for it.
 complete:
-  README.md: [4 minutes, 90 seconds]  # how long the videos are
+  README.md: [90 seconds]  # how long the videos are
   docs/index.md: []
   docs/status.md: [16 GB]
   docs/performance.md: [16 GB, 30 GB, 51 GB, 1 GB, 1 TB, 3.1 TB, 33 s]  # limits, data on disk and its speed, a conversion

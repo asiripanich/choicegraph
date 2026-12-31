@@ -230,7 +230,7 @@ got the survey: 4 files in my_city/inputs
 
 ## new
 
-Makes a project folder with every file of a starter, yours to change ([what is in it](quickstart.md#1-install-and-make-a-project)).
+Makes a project folder with every file of a starter, yours to change ([what is in it](quickstart.md#in-a-terminal)).
 
 ```console
 $ choicegraph new my_city --from mtc
