@@ -5,17 +5,18 @@ import { html, useState } from "./vendor/preact-htm.js";
 import { percent, soft } from "./common.js";
 import { useAsked, Working } from "./compare-asked.js";
 import { levelName, rowsOf, whole } from "./compare-numbers.js";
+import { LEASTS } from "./compare-state.js";
 import { wholeAddress } from "./whole-model.js";
 
 const FEW = 100;  // a group of fewer choosers than this is faded: a few of them make its shares
-const SHARE = "5% probability or more";
+const least = (n) => `a probability of ${n}% or more`;  // what an alternative had, where only the likely ones count
 
 const share = (x) => x === null || x === undefined ? "–" : x === 0 ? "0%" : x < 0.0005 ? "<0.1%" : percent(x);
 
 // What the server says of these people's choices
 export function useCould({ on, page, run, made, panel, filters, by, likely }) {
   const key = on && run ? JSON.stringify([run, made, panel, filters, by, likely]) : null;
-  return useAsked("dashboard/could", key, { run, panel, filters: JSON.stringify(filters), by, likely: likely ? "1" : "", page });
+  return useAsked("dashboard/could", key, { run, panel, filters: JSON.stringify(filters), by, likely: likely || "", page });
 }
 
 // runs: the names of the base and of the runs that are picked; asks: what the address says: {of, by, likely}
@@ -26,9 +27,8 @@ export function Could({ runs, run, asks, found, go, some, clear }) {
   const picks = runs.length > 1 ? html`<div class="cviews" role="group" aria-label="Which run">${runs.map((r) => html`<button key=${r} class="mono" aria-pressed=${r === run} onClick=${() => go({ of: r === runs[0] ? "" : r })}>${r}</button>`)}</div>` : null;
   return html`
     <div class="cask">${picks}
-      <div class="cask-one"><span>Count an alternative when it</span><div class="cviews" role="group" aria-label="When an alternative counts">
-        <button aria-pressed=${!asks.likely} onClick=${() => go({ likely: false })}>was available</button>
-        <button aria-pressed=${asks.likely} onClick=${() => go({ likely: true })}>had a ${SHARE}</button></div></div>
+      <div class="cask-one"><span>Count alternatives with a probability of</span><div class="cviews" role="group" aria-label="Lowest probability to count">
+        ${[0, ...LEASTS].map((n) => html`<button key=${n} aria-pressed=${asks.likely === n} title=${n ? `Those that had ${least(n)}` : "Every available alternative"} onClick=${() => go({ likely: n })}>${n ? `${n}%+` : "any"}</button>`)}</div></div>
       ${told ? html`<${GroupBy} view=${view} pick=${(by) => go({ by })} />` : null}</div>
     ${error ? html`<section class="ccard cstate" role="alert"><h2>This can't be worked out</h2><p class="error">${error}</p>${some ? html`<button class="btn" onClick=${clear}>Clear filters</button>` : null}</section>` : null}
     ${wait ? html`<${Working}>Working out what each of them could choose. The first time for a model, this takes some seconds…<//>` : null}
@@ -66,7 +66,7 @@ function Card({ view, run, filters, likely, some, clear }) {
   const rows = rowsIn(view, all);
   const never = options.filter((o) => !o.available.some((x) => x > 0) && !o.chosen.some((x) => x > 0));
   const shown = groups.map((g, k) => ({ ...g, k })).filter((g) => g.k === 0 || g.rows > 0);
-  const had = likely ? `With a ${SHARE}` : "Available";
+  const had = likely ? `Probability of ${likely}% or more` : "Available";
   if (!groups[0].rows) return html`<section class="ccard cstate"><h2>Nobody is left</h2><p class="mut">None of the ${of} that make this choice pass${some ? " these filters" : ""}.</p>${some ? html`<button class="btn strong" onClick=${clear}>Clear filters</button>` : null}</section>`;
   const [read, homes] = view.homes;
   const why = (row) => row.option === null || row.option === undefined ? row.said : html`<a class="cwhy" href=${`#${wholeAddress({ run, model: view.model, option: row.option, filters })}`} title=${`Who chose it, and who did not: ${row.said}`}>${row.said}</a>`;
@@ -75,14 +75,14 @@ function Card({ view, run, filters, likely, some, clear }) {
       <p class="mut sm"><span class="mono">${soft(view.panel)}</span>${view.said ? `: ${view.said}` : ""}</p></div>
       <p class="ckey"><span><i class="had"></i>${had}</span><span><i class="took"></i>Chosen</span></p></div>
     <div class="ctable"><table>
-      <caption class="sr-only">For each alternative, the share of ${of} in ${run} that ${likely ? `had a ${SHARE} of it` : "it was available to"}, and the share that chose it</caption>
+      <caption class="sr-only">For each alternative, the share of ${of} in ${run} ${likely ? `for which it had ${least(likely)}` : "that it was available to"}, and the share that chose it</caption>
       <thead><tr><th scope="col">${by ? html`<span class="csmall">by ${by.said.split(",")[0].toLowerCase()}</span>` : ""}</th>${shown.map((g) => html`<th key=${g.k} scope="col" class=${g.rows < FEW ? "few" : ""}><strong>${g.k ? g.said : "Everyone"}</strong><span>${whole(g.rows)} ${of}</span></th>`)}
-        <th scope="col" class="cthen">Chosen when ${likely ? "likely enough" : "available"}</th></tr></thead>
+        <th scope="col" class="cthen">Chosen when ${likely ? `${likely}% or more` : "available"}</th></tr></thead>
       <tbody>${rows.map(({ row, nest, under }) => html`<tr key=${`${nest ? "nest " : ""}${row.value}`}><th scope="row" class=${nest ? "cnest" : under ? "cunder" : ""}>${why(row)}</th>
         ${shown.map((g) => html`<${Cell} key=${g.k} row=${row} at=${g.k} of=${of} who=${g.k ? g.said : ""} few=${g.rows < FEW} likely=${likely} />`)}
         <td class="cthen">${share(row.took[0])}</td></tr>`)}</tbody></table></div>
     ${view.nests.length ? html`<button class="link sm" aria-expanded=${all} onClick=${() => setAll(!all)}>${all ? "Show the groups of alternatives only" : `Show all ${options.length - never.length} options`}</button>` : null}
-    ${never.length ? html`<p class="mut sm">${likely ? "Never with such a probability" : "Never available"}: ${never.map((o) => o.said).join(", ")}.</p>` : null}
+    ${never.length ? html`<p class="mut sm">${likely ? `Never with ${least(likely)}` : "Never available"}: ${never.map((o) => o.said).join(", ")}.</p>` : null}
     ${view.notes.map((note) => html`<p class="cwarn sm" key=${note}>${note}.</p>`)}
     <p class="mut csmall">${read < homes ? `Worked out from ${whole(read)} of the ${whole(homes)} households, evenly picked. ` : ""}Worked out again with the run's own tables and coefficients, as a run keeps only what was chosen.${shown.some((g) => g.rows < FEW) ? ` A faded group has fewer than ${FEW} ${of}.` : ""}</p>
   </article>`;
@@ -90,7 +90,7 @@ function Card({ view, run, filters, likely, some, clear }) {
 
 function Cell({ row, at, of, who, few, likely }) {
   const [had, chose, took] = [row.available[at], row.chosen[at], row.took[at]];
-  const says = `${row.said}${who ? `, ${who}` : ""}: ${likely ? `${share(had)} of the ${of} had a ${SHARE} of it` : `available to ${share(had)} of the ${of}`}, and ${share(chose)} chose it${took === null ? "" : `. Of those with it, ${share(took)} chose it`}`;
+  const says = `${row.said}${who ? `, ${who}` : ""}: ${likely ? `${share(had)} of the ${of} had ${least(likely)} of it` : `available to ${share(had)} of the ${of}`}, and ${share(chose)} chose it${took === null ? "" : `. Of those with it, ${share(took)} chose it`}`;
   const none = !had && !chose;
   return html`<td class=${few ? "few" : ""} title=${says}><span class="cboth"><span class=${none ? "mut" : ""}>${share(had)}</span><strong>${none ? "" : share(chose)}</strong></span>
     <span class="cpair" aria-hidden="true"><i class="had" style=${{ width: `${100 * had}%` }}></i><i class="took" style=${{ width: `${100 * chose}%` }}></i></span></td>`;
