@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1765815b3bf3758a56ecdc1dab2f60e991478908">1765815</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ecced34d03fe3fb82f2a3c1f3f35e018e2840200">ecced34</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -448,6 +448,9 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>The app, online, runs several seeds.</strong> <strong>Runs with other seeds</strong> is in its Run form, with no limit: the runs go one after the other, and Results pairs them and shows their range.
+Before they start, the form says about how long they take. A saved run there takes about a tenth of the memory that it took (<a class="reference internal" href="../in-your-browser.html#several-seeds-for-a-range"><span class="std std-ref">Several seeds, for a range</span></a>).</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">tune</span></code> finds how many blocks to run at once on your computer.</strong> It times a few numbers in some minutes and saves the best as <code class="docutils literal notranslate"><span class="pre">max_workers:</span></code> in local.yaml, a ceiling: small runs stay small and <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> still orders N. Runs made at once share it, and on another number of cores it is not used (<a class="reference internal" href="../workers-memory-chunks.html#find-the-best-number-for-your-computer-tune"><span class="std std-ref">Find the best number for your computer</span></a>).</p></li>
 <li><p><strong>The top of the app takes two rows on a phone, whatever the project is called.</strong> With a name as long as <code class="docutils literal notranslate"><span class="pre">brisbane</span></code>, &quot;No problems&quot; and Help fell to a row of their own. Help now stands beside the name, a long name is
 shortened, and problems are counted there only when there are some. A long name no longer cuts off Help in a window 1,280 pixels wide.</p></li>
 <li><p><strong>A large machine runs more than 8 blocks at once.</strong> With nothing set, a run takes up to half the logical processors, and never fewer than 8 or more than there are: 16 on 32, 25 on 50. Each block has the others' share as
@@ -458,6 +461,7 @@ leaves out (<a class="reference internal" href="../cli.html#fetch"><span class="
 <li><p><strong>The app checks the name of a page file before it looks for it</strong>, which matters on Windows.</p></li>
 <li><p><strong>The app says to open only projects that you trust</strong> where you pick a folder, as a project can run code. <a class="reference external" href="https://github.com/asiripanich/choicegraph/blob/main/SECURITY.md">SECURITY.md</a> says how to report a weakness in private.</p></li>
 <li><p><strong>The MTC starter's data comes from ActivitySim 1.6.0</strong>, not from its newest version of the day. The files are the same today.</p></li>
+<li><p><strong>A model step works in chunks of 512 MB, not 256 MB, unless <code class="docutils literal notranslate"><span class="pre">chunk_mb</span></code> says another.</strong> Runs are a little faster and hold a little more memory at their peak. The choices are the same.</p></li>
 <li><p><strong>The range of a change says what it holds.</strong> It holds the average change of many runs 95 times in 100. <code class="docutils literal notranslate"><span class="pre">compare</span></code>, the app, the AI chat and the docs used to say so of the change in any other run, which falls in it less often, about 86 times in 100 in a test. No range is
 worked out otherwise. Where no household changed a row, it says <code class="docutils literal notranslate"><span class="pre">none</span> <span class="pre">changed</span></code> in place of a range with no width. <a class="reference internal" href="../how-sure.html#how-to-read-it"><span class="std std-ref">How sure is a forecast?</span></a> explains the method with a picture and a test of 40 seeds.</p></li>
 <li><p><strong>The app that <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> opens is called the app, and the one on this site the app, online.</strong> The docs, Help and the messages used to say &quot;the browser app&quot; and &quot;in a browser tab&quot;. The first lines of
@@ -466,7 +470,9 @@ worked out otherwise. Where no household changed a row, it says <code class="doc
 A setting that stays on this computer has a badge that says so (<a class="reference internal" href="../ui-project.html"><span class="std std-doc">Project settings</span></a>).</p></li>
 <li><p><strong>Who gains no longer names a file that is the same in both runs.</strong> Where the base came from another computer, or from the examples of the app, online, it could say &quot;Windows.py is not in these numbers&quot;, though the scenario
 changed no such file.</p></li>
-<li><p><strong>The views of Results in the app have shorter names</strong>: Choices, Options, Map, Who gains, Network and Run details. A phone shows them in even rows of three (<a class="reference internal" href="../ui-results.html#results"><span class="std std-ref">Results</span></a>).</p></li>
+<li><p><strong>The list at the left of Results says what to look at, and a choice model has tabs for how.</strong> <strong>Whole run</strong> has Overview, Roads, Transit, Who gains and Run details, each where a run has it. Roads and Transit say how much more or less is driven, and how many more or fewer
+get on, over the whole day. Choice models and Summaries stand under it, and each has only the tabs that can show it: Choices, Options, Map and Effect of each change. Network is no longer a tab, and <strong>Who and what to count</strong> stands above the tabs. The addresses of the views are
+the same (<a class="reference internal" href="../ui-results.html#results"><span class="std std-ref">Results</span></a>).</p></li>
 <li><p><strong>The app, its Help, the docs and the AI chat use the words of activity-based modelling.</strong> Coefficients (were numbers), alternatives (options), choice models (decisions), Individual and Interactions (Each person and Together), Multinomial logit and Nested logit (Plain and
 With nests), Shadow pricing and Zone capacity (Make everyone fit and Places in a zone), Checkpoints (Places to carry on from), Volume / capacity (How full), Effect of each change (What did what), New uncertainty study, Goal seek (Find a value). A calibration has Targets, Coefficients to adjust and
 Method. The switch over a model has Labels, Names and YAML. A run gives simulated choices or probabilities, and Explain names each choice by its model. <code class="docutils literal notranslate"><span class="pre">asks:</span></code> in a <code class="docutils literal notranslate"><span class="pre">words.yaml</span></code> still gives such a name. No setting, command or file is renamed.</p></li>

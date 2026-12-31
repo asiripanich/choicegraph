@@ -1,4 +1,4 @@
-// The part Network of the Results screen: what each road and each piece of the transit network carries in a run, how full it is, and
+// Roads and Transit of the Results screen: what each road and each piece of the transit network carries in a run, how full it is, and
 // how that differs from the base. Where a run says who makes the trips, one group of people can be seen on the same map. A click on a road, or
 // on a line, opens a card with its numbers by time of day, and who uses it. The filters of the other parts do not reach it.
 import { html, useEffect, useMemo, useState } from "./vendor/preact-htm.js";
@@ -98,7 +98,7 @@ export function OnRoads({ base, first, others, run, asks, found, go, slot, anywa
     ${error ? html`<section class="ccard cstate" role="alert"><h2>This can't be shown</h2><p class="error">${error}</p></section>` : null}
     ${wait ? html`<${Working}>Reading what every road and line carries…<//>` : null}
     ${view && !error && (!wait || ground.view) ? html`<div class=${wait ? "cresult cdim" : "cresult"} inert=${wait}>${view.why ? html`<section class="ccard cstate"><h2>There is no map of the roads yet</h2><p>${sentence(view.why)}</p>
-        <p class="mut">What the roads and lines carried in all is under Choices.</p></section>`
+        <p class="mut">What the roads and lines carried in all is in the Overview.</p></section>`
       : html`<${Card} key=${view.base} view=${view} ground=${ground.view} base=${view.base} run=${view.run} first=${first} wanted=${run} others=${others} asks=${asks} go=${go} slot=${slot} anyway=${anyway} />`}</div>` : null}`;
 }
 

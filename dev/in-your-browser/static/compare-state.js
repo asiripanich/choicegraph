@@ -19,9 +19,12 @@
 // A run's place in runs is its colour, so one that is taken out leaves its place empty.
 export const VIEWS = { change: "Change", values: "Values", table: "Table" };
 
-// what the screen shows of the runs that are ticked; the address names none till one is picked: then it is the report of a calibration
-// that is looked at alone, and else Choices
-export const LOOKS = { calibration: "Calibration", chose: "Choices", could: "Options", map: "Map", gains: "Who gains", parts: "Effect of each change", roads: "Network", how: "Run details" };
+// What the screen shows of the runs that are ticked, by the address's `show`; it names none till one is picked: then it is the report of a
+// calibration that is looked at alone, and else `chose`. TABS: how one choice model or summary (`open`) is looked at; without one, `chose` is
+// the overview of them all. WHOLE: what is of the whole run
+export const TABS = { chose: "Choices", could: "Options", map: "Map", parts: "Effect of each change" };
+export const WHOLE = { calibration: "Calibration", roads: "Roads", transit: "Transit", gains: "Who gains", how: "Run details" };
+const LOOKS = [...Object.keys(TABS), "calibration", "roads", "gains", "how"];
 
 export function readHash(hash) {
   const p = new URLSearchParams(hash.replace(/^#results\??/, ""));
@@ -31,7 +34,7 @@ export function readHash(hash) {
   return {
     base: p.get("base") || "", all: p.get("all") === "1", places: names("runs"), anyway: names("anyway").filter(Boolean), filters,
     view: VIEWS[p.get("view")] ? p.get("view") : "change", order: p.get("order") === "moved" ? "moved" : "run", open: p.get("open") || "", row: p.get("open") && p.get("row") || "",
-    look: LOOKS[p.get("show")] ? p.get("show") : "", none: p.get("none") === "1", by: p.get("by") || "", likely: p.get("likely") === "1", of: p.get("of") || "",
+    look: LOOKS.includes(p.get("show")) ? p.get("show") : "", none: p.get("none") === "1", by: p.get("by") || "", likely: p.get("likely") === "1", of: p.get("of") || "",
     on: p.get("on") === "map" ? "map" : "", pick: p.get("pick") || "", at: p.get("at") || "", area: p.get("area") || "", unit: p.get("unit") === "percent" ? "percent" : "",
     what: p.get("what") === "transit" ? "transit" : "", see: ["change", "who"].includes(p.get("see")) ? p.get("see") : "", who: p.get("who") || "", live: p.get("live") === "1" ? "1" : "", time: p.get("time") || "",
   };

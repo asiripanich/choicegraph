@@ -130,7 +130,7 @@ same party.
 
 ### Memory
 
-A model step runs its choosers in chunks, so that its working arrays stay within 256 MB. The choices are the same for any chunk size.
+A model step runs its choosers in chunks, so that its working arrays stay within 512 MB. The choices are the same for any chunk size.
 `chunk_mb: 500` in [local.yaml](../cli.md#local-yaml), or on one model step, sets another limit, and `chunk_mb: null` runs all choosers at once.
 For the memory of the whole run, use `memory:` ([workers, memory and chunks](../workers-memory-chunks.md)).
 

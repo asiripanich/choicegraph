@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1765815b3bf3758a56ecdc1dab2f60e991478908">1765815</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ecced34d03fe3fb82f2a3c1f3f35e018e2840200">ecced34</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -702,6 +702,38 @@ bound the peak. The plan names the step, and the run stays in one piece.</p></li
 <a class="reference internal" href="#what-a-run-picks">a run picks by itself</a>, in blocks however small the run is. Threads alone stop near 1.6x, because some of a run uses one core. Each extra process costs about 0.5 GB.
 <a class="reference internal" href="performance.html#many-cores-workers"><span class="std std-ref">Measured speed-up</span></a>.</p>
 </section>
+<section id="find-the-best-number-for-your-computer-tune">
+<h2>Find the best number for your computer: <code class="docutils literal notranslate"><span class="pre">tune</span></code><a class="headerlink" href="#find-the-best-number-for-your-computer-tune" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/tune.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/854553136e793cffc0d56d2c3309b89561a32974/videos/tune.mp4" aria-label="Video: Find the best setting for your computer, 0:52"></video>
+<figcaption><strong>Video, 0:52.</strong> choicegraph tune times a few numbers of blocks at once and keeps the fastest for your project. Recorded on a cloud machine with 4 cores and 16 GB, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">choicegraph</span> <span class="n">tune</span> <span class="n">PROJECT</span>
+</pre></div>
+</div>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>run N blocks of 12,500 households ─┐
+                                   ├─► predict the whole ─► more at once ── yes ─► try about 1.6 × N
+run N blocks of 25,000 households ─┘   project at N         saves 5%?   └─ no ──► save max_workers:
+</pre></div>
+</div>
+<p>A small sample would make more blocks look less useful than they are, so <code class="docutils literal notranslate"><span class="pre">tune</span></code> keeps the size of a block and changes only how many run together.
+It starts at <a class="reference internal" href="#what-a-run-picks">what a run picks</a>, climbs while that saves time, and times the best two again. If a second timing is more than 10% away, your
+computer is busy with other work: nothing is saved, and you run it again later. A project with a loop is timed on one pass, without the road assignment.</p>
+<p>It saves this, and leaves the rest of local.yaml as it is:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># found by `choicegraph tune`: 2027-01-05, 32 cores, choicegraph 0.7.0</span>
+<span class="nt">max_workers</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">26</span>
+<span class="nt">max_workers_cores</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">32</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>A ceiling, not an order.</strong> Small runs stay in one piece, and memory can still lower it. <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> still runs N.</p></li>
+<li><p><strong>Another number of cores</strong> (a new computer, a smaller virtual machine) means it is not used, and the run says to tune again.</p></li>
+<li><p><strong>Several runs at once</strong> share it, as they share the cores.</p></li>
+</ul>
+<p>Delete the two lines to go back to the default.</p>
+</section>
 <section id="what-a-run-in-blocks-prints-verbose-heartbeat">
 <span id="what-a-run-in-blocks-prints---verbose---heartbeat"></span><h2>What a run in blocks prints: <code class="docutils literal notranslate"><span class="pre">--verbose</span></code>, <code class="docutils literal notranslate"><span class="pre">--heartbeat</span></code><a class="headerlink" href="#what-a-run-in-blocks-prints-verbose-heartbeat" title="Link to this heading">¶</a></h2>
 <p>On a terminal a run in blocks draws <a class="reference internal" href="cli.html#run"><span class="std std-ref">one screen</span></a>. In a file or a pipe it prints a line for each phase and
@@ -902,7 +934,7 @@ the shared phase.</p></li>
 <section id="chunks-chunk-mb">
 <span id="chunks-chunk_mb"></span><h2>Chunks: <code class="docutils literal notranslate"><span class="pre">chunk_mb</span></code><a class="headerlink" href="#chunks-chunk-mb" title="Link to this heading">¶</a></h2>
 <p>Inside every process a step computes utilities for its choosers a chunk at a time, so a step's working arrays stay
-within <code class="docutils literal notranslate"><span class="pre">chunk_mb</span></code> (default 256 MB). Chunks do not split the run across processes and do not change a choice. Set
+within <code class="docutils literal notranslate"><span class="pre">chunk_mb</span></code> (default 512 MB). Chunks do not split the run across processes and do not change a choice. Set
 <code class="docutils literal notranslate"><span class="pre">chunk_mb:</span></code> in local.yaml or on a step to use more or less; <code class="docutils literal notranslate"><span class="pre">chunk_mb:</span> <span class="pre">null</span></code> runs all choosers at once. A step that
 must bind every row at once says why in the <code class="docutils literal notranslate"><span class="pre">all_at_once</span></code> column of steps.csv.
 <a class="reference internal" href="concepts/packages.html#memory"><span class="std std-ref">Detail</span></a>.</p>
@@ -978,6 +1010,7 @@ gets that of its block. <code class="docutils literal notranslate"><span class="
 <li><a class="reference internal" href="#what-a-run-picks">What a run picks</a></li>
 <li><a class="reference internal" href="#memory-memory">Memory: <code class="docutils literal notranslate"><span class="pre">--memory</span></code></a></li>
 <li><a class="reference internal" href="#workers-workers">Workers: <code class="docutils literal notranslate"><span class="pre">--workers</span></code></a></li>
+<li><a class="reference internal" href="#find-the-best-number-for-your-computer-tune">Find the best number for your computer: <code class="docutils literal notranslate"><span class="pre">tune</span></code></a></li>
 <li><a class="reference internal" href="#what-a-run-in-blocks-prints-verbose-heartbeat">What a run in blocks prints: <code class="docutils literal notranslate"><span class="pre">--verbose</span></code>, <code class="docutils literal notranslate"><span class="pre">--heartbeat</span></code></a></li>
 <li><a class="reference internal" href="#cores-cores">Cores: <code class="docutils literal notranslate"><span class="pre">--cores</span></code></a></li>
 <li><a class="reference internal" href="#blocks-blocks">Blocks: <code class="docutils literal notranslate"><span class="pre">--blocks</span></code></a></li>

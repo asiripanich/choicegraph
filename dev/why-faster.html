@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1765815b3bf3758a56ecdc1dab2f60e991478908">1765815</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ecced34d03fe3fb82f2a3c1f3f35e018e2840200">ecced34</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -601,7 +601,7 @@ trips.</p>
 trip matrices of a scenario went from 1.74 GB to 3.6 MB. A test (<code class="docutils literal notranslate"><span class="pre">tests/test_memory_held.py</span></code>)
 fails if a later change makes a run hold more than its ceiling.</p>
 <p>What is held between steps is not the peak. The peak is set by what a step makes while it
-works. Inside a process a step computes utilities for a chunk of choosers at a time (256 MB
+works. Inside a process a step computes utilities for a chunk of choosers at a time (512 MB
 of working arrays by default), and the next choice bounds what a whole run holds.</p>
 </details>
 <details>

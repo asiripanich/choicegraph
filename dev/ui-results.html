@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1765815b3bf3758a56ecdc1dab2f60e991478908">1765815</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ecced34d03fe3fb82f2a3c1f3f35e018e2840200">ecced34</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -456,7 +456,7 @@
 <td><p><a class="reference internal" href="#results">Results</a></p></td>
 </tr>
 <tr class="row-odd"><td><p>what a scenario changes, and for whom</p></td>
-<td><p><a class="reference internal" href="#compare">Choices</a></p></td>
+<td><p><a class="reference internal" href="#compare">Overview</a></p></td>
 </tr>
 <tr class="row-even"><td><p>where it changes something</p></td>
 <td><p><a class="reference internal" href="ui-map.html"><span class="std std-doc">Map</span></a></p></td>
@@ -468,7 +468,7 @@
 <td><p><a class="reference internal" href="who-gains.html"><span class="std std-doc">Who gains</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p>which roads are full</p></td>
-<td><p><a class="reference internal" href="ui-roads.html"><span class="std std-doc">Network</span></a></p></td>
+<td><p><a class="reference internal" href="ui-roads.html"><span class="std std-doc">Roads and transit</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p>why few people take the bus</p></td>
 <td><p><a class="reference internal" href="#what-people-could-choose">What people could choose</a></p></td>
@@ -496,25 +496,36 @@
 <figcaption><strong>Video, 1:38.</strong> Tick one run for its results, or two to put them side by side: what changed and how surely, who is counted, and what people could choose. Recorded with the development version, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
-<p><img alt="One saved run: the list of runs with a box for each and one of them ticked, the parts of the page in a row, who is counted, and the run's own numbers" src="_images/ui-results.png" /></p>
-<p><strong>Tick the runs that you want to see</strong>, in the list at the left:</p>
+<p><img alt="One saved run: the list of runs with a box for each and one of them ticked, what to look at of the whole run, the choice models, who is counted, and the run's own numbers" src="_images/ui-results.png" /></p>
+<p>The list at the left says what you look at, from the top:</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/results-sidebar.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/2d50cf225010658a3c3df89f49d7ebbc2e538a76/videos/results-sidebar.mp4" aria-label="Video: Find your way in Results, 1:01"></video>
+<figcaption><strong>Video, 1:01.</strong> The list says what you look at, the whole run or one choice model, and the tabs say how. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
-<tr class="row-odd"><th class="head"><p>Ticked</p></th>
-<th class="head"><p>What you see</p></th>
+<tr class="row-odd"><th class="head"><p>At the left</p></th>
+<th class="head"><p>What it has</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>one run</p></td>
-<td><p>its own results</p></td>
+<tr class="row-even"><td><p><strong>Saved runs</strong></p></td>
+<td><p>the runs to tick</p></td>
 </tr>
-<tr class="row-odd"><td><p>two or more</p></td>
-<td><p>what each changes, in its own colour</p></td>
+<tr class="row-odd"><td><p><strong>Whole run</strong></p></td>
+<td><p><strong>Overview</strong>, <strong>Roads</strong>, <strong>Transit</strong>, <strong>Who gains</strong> and <strong>Run details</strong>, each where a run has it</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Choice models</strong> and <strong>Summaries</strong></p></td>
+<td><p>one table at a time, with tabs for how to look at it</p></td>
 </tr>
 </tbody>
 </table>
 </div>
+<p>A choice model has the tabs that can show it: <strong>Choices</strong>, <a class="reference internal" href="#what-people-could-choose"><strong>Options</strong></a>, <a class="reference internal" href="ui-map.html"><span class="std std-doc"><strong>Map</strong></span></a> and <a class="reference internal" href="what-did-what.html"><span class="std std-doc"><strong>Effect of each change</strong></span></a>.</p>
+<p><strong>Tick the runs that you want to see</strong>: one for its own results, or two and more for what each changes, in its own colour.</p>
 <ul class="simple">
 <li><p><strong>Click the name of a run</strong> to see that run and no other.</p></li>
 <li><p><strong>Each scenario stands beside the one it starts from</strong>, if that is ticked too: <a class="reference internal" href="future-years.html#in-the-app"><span class="std std-ref">a policy of 2050</span></a> beside 2050. The others stand
@@ -522,17 +533,17 @@ beside the project. <strong>Compared with</strong> puts them all beside one.</p>
 <li><p><strong>A run that failed or was stopped has no box to tick.</strong> Click its name to see its message and the steps it got through.</p></li>
 <li><p><strong>A run of several seeds</strong> is one run in the list. Click its name to have its seeds under it.</p></li>
 </ul>
-<p>The tab opens with <code class="docutils literal notranslate"><span class="pre">base</span></code> beside one other run. The address holds all you picked.</p>
+<p>The address holds all you picked.</p>
 </section>
 <section id="what-they-chose">
-<span id="choices"></span><span id="compare"></span><h2>Choices<a class="headerlink" href="#what-they-chose" title="Link to this heading">¶</a></h2>
+<span id="overview-every-number-at-once"></span><span id="compare"></span><h2>Overview: every number at once<a class="headerlink" href="#what-they-chose" title="Link to this heading">¶</a></h2>
 <p><img alt="a scenario beside its base for poorer households of two counties: the runs and the choice models on the left, what is counted at each level, and the headline figures" src="_images/ui-compare.png" /></p>
 <ol class="arabic simple">
-<li><p>Tick the runs. With one, every number is that run's own.</p></li>
+<li><p>Tick the runs.</p></li>
 <li><p>Under <strong>Who and what to count</strong>, add filters to look at a part of the population.</p></li>
 <li><p>Read the headline figures, then the panel of each choice model, in run order or the biggest change first.</p></li>
 </ol>
-<p>With two runs or more, the line under the title is the <a class="reference internal" href="cli.html#compare"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code></span></a> command that prints the same numbers, and <strong>Save these tables</strong> writes the
+<p>With two runs or more, the line above the headline figures has the <a class="reference internal" href="cli.html#compare"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code></span></a> command that prints the same numbers, and <strong>Save these tables</strong> writes the
 tables that it writes.</p>
 <section id="filters-and-segments">
 <h3>Filters and segments<a class="headerlink" href="#filters-and-segments" title="Link to this heading">¶</a></h3>
@@ -555,10 +566,10 @@ A study can show everyone, and the segments saved before its runs.</p>
 About 1 change in 20 looks clear by chance.</p></li>
 <li><p><strong>Faded</strong> changes are of fewer than 500 rows.</p></li>
 <li><p><strong>Values</strong> draws the base and each run as bars, and <strong>Table</strong> gives the numbers.</p></li>
-<li><p><strong>Open</strong> shows one choice model with all its alternatives.</p></li>
-<li><p><strong>+ New summary</strong> at the left <a class="reference internal" href="ui-summaries.html"><span class="std std-doc">adds a table of your own</span></a>.</p></li>
+<li><p><strong>Open</strong> shows one choice model with all its alternatives, as a click on its name at the left does.</p></li>
+<li><p><strong>+ New summary</strong>, under <strong>Summaries</strong> at the left, <a class="reference internal" href="ui-summaries.html"><span class="std std-doc">adds a table of your own</span></a>.</p></li>
 </ul>
-<p>At the foot are the roads, transit and the matrices, and the summary tables with every column. They are for
+<p>At the foot of the overview are the totals of the roads, transit and the matrices, and the summary tables with every column. They are for
 everyone: no filter reaches them. Only <a class="reference internal" href="how-sure.html#when-to-run-several-seeds"><span class="std std-ref">several seeds</span></a> give the first three a range. A run of another sample or another seed than the
 base is shown only after you press <strong>Compare anyway</strong>.</p>
 </section>
@@ -577,14 +588,17 @@ project's own value. A study that varies less has narrower ranges, and is no sur
 chance, as every draw has the same households and random numbers. A filled dot goes the same way in every draw (in nearly every
 one, where there are 20 or more), and a hollow one up in some and down in others.</p>
 <p><img alt="tour_mode_choice, open, with two studies: the range of the project as it is and of free transit in each, and the input that moves each mode most" src="_images/ui-compare-study.png" /></p>
+<details>
+<summary>Every run behind a number</summary>
 <p>Click a row of an open model to see <strong>every run</strong> behind it, a dot for each draw or seed. <strong>What moves it</strong> has a bar for each input of a
 study: how far the result goes when that input goes from low to high, and its share of the ups and downs.</p>
 <p><img alt="the transit row, open: a dot for each draw of two studies, with and without free transit, and bars for the inputs that move it" src="_images/ui-compare-runs.png" /></p>
+</details>
 </section>
 </section>
 <section id="what-people-could-choose">
 <span id="options-what-people-could-choose"></span><h2>Options: what people could choose<a class="headerlink" href="#what-people-could-choose" title="Link to this heading">¶</a></h2>
-<p>Few people take the bus. Is there none for them, or do they prefer something else? Press <strong>Options</strong>, under the title. The light
+<p>Few people take the bus. Is there none for them, or do they prefer something else? Click a choice model at the left, then <strong>Options</strong>. The light
 bar is how many an alternative was <strong>available</strong> to, and the dark bar on it how many <strong>chose</strong> it.</p>
 <p><img alt="tour_mode_choice by the kind of person: for each mode, a light bar for the tours it was available to and a dark one for those that chose it, for everyone and for each group" src="_images/ui-could.png" /></p>
 <ul class="simple">
@@ -602,9 +616,9 @@ gave a real probability:</p>
 <ul class="simple">
 <li><p>Of more than 100,000 households it reads 100,000, evenly picked, and says so.</p></li>
 <li><p>When a later step changed what a choice had read, a line counts the choices that do not fit any more.</p></li>
-<li><p>Some models are grey in the list: a choice of a zone, as every zone has its own answer (follow it on <a class="reference internal" href="#explain">Explain</a>), one with more than
-64 alternatives, and one that chooses several times for the same chooser. Click a grey name to see why.</p></li>
-<li><p>A fractional run, and one saved without its tables, cannot be shown.</p></li>
+<li><p>Some models have no <strong>Options</strong>: a choice of a zone, as every zone has its own answer (follow it on <a class="reference internal" href="#explain">Explain</a>), one with more than
+64 alternatives, and one that chooses several times for the same chooser.</p></li>
+<li><p>A fractional run, and one saved without its tables, have none either.</p></li>
 </ul>
 </details>
 </section>
@@ -617,7 +631,7 @@ rows and peak memory of every step.</p></li>
 <li><p><strong>Several runs</strong>: a column for each. The small number beside a step is the difference from the base.</p></li>
 <li><p><strong>A run of several seeds</strong> has the average of its seeds for each step, and the highest peak.</p></li>
 </ul>
-<p>A line under the title says when an edit has made a run out of date, whichever part you look at.</p>
+<p>A line under the title says when an edit has made a run out of date, whatever you look at.</p>
 </section>
 <section id="the-report-of-a-calibration">
 <h2>The report of a calibration<a class="headerlink" href="#the-report-of-a-calibration" title="Link to this heading">¶</a></h2>
@@ -906,7 +920,7 @@ project, so run it again after you change one.</p>
             <ul>
 <li><a class="reference internal" href="#">Results and Explain</a><ul>
 <li><a class="reference internal" href="#results">Results</a></li>
-<li><a class="reference internal" href="#what-they-chose">Choices</a><ul>
+<li><a class="reference internal" href="#what-they-chose">Overview: every number at once</a><ul>
 <li><a class="reference internal" href="#filters-and-segments">Filters and segments</a></li>
 <li><a class="reference internal" href="#the-panels">The panels</a></li>
 <li><a class="reference internal" href="#how-sure-the-numbers-are">How sure the numbers are</a></li>

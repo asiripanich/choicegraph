@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1765815b3bf3758a56ecdc1dab2f60e991478908">1765815</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ecced34d03fe3fb82f2a3c1f3f35e018e2840200">ecced34</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -566,7 +566,7 @@ is the first example with its car trips on real roads. Full roads get slower, th
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
 <p><img alt="The Results tab in the app online, on a map of downtown San Francisco in the morning peak, when driving costs more: roads with fewer vehicles than in the saved run are orange" src="_images/in-your-browser-roads.png" /></p>
-<p><strong>Try it:</strong> open <strong>Run</strong>, tick <code class="docutils literal notranslate"><span class="pre">dearer_driving</span></code>, where a mile costs 25 cents in place of 18, and press <strong>Start the run</strong>. Then open <strong>Network</strong> under <strong>Results</strong>
+<p><strong>Try it:</strong> open <strong>Run</strong>, tick <code class="docutils literal notranslate"><span class="pre">dearer_driving</span></code>, where a mile costs 25 cents in place of 18, and press <strong>Start the run</strong>. Then open <strong>Roads</strong> under <strong>Results</strong>
 (<a class="reference internal" href="ui-roads.html"><span class="std std-doc">how to read the map</span></a>).</p>
 <ul class="simple">
 <li><p><strong>A run takes about 2 minutes on a computer,</strong> and 2.3 GB of memory in Chrome or 3.4 GB in Safari's engine. The page downloads 15 MB for this example, and 18 MB more with its first run.</p></li>
@@ -813,9 +813,22 @@ We tried the Bay Area on an iPhone, and Brisbane only at the size of a phone, wh
 <img src="_static/in-your-browser-phone.png" width="520" alt="The Run screen on a phone: while a run goes, the black bar names the step it is at; after it, run-2 is finished, and each step has its time">
 </li>
 <li><p><strong>The choices are the same</strong> as those of an installed choicegraph: a test holds every share of all 45 steps to them.</p></li>
-<li><p><strong>What is left out:</strong> a run uses one core, so the form has no <strong>Memory, cores, checkpoints</strong>. What makes many runs needs choicegraph on a computer: studies, other
-seeds, <a class="reference internal" href="find-a-value.html"><span class="std std-doc">the value that meets a goal</span></a>, and the effect of each change of a scenario. The project is one of the nine examples; you can't bring your own files yet.</p></li>
+<li><p><strong>What is left out:</strong> a run uses one core, so the form has no <strong>Memory, cores, checkpoints</strong>. Some things that make many runs need choicegraph on a computer: studies,
+<a class="reference internal" href="find-a-value.html"><span class="std std-doc">the value that meets a goal</span></a>, and the effect of each change of a scenario. The project is one of the nine examples; you can't bring your own files yet.</p></li>
 </ul>
+</section>
+<section id="several-seeds-for-a-range">
+<h2>Several seeds, for a range<a class="headerlink" href="#several-seeds-for-a-range" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/browser-seeds.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/539a12caafa9ed97fbd9ac76d5f8faa230185156/videos/browser-seeds.mp4" aria-label="Video: Run several seeds in your browser, 0:38"></video>
+<figcaption><strong>Video, 0:38.</strong> In the app, online, run the project and a scenario with 4 seeds each, and see the range of each change. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p>Type a number in <strong>Runs with other seeds</strong> and each thing that you tick is run that many times, one run after the other. <strong>Results</strong> then pairs the seeds and shows the range of each change, also
+for <a class="reference internal" href="how-sure.html#when-to-run-several-seeds"><span class="std std-ref">what one run gives no range</span></a>.</p>
+<p>The form takes any number. Under the button it says about how long the runs take, and it warns when the runs would take much of the tab's memory, sooner on a phone and in Safari. A run of the Bay Area takes
+about half a minute, so 4 seeds of two scenarios take about 4 minutes. Keep the tab open: a reload forgets the runs.</p>
 <details>
 <summary>How it is made</summary>
 <p>Python, NumPy and Polars are those of <a class="reference external" href="https://pyodide.org">Pyodide</a>, which the page fetches from the network of jsDelivr. A browser has no Numba, no threads and no Parquet
@@ -898,6 +911,7 @@ numbers, which are shorter in a browser. In our tests its traffic is the same as
 <li><a class="reference internal" href="#what-runs-where">What runs where</a></li>
 <li><a class="reference internal" href="#which-one-to-use">Which one to use</a></li>
 <li><a class="reference internal" href="#what-to-know">What to know</a></li>
+<li><a class="reference internal" href="#several-seeds-for-a-range">Several seeds, for a range</a></li>
 </ul>
 </li>
 </ul>
