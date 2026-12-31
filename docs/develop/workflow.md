@@ -13,7 +13,7 @@ you work; CI is the gate before merge.
 | `uv run pytest -n 0` | one process, for pdb or a single test |
 | `uv run pytest --runslow` | also Numba compiles and large examples; CI runs this |
 | `uv run pytest --runbenchmark` | tests that need outside data (`CHOICEGRAPH_BENCH_DATA`) |
-| `uv run pytest --browser chrome tests/test_browser.py` | the browser app, clicked in your Chrome (or `msedge`, `chromium`, `firefox`, `webkit`); after `uv sync --group browser` |
+| `uv run pytest --browser chrome tests/test_browser.py` | the app, clicked in your Chrome (or `msedge`, `chromium`, `firefox`, `webkit`); after `uv sync --group browser` |
 | `uv run ruff check .` and `uv run ruff format .` | lint and style |
 | `uv run mypy` | types |
 
@@ -52,10 +52,10 @@ compare with for cars, parking and four of the destination models. The log-likel
 GitHub Actions runs on GitHub's own runners: lint and the tests on Python 3.11 for every pull request, and the tests on 3.11, 3.12, 3.13 and 3.14 on `main`.
 The tests run on Linux and Windows each time (`ubuntu-latest` and `windows-latest`), side by side; `main` takes 3.11 and 3.14 on Windows.
 macOS (`macos-latest`) runs on `main` only, after a merge: GitHub is short of Macs, and a pull request would wait for one or fail without one.
-It is one job, on Python 3.14, that also clicks through the browser app in WebKit. So a fault that only macOS has shows after the merge.
+It is one job, on Python 3.14, that also clicks through the app in WebKit. So a fault that only macOS has shows after the merge.
 To test a branch on macOS first, start the run by hand (Actions > tests > Run workflow). A release needs a green macOS job on its exact commit.
 For a pull request, the tests on Linux and Windows are split over two and four machines, so each job runs a part of them. `uv run pytest --runslow --part 2/4` runs the same part on yours.
-The browser app has jobs of its own on Linux and Windows (`browser.yml`).
+The app has jobs of its own on Linux and Windows (`browser.yml`).
 On a pull request the first job that fails stops the others of its workflow: lint and the tests are one workflow, the browsers another. GitHub shows a stopped job
 as cancelled, which is not a pass: repair the one that failed, or press "Re-run failed jobs", which runs the stopped ones again too. On `main` every job goes on to
 the end. A new push to a pull request stops the round of the one before.
@@ -97,7 +97,7 @@ people search and don't read through, are named in the test. **An address never 
 (a `clips` block with the video's name in `docs/_videos.py`), and ends with how to try it. The build stops when a video is
 in that table and on no page of What's new. A new release's page goes first in the menu list at the end of `docs/whats-new/index.md`.
 
-The page that [runs a model in your browser](../in-your-browser.md) is made by `uv run python scripts/ui_tab/build.py` in `docs/_generated/in-your-browser`,
+The page of [the app, online,](../in-your-browser.md) is made by `uv run python scripts/ui_tab/build.py` in `docs/_generated/in-your-browser`,
 and the site serves it at `in-your-browser/`. `docs.yml` does that before it builds the site; a build without it is complete but for that page, whose links
 then lead nowhere. It downloads ActivitySim's example data (18 MB) and the shapes of its zones (7 MB).
 
@@ -194,7 +194,7 @@ Look at it in both themes before you open the pull request, and check that no te
 <details>
 <summary>Take the pictures of the app again</summary>
 
-When a screen of the browser app changes, its pictures are out of date. One command takes them all: it makes the projects, runs them, opens
+When a screen of the app changes, its pictures are out of date. One command takes them all: it makes the projects, runs them, opens
 the app and clicks to each screen.
 
 ```console

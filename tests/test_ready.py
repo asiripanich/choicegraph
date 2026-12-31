@@ -1,4 +1,4 @@
-"""What a run needs and does not find on this machine: lint says it and passes, a run and the browser app say it before any
+"""What a run needs and does not find on this machine: lint says it and passes, a run and the app say it before any
 step, with the command that brings it (core.lint.ready, `fetch:` of project.yaml)."""
 
 import json

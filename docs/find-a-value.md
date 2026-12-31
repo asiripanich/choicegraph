@@ -17,10 +17,10 @@ This is 50,000 households of the Bay Area on a machine with 4 cores. Four runs w
 
 The answer is a value that the model has run, never a guess between two runs. You keep it as an ordinary [scenario](scenarios.md).
 
-## In the browser app
+## In the app
 
-On the [Scenarios tab](ui-scenarios.md), press **Goal seek**. The button is there once the project has a finished run, which a search starts from. An app that runs
-[inside a browser tab](in-your-browser.md) has no such button, because a search needs several runs at once.
+On the [Scenarios tab](ui-scenarios.md), press **Goal seek**. The button is there once the project has a finished run, which a search starts from. [The app, online,](in-your-browser.md)
+has no such button, because a search needs several runs at once.
 
 ![The form: change costPerMile, until the trips by car of the trip mode choice model are 5% fewer, between 18.29 and 73.16](ui-find-ask.png)
 

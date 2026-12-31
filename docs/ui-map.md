@@ -1,7 +1,7 @@
 # Where it changes, on a map
 
 **Press Map, at the top of the Results tab, to see in which zones a scenario changes something.** This page shows how to read that map in
-[the browser app](ui.md).
+[the app](ui.md).
 
 ```{raw} html
 :file: _generated/showcase/video-app-map.html

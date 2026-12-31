@@ -1,4 +1,4 @@
-"""What the Help panel of the browser app shows: docs/_help.yaml, joined with the table of the docs' videos."""
+"""What the Help panel of the app shows: docs/_help.yaml, joined with the table of the docs' videos."""
 
 import re
 import subprocess

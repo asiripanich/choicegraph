@@ -1,6 +1,6 @@
 # Results and Explain
 
-**The Results tab of [the browser app](ui.md) shows what a saved run gave, and puts several runs beside each other. The Explain tab shows why its people chose what they did.**
+**The Results tab of [the app](ui.md) shows what a saved run gave, and puts several runs beside each other. The Explain tab shows why its people chose what they did.**
 
 | You want to know | Go to |
 |---|---|
@@ -32,7 +32,7 @@
 | two or more | what each changes, in its own colour |
 
 - **Click the name of a run** to see that run and no other.
-- **Each scenario stands beside the one it starts from**, if that is ticked too: [a policy of 2050](future-years.md#in-the-browser-app) beside 2050. The others stand
+- **Each scenario stands beside the one it starts from**, if that is ticked too: [a policy of 2050](future-years.md#in-the-app) beside 2050. The others stand
   beside the project. **Compared with** puts them all beside one.
 - **A run that failed or was stopped has no box to tick.** Click its name to see its message and the steps it got through.
 - **A run of several seeds** is one run in the list. Click its name to have its seeds under it.
@@ -210,7 +210,7 @@ In a terminal, use [`choicegraph explain`](explain.md).
 - **The panel** says what each person does at that time, and which choices were the least likely.
 - **Click a person** for their day alone, and a place or a trip to see why it was chosen.
 
-[Try it in your browser](in-your-browser.md), with 5,000 households to click through. The family in these pictures is household 1747146 in a run of the [MTC starter](quickstart.md) with `method: eet`.
+[Try it online](in-your-browser.md), with 5,000 households to click through. The family in these pictures is household 1747146 in a run of the [MTC starter](quickstart.md) with `method: eet`.
 
 <details>
 <summary>What is only drawn, and why more cars can be out than a household owns</summary>
@@ -284,7 +284,7 @@ The box begins with what it became and why. What was chosen first is below the l
 
 The tab lists the runs that kept their tables, as every run does without `save: {state: false}`. Without the [skims](models/inputs.md) it shows the day, but not why. A
 run with `--mode fractional` has no single day to show. With `method: monte_carlo`, as in the MTC and SANDAG starters, there is no bar for the random draw, and nothing
-on what would have changed the choice. The project that [runs in your browser](in-your-browser.md) has `method: eet`, and shows both.
+on what would have changed the choice. The project of [the app, online,](in-your-browser.md) has `method: eet`, and shows both.
 
 </details>
 

@@ -1,10 +1,10 @@
-# The browser app
+# The app
 
 **`choicegraph ui` opens a project in your browser, where you read its models, change them, run it and compare the results.**
 
 **Coming from ActivitySim:** a model looks like its spec CSV, but each cell shows the coefficient's value and not its name.
 
-**[Try it in your browser](in-your-browser.md)**, with nothing to install. The app is experimental and may still change.
+**[Try the app online](in-your-browser.md)**, with nothing to install. The app is experimental and may still change.
 
 ```{raw} html
 :file: _generated/showcase/ui-flow.html

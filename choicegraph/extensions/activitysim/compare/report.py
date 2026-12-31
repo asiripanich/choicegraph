@@ -7,7 +7,7 @@ compare-activitysim/
                     comes from; and a row for each tour, trip or other row that one side alone made
   columns.csv       a row for each value that differs in a column that both sides have, with the known fault of
                     ActivitySim's it comes from
-  report.json       what is printed, for the browser app and other programs: `as_dict`
+  report.json       what is printed, for the app and other programs: `as_dict`
 """
 
 from __future__ import annotations

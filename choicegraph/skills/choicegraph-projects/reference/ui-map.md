@@ -3,7 +3,7 @@
 # Where it changes, on a map
 
 **Press Map, at the top of the Results tab, to see in which zones a scenario changes something.** This page shows how to read that map in
-[the browser app](ui.md).
+[the app](ui.md).
 
 
 ![The Results tab on its map: tours by bike when bikes are faster, by the suburb of the home. Darker blue suburbs gained more, pale ones could be chance, and a list beside the map names the largest changes with their ranges](https://cg.amarin.dev/stable/_images/ui-map.png)

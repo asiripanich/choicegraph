@@ -1,4 +1,4 @@
-"""Take the pictures of the browser app that docs/ui.md, docs/ui-start.md, docs/ui-model.md, docs/ui-scenarios.md, docs/ui-studies.md, docs/ui-run.md, docs/ui-results.md,
+"""Take the pictures of the app that docs/ui.md, docs/ui-start.md, docs/ui-model.md, docs/ui-scenarios.md, docs/ui-studies.md, docs/ui-run.md, docs/ui-results.md,
 docs/ui-whole-model.md, docs/import-check.md and docs/cli.md show. docs/capture_app.py says which these are, and which script takes the others.
 
     uv run --group browser python docs/capture_ui.py DATA OUT_DIR [CHROMIUM]

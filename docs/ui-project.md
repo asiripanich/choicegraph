@@ -1,7 +1,7 @@
 # Project settings in the app
 
 **The Project tab has the settings that hold for every run, grouped by what you came to do.** Change one there, and it is saved in the file that has it. This page shows how to read a row, and what is
-on each page of the tab, in [the browser app](ui.md).
+on each page of the tab, in [the app](ui.md).
 
 | Group | Page | What you set there |
 |---|---|---|

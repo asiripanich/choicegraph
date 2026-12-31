@@ -1,6 +1,6 @@
 # Help inside the app
 
-Not sure what to press? Click **? Help** at the top right of [the browser app](ui.md), or press `?`. A panel opens beside your work and says what you can do on the screen that is open.
+Not sure what to press? Click **? Help** at the top right of [the app](ui.md), or press `?`. A panel opens beside your work and says what you can do on the screen that is open.
 
 ```{raw} html
 :file: _generated/showcase/video-help-on-every-screen.html

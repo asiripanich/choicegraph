@@ -9,7 +9,7 @@ prints the same options.
 | on other pages | what it holds |
 |---|---|
 | [What a run writes](run-output.md) | the run's folder, the time and memory of each step, a run that fails, and how to keep less |
-| [The browser app](ui.md) | everything about `choicegraph ui` |
+| [The app](ui.md) | everything about `choicegraph ui` |
 | [Ask from an AI chat](ai-chat.md) | what to ask with `choicegraph mcp`, and what the AI sees |
 
 | command | reads | does |
@@ -390,7 +390,7 @@ exit code covers, how to find the cause of a difference, and what it does not co
 ## estimate
 
 Experimental. Fits the coefficients that `estimations/NAME/estimation.yaml` names to what a survey's people chose.
-[Estimation](estimation.md) is the guide, and [the browser app](ui-estimate.md) does the same with buttons.
+[Estimation](estimation.md) is the guide, and [the app](ui-estimate.md) does the same with buttons.
 
 ```console
 $ choicegraph lint my_project --estimation modes      # check it, with no data loaded
@@ -649,7 +649,7 @@ first stale step. It does nothing when no step is stale, and stops when no check
 something changed that a step of the checkpoint ran with, and when only a new run can take in what `entities.yaml` declares
 now ([a new column of the inputs, another `draw:`](models/call.md#carrying-on-from-a-checkpoint)).
 
-The browser app does the same with [**Only what changed**](ui-run.md#run-only-what-changed) on its Run tab.
+The app does the same with [**Only what changed**](ui-run.md#run-only-what-changed) on its Run tab.
 
 ### The project's own options
 
@@ -741,7 +741,7 @@ It exits with 1 when no value gives the goal, and says the nearest. The same com
 
 ## local.yaml
 
-A file at the project root, not in Git, with this machine's settings. The browser app shows each beside the settings that it belongs with, marked [This computer only](ui-project.md#this-computer-only).
+A file at the project root, not in Git, with this machine's settings. The app shows each beside the settings that it belongs with, marked [This computer only](ui-project.md#this-computer-only).
 Every key may be left out:
 
 ```yaml
@@ -916,7 +916,7 @@ same command by itself and talks to it over standard input and output. Nothing l
 | `name_group` | adds a group of people to `segments.yaml`, by what is known of them before a run |
 | `run_scenario` | runs it, and the project as it is first where that has no run yet |
 | `run_status`, `stop_run` | how far a run is; stops one that the chat started |
-| `open_app` | opens [the browser app](ui.md) on this computer, on the results of a run or on [one of their maps](ai-chat.md#straight-to-a-map): a road, a transit line, or an area |
+| `open_app` | opens [the app](ui.md) on this computer, on the results of a run or on [one of their maps](ai-chat.md#straight-to-a-map): a road, a transit line, or an area |
 | `network_map` | what the roads or the transit lines carry, or how that changes, on [a map in the chat](ai-chat.md#roads-and-lines-on-a-map) where the program can show one |
 | `results` | totals and shares beside the run without the scenario, with ranges, and a chart where the program can show one |
 

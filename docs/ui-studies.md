@@ -1,7 +1,7 @@
 # Studies in the app
 
 **A forecast rests on numbers nobody knows exactly, such as the price of fuel. A study says how far off they may be, runs your model many times, and tells you how
-far each result can move.** On the Scenarios tab a study is a column whose cells are ranges. You make it, run it and read it in [the browser app](ui.md), with no file
+far each result can move.** On the Scenarios tab a study is a column whose cells are ranges. You make it, run it and read it in [the app](ui.md), with no file
 to write.
 
 ```{raw} html

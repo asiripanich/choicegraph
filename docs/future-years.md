@@ -118,7 +118,7 @@ drives 12.7% less (`vmt_per_capita`).
 **Between two years the range is wider.** Two scenarios of 2050 have the same people, so most of what chance does is the same in both and drops out of the change. Today and
 2050 have different people, so the range holds the chance of both: here the miles change by 11.0% to 13.7% from today to 2050, and by 7.5% to 7.9% with the policy.
 
-## In the browser app
+## In the app
 
 Put the files of the year in a folder of their own, under the names that today's files have: `inputs/2050/households.csv` beside `inputs/households.csv`.
 **New scenario**, on the Scenarios tab, offers the folder, and says which file it takes for each table:

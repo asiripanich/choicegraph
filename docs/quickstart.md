@@ -13,7 +13,7 @@ compiling the models' kernels.
 ```
 
 You need Python 3.11 or newer (see [Install](install.md)). To try choicegraph before you install it,
-**[run a model in your browser](in-your-browser.md)**.
+**[try the app online](in-your-browser.md)**.
 
 ## 1. Install and make a project
 
@@ -33,7 +33,7 @@ myregion/
   packages/activitysim/
     package.yaml            which steps run, in order
     entities.yaml           the columns of the tables
-    words.yaml              the plain names that the browser app shows
+    words.yaml              the plain names that the app shows
     models/                 each model, NAME.yaml, and its coefficients beside it, NAME.csv
   inputs/                   your data goes here
   runs/                     each run is saved here
@@ -53,7 +53,7 @@ $ cd ..
 In Windows PowerShell 5.1, write `curl.exe` in place of `curl`.
 
 These are ActivitySim's files, under ActivitySim's licence. `choicegraph lint .` checks the
-project without loading data, and says which files and columns are missing. For a file it shows the command above, with the paths filled in. [The browser app](ui-run.md#when-the-button-is-grey) runs it when you press **Get it**.
+project without loading data, and says which files and columns are missing. For a file it shows the command above, with the paths filled in. [The app](ui-run.md#when-the-button-is-grey) runs it when you press **Get it**.
 
 ## 3. Run it
 
@@ -91,7 +91,7 @@ A rerun replaces `runs/base` once it finishes; `--name other` keeps both.
 
 ### See it on a map
 
-[The browser app](ui.md) draws the day of each household on MTC's zones. Bring their shapes (3 MB), which no run needs, and open it:
+[The app](ui.md) draws the day of each household on MTC's zones. Bring their shapes (3 MB), which no run needs, and open it:
 
 ```console
 $ cd inputs
@@ -102,12 +102,12 @@ $ choicegraph ui .
 
 Its **Explain** tab has a map, the times of the day, and the reasons for each choice:
 
-![Three adults of zone 11 in San Francisco, in the browser app: a map of the zones with a line for each of their 12 trips, to work, for leisure and on
+![Three adults of zone 11 in San Francisco, in the app: a map of the zones with a line for each of their 12 trips, to work, for leisure and on
 errands; the timeline of their day below it; and beside it who they are and their least likely choices](ui-household-starter.png)
 
 ## 5. Make it yours
 
-Change it in the browser app, whose [Project tab](ui-project.md) has the settings and [Models tab](ui.md#editing-a-model) the models, or edit the files.
+Change it in the app, whose [Project tab](ui-project.md) has the settings and [Models tab](ui.md#editing-a-model) the models, or edit the files.
 After an edit by hand, `choicegraph lint` checks them all in a few seconds, and names the file and the
 line of a mistake. Put the project in Git first, and `git diff` shows what you changed.
 

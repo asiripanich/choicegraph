@@ -16,7 +16,7 @@ from choicegraph.core.steps.call import ModelCall
 
 ROOT = Path(__file__).resolve().parent.parent
 PAGE = ROOT / "docs" / "features.md"
-COLUMNS = ["You want to", "Python", "Command line", "Browser app", "AI chat"]
+COLUMNS = ["You want to", "Python", "Command line", "App", "AI chat"]
 
 # a screen of the app, as docs/_help.yaml names it (`at:`) -> a row that the app can do there
 SCREENS = {
@@ -145,4 +145,4 @@ def test_every_screen_of_the_app_is_in_the_table() -> None:
     screens = {s for t in topics for s in (t["at"], *t.get("more", []))}
     assert screens == set(SCREENS), "say in SCREENS which row of docs/features.md a new screen is for"
     table = rows()
-    assert not [s for s, what in SCREENS.items() if not table.get(what, {}).get("Browser app", "").startswith("✅")]
+    assert not [s for s, what in SCREENS.items() if not table.get(what, {}).get("App", "").startswith("✅")]

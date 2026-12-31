@@ -7,7 +7,7 @@ the interrupt it was (`asked`). A library that AequilibraE brings along, cysigna
 in place of Python's as it is imported: `check` puts ours back. And when the program is in code that Python runs as it
 clears an object away, Python says that it ignored the KeyboardInterrupt and goes on: `noted` presses Ctrl-C again.
 
-The browser app stops a run that goes on in a process of its own (`apart`) or in another terminal (`stop`). Elsewhere than
+The app stops a run that goes on in a process of its own (`apart`) or in another terminal (`stop`). Elsewhere than
 on Windows a signal does it. Windows has Ctrl-C for all the programs of one terminal only, so there a command that `noted`
 watches also listens for another process that asks it to stop (win32.heeding).
 """

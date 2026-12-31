@@ -1,7 +1,7 @@
 # Explain a whole model
 
 **Press A whole model, at the top of the Explain tab, to ask why so many people choose one alternative and so few another, and what it would take to change that.**
-This page shows how to read the answers in [the browser app](ui.md). For one person and their day, see [Explain](ui-results.md#explain).
+This page shows how to read the answers in [the app](ui.md). For one person and their day, see [Explain](ui-results.md#explain).
 
 ```{raw} html
 :file: _generated/showcase/video-explain-a-whole-model.html

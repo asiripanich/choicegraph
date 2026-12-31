@@ -1,7 +1,7 @@
 # The roads and the transit lines, on a map
 
 **Press Network, at the top of the Results tab, to see what every road and every transit line carries, who uses it and where they live, and what a
-scenario changes there.** This page shows how to read that map in [the browser app](ui.md).
+scenario changes there.** This page shows how to read that map in [the app](ui.md).
 
 ```{raw} html
 :file: _generated/showcase/video-app-roads.html
@@ -20,7 +20,7 @@ This is the [whole Bay Area](bay-area.md) in the evening peak: 360 km of road ar
 
 From an [AI chat](ai-chat.md#straight-to-a-map), ask for a road or a line by its name, and this map opens there.
 
-**No loop of your own yet?** [An example in your browser](in-your-browser.md#traffic-on-the-roads) has this map, with nothing to install.
+**No loop of your own yet?** [An example in the app, online,](in-your-browser.md#traffic-on-the-roads) has this map, with nothing to install.
 
 The two ways of a street lie side by side, each on the right of its middle line. **Base map** lays a map of the place under them
 ([A map under the results](ui-base-map.md)).

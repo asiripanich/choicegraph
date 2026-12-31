@@ -11,7 +11,7 @@ $ choicegraph import activitysim configs myproject
 made myproject: 31 steps; 0 rows not converted, 0 models not imported; see myproject/import_report.md
 ```
 
-That line is from prototype_mtc's configs: all 4,046 rows convert. The [browser app](https://cg.amarin.dev/stable/ui-start.html#from-activitysim) imports too.
+That line is from prototype_mtc's configs: all 4,046 rows convert. [The app](https://cg.amarin.dev/stable/ui-start.html#from-activitysim) imports too.
 
 
 

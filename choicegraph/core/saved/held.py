@@ -1,7 +1,7 @@
 """What the tables of a run hold of its models' choices: which option of a model a row has now, and which later steps may have
 changed it, such as one that puts a child in a parent's car. The log keeps what was chosen, and a table what the run ended with.
 
-The Explain tab of the browser app asks it of one household after another (core.diary.options), and `choicegraph explain` of all
+The Explain tab of the app asks it of one household after another (core.diary.options), and `choicegraph explain` of all
 the choosers of an answer (core.saved.ended)."""
 
 from __future__ import annotations

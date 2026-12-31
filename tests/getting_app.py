@@ -1,4 +1,4 @@
-"""Asking the browser app for a project's files, and waiting until they are there (test_ui_getting.py, test_fetch.py)."""
+"""Asking the app for a project's files, and waiting until they are there (test_ui_getting.py, test_fetch.py)."""
 
 import json
 import time

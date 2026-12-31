@@ -1,4 +1,4 @@
-"""Capture what docs/find-a-value.md shows: one search on the command line, and its pages in the browser app.
+"""Capture what docs/find-a-value.md shows: one search on the command line, and its pages in the app.
 
     uv run --group browser python docs/capture_find.py DATA OUT_DIR [CHROMIUM]
 

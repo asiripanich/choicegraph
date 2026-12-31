@@ -3,7 +3,7 @@
 # Explain a whole model
 
 **Press A whole model, at the top of the Explain tab, to ask why so many people choose one alternative and so few another, and what it would take to change that.**
-This page shows how to read the answers in [the browser app](ui.md). For one person and their day, see [Explain](ui-results.md#explain).
+This page shows how to read the answers in [the app](ui.md). For one person and their day, see [Explain](ui-results.md#explain).
 
 
 ![The Explain tab on the model of how to get there. At the left, 326 tours drive alone and 3,025 could have and did not, and parking sets them apart most. At the right, parking counts half: 281 of the 9,475 tours would choose another alternative, and 150 more would drive alone](https://cg.amarin.dev/stable/_images/ui-whole-model.png)
