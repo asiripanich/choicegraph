@@ -21,12 +21,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 NOTES = ROOT / ".github" / "release-notes"
 REPO = "asiripanich/choicegraph"
-HIGHLIGHTS, FIXES, RESULTS, SPEED, PROBLEMS = SECTIONS = (
+HIGHLIGHTS, FIXES, RESULTS, SPEED, PROBLEMS, THANKS = SECTIONS = (
     "✨ Highlights",
     "🐛 Fixes",
     "⚠️ Results that can change",
     "⚡ Speed and memory",
     "🚧 Known problems",
+    "🙏 Thanks",
 )
 FIRST = "0.1.0"  # has no release before it whose results could differ
 MOST_HIGHLIGHTS = 6
@@ -92,6 +93,13 @@ def problems(version: str, text: str) -> list[str]:
     ]
     if SPEED in sections and "| --- |" not in sections[SPEED]:
         found.append(f'"{SPEED}" needs a table')
+
+    # for the people other than the maintainer whose work the release holds
+    found += [
+        f"a line of thanks starts with the GitHub name in bold, as **@name**, and links to the pull request: {line}"
+        for line in sections.get(THANKS, "").splitlines()
+        if not re.match(rf"- \*\*@[\w-]+\*\*.+\]\(https://github\.com/{REPO}/pull/(\d+|N)\)", line)
+    ]
 
     for url in re.findall(r"\]\(([^)]*)\)", text):
         if not url.startswith("https://"):
