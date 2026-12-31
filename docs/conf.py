@@ -1,6 +1,6 @@
 """Sphinx configuration for the choicegraph documentation.
 
-Build locally with:
+Build locally, on Python 3.13 or later, with:
 
     uv sync --group docs
     uv run sphinx-build -W --keep-going -b html docs docs/_build/html

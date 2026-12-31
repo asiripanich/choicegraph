@@ -46,7 +46,6 @@ On other pages:
 (results)=
 (the-report-of-a-calibration)=
 (how-sure-the-numbers-are)=
-(what-people-could-choose)=
 (households)=
 (one-person)=
 (one-choice)=
@@ -55,7 +54,7 @@ On other pages:
 (what-a-project-can-tell-the-page)=
 (what-a-run-must-have)=
 
-<span id="compare"></span>**Read the results**: [runs and households](ui-results.md), [where a scenario changes something, on a map](ui-map.md), [who gains, in dollars](who-gains.md),
+<span id="compare"></span><span id="what-people-could-choose"></span>**Read the results**: [runs and households](ui-results.md), [where a scenario changes something, on a map](ui-map.md), [who gains, in dollars](who-gains.md),
 [what the roads and the transit lines carry](ui-roads.md), [your own summaries and groups](ui-summaries.md).
 
 ## Reading a model
