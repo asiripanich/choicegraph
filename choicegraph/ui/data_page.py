@@ -1,7 +1,9 @@
-"""The Data page of the Project screen: which file fills which table, which of its columns are the ones that the models need,
-the skims, and what the maps draw (inputs:, skims:, map:, data: and fetch: of project.yaml).
+"""The pages Input tables, Skims and Map layers of the Project screen: which file fills which table, which of its columns are the
+ones that the models need, the skims, and what the maps draw (inputs:, skims:, map:, data: and fetch: of project.yaml).
 
-    page          the page: {..., "tables", "lacks", "skims", "groups"}; its groups are rows as on the other pages
+    page          Input tables: {..., "tables", "lacks", "groups"}; its groups are rows as on the other pages
+    skims_page    Skims: {..., "skims"}
+    maps_page     Map layers: {..., "for_maps"}
     set_table     the edit of a table: its file, or the columns of the file that are matched, or no file at all
     set_skims     the edit of the skims: their files, and which are read times a number
     as_mapping    an entry that is only a file's name, as a mapping that takes other keys (settings.set_key)
@@ -48,26 +50,52 @@ _NUMBERS = frozenset({"int", "float"})
 
 
 def page(ws: "Workspace", loaded: "_Loaded") -> dict:
-    from .pages import _group, _project
+    from .pages import _group, _project, folder
 
     project = _project(ws, loaded)
-    there = _files_in(inputs_folder(loaded.decl.root, loaded.decl.options))
+    inputs = inputs_folder(loaded.decl.root, loaded.decl.options)
+    elsewhere = folder(
+        ws, loaded, "inputs_dir", "inputs/, in the project", "Such as a data disk that several projects share."
+    )
     return {
-        "title": "Data",
+        "title": "Input tables",
         "says": "Which file fills which table, and which of its columns is which.",
-        "file": FILE,
-        "folder": ws._shown(inputs_folder(loaded.decl.root, loaded.decl.options)),
+        "folder": ws._shown(inputs),
         "lacks": [getting.said(ws, t) for t in ws._lacks(loaded)],
-        "for_maps": _for_the_map(ws, loaded),
-        "files": [f for f in there if f.endswith(TABLES)],
+        "files": [f for f in _files_in(inputs) if f.endswith(TABLES)],
         "tables": list(_tables(ws, loaded, project)),
         "more": _others(loaded),
-        "skims": _skims(ws, loaded, project, there),
         "fetches": _fetches(project),
         "groups": [
-            _group(_map(loaded, project), "Shapes of the zones and the network", "For the maps. No run reads them"),
+            _group([elsewhere], "Folder", "Where the files are, when they are not in the project"),
             _group(_code(loaded, project), "Data from Python", "For what no file has as it is"),
         ],
+    }
+
+
+def skims_page(ws: "Workspace", loaded: "_Loaded") -> dict:
+    from .pages import _group, _project, folder
+
+    there = _files_in(inputs_folder(loaded.decl.root, loaded.decl.options))
+    its = {Path(f).name for store, omx, small in loaded.decl.skims for f in (store, small, *(omx or ())) if f}
+    elsewhere = folder(ws, loaded, "skims_dir", "the folder of the input files", "Such as a fast disk.")
+    return {
+        "title": "Skims",
+        "says": "Times, costs and distances between zones.",
+        "lacks": [getting.said(ws, t) for t in ws._lacks(loaded) if any(f.name in its for f in t.files)],
+        "skims": _skims(ws, loaded, _project(ws, loaded), there),
+        "groups": [_group([elsewhere], "Folder", "Where the skims are, when they are not with the input files")],
+    }
+
+
+def maps_page(ws: "Workspace", loaded: "_Loaded") -> dict:
+    from .pages import _group, _project
+
+    return {
+        "title": "Map layers",
+        "says": "What the maps of the app draw. No run reads them.",
+        "for_maps": _for_the_map(ws, loaded),
+        "groups": [_group(_map(loaded, _project(ws, loaded)))],
     }
 
 

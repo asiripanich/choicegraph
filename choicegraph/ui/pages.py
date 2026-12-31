@@ -2,12 +2,16 @@
 
     page(ws, "constants")  ->  {"page", "title", "says", "file", "groups": [{"title", "says", "rows", "add"}]}
 
-    data         the files of the tables and their columns, the skims, the maps (data_page.py)
-    constants    every constant that the formulas read, of constants.yaml
-    run          how every run goes, of project.yaml: the method, the seed, the households, the project's own options
-    keep         what a run keeps beside its results: `save:` of project.yaml
-    machine      local.yaml: what this computer gives a run, and where the big files are
+    data         the files of the tables and their columns (data_page.py)
+    skims        the skims (data_page.py)
+    maps         the shapes of the zones and the network, which the maps draw (data_page.py)
+    constants    every constant that the formulas read, and the options that the project's own code reads
     tables/NAME  a table and what each of its columns holds (tables.py)
+    simulation   how a choice is drawn: the method, the seed, someone with no available alternative
+    size         how many households a run takes, and the memory and cores that this computer gives it
+    keep         what a run keeps beside its results: `save:` of project.yaml
+
+A page has what belongs together, whichever file it is in: a row of local.yaml says that it is for this computer only.
 
 `add` is what a group can get more of: the file, the path that a new name goes under, and what the boxes ask for. A
 setting that takes several forms (all, 1000, 10%, a list) is of the kind `ways`: a button for each form, and the box of the
@@ -83,10 +87,12 @@ def _constants(ws: "Workspace", loaded: "_Loaded") -> dict:
             )  # fmt: skip
     add = {"what": "constant", "file": file, "path": [], "name": "name", "value": "number", "note": "unit and meaning"}
     return {
-        "title": "Constants",
-        "says": "Numbers and lists that the formulas read by name, as c.costPerMile.",
-        "file": file,
-        "groups": [_group(rows, add=add)],
+        "title": "Constants and options",
+        "says": "Values that the formulas and the project's own code read by name.",
+        "groups": [
+            _group(rows, "Constants", "Read by the formulas, as c.costPerMile", add),
+            _options(ws, loaded),
+        ],
     }
 
 
@@ -290,33 +296,61 @@ def _passes(value: object) -> dict:
     return _ways(value, choices, read_it)
 
 
-# ---------------------------------------------------------------------- How it runs, What a run keeps, This machine
-def _run(ws: "Workspace", loaded: "_Loaded") -> dict:
-    project, here = _project(ws, loaded), _own(ws.root / local.FILE)[1]
+# ---------------------------------------------------------------------- Choice simulation, and the project's own options
+def _simulation(ws: "Workspace", loaded: "_Loaded") -> dict:
+    project = _project(ws, loaded)
     methods = [["eet", "Explicit error terms"], ["monte_carlo", "Monte Carlo draws"]]
     luck = (
         "Each person keeps the same random draws from pass to pass, so a loop settles in fewer passes."
         if project.holds("method") == "eet"
         else "One draw against the probabilities, as ActivitySim does. A loop needs more passes."
     )
-    rows = [
+    draws = [
         project.row("method", control={"kind": "buttons", "choices": methods}, says=luck),
         project.row(
             "seed",
             says="The same seed makes the same choices again. Another one shows how much of a result is random variation.",
         ),
-        project.row(
-            "sample",
-            control=_sample(project.holds("sample")),
-            says="A few are enough to try a change. Take all of them for a result.",
-            warn=_over(here, "sample"),
-        ),
-        project.row(
-            "skip_failed_households",
-            control=_skipped(project.holds("skip_failed_households")),
-            says="What to do with a household where somebody has no available alternative. Those left out are listed in the results.",
-        ),
     ]
+    nothing = project.row(
+        "skip_failed_households",
+        control=_skipped(project.holds("skip_failed_households")),
+        says="What to do with a household where somebody has no available alternative. Those left out are listed in the results.",
+    )
+    return {
+        "title": "Choice simulation",
+        "says": "How each choice is drawn from its utilities.",
+        "groups": [_group(draws, "Random draws"), _group([nothing], "When no alternative is available")],
+    }
+
+
+def _over(here: dict, *path: str) -> str:
+    """What is said beside a setting of the project that local.yaml has another value for."""
+    value = value_at(here, path)
+    return "" if value in (GONE, None) else f"This computer takes {text_of(value)} instead, as set below."
+
+
+def _options(ws: "Workspace", loaded: "_Loaded") -> dict:
+    """A row for each of the project's options, a switch, a number or a text as its value is, and under it the one for
+    what this computer takes instead."""
+    project, here = _project(ws, loaded), _local(ws, loaded)
+    below = project.below.get("options") or {}
+    texts = [plain(read(layer.folder / PROJECT)) for layer in loaded.decl.chain[1:]]
+    rows = []
+    for name in {**below, **(project.own.get("options") or {})}:
+        at = ("options", str(name))
+        tables = [f"the file of {t}" for t, entry in loaded.decl.inputs.items() if str(name) in _braces(entry)]
+        about = next((note for text in texts if (note := note_at(text, at))), "")
+        rows += [
+            project.row(
+                *at, name=str(name), key="", mono=True, says="", about=about, own=name not in below,
+                control=_control_like(project.holds(*at)), used=tables or None, warn=_over(here.own, *at),
+            ),
+            here.row(
+                *at, name=f"{name} here", key="", mono=True, says="", first=False,
+                control=_control_like(here.below["options"][name]),
+            ),
+        ]  # fmt: skip
     add = {
         "what": "option",
         "file": PROJECT,
@@ -325,44 +359,7 @@ def _run(ws: "Workspace", loaded: "_Loaded") -> dict:
         "value": "value",
         "note": "what it is",
     }
-    return {
-        "title": "How it runs",
-        "says": "For every run of this project. One run can differ: say so on the Run tab.",
-        "file": PROJECT,
-        "groups": [
-            _group(rows),
-            _group(
-                _options(loaded, project, here),
-                "Options of the project's own code",
-                "Values that its Python reads, and {name} in the file of a table",
-                add,
-            ),
-        ],
-    }
-
-
-def _over(here: dict, *path: str) -> str:
-    """What is said beside a setting of the project that local.yaml has another value for."""
-    value = value_at(here, path)
-    return "" if value in (GONE, None) else f"This computer takes {text_of(value)} instead, as This machine says."
-
-
-def _options(loaded: "_Loaded", project: _File, here: dict) -> list[dict]:
-    """A row for each of the project's options: a switch, a number or a text, as its value is."""
-    below = project.below.get("options") or {}
-    texts = [plain(read(layer.folder / PROJECT)) for layer in loaded.decl.chain[1:]]
-    rows = []
-    for name in {**below, **(project.own.get("options") or {})}:
-        at = ("options", str(name))
-        tables = [f"the file of {t}" for t, entry in loaded.decl.inputs.items() if str(name) in _braces(entry)]
-        about = next((note for text in texts if (note := note_at(text, at))), "")
-        rows.append(
-            project.row(
-                *at, name=str(name), key="", mono=True, says="", about=about, own=name not in below,
-                control=_control_like(project.holds(*at)), used=tables or None, warn=_over(here, *at),
-            )
-        )  # fmt: skip
-    return rows
+    return _group(rows, "Options", "Read by the project's Python, and as {name} in the file of a table", add)
 
 
 def _braces(entry: Any) -> set[str]:
@@ -384,18 +381,12 @@ def _keep(ws: "Workspace", loaded: "_Loaded") -> dict:
     reasons, state = _reasons(project.holds("save", "reasons")), project.holds("save", "state")
     few = "For the few models that cannot be asked again, such as travellers choosing among the airports in a table."
     why = {
-        "none": "Most models need none: why someone chose is worked out again from the tables below.",
+        "none": "Most models need none: why someone chose is worked out again from the tables above.",
         "all": f"{few} About five rows for each choice.",
     }
     kept = {"kind": "switch", "on": "Kept", "off": "Not kept"}
     unfit = project.holds("save", "margin") is True and project.holds("method") != "eet"
-    rows = [
-        project.row(
-            "save",
-            "reasons",
-            control=reasons,
-            says=why.get(reasons["way"], few),
-        ),
+    explain = [
         project.row(
             "save",
             "state",
@@ -406,19 +397,25 @@ def _keep(ws: "Workspace", loaded: "_Loaded") -> dict:
         ),
         project.row(
             "save",
+            "reasons",
+            control=reasons,
+            says=why.get(reasons["way"], few),
+        ),
+        project.row(
+            "save",
             "margin",
             control=kept,
             says="How far ahead of the second best each choice was. Only with explicit error terms.",
-            warn="It needs explicit error terms, on How it runs." if unfit else "",
+            warn="It needs explicit error terms, on Choice simulation." if unfit else "",
         ),
+    ]
+    go_on = [
         project.row(
             "save",
             "checkpoints",
             control=_checkpoints(project.holds("save", "checkpoints"), _to_carry_on_from(loaded)),
             says="Lets a run start again from the middle. It is then run in one piece, so a big one takes longer.",
         ),
-    ]
-    rows.append(
         project.row(
             "save",
             "passes",
@@ -426,13 +423,17 @@ def _keep(ws: "Workspace", loaded: "_Loaded") -> dict:
             says="To see why a loop does not settle: the tables, choices and road times of each pass, in the run's folder."
             if loaded.graph.plan.loops
             else "This project has no loop, so it has no passes to keep.",
-        )
-    )
+        ),
+    ]
+    runs = folder(ws, loaded, "runs_dir", "runs/, in the project", "Runs can take many GB.")
     return {
-        "title": "What a run keeps",
-        "says": "Beside its results, in the folder of the run.",
-        "file": PROJECT,
-        "groups": [_group(rows)],
+        "title": "Saved outputs",
+        "says": "What a run saves beside its results, and where.",
+        "groups": [
+            _group(explain, "To explain choices"),
+            _group(go_on, "To continue or check a run"),
+            _group([runs], "Folder"),
+        ],
     }
 
 
@@ -443,8 +444,8 @@ def _to_carry_on_from(loaded: "_Loaded") -> list[str]:
     return [sid for k, sid in enumerate(ids[:-1]) if k not in looped]
 
 
-def _machine(ws: "Workspace", loaded: "_Loaded") -> dict:
-    here = _local(ws, loaded)
+def _size(ws: "Workspace", loaded: "_Loaded") -> dict:
+    project, here = _project(ws, loaded), _local(ws, loaded)
     chunks = [["mb", "At most", int(DEFAULT_CHUNK_MB)], ["none", "No limit", "null"]]
     power = [
         here.row(
@@ -468,46 +469,39 @@ def _machine(ws: "Workspace", loaded: "_Loaded") -> dict:
         ),
         here.row("heartbeat", control={"kind": "number", "unit": "seconds"}, says="0 for never."),
     ]
-    folders = [
-        ("inputs_dir", "inputs/, in the project", "Such as a data disk that several projects share."),
-        ("skims_dir", "the folder of the input files", "Such as a fast disk."),
-        ("runs_dir", "runs/, in the project", "Runs can take many GB."),
-    ]
     sample = _sample(here.holds("sample"))
     says = f"As the project says ({text_of(here.below['sample'])})"
     sample["choices"] = [["project", says, ""], *sample["choices"]]
     sample |= {} if "sample" in here.own else {"way": "project", "box": None}
-    trying = [
-        here.row("sample", control=sample, says="A laptop can run 1,000 households while the server runs them all."),
-        *(
-            here.row(
-                "options", str(name), name=str(name), key="options", mono=True, says="", control=_control_like(value)
-            )
-            for name, value in here.below["options"].items()
+    households = [
+        project.row(
+            "sample",
+            control=_sample(project.holds("sample")),
+            says="A few are enough to try a change. Take all of them for a result.",
+            warn=_over(here.own, "sample"),
+        ),
+        here.row(
+            "sample",
+            name="Households here",
+            control=sample,
+            says="A laptop can run 1,000 households while the server runs them all.",
         ),
     ]
     return {
-        "title": "This machine",
-        "says": "Only on this computer. The project that others get does not have these.",
-        "file": local.FILE,
+        "title": "Run size and speed",
+        "says": "How many households a run takes, and what this computer gives it.",
         "groups": [
-            _group(power, "Power"),
-            _group(
-                [
-                    here.row(
-                        key,
-                        control={"kind": "text", "wide": True, "empty": empty},
-                        says=says_,
-                        warn=_no_folder(ws.root, here.own.get(key)) if key != "runs_dir" else "",
-                    )
-                    for key, empty, says_ in folders
-                ],
-                "Folders",
-                "Where the big files are, when they are not in the project",
-            ),
-            _group(trying, "To try things here"),
+            _group(households, "Households", "One run can differ: say so on the Run tab"),
+            _group(power, "Memory and cores"),
         ],
     }
+
+
+def folder(ws: "Workspace", loaded: "_Loaded", key: str, empty: str, says: str) -> dict:
+    """The row of a folder that this computer has elsewhere."""
+    here = _local(ws, loaded)
+    warn = _no_folder(ws.root, here.own.get(key)) if key != "runs_dir" else ""  # a run makes that one
+    return here.row(key, control={"kind": "text", "wide": True, "empty": empty}, says=says, warn=warn)
 
 
 def _no_folder(root: Path, said: object) -> str:
@@ -519,8 +513,10 @@ def _no_folder(root: Path, said: object) -> str:
 
 PAGES: dict[str, Callable[["Workspace", "_Loaded"], dict]] = {
     "data": data_page.page,
+    "skims": data_page.skims_page,
+    "maps": data_page.maps_page,
     "constants": _constants,
-    "run": _run,
+    "simulation": _simulation,
+    "size": _size,
     "keep": _keep,
-    "machine": _machine,
 }

@@ -138,7 +138,7 @@ def test_a_text_keeps_the_files_own_line_ends_and_goes_back_with_undo(child):
     assert opened == PROJECT
     out = write(ws, "project.yaml", opened.replace("seed: 3", "seed: 9"), was=opened)
     assert (child / "project.yaml").read_bytes() == marked_.replace(b"seed: 3", b"seed: 9")
-    assert [g["name"] for g in out["changes"]["groups"]] == ["How it runs"]
+    assert [g["name"] for g in out["changes"]["groups"]] == ["Choice simulation"]
     ws.undo({"all": True})
     assert (child / "project.yaml").read_bytes() == marked_
 

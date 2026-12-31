@@ -1,4 +1,4 @@
-"""The Data page of the Project screen: the file of each table, which of its columns is which, the skims and the maps
+"""The pages Input tables, Skims and Map layers of the Project screen: the file of each table, which of its columns is which, the skims and the maps
 (ui/data_page.py, ui/matching.py)."""
 
 import polars as pl
@@ -29,7 +29,7 @@ def filled(answer: dict, name: str = "households") -> dict[str, str]:
 
 def put(ws: Workspace, op: str = "set_table", **args) -> dict:
     said = {"table": "households"} if op == "set_table" else {}
-    return ws.edit("", None, op, {**said, **args, "page": "data"})["page"]
+    return ws.edit("", None, op, {**said, **args, "page": "skims" if op == "set_skims" else "data"})["page"]
 
 
 def text(root) -> str:
@@ -95,7 +95,7 @@ def test_undo_gives_back_the_file_and_its_columns(mine):
     put(ws, input="my_households.csv")
     put(ws, columns=GUESSED)
     (group,) = ws.changes()["groups"]
-    assert group["name"] == "Data" and group["items"][0]["key"][:2] == ["inputs", "households"]
+    assert group["name"] == "Input tables" and group["items"][0]["key"][:2] == ["inputs", "households"]
     ws.undo({"items": [c["id"] for c in group["items"]]})
     assert text(mine) == before
 
@@ -218,7 +218,14 @@ def test_skims_are_written_in_their_shortest_form(mine):
     )
     small = [{"files": ["base"], "small": "maz"}]
     assert skims(layers=small) == "skims: {store: base, small_zones: maz}\n"
-    assert page(ws, "data")["skims"]["layers"] == small
+    assert page(ws, "skims")["skims"]["layers"] == small
+
+
+def test_a_skim_file_that_is_not_there_is_said_on_the_page_of_the_skims_too(mine):
+    ws = Workspace(mine)
+    assert page(ws, "data")["lacks"] and not page(ws, "skims")["lacks"]  # a table is no matter of that page
+    (said,) = put(ws, "set_skims", layers=layers(["night.omx"]))["lacks"]
+    assert "night.omx" in said["text"] and said in page(ws, "data")["lacks"]
 
 
 def test_skims_that_no_run_could_read_are_refused(mine):
@@ -241,7 +248,7 @@ def test_a_number_for_some_skims_says_how_many_it_fits_and_that_a_step_writes_th
     assert (fare["pattern"], fare["number"], fare["fits"], fare["warn"]) == ("*_fare", "1.2", 3, "")
     assert tram["warn"] == "No skim is named tram_*."
     ws._loaded().graph.touched[0].writes.add(("skims", "bus_fare"))
-    fare = page(ws, "data")["skims"]["times"][0]
+    fare = page(ws, "skims")["skims"]["times"][0]
     assert "bus_fare is written by the step" in fare["warn"]
 
 
@@ -251,23 +258,25 @@ def test_the_files_of_the_maps_and_the_commands_that_bring_them(mine):
     said = {"files": ["shapes.geojson"], "command": "get {inputs}/shapes.geojson"}
     for path, value in ((["map", "zones"], "inputs/shapes.geojson"), (["fetch", "the shapes"], said)):
         data = ws.edit("", "project.yaml", "set_key", {"path": path, "value": value, "page": "data"})["page"]
-    (bring,) = data["for_maps"]
+    maps = page(ws, "maps")
+    (bring,) = maps["for_maps"]
     assert bring["text"] == "missing: inputs/shapes.geojson" and bring["command"].endswith("inputs/shapes.geojson")
     assert [r["name"] for r in data["fetches"]] == ["the shapes", "Its files"]
-    shapes = next(r for g in data["groups"] for r in g["rows"] if r["path"] == ["map", "zones"])
+    shapes = next(r for g in maps["groups"] for r in g["rows"] if r["path"] == ["map", "zones"])
     assert shapes["warn"] == "inputs/shapes.geojson is not there."
     (mine / "inputs/shapes.geojson").write_text(
         '{"type": "FeatureCollection", "features": [{"type": "Feature", "properties": {"TAZ": 401, "area": 2}, '
         '"geometry": {"type": "Point", "coordinates": [0, 0]}}]}',
         encoding="utf-8",
     )
-    rows = {r["path"][-1]: r for g in page(ws, "data")["groups"] for r in g["rows"]}
+    rows = {r["path"][-1]: r for g in page(ws, "maps")["groups"] for r in g["rows"]}
     assert rows["id"]["control"]["choices"] == ["TAZ", "area"] and "TAZ" in rows["zones"]["warn"]
 
 
 def test_a_project_whose_data_a_function_makes_needs_no_file(tmp_path):
     from citydata import copy_city
 
-    data = page(Workspace(copy_city(tmp_path / "city")), "data")
-    assert data["tables"] == [] and data["lacks"] == [] and data["skims"]["layers"] == []
+    ws = Workspace(copy_city(tmp_path / "city"))
+    data, skims = page(ws, "data"), page(ws, "skims")
+    assert data["tables"] == data["lacks"] == skims["lacks"] == skims["skims"]["layers"] == []
     assert next(r for g in data["groups"] for r in g["rows"] if r["path"] == ["data"])["value"] == "data.py:build"

@@ -25,7 +25,7 @@ is a face on it, and nothing can be done only in the app.
     arrange.py    the order of the run, what its loops repeat, and its flows: run: of project.yaml
     entries.py    an entry put into a list of a settings file, or taken out, every other line as it is
     settings.py   the settings files of a project: one key set, or a whole file, and a setting as a row of the page
-    pages.py      the pages of settings, each a few groups of rows: Constants, How it runs, What a run keeps, This machine
+    pages.py      the pages of settings, each a few groups of rows: Constants and options, Choice simulation, Run size and speed, Saved outputs
     tables.py     the tables and what each column holds, entities.yaml: rows of the page, and one edit over the starter's
     data_page.py  the page of the data: the file of each table, the skims, the maps, and what is missing
     matching.py   which column of a file is which column of its table, the likely ones, and how an entry of inputs: says it

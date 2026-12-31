@@ -415,7 +415,7 @@ def row_of(
     """One setting as the page shows it. takes: the schema of its key. written: what the file says, below: what holds
     without that, from `source`; GONE where they say nothing. more: what the page of the setting says better."""
     key, there = ".".join(map(str, path)), written is not GONE
-    own, value = "this machine" if kind_of(file) == "local" else "this project", written if there else below
+    here, value = kind_of(file) == "local", written if there else below
     return {
         "file": file,
         "path": list(path),
@@ -427,7 +427,8 @@ def row_of(
         "text": text_of(value),
         "written": there,
         "below": as_json(below),
-        "from": own if there else source or "standard value",
+        "here": here,  # for this computer only
+        "from": ("this computer" if here else "this project") if there else source or "standard value",
         "note": "",
         "warn": "",
         **more,

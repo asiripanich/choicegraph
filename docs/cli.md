@@ -741,7 +741,7 @@ It exits with 1 when no value gives the goal, and says the nearest. The same com
 
 ## local.yaml
 
-A file at the project root, not in Git, with this machine's settings. The browser app has them under [This machine](ui-project.md#this-machine).
+A file at the project root, not in Git, with this machine's settings. The browser app shows each beside the settings that it belongs with, marked [This computer only](ui-project.md#this-computer-only).
 Every key may be left out:
 
 ```yaml

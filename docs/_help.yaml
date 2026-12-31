@@ -10,15 +10,17 @@
 
 # ---- Project
 - {at: project, name: Read and change a setting, says: ["Grey is what holds when your project says nothing. Stronger letters are what your project says.", "Type a value and press Enter: it is saved at once.", "Empty the box to go back to the grey value."], video: project-settings, docs: ui-project#read-a-row}
-- {at: project/data, name: Use your own data, says: ["Put your file in the folder inputs/ of the project.", "Pick it beside its table, then match its columns.", "It is ready when the row is green. Your file is never changed."], video: your-own-data, docs: ui-project#data}
-- {at: project/data, name: Draw your zones on the maps, says: ["Under Shapes of the zones and the network, pick the file with your zones.", "A shapefile, GeoPackage, GeoParquet or GeoJSON will do."], video: zone-map, docs: models/inputs#the-shapes-of-the-zones}
+- {at: project/data, name: Use your own data, says: ["Put your file in the folder inputs/ of the project.", "Pick it beside its table, then match its columns.", "It is ready when the row is green. Your file is never changed."], video: your-own-data, docs: ui-project#input-tables}
+- {at: project/skims, name: Read your own skims, says: ["Put the OMX files in the folder inputs/, and pick them here.", "To make every fare a fifth dearer, read *_FAR times 1.2."], docs: ui-project#skims}
+- {at: project/maps, name: Draw your zones on the maps, says: ["Pick the file with the shapes of your zones.", "A shapefile, GeoPackage, GeoParquet or GeoJSON will do."], video: zone-map, docs: models/inputs#the-shapes-of-the-zones}
 - {at: project/tables, name: Describe a column, says: ["Pick a table to see its columns, their types and what their codes mean."], video: app-tables, docs: ui-model#tables-and-columns}
-- {at: project/constants, name: Change a constant, says: ["Formulas read these numbers by name, such as c.costPerMile.", "Used by names the models that read it. Click one to open it."], docs: ui-project#constants}
-- {at: project/run, name: Try fewer households, says: ["Type a number or a share, such as 10%, under Households.", "It holds for every run, until you empty the box."], docs: ui-project#how-it-runs}
-- {at: project/keep, name: Choose what a run keeps, says: ["Results are always written.", "The Explain tab needs the tables and choices, so keep them unless disk space is short."], docs: ui-project#what-a-run-keeps}
+- {at: project/constants, name: Change a constant, says: ["Formulas read these numbers by name, such as c.costPerMile.", "Used by names the models that read it. Click one to open it."], docs: ui-project#constants-and-options}
+- {at: project/simulation, name: Choose how a choice is drawn, says: ["Explicit error terms keep each person's luck the same, so runs compare well and a loop settles sooner.", "Monte Carlo draws are as in ActivitySim."], docs: ui-project#choice-simulation}
+- {at: project/size, name: Try fewer households, says: ["Type a number or a share, such as 10%, under Households.", "It holds for every run, until you empty the box."], docs: ui-project#run-size-and-speed}
+- {at: project/keep, name: Choose what a run keeps, says: ["Results are always written.", "The Explain tab needs the tables and choices, so keep them unless disk space is short."], docs: ui-project#saved-outputs}
 - {at: project/keep, name: Keep each pass of a loop, video: loop-passes, says: ["For a loop that does not settle, pick Every pass under Passes of a loop.", "Then read outputs/loop_changes.csv in the run's folder."], docs: models/loops#look-inside-each-pass}
-- {at: project/machine, name: Limit memory and cores, says: ["Leave both empty, and a run uses every core and the memory that is free.", "What you type here stays on this computer."], docs: ui-project#this-machine}
-- {at: project/files, name: See what you changed in the files, says: ["The number beside a file says how many of its lines you changed.", "Purple lines are new. Crossed out lines stood there before."], video: project-files, docs: ui-project#files}
+- {at: project/size, name: Limit memory and cores, says: ["Leave both empty, and a run uses every core and the memory that is free.", "What you type here stays on this computer."], docs: ui-project#run-size-and-speed}
+- {at: project/files, name: See what you changed in the files, says: ["The number beside a file says how many of its lines you changed.", "Purple lines are new. Crossed out lines stood there before."], video: project-files, docs: ui-project#settings-files}
 - {at: project/files, name: Take your model home from a browser tab, says: ["For the app that runs inside a web page: press Download this project.", "The zip opens on your computer and makes the same choices."], video: download-this-project, docs: in-your-browser#take-your-model-home}
 
 # ---- Models

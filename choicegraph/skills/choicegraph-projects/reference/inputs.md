@@ -114,7 +114,7 @@ table's own name for it, or when another `rename:` gives it. Otherwise `lint` sa
 all of them.
 `choicegraph config PROJECT` shows each entry as the run reads it, and which file gave which part.
 
-The browser app's [Data page](ui-project.md#data) writes the entry.
+The page [Input tables](ui-project.md#input-tables) of the browser app writes the entry.
 
 ### What the models need from inputs
 
@@ -329,7 +329,7 @@ The checks don't change the data. They cover the tables that `inputs:` fills, no
 ## Constants
 
 `constants.yaml`, at the project root beside `project.yaml`, holds named numbers and lists that aren't estimated
-([in the browser app](ui-project.md#constants)). A spec or a formula reads one as `c.name`:
+([in the browser app](ui-project.md#constants-and-options)). A spec or a formula reads one as `c.name`:
 
 ```yaml
 costPerMile: 18.29                                                   # cents per mile

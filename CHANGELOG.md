@@ -5,6 +5,8 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **The Project tab of the browser app is grouped by what you came to do.** Its pages stand under Inputs, Model, Runs and Files. The number of households, the memory and the cores are on one page, constants are beside options, and a folder is beside the files that it holds.
+  A setting that stays on this computer has a badge that says so ([Project settings](docs/ui-project.md)).
 - **Who gains no longer names a file that is the same in both runs.** Where the base came from another computer, or from the examples of the page that runs in your browser, it could say "Windows.py is not in these numbers", though the scenario
   changed no such file.
 - **The views of Results in the browser app have shorter names**: Choices, Options, Map, Who gains, Network and Run details. A phone shows them in even rows of three ([Results](docs/ui-results.md#results)).
