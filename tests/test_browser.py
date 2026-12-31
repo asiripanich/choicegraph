@@ -4528,6 +4528,7 @@ def test_a_tick_in_the_table_of_numbers_shows_at_once_and_is_taken_back_when_it_
     low.click()  # some of them: a click fits them all
     numbers.get_by_text("24 of 24 coefficients fitted").wait_for()
     once(page, mine.read_text, lambda text: "fixed" not in text)
+    once(page, lambda: late)  # its answer is held back before the next route takes over
     page.route(
         re.compile("/api/estimation$"),
         lambda route: route.fulfill(status=409, json={"error": "the file is read only"}),
