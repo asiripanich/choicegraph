@@ -62,7 +62,9 @@ class App(ThreadingHTTPServer):
         self.token = token or secrets.token_urlsafe(24)
         self.home = str(project.root) if isinstance(project, Workspace) else ""
         self.open: dict[str, Answers] = {self.home: Answers(project)} if isinstance(project, Workspace) else {}
-        self.start = Start(project.root.parent if isinstance(project, Workspace) else project, self.open_project)
+        self.start = Start(
+            project.root.parent if isinstance(project, Workspace) else project, self.open_project, self.bring
+        )
         self._opening = threading.Lock()
 
     @property
@@ -77,6 +79,12 @@ class App(ThreadingHTTPServer):
             if str(folder) not in self.open or not (folder / PROJECT).is_file():  # it may be gone since
                 self.open[str(folder)] = Answers(Workspace(folder))
         return f"/?token={self.token}&project={quote(str(folder), safe='')}"
+
+    def bring(self, folder: Path) -> None:
+        """Start to bring the data files of the project open in `folder`."""
+        ws = self.open[str(folder)].workspace
+        with suppress(SpecError):  # the page then has its own buttons for them
+            ws.getting.start_all(ws)
 
     @property
     def port(self) -> int:

@@ -2679,7 +2679,7 @@ def test_the_first_page_imports_a_project_and_opens_another(tmp_path, first_page
     page.get_by_role("button", name="ours today").wait_for(state="hidden")
 
     mine = page.get_by_role("form", name="From a starter")
-    mine.get_by_role("button", name="A project of mine").click()
+    mine.get_by_role("radio", name="A project of mine").check()
     mine.get_by_label("Project", exact=True).fill("city")
     mine.get_by_label("Name").fill("city")
     mine.get_by_role("button", name="Make it").click()

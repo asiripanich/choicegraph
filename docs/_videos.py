@@ -937,6 +937,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "new-from-example",
+        "Start from any example",
+        "0:46",
+        "ui-start",
+        "Pick an example on the app's first page, such as Brisbane with road traffic: the project is made and its data arrives by itself.",
+        commit="dc455845d6628e9218832430165df4fafff37084",
+        section="#a-new-project",
+        group="videos-app",
+    ),
+    Video(
         "brisbane-tab",
         "Try Brisbane in your browser",
         "1:10",
