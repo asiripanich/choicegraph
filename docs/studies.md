@@ -17,7 +17,7 @@ base or for a scenario against it.
 
 ## Write one
 
-In [the browser app](ui-studies.md) a study is a column that you type ranges in, and no file to write. Without the app, it is one file, `studies/NAME.yaml` in the project:
+In [the app](ui-studies.md) a study is a column that you type ranges in, and no file to write. Without the app, it is one file, `studies/NAME.yaml` in the project:
 
 ```yaml
 # studies/fares_and_fuel.yaml
@@ -109,7 +109,7 @@ $ choicegraph study fares_and_fuel --plan
 $ choicegraph study fares_and_fuel
 ```
 
-In [the browser app](ui-run.md#start-a-run), tick it on the Run tab.
+In [the app](ui-run.md#start-a-run), tick it on the Run tab.
 
 `--plan` checks the study and says what it would run. Without it, the project runs once as it is, and then with every
 draw, as many runs at once as fit [the memory and the cores](scenarios.md#memory-and-time):

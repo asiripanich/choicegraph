@@ -32,7 +32,7 @@ commuters:
   tours: tour_type == 'work'
 ```
 
-The browser app writes the same file: set the filters on the **Results** tab, then [save them with a name](ui-summaries.md#save-a-group).
+The app writes the same file: set the filters on the **Results** tab, then [save them with a name](ui-summaries.md#save-a-group).
 
 A filter is written like the `where:` of a [summary](https://cg.amarin.dev/stable/models/summaries.html), over the columns of its table, those that a model
 made too (`trips: trip_mode == 'WALK'`). It may follow links to one row: `home_zone_id.county_id` is the county a household

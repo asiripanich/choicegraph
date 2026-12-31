@@ -1,4 +1,4 @@
-# Plain words for the browser app (`choicegraph ui`) that hold for this example alone. The rest are in the extension's
+# Plain words for the app (`choicegraph ui`) that hold for this example alone. The rest are in the extension's
 # words.yaml.
 steps:
   work_from_home: Each worker works at home for good, or has a workplace.

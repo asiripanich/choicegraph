@@ -31,7 +31,7 @@ inputs:
 ```
 
 The other keys are there when you need them. `choicegraph new` writes the most common ones into `project.yaml` as comments, and the
-[Project tab](../ui-project.md) of the browser app changes the seed, the method, the sample, `save:` and `options:` for you.
+[Project tab](../ui-project.md) of the app changes the seed, the method, the sample, `save:` and `options:` for you.
 
 | you want | write |
 | --- | --- |
@@ -47,7 +47,7 @@ The other keys are there when you need them. `choicegraph new` writes the most c
 | to go on without a household that has no possible choice | [`skip_failed_households: 0.01%`](../models/spec.md#when-a-chooser-can-t-choose) |
 | to load more data with your own Python, after `inputs:` | `data: load.py:more`, a function `more(world, packages)` in a file of the project |
 | a value that your own Python reads | `options: {limit: 3}`, and `--option limit=5` for one run |
-| the zones with their shapes, on the maps of the browser app | [`map: {zones: inputs/zones.shp, id: TAZ}`](../models/inputs.md#the-shapes-of-the-zones) |
+| the zones with their shapes, on the maps of the app | [`map: {zones: inputs/zones.shp, id: TAZ}`](../models/inputs.md#the-shapes-of-the-zones) |
 | another skim file | `skims:` ([the skims catalog](../skims.md)) |
 | to say where a missing input file comes from | [`fetch:`](../models/inputs.md#say-where-the-files-come-from) |
 | another name for the project than its folder's | `name:` |
@@ -190,7 +190,7 @@ A package is a part of the model system with its own entities, models and steps:
 packages/travel/
   package.yaml          which steps run, in order
   entities.yaml         entities and links the package uses
-  words.yaml            plain names for the browser app, optional
+  words.yaml            plain names for the app, optional
   models/
     make_tours.yaml     one file for each step: its settings, and a model's spec
     tour_mode.yaml      + tour_mode.csv, its coefficients

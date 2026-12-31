@@ -1,4 +1,4 @@
-"""`choicegraph ui`: a local browser app over a project's files.
+"""`choicegraph ui`: the app, a local server and its page over a project's files.
 
 The app has no state of its own. What it shows is read from the project's files (`workspace.py`), and every
 change it makes is an edit of those files, shown as the lines it writes. The command line stays: the app

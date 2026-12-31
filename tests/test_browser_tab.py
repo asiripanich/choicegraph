@@ -1,4 +1,4 @@
-"""The browser app inside a tab, with no server (scripts/ui_tab), in a real browser: Python starts there, a run is started, watched and
+"""The app inside a tab, with no server (scripts/ui_tab), in a real browser: Python starts there, a run is started, watched and
 stopped, and its choices are those of a run outside. Python comes from Pyodide's address on the web, or from the folder that the
 variable PYODIDE names. What needs no browser is in tests/test_ui_tab.py."""
 

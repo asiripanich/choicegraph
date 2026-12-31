@@ -326,7 +326,7 @@ class Kind:
 @dataclass(frozen=True)
 class Library:
     """A Python package that a step needs and that does not come with its extension. When a run's step needs one that is
-    not installed, lint, the run and the browser app say so before the run, with the command (core.lint.ready)."""
+    not installed, lint, the run and the app say so before the run, with the command (core.lint.ready)."""
 
     module: str  # what the step imports: aequilibrae
     name: str  # as a message says it: AequilibraE

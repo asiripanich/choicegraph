@@ -1,4 +1,4 @@
-# The Help panel of the browser app: a topic is something to do on a screen, in up to three short lines.
+# The Help panel of the app: a topic is something to do on a screen, in up to three short lines.
 # at: the screen, as `placeOf` of choicegraph/ui/static/help.js names it; the screen of a tab shows its own topics first, then those of
 # the whole screen (models/nests, then models). more: other screens that show it too. video: a name of _videos.py. docs: the page and its section.
 # After a change run `python scripts/update_help.py`, which writes choicegraph/ui/static/help-topics.js (tests/test_help.py).
@@ -21,7 +21,7 @@
 - {at: project/keep, name: Keep each pass of a loop, video: loop-passes, says: ["For a loop that does not settle, pick Every pass under Passes of a loop.", "Then read outputs/loop_changes.csv in the run's folder."], docs: models/loops#look-inside-each-pass}
 - {at: project/size, name: Limit memory and cores, says: ["Leave both empty, and a run uses every core and the memory that is free.", "What you type here stays on this computer."], docs: ui-project#run-size-and-speed}
 - {at: project/files, name: See what you changed in the files, says: ["The number beside a file says how many of its lines you changed.", "Purple lines are new. Crossed out lines stood there before."], video: project-files, docs: ui-project#settings-files}
-- {at: project/files, name: Take your model home from a browser tab, says: ["For the app that runs inside a web page: press Download this project.", "The zip opens on your computer and makes the same choices."], video: download-this-project, docs: in-your-browser#take-your-model-home}
+- {at: project/files, name: Take your model home from the app online, says: ["In the app, online: press Download this project.", "The zip opens on your computer and makes the same choices."], video: download-this-project, docs: in-your-browser#take-your-model-home}
 
 # ---- Models
 - {at: models/table, name: Read the table, says: ["A row is a term, a column is an alternative, and a cell is its coefficient.", "Blue makes the alternative more likely, orange less.", "Click the name of a term to see what its formula reads."], video: app-read, docs: ui#reading-a-model}
@@ -47,7 +47,7 @@
 - {at: scenarios, name: Read the scenarios side by side, says: ["A row is something that a scenario changes, and a column is a scenario.", "An empty cell is as the project has it."], video: scenarios-side-by-side, docs: ui-scenarios#read-it}
 - {at: scenarios, name: Make a scenario and run it, says: ["Press New scenario and give it a name.", "Type in its column what it changes.", "Press Run it under its name."], video: scenarios-side-by-side, docs: ui-scenarios#make-copy-rename-and-delete}
 - {at: scenarios, name: Start a scenario from another, says: ["The new one has every change of the one that it starts from, and follows it.", "The tree above the columns shows which starts from which."], video: a-tree-of-scenarios, docs: ui-scenarios#read-it}
-- {at: scenarios, name: Make a future year, says: ["Put the files of the year in a folder of their own, such as inputs/2050/.", "Press New scenario, and pick that folder as its data.", "New scenario from it, in its ⋯ menu, makes a policy of that year."], video: future-years, docs: future-years#in-the-browser-app}
+- {at: scenarios, name: Make a future year, says: ["Put the files of the year in a folder of their own, such as inputs/2050/.", "Press New scenario, and pick that folder as its data.", "New scenario from it, in its ⋯ menu, makes a policy of that year."], video: future-years, docs: future-years#in-the-app}
 - {at: scenarios, name: Change a coefficient in one scenario, says: ["Press Change something else, and pick the model and the coefficient.", "Type its number in the column of the scenario."], video: numbers-of-a-coefficient, docs: ui-scenarios#the-numbers-of-one-coefficient}
 - {at: scenarios, name: Change it for one group of people, says: ["Click For everybody under a fare or a constant.", "Pick the group, such as people over 65, and type its number."], video: pick-a-group, docs: ui-scenarios#change-it-for-one-group-of-people}
 - {at: scenarios, name: Give a scenario terms of its own, says: ["Make a specification under Estimate it, on the Run tab, and keep it as a scenario.", "The docs also show how to write one by hand."], video: other-terms, docs: other-terms}
@@ -79,7 +79,7 @@
 # ---- Results
 - {at: results, name: Compare runs, says: ["Tick two runs or more in the list at the left.", "Each choice model has a dot for how far a run moved it.", "A hollow dot could be chance."], video: app-results, docs: ui-results#results}
 - {at: results, name: See whether a change is more than chance, says: ["The line of a dot is its range. A filled dot is a clear change.", "A hollow dot could be chance: run more households, or several seeds."], video: range-on-forecasts, docs: how-sure#chance-shown-by-itself}
-- {at: results, name: Compare a policy with its own year, says: ["Tick the year and its policies. Each stands beside the one that it starts from.", "Compared with puts them all beside one."], video: policy-beside-its-year, docs: future-years#in-the-browser-app}
+- {at: results, name: Compare a policy with its own year, says: ["Tick the year and its policies. Each stands beside the one that it starts from.", "Compared with puts them all beside one."], video: policy-beside-its-year, docs: future-years#in-the-app}
 - {at: results, name: Look at one group of people, says: ["Press + Filter under Who and what to count, such as households by income.", "Save as segment keeps the group for next time."], docs: ui-results#filters-and-segments}
 - {at: results, more: [summary], name: Add a table of your own, says: ["Press + New summary under the list of choice models.", "Say what it counts and what it shows. No run is needed again."], video: ask-your-own-question, docs: ui-summaries#make-a-summary}
 - {at: results, name: Read a study, says: ["Tick a study to see the range of each result, and what moves it most."], video: compare-studies, docs: ui-results#how-sure-the-numbers-are}

@@ -1,4 +1,4 @@
-"""Take the pictures of saved runs in the browser app that docs/ui-results.md shows: docs/ui-results.png, docs/ui-results-how.png and docs/ui-compare*.png.
+"""Take the pictures of saved runs in the app that docs/ui-results.md shows: docs/ui-results.png, docs/ui-results-how.png and docs/ui-compare*.png.
 
     uv run --group browser python docs/capture_compare.py DATA OUT_DIR PROJECT [CHROMIUM]
 

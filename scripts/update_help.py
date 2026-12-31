@@ -1,4 +1,4 @@
-"""Write what the Help panel of the browser app shows, choicegraph/ui/static/help-topics.js, from docs/_help.yaml and the table
+"""Write what the Help panel of the app shows, choicegraph/ui/static/help-topics.js, from docs/_help.yaml and the table
 of the docs' videos (docs/_videos.py). An installed choicegraph has no docs, so the panel can't read either itself.
 
     python scripts/update_help.py          # write the file

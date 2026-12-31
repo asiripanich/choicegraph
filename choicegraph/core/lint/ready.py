@@ -1,6 +1,6 @@
 """What a run of the project needs on this machine and does not find: an input file or a skim store that is not there, a
 Python package that a step needs and that is not installed. None of it is a fault of the project, so `choicegraph lint`
-says it and passes; a run stops before it starts, and the browser app shows it beside the button that starts one. Each
+says it and passes; a run stops before it starts, and the app shows it beside the button that starts one. Each
 comes with the command that brings it, when it is known: fetch: of project.yaml has those of the files
 (core.settings.fetch), and an extension says what its steps need (core.packages.extensions `Library`). The file of map: is
 no such thing, as only the maps of the app read it: lint has a note for it (`map_notes`)."""
@@ -250,7 +250,7 @@ def libraries_to_get(decl: Declarations, steps: Collection[tuple[str, int]]) -> 
 def _installed(module: str) -> bool:
     if module in sys.modules:
         return sys.modules[module] is not None
-    importlib.invalidate_caches()  # the browser app goes on while it is installed
+    importlib.invalidate_caches()  # the app goes on while it is installed
     return importlib.util.find_spec(module) is not None
 
 

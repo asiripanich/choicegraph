@@ -69,7 +69,7 @@ summaries:
     {from: tours, share_of: car_available, within: [tour_type], where: tour_category != 'atwork'}
 ```
 
-In the browser app, [the day of a household](../../ui-results.md#explain) shows how many cars are out at each hour. The trips say which of
+In the app, [the day of a household](../../ui-results.md#explain) shows how many cars are out at each hour. The trips say which of
 them take one:
 
 ```yaml

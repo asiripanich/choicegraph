@@ -1,6 +1,6 @@
 ---
 name: choicegraph-projects
-description: Set up and run a choicegraph project - make one with `choicegraph new`, point it at data with `inputs:`, set constants and options, arrange the run order, run it, read and explain the results, compare scenarios, study uncertainty, calibrate or estimate coefficients, open it in the browser app, and deal with a run that is slow, runs out of memory or fails. Use when starting a project, wiring in data, running or rerunning one, asking why a result came out as it did, matching targets or a survey, or finding why a run failed.
+description: Set up and run a choicegraph project - make one with `choicegraph new`, point it at data with `inputs:`, set constants and options, arrange the run order, run it, read and explain the results, compare scenarios, study uncertainty, calibrate or estimate coefficients, open it in the app, and deal with a run that is slow, runs out of memory or fails. Use when starting a project, wiring in data, running or rerunning one, asking why a result came out as it did, matching targets or a survey, or finding why a run failed.
 ---
 
 # Set up and run a choicegraph project
@@ -25,7 +25,7 @@ Read a reference page when you need its rules, not all of them first:
 - `reference/estimation.md`: fit coefficients to a survey's choices with `choicegraph estimate` (experimental);
   `reference/estimation-models.md`: destinations, tour schedules, day patterns, joint tours, stops and vehicles; `reference/compare-specifications.md`: a model written in several ways, which one fits best, and making it the project's.
 - `reference/explain.md`: ask why choosers chose what they chose, what would change it, and what cannot be explained.
-- `reference/ui.md`: the browser app, `choicegraph ui` (experimental), and what it writes; `reference/ui-project.md`, `reference/ui-model.md`, `reference/ui-run.md`, `reference/ui-results.md`, `reference/ui-map.md`: its tabs, and a change on a map.
+- `reference/ui.md`: the app, `choicegraph ui` (experimental), and what it writes; `reference/ui-project.md`, `reference/ui-model.md`, `reference/ui-run.md`, `reference/ui-results.md`, `reference/ui-map.md`: its tabs, and a change on a map.
 
 ## Steps
 
@@ -38,7 +38,7 @@ Read a reference page when you need its rules, not all of them first:
    (`--inputs-dir FOLDER` for one run). `inputs:` in `project.yaml` says which file fills which table
    and how its columns are renamed (`reference/inputs.md`). Never invent a table or column name:
    `choicegraph tables PROJECT` lists what exists. `map:` in `project.yaml` names the file with the
-   zones' shapes (GeoJSON, shapefile, GeoPackage, GeoParquet), for the browser app's map alone (`reference/inputs.md`).
+   zones' shapes (GeoJSON, shapefile, GeoPackage, GeoParquet), for the app's map alone (`reference/inputs.md`).
 3. **Check without running.** `choicegraph lint PROJECT` checks every spec, link and file header without
    loading data, and lists each column a step reads that no input file holds, with the nearest name.
    Fix every problem before a run. Its notes don't stop one. What it lists as "not on this machine yet, and a run needs it"
@@ -94,7 +94,7 @@ Look first whether `project.yaml` says `extends:`. Suggest Git before the first 
 | to change | in a project with models of its own | in one that says `extends:` |
 |---|---|---|
 | a named number | `constants.yaml` | the one line in its `constants.yaml` |
-| a coefficient | the CSV beside the model in `packages/NAME/models/` | `coefficients:` in `project.yaml`, by step: a line for each value (`coef_ivt[work]: -0.02`), or a CSV of only the changed rows (`STEP: my_rows.csv`, with `name,index,value`), as `calibrate --accept` and the browser app write in `coefficients/` |
+| a coefficient | the CSV beside the model in `packages/NAME/models/` | `coefficients:` in `project.yaml`, by step: a line for each value (`coef_ivt[work]: -0.02`), or a CSV of only the changed rows (`STEP: my_rows.csv`, with `name,index,value`), as `calibrate --accept` and the app write in `coefficients/` |
 | a step's settings, or which steps run | `packages/NAME/models/STEP.yaml`, or the names in `packages/NAME/package.yaml` | `steps:` in `project.yaml` (below); never copy `package.yaml` |
 | a model's terms | `packages/NAME/models/STEP.yaml` (see the `choicegraph-specs` skill) | `choicegraph copy STEP`, then edit the copies; the parent's fixes to those files no longer arrive |
 
@@ -240,9 +240,9 @@ and for tours "Tours in rounds" and for vehicles "Vehicles" in `reference/estima
 6. To try another term, nest or attribute, `choicegraph estimate NAME --new SPEC` copies the model to `estimations/NAME/specifications/SPEC/`. Edit it there, fit it with `--specification SPEC`, and read `--compare SPEC`: log-likelihood, BIC and a test beside the project's model. Look at the signs too.
    Only when the user asks: `--specification SPEC --accept` puts it in place of the project's model and lists what to fit, calibrate and run again, or `--keep-as SCENARIO` makes it a scenario (compare a policy only with a run of the same model).
 
-## The browser app
+## The app
 
-`choicegraph ui PROJECT` opens the project in a local browser app (experimental; `reference/ui.md`). In a folder without a project, its first page opens
+`choicegraph ui PROJECT` opens the project in the app, in your browser (experimental; `reference/ui.md`). In a folder without a project, its first page opens
 or makes one. Offer it for seeing or changing things: a model as a table with formulas in plain words, constants and settings, the run order, a run or a
 calibration as it goes, and saved runs side by side. Its Explain tab shows one household's day on a map and why each choice was made: offer it when the
 user asks if the days make sense. **A whole model** there says why many or few took an option, with a slider for a cost or a time that counts for less.

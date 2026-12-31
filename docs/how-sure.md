@@ -19,7 +19,7 @@ A run of the whole region has almost no chance left in it. It looks sure, and sa
 
 ## Chance, shown by itself
 
-`choicegraph compare`, its files and the [Results tab of the browser app](ui-results.md#compare) give each change its range, from one run of each side:
+`choicegraph compare`, its files and the [Results tab of the app](ui-results.md#compare) give each change its range, from one run of each side:
 
 ```{raw} html
 :file: _generated/showcase/compare-one.html
