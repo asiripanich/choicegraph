@@ -22,6 +22,10 @@ The list holds the last 12 projects that you opened on this computer. The × tak
 
 ## A new project
 
+```{raw} html
+:file: _generated/showcase/video-new-from-example.html
+```
+
 ```text
 pick one  ──►  name it  ──►  Create and download  ──►  Run tab: the data arrives  ──►  Start the run
 ```
