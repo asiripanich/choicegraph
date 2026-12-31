@@ -18,6 +18,10 @@
 .st-way input { flex: none; margin: 0; transform: translateY(2px); }
 .st-way b { font-weight: 500; }
 .st-way small, .st-done li small { display: block; font-size: var(--t-small); color: var(--mut); }
+.st-from { width: 100%; }
+.st-group { margin: 6px 0 0; font-size: var(--t-small); color: var(--mut); }
+.st-group:first-of-type { margin-top: 0; }
+.st-needs { margin-left: 10px; }
 .st-done { border-color: var(--acc); }
 .st-done ul { max-height: 300px; overflow: auto; }
 .st-done li { padding: 5px 0; border-bottom: 1px solid var(--thin); overflow-wrap: anywhere; }

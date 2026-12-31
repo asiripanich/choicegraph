@@ -67,7 +67,15 @@ def work(tmp_path):
 
 
 @pytest.fixture
-def first(work):
+def brought(monkeypatch):
+    """The projects whose data the app began to bring, in place of the downloads."""
+    asked = []
+    monkeypatch.setattr(App, "bring", lambda self, folder: asked.append(folder))
+    return asked
+
+
+@pytest.fixture
+def first(work, brought):
     app = App(work, 0, token="t0ken")
     threading.Thread(target=app.serve_forever, daemon=True).start()
     yield Page(app)
@@ -80,9 +88,15 @@ def test_without_a_project_the_app_shows_its_first_page(first, work):
     start = first("start")
     assert Path(start["here"]).expanduser() == work
     assert start["recent"] == []
-    mtc, sandag = start["starters"]
-    assert (mtc["ref"], mtc["says"]) == ("activitysim/mtc", "ActivitySim's prototype_mtc example.")
-    assert sandag["name"] == "sandag"
+    mtc, sandag, brisbane, *others = start["starters"]
+    assert (mtc["ref"], mtc["name"], mtc["group"], mtc["mb"]) == ("activitysim/mtc", "Bay Area (MTC)", "Starters", 8)
+    assert (sandag["ref"], sandag["mb"], brisbane["ref"], brisbane["example"]) == (
+        "activitysim/sandag",
+        0,
+        "brisbane",
+        True,
+    )
+    assert {"bay-area-roads", "arc", "mwcog", "psrc", "semcog", "mtc-extended"} <= {one["ref"] for one in others}
     status, text = first.said("/api/project")
     assert status == 404 and "not open" in text
 
@@ -134,19 +148,20 @@ def test_the_folders_say_which_hold_a_project_or_configs(first, work):
     assert "there is no folder" in first.refused("start/folder?path=nowhere")
 
 
-def test_a_new_project_from_a_starter(first, work):
+def test_a_new_project_from_a_starter(first, work, brought):
     made = {"name": "mine", "folder": str(work), "source": "activitysim/mtc", "extend": True}
     first.at(first("start/new", made)["address"])
+    assert brought == [work / "mine"]
     assert "extends: activitysim/mtc" in (work / "mine/project.yaml").read_text(encoding="utf-8")
     assert not (work / "mine/packages").exists()
     assert "already exists" in first.refused("start/new", made)
 
 
-def test_a_new_project_from_ones_own_and_one_with_every_file(first, work):
+def test_a_new_project_from_ones_own_and_one_with_every_file(first, work, brought):
     copy_city(work / "city")
     made = {"name": "mine", "folder": str(work), "source": "city", "extend": True}
     mine = first.at(first("start/new", made)["address"])
-    assert mine("project")["extends"] == ["../city"]
+    assert mine("project")["extends"] == ["../city"] and brought == []  # no command of its own is run unasked
     first("start/new", {**made, "name": "whole", "source": "activitysim/mtc", "extend": False})
     assert (work / "whole/packages").is_dir()
 
@@ -155,6 +170,13 @@ def test_a_new_project_from_ones_own_and_one_with_every_file(first, work):
     assert "pick what" in first.refused("start/new", {**made, "name": "n", "source": ""})
     assert "no project folder" in first.refused("start/new", {**made, "name": "n", "source": "nowhere"})
     assert sorted(p.name for p in work.iterdir()) == ["city", "mine", "whole"]
+
+
+def test_a_new_project_from_an_example_is_copied_whole_and_brings_its_data(first, work, brought):
+    made = {"name": "city", "folder": str(work), "source": "brisbane", "extend": True}  # an example is not extended
+    first.at(first("start/new", made)["address"])
+    assert (work / "city/packages").is_dir()
+    assert brought == [work / "city"]
 
 
 def test_an_import_says_what_came_over_and_what_is_left(first, work):

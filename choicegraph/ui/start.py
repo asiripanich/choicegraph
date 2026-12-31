@@ -1,10 +1,11 @@
 """The first page of the app: the projects that were opened on this computer, another folder, a new project and an import.
 
-    GET start                  the projects opened before, the starters, and the folder that new ones go in
+    GET start                  the projects opened before, the starters and examples, and the folder that new ones go in
     GET start/folder?path=     one folder: those in it, and which of them hold a project, ActivitySim's configs or its run
     POST start/open            {folder}: opens the project there; answers the address of its page
     POST start/forget          {folder}: takes it off the list, and leaves the folder as it is
-    POST start/new             {name, folder, source, extend}: makes a project, as `choicegraph new` does
+    POST start/new             {name, folder, source, extend}: makes a project, as `choicegraph new` does. One of a starter
+                               or an example begins at once to bring the data files that its fetch: has a way to
     POST start/import          {name, folder, configs: [...]}: one from ActivitySim's configs, as `choicegraph import activitysim`
                                does; answers what came over and what is left
 
@@ -14,6 +15,7 @@ the page shows the folders that the server sees, and `~` and a path from the fol
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -75,10 +77,16 @@ def _without(held: list[dict], folder: Path) -> list[dict]:
 
 class Start:
     """What the first page asks. here: the folder that the command was started in. opened: opens a project's folder and gives
-    the address of its page (server.App.open)."""
+    the address of its page (server.App.open). bring: starts to bring the data of an open project (server.App.bring)."""
 
-    def __init__(self, here: Path, opened: Callable[[Path], str], recent: Recent | None = None) -> None:
-        self.here, self.opened = here.resolve(), opened
+    def __init__(
+        self,
+        here: Path,
+        opened: Callable[[Path], str],
+        bring: Callable[[Path], None],
+        recent: Recent | None = None,
+    ) -> None:
+        self.here, self.opened, self.bring = here.resolve(), opened, bring
         self.recent = recent or Recent()
 
     def ask(self, route: str, query: Mapping[str, str]) -> object:
@@ -97,17 +105,27 @@ class Start:
                 self.recent.forget(Path(str(body.get("folder"))))
                 return {"recent": self._recent()}
             case "start/new":
-                from ..core.new import make
-
-                source = str(body.get("source") or "")
-                if not source:
-                    raise SpecError("pick what the project starts from")
-                if source not in {starter["ref"] for starter in _starters()}:
-                    source = str(self._path(source))
-                return self._open(make(self._target(body), source, extend=bool(body.get("extend"))))
+                return self._new(body)
             case "start/import":
                 return self._import(body)
         return None
+
+    def _new(self, body: Mapping) -> dict:
+        from ..core.examples import examples
+        from ..core.new import make
+
+        source = str(body.get("source") or "")
+        if not source:
+            raise SpecError("pick what the project starts from")
+        listed = source in {starter["ref"] for starter in _starters()}
+        example = examples().get(source) if listed else None
+        if not listed:
+            source = str(self._path(source))
+        folder = make(self._target(body), source, extend=example is None and bool(body.get("extend")))
+        out = self._open(folder)
+        if listed:  # choicegraph's own: what a project of somebody's says to run waits for a yes
+            self.bring(folder.resolve())
+        return out
 
     def _path(self, said: object) -> Path:
         """A folder as it was typed."""
@@ -169,15 +187,44 @@ def _shown(folder: Path) -> str:
 
 
 def _starters() -> list[dict]:
-    """The starters of the installed extensions. What each is: the first sentence of the comment that its file opens with."""
+    """What a new project can be made from: the starters of the installed extensions, then the examples. ref, name, says,
+    group: its heading, mb: what its data are to download (0: none, or not known), example."""
+    from ..core.examples import examples, starters_said
     from ..core.packages import extensions
 
-    out = []
-    for ref, folder in extensions.starters().items():
-        head = re.match(r"(?:#.*\n)*", (folder / PROJECT).read_text(encoding="utf-8"))
-        said = " ".join(line.lstrip("# ") for line in (head[0] if head else "").splitlines())
-        out.append({"ref": ref, "name": folder.name, "says": re.split(r"(?<=\.)\s", said)[0]})
+    named, out = starters_said(), []
+    found = extensions.starters()
+    for ref in sorted(found, key=lambda ref: list(named).index(ref) if ref in named else len(named)):
+        said = named.get(ref) or {"title": found[ref].name, "says": _says(found[ref])}
+        out.append(
+            {
+                "ref": ref,
+                "name": said["title"],
+                "says": said["says"],
+                "group": "Starters",
+                "mb": said.get("mb", 0),
+                "example": False,
+            }
+        )
+    for name, one in examples().items():
+        says = f"{one.says} {_lacking(one.needs)}".strip()
+        out.append({"ref": name, "name": one.title, "says": says, "group": one.group, "mb": one.mb, "example": True})
     return out
+
+
+def _says(folder: Path) -> str:
+    """What a starter is: the first sentence of the comment that its file opens with."""
+    head = re.match(r"(?:#.*\n)*", (folder / PROJECT).read_text(encoding="utf-8"))
+    said = " ".join(line.lstrip("# ") for line in (head[0] if head else "").splitlines())
+    return re.split(r"(?<=\.)\s", said)[0]
+
+
+def _lacking(needs: str) -> str:
+    """What to say of a Python package that a run needs and that is not installed."""
+    if not needs or importlib.util.find_spec(needs) is not None:
+        return ""
+    mac = " On a Mac, run `brew install libomp` first." if sys.platform == "darwin" else ""
+    return f"Its runs need {needs}, which is not installed: the Run tab shows how.{mac}"
 
 
 def _folder(folder: Path) -> dict:

@@ -1,4 +1,4 @@
-"""`choicegraph new NAME`: make a project folder from a starter.
+"""`choicegraph new NAME`: make a project folder from a starter or an example (examples.py).
 
 The new project is a full copy: it has every file the starter is made of (project.yaml, constants, adapters, and the specs
 and coefficients under packages/) and changes them in place. A starter that extends another is flattened, the way a run's
@@ -23,6 +23,7 @@ from .. import __version__
 from .._yaml import load_yaml
 from ..errors import SpecError
 from .estimation import estimation
+from .examples import Example, copy_into, examples
 from .packages import extensions
 from .saved.runs import CONFIG, relative_to, write_config
 from .settings import calibration, extends, scenarios, segments, studies
@@ -70,7 +71,10 @@ def find_starter(ref: str) -> tuple[Path, str]:
     shown = ", ".join(sorted(p.partition("/")[2] for p in known)) or "none installed"
     if len(named) > 1:
         raise SpecError(f"{ref}: more than one starter has that name ({', '.join(named)}); name the extension")
-    raise SpecError(f"{ref} is no project folder (no {here / 'project.yaml'}) and no starter (starters: {shown})")
+    raise SpecError(
+        f"{ref} is no project folder (no {here / 'project.yaml'}), starter or example (starters: {shown}; examples: "
+        f"{', '.join(examples())})"
+    )
 
 
 def _inputs_note(root: Path) -> str:
@@ -168,6 +172,10 @@ def make(name: str | Path, source: str = "mtc", extend: bool = False) -> Path:
     folder = Path(name)
     if why := why_not(folder):
         raise SpecError(why)
+    if (example := examples().get(source)) is not None and not (Path(source) / "project.yaml").is_file():
+        if extend:
+            raise SpecError(f"{source} is an example, which is copied whole: there is nothing to extend")
+        return _make_example(folder, example)
     start, ref = find_starter(source)
     folder.mkdir(parents=True, exist_ok=True)
     try:
@@ -196,6 +204,27 @@ def make(name: str | Path, source: str = "mtc", extend: bool = False) -> Path:
                 "step's files here to edit."
             )
         furnish(folder, about)
+    except Exception:
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
+    return folder
+
+
+def _make_example(folder: Path, example: Example) -> Path:
+    folder.mkdir(parents=True, exist_ok=True)
+    try:
+        copy_into(example, folder)
+        path = folder / extends.OWN
+        # not the line that says where the folders were: the project is whole, and they are no part of it
+        text = re.sub(r"\A# the project's project.yaml .*\n", "", unnamed(path.read_text(encoding="utf-8")))
+        path.write_text(text + often_changed(load_yaml(text)), encoding="utf-8")
+        about = (
+            f"A choicegraph project. It began as a copy of the example {example.title} (choicegraph {__version__}), and\n"
+            f"every file in it is yours to change.\n\n{_where(folder)}"
+        )
+        furnish(
+            folder, about, "Bring the input files with `choicegraph fetch --all --run` (`inputs/README.md` lists them)."
+        )
     except Exception:
         shutil.rmtree(folder, ignore_errors=True)
         raise

@@ -1,0 +1,12 @@
+# what setup.py copies into the package
+graft examples/activitysim
+graft examples/brisbane/calibrated
+graft examples/brisbane/project
+graft examples/brisbane/survey
+graft examples/mtc/loop
+include examples/brisbane/survey_data.py
+include benchmarks/aequilibrae/network.py benchmarks/aequilibrae/transit.py
+prune examples/*/inputs
+prune examples/*/*/inputs
+prune examples/*/*/runs
+global-exclude __pycache__ *.py[cod] .fetched.json
