@@ -37,6 +37,7 @@ runs:
       - {value: 37.9 GB, pages: [docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
       - {value: 57.9 GB, pages: [README.md, docs/performance.md, docs/_static/performance/skims-vs-memory.svg]}
       - {value: "2,559 GB", pages: [docs/performance.md, docs/_static/performance/skims-vs-memory.svg]}
+      - {value: 49 minutes, pages: [docs/performance.md]}
 
   mac-region:
     by: choicegraph

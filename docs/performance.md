@@ -49,7 +49,7 @@ The main reason is the skims, the table of travel times and distances between zo
 :width: 100%
 ```
 
-San Diego also has more zones: 24,333 small zones (MAZs) and 4,947 larger ones (TAZs). The step that took the most time on that run was non-mandatory tour scheduling, which chooses the time of day for tours that are not for work or school. We did not measure the processor's use on the Mac, so the disk is the likely cause, not a measured one.
+San Diego also has more zones: 24,333 small zones (MAZs) and 4,947 larger ones (TAZs). The step that took the most time on that run was non-mandatory tour scheduling, which chooses the time of day for tours that are not for work or school. It took about 49 minutes of the 109, in two batches of blocks. We did not measure the processor's use on the Mac, so the disk is the likely cause, not a measured one.
 
 ## Against ActivitySim
 
