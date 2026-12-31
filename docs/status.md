@@ -8,7 +8,7 @@ know of. This page lists what works today, what is experimental and what is miss
 | the models alone | the whole Bay Area, 2.9 million | 8 cores | 5.1 minutes |
 | with the road assignment loop, until the car trips settle | the whole Bay Area | 4 cores, 16 GB | 76 minutes |
 
-[Performance](performance.md) has how the first two were measured.
+The first row is choicegraph 0.6.0 on an Apple M3 Pro laptop, 31 December 2026. The second is choicegraph 0.1 on a 4-core cloud machine, kept from 25 December, so the two are not one comparison. [Performance](performance.md) has how each was measured.
 
 ## Works
 
@@ -50,7 +50,7 @@ know of. This page lists what works today, what is experimental and what is miss
   vehicle distance and road times not yet.
 
 **Where it runs.** Linux, macOS and Windows: every change is tested on Linux and Windows before it is merged and on macOS right after. The
-whole Bay Area, 2.9 million households, was run on Windows with 4 cores and 16 GB: 25 minutes and 4.4 GB for the models, 93 minutes and
+whole Bay Area, 2.9 million households, was run on Windows with 4 cores and 16 GB (choicegraph 0.3): 25 minutes and 4.4 GB for the models, 93 minutes and
 6.0 GB with the roads, and the same choices as on Linux ([figures](performance.md#windows)).
 
 ## Experimental
