@@ -976,6 +976,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "results-sidebar",
+        "Find your way in Results",
+        "1:01",
+        "ui-results",
+        "The list says what you look at, the whole run or one choice model, and the tabs say how.",
+        commit="2d50cf225010658a3c3df89f49d7ebbc2e538a76",
+        section="#results",
+        group="videos-app",
+    ),
+    Video(
         "help-on-every-screen",
         "Help on every screen",
         "0:47",

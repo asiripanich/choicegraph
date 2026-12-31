@@ -26,6 +26,10 @@
 
 The list at the left says what you look at, from the top:
 
+```{raw} html
+:file: _generated/showcase/video-results-sidebar.html
+```
+
 | At the left | What it has |
 |---|---|
 | **Saved runs** | the runs to tick |
