@@ -62,7 +62,7 @@ The runs are in `runs/find-costPerMile/`. A search that was stopped goes on from
 ## How sure is the value?
 
 A run draws random numbers, so the result at each value is a little uncertain, and the value found is too. The range says where it could be **by
-[chance](how-sure.md#chance-shown-by-itself) alone**: 95 times in 100 with other random numbers and other households like these.
+[chance](how-sure.md#chance-shown-by-itself) alone**: it holds the value that many runs would give on average, 95 times in 100.
 
 - **It is wide** where the result hardly moves with the number, or where few households make it. Run more households for a closer answer.
 - **It does not cover the doubt about the model itself**, as with every forecast. A [study](studies.md) shows how much the coefficients matter.

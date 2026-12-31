@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 252" width="720" height="252" role="img" aria-label="One run says -19 trips, with a range from -36 to -2. The average of 40 runs, -11, is inside the range. Of the 39 other runs, 35 are inside it and 4 are outside." font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
+  <rect width="720" height="252" rx="6" fill="var(--cg-paper, #ffffff)"/>
+  <text class="cg-title" x="14" y="26" font-weight="600" font-size="15" fill="var(--cg-ink, #17141f)">The range holds the average, and most single runs</text>
+  <rect x="177.2" y="62" width="431.6" height="142" fill="var(--cg-wash, #f3edfe)"/>
+  <text x="14" y="82">Your one run</text>
+  <path d="M177.2 78H608.8M177.2 72V84M608.8 72V84" stroke="var(--cg-focus, #6d28e8)" stroke-width="2"/>
+  <circle cx="393" cy="78" r="5.5" fill="var(--cg-focus, #6d28e8)"/>
+  <text x="393.0" y="54" text-anchor="middle" fill="var(--cg-ink, #17141f)">its range</text>
+  <text x="14" y="172">39 other runs,</text><text x="14" y="188">one dot each</text>
+  <circle cx="354" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="354" cy="176.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="367" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="380" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="380" cy="176.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="393" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="406" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="406" cy="176.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="406" cy="165.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="406" cy="153.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="406" cy="142.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="445" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="445" cy="176.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="458" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="458" cy="176.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="471" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="471" cy="176.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="484" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="484" cy="176.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="497" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="497" cy="176.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="523" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="523" cy="176.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="536" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="536" cy="176.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="536" cy="165.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="536" cy="153.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="549" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="549" cy="176.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="575" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="575" cy="176.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="575" cy="165.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="575" cy="153.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="601" cy="188.0" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="601" cy="176.5" r="4.8" fill="var(--cg-rest, #9a96a6)"/>
+  <circle cx="614" cy="188.0" r="4.8" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/>
+  <circle cx="627" cy="188.0" r="4.8" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/>
+  <circle cx="627" cy="176.5" r="4.8" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/>
+  <circle cx="679" cy="188.0" r="4.8" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/>
+  <path d="M492.4 98V204" stroke="var(--cg-ink, #17141f)" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <text x="486.4" y="110" text-anchor="end" fill="var(--cg-ink, #17141f)">average of all 40</text>
+  <path d="M120 204H692" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="120" y="222" text-anchor="middle">−40</text>
+  <text x="250" y="222" text-anchor="middle">−30</text>
+  <text x="380" y="222" text-anchor="middle">−20</text>
+  <text x="510" y="222" text-anchor="middle">−10</text>
+  <text x="640" y="222" text-anchor="middle">0</text>
+  <text x="406" y="244" text-anchor="middle">change in the trips of two in a car, when driving costs twice as much</text>
+</svg>

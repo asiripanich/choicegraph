@@ -95,7 +95,7 @@ def lines(said: Mapping, segment: str | None = None, few: int = 0) -> list[str]:
         out.append(note(said["uncounted"]))
     if one["low"] is not None:
         between = " and ".join(_amount(said, measure, v) for v in (one["low"], one["high"]))
-        out.append(f"Chance leaves it between {between}, 95 times in 100.")
+        out.append(f"The average of many runs lies between {between}, 95 times in 100.")
     lose, gain = (f"fewer than {few}" if 0 < total[k] * all_ < few else _share(total[k]) for k in ("lose", "gain"))
     out.append(
         f"{lose.capitalize()} of the {all_:,.0f} {unit} lose, and {gain} gain. Everyone together: "

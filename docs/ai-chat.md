@@ -21,7 +21,7 @@ And under it, the chart:
 
 ![The chart of the scenario half_fares beside base, for 5,000 households. Totals: vehicle miles fall by 5.9%, and tours and trips could be unchanged. What changed most: walk to bus gains 3.2 points of the tours and 3.1 of the trips, walking loses 2.9 and 2.6](_static/chat-chart.png)
 
-A dot is the change, and its line is the range where the change lies 95 times in 100. A hollow dot could be chance. The numbers are those
+A dot is the change, and its line is [its range](how-sure.md#how-to-read-it), which holds the average change of many runs 95 times in 100. A hollow dot could be chance. The numbers are those
 of [the app](ui.md), from a real run of the MTC starter. The words are the AI's own, so they differ each time.
 
 ## Roads and lines on a map

@@ -442,6 +442,7 @@ def _relative(x: float) -> str:
 
 
 MAY, NONE = " ?", " *"  # the marks of a change that may be chance, and of one that has no range
+NOBODY = "none changed"  # in place of a range without width
 BAR = ["|"]  # the column between what stands beside one run and what stands beside the next
 
 
@@ -451,11 +452,13 @@ def _mark(line: _Line, name: str) -> str:
         return "  "
     if c["low"] is None:
         return NONE if c["change"] else "  "
-    return MAY if not c["clear"] and not c["low"] == c["high"] == 0 else "  "
+    return MAY if not c["clear"] and not c.get("nobody") and not c["low"] == c["high"] == 0 else "  "
 
 
 def _range(line: _Line, name: str) -> str:
     c = line.row["changes"].get(name, {})
+    if c.get("nobody"):
+        return NOBODY
     if c.get("low") is None or c.get("high") is None or c["low"] == c["high"] == 0:
         return "-"
     if line.share:
@@ -501,14 +504,20 @@ def _foot(found: Compared, rest: Mapping[str, Sequence[str]], body: Sequence[_Li
     if many and max(many) >= seeds.FEWEST:
         n = str(max(many)) if len(many) == 1 else f"{min(many)} to {max(many)}"
         out.append(
-            f"means over {n} seeds; ? marks a change that may be chance: the range that holds it 95 times in 100 has 0 in it"
+            f"means over {n} seeds; ? marks a change that may be chance: its range has 0 in it. The range holds the average "
+            "change of many more seeds 95 times in 100"
         )
     elif many:
         out.append(f"means over {max(many)} seeds")
     if any(c["range"] == HOUSEHOLDS for c in runs):
         out.append(
-            "? marks a change that may be chance: other random numbers, and other households like these, would leave it in a "
-            "range that has 0 in it (95 times in 100, worked out from how differently these households changed)"
+            "? marks a change that may be chance: its range has 0 in it. The range holds the average change of many runs, with "
+            "other random numbers and other households like these, 95 times in 100 (worked out from how differently these "
+            "households changed)"
+        )
+    if any(NOBODY in _range(line, c["name"]) for line in body if line.row for c in runs):
+        out.append(
+            f"{NOBODY}: no household changed what the row counts. None did in these runs, which does not say that none would"
         )
     if any(c["range"] for c in runs):
         lack = any(_mark(line, c["name"]) == NONE for line in body if line.row for c in runs)

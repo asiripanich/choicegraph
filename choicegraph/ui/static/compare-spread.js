@@ -99,7 +99,7 @@ function note(lanes, studies) {
   return [
     "A dot is one run.",
     held.length ? `The shade holds ${held.join(" or ")} of a study's runs.` : "",
-    seeds ? "The shade of seeds is where their mean lies, 95 times in 100: they differ by chance alone." : lanes.some((l) => l.kind === "run") ? "The shade of one run is chance alone: other random numbers, and other households like these." : "",
+    seeds ? "The shade of seeds is where their mean lies, 95 times in 100: they differ by chance alone." : lanes.some((l) => l.kind === "run") ? "The shade of one run is where the average of many runs lies, 95 times in 100: chance alone." : "",
     "The upright line is the number in the table.",
     studies ? "The percent beside an input is its share of the ups and downs. A pale bar could be chance." : "",
   ].filter(Boolean).join(" ");
