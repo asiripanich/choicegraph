@@ -29,7 +29,8 @@ function placing(keys) {
 
 function listOf(its) {
   const keys = its.zone || its.says.map((_, i) => i);
-  return { ...its, keys, share: its.chance, parts: named(its.parts, !!its.zone), at: placing(keys) };
+  const total = its.draw && its.utility.map((u, i) => u + its.draw[i]);  // the highest of these was chosen
+  return { ...its, keys, total, share: its.chance, parts: named(its.parts, !!its.zone), at: placing(keys) };
 }
 
 // What the others chose who live in the same zone. The server counts this choice with them, which is no neighbour's
@@ -114,22 +115,22 @@ export function beside(space, key) {
   const rest = sum(others.map((part) => part.by));
   if (Math.abs(rest) >= 0.005) rows.push(others.length === 1 ? others[0] : { name: REST, code: others.map((part) => part.name).join(", "), by: rest });
   const parts = sum(all.map((part) => part.by));
-  return { looked, a: one(a), b: one(b), rows, draw, parts, ahead: parts + (draw || 0) };
+  return { looked, a: one(a), b: one(b), rows, draw, parts, ahead: list.total ? list.total[a] - list.total[b] : parts };
 }
+
+// Where the bar of a utility begins and ends, in % of its width. A utility has no zero: the left edge is a little below the lowest of
+// `rows`, the ones that are in sight at first, and the right edge is the highest of all. {at(v), cut(i): whether a row begins further left}
+export function scaleOf({ utility, total }, rows) {
+  const low = Math.min(...rows.map((i) => Math.min(utility[i], total[i])));
+  const high = utility.reduce((most, u, i) => Math.max(most, u, total[i]), -Infinity), floor = low - 0.18 * (high - low || 1);
+  return { at: (v) => Math.max(0, 100 * (v - floor) / (high - floor)), cut: (i) => Math.min(utility[i], total[i]) < floor };
+}
+// how far a total is below another: "−0.53"
+export const gapSays = (by) => by < 0.005 ? "<0.01" : `−${by.toFixed(2)}`;
+export const signed = (v) => `${v < 0 ? "−" : "+"}${Math.abs(v).toFixed(2)}`;
 
 // the key of the option that the one taken is beside at first: the likeliest other that the run looked at
 export const rivalOf = ({ looked }) => looked && looked.keys.length > 1 ? looked.keys[looked.took ? 0 : 1] : null;
-
-// {moved: [{name, times, key, says}], still: [name]}: the parts that alone change the choice, each by its nearest change, and those that never do
-export function turnsOf({ turns, looked, zoned }) {
-  const moved = new Map();
-  for (const { part, times, then } of turns ? turns.moved : []) {
-    const name = partName(part, zoned);
-    if (!moved.has(name)) moved.set(name, { name, times, key: looked.keys[then], says: looked.says[then] });
-  }
-  const still = new Set((turns ? turns.still : []).map((part) => partName(part, zoned)));
-  return { moved: [...moved.values()], still: [...still].filter((name) => !moved.has(name)) };
-}
 
 // ---------------------------------------------------------------------- the words
 export function nth(n) {
@@ -141,15 +142,6 @@ export const placeSays = (i) => i ? nth(i + 1) : "the likeliest";
 export const oddsSay = (chance, i, list, [, many]) => `${chanceSays(chance)} probability, ${placeSays(i)} of ${count(list.keys.length)} ${many}`;
 // a zone, told from another of the same name
 export const zoneSays = (says, zone) => says === `zone ${zone}` ? says : `${says}, zone ${zone}`;
-
-// how much a part counts: "counting 16% less"
-export function countsSays(times) {
-  const by = Math.abs(times - 1) * 100, about = by < 1 ? "a little" : `${Math.round(by)}%`;
-  if (times < 0.005) return "not counting at all";
-  if (times < 1) return `counting ${about} less`;
-  if (times < 1.95) return `counting ${about} more`;
-  return `counting ${times < 2.05 ? "twice" : times > 2.95 ? "three times" : `${times.toFixed(1)} times`} as much`;
-}
 
 export const hourSays = (hour) => hm(60 * hour);
 

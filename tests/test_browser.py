@@ -5105,6 +5105,35 @@ def test_a_household_is_found_by_its_number_and_the_next_is_one_click_away(days,
     arrives(page, address("base", ids[19]))
 
 
+def test_a_random_household_is_one_click_away(days, page):
+    go(page, days, address("base", WORKERS, 1))
+    page.get_by_role("complementary", name="The person").wait_for()
+    button, asked = page.get_by_role("button", name="Random household"), []
+    page.on("request", lambda request: asked.append(request.url) if "/api/random?" in request.url else None)
+    with held_back(page, "/api/random"):
+        button.click()
+        button.click()  # the same click: one household, and one step back from it
+    page.wait_for_function("was => !location.hash.includes(`/${was}`)", arg=WORKERS)
+    assert len(asked) == 1 and f"but={WORKERS}" in asked[0]
+    its = page.evaluate("location.hash").split("/")[2]
+    sees(page, f"household {its}", "aside")  # everyone in it, not one person
+    page.go_back()
+    arrives(page, address("base", WORKERS, 1))
+    page.go_forward()
+    arrives(page, address("base", its))
+    before = page.get_by_role("button", name="The household before")
+    before.click()  # the way back, also when the household is in no page of the list
+    arrives(page, address("base", WORKERS, 1))
+    assert before.evaluate("e => e === document.activeElement") or page.evaluate("navigator.vendor").startswith("Apple")
+
+    page.route("**/api/random?*", lambda route: route.fulfill(status=409, json={"error": "the run is gone"}))
+    button.click()
+    page.get_by_role("alert").get_by_text("the run is gone").wait_for()
+    page.unroute("**/api/random?*")
+    button.click()
+    page.get_by_role("alert").wait_for(state="detached")
+
+
 def test_the_box_that_finds_a_household_follows_the_keyboard(days, page):
     go(page, days, address("base", WORKERS))
     button = page.get_by_role("button", name="Find a household")
@@ -5622,6 +5651,18 @@ def test_a_click_on_a_zone_compares_it_and_the_map_shows_a_choice_in_three_ways(
     go(page, shaped, address("base", WORKERS, 1, choice["id"]))
     why, views = panel(page, "The choice"), page.get_by_role("group", name="What is shown of the zones")
     options, chance = why.get_by_role("option"), f"{percent(every['chance'][at])} probability"
+    # it opens on the sampled zones, the highest total of utility and draw first: that is the one chosen
+    totals = [u + e for u, e in zip(looked["utility"], looked["draw"], strict=True)]
+    labels = lambda: options.evaluate_all("all => all.map((e) => e.getAttribute('aria-label'))")
+    why.get_by_role("option").first.wait_for()
+    assert "the highest total, the one chosen" in labels()[0] and len(labels()) == len(looked["zone"])
+    assert why.get_by_role("button", name="vs chosen").get_attribute("aria-pressed") == "true"
+    why.get_by_role("button", name="prob.").click()
+    likeliest = max(range(len(totals)), key=lambda i: looked["chance"][i])
+    assert f"{percent(looked['chance'][likeliest])} probability" in labels()[0]
+    why.get_by_role("button", name="vs chosen").click()
+    assert "the highest total" in labels()[0]
+    views.get_by_role("button", name="Every zone").click()
     there = spot(page, name, chance, "of 6 zones", "Click to compare")
     page.mouse.click(there["x"], there["y"])
     why.get_by_role("heading", name=f"Why this and not {every['says'][at]}").wait_for()

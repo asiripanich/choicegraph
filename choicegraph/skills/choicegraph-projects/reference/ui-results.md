@@ -226,13 +226,18 @@ only trips that take a car of the household for certain, as when someone drives 
 
 ### Find a household
 
+
 ![The list of households, the least likely choices first: each row has the people, the place they live in, the choice it is listed for with its probability, the trips and the cars](https://cg.amarin.dev/stable/_images/ui-household-find.png)
 
-**Find a household** takes a number, or a part of the name of the place they live in. The list has three orders: **Least likely** (the household with the least
+**Find a household** takes a number or a part of a place's name. The list has three orders: **Least likely** (the least
 likely choice of each kind first), **Most trips** and **Number**.
 
+**Random**, the button with a die, opens any household.
+
 <details>
-<summary>What the least likely choices tell you</summary>
+<summary>What the least likely choices tell you, and what a random household does</summary>
+
+**The first of a list are there because they are unusual.** A few random households show what an ordinary day in your run looks like. Each is as likely as the others, so some stay at home. **‹** goes back to the one before.
 
 **Rare means rare for its kind.** A choice is set beside all others that the same model made in the run. One in 100 is always among the least likely 1%, so a single
 one says little. When many of one kind look odd in the same way, look at that model.
@@ -252,19 +257,31 @@ earlier choices. This woman works in zone 19, the 22nd likeliest of 25: click it
 
 ### One choice
 
-![Where the woman goes to work: the map with the probability of every zone, dark around her home, and her work outside of it; the panel with the zone she chose and the likeliest others](https://cg.amarin.dev/stable/_images/ui-household-choice.png)
+
+![Where the woman goes to work: the map with the probability of every zone, dark around her home, and her work outside of it; the panel with the zone she chose, highest in total utility, and bars for the other sampled zones](https://cg.amarin.dev/stable/_images/ui-household-choice.png)
 
 - **The box at the top** says how likely the choice was. A run [samples some zones](https://cg.amarin.dev/stable/models/spec.html#sampling-alternatives), here 13, and chooses among these.
-- **What was available** lists the likeliest zones, and a darker zone on the map has a higher probability. Click one to set it beside the one that was chosen.
+- **What was available** shows each sampled zone's utility as a bar: the deterministic part, then the random draw. The bar that ends furthest right was chosen,
+  also where another zone was likelier. Click one to set it beside the chosen one, and **prob.** to sort by probability.
 
-![Why zone 19 and not zone 2: a bar for each part of the utility and one for the random draw, then what would have changed the choice, and small maps of what the probability is made of, with distance on the large map](https://cg.amarin.dev/stable/_images/ui-household-why.png)
+![Why zone 19 and not zone 2: a bar for each part of the utility and one for the random draw, then small maps of what the probability is made of, with distance on the large map](https://cg.amarin.dev/stable/_images/ui-household-why.png)
 
 - **Why this and not** another one: each bar is a part of the utility, and how far it favours one side. The jobs favour zone 2, and the random draw for
   zone 19. The draw stands for all that the model does not know about the woman: this is a rare draw, and no fault of the model.
-- **What would have changed it** says how much more or less one part must count for another choice.
 - **What the probability is made of** has a small map for each part. Click one to see it on the large map.
 
 A choice of **when** has a table of hours, and one of **how** a bar for each alternative.
+
+<details>
+<summary>How to read the bars</summary>
+
+- **vs chosen** is how far an alternative's total is below the chosen one. A utility has no zero, so only these differences count, not the length of a bar.
+- **A negative draw** takes from the deterministic utility: it is hatched, and the mark is the total.
+- **The random draw** is the error term of the utility: what the model does not observe. The run draws one for each alternative.
+- **Sample correction**, a part of the utility of a sampled zone, makes up for zones that are drawn more often than others.
+- **Zones that the run did not sample** have no draw, so **Every zone** on the map lists them by probability.
+
+</details>
 
 <details>
 <summary>A choice that a later step changed</summary>
@@ -281,8 +298,8 @@ The box begins with what it became and why. What was chosen first is below the l
 <summary>Which runs the Explain tab lists, and what it says of each</summary>
 
 The tab lists the runs that kept their tables, as every run does without `save: {state: false}`. Without the [skims](inputs.md) it shows the day, but not why. A
-run with `--mode fractional` has no single day to show. With `method: monte_carlo`, as in the MTC and SANDAG starters, there is no bar for the random draw, and nothing
-on what would have changed the choice. The project of [the app, online,](https://cg.amarin.dev/stable/in-your-browser.html) has `method: eet`, and shows both.
+run with `--mode fractional` has no single day to show. The bars of utility need the random draw of each alternative, which a run keeps with `method: eet`, as the project of
+[the app, online,](https://cg.amarin.dev/stable/in-your-browser.html) does. With `method: monte_carlo`, as in the MTC and SANDAG starters, the list is of probabilities.
 
 </details>
 

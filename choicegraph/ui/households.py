@@ -5,6 +5,7 @@ core.diary's; day.py and choice.py put it in plain words. This module keeps the 
 household is there in a tenth of a second. Two pages may ask at once: each run is read by one of them at a time.
 
     list_of     the households of a run, a page of them
+    any_of      the number of one of them, at random
     household   one household: its people, trips, stays, cars and choices
     choice      one of these choices: all that it was chosen from, and why this and not another
     map_of      where the zones are, and their names
@@ -12,6 +13,7 @@ household is there in a tenth of a second. Two pages may ask at once: each run i
 
 from __future__ import annotations
 
+import random
 import re
 import threading
 from collections import OrderedDict
@@ -22,6 +24,7 @@ from typing import TYPE_CHECKING, Any
 
 import polars as pl
 
+from ..core.packages.decl import HOUSEHOLDS
 from ..errors import ChoicegraphError, SpecError
 from . import whole_model
 from .choice import ChoiceInWords
@@ -79,6 +82,20 @@ class Households:
             said = [{**self._row(r, row), "home": homes.get(row.id, "")} for row in rows]
         about = {"of": of, "page": page, "pages": -(-of // PAGE), "sort": sort, "find": find}
         return {"run": run, "runs": runs, "rows": said, **about}
+
+    def any_of(self, run: str, but: int | None = None) -> dict:
+        """The number of a household of the run, each as likely as any other. but: not this one, which is on the screen, unless there
+        is no other. The run is not held, as its first list may hold it for seconds."""
+        r = self.opened(run).run
+        ids = r.columns.stored(HOUSEHOLDS, r.decl.entities[HOUSEHOLDS].key)
+        if ids is None or ids.is_empty():
+            raise SpecError(f"{run} has no households")
+        found = but
+        while found == but:
+            found = int(ids[random.randrange(len(ids))])
+            if len(ids) == 1:
+                break
+        return {"run": run, "id": found}
 
     def household(self, run: str, key: int) -> dict:
         with self.opened(run) as r:
@@ -250,12 +267,14 @@ def _whole(values: Sequence[float | None]) -> list[int | None]:
 
 # --------------------------------------------------------------------------- the routes
 def ask(households: Households, route: str, query: Mapping[str, str]) -> dict | None:
-    """The answer to GET /api/households, /api/household, /api/choice and /api/map; None for no such route."""
+    """The answer to GET /api/households, /api/random, /api/household, /api/choice and /api/map; None for no such route."""
     run = query.get("run", "")
     if route == "households":
         page = _number(query.get("page") or "0", "page")
         return households.list_of(run, query.get("sort", ""), page, query.get("find", ""))
     run = run or households.newest
+    if route == "random":
+        return households.any_of(run, _number(query["but"], "but") if query.get("but") else None)
     if route == "household":
         return households.household(run, _number(query.get("id", ""), "id"))
     if route == "choice":
