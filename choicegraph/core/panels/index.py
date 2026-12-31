@@ -718,11 +718,11 @@ class Index:
 
     # ---------------------------------------------------------------- what they could choose
     def choice_sets(
-        self, name: str, masks: Mapping[str, np.ndarray | None], by: tuple[str, str] | None = None, likely: bool = False
+        self, name: str, masks: Mapping[str, np.ndarray | None], by: tuple[str, str] | None = None, likely: int = 0
     ) -> CouldChoose:
         """What the choosers of a panel's model could choose, of the rows that the masks keep: everyone, then each group.
         by: the table and the column that the groups are of (None: the column whose groups differ most). likely: an option
-        counts where it had at least a chance of choice_sets.LEAST."""
+        counts where it had a chance of at least this percent, one of choice_sets.LEASTS (0: wherever it was available)."""
         panel = self.shown.shown.get(name)
         if panel is None or panel.entity is None:
             raise SpecError(f"there is no decision {name!r} in this run")
@@ -781,7 +781,7 @@ class Index:
         if panel.name not in self._grouped_by:
             order = [(name, self.decl.packages[name].steps[k].label) for name, k in self.project.plan.steps]
             before = {label for _, label in order[: order.index((panel.package, str(panel.step)))]}
-            had, rows = sets.had(likely=False), sets.rows["row"].to_numpy()
+            had, rows = sets.had(), sets.rows["row"].to_numpy()
             best, most = None, 1e-9
             for table in above(self.tree, str(panel.entity)):
                 for column in self.columns(table):

@@ -6,6 +6,7 @@ can change between releases, and no compatibility shims are kept.
 ## Unreleased
 
 - **The map of Results stays where you moved it.** Choosing another **By zone of**, **Show** or choice model used to draw the whole region again. It now keeps your zoom and position, on the map of Who gains too.
+- **What people could choose counts alternatives from the probability that you pick.** One row, **Count alternatives with a probability of**: **any** (all that were available), **1%+**, **5%+**, **10%+** or **20%+** ([What people could choose](docs/ui-results.md#what-people-could-choose)).
 - **A scenario runs only the steps from its change on.** It takes the ones before from the run that it starts from, `runs/base` or that of the scenario it extends, with the same results as a run of every step. The first line says so, such as `taking 33 of 45 steps from runs/base`.
   When the inputs, the skims, the project's Python or choicegraph changed since, every step runs and the line says why. `--cold` runs every step. Studies, goal seek and What did what take steps in the same way ([What a scenario takes from its base](docs/scenario-reuse.md)).
 - **The project's own run saves checkpoints after each stage by default**, and so does the run of a scenario that another one extends: `save: {checkpoints: auto}`. It takes some disk space; `none` turns it off. `stages` is new beside `all` and a list of steps ([Checkpoints as the run goes](docs/models/call.md#checkpoints-as-the-run-goes)).
