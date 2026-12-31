@@ -245,7 +245,7 @@ def apply(rows: Rows, pkg: PackageDecl) -> dict[Path, Path]:
 
 
 # --------------------------------------------------------------------------- a value written in a settings file
-_KEYED = re.compile(r"\s*([^\[\]\s]+)\s*(?:\[(.*)\])?\s*")
+_KEYED = re.compile(r"\s*([^\[\]\s]+)(?:\s*\[(.*)\])?\s*")
 
 
 def split(what: str, where: str) -> tuple[str, str | None]:
