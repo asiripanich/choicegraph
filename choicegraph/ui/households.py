@@ -12,6 +12,7 @@ household is there in a tenth of a second. Two pages may ask at once: each run i
 
 from __future__ import annotations
 
+import random
 import re
 import threading
 from collections import OrderedDict
@@ -79,6 +80,14 @@ class Households:
             said = [{**self._row(r, row), "home": homes.get(row.id, "")} for row in rows]
         about = {"of": of, "page": page, "pages": -(-of // PAGE), "sort": sort, "find": find}
         return {"run": run, "runs": runs, "rows": said, **about}
+
+    def any_of(self, run: str) -> dict:
+        """The number of a household of the run, each as likely as any other. Not held: the first list of a run holds it for seconds."""
+        r = self.opened(run).run
+        ids = r.columns.stored("households", r.decl.entities["households"].key)
+        if ids is None or not ids.len():
+            raise SpecError(f"{run} has no households")
+        return {"run": run, "id": int(ids[random.randrange(ids.len())])}
 
     def household(self, run: str, key: int) -> dict:
         with self.opened(run) as r:
@@ -256,6 +265,8 @@ def ask(households: Households, route: str, query: Mapping[str, str]) -> dict | 
         page = _number(query.get("page") or "0", "page")
         return households.list_of(run, query.get("sort", ""), page, query.get("find", ""))
     run = run or households.newest
+    if route == "random":
+        return households.any_of(run)
     if route == "household":
         return households.household(run, _number(query.get("id", ""), "id"))
     if route == "choice":

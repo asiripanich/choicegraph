@@ -164,7 +164,8 @@ function Bar({ place, visit, h, n, list, finder, setFinder, open, rerun, moving 
     <div class="hh-right">
       ${runs.length > 1 ? html`<select class="mono" aria-label="The run" title=${its && its.about} value=${moving || run} onChange=${(e) => rerun(e.target.value)}>
         ${its ? null : html`<option value=${run}>${run} (gone)</option>`}${runs.map((r) => html`<option value=${r.name}>${r.name}</option>`)}</select>` : null}
-      ${all && all.refused ? null : html`<${Finder} place=${place} list=${list} finder=${finder} setFinder=${setFinder} open=${open} />`}</div>
+      ${all && all.refused ? null : html`<button class="btn" aria-label="Random household" title="Any household of the run, each as likely as the others" onClick=${() => api(asks("random", { run })).then((its) => open({ id: its.id }))}><${Icon} is="dice" /><span class="hh-word">Random</span></button>
+        <${Finder} place=${place} list=${list} finder=${finder} setFinder=${setFinder} open=${open} />`}</div>
   </div>`;
 }
 
