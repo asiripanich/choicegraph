@@ -92,6 +92,8 @@ away when the files are there. If the command stops half way, **Remove** takes a
 
 ![a run in 4 blocks: the steps that are done have their time, those that some blocks have done say 2/4, and the ones that run now are yellow](ui-run.png)
 
+**A first run gets the models ready**, which can take a minute or two.
+
 | On a step | What it says |
 |---|---|
 | yellow, with a line around it | it runs now |

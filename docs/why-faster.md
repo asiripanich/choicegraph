@@ -132,7 +132,7 @@ reads every matrix of the file into memory before the model starts and keeps all
 the whole run. In a measurement on synthetic skims for 5,000 zones (4.9 GB of OMX, 12 December
 2026), the load took 51 s, and about 85% of it was unpacking the compression on one core. ActivitySim
 shares those matrices between its own worker processes. A script or a second run that opens
-the file itself makes a private copy: two processes took 12.2 GB.
+the file itself makes a private copy in each process.
 
 **choicegraph.** The skims are converted once into a **skim store**: one file of raw
 matrices. A run *memory-maps* it, which means the operating system reads a part of the file
@@ -169,7 +169,7 @@ peak depends on the size of a block and not on the size of the region.
 
 **What it was worth.** The whole MTC region (2,875,192 households) took 15.7 GB in one piece and 7.2 GB in 16 blocks, four at
 once, in less than half the time and with the same households, tours and trips ([every row](performance.md#less-memory-say-how-much-you-have)). On a 4-core
-16 GB cloud machine `--memory 10` chose 24 blocks and ran in 22.4 min with a 9.64 GB peak, set by the final step that puts the
+cloud machine a whole region is cut into blocks to fit the memory it is given, and its peak is then set by the final step that puts the
 blocks together.
 
 Blocks do not help below about 6 GB: one stage has to hold every household at once. Details

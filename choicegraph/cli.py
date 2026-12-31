@@ -9,6 +9,7 @@ choicegraph compile examples/mtc/loop                  # build the kernels the m
 choicegraph run     examples/mtc/loop              # the run order in project.yaml; saved to examples/mtc/loop/runs/base
 choicegraph run     examples/mtc/loop --mode fractional
 choicegraph new     my_project --from mtc              # a project with all the files of the MTC starter, yours to edit
+choicegraph new     my_city --from brisbane            # or of an example: `choicegraph fetch --all --run` brings its data
 choicegraph copy    tour_mode_choice                   # one step's files, into the project this folder is in
 choicegraph list                                       # the saved runs of the project this folder is in
 choicegraph estimate mode_2023                         # fit coefficients to what a survey's people chose
@@ -42,7 +43,7 @@ import polars as pl
 
 from . import __version__, schema
 from ._near import near
-from .core import agent_skills, new, own_files, status
+from .core import agent_skills, examples, new, own_files, status
 from .core.calibration import calibrate, observed
 from .core.calibration.progress import GOES_ON, Progress
 from .core.calibration.solve import reason_text
@@ -598,7 +599,8 @@ def add_new(commands: argparse._SubParsersAction) -> None:
         "--from",
         dest="source",
         metavar="STARTER",  # no default=: Python 3.11 lets a value that is the default stand beside --extends
-        help="copy every file of this starter (mtc, sandag) or project folder (default mtc)",
+        help="copy every file of this starter (mtc, sandag), example (brisbane, arc, ...) or project "
+        "folder (default mtc)",
     )
     of.add_argument(
         "--extends",
@@ -635,7 +637,12 @@ def cmd_new(args) -> int:
         about = f"extends {args.extends}, and holds only what you change"
     show(f"{mark('good', f'made {folder}')}: {about}")
     go, lint = mark("next", f"cd {folder}"), mark("next", "choicegraph lint")
-    show(f"next: put the input files in {folder / 'inputs'} (see its README.md), then {go} and run {lint}")
+    if args.source in examples.examples() and not (Path(args.source) / "project.yaml").is_file():
+        bring = mark("next", "choicegraph fetch --all --run")
+        size = examples.examples()[args.source].mb
+        show(f"next: {go} and run {bring} to download its data (about {size} MB), then {lint}")
+    else:
+        show(f"next: put the input files in {folder / 'inputs'} (see its README.md), then {go} and run {lint}")
     install = mark("next", f"choicegraph skills install {folder}")
     show(f"agent skills (for writing specs and projects): {install} copies them to match this version")
     return 0
@@ -821,6 +828,12 @@ def add_fetch(commands: argparse._SubParsersAction) -> None:
     )
     p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
     p.add_argument("--only", metavar="NAME", help="one entry of fetch:, by its name, also when no run needs its files")
+    p.add_argument("--all", action="store_true", help="every entry of fetch: whose files are not there, needed or not")
+    p.add_argument(
+        "--run",
+        action="store_true",
+        help="run the commands under fetch: too: they are the project's own code, so trust who wrote it",
+    )
     p.add_argument("--again", action="store_true", help="bring files that are there too, and write over them")
     p.add_argument(
         "--file", metavar="ARCHIVE", help="take the archive from this file and download nothing (with --only NAME)"
@@ -831,9 +844,11 @@ def add_fetch(commands: argparse._SubParsersAction) -> None:
 
 
 def cmd_fetch(args) -> int:
-    """Download what fetch: has an address for. A command under fetch: is the project's own code, so it is shown, not run."""
+    """Download what fetch: has an address for. A command under fetch: is the project's own code, so it is shown, and run
+    only with --run."""
     from .core.lint.ready import files_to_get, map_says
     from .core.settings import archive
+    from .core.settings.fetch import run_command
     from .core.world.catalog import inputs_folder
 
     decl = ProjectDecl.load(args.project)
@@ -849,6 +864,11 @@ def cmd_fetch(args) -> int:
             has = ", ".join(f.name for f in decl.fetch) or "none"
             raise SpecError(f"fetch: has no entry {args.only!r}; it has: {has}")
         wanted = chosen
+    elif args.all:
+        wanted = [f for f in decl.fetch if args.again or not archive.is_here(f, inputs)]
+        if not wanted:
+            print("every file is there")
+            return 0
     else:
         lacks = files_to_get(decl, decl.inputs, options)
         shapes = [t for notes in map_says(decl, options) for t in notes]
@@ -862,6 +882,10 @@ def cmd_fetch(args) -> int:
             return 1 if lacks else 0
     left = 0
     for fetch in dict.fromkeys(wanted):
+        if not fetch.address and args.run:
+            show(f"getting {fetch.name}: {fetch.shown(inputs)}")
+            run_command(fetch, inputs, decl.root)
+            continue
         if not fetch.address:
             left += 1
             show(f"{fetch.name} comes with a command of the project's own. Run it if you trust who wrote it:")

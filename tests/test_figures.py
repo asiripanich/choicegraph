@@ -104,3 +104,22 @@ def test_the_video_of_the_readme_is_of_the_release():
     assert kept or f"choicegraph {RELEASE}" in video.recorded, (
         f"the README's video is older than {RELEASE}: make it again"
     )
+
+
+def test_one_measure_has_one_value():
+    """A figure that is labelled with its measure (the same run, machine and settings) has one value in the whole file.
+
+    The same benchmark must not show two values on any page, so a second value for a label is refused here, wherever it is.
+    """
+    seen = {}
+    for name, run in RUNS.items():
+        for figure in run.get("figures", []):
+            label = figure.get("measure")
+            if not label:
+                continue
+            value = figure["value"]
+            first = value[0] if isinstance(value, list) else value
+            number = float(re.match(r"[\d,.]+", str(first)).group().replace(",", ""))
+            seen.setdefault(label, {})[name] = number
+    conflicts = {label: values for label, values in seen.items() if len(set(values.values())) > 1}
+    assert not conflicts, f"one measure has two values, keep one: {conflicts}"

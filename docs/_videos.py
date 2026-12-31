@@ -56,10 +56,10 @@ VIDEOS = (
     Video(
         "getting-started",
         "Getting started",
-        "3:46",
+        "1:31",
         "quickstart",
-        "Install it, run a model, tour the app, follow a household through its day on a map, and try a change.",
-        commit="6544c5480f2926ea61e0b549f3878102f042317a",
+        "Install it, open the app, make a project from an example, run it, follow a household through its day, and try a change.",
+        commit="f16be691fc0eb77f993704b8c42e86394033d728",
     ),
     Video(
         "import",
@@ -934,6 +934,16 @@ VIDEOS = (
         "In the app, online, run the project and a scenario with 4 seeds each, and see the range of each change.",
         commit="c8a6d5db1e7073329ad23ff5e0727872e3fb6fa4",
         section="#several-seeds-for-a-range",
+        group="videos-app",
+    ),
+    Video(
+        "new-from-example",
+        "Start from any example",
+        "0:46",
+        "ui-start",
+        "Pick an example on the app's first page, such as Brisbane with road traffic: the project is made and its data arrives by itself.",
+        commit="dc455845d6628e9218832430165df4fafff37084",
+        section="#a-new-project",
         group="videos-app",
     ),
     Video(

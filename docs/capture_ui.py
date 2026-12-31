@@ -489,8 +489,10 @@ def first_page(camera: Camera, home: Path) -> None:
             held = app.start.recent.all()
             app.start.recent.file.write_text(json.dumps([{**held[0], "when": time.time() - days * 86400}, *held[1:]]))
         threading.Thread(target=app.serve_forever, daemon=True).start()
-        page.set_viewport_size({"width": 1360, "height": 860})
+        page.set_viewport_size({"width": 1360, "height": 1035})  # tall enough for the list of examples
         page.goto(app.url)
+        page.get_by_role("radio", name=re.compile("^Brisbane")).check()
+        page.get_by_role("form", name="From a starter").get_by_label("Name").fill("my_brisbane")
         asim = page.get_by_role("form", name="From ActivitySim")
         asim.get_by_label("Configs folder", exact=True).fill("~/asim/configs")
         asim.get_by_label("Name").fill("our_region")
