@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/d528e1568ae757a752c6b0a90a728b91333867b3">d528e15</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1399ad746a3910ea0cbf9ed03428854dc18a795b">1399ad7</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -652,7 +652,7 @@ same trip matrices.</p></li>
 <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> checks every model, link and column without loading data, at once, and a typo stops
 the run before the first model instead of an hour in.</p></li>
 <li><p><strong>It is faster and uses less memory.</strong> The whole MTC region runs on a laptop in 5.1 minutes and 12.0 GB. ActivitySim's
-published figures on 4 cores are 254 minutes and about 145 GB, from other runs (<a class="reference internal" href="performance.html#id1"><span class="std std-ref">sources</span></a>).</p></li>
+fastest published time is 110 minutes on 24 processes, and its memory about 145 GB, from another run (<a class="reference internal" href="performance.html#id1"><span class="std std-ref">sources</span></a>).</p></li>
 <li><p><strong>Memory needs no setting.</strong> A run looks at the free memory and the cores, and works out how to split the households.
 <code class="docutils literal notranslate"><span class="pre">--memory</span> <span class="pre">16</span></code> holds it to less. There is no chunk training, and the choices are the same however the run is split.</p></li>
 <li><p><strong>A choice does not move unless its options changed.</strong> By default each chooser keeps its own random error

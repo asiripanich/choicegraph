@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/d528e1568ae757a752c6b0a90a728b91333867b3">d528e15</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1399ad746a3910ea0cbf9ed03428854dc18a795b">1399ad7</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -457,7 +457,7 @@
           <section class="tex2jax_ignore mathjax_ignore" id="speed-and-memory">
 <h1>Speed and memory<a class="headerlink" href="#speed-and-memory" title="Link to this heading">¶</a></h1>
 <p><strong>choicegraph runs the whole MTC region, 2.9 million households, in 5.1 minutes and 12.0 GB on a laptop, and San Diego in 109 minutes and 17.1 GB.
-ActivitySim's published figures on 4 cores are 254 and 310 minutes, and about 145 and 540 GB</strong> (<a class="reference internal" href="#against-activitysim">where they come from</a>). This page has the figures of the
+ActivitySim's fastest published times are 110 minutes (the Bay Area, 24 processes) and 141.1 minutes (San Diego, 40 processes), and its memory about 145 and 540 GB</strong> (<a class="reference internal" href="#against-activitysim">where they come from</a>). This page has the figures of the
 <a class="reference internal" href="extensions/activitysim/index.html"><span class="std std-doc">MTC starter project</span></a> and how they
 were measured. <a class="reference internal" href="why-faster.html"><span class="std std-doc">Why choicegraph is faster</span></a> explains where the gain comes from.</p>
 <p id="the-whole-region"><span id="same-random-draws-every-step"></span><span id="parity-with-activitysim"></span>A faster run is only worth having if the results agree: they do, and <a class="reference internal" href="parity.html"><span class="std std-doc">Match with ActivitySim</span></a> has the checks.</p>
@@ -540,22 +540,22 @@ skims, which the processes share. The computer did not swap more during the runs
 <span id="id1"></span><h2>Against ActivitySim<a class="headerlink" href="#against-activitysim" title="Link to this heading">¶</a></h2>
 <p><strong>These are the best figures that ActivitySim's developers have published for the whole region. The machines differ, so read them as a rough guide.</strong></p>
 <div class="cg-figure">
-<svg role="img" aria-label="Two whole regions, choicegraph 0.6 on a laptop beside ActivitySim&#x27;s published figures. Bay Area: 5.1 minutes and 12.0 GB, ActivitySim 254 minutes on 4 cores and about 145 GB. San Diego: 109 minutes and 17.1 GB, ActivitySim 310 minutes on 4 cores and about 540 GB. The machines differ, so read this as a rough guide." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 472" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
-<rect width="760" height="472" rx="8" fill="var(--cg-paper, #ffffff)"/>
+<svg role="img" aria-label="Two whole regions, choicegraph 0.6 on a laptop beside ActivitySim&#x27;s fastest published runs. Bay Area: 5.1 minutes and 12.0 GB, ActivitySim 110 minutes on 24 processes, and about 145 GB on one process. San Diego: 109 minutes and 17.1 GB, ActivitySim 141.1 minutes on 40 processes, and about 540 GB on one process. The machines differ, so read this as a rough guide." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 490" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="760" height="490" rx="8" fill="var(--cg-paper, #ffffff)"/>
 <text class="cg-title" x="20" y="28" font-size="15" font-weight="600">Two whole regions, choicegraph beside ActivitySim</text>
 <text x="20" y="56" font-weight="600">Run time (shorter is faster)</text>
 <text x="220" y="86" text-anchor="end">Bay Area, choicegraph 0.6</text>
-<rect x="230" y="70" width="4.8" height="22" rx="4" fill="var(--cg-focus, #6d28e8)"/>
-<text x="244.8" y="86"><tspan font-weight="600" font-size="14">5.1 minutes</tspan></text>
+<rect x="230" y="70" width="10.5" height="22" rx="4" fill="var(--cg-focus, #6d28e8)"/>
+<text x="250.5" y="86"><tspan font-weight="600" font-size="14">5.1 minutes</tspan></text>
 <text x="220" y="116" text-anchor="end">Bay Area, ActivitySim</text>
-<rect x="230" y="100" width="237.6" height="22" rx="4" fill="var(--cg-rest, #9a96a6)"/>
-<text x="477.6" y="116"><tspan font-weight="600" font-size="14">254 minutes</tspan> · 4 cores</text>
+<rect x="230" y="100" width="226.1" height="22" rx="4" fill="var(--cg-rest, #9a96a6)"/>
+<text x="466.1" y="116"><tspan font-weight="600" font-size="14">110 minutes</tspan> · 24 processes</text>
 <text x="220" y="162" text-anchor="end">San Diego, choicegraph 0.6</text>
-<rect x="230" y="146" width="102.0" height="22" rx="4" fill="var(--cg-focus, #6d28e8)"/>
-<text x="342.0" y="162"><tspan font-weight="600" font-size="14">109 minutes</tspan></text>
+<rect x="230" y="146" width="224.0" height="22" rx="4" fill="var(--cg-focus, #6d28e8)"/>
+<text x="464.0" y="162"><tspan font-weight="600" font-size="14">109 minutes</tspan></text>
 <text x="220" y="192" text-anchor="end">San Diego, ActivitySim</text>
 <rect x="230" y="176" width="290.0" height="22" rx="4" fill="var(--cg-rest, #9a96a6)"/>
-<text x="530.0" y="192"><tspan font-weight="600" font-size="14">310 minutes</tspan> · 4 cores</text>
+<text x="530.0" y="192"><tspan font-weight="600" font-size="14">141.1 minutes</tspan> · 40 processes</text>
 <text x="20" y="220" font-weight="600">Peak memory (shorter is smaller)</text>
 <text x="220" y="250" text-anchor="end">Bay Area, choicegraph 0.6</text>
 <rect x="230" y="234" width="6.4" height="22" rx="4" fill="var(--cg-focus, #6d28e8)"/>
@@ -572,7 +572,8 @@ skims, which the processes share. The computer did not swap more during the runs
 <text x="20" y="388" font-size="12" font-weight="600">The machines differ, so read this as a rough guide.</text>
 <text x="20" y="406" font-size="12">choicegraph 0.6.0, 31 December 2026: Apple M3 Pro laptop, 36 GB, 8 workers. Bay Area: the middle of three runs.</text>
 <text x="20" y="424" font-size="12">Memory is without the skims. San Diego: one run; with the skims macOS kept cached, its highest sum was 37.9 GB.</text>
-<text x="20" y="442" font-size="12">ActivitySim 1.6.0, as published: 4 cores of a server, with sharrow; memory from other runs, on one process.</text>
+<text x="20" y="442" font-size="12">ActivitySim's fastest published times: the Bay Area on 24 processes; San Diego on 40 processes, on 64 cores.</text>
+<text x="20" y="460" font-size="12">ActivitySim's memory is from other runs, on one process.</text>
 </svg>
 </div>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -618,7 +619,6 @@ skims, which the processes share. The computer did not swap more during the runs
 </tbody>
 </table>
 </div>
-<p>The picture's 254 and 310 minutes are ActivitySim 1.6.0's published times for the Bay Area and San Diego on 4 cores of a server, with sharrow. The 110 minutes in this table is a 2024 run on 24 processes, so the two are different runs.</p>
 <details>
 <summary>What else is published</summary>
 <ul class="simple">

@@ -2,7 +2,7 @@
 
 **See what a policy would do to a whole region's travel, on one ordinary computer.**
 
-choicegraph simulates the daily choices of every household, several times [faster than ActivitySim](performance.md) and in less memory. So you
+choicegraph simulates the daily choices of every household, [faster than ActivitySim's fastest published runs](performance.md), and in less memory. So you
 can run [many scenarios](scenarios.md) and get [a range](how-sure.md) for each forecast, not a single number. Models are plain YAML and CSV
 files. [Import one](import-activitysim.md) from ActivitySim, change it in [the app](ui.md), or ask it questions from [an AI chat](ai-chat.md).
 
@@ -64,12 +64,12 @@ which, and the columns between them). `choicegraph graph PROJECT -o page.html` m
 
 ## Faster than ActivitySim, in less memory
 
-The whole MTC region, 2.9 million households, takes **5.1 minutes and 12.0 GB** on a laptop, and San Diego **109 minutes and 17.1 GB**. ActivitySim's published figures on 4 cores are
-254 and 310 minutes, and its memory about 145 and 540 GB, from other runs ([every figure, and how it was measured](performance.md#against-activitysim), and
+The whole MTC region, 2.9 million households, takes **5.1 minutes and 12.0 GB** on a laptop, and San Diego **109 minutes and 17.1 GB**. ActivitySim's fastest published times are
+110 minutes (the Bay Area, 24 processes) and 141.1 minutes (San Diego, 40 processes), and its memory about 145 and 540 GB, from other runs ([every figure, and how it was measured](performance.md#against-activitysim), and
 [why choicegraph is faster](why-faster.md)).
 
 ```{image} _static/performance/region-vs.svg
-:alt: Two whole regions, choicegraph 0.6 on a laptop beside ActivitySim's published figures. Bay Area: 5.1 minutes and 12.0 GB, ActivitySim 254 minutes on 4 cores and about 145 GB. San Diego: 109 minutes and 17.1 GB, ActivitySim 310 minutes on 4 cores and about 540 GB. The machines differ, so read this as a rough guide.
+:alt: Two whole regions, choicegraph 0.6 on a laptop beside ActivitySim's fastest published runs. Bay Area: 5.1 minutes and 12.0 GB, ActivitySim 110 minutes on 24 processes, and about 145 GB on one process. San Diego: 109 minutes and 17.1 GB, ActivitySim 141.1 minutes on 40 processes, and about 540 GB on one process. The machines differ, so read this as a rough guide.
 :width: 100%
 ```
 
