@@ -38,6 +38,12 @@ def chunked(mb: float | None) -> Iterator[None]:
         _FITS.reset(fits)
 
 
+def skims_held() -> float | None:
+    """The most bytes of its trips' skims that a step holds (`gathered`), beside a chunk: as many as a chunk may take."""
+    mb = CHUNK_MB.get()
+    return None if mb is None else mb * 2**20
+
+
 @contextmanager
 def opened() -> Iterator[None]:
     """Binds inside are core's chunker's own (engine.BIND_GATE)."""

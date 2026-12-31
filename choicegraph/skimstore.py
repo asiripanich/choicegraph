@@ -54,11 +54,11 @@ from dataclasses import dataclass
 from datetime import datetime
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 import numpy as np
 
-from .ahead import apart, fits, read_ahead
+from .ahead import PAGE, Cells, apart, fits, read_ahead
 from .data import CodedMatrix, Skims
 from .errors import DataError
 from .machine.files import delete, insist, note_mapped
@@ -71,6 +71,8 @@ VALUES_ALIGN = 64  # and each table of values at a multiple of this
 MAX_CODES = 1 << 16  # distinct values a matrix may have to be kept as codes
 SMALL = 1 << 16  # bytes of a matrix (128 zones) that its writer keeps in memory, as files of its own take far longer
 ALL = "ALL"
+FEW = 4  # a matrix is read whole when more than one of this many of its pages is wanted
+AT_ONCE = 16  # matrices whose wanted pages are asked for together
 
 
 # ------------------------------------------------------------------ reading
@@ -309,6 +311,56 @@ class SkimStore(Skims):
             self._apart.add(held)
         read_ahead(parts)
 
+    def stay(self, names) -> bool:
+        return self.prefetch_mode == "off" or fits(self._bytes([k for k in self._entries if k[0] in names]))
+
+    def cells_of(self, wanted):
+        """As `Skims.cells_of`: every matrix once, in the order of the data file. One of which many pages are wanted is read
+        from end to end, so that nothing waits for one page after another; the pages of the others are asked for together."""
+        of_key: dict[tuple[str, str], list[tuple[Any, Cells]]] = {}
+        for what, name, period, cells in wanted:
+            if (key := self.serves(name, period)) is None:
+                self._cells(name, period)  # says what is missing
+            of_key.setdefault(key, []).append((what, cells))  # type: ignore[arg-type]
+        data = self._data()  # a released store's file is gone
+        order = sorted(of_key, key=lambda key: self._entries[key]["offset"])
+        buf, held = np.empty(0, np.uint8), None
+        with open(self._data_path, "rb", buffering=0) if self._data_path.exists() else contextlib.nullcontext() as fh:
+            for some in (order[k : k + AT_ONCE] for k in range(0, len(order), AT_ONCE)):
+                few = [key for key in some if fh is None or self._few(key, of_key[key])]
+                if few and data not in self._apart:
+                    apart(data)
+                    self._apart.add(data)
+                read_ahead([(data, *self._place(key), cells) for key in few for _, cells in of_key[key]])
+                for key in some:
+                    offset, shape, itemsize = self._place(key)
+                    if key in few:
+                        matrix = self._cells(*key)
+                    else:
+                        size = shape[0] * shape[1] * itemsize
+                        if held != (offset, size):  # equal matrices may share their cells
+                            buf = buf if len(buf) >= size else np.empty(size, np.uint8)
+                            _fill(fh, offset, memoryview(buf)[:size])  # type: ignore[arg-type]
+                            held = offset, size
+                        matrix = buf[:size].view(self._entries[key]["dtype"]).reshape(shape)
+                    for what, cells in of_key[key]:
+                        found = matrix[cells.at]
+                        if "codes" in self._entries[key]:
+                            yield what, CodedMatrix(found, self.matrix(*key).values)  # type: ignore[union-attr]
+                        else:
+                            yield what, self._as_read(key[0], found)
+
+    def _place(self, key: tuple[str, str]) -> tuple[int, tuple[int, int], int]:
+        """Where a matrix is in the data file, its shape and the bytes of a cell."""
+        e = self._entries[key]
+        return e["offset"], self.shape, np.dtype(e["dtype"]).itemsize
+
+    def _few(self, key: tuple[str, str], wanted: list[tuple[Any, Cells]]) -> bool:
+        """Whether these cells are on so few pages of a matrix that they are quicker asked for than all of it read."""
+        offset, shape, itemsize = self._place(key)
+        pages = sum(len(cells.pages(offset % PAGE, shape, itemsize)) for _, cells in wanted)
+        return pages * PAGE * FEW < shape[0] * shape[1] * itemsize
+
     def _read(self, keys) -> float:
         """Read the byte ranges of these matrices from the data file once, in file order, merging
         ranges that touch (or sit a padding apart), so the pages are in the shared cache."""
@@ -432,6 +484,17 @@ class SkimStack(Skims):
         for layer, theirs in by_layer.values():
             layer.expect(theirs)
 
+    def stay(self, names) -> bool:
+        return all(layer.stay(names) for layer in self.layers)
+
+    def cells_of(self, wanted):
+        by_layer: dict[int, tuple[Skims, list]] = {}
+        for one in wanted:
+            layer = self._layer(one[1], one[2])
+            by_layer.setdefault(id(layer), (layer, []))[1].append(one)
+        for layer, theirs in by_layer.values():
+            yield from layer.cells_of(theirs)
+
     def warm(self, names, periods=None) -> float:
         periods = list(periods) if periods else self.periods()
         t = 0.0
@@ -449,6 +512,17 @@ class SkimStack(Skims):
 
     def __repr__(self) -> str:
         return f"SkimStack({' over '.join(repr(layer) for layer in self.layers)})"
+
+
+def _fill(fh: BinaryIO, offset: int, view: memoryview) -> None:
+    """Read the file from `offset` into the whole of `view`."""
+    fh.seek(offset)
+    got = 0
+    while got < len(view):
+        n = fh.readinto(view[got : got + (16 << 20)])  # type: ignore[attr-defined]
+        if not n:
+            raise DataError(f"{fh.name} ends in the middle of a skim")
+        got += n
 
 
 def _map_file(path: Path) -> mmap.mmap:

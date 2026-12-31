@@ -33,12 +33,14 @@ import numpy as np
 import polars as pl
 
 from ...errors import DataError, SpecError
+from ...gathered import gathering
 from ...spec import ChoiceModel, Sequence as SequenceSpec
 from ...timetable import Timetable
 from ..packages.decl import HOUSEHOLDS
 from ..world.links import partitioned_entities, reached
 from ..world.log import add_marks, round_mark
-from .choice import ChoiceResult, combine, run_prepared
+from .choice import ChoiceResult, combine, run_prepared, trip_ends
+from .chunks import skims_held
 
 if TYPE_CHECKING:
     from ..steps.step_context import StepContext
@@ -414,16 +416,24 @@ def _on_windows(ctx: StepContext, model: ChoiceModel, compiled, rows: pl.DataFra
     _numbered(model, compiled, rows, round_chunk)
     parts: list[ChoiceResult] = []
     marks = []
-    for r in sorted(rows[seq.rounds].drop_nulls().unique().to_list()):
-        df = rows.filter(pl.col(seq.rounds) == r)
-        res = run_prepared(compiled, round_chunk, df, streams=ctx.streams, kind="micro", keep=w.read)
-        if len(res.keys) == 0:
-            continue
-        assert res.kept is not None  # the key and `read`, as the choices have them; not held after the round
-        w.fill(res.kept, res.options)
-        res.kept = None
-        parts.append(res)
-        marks.append(round_mark(res.keys, r))
+    numbers = sorted(rows[seq.rounds].drop_nulls().unique().to_list())
+
+    def every() -> Iterable[pl.DataFrame]:
+        """Every round's rows, in the order that their trips are asked for."""
+        for r in numbers:
+            yield from rows.filter(pl.col(seq.rounds) == r).iter_slices(20_000)
+
+    with gathering(trip_ends(compiled, every, round_chunk), skims_held()):
+        for r in numbers:
+            df = rows.filter(pl.col(seq.rounds) == r)
+            res = run_prepared(compiled, round_chunk, df, streams=ctx.streams, kind="micro", keep=w.read)
+            if len(res.keys) == 0:
+                continue
+            assert res.kept is not None  # the key and `read`, as the choices have them; not held after the round
+            w.fill(res.kept, res.options)
+            res.kept = None
+            parts.append(res)
+            marks.append(round_mark(res.keys, r))
     result = combine(parts, model, labels=[str(a) for a in w.tt.alt_ids])
     result.rounds, result.read = add_marks(marks), _read(ctx, model, rows, result)
     if seq.keep and len(result.keys):  # the chosen times, on the chooser rows
