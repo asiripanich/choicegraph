@@ -275,7 +275,7 @@ all of them. A scenario waits for the one that it [starts from](future-years.md)
 **A scenario runs only the steps from its change on.** The steps before it would do again what they did in `runs/base`, so it takes them from there, with the same results:
 
 ```console
-$ choicegraph run . --scenario slower_transit
+$ choicegraph run . --scenario trip_time
 taking 33 of 45 steps from runs/base, starting at stop_frequency
 ```
 

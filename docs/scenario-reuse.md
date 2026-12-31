@@ -8,7 +8,7 @@
 
 ```console
 $ choicegraph run .
-$ choicegraph run . --scenario slower_transit
+$ choicegraph run . --scenario trip_time
 taking 33 of 45 steps from runs/base, starting at stop_frequency
 ```
 
