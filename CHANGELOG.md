@@ -9,7 +9,7 @@ can change between releases, and no compatibility shims are kept.
   leaves out ([fetch](docs/cli.md#fetch)).
 - **The app no longer stops for a moment at a word with many spaces after it** in the box of a formula, and a coefficient's name with many spaces is read at once.
 - **The app checks the name of a page file before it looks for it**, which matters on Windows.
-- **The app says to open only projects that you trust** where you pick a folder, as a project can run code. [SECURITY.md](SECURITY.md) says how to report a weakness in private.
+- **The app says to open only projects that you trust** where you pick a folder, as a project can run code. [SECURITY.md](https://github.com/asiripanich/choicegraph/blob/main/SECURITY.md) says how to report a weakness in private.
 - **The MTC starter's data comes from ActivitySim 1.6.0**, not from its newest version of the day. The files are the same today.
 - **The range of a change says what it holds.** It holds the average change of many runs 95 times in 100. `compare`, the app, the AI chat and the docs used to say so of the change in any other run, which falls in it less often, about 86 times in 100 in a test. No range is
   worked out otherwise. Where no household changed a row, it says `none changed` in place of a range with no width. [How sure is a forecast?](docs/how-sure.md#how-to-read-it) explains the method with a picture and a test of 40 seeds.
