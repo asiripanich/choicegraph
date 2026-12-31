@@ -29,6 +29,7 @@ No starter chooses otherwise than with 0.6.0.
 
 ### Commands
 
+- **The Run tab shows a study as one.** **Times of** lists a study once, with whether it is running, how many of its runs are done and **Stop**. A single run of it could stay picked, which said **finished** beside the study's count while its other runs still ran.
 - **`choicegraph prune` frees the disk that runs take.** It lists what can go and what you lose with it, and deletes only what you ask for: failed runs, checkpoints, the tables and choices of finished runs, or whole runs.
   The space it says is the space it frees, counting files that runs share once. In the app it is the **Disk space** page of the Project tab ([Free disk space](docs/run-output.md#free-disk-space)).
 - **`choicegraph benchmark` says how long a run of your project takes on your computer, and how much memory it needs.** It times whole runs, three by default, and reports the time, the run's own memory and the skims in memory. It refuses a computer on battery or busy ([benchmark](docs/cli.md#benchmark)).

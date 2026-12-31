@@ -2542,6 +2542,37 @@ def test_how_two_runs_went_stands_side_by_side(app, page, city):
     sees(page, "tour_mode coefficients changed")
 
 
+def test_the_run_tab_shows_a_study_that_goes_as_one(app, page, city):
+    folder = dashboard_city.drawn(city, draws=1, scenarios=[], moved=[])
+    meta = json.loads((folder / "study.json").read_text(encoding="utf-8"))
+    meta["runs"] = {
+        "base_000": {"status": "finished", "seconds": 1.0, "peak_gb": 0.1},
+        "base_001": {"status": "running"},
+    }
+    meta |= {
+        "status": "running",
+        "started": datetime.now().astimezone().isoformat(),
+        **process(),
+    }  # this process stands for the study's
+    (folder / "study.json").write_text(json.dumps(meta), encoding="utf-8")
+    go(page, app, "run?of=base")  # another run than the one that goes: a button says it runs, and goes there
+    who = page.locator(".r-who select")
+    back = page.get_by_role("button", name="limits is running: show it")
+    back.click()
+    sees(page, "1 of 2 runs", ".r-bar")
+    sees(page, "running", ".r-bar")
+    page.locator(".r-bar").get_by_role("button", name="Stop").wait_for()
+    assert sorted(who.locator("option").all_inner_texts()) == ["base", "limits (study)", "short_walks"]  # no run of it
+    who.select_option("base")
+    back.wait_for()
+    shutil.rmtree(city / "runs" / "short_walks")
+    (folder / "study.json").write_text(json.dumps(meta | {"status": "finished", "pid": 0}), encoding="utf-8")
+    go(
+        page, app, "run?of=limits/base_001"
+    )  # one run of it: the menu is still there to leave it, with base alone beside it
+    page.locator(".r-who select").select_option("base")
+
+
 def test_a_study_alone_stands_beside_its_own_run_of_the_project(app, page, city):
     dashboard_city.drawn(city, draws=2)
     go(page, app, "results?base=limits")
@@ -5855,7 +5886,7 @@ def test_on_a_phone_the_steps_fold_away_until_they_are_asked_for(app, page):
     page.wait_for_selector(".cdecisions", state="hidden")
     page.set_viewport_size({"width": 1200, "height": 800})
     fold.wait_for(state="hidden")
-    page.locator(".cdecisions").wait_for()
+    page.get_by_role("navigation", name="Choice models").wait_for()  # the second of two lists, a moment after Whole run
 
 
 def test_a_phone_shows_all_of_it_one_thing_under_the_other(shaped, page):
