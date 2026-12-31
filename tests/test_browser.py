@@ -43,6 +43,7 @@ from choicegraph.core.lint.render import to_html
 from choicegraph.core.project import Project
 from choicegraph.core.saved.runs import process
 from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.ui.network import Roads
 from choicegraph.ui.server import App
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city, copy_loop
@@ -2989,6 +2990,31 @@ def test_what_the_roads_and_the_lines_carry(app, page, city):
     side.get_by_role("heading", name="b1").wait_for()
     assert rows() == ["AM 40 80 +100%", "PM 20 40 +100%", "Whole day 60 120 +100%"]
     side.get_by_role("img", name="base: at most 45 riders; short_walks: at most 90 riders").wait_for()
+
+
+def test_the_card_of_a_road_says_which_piece_of_its_row_it_is(app, page, city, monkeypatch):
+    for run, scale in {"base": 1, "short_walks": 2}.items():
+        network_runs.assigned(city / "runs" / run, scale)
+    links = city / "runs" / "short_walks" / "outputs" / "roads" / "links.parquet"
+    less = pl.when(pl.col("link_id") == 3).then(pl.col("volume") * 0.75).otherwise("volume")
+    pl.read_parquet(links).with_columns(less).write_parquet(links)
+    network_runs.places(city)
+    names = pl.DataFrame({"link_id": list(network_runs.NAMES), "name": list(network_runs.NAMES.values())})
+    monkeypatch.setattr(Roads, "_file", lambda self, table, key: names if table == "links" else None)
+    go(page, app, "results?base=base&runs=short_walks&show=roads&see=change&time=AM")
+    side, table = page.locator(".cnet-side"), page.locator(".cnet-table")
+    row = side.get_by_role("button", name="Main Street east")
+    assert " ".join(row.inner_text().split()) == "Main Street east +78% +519 vehicles on 2.7 km"
+    row.click()
+    within = side.locator(".cnet-within")
+    within.wait_for()
+    said = "This piece, 1.1 km +100% Whole road, 2.7 km +78%"
+    assert " ".join(within.inner_text().split()) == said
+    assert within.locator("path").first.get_attribute("d").count("M") == 2  # the shape of both links
+    assert table.locator("tbody tr").first.inner_text().split()[-1] == "+100%"  # of link 1 alone
+    go(page, app, "results?base=base&runs=short_walks&show=roads&see=change&time=AM&pick=link:2")
+    side.get_by_role("heading", name="Main Street west").wait_for()
+    assert not side.locator(".cnet-within").count()  # a link that is a row by itself
 
 
 def test_who_uses_the_roads_and_the_lines(app, page, city):

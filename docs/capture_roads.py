@@ -66,7 +66,7 @@ def main(project: Path, out: Path, chromium: str | None = None) -> None:
         lay_under(page, "None")
         side.get_by_role("button", name=BRIDGE).click()
         page.locator(".cnet-table").wait_for()
-        picture(page, out / "ui-roads-link.png", most=943)  # the card goes on: cut between two rows
+        picture(page, out / "ui-roads-link.png", most=920)  # the card goes on: cut between two rows
         # a page of its own, as one that is open keeps its map where it is
         page = browser.new_page(viewport={"width": 1400, "height": 1060}, device_scale_factor=1.5)
         who = f"http://127.0.0.1:{server.port}/?token=pictures#{ASKS}&see=who&who=income:1&time=AM"
