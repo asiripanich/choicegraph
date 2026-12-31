@@ -107,13 +107,22 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      pull-requests: read
     steps:
       - name: Look at the results
         env:
           CHANGES: ${{ needs.changes.result }}
           CODE: ${{ needs.changes.outputs.code }}
           RESULT: ${{ needs.browser.result }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
+          # a newer push cancels this run, and that is no failure to tell anybody of
+          if [ -n "$PR" ] && [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)" != "$HEAD" ]; then
+            echo "a newer commit is tested instead"; exit 0
+          fi
           echo "changes: $CHANGES, code: $CODE, browser: $RESULT"
           [ "$CHANGES" = success ] || exit 1
           [ "$RESULT" = success ] || { [ "$CODE" = false ] && [ "$RESULT" = skipped ]; }
