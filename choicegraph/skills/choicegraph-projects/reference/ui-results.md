@@ -312,7 +312,7 @@ The page needs none of these, and says more with them:
 
 | Where | What it says | Without it |
 | --- | --- | --- |
-| `map:` in `project.yaml` | the [shapes of the zones](inputs.md#the-shapes-of-the-zones) | each zone is a dot, at its `x` and `y` or `lon` and `lat` in the zones table. With neither there is no map, and the page says what to add |
+| `map:` in `project.yaml` | the [shapes of the zones](inputs.md#the-shapes-of-the-zones) | each zone is a dot, at its `x` and `y` or `lon` and `lat` in the zones table. With neither there is no map, and the page says what to add, or has **Get it** when the project knows where the shapes are |
 | a column of text among the `attrs:` of the zones table | the name of each place; the first such column counts | *zone 614* |
 | `looks:` in a [`words.yaml`](ui.md#plain-names) | how a mode is drawn: `walk`, `bike`, `car`, `taxi` or `transit` | the page goes by its plain name, such as *Walk to bus*, and for a mode without one by the nest that it is in |
 | `asks:` in a [`words.yaml`](ui.md#plain-names) | what Explain calls a step, such as *School location* | the [plain name](ui.md#plain-names) of the step |

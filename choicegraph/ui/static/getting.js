@@ -10,19 +10,19 @@ const NONE = { status: "none" };
 // The command that the app started last, and what starts and stops one: {it, goes, busy, why, ask(body)}. reads: changes with the project;
 // ended(): when one has ended that went while the page was open
 export function useGetting(reads, ended) {
-  const [it, setIt] = useState(NONE), [times, setTimes] = useState(0), [busy, why, send] = useAsked();
+  const [it, setIt] = useState(NONE), [times, setTimes] = useState(0), [busy, why, send] = useAsked(), went = useRef(false);  // went: one goes, or was started here, and its end is to be told
   useEffect(() => {
     if (!OTHERS) return;  // in a browser tab there is no shell
-    let over = false, timer = null, went = false;
+    let over = false, timer = null;
     const look = () => api("get").then((got) => {
       if (over) return;
       setIt(got);
-      if (got.status === "running") { went = true; timer = setTimeout(look, 600); } else if (went && ended) ended();
+      if (got.status === "running") { went.current = true; timer = setTimeout(look, 600); } else if (went.current) { went.current = false; if (ended) ended(); }
     }, () => {});  // the page says itself that the app has gone
     look();
     return () => { over = true; clearTimeout(timer); };
   }, [reads, times]);
-  const ask = async (body) => { const out = await send("get", body); if (out) { setIt(out); setTimes((n) => n + 1); } };
+  const ask = async (body) => { const out = await send("get", body); if (out) { if (body.name) went.current = true; setIt(out); setTimes((n) => n + 1); } };
   return { it, goes: it.status === "running", busy, why, ask };
 }
 

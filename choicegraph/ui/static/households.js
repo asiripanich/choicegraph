@@ -3,8 +3,8 @@
 // trip and place to the choice behind it (household-choice.js). What is picked stands in the address:
 //
 // #explain/RUN/HOUSEHOLD/N/CHOICE      N: the number of a person, 0 for everyone; CHOICE: the id of a choice, model:key
-import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
-import { api, first, plural, useAway, useKept } from "./common.js";
+import { html, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
+import { api, first, OTHERS, plural, useAway, useKept } from "./common.js";
 import { asks, useAnswer } from "./answer.js";
 import { count } from "./choice-space.js";
 import {
@@ -12,6 +12,7 @@ import {
   timeSays, useClock, whereIs, whoseSays,
 } from "./day-timeline.js";
 import { HouseholdChoice, Legend, useChoice, Views } from "./household-choice.js";
+import { Got, ToGet, useGetting } from "./getting.js";
 import { Halves } from "./whole-model.js";
 import { ZoneMap } from "./zone-map.js";
 
@@ -25,7 +26,7 @@ const carsSay = (n) => n ? plural(n, "car") : "no car";
 // signature: changes with the project's files
 export function ExplainScreen({ place, visit, toRun, signature }) {
   const [finder, setFinder] = useKept("households.finder", { sort: "rare", page: 0, find: "" });
-  const [back, setBack] = useState(0);
+  const [back, setBack] = useState(0), came = useCallback(() => setBack((k) => k + 1), []);
   const [moving, setMoving] = useState(null);  // the run that is gone to
   const [lacks, setLacks] = useState(null);  // {run, id}: the household that was looked for in this run, and is not in it
   const again = `${back}|${signature}`;
@@ -119,7 +120,7 @@ export function ExplainScreen({ place, visit, toRun, signature }) {
       This is the first of its list. <button class="link" onClick=${() => setLacks(null)}>Close</button></p>` : null}</div>
     ${failed ? html`<div class="notice" role="alert"><span>${ended(failed)}</span>
       ${way ? html`<button class="link" onClick=${out}>${way}</button>` : null}</div>` : null}
-    ${gone ? null : html`<${Day} ...${shown.current} clock=${clock} open=${open} again=${again} />`}
+    ${gone ? null : html`<${Day} ...${shown.current} clock=${clock} open=${open} again=${again} came=${came} />`}
   </main>`;
 }
 
@@ -235,7 +236,21 @@ function Homes({ place, list, finder, setFinder, pick }) {
 const rareSays = ({ title, took, chance }) => `${title}: ${took}, ${chanceSays(chance)}`;
 
 // ---------------------------------------------------------------------- the map, the timeline and the panel
-function Day({ h, n, choice, zones, clock, open, again }) {
+// why there is no map, and the button that brings the shapes when the project knows where they are. came(): once they are there
+function NoMap({ why, again, came }) {
+  const [files, setFiles] = useState([]), getting = useGetting(again, came);
+  useEffect(() => {
+    if (!OTHERS) return;  // in a browser tab nothing can bring them
+    let stop = false;
+    api("settings?page=maps").then((page) => { if (!stop) setFiles(page.for_maps); }, () => {});  // without them the reason stands alone
+    return () => { stop = true; };
+  }, [again]);
+  return html`<div class="hh-nomap"><${Got} getting=${getting} />${files.length
+    ? html`<${ToGet} items=${files} head="There is no map yet" says="It needs the shapes of the zones, which are not on this machine." getting=${getting} />`
+    : html`<p class="hh-why mut">There is no map. ${sentence(why || "the run does not say where its zones are")}</p>`}</div>`;
+}
+
+function Day({ h, n, choice, zones, clock, open, again, came }) {
   const panel = useRef(null), go = useRef(open);
   go.current = open;
   const house = `${h.run}|${h.id}`, key = `${house}|${n}|${choice ? choice.id : ""}`;
@@ -261,7 +276,7 @@ function Day({ h, n, choice, zones, clock, open, again }) {
   const got = useAnswer("choice", choice ? asks("choice", { run: h.run, id: h.id, choice: choice.id }) : null, again);
   const seen = useChoice({ h, choice, got, places: there, drawing }), its = { h, n, choice, clock, open, seen };
   const map = () => {
-    if (there && !there.points) return html`<p class="hh-why mut">There is no map. ${sentence(there.why || "the run does not say where its zones are")}</p>${none ? html`<p class="hh-why">${none}</p>` : null}`;
+    if (there && !there.points) return html`<${NoMap} why=${there.why} again=${again} came=${came} />${none ? html`<p class="hh-why">${none}</p>` : null}`;
     if (!there && zones.error) return html`<p class="hh-why error">${ended(zones.error)}</p>`;
     return html`<div class="hh-map">${there ? html`<${DayMap} ...${its} drawing=${drawing} zones=${seen.zones} none=${none} />` : null}</div>`;
   };
