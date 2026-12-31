@@ -285,6 +285,7 @@ must bind every row at once says why in the `all_at_once` column of steps.csv.
 
 When a model's skims do not fit in the free memory, a step also keeps the skim values of its trips, up to `chunk_mb` more. So a mode choice or
 a tour's time reads each skim from the disk once, not at every chunk ([how](develop/skims.md#skims-larger-than-the-memory)).
+The estimate of a first run does not count it: give `--memory` about 0.5 GB less for each block at once. The next run goes by what a block really took.
 
 ## Why the choices do not change
 
