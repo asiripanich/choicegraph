@@ -5,7 +5,7 @@
     runs_dir: /scratch/runs    # the folder of the runs, instead of runs/ in the project
     memory: 16                 # GB the run may use, or a percent of the machine's (core.parallel.budget)
     cores: 4                   # the cores it may use, in threads and processes (machine.cores)
-    chunk_mb: 256              # the memory budget of each model step, in MB (null: every chooser at once)
+    chunk_mb: 512              # the memory budget of each model step, in MB (null: every chooser at once)
     heartbeat: 120             # seconds between the lines a run in blocks says how far it is (core.reporting.progress)
     sample: 1000               # as sample: in project.yaml: the households a run uses here
     options: {workplaces: w.csv}   # the project's own options, as options: in project.yaml
