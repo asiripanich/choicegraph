@@ -2679,7 +2679,7 @@ def test_the_first_page_imports_a_project_and_opens_another(tmp_path, first_page
     page.get_by_role("button", name="ours today").wait_for(state="hidden")
 
     mine = page.get_by_role("form", name="From a starter")
-    mine.get_by_role("button", name="A project of mine").click()
+    mine.get_by_role("radio", name="A project of mine").check()
     mine.get_by_label("Project", exact=True).fill("city")
     mine.get_by_label("Name").fill("city")
     mine.get_by_role("button", name="Make it").click()
@@ -4908,6 +4908,35 @@ def shape(root: Path, areas: dict[int, tuple[float, float, float, float]]) -> No
         features.append({"type": "Feature", "properties": {"zone_id": zone}, "geometry": area})
     zones = json.dumps({"type": "FeatureCollection", "features": features})
     (root / "inputs" / "zones.geojson").write_text(zones, encoding="utf-8")
+
+
+@pytest.fixture
+def unshaped(lived, tmp_path):
+    """The same project, whose shapes are not there yet, with the command that brings them."""
+    root = shutil.copytree(lived, tmp_path / "project")
+    shape(root, AREAS)
+    (root / "inputs" / "zones.geojson").rename(root / "kept.geojson")
+    (root / "get.py").write_text("import shutil, sys\nshutil.copy(*sys.argv[1:])\n", encoding="utf-8")
+    with (root / "project.yaml").open("a", encoding="utf-8") as project:
+        project.write(
+            "map: {zones: inputs/zones.geojson}\nfetch:\n  the shapes:\n    files: [zones.geojson]\n"
+            "    command: '{python} {here}/get.py {here}/kept.geojson {inputs}/zones.geojson'\n"
+        )
+    yield from served(root)
+
+
+def test_explain_brings_the_shapes_that_its_map_lacks(unshaped, page, tmp_path):
+    def pointless(route):  # its zones have points, which a map draws without shapes: as if they had none
+        answer = route.fetch()
+        shaped = (tmp_path / "project/inputs/zones.geojson").exists()
+        route.fulfill(response=answer, json=answer.json() if shaped else {**answer.json(), "points": None})
+
+    page.route("**/api/map?*", pointless)
+    go(page, unshaped, "explain/base")
+    page.get_by_role("status").filter(has_text="There is no map yet").wait_for()
+    page.get_by_role("button", name="Get it").click()
+    page.get_by_role("button", name="Run it").click()
+    page.locator(".hh-map").wait_for()  # with no reload
 
 
 def told(app, route: str, run: str = "base", **query: object) -> dict:

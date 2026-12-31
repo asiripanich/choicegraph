@@ -20,7 +20,7 @@ COLUMNS = ["You want to", "Python", "Command line", "App", "AI chat"]
 
 # a screen of the app, as docs/_help.yaml names it (`at:`) -> a row that the app can do there
 SCREENS = {
-    "start": "Make a project from a starter",
+    "start": "Make a project from a starter or an example",
     "project": "Change a constant or a setting",
     "project/data": "Use your own data files",
     "project/tables": "See the tables and their columns",

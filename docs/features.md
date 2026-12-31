@@ -13,7 +13,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 
 | You want to | Python | Command line | App | AI chat |
 | --- | --- | --- | --- | --- |
-| Make a project from a starter | ○ | ✅ `new` | ✅ first page | ○ |
+| Make a project from a starter or an example | ○ | ✅ `new` | ✅ first page, which downloads its data too | ○ |
 | Bring in ActivitySim configs | ○ | ✅ `import activitysim` | ✅ first page | ○ |
 | Check it against an ActivitySim run | ○ | ✅ `compare activitysim` | ✅ Against ActivitySim | ○ |
 | Use your own data files | ✅ `cg.open` | ✅ `run --inputs-dir` | ✅ Project › Input tables | ✕ it never changes the project |
