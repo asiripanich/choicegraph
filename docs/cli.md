@@ -715,8 +715,8 @@ In a file or a pipe it prints [a row for each step](run-output.md#the-time-and-m
 |---|---|
 | `--packages`, `--flow`, `--sample`, `--option`, `--inputs-dir`, `--skims-dir` | as in [every command](#every-command). A run of another flow is named after the flow |
 | `--scenario NAME` | run [a scenario](scenarios.md#run-it), saved to `runs/NAME`. It also takes a file, `FILE.yaml`, or several names, `a,b` |
-| `--base RUN` | the run whose road times and shadow prices a scenario starts from, instead of [the one that it would take](scenarios.md#starting-from-another-run) |
-| `--cold` | start a scenario's loop from the project's own skims, and its shadow prices afresh |
+| `--base RUN` | the run that a scenario takes the steps before its change from, with its road times and shadow prices, instead of [the one that it would take](scenario-reuse.md) |
+| `--cold` | run every step of a scenario, its loop from the project's own skims and its shadow prices afresh |
 | `--seed K` | the seed of the random draws, instead of project.yaml's |
 | `--seeds N` | run with N seeds, saved to `runs/NAME/seed_K`, for [the range of what one run can't tell](how-sure.md#when-to-run-several-seeds), such as traffic |
 | `--mode fractional` | [weighted segments](concepts/packages.md#how-choices-are-drawn) instead of individuals (`micro`, the default). The run stops at the start if a step needs one choice for each row |
@@ -753,7 +753,7 @@ In a file or a pipe it prints [a row for each step](run-output.md#the-time-and-m
 | option | meaning |
 |---|---|
 | `--until STEP` | stop before the step and save a checkpoint |
-| `--checkpoint all` | save a checkpoint after every step, or after the steps named: `--checkpoint a,b` |
+| `--checkpoint all` | save a checkpoint after every step, after each stage (`stages`), after none (`none`), or after the steps named (`a,b`). Default: `stages` for a run that [scenarios start from](scenario-reuse.md) |
 | `--checkpoint-keep latest` | keep only the newest checkpoint |
 | `--from RUN` | carry on from a checkpoint, through the rest of the run |
 | `--resume-after STEP` | with `--from`: carry on from the checkpoint made after this step |

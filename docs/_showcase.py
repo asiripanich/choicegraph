@@ -105,6 +105,7 @@ def build(docs: Path, root: Path) -> None:
         "spec-to-choice",
         "cdap",
         "scenario-runs",
+        "scenario-takes-steps",
         "scenario-tree",
         "turn-the-tree",
         "two-zone",

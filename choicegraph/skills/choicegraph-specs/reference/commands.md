@@ -601,13 +601,13 @@ options:
   --seeds N             run the project, or each scenario of --scenario, N times, with the seed
                         and the ones after it, each saved to runs/NAME/seed_K. Run the base and a
                         scenario with the same --seeds, and compare gives the range of each change
-  --cold                start a scenario's loop from the project's skims and its shadow prices
-                        afresh, as the base run did, instead of from the base run's final road
-                        times and prices
-  --base RUN            the base run whose final road times and shadow prices a scenario starts
-                        from: a run's name or its folder (default: the run of the scenario that it
-                        starts from, else the run of its flow without a scenario, base). compare
-                        then puts the run beside that one
+  --cold                run every step of a scenario, its loop from the project's skims and its
+                        shadow prices afresh, as the base run did, instead of taking the steps
+                        before its change, the final road times and the prices from the base run
+  --base RUN            the run that a scenario takes the steps before its change from, and starts
+                        from the final road times and shadow prices of: a run's name or its folder
+                        (default: the run of the scenario that it starts from, else the run of its
+                        flow without a scenario, base). compare then puts the run beside that one
   --mode {micro,fractional}
                         default micro
   --sample N|PERCENT|IDS
@@ -627,8 +627,9 @@ options:
   --until STEP          stop before this step and save a checkpoint to the run's folder, to carry
                         on from with --from
   --checkpoint STEPS    save a checkpoint to the run's state/checkpoints/ folder after these steps
-                        as the run goes: all, none or step names a,b (default: checkpoints: under
-                        save: in project.yaml, else none)
+                        as the run goes: all, stages (the last step of each stage), none or step
+                        names a,b (default: checkpoints: under save: in project.yaml, else stages
+                        for a run that scenarios start from)
   --checkpoint-keep {all,latest}
                         latest leaves only the newest checkpoint folder, for tight disks
   --resume-after STEP   with --from a run's folder: carry on from the checkpoint made after this

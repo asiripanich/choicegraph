@@ -21,6 +21,7 @@ library of choice models that is the package's own folder; tests/test_layout.py 
 
 The modules beside project.py are the commands, one each: launch.py (`choicegraph run` and `choicegraph.run`),
 side_by_side.py (several runs at once), study.py (`choicegraph study`) with study_results.py and study_page.py (what its
-runs say, and the page of it), compile_kernels.py, benchmark.py (`choicegraph benchmark`), compare.py with compare_benefits.py (who gains), prune.py (`choicegraph prune`), status.py, new.py, own_files.py (`copy`) and
+runs say, and the page of it), compile_kernels.py, benchmark.py (`choicegraph benchmark`), compare.py with compare_benefits.py (who gains), prune.py (`choicegraph prune`), status.py,
+reuse.py (the steps that a scenario takes from the run it starts from), new.py, own_files.py (`copy`) and
 agent_skills.py. They may use every layer.
 """

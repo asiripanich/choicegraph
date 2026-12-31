@@ -272,9 +272,12 @@ def pack_code(file: Path) -> None:
 
 
 def run(project: Path) -> None:
-    """The saved run, made without Numba as in the tab: with 25 zones that takes less time than to compile."""
+    """The saved run, made without Numba as in the tab: with 25 zones that takes less time than to compile. Without checkpoints, which
+    a page would download for nothing: the tab's Python is another one, so its scenarios take no step from this run."""
     plain = "import sys; sys.modules['numba'] = None; from choicegraph.cli import main; sys.exit(main(sys.argv[1:]))"
-    subprocess.run([sys.executable, "-c", plain, "run", str(project), "--name", RUN], check=True)
+    subprocess.run(
+        [sys.executable, "-c", plain, "run", str(project), "--name", RUN, "--checkpoint", "none"], check=True
+    )
 
 
 def make_agency(name: str, within: Path, examples: Path, cache: Path) -> Path:

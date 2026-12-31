@@ -27,7 +27,7 @@ uv run python benchmarks/release/run.py v0.7.0 --check       # after the tag: is
 
 | Set | Settings | Runs |
 | --- | --- | --- |
-| on the Mac | `--cores 8 --workers 8 --memory 20` | Bay Area 3 times (the middle one counts), San Diego once |
+| on the Mac | `--cores 8 --workers 8 --memory 32` | Bay Area 3 times (the middle one counts), San Diego once |
 | on 4 cores | `--cores 4 --memory 14` | the same |
 
 Shadow prices are on, the draws are Monte Carlo and every household runs. The kernels are compiled first, and the skims are

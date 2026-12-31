@@ -12,7 +12,7 @@ combinations of periods, and the form a skim store's matrices are read in (`by_p
 from __future__ import annotations
 
 import ast
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, NoReturn
 
@@ -357,6 +357,35 @@ def coefficient_rows(plan: KernelPlan, compiled: Any, bound: Evaluator) -> tuple
     return group.ravel(), coefs
 
 
+def of_periods(legs: Sequence[Leg]) -> list[str]:
+    """The od: keys of the periods that legs are read in. One fixed to a period (od.X__MD) never changes."""
+    free = {leg.period for leg in legs if not leg.pinned}
+    return [key for key in ("period", "back_period") if key in free]
+
+
+def combinations(
+    plan: KernelPlan, bound: Evaluator, row: np.ndarray | None = None
+) -> list[tuple[np.ndarray, dict[str, str]]]:
+    """[(which pairs, the label of each period they go in, by its od: key)], for each combination of periods among the
+    pairs. row: as in `by_periods`."""
+    periods: dict[str, Any] = {key: bound.od(key) for key in of_periods(plan.legs)}
+    combo = np.zeros(bound.n, dtype=np.int64)
+    for groups in periods.values():
+        combo = combo * len(groups.labels) + groups.codes
+    used = np.unique(combo).tolist()
+    if len(used) == 1:
+        found = [np.arange(bound.n if row is None else len(row))]
+    else:
+        of_pair = combo if row is None else combo[row]
+        found = [np.flatnonzero(of_pair == c) for c in used]
+    out = []
+    for pairs in found:
+        if len(pairs):
+            chooser = pairs[0] if row is None else row[pairs[0]]  # one of them tells the periods of all
+            out.append((pairs, {key: str(g.labels[g.codes[chooser]]) for key, g in periods.items()}))
+    return out
+
+
 def by_periods(
     plan: KernelPlan,
     bound: Evaluator,
@@ -373,18 +402,7 @@ def by_periods(
     ends: the position in the skims of an end of a leg, for some of the pairs (their numbers), as a column or a row of
     them for each pair; None for every zone. The skims are told what is about to be read (`Skims.expect`)."""
     skims: Any = bound.ctx.skims
-    free = {leg.period for leg in plan.legs if not leg.pinned}  # a leg fixed to a period (od.X__MD) never changes
-    periods: dict[str, Any] = {key: bound.od(key) for key in ("period", "back_period") if key in free}
-    combo = np.zeros(bound.n, dtype=np.int64)
-    for groups in periods.values():
-        combo = combo * len(groups.labels) + groups.codes
-    used = np.unique(combo).tolist()
-    if len(used) == 1:
-        found = [np.arange(bound.n if row is None else len(row))]
-    else:
-        of_pair = combo if row is None else combo[row]
-        found = [np.flatnonzero(of_pair == c) for c in used]
-
+    found = combinations(plan, bound, row)
     expected: list[tuple[str, str, bool, Cells]] = []
     shared: dict[tuple[int, str, str], Cells] = {}
 
@@ -392,30 +410,22 @@ def by_periods(
         """What call k reads of a leg between these ends."""
 
         def find():
-            row, column = ends(frm, found[k]), ends(to, found[k])
+            row, column = ends(frm, found[k][0]), ends(to, found[k][0])
             if row is None or column is None:  # every zone, at one end: whole rows
                 return (np.arange(len(skims.zone_ids)) if row is None else row.ravel()), None
             return row, column
 
         return shared.setdefault((k, frm, to), Cells(find))
 
-    def matrix(k: int, leg: Leg, chooser: int) -> Any:
+    def matrix(k: int, leg: Leg) -> Any:
         turned = transposed is not None and transposed(leg)
-        if leg.pinned:
-            label = leg.pinned
-        else:
-            groups = periods[leg.period]
-            label = str(groups.labels[groups.codes[chooser]])
+        label = leg.pinned or found[k][1][leg.period]
         expected.append((leg.name, label, turned, cells(k, *((leg.to, leg.frm) if turned else (leg.frm, leg.to)))))
         if isinstance(skims, TwoZoneSkims):
             return small_leg(skims, leg.name, label, turned)
         return _leg_arrays((skims.transposed if turned else skims.matrix)(leg.name, label))
 
-    calls = []
-    for k, pairs in enumerate(found):
-        if len(pairs):
-            chooser = pairs[0] if row is None else row[pairs[0]]  # one of them tells the periods of all
-            calls.append((pairs, tuple(matrix(k, leg, chooser) for leg in plan.legs)))
+    calls = [(pairs, tuple(matrix(k, leg) for leg in plan.legs)) for k, (pairs, _) in enumerate(found)]
     if expected and isinstance(skims, Skims):
         skims.expect(expected)
     return calls

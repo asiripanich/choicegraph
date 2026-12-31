@@ -413,9 +413,7 @@ def test_several_scenarios_run_each_in_a_process(loop, capsys, monkeypatch):
     assert "dear: failed (exit code 3)" in out and "cheap: finished" in out and str(loop / "runs" / "cheap") in out
     ran.clear()
     main(["run", str(loop), "--scenario", "dear,cheap", "-q", "--checkpoint", "all", "--at-once", "2"])
-    assert len(ran) == 2 and all(
-        "--cores" in argv and "--memory" not in argv for argv in ran
-    )  # refused beside --checkpoint
+    assert len(ran) == 2 and all("--cores" in argv and "--memory" in argv for argv in ran)  # each has its share
     ran.clear()
     assert main(["run", str(loop), "--scenario=dear,nope"]) == 2  # a misspelt name stops them all
     assert "has no scenarios/nope.yaml" in capsys.readouterr().err and ran == []

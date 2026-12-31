@@ -3910,10 +3910,9 @@ def test_a_setting_with_several_forms_is_written_as_the_one_that_is_picked(app, 
     page.get_by_role("switch", name="Tables and choices").click()
     sees(page, "Only the results stay.")
     sees(page, "was Kept")
-    page.get_by_role("group", name="Checkpoints").get_by_role("button", name="Every step").click()
+    page.get_by_label("Checkpoints").select_option("all")
     sees(page, "checkpoints need the tables and the choices")  # it is refused, and shows as it was
-    none = page.get_by_role("group", name="Checkpoints").get_by_role("button", name="None")
-    assert none.get_attribute("aria-pressed") == "true"
+    assert page.get_by_label("Checkpoints").input_value() == "auto"
     page.get_by_role("complementary").get_by_role("button", name="Run size and speed").click()
     page.get_by_label("Households here").select_option("share")
     page.get_by_role("button", name="Undo Households here").wait_for()
@@ -5169,6 +5168,11 @@ def test_the_day_of_one_person_has_a_line_for_each_mode(days, page):
             ["Taxi", "taxi", "Taxi", each("taxi"), False],
             ["By ferry", "dot", "By ferry", each(""), False],
         ]
+        # each line is drawn as the map draws a trip by its mode: walk in dots, the others here solid, and none of them double
+        drawn = lanes.evaluate_all(
+            "rows => rows.map((row) => [...row.querySelectorAll('.hh-way line')].map((e) => e.hasAttribute('stroke-dasharray')))"
+        )
+        assert drawn == [[True], [False], [False], [False]]
 
 
 def test_a_choice_that_was_changed_later_and_a_time_after_midnight_say_so(days, page):
@@ -6260,6 +6264,22 @@ def test_help_finds_a_topic_and_plays_its_video_and_gives_the_keyboard_back(app,
     panel.get_by_role("button", name="Close").click()
     expect(panel).to_have_count(0)
     expect(button).to_be_focused()
+
+
+def test_help_leaves_the_keyboard_in_its_box_that_is_used_as_it_opens(app, helped):
+    page = helped
+    page.goto(f"{app.url}#run")
+    page.get_by_role("button", name="Help", exact=True).wait_for()
+    # in one go, so that the box is taken the moment that it is there, before anything that the panel puts off
+    stays = page.evaluate("""async () => {
+        document.querySelector(".help-open").click();
+        for (let i = 0; i < 100 && !document.querySelector(".help input"); i++) await null;
+        const box = document.querySelector(".help input");
+        box.focus();
+        await new Promise((done) => setTimeout(done, 300));
+        return document.activeElement === box;
+    }""")
+    assert stays
 
 
 @pytest.mark.parametrize("width", [402, 360])

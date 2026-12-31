@@ -66,8 +66,9 @@ from .packages.depends import StepReads
 from .packages.runplan import PlanLoop, Ref, RunPlan, make_run_plan, step_id
 from .panels import kept as panels_kept
 from .reporting import runlog
-from .reporting.progress import Progress, passed, saved_steps
-from .saved import checkpoints, passes, resume as saved_resume, runs, state as saved_state, warm
+from .reporting.progress import Progress, passed, saved_steps, taken_steps
+from .saved import checkpoints, fingerprint, passes, resume as saved_resume, runs, state as saved_state, warm
+from .saved.checkpoints import Under
 from .saved.why import explain
 from .settings import coefficient_rows
 from .settings.options import (
@@ -213,6 +214,7 @@ class Project:
         self._read_back: dict | None = None  # its run.json, when it was loaded to be read, not carried on from
         self._ran: list[str] = []  # the packages run so far, for the summaries
         self._files: dict[str, str] = {}  # table -> the hash of the file that a model's spec names for it
+        self._read_in: dict = {}  # what else it read as it started: the inputs and the code (core.saved.fingerprint)
         self._made: dict[str, saved_resume.Made] = {}  # step -> what it was made of when it ran (core.saved.resume)
         self.results: dict[str, ChoiceSummary] = {}
         self._matrices: dict[str, OdMatrices] = {}  # name -> od_matrices steps read
@@ -263,6 +265,7 @@ class Project:
             self._leave_out(graph)
         self.world.skim_catalog = build_catalog(decl.skims, decl.root, self.options, decl.scaling)
         if build:
+            self._read_in = fingerprint.of(decl, self.options, self._logs)
             if team.alone:  # a run of its own, starting: its skims are those of the OMX files as they are now
                 self.world.skim_catalog.refresh()
             whole = set(self.packages) == set(decl.packages)
@@ -759,6 +762,11 @@ class Project:
             else None
         )
         return self._reasons_override or own or self.decl.save.reasons
+
+    @property
+    def _logs(self) -> str:
+        """What the choice log keeps beside the choices."""
+        return f"reasons {self._reasons_override or self.decl.save.reasons}, margin {self._keep_margin}"
 
     def _reasons_scope(self, step: ModelStep) -> Scope:
         return Scope(self._reasons_setting(step), self.world)
@@ -1519,7 +1527,7 @@ class Project:
         shared: bool = False,
         carried: Carried | None = None,
         cold: bool = False,
-        scenario: str | None = None,
+        under: Under | None = None,
         first: Path | None = None,
     ) -> "Project":
         """resume, for a run in blocks and for `choicegraph run --from`.
@@ -1537,8 +1545,7 @@ class Project:
         first: of the first phase of a run in blocks that carries on from a checkpoint, that one: its folder, which the run has
         checked, and of which `folder` is a part.
 
-        scenario: carry on under this scenario of the project and not the checkpoint's own (none): a pass of a
-        calibration, whose rows change only files that steps after the checkpoint read (core.calibration.calibrate)."""
+        under: carry on as another run than the checkpoint's, which changes only what the steps after it read."""
         folder = Path(folder)
         temporary = into is None
         into = Path(tempfile.mkdtemp(prefix="choicegraph-resume-")) if into is None else Path(into)
@@ -1551,7 +1558,7 @@ class Project:
                 saves=saves,
                 shared=shared,
                 carried=carried,
-                scenario=scenario,
+                under=under,
             )
             if passes.META in meta:
                 raise SpecError(
@@ -1570,7 +1577,7 @@ class Project:
                     f"whose earlier iterations are not in the tables. Save a checkpoint before the loop and "
                     f"resume that: the loop then runs from its start"
                 )
-            if first is None:
+            if first is None and (under is None or under.own is None):  # it was checked already
                 saved_resume.check(project, meta["state"], folder)
             saved_resume.check_tables(project, meta["packages"], meta["state"], first or folder)
         except Exception:
@@ -1585,7 +1592,9 @@ class Project:
         if carried is None:  # a run of its own from here on: what the steps before the checkpoint left is its own too
             project._segments = panels_kept.to_keep(project.decl, project.declarations, project._given)
             checkpoints.copy_outputs(folder, into)
-            project.warm = warm.find(project, project._mode, cold=cold, into=into, ran=meta)
+            own = None if under is None else under.own
+            ran, base = (meta, None) if own is None else (None, own.base)
+            project.warm = warm.find(project, project._mode, cold=cold, base=base, into=into, ran=ran)
             prices = Layout(into).shadow  # its own copy: the checkpoint's folder may be written again as this run goes
             if project._saved_from is not None and project._saved_from.exists():
                 shutil.copytree(project._saved_from, prices, dirs_exist_ok=True)
@@ -1605,7 +1614,7 @@ class Project:
         saves: Sequence[Path] = (),
         shared: bool = False,
         carried: Carried | None = None,
-        scenario: str | None = None,
+        under: Under | None = None,
     ) -> "tuple[Project, dict]":
         meta = runs.read(folder)
         if "saved_run" not in meta:  # written when the run is saved, at its end
@@ -1632,27 +1641,34 @@ class Project:
         metas = [meta, *(runs.read(save) for save in parts[1:])]
         root = Path(inputs) if inputs else runs.project_of(folder, meta)
         named = (saved or {}).get("packages", meta["packages"])
+        own = None if under is None else under.own
         project = cls(
             ProjectDecl.load(
                 root,
                 use,
                 flow=meta.get("flow"),
-                scenario=scenario or (meta.get("scenario") if use else runs.scenario_of(folder, meta, root)),
+                scenario=under.scenario
+                if under is not None
+                else (meta.get("scenario") if use else runs.scenario_of(folder, meta, root)),
                 seed=meta.get("seed"),  # the run may have been given --seed
             ),
             meta["packages"] if use or log_to is None else named,  # today's are for the steps still to run
-            {**meta["options"], **(saved or {}).get("given", {})},
+            {**meta["options"], **(saved or {}).get("given", {})} if own is None else own.options,
             run_id=meta["run_id"],
             build=False,
             run_dir=run_dir,
             team=team,
         )
         project._packages_named, project._packages_told = named, saved is None or "packages" in saved
-        project._option_sources = meta["option_sources"]
+        if own is None:
+            project._option_sources = meta["option_sources"]
         if saved is not None:
-            project.settings = saved.get("project", project.settings)
+            told = saved.get("project", project.settings)
+            # nothing else can differ (core.reuse); the seed is given to the project above as if the command had
+            project.settings = told if own is None else {**project.settings, "seed": told.get("seed")}
             project._mode, project._ran = saved.get("mode", "micro"), list(saved["ran"])
             project._made, project._files = saved_resume.noted(saved), saved.get("files", {})
+            project._read_in = {k: saved[k] for k in fingerprint.KEYS if k in saved}
             # a saved pass (core.saved.passes) is read as a run that is over: its choices are explained as they were made
             project._upto = None if saved["upto"] is None or passes.META in meta else tuple(saved["upto"])
         catalog, zones = project.world.skim_catalog, project.world.zones  # from project.yaml's skims:
@@ -1696,7 +1712,10 @@ class Project:
             saved_state.read(project, folder, saved, project.world._shares, only, versions, states)
         if carried is None:
             project.warm = warm.Warm.recorded(meta)
-            project.progress.before = saved_steps(here.steps)
+            before = saved_steps(here.steps)
+            project.progress.before = (
+                before if log_to is None else taken_steps(before, checkpoints.origin(folder)["run"])
+            )
             project._skip.read(here, meta["skipped"])
         else:
             project._loop = carried.loop

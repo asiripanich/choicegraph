@@ -232,7 +232,7 @@ from the order blocks are added.
 
 A saved run records a hash of the files each step read. `choicegraph status` says which steps
 an edit made stale, and `choicegraph run --from` carries on from the latest checkpoint before
-the first stale step, when the run saved checkpoints (`--checkpoint`). Changing a
+the first stale step. A [scenario](scenario-reuse.md) does so by itself, from the run that it starts from. Changing a
 coefficient in a late model then does not mean running every model before it again.
 ActivitySim can also resume from a named checkpoint; choicegraph adds the check of which steps
 an edit made stale. This has not been timed.
