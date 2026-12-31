@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/fc442c28dc4e2ef1854e8039e4c0e0390f9c3342">fc442c2</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/aed242c62f02ee1591ddcca2807805ddd407caf0">aed242c</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -480,6 +480,7 @@
 <span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="n">estimate</span> <span class="n">NAME</span> <span class="n">PROJECT</span>                           <span class="c1"># experimental: fit a model's coefficients to what a survey's people chose</span>
 <span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="n">config</span> <span class="n">PROJECT</span>                                  <span class="c1"># print what project.yaml resolves to, each value with the file it came from (no run)</span>
 <span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="nb">list</span> <span class="n">PROJECT</span>                                    <span class="c1"># list the project's saved runs: name, status, time, memory, households, disk</span>
+<span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="n">prune</span> <span class="n">PROJECT</span>                                   <span class="c1"># free the disk that the runs take: lists what can go, and deletes only what you ask for</span>
 <span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="n">compare</span> <span class="n">RUN</span> <span class="n">PROJECT</span>                             <span class="c1"># scenarios' runs beside their base run: summaries, trips, roads, time and memory</span>
 <span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="n">compare</span> <span class="n">activitysim</span> <span class="n">OUTPUT</span> <span class="n">PROJECT</span>              <span class="c1"># whether each model of a project chooses what ActivitySim chose, from its output folder</span>
 <span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="n">calibrate</span> <span class="n">CALIBRATION</span> <span class="n">PROJECT</span>                   <span class="c1"># move coefficients until summaries meet their targets: calibrate NAME reads calibrations/NAME/calibration.yaml</span>

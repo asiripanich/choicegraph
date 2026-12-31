@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/fc442c28dc4e2ef1854e8039e4c0e0390f9c3342">fc442c2</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/aed242c62f02ee1591ddcca2807805ddd407caf0">aed242c</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -462,6 +462,8 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">prune</span></code> frees the disk that runs take.</strong> It lists what can go and what you lose with it, and deletes only what you ask for: failed runs, checkpoints, the tables and choices of finished runs, or whole runs.
+The space it says is the space it frees, counting files that runs share once. In the app it is the <strong>Disk space</strong> page of the Project tab (<a class="reference internal" href="../run-output.html#free-disk-space"><span class="std std-ref">Free disk space</span></a>).</p></li>
 <li><p><strong>The map of Results stays where you moved it.</strong> Choosing another <strong>By zone of</strong>, <strong>Show</strong> or choice model used to draw the whole region again. It now keeps your zoom and position, on the map of Who gains too.</p></li>
 <li><p><strong>Explain shows why the likeliest alternative was not chosen.</strong> In a run with <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code>, <strong>What was available</strong> draws each alternative's utility as its deterministic part and its random draw, highest total first, with how far each
 is below the chosen one. <strong>prob.</strong> sorts by probability. A choice of a sampled zone opens on the sampled zones. <strong>What would have changed it</strong> is gone from the app; <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">explain</span> <span class="pre">--what-if</span></code> still answers it (<a class="reference internal" href="../ui-results.html#one-choice"><span class="std std-ref">One choice</span></a>).</p></li>

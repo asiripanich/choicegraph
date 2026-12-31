@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/fc442c28dc4e2ef1854e8039e4c0e0390f9c3342">fc442c2</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/aed242c62f02ee1591ddcca2807805ddd407caf0">aed242c</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -500,7 +500,11 @@ on each page of the tab, in <a class="reference internal" href="ui.html"><span c
 <td><p><a class="reference internal" href="#saved-outputs">Saved outputs</a></p></td>
 <td><p>tables and choices, checkpoints, the folder of the runs</p></td>
 </tr>
-<tr class="row-even"><td><p><strong>Files</strong></p></td>
+<tr class="row-even"><td><p></p></td>
+<td><p><a class="reference internal" href="#disk-space">Disk space</a></p></td>
+<td><p>what the runs take, and deleting some of it</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Files</strong></p></td>
 <td><p><a class="reference internal" href="#settings-files">Settings files</a></p></td>
 <td><p>the files themselves</p></td>
 </tr>
@@ -738,6 +742,14 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </table>
 </div>
 </section>
+<section id="disk-space">
+<h2>Disk space<a class="headerlink" href="#disk-space" title="Link to this heading">¶</a></h2>
+<p><img alt="Disk space: a box for each part that can go, with what you lose and what it frees, then a box for each whole run. Two parts are ticked, and the button says Free 2.5 MB" src="_images/ui-project-disk.png" /></p>
+<p>The page measures the runs and lists what can go. <strong>By kind</strong> leaves the results of finished runs. <strong>Whole runs</strong> deletes a run with its results. Tick some, and the button says what
+they free together. Press it, and the app asks once more, with what you lose. There is no undo, and nothing goes by itself.</p>
+<p>A run that is going, or that a going run starts from, can't be ticked. Inputs, skims and models are never touched.
+The same from a terminal: <a class="reference internal" href="cli.html#prune"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">prune</span></code></span></a>.</p>
+</section>
 <section id="files">
 <span id="settings-files"></span><h2>Settings files<a class="headerlink" href="#files" title="Link to this heading">¶</a></h2>
 <figure class="cg-video">
@@ -848,6 +860,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <li><a class="reference internal" href="#how-it-runs">Choice simulation</a></li>
 <li><a class="reference internal" href="#run-size-and-speed">Run size and speed</a></li>
 <li><a class="reference internal" href="#what-a-run-keeps">Saved outputs</a></li>
+<li><a class="reference internal" href="#disk-space">Disk space</a></li>
 <li><a class="reference internal" href="#files">Settings files</a></li>
 </ul>
 </li>
