@@ -573,3 +573,24 @@ def test_the_csv_of_a_scenario_goes_and_comes_back_with_it_and_is_a_change_of_it
     assert ws.changes()["total"] == 1 and not csv.exists()  # the CSV is part of the scenario
     ws.undo({"all": True})
     assert "-0.7" in csv.read_text() and file.exists()
+
+
+def test_a_list_is_added_and_changed_with_or_without_its_brackets(child):
+    ws = Workspace(child)
+
+    def held() -> dict:
+        return dict(ProjectDecl.load(child).constants.values)
+
+    put(ws, "constants.yaml", "active", "WALK, BIKE", was=None)
+    put(ws, "constants.yaml", "codes", "[1, 2]", was=None)
+    put(ws, "constants.yaml", "places", "'NO', ON,", was=None)
+    assert (held()["active"], held()["codes"], held()["places"]) == (["WALK", "BIKE"], [1, 2], ["NO", "ON"])
+    for typed, means in (("WALK, BIKE, TAXI", ["WALK", "BIKE", "TAXI"]), ("WALK", ["WALK"]), ("[BIKE]", ["BIKE"])):
+        put(ws, "constants.yaml", "active", typed)
+        assert held()["active"] == means
+    put(ws, "constants.yaml", "codes", "3")
+    assert held()["codes"] == [3]
+    with pytest.raises(EditError, match="write 1000 without the comma"):
+        put(ws, "constants.yaml", "codes", "1,000")
+    with pytest.raises(EditError, match="does not read as YAML|fuel"):  # a number stays one
+        put(ws, "constants.yaml", "fuel", "1,5")

@@ -91,7 +91,7 @@ The shapes of the zones and the points of the network, which [the maps](ui-map.m
 
 - **Used by** names the models that read it. Click one to open it, and see where.
 - **A table**, such as a fare for each mode, has a row for each of its keys.
-- **Add a constant** asks for its name, its number, and a note: the unit, and what it means. A constant of your own can be deleted while no model reads it.
+- **Add a constant** asks for its name, its number or list, and a note: the unit, and what it means. A list is words or numbers with commas, such as `WALK, BIKE`; square brackets work too. A constant of your own can be deleted while no model reads it.
 
 **Options** are values that your project's own Python reads, and `{name}` in the file of a table. **Add an option** makes one. The row under each gives it another value on this computer only.
 
