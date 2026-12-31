@@ -5,6 +5,8 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **A large machine runs more than 8 blocks at once.** With nothing set, a run takes up to half the logical processors, and never fewer than 8 or more than there are: 16 on 32, 25 on 50. Each block has the others' share as
+  threads, and a small run takes fewer. Up to 17 logical processors nothing changes. No machine with more than 11 cores has been timed, so the gain is calculated ([What a run picks](docs/workers-memory-chunks.md#what-a-run-picks)).
 - **`choicegraph fetch` brings data files only.** Links and files whose name begins with a dot are left out, and to a folder outside the project it writes only files of data, such as `.csv`, `.parquet`, `.omx` and `.geojson`. It names what it
   leaves out ([fetch](docs/cli.md#fetch)).
 - **The app no longer stops for a moment at a word with many spaces after it** in the box of a formula, and a coefficient's name with many spaces is read at once.

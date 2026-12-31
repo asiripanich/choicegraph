@@ -110,7 +110,8 @@ then lead nowhere. It downloads ActivitySim's example data (18 MB) and the shape
 ```
 
 1. **Open the release pull request:** the version in `pyproject.toml`, the date in `CHANGELOG.md`, and the release's description in
-   `.github/release-notes/X.Y.Z.md`, a copy of `TEMPLATE.md` beside it. When the release holds work by others than the maintainer, its **🙏 Thanks** section
+   `.github/release-notes/X.Y.Z.md`, a copy of `TEMPLATE.md` beside it. For a new X.Y its checks fail until [the public figures](#public-figures),
+   the roadmap and the README's video are of that release. When the release holds work by others than the maintainer, its **🙏 Thanks** section
    names each of them, with what they did and their pull request.
 2. **Merge it, and merge nothing else until the release is out.** The full tests, macOS too, and the browser tests run on that commit. When a
    job is red or got no machine, repair it or run it again.
@@ -121,6 +122,21 @@ then lead nowhere. It downloads ActivitySim's example data (18 MB) and the shape
 
 **Something wrong in the draft?** Merge the repair. New notes change its description at once, and new code moves the draft when its tests have
 passed. Don't edit it on GitHub: the next update writes over that.
+
+(public-figures)=
+<details>
+<summary>The public figures</summary>
+
+`docs/_figures.yaml` holds every time and amount of memory that the README and the main pages show, with its version, machine, draw method,
+source and date. `tests/test_figures.py` holds the pages and charts to it: change a figure there and on each page that it lists.
+
+| What fails for a new release | What to do |
+| --- | --- |
+| a figure of choicegraph's is older | measure it again, or keep it for this release: `kept: {at: "X.Y", why: ...}` |
+| the roadmap does not mark it out | mark it in `docs/roadmap.md` and `docs/_static/roadmap.svg` |
+| the README's video is older | make it again, or keep it: `readme_video:` in the same file |
+
+</details>
 
 <details>
 <summary>Which commit is released</summary>

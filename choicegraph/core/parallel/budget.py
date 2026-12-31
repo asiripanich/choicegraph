@@ -4,7 +4,8 @@
                         80% of the machine's memory); the skims, which every process maps from the same files, are not counted
 
 With no budget the run is given the memory available when it starts, less a margin of 10% of the machine's memory.
-`pick` gives a run one number of blocks, as many at once as the cores (up to 8) and 85% of the budget allow, and in the
+`pick` gives a run one number of blocks, at most `most_at_once` of its cores at once (every core up to 8, then half the
+logical processors, never fewer than 8) and 85% of the budget allow, and in the
 fewest blocks that fit: each block pays a fixed cost to load its share and start its kernels (`START_HOUSEHOLDS`). A run
 that fits in one piece stays in one piece when it has so few households or cores that blocks save too little time
 (`WORTH`), or when blocks could change what it chooses (`Plan.whole_because`). One that fits neither way runs one block at a time, in the fewest blocks that fit. The
@@ -105,7 +106,9 @@ def figures(platform: str) -> dict[str, Figure]:
 
 FIGURES = figures(sys.platform)
 SPARE = 0.85  # blocks run at once keep 15% of the budget spare: another project's blocks can be larger than the figure
-MAX_AT_ONCE = 8
+AT_ONCE_ON_ANY = 8  # this many blocks may run at once, however many cores there are (never more than the cores)
+# where more than AT_ONCE_ON_ANY may run at once, of the numbers within this of the fastest the fewest is taken
+NEAR = 0.05
 MIN_BLOCK_HOUSEHOLDS = 1_000  # no block is made smaller: the fixed cost of a block is not worth it
 START_HOUSEHOLDS = 10_000  # what starting a block costs, 6 to 9 s: its steps do this many households in that time
 SERIAL = 0.625  # the share of the work that one process does on one core, whatever its threads
@@ -259,7 +262,8 @@ def pick(
     plan: the plan of a run in blocks (core.parallel.block_plan.make_plan); None, or a plan that cannot split, or one
     that refuses, means one piece. cores: how many blocks may run at once, None for every core. blocks / at_once: what
     the user fixed. A fixed `blocks` is used as it is and `at_once` is picked beside it (1 when no budget was asked for)."""
-    cores, budget_gb = min(cores or _cores.available(), most_processes()), budget.gb
+    of_run = cores or _cores.available()  # what the blocks at once share out as threads
+    cores, budget_gb = min(of_run, most_processes()), budget.gb
     whole = one_piece_gb(households, loop=plan is not None and plan.loop is not None)
     out = Pick(households, budget, None, 1, {}, whole)
     can_split = plan is not None and plan.split is not None and not plan.problems
@@ -276,7 +280,7 @@ def pick(
     combine_gb = FIGURES["combine with summaries" if plan.summaries else "combine"].gb(households)
     once = FIGURES["loop once-steps"].gb(households) if plan.loop is not None else None
     fits = whole <= budget_gb
-    if blocks is None and fits and (why := why_whole(households, cores) or plan.whole_because):
+    if blocks is None and fits and (why := why_whole(households, of_run) or plan.whole_because):
         out.why = why
         return out
     user_blocks = blocks is not None
@@ -291,14 +295,15 @@ def pick(
         return apart and gb <= max(budget_gb, _shared_gb(plan, households))
 
     if blocks is None:
-        counts = [at_once] if at_once else [n for n in range(min(cores, MAX_AT_ONCE), 1, -1) if shared_fits(n)]
-        best = _several_at_once(households, budget_gb, counts)
+        most_here = min(most_at_once(of_run), cores)
+        counts = [at_once] if at_once else [n for n in range(most_here, 1, -1) if shared_fits(n)]
+        best = _several_at_once(households, budget_gb, counts, of_run)
         if fits:  # blocks are for the time they save
             if plan.made:
                 out.why = f"{', '.join(sorted(plan.made))} rows are made before the blocks, so blocks would save little"
             elif best is None:
                 out.why = "two blocks at once do not fit"
-            elif not _worth(households, *best, cores):
+            elif not _worth(households, *best, of_run):
                 out.why = "the blocks that fit would save little time"
             if out.why:
                 return out
@@ -380,7 +385,7 @@ def why_whole(households: float, cores: int) -> str:
     """Why a run that fits the budget in one piece is no faster in blocks, whatever its steps; "" when it is."""
     if cores < 2:
         return "only one block would run at a time"
-    if any(_worth(households, k, k, cores) for k in range(2, min(cores, MAX_AT_ONCE) + 1)):
+    if any(_worth(households, k, k, cores) for k in range(2, min(most_at_once(cores), most_processes()) + 1)):
         return ""
     return f"with so few, blocks on {cores} cores would save little time"
 
@@ -391,9 +396,16 @@ def _together_gb(households: float, processes: int) -> float:
     return each if processes == 1 else HUB_GB + processes * each
 
 
+def most_at_once(cores: int) -> int:
+    """The most blocks that run at once by themselves on `cores` (logical processors, as the system counts them): every
+    one up to AT_ONCE_ON_ANY, then half of them, never fewer than AT_ONCE_ON_ANY. Half, because many machines report two
+    for each real core, and two threads a block get most of what a block per processor would."""
+    return max(1, min(cores, max(AT_ONCE_ON_ANY, cores // 2)))
+
+
 def cores_at_once() -> int:
-    """How many blocks run at once where memory sets no limit: the cores, up to MAX_AT_ONCE."""
-    return max(1, min(_cores.available(), MAX_AT_ONCE))
+    """How many blocks run at once where memory sets no limit: `most_at_once` of this run's cores."""
+    return max(1, min(most_at_once(_cores.available()), most_processes()))
 
 
 def for_workers(
@@ -427,26 +439,44 @@ def for_workers(
     return max(1, most), 1, notes
 
 
-def _several_at_once(households: float, budget_gb: float, counts: Iterable[int]) -> tuple[int, int] | None:
-    """(blocks, at once) for the fastest of `counts`, how many blocks at once: each in the fewest blocks for which the hub
-    and those at once stay within SPARE of the budget. None when none does (then one block at a time)."""
+def _several_at_once(households: float, budget_gb: float, counts: Iterable[int], cores: int) -> tuple[int, int] | None:
+    """(blocks, at once) for one of `counts`, how many blocks at once: each in the fewest blocks for which the hub and
+    those at once stay within SPARE of the budget. The fewest at once that is within NEAR of the fastest. None when no
+    count fits (then one block at a time)."""
     most = int(households // MIN_BLOCK_HOUSEHOLDS)
     fit = []
     for k in counts:
         room = lambda b, k=k: blocks_gb(households, b, k) <= SPARE * budget_gb
         if k > 1 and (blocks := next((b for b in range(k, most + 1) if room(b)), None)):
             fit.append((blocks, k))
-    return max(fit, key=lambda at: _speed(households, *at), default=None)
+    if not fit:
+        return None
+    fastest = max(_speed(households, *at, cores) for at in fit)
+    near = (1 - (NEAR if _many(cores) else 0.0)) * fastest
+    return min((at for at in fit if _speed(households, *at, cores) >= near), key=lambda at: at[1])
 
 
-def _speed(households: float, blocks: int, at_once: int) -> float:
-    """How many times as fast as one process on one core: each block has START_HOUSEHOLDS on top of its own to do."""
-    return at_once / (1 + START_HOUSEHOLDS * blocks / households)
+def _many(cores: int) -> bool:
+    """Whether more blocks than AT_ONCE_ON_ANY may run at once on `cores`."""
+    return most_at_once(cores) > AT_ONCE_ON_ANY
+
+
+def _thread_share(threads: int) -> float:
+    """The time of a piece of work on `threads` threads, as a share of its time on one."""
+    return SERIAL + (1 - SERIAL) / threads
+
+
+def _speed(households: float, blocks: int, at_once: int, cores: int) -> float:
+    """How many times as fast as one process on one core: each block has START_HOUSEHOLDS on top of its own to do. Where
+    more than AT_ONCE_ON_ANY may run at once, a block also has its share of the `cores` as threads, so that a process more
+    is weighed against a thread more for the others. With fewer cores that is left out: `at_once` is nearly the cores."""
+    threads = max(1, cores // at_once) if _many(cores) else 1
+    return at_once / (_thread_share(threads) * (1 + START_HOUSEHOLDS * blocks / households))
 
 
 def _worth(households: float, blocks: int, at_once: int, cores: int) -> bool:
     """Whether blocks are WORTH times as fast as one piece, which has a thread for every core."""
-    return _speed(households, blocks, at_once) >= WORTH / (SERIAL + (1 - SERIAL) / cores)
+    return _speed(households, blocks, at_once, cores) >= WORTH / _thread_share(cores)
 
 
 def _shared_gb(plan: Plan, households: float, processes: int = 1) -> float:
