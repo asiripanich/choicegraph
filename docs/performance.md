@@ -51,7 +51,6 @@ A faster run is only worth having if the results agree: they do, and [Match with
 <details>
 <summary>What else is published</summary>
 
-- ActivitySim's documentation has a table of runs on several processes: its lowest is [141.4 minutes on 12 cores](https://activitysim.github.io/activitysim/v1.6.0/users-guide/example_performance.html), with a pre-release of 1.3 on a Windows server with 24 cores and 500 GB. It gives no memory.
 - The same issue has a run of 7.7 hours on one process that peaked at about 163 GB.
 - The skims of choicegraph are one file of about 3 GB that all its processes share. The 12.0 GB leaves it out.
 
@@ -62,7 +61,7 @@ A faster run is only worth having if the results agree: they do, and [Match with
 
 **With 4 cores and 14 GB, the whole Bay Area takes 16 minutes and the whole of San Diego 3 hours 27 minutes.** Both starters ran with their
 shadow prices and every household, alone on the machine. ActivitySim did not run here: its figures are those that its developers have
-published. This section compares on 4 cores, as ActivitySim's own documentation does, where it gives 254 min for the Bay Area and 310 min for
+published. The choicegraph times in this section were measured on the code of 28 December 2026, shortly before 0.6.0, not on 0.6.0 itself; they will be measured again on the 0.7 release. This section compares on 4 cores, as ActivitySim's own documentation does, where it gives 254 min for the Bay Area and 310 min for
 San Diego. The figures at the top of this page use its fastest published runs instead (110 and 141.1 minutes), on more processes.
 
 ```{image} _static/performance/region-cloud.svg
@@ -77,7 +76,7 @@ San Diego. The figures at the top of this page use its fastest published runs in
 | SANDAG, time on 4 cores | 207 min | [310 min](https://activitysim.github.io/activitysim/v1.6.0/users-guide/example_performance.html), 690 without sharrow |
 | SANDAG, peak memory | 14.3 GB, of which 6.1 GB its own | [about 540 GB](https://github.com/ActivitySim/sandag-abm3-example/issues/7), one process |
 | Machine | 4 virtual cores of an Intel Xeon at 2.6 GHz, 16.9 GB, Linux | time: Windows server, 24 cores, 500 GB; memory: servers with 1 TB |
-| Version | main of 28 (MTC) and 29 December 2026 (SANDAG) | time: a pre-release of 1.3, spring 2024 |
+| Version | code of 28 December (MTC) and 29 December 2026 (SANDAG), shortly before 0.6.0 | time: a pre-release of 1.3, spring 2024 |
 
 The machines and the versions differ, so read the two columns as a rough guide. No peak memory is published for ActivitySim's runs on several processes.
 

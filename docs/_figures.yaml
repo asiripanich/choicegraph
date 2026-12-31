@@ -214,7 +214,6 @@ runs:
     machine: Windows server, 24 cores, 500 GB; memory on servers with 1 TB
     source: https://activitysim.github.io/activitysim/v1.6.0/users-guide/example_performance.html and sandag-abm3-example issue 7
     figures:
-      - {value: 141.4 minutes, pages: [docs/performance.md]}
       - {value: [254 min, 4 h 14 min, 4 hours 14 minutes], pages: [docs/performance.md, docs/_static/performance/region-cloud.svg]}
       - {value: [310 min, 5 h 10 min, 5 hours 10 minutes], pages: [docs/performance.md, docs/_static/performance/region-cloud.svg]}
       - {value: 540 GB, pages: [docs/performance.md, docs/_static/performance/region-cloud.svg, README.md, docs/index.md, docs/why-faster.md, docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}

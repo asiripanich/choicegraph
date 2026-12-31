@@ -169,7 +169,7 @@ peak depends on the size of a block and not on the size of the region.
 
 **What it was worth.** The whole MTC region (2,875,192 households) took 15.7 GB in one piece and 7.2 GB in 16 blocks, four at
 once, in less than half the time and with the same households, tours and trips ([every row](performance.md#less-memory-say-how-much-you-have)). On a 4-core
-16 GB cloud machine `--memory 10` chose 24 blocks and ran in 22.4 min with a 9.64 GB peak, set by the final step that puts the
+cloud machine a whole region is cut into blocks to fit the memory it is given, and its peak is then set by the final step that puts the
 blocks together.
 
 Blocks do not help below about 6 GB: one stage has to hold every household at once. Details
