@@ -62,7 +62,7 @@ A faster run is only worth having if the results agree: they do, and [Match with
 
 **With 4 cores and 14 GB, the whole Bay Area takes 16 minutes and the whole of San Diego 3 hours 27 minutes.** Both starters ran with their
 shadow prices and every household, alone on the machine. ActivitySim did not run here: its figures are those that its developers have
-published. This section compares on 4 cores, as ActivitySim's own documentation does, where it gives 254 minutes for the Bay Area and 310 for
+published. This section compares on 4 cores, as ActivitySim's own documentation does, where it gives 254 min for the Bay Area and 310 min for
 San Diego. The figures at the top of this page use its fastest published runs instead (110 and 141.1 minutes), on more processes.
 
 ```{image} _static/performance/region-cloud.svg
