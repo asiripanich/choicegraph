@@ -7,7 +7,7 @@ functions. A micro run draws with keyed random streams; a fractional run gives e
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
 from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -18,13 +18,16 @@ import polars as pl
 
 from ...data import RowIndex
 from ...engine import BoundModel, CompiledModel
+from ...evaluator import Evaluator, has_zone
+from ...gathered import Ends, Find, gathering
 from ...kept_logsums import KeptLogsums
 from ...no_alternative import BlankUtilities
 from ...rng import RandomStreams, pick
+from ...spec_tree import Ref
 from ...zonesample import keeping_sample_rows
 from ..reporting.progress import counted
 from .capacity import CapacityResult
-from .chunks import Prepare, chunk_slices, chunked, opened
+from .chunks import Prepare, chunk_slices, chunked, opened, skims_held
 from .reasons import keep_mask
 from .skip import SKIPPER, skip_choosers
 
@@ -451,6 +454,44 @@ def _without(choosers: pl.DataFrame, id_column: str, ids) -> pl.DataFrame:
     return choosers.filter(~pl.col(id_column).is_in(pl.Series(ids).implode()))
 
 
+def trip_ends(chooses: CompiledModel, chunks: Callable[[], Iterable[pl.DataFrame]], prepare: Prepare) -> Find:
+    """What the choosers of the chunks go between by the od: of the model that `chooses`, or of one whose logsum it reads,
+    which is worked out for every period."""
+
+    def of(part: pl.DataFrame, model: CompiledModel, unit: str | None, keys: Collection[str]) -> Ends | None:
+        choosers, ctx = prepare(part)
+        ends = (model.spec.od.get(end) for end in ("orig", "dest"))
+        if any(isinstance(end, Ref) and end.ns == "chooser" and end.name not in choosers.columns for end in ends):
+            return None  # the model that chooses gives the zone, as of a sample
+        if chooses.spec.filter is not None and choosers.height:
+            choosers = choosers.filter(pl.Series(chooses.keeps(ctx, choosers)))
+        if not choosers.height:
+            return Ends(np.empty(0, np.int64), np.empty(0, np.int64))
+        at = Evaluator(model, ctx, choosers, unit)
+        zones = [np.asarray(at.od(end)) for end in ("orig", "dest")]
+        there = has_zone(zones[0]) & has_zone(zones[1])
+        orig, dest = (ctx.skims.positions(z[there].astype(np.int64)) for z in zones)
+        if model is not chooses:
+            return Ends(orig, dest)
+
+        def label(key: str) -> np.ndarray:
+            groups = at.od(key) if key in keys else None
+            return np.full(len(orig), "") if groups is None else groups.labels[groups.codes[there]].astype(str)
+
+        return Ends(orig, dest, (label("period"), label("back_period")))
+
+    def ends(model: CompiledModel, unit: str | None, keys: Collection[str]) -> list[Ends]:
+        found = []
+        with opened():
+            for part in chunks():
+                if (one := of(part, model, unit, keys)) is None:
+                    return []
+                found.append(one)
+        return found
+
+    return ends
+
+
 @opened()
 def run_prepared(
     compiled: CompiledModel,
@@ -499,7 +540,9 @@ def run_prepared(
     parts: list[ChoiceResult] = []
     # with more than one chunk, the sample rows of a group of like choosers serve the chunks after the first
     sample_rows = keeping_sample_rows() if len(slices) > 1 else nullcontext()
-    with chunked(None), sample_rows, kept.round() if kept is not None else nullcontext():  # the sizes are decided
+    rounds = kept.round() if kept is not None else nullcontext()
+    trips = gathering(trip_ends(compiled, lambda: slices, prepare), skims_held())
+    with chunked(None), sample_rows, rounds, trips:  # the sizes are decided
         for part in counted(slices):
             choosers, ctx = prepare(part)
             res = _run_chunk(
