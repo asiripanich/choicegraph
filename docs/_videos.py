@@ -56,10 +56,10 @@ VIDEOS = (
     Video(
         "getting-started",
         "Getting started",
-        "3:46",
+        "1:31",
         "quickstart",
-        "Install it, run a model, tour the app, follow a household through its day on a map, and try a change.",
-        commit="6544c5480f2926ea61e0b549f3878102f042317a",
+        "Install it, open the app, make a project from an example, run it, follow a household through its day, and try a change.",
+        commit="f16be691fc0eb77f993704b8c42e86394033d728",
     ),
     Video(
         "import",
