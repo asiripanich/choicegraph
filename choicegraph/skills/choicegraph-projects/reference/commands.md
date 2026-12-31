@@ -605,11 +605,12 @@ options:
                         of the run or of one checkpoint), through the rest of the run; --name (or
                         --out) then gets the finished run and the checkpoint is left as it was
   --workers N           run N blocks of households at the same time (a number; 1: one after
-                        another; auto: as many as the cores, in blocks however small the run). The
-                        shared phase (steps where households meet) runs on N processes too when
-                        shadow prices are the only place they meet, else on one. The choices are
-                        the same as in one piece. Default: as many as the cores and the memory
-                        allow, and one piece for a run so small that blocks would save little time
+                        another; auto: as many as the cores, up to 8 or half of them, in blocks
+                        however small the run). The shared phase (steps where households meet)
+                        runs on N processes too when shadow prices are the only place they meet,
+                        else on one. The choices are the same as in one piece. Default: as many as
+                        the cores (up to 8, or half of them) and the memory allow, and one piece
+                        for a run so small that blocks would save little time
   --blocks B            the number of blocks of households, instead of the one --memory (or
                         --workers) picks; the peak memory is set by the size of a block. Rarely
                         needed
