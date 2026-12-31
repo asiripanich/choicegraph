@@ -5,6 +5,7 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **The lines under How look like those on the map.** In one person's day in Explain, the line of walk is dotted, of bike dashed, of car solid and of transit double, as the map draws those trips. On a phone, "chosen later" beside the hours is no longer cut off.
 - **A run in blocks makes checkpoints, and carries on from one.** A run with `--checkpoint`, or `save: {checkpoints: all}`, uses every core as any other. `choicegraph run --from` and **Only what changed** in the app carry on in any number of
   blocks, whatever the number of the run that they start from, with the same choices as a whole run. `--workers`, `--blocks` and `--memory` go with both ([Checkpoints of a run in blocks](docs/models/call.md#checkpoints-of-a-run-in-blocks)).
 - **The app says what a first run waits for, and Explain brings its own map.** While a first run gets the models ready, which can take a minute or two, the Run tab says so. Where the shapes of the zones are not on this machine, Explain has **Get it** beside the reason. A download that
