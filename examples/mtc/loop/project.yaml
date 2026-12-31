@@ -23,9 +23,9 @@ map:                             # beside the starter's zones
 fetch:                           # shown when a file is not there, beside the starter's for its data
   the roads:                     # 11 MB
     files: [network/links, network/nodes]
-    command: "{python} {here}/../../../benchmarks/aequilibrae/network.py {inputs}/network/cache {inputs}/network/links.parquet"
+    command: "{python} -m choicegraph.example_data roads {inputs}/network/cache {inputs}/network/links.parquet"
   the transit lines:             # 3 MB
     files: [network/transit_segments, network/walk_links]
-    command: "{python} {here}/../../../benchmarks/aequilibrae/transit.py {inputs}/network/cache {inputs}/network"
+    command: "{python} -m choicegraph.example_data transit {inputs}/network/cache {inputs}/network"
 save:
   reasons: {households: [72220]}   # for the docs' `choicegraph explain` example

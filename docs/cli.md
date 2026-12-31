@@ -219,6 +219,8 @@ got the survey: 4 files in my_city/inputs
 | option | meaning |
 |---|---|
 | `--only NAME` | one entry of `fetch:`, also when no run needs its files |
+| `--all` | every entry of `fetch:` whose files are not there, also those that no run needs |
+| `--run` | run the commands of the entries too, not only show them. A command is code of the project's own, so do this only with a project you trust |
 | `--again` | bring files that are there too, and write over them |
 | `--file ARCHIVE` | with `--only`: take the archive from this file, on a computer without the internet. Its checksum is compared all the same |
 | `--option`, `--inputs-dir`, `--skims-dir` | [as in every command](#every-command): what decides where the files are looked for |
@@ -226,11 +228,11 @@ got the survey: 4 files in my_city/inputs
 - **A download that broke off goes on** where it stopped when you give the command again.
 - **A file that is there is left as it is**, also when you changed it, unless you say `--again`.
 - **Only files come.** Links and files whose name begins with a dot are left out, and outside the project's folder it writes data files alone, such as `.csv`, `.parquet`, `.omx` and `.geojson`. What is left out is named.
-- **An entry with a command** is shown and not run, as it is code of the project's own. The exit code is 1 then.
+- **An entry with a command** is shown and not run, as it is code of the project's own. The exit code is 1 then. `--run` runs it.
 
 ## new
 
-Makes a project folder with every file of a starter, yours to change ([what is in it](quickstart.md#in-a-terminal)).
+Makes a project folder with every file of a starter or an example, yours to change ([what is in it](quickstart.md#in-a-terminal)).
 
 ```console
 $ choicegraph new my_city --from mtc
@@ -241,11 +243,30 @@ agent skills (for writing specs and projects): choicegraph skills install my_cit
 
 | option | meaning |
 |---|---|
-| `--from STARTER` | copy a starter (`mtc`, `sandag` or `extension/starter`; default `mtc`) or a project folder |
+| `--from STARTER` | copy a starter (`mtc`, `sandag` or `extension/starter`; default `mtc`), [an example](#new-from-an-example) or a project folder |
 | `--extends STARTER` | [hold only what you change](#hold-only-what-you-change), and read the rest from the starter or project folder |
 | `--scenario NAME` | with `--from PROJECT`: [the project as that scenario is](new-base.md#save-it-as-a-project-of-its-own), with the scenarios that start from it |
 | `--alone` | with `--scenario`: without those scenarios |
 | `--with-inputs` | with `--scenario`: copy the input files too. Without it, both projects read the same ones |
+
+(new-from-an-example)=
+**From an example.** The examples of [the app's first page](ui-start.md#a-new-project) work with `--from` too. The data is not copied; one more command downloads it:
+
+```console
+$ choicegraph new my_city --from brisbane
+$ cd my_city
+$ choicegraph fetch --all --run      # about 520 MB
+$ choicegraph run
+```
+
+| example | what it is | download |
+|---|---|---|
+| `brisbane` | South East Queensland with road traffic, estimations and calibrations | 520 MB |
+| `bay-area-roads` | MTC's small example with road traffic and transit lines | 22 MB |
+| `mtc-extended`, `arc`, `mwcog`, `semcog` | ActivitySim's examples: San Francisco with vehicles, Atlanta, Washington, Southeast Michigan | 60 MB |
+| `psrc` | ActivitySim's example of Seattle | 90 MB |
+
+`brisbane` and `bay-area-roads` need AequilibraE (`pip install "choicegraph[aequilibrae]"`). An example is copied whole: `--extends` takes a starter.
 
 - **The folder** must not exist, or be empty. Its `.gitignore` keeps `inputs/`, `runs/` and `local.yaml` out of Git.
 - **A copy of a project folder** has its segments, scenarios, studies, calibrations and estimations too, but not its data, runs or

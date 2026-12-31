@@ -370,7 +370,8 @@ positional arguments:
 
 options:
   -h, --help         show this help message and exit
-  --from STARTER     copy every file of this starter (mtc, sandag) or project folder (default mtc)
+  --from STARTER     copy every file of this starter (mtc, sandag), example (brisbane, bay-area-
+                     roads, arc, ...) or project folder (default mtc)
   --extends STARTER  hold only what you change: the rest is read from this starter or project
                      folder, with its later fixes
   --scenario NAME    with --from: the project as this scenario of it is, with the scenarios that
@@ -465,8 +466,8 @@ options:
 ### choicegraph fetch
 
 ```text
-usage: choicegraph fetch [-h] [--only NAME] [--again] [--file ARCHIVE] [--option OPTION]
-                         [--inputs-dir FOLDER] [--skims-dir FOLDER]
+usage: choicegraph fetch [-h] [--only NAME] [--all] [--run] [--again] [--file ARCHIVE]
+                         [--option OPTION] [--inputs-dir FOLDER] [--skims-dir FOLDER]
                          [project]
 
 positional arguments:
@@ -475,6 +476,9 @@ positional arguments:
 options:
   -h, --help           show this help message and exit
   --only NAME          one entry of fetch:, by its name, also when no run needs its files
+  --all                every entry of fetch: whose files are not there, needed or not
+  --run                run the commands under fetch: too: they are the project's own code, so
+                       trust who wrote it
   --again              bring files that are there too, and write over them
   --file ARCHIVE       take the archive from this file and download nothing (with --only NAME)
   --option OPTION      one of the project's own options, name=value (repeatable)

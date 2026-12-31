@@ -50,6 +50,10 @@ The address holds all you picked, so a reload or a link shows the same map.
 
 A row of the list also takes the map to its road or line.
 
+**The list adds up, the card is one piece.** A row of the list holds all the links that join under one name, and a click on it opens the card of one of them, so the two can
+have different numbers. The card then draws the small shape of them all and says both: **black**, white in the dark look, is the piece that you picked, **green** the whole road, or the connected
+roads where they branch. The map marks them in the same colours.
+
 ## Who uses it
 
 ```{raw} html

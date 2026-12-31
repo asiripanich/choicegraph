@@ -8,7 +8,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent / "choicegraph"
 CORE = ROOT / "core"
-FRONT = {"__init__", "__main__", "cli", "extend", "testing"}  # of the package's own folder: these may use all of core
+FRONT = {
+    "__init__",
+    "__main__",
+    "cli",
+    "example_data",
+    "extend",
+    "testing",
+}  # of the package's own folder: these may use all of core
 
 
 def _listed() -> list[str]:

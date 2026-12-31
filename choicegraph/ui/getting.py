@@ -14,21 +14,19 @@ changes the Python that the app itself runs on.
 from __future__ import annotations
 
 import os
-import sys
 from collections.abc import Iterable, Mapping
 from contextlib import suppress
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..core.settings import archive
-from ..core.settings.fetch import TABLES
+from ..core.settings.fetch import TABLES, in_shell, quoted
 from ..errors import SpecError
 from .child import Child, refuse_beside
 from .runner import Runner
 
 if TYPE_CHECKING:
     from ..core.lint.ready import ToGet
-    from ..core.settings.fetch import Fetch
     from .workspace import Workspace
 
 
@@ -40,7 +38,10 @@ class Getting(Child):
         self.lacks: list[ToGet] = []  # what a run lacked when it began, for as long as it goes
         self.files: dict[str, list[Path]] = {}  # each of its files -> where it may be
         self.before: dict[Path, tuple[int, int]] = {}  # those that were there when it began
-        self.part: Path | None = None  # what a download has so far
+        self.parts: list[Path] = []  # what its downloads have so far
+        self.all = False  # whether it brings every file of the project's, not those of one entry
+        self.folder: Path | None = None  # of all of them: the inputs folder, and what it held when it began
+        self.held: dict[Path, tuple[int, int]] = {}
         self.needs: dict[str, list[Path]] = {}  # those that the project lacked then -> where it did
 
     def start(self, ws: "Workspace", asked: Mapping) -> dict:
@@ -58,13 +59,33 @@ class Getting(Child):
             raise SpecError(f"the project's command for {name or 'these files'} is another one now: look at it again")
         refuse_beside(self.beside)
         self.lacks, self.files = state.lacks, fetch.paths(inputs)
-        self.part = archive.part_of(fetch, inputs) if fetch.address else None
+        self.parts, self.all, self.folder = [archive.part_of(fetch, inputs)] if fetch.address else [], False, None
         zones, nodes = map_says(loaded.decl, loaded.decl.options)  # no run needs them, so they are not in lacks
         self.needs = _needs(self.files, (p for t in (*state.lacks, *zones, *nodes) for p in t.files))
         self.before = self._there()
-        return self.begin(
-            name, fetch.asked(inputs) if fetch.address else _in_its_shell(fetch, inputs), fetch.shown(inputs)
-        )
+        return self.begin(name, fetch.asked(inputs) if fetch.address else in_shell(fetch, inputs), fetch.shown(inputs))
+
+    def start_all(self, ws: "Workspace") -> None:
+        """Bring every file that fetch: of the project has a way to and that is not there: `choicegraph fetch --all --run`. Of a project that was just made from a starter or an example alone,
+        whose commands are choicegraph's own."""
+        from ..core.world.catalog import inputs_folder
+
+        state = ws.state()
+        if state.loaded is None:
+            return
+        inputs = inputs_folder(self.root, state.loaded.decl.options)
+        wanted = [f for f in state.loaded.decl.fetch if not archive.is_here(f, inputs)]
+        if not wanted:
+            return
+        refuse_beside(self.beside)
+        self.lacks = state.lacks
+        self.files = {name: places for f in wanted for name, places in f.paths(inputs).items()}
+        self.parts, self.all = [archive.part_of(f, inputs) for f in wanted if f.address], True
+        self.needs = {name: places[:1] for name, places in self.files.items()}
+        self.before = self._there()
+        self.folder, self.held = inputs, _files_in(inputs)
+        args = ["fetch", str(self.root), "--all", "--run"]
+        self.begin("the data", args, " ".join(["choicegraph", *map(quoted, args)]))
 
     def stop(self) -> dict:
         if not self.running():
@@ -93,12 +114,19 @@ class Getting(Child):
         new, over = self._new(), out["status"] in ("stopped", "failed")
         return {
             **out,
-            "size": sum(size for _, size in new.values()),
+            "all": self.all,
+            "size": sum(size for _, size in self._brought(new).values()),
             "left": [self._shown(p) for p in new] if over else [],
             "lacking": [f for f, places in self.needs.items() if not all(_is_there(p) for p in places)]
             if out["status"] == "finished"
             else [],
         }
+
+    def _brought(self, new: dict[Path, tuple[int, int]]) -> dict[Path, tuple[int, int]]:
+        """Of all of a project, everything new in its inputs folder counts too, such as what a command keeps to work from."""
+        if self.folder is None:
+            return new
+        return new | {path: is_ for path, is_ in _files_in(self.folder).items() if self.held.get(path) != is_}
 
     def _done(self) -> bool:
         return self.proc is not None and not self.running() and self.went_well(self.proc.poll())
@@ -106,7 +134,7 @@ class Getting(Child):
     def _there(self) -> dict[Path, tuple[int, int]]:
         """The files of the entry that are there: when each was written, and its bytes."""
         out = {}
-        for path in (*(p for places in self.files.values() for p in places), *([self.part] if self.part else [])):
+        for path in (*(p for places in self.files.values() for p in places), *self.parts):
             with suppress(OSError):
                 if path.is_file():
                     out[path] = (path.stat().st_mtime_ns, path.stat().st_size)
@@ -117,6 +145,16 @@ class Getting(Child):
 
     def _shown(self, path: Path) -> str:
         return path.relative_to(self.root).as_posix() if path.is_relative_to(self.root) else path.as_posix()
+
+
+def _files_in(folder: Path) -> dict[Path, tuple[int, int]]:
+    """Every file under a folder: when each was written, and its bytes."""
+    out = {}
+    for path in folder.rglob("*"):
+        with suppress(OSError):
+            if path.is_file():
+                out[path] = (path.stat().st_mtime_ns, path.stat().st_size)
+    return out
 
 
 def _needs(files: Mapping[str, list[Path]], lacked: Iterable[Path]) -> dict[str, list[Path]]:
@@ -137,9 +175,3 @@ def _is_there(path: Path) -> bool:
 def said(ws: "Workspace", t: "ToGet") -> dict:
     get = None if t.fetch is None else {"name": t.fetch.name, "whose": ws._shown(t.fetch.here / "project.yaml")}
     return {"text": t.text, "how": t.how, "command": t.command, "get": get}
-
-
-def _in_its_shell(fetch: "Fetch", inputs: Path) -> str:
-    """The command for the shell that Python starts: cmd on Windows, which knows no single quotes and takes a / in the path
-    of a program for a switch."""
-    return fetch.shown(inputs, (lambda path: f'"{path}"') if sys.platform == "win32" else None)

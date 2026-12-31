@@ -7,6 +7,11 @@ can change between releases, and no compatibility shims are kept.
 
 - **The app says what a first run waits for, and Explain brings its own map.** While a first run gets the models ready, which can take a minute or two, the Run tab says so. Where the shapes of the zones are not on this machine, Explain has **Get it** beside the reason. A download that
   ended within half a second could leave its note standing, and no longer does.
+- **A new project can start from any example, and downloads its data by itself.** The first page of the app and `choicegraph new --from` offer Brisbane with road traffic,
+  estimations and calibrations, the MTC loop and ActivitySim's examples beside the two starters. In the app the button says the size, and the download starts when the project is made.
+  `choicegraph fetch --all --run` does it from a terminal ([A new project](docs/ui-start.md#a-new-project)).
+- **The card of a road shows which piece of the list's row it is.** A row of the list of Roads adds up the links that join under one name, and a click opens one of them, so a road could show -8.8% in the list and -17.7% on its card without a word.
+  The card now draws the small shape of them all, with the picked piece in black and the others in green, and says the number of both. The map marks them in the same colours ([Click a road or a line](docs/ui-roads.md#click-a-road-or-a-line)).
 - **A run learns how much memory a block of your project takes.** A finished run in blocks keeps what its busiest block took, and the next run uses that and 15% more in place of the figure from the MTC region, which is well above what many projects take. So a small machine may run fewer and larger blocks ([Memory](docs/workers-memory-chunks.md#memory-memory)).
 - **Explicit error terms are drawn faster where a choice has many alternatives.** Before working out an alternative's error term, a check sees whether it could still beat the second best, and skips it where it cannot. The choices and margins are the same. In our test, drawing alone was about twice
   as fast from 190 alternatives, and a whole run about 1% faster at best. Thanks to Pedro Camargo (#939).
@@ -21,6 +26,7 @@ can change between releases, and no compatibility shims are kept.
   leaves out ([fetch](docs/cli.md#fetch)).
 - **The app no longer stops for a moment at a word with many spaces after it** in the box of a formula, and a coefficient's name with many spaces is read at once.
 - **The app checks the name of a page file before it looks for it**, which matters on Windows.
+- **The app no longer loses a click when an answer comes in the middle of it.** The answer could move the button away before the click ended. It now waits until the button is let go, for a second at most.
 - **The app says to open only projects that you trust** where you pick a folder, as a project can run code. [SECURITY.md](https://github.com/asiripanich/choicegraph/blob/main/SECURITY.md) says how to report a weakness in private.
 - **The MTC starter's data comes from ActivitySim 1.6.0**, not from its newest version of the day. The files are the same today.
 - **A model step works in chunks of 512 MB, not 256 MB, unless `chunk_mb` says another.** Runs are a little faster and hold a little more memory at their peak. The choices are the same.

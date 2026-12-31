@@ -43,7 +43,7 @@ def bring(
 ) -> list[Path]:
     """The files that were not there, brought to their folder; with `again`, all of them. file: the archive, already here."""
     folder = fetch.folder(inputs)
-    if not again and all(any(p.exists() for p in places) for places in fetch.paths(inputs).values()):
+    if not again and is_here(fetch, inputs):
         return []
     all_new = again or not has_any(fetch, inputs)
     folder.mkdir(parents=True, exist_ok=True)
@@ -81,6 +81,11 @@ def bring(
 def part_of(fetch: Fetch, inputs: Path) -> Path:
     """The download so far. Its name has the checksum, so that it never goes on with another version."""
     return fetch.folder(inputs) / f".{fetch.sha256[:16]}.part"
+
+
+def is_here(fetch: Fetch, inputs: Path) -> bool:
+    """Whether every one of its files is there."""
+    return all(any(p.exists() for p in places) for places in fetch.paths(inputs).values())
 
 
 def has_any(fetch: Fetch, inputs: Path) -> bool:

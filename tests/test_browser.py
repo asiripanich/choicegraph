@@ -43,6 +43,8 @@ from choicegraph.core.lint.render import to_html
 from choicegraph.core.project import Project
 from choicegraph.core.saved.runs import process
 from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.machine.files import insist
+from choicegraph.ui.network import Roads
 from choicegraph.ui.server import App
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city, copy_loop
@@ -95,8 +97,30 @@ def page(browser):
     assert wrong == []
 
 
+class Patient(type(Path())):
+    """The path of a file that the app writes, for a test to read. Windows refuses a file in the instant in which another
+    takes its place, so it is read again, as the app itself does. The app gets plain paths: what it can't read still fails."""
+
+    def read_bytes(self):
+        return insist(Path(self).read_bytes, self.parent)
+
+    def read_text(self, *how, **named):
+        return insist(lambda: Path(self).read_text(*how, **named), self.parent)
+
+
+@pytest.fixture
+def tmp_path(tmp_path):
+    return Patient(tmp_path)
+
+
+def folder_of(app) -> Path:
+    """The folder of the project that the app has open."""
+    return Patient(app.answers.workspace.root)
+
+
 def served(project: Path):
     """The app of a project while a fixture is in use, as `choicegraph ui` serves it. In a folder without one: its first page."""
+    project = Path(project)
     server = App(Workspace(project) if (project / "project.yaml").exists() else project, 0, token="t0ken")
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield server
@@ -1860,7 +1884,7 @@ def test_runs_that_go_at_once_are_told_apart_and_say_their_blocks(app, page, cit
 
 
 def test_each_pass_of_a_loop_has_its_times(looped, page):
-    project = looped.answers.workspace.root
+    project = folder_of(looped)
     assert main(["run", str(project), *dashboard_city.OPT]) == 0
     ended = pl.read_csv(project / "runs/base/steps.csv").filter(pl.col("name") == "tour_mode")
     go(page, looped, "run/travel.tour_mode?of=base")
@@ -2655,7 +2679,7 @@ def test_the_first_page_imports_a_project_and_opens_another(tmp_path, first_page
     page.get_by_role("button", name="ours today").wait_for(state="hidden")
 
     mine = page.get_by_role("form", name="From a starter")
-    mine.get_by_role("button", name="A project of mine").click()
+    mine.get_by_role("radio", name="A project of mine").check()
     mine.get_by_label("Project", exact=True).fill("city")
     mine.get_by_label("Name").fill("city")
     mine.get_by_role("button", name="Make it").click()
@@ -2828,7 +2852,7 @@ def test_where_a_run_differs_from_its_base_on_a_map(app, page, city):
 @pytest.mark.parametrize("width", [1280, 390])
 def test_who_gains_is_told_by_group_and_by_where_they_live(tolled, page, width):
     """The numbers are those of tests/test_benefits.py; here: that the screen has them, in the right places."""
-    said = Board(tolled.answers.workspace.root).gains("base", ["toll"], run="toll", by=("households", "cars"))
+    said = Board(folder_of(tolled)).gains("base", ["toll"], run="toll", by=("households", "cars"))
     page.set_viewport_size({"width": width, "height": 900})
     go(page, tolled, "results?base=base&runs=toll")
     pick(page, "Who gains")
@@ -2989,6 +3013,31 @@ def test_what_the_roads_and_the_lines_carry(app, page, city):
     side.get_by_role("heading", name="b1").wait_for()
     assert rows() == ["AM 40 80 +100%", "PM 20 40 +100%", "Whole day 60 120 +100%"]
     side.get_by_role("img", name="base: at most 45 riders; short_walks: at most 90 riders").wait_for()
+
+
+def test_the_card_of_a_road_says_which_piece_of_its_row_it_is(app, page, city, monkeypatch):
+    for run, scale in {"base": 1, "short_walks": 2}.items():
+        network_runs.assigned(city / "runs" / run, scale)
+    links = city / "runs" / "short_walks" / "outputs" / "roads" / "links.parquet"
+    less = pl.when(pl.col("link_id") == 3).then(pl.col("volume") * 0.75).otherwise("volume")
+    pl.read_parquet(links).with_columns(less).write_parquet(links)
+    network_runs.places(city)
+    names = pl.DataFrame({"link_id": list(network_runs.NAMES), "name": list(network_runs.NAMES.values())})
+    monkeypatch.setattr(Roads, "_file", lambda self, table, key: names if table == "links" else None)
+    go(page, app, "results?base=base&runs=short_walks&show=roads&see=change&time=AM")
+    side, table = page.locator(".cnet-side"), page.locator(".cnet-table")
+    row = side.get_by_role("button", name="Main Street east")
+    assert " ".join(row.inner_text().split()) == "Main Street east +78% +519 vehicles on 2.7 km"
+    row.click()
+    within = side.locator(".cnet-within")
+    within.wait_for()
+    said = "This piece, 1.1 km +100% Whole road, 2.7 km +78%"
+    assert " ".join(within.inner_text().split()) == said
+    assert within.locator("path").first.get_attribute("d").count("M") == 2  # the shape of both links
+    assert table.locator("tbody tr").first.inner_text().split()[-1] == "+100%"  # of link 1 alone
+    go(page, app, "results?base=base&runs=short_walks&show=roads&see=change&time=AM&pick=link:2")
+    side.get_by_role("heading", name="Main Street west").wait_for()
+    assert not side.locator(".cnet-within").count()  # a link that is a row by itself
 
 
 def test_who_uses_the_roads_and_the_lines(app, page, city):
@@ -3242,7 +3291,7 @@ def nothing_to_the_side(page) -> bool:
 
 
 def test_a_household_file_with_other_column_names_is_matched_and_run_with_no_file_opened(filed, page):
-    root = filed.answers.workspace.root
+    root = folder_of(filed)
     go(page, filed, "project/data")
     sees(page, "Missing: inputs/households.parquet or .csv")
     file = page.get_by_label("File of Households")
@@ -3266,7 +3315,7 @@ def test_a_household_file_with_other_column_names_is_matched_and_run_with_no_fil
 
 @pytest.mark.parametrize("width", [1280, 390])
 def test_columns_are_matched_one_by_one_and_taken_back(filed, page, width):
-    root = filed.answers.workspace.root
+    root = folder_of(filed)
     before = (root / "project.yaml").read_text(encoding="utf-8")
     page.set_viewport_size({"width": width, "height": 844})
     go(page, filed, "project/data")
@@ -3290,7 +3339,7 @@ def test_columns_are_matched_one_by_one_and_taken_back(filed, page, width):
 
 
 def test_skims_are_read_times_a_number_and_a_command_is_added(filed, page):
-    root = filed.answers.workspace.root
+    root = folder_of(filed)
     before = (root / "project.yaml").read_text(encoding="utf-8")
     go(page, filed, "project/skims")
     page.get_by_role("button", name="Scale some skims").click()
@@ -3987,7 +4036,7 @@ def test_every_step_and_tab_of_the_mtc_starter_opens(starter, page):
 
 
 def test_a_calibration_is_read_from_the_answer_down_to_what_moved_a_row(calibrated, page):
-    city, app = calibrated.answers.workspace.root, calibrated
+    city, app = folder_of(calibrated), calibrated
     targets = pl.read_csv(city / "runs/tight/calibration/targets.csv").filter(pl.col("objective"))
     met = targets["inside"].sum()
     go(page, app, "results")
@@ -4075,6 +4124,27 @@ def test_a_summary_is_made_changed_and_taken_away_with_no_file_opened(app, city,
     page.get_by_role("button", name="Delete it").click()
     page.get_by_role("button", name="+ New summary").wait_for()
     assert file.read_text(encoding="utf-8") == was
+
+
+def test_an_answer_that_comes_in_the_middle_of_a_click_waits_for_its_end(app, page):
+    """It would move the button away, and the click would be none."""
+    go(page, app, "summary/")
+    page.get_by_label("The rows of").select_option("persons")
+    page.get_by_role("button", name="Spread").click()
+    page.get_by_label("The number").fill("age")
+    page.get_by_label("The edges").fill("0, 40")
+    page.get_by_label("Name").fill("everybody")
+    page.get_by_label("Only where").fill("age >")
+    page.locator(".fit.bad").wait_for()
+    save = page.get_by_role("button", name="Save the summary")
+    with held_back(page, r"/api/summary/shown"):
+        page.get_by_label("Only where").fill("")
+        page.wait_for_timeout(300)  # it is asked
+        save.hover()
+        page.mouse.down()
+    page.wait_for_timeout(300)  # it is answered
+    page.mouse.up()
+    page.locator("#panel-everybody").wait_for()
 
 
 def test_a_summary_is_made_on_a_phone(app, page):
@@ -4168,7 +4238,7 @@ def test_the_bar_of_changes_stays_in_its_place_while_a_step_is_read(app, page):
 
 
 def test_a_calibration_is_set_up_run_accepted_and_taken_back_with_no_file_opened(to_calibrate, page):
-    city = to_calibrate.answers.workspace.root
+    city = folder_of(to_calibrate)
     assert main(["run", str(city), "--name", "base"]) == 0
     before = (city / CSV).read_text()
     go(page, to_calibrate, "run/calibrate")
@@ -4211,7 +4281,7 @@ def test_a_calibration_is_set_up_run_accepted_and_taken_back_with_no_file_opened
 
 
 def test_an_estimation_is_set_up_fitted_and_accepted_with_no_file_opened(surveyed, page):
-    city = surveyed.answers.workspace.root
+    city = folder_of(surveyed)
     before = (city / CSV).read_text()
     go(page, surveyed, "run")
     page.get_by_role("button", name="Estimate it").click()
@@ -4251,13 +4321,13 @@ def test_an_estimation_is_set_up_fitted_and_accepted_with_no_file_opened(surveye
 
 
 def test_the_next_step_of_an_estimation_follows_what_became_of_it(surveyed, page):
-    home = surveyed.answers.workspace.root / "estimations/modes"
+    home = folder_of(surveyed) / "estimations/modes"
     home.mkdir(parents=True)
     (home / "estimation.yaml").write_text(
         "survey: ../../../survey\nmodels:\n  tour_mode: {observed: tours.said}\n"
         "parameters:\n- {rows: {tour_mode: b_cost}}\n"
     )
-    assert main(["estimate", "modes", str(surveyed.answers.workspace.root)]) == 0
+    assert main(["estimate", "modes", str(folder_of(surveyed))]) == 0
     changed: dict[str, dict] = {}  # what the page is told in place of the answer, by question
 
     def answer(route) -> None:
@@ -4296,7 +4366,7 @@ def test_the_next_step_of_an_estimation_follows_what_became_of_it(surveyed, page
 
 
 def test_the_numbers_that_an_import_holds_are_seen_and_fitted_after_all(surveyed, page):
-    city = surveyed.answers.workspace.root
+    city = folder_of(surveyed)
     beside, mine = city / "packages/travel/models/tour_mode.parameters.yaml", city / "estimations/modes/estimation.yaml"
     text = (
         "parameters:\n- {rows: {tour_mode: wtp_wait}}\nfixed:\n  tour_mode: [b_cost, 'asc[*/ferry]']  # constrain T\n"
@@ -4321,7 +4391,7 @@ def test_the_numbers_that_an_import_holds_are_seen_and_fitted_after_all(surveyed
 
 
 def test_a_specification_is_made_fitted_compared_and_written_with_no_file_opened(surveyed, page):
-    city = surveyed.answers.workspace.root
+    city = folder_of(surveyed)
     home = city / "estimations/modes"
     home.mkdir(parents=True)
     (home / "estimation.yaml").write_text(
@@ -4393,7 +4463,7 @@ def entered(text):
 
 
 def test_what_is_picked_or_typed_in_an_estimation_stays_in_sight_while_it_is_saved(surveyed, page):
-    mine = surveyed.answers.workspace.root / "estimations/modes/estimation.yaml"
+    mine = folder_of(surveyed) / "estimations/modes/estimation.yaml"
     mine.parent.mkdir(parents=True)
     mine.write_text("survey: ../../../survey\nmodels:\n  tour_mode: {}\nparameters:\n- {rows: {tour_mode: '*'}}\n")
     go(page, surveyed, "estimation/modes")
@@ -4408,7 +4478,7 @@ def test_what_is_picked_or_typed_in_an_estimation_stays_in_sight_while_it_is_sav
 
 
 def test_what_is_taken_out_of_an_estimation_goes_at_once_and_comes_back_when_it_is_refused(surveyed, page):
-    city = surveyed.answers.workspace.root
+    city = folder_of(surveyed)
     mine = city / "estimations/modes/estimation.yaml"
     mine.parent.mkdir(parents=True)
     each = "- {rows: {tour_mode: asc}, group: each}\n- {rows: {tour_mode: b_cost}}\n"
@@ -4440,7 +4510,7 @@ def test_what_is_taken_out_of_an_estimation_goes_at_once_and_comes_back_when_it_
 
 
 def test_a_tick_in_the_table_of_numbers_shows_at_once_and_is_taken_back_when_it_is_refused(surveyed, page):
-    mine = surveyed.answers.workspace.root / "estimations/modes/estimation.yaml"
+    mine = folder_of(surveyed) / "estimations/modes/estimation.yaml"
     mine.parent.mkdir(parents=True)
     every = "parameters:\n- {rows: {tour_mode: '*'}, group: each}\n"
     mine.write_text(f"survey: ../../../survey\nmodels:\n  tour_mode: {{observed: tours.said}}\n{every}")
@@ -4514,7 +4584,7 @@ def test_why_an_edit_of_a_calibration_was_refused_stays_when_the_answer_before_c
 
 def test_an_estimation_is_made_and_changed_on_a_phone(surveyed, page):
     page.set_viewport_size({"width": 390, "height": 844})
-    city = surveyed.answers.workspace.root
+    city = folder_of(surveyed)
     go(page, surveyed, "estimation")
     page.get_by_label("Add a model").select_option("tour_mode")
     page.get_by_role("textbox", name="Name").fill("modes")
@@ -4535,7 +4605,7 @@ def test_an_estimation_is_made_and_changed_on_a_phone(surveyed, page):
 
 def test_a_calibration_of_the_project_is_changed_on_a_phone(calibrated, page):
     page.set_viewport_size({"width": 390, "height": 844})
-    folder = calibrated.answers.workspace.root / "calibrations" / "tight"
+    folder = folder_of(calibrated) / "calibrations" / "tight"
     go(page, calibrated, "calibration/tight")
     page.get_by_label("Target of Mid, Bike").fill("20")
     page.get_by_label("Target of Mid, Bike").press("Enter")
@@ -4556,7 +4626,7 @@ def test_a_calibration_of_the_project_is_changed_on_a_phone(calibrated, page):
 
 
 def test_a_calibration_stopped_past_the_passes_of_its_file_carries_on_with_more(to_calibrate, page, monkeypatch):
-    city = to_calibrate.answers.workspace.root
+    city = folder_of(to_calibrate)
     summaries = city / "packages" / "travel" / "models" / "summaries.yaml"
     summaries.write_text(summaries.read_text().replace("tolerance: 0.005", "tolerance: 0.000001"))
     with (city / "calibrations" / "modes" / "calibration.yaml").open("a") as f:
@@ -4598,7 +4668,7 @@ def looped(tmp_path):
 
 
 def test_the_limits_of_a_loop_are_typed_on_its_page(looped, page):
-    project = looped.answers.workspace.root / "project.yaml"
+    project = folder_of(looped) / "project.yaml"
     before = project.read_bytes()
     go(page, looped)
     head = page.locator(".loop-head")
@@ -4633,7 +4703,7 @@ def test_a_limit_of_a_loop_typed_while_the_one_before_is_saved_is_the_one_kept(l
     written = edits_of(looped, monkeypatch)
     go(page, looped, "loop:demand_supply")
     type_over(page, written, page.get_by_label("Most passes of loop demand_supply"), typed, "1 number changed")
-    project = looped.answers.workspace.root / "project.yaml"
+    project = folder_of(looped) / "project.yaml"
     assert f"max_iterations: {typed[-1]}\n" in project.read_text(encoding="utf-8")
 
 
@@ -4646,7 +4716,7 @@ def test_a_limit_being_typed_stays_when_another_program_changes_it(looped, page,
     box.click()
     page.keyboard.press("ControlOrMeta+A")
     page.keyboard.type("3")
-    project = ws.root / "project.yaml"
+    project = folder_of(looped) / "project.yaml"
     project.write_text(project.read_text(encoding="utf-8").replace("max_iterations: 12", "max_iterations: 10"), "utf-8")
     sees(page, "at most 10 passes", ".loop-head")
     page.keyboard.type("0")
@@ -4666,7 +4736,7 @@ def order_of(page):
 
 
 def test_the_run_is_arranged_by_arrows_and_by_dragging_and_goes_back(three, page):
-    project = three.answers.workspace.root / "project.yaml"
+    project = folder_of(three) / "project.yaml"
     before = project.read_bytes()
     go(page, three)
     page.get_by_role("button", name="Arrange").click()
@@ -4685,7 +4755,7 @@ def test_the_run_is_arranged_by_arrows_and_by_dragging_and_goes_back(three, page
 
 
 def test_stages_are_put_in_a_loop_and_over_its_edge_on_a_phone(three, page):
-    project = three.answers.workspace.root / "project.yaml"
+    project = folder_of(three) / "project.yaml"
     before = project.read_bytes()
     page.set_viewport_size({"width": 390, "height": 800})
     go(page, three, "run:")
@@ -4707,7 +4777,7 @@ def test_stages_are_put_in_a_loop_and_over_its_edge_on_a_phone(three, page):
 
 
 def test_a_new_step_gets_a_term_a_rule_and_a_place_in_the_loop_and_runs_with_no_file_opened(looped, page):
-    project = looped.answers.workspace.root
+    project = folder_of(looped)
     go(page, looped)
     page.get_by_role("button", name="Add a step").click()
     page.get_by_role("button", name="Add: Yes or no").click()
@@ -4763,7 +4833,7 @@ def test_a_step_that_was_taken_out_is_added_again_on_a_phone_and_undone(app, pag
 
 
 def test_a_flow_is_added_shown_and_taken_out(looped, page):
-    project = looped.answers.workspace.root / "project.yaml"
+    project = folder_of(looped) / "project.yaml"
     before = project.read_bytes()
     go(page, looped, "run:")
     page.get_by_role("button", name="Add a flow").click()
@@ -5828,7 +5898,7 @@ def test_without_a_run_or_with_nobody_in_it_the_way_on_is_the_run_screen(nobody,
     page.get_by_role("heading", name="No finished runs yet").wait_for()
     page.get_by_role("button", name="Make the first run on the Run screen").click()
     page.get_by_role("button", name="Start the run").wait_for()
-    day_project.run(nobody.answers.workspace.root)
+    day_project.run(folder_of(nobody))
     page.get_by_role("navigation", name="Screens").get_by_role("button", name="Explain").click()
     page.get_by_role("heading", name="No households").wait_for()
     sees(page, "The run base has no households to look at.")

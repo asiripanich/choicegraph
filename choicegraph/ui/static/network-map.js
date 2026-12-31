@@ -2,17 +2,19 @@
 // the zones, and asks it what is at the pointer: its `lines`. This file knows nothing of runs or periods.
 //
 //     const its = network(nodes, from, to)                      the links once, whatever they carry
-//     const lines = drawing(its, {look, marked, says, go})      one picture of them
+//     const lines = drawing(its, {look, marked, around, says, go})   one picture of them
 //
 // A link goes from one node to another, and is drawn to the right of its middle line, so that the two ways of a street lie side by side.
 //
 //     look(i)      {size, colour, over}, or null for a link that is not drawn. size: 0 to 1 for nothing to the most, a few may be over it;
 //                  over: links with a higher one lie on those with a lower one
 //     marked       the links with a dark edge: those that somebody picked. Beside several, as of a line, the others are pale
+//     around       the links that a marked one is a piece of: they have an edge of the colour BAND
 //     says(i)      what is said at the pointer
 //     go(i)        a click
 
 const CASING = "#17171c";
+export const BAND = "#2fbfa7";  // like none of the colours of links
 const LEAST = 0.4, MOST = 5;  // pixels: how wide a link is that carries nothing, and how much wider one that carries the most, with all in sight
 const REACH = 6;  // pixels: how far beside a link the pointer still means it
 
@@ -39,7 +41,7 @@ function growth({ box }, v) {
   return clamp((v.k / all) ** 0.55, 0.7, 3.2);
 }
 
-export function drawing(its, { look, marked = [], says, go }) {
+export function drawing(its, { look, marked = [], around = [], says, go }) {
   const wide = new Float64Array(its.n).fill(NaN), sets = new Map();  // sets: the links of one colour and about one width, which are drawn at once
   for (let i = 0; i < its.n; i++) {
     const seen = look(i);
@@ -77,12 +79,14 @@ export function drawing(its, { look, marked = [], says, go }) {
   return {
     // of: what becomes of a colour (#rrggbb) on the ground that lies there; on a dark one light and dark change places
     draw(c, v, r, of = (colour) => colour) {
-      const grown = growth(its, v), shown = marked.filter((i) => !Number.isNaN(wide[i]));
+      const grown = growth(its, v), [shown, within] = [marked, around].map((links) => links.filter((i) => !Number.isNaN(wide[i])));
       c.setTransform(r, 0, 0, r, 0, 0);
       c.lineCap = "round";
       c.globalAlpha = shown.length > 1 ? 0.3 : 1;
       for (const set of inOrder) stroke(c, v, set.links, Math.max(0.5 / r, set.wide * grown), of(set.colour));
       c.globalAlpha = 1;
+      for (const i of within) stroke(c, v, [i], wide[i] * grown + 5, of(BAND), 5);
+      for (const i of within) stroke(c, v, [i], wide[i] * grown, of(look(i).colour));
       for (const [edge, colour] of [[7, "#ffffff"], [3.4, CASING]]) for (const i of shown) stroke(c, v, [i], wide[i] * grown + edge, of(colour), edge);
       for (const i of shown) stroke(c, v, [i], wide[i] * grown + 0.4, of(look(i).colour));
       c.lineCap = "butt";
