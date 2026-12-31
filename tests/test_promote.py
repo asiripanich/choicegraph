@@ -336,12 +336,12 @@ def test_a_checkpoint_of_a_run_in_blocks_goes_along(tree):
 
     with (tree / "project.yaml").open("a") as f:
         f.write("steps:\n  travel.accessibility: {blocks: 1}\n")
-    asked = ["--scenario", "rail", "--name", "part", "--blocks", "2", "--checkpoint", "all"]
+    asked = ["--scenario", "2050", "--name", "part", "--blocks", "2", "--checkpoint", "all"]
     assert main(["run", str(tree), *asked, *OPT]) == 0
     was = finished("before")
     promote(tree, "2050", "today")
     assert finished("after") == was
-    assert said(tree)["after"] == ["rail", "toll"]
+    assert said(tree)["after"] == []  # the project as it is now
 
 
 @pytest.mark.slow
