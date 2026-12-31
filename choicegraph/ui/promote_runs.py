@@ -164,7 +164,7 @@ class _Runs:
             for (marker, meta), files in zip(each.items(), copies):
                 decl = self._copy(files, meta)
                 within = Layout.of(marker.parent)
-                saved = [within.checkpoints.glob(f"*/{RUN}"), passes.root(marker.parent).glob(f"**/{RUN}")]
+                saved = [within.checkpoints.glob(f"**/{RUN}"), passes.root(marker.parent).glob(f"**/{RUN}")]
                 for its in (marker, *sorted(itertools.chain(*saved))):
                     said[its] = _of(decl, _said(its))
         except SpecError as exc:

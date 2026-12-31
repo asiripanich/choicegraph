@@ -325,6 +325,26 @@ def test_runs_of_seeds_go_along_and_a_study_stays(ran):
 
 
 @pytest.mark.slow
+def test_a_checkpoint_of_a_run_in_blocks_goes_along(tree):
+    """The shares that its blocks saved, each with a run.json, are turned too."""
+
+    def finished(name: str) -> list[tuple]:
+        after = ["--resume-after", "make_tours", "--blocks", "3", "-q", "--no-compile"]
+        assert main(["run", "--from", str(tree / "runs" / "part"), "--name", name, *after]) == 0
+        assert stale(tree, name) == []
+        return Project.load(tree / "runs" / name).log.choices().drop("run").sort("model", "key").rows()
+
+    with (tree / "project.yaml").open("a") as f:
+        f.write("steps:\n  travel.accessibility: {blocks: 1}\n")
+    asked = ["--scenario", "rail", "--name", "part", "--blocks", "2", "--checkpoint", "all"]
+    assert main(["run", str(tree), *asked, *OPT]) == 0
+    was = finished("before")
+    promote(tree, "2050", "today")
+    assert finished("after") == was
+    assert said(tree)["after"] == ["rail", "toll"]
+
+
+@pytest.mark.slow
 def test_a_run_carries_on_from_a_checkpoint_that_went_along(ran):
     """A run that stopped before a step has no copy of the project: it goes on with the project as it is. Only a run of a scenario
     starts from the road times of another."""

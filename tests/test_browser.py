@@ -2061,12 +2061,9 @@ def test_the_form_of_a_run_says_what_it_would_do_before_it_does(app, page, city)
     sees(page, "choicegraph run . --sample 25% --seeds 3", ".r-cmd")
     page.get_by_role("button", name="Start 3 runs").wait_for()
     page.get_by_role("button", name="Memory, cores, checkpoints").click()
-    memory = page.get_by_role("textbox", name="Memory")
-    memory.fill("8")
-    sees(page, "--seeds 3 --memory 8", ".r-cmd")
-    page.get_by_label("Checkpoints").select_option("all")  # such a run takes no memory, and goes in one piece
-    memory.wait_for(state="detached")
-    sees(page, "choicegraph run . --sample 25% --seeds 3 --checkpoint all", ".r-cmd")
+    page.get_by_role("textbox", name="Memory").fill("8")
+    page.get_by_label("Checkpoints").select_option("all")
+    sees(page, "choicegraph run . --sample 25% --seeds 3 --memory 8 --checkpoint all", ".r-cmd")
 
 
 def test_a_click_on_start_waits_while_an_edit_is_looked_at(app, page, city):

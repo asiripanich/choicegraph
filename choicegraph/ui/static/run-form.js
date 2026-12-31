@@ -67,9 +67,9 @@ function Runs({ data, form, setForm, flows, chosen, choose, reads, send, toStudy
   const things = data.things.filter((t) => form.things.includes(t.id) && !t.wrong);
   const studies = things.filter((t) => t.draws !== null), models = things.filter((t) => t.draws === null);
   const alone = things.length === 1 && models.length === 1, many = models.length > 1 || studies.length > 0 || Number(form.seeds) > 1;
-  const piece = form.checkpoint === "all", scenarios = models.filter((t) => t.name);
-  // what does not show does not count: runs at once of one run, and the memory of one that goes in one piece
-  const counts = { at_once: many, memory: !piece, workers: !piece && models.length, checkpoint: models.length, seed: models.length, seeds: models.length };
+  const scenarios = models.filter((t) => t.name);
+  // what does not show does not count: runs at once of one run
+  const counts = { at_once: many, workers: models.length, checkpoint: models.length, seed: models.length, seeds: models.length };
   const ask = things.length ? { things: things.map((t) => t.id), name: alone ? form.name.trim() : "", flow: chosen && chosen !== flows[0] ? chosen : "", again: form.again, options: given(form.options),
     start: scenarios.length ? form.start : "", mode: models.length && !choose.length ? form.mode : "",
     ...Object.fromEntries(BOXES.map((k) => [k, counts[k] === undefined || counts[k] ? form[k].trim() : ""])) } : null;
@@ -112,11 +112,11 @@ function Runs({ data, form, setForm, flows, chosen, choose, reads, send, toStudy
     ${models.length ? field("seed", "Random seed", both ? "a study keeps the project's" : "", holds.seed, { inputmode: "numeric" }) : null}
     ${models.length ? field("seeds", "Runs with other seeds", "how many runs of each", "1", { inputmode: "numeric" }) : null}
     ${data.several ? html`<button class="r-fold" aria-expanded=${form.more ? "true" : "false"} onClick=${() => setForm({ ...form, more: !form.more })}><i aria-hidden="true">${form.more ? "▾" : "▸"}</i> Memory, cores, checkpoints</button>
-      ${form.more ? html`${piece ? null : field("memory", "Memory", "GB, or a share such as 80%", holds.memory)}
-        ${piece || !models.length ? null : field("workers", "Blocks at once", "in one run", "automatic")}
+      ${form.more ? html`${field("memory", "Memory", "GB, or a share such as 80%", holds.memory)}
+        ${!models.length ? null : field("workers", "Blocks at once", "in one run", "automatic")}
         ${many ? field("at_once", "Runs at once", "", "as many as fit", { inputmode: "numeric" }) : null}
         ${field("cores", "Processor cores", "", holds.cores, { inputmode: "numeric" })}
-        ${models.length ? html`<label class="r-field"><span>Checkpoints${piece ? html`<small>The run goes in one piece then, so memory and blocks do not go with it</small>` : null}</span>
+        ${models.length ? html`<label class="r-field"><span>Checkpoints</span>
           <select value=${form.checkpoint} onChange=${set("checkpoint")}><option value="">${holds.checkpoint ? "as the project says" : "none"}</option><option value="all">after every step</option></select></label>` : null}` : null}` : null}
     <${Rare} ...${{ form, put, holds, runs: data.runs, scenarios, models: models.length > 0, choose }} />
     ${wrong && ask ? html`<div class="fit bad why" role="alert">${wrong}</div>` : null}

@@ -123,14 +123,6 @@ def test_a_scenario_that_starts_from_another_is_read_against_that_ones_run(city)
     assert below == set(things)
 
 
-def test_places_to_carry_on_from_leave_the_memory_and_the_blocks_to_themselves(city):
-    got = plan(city, "base", "scenario/dearer", checkpoint="all", cores="2")
-    assert got["commands"][0] == "choicegraph run . --cores 2 --checkpoint all"
-    for more in ({"memory": "8"}, {"workers": "2"}):
-        with pytest.raises(SpecError, match="goes in one piece, so leave Memory and Blocks at once empty"):
-            plan(city, checkpoint="all", **more)
-
-
 @pytest.mark.parametrize(
     ("boxes", "said"),
     [
