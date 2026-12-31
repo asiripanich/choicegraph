@@ -32,7 +32,7 @@ IN_THE_APP = [
     ("project", r"sample", "#project/size"),
     ("project", r"options", "#project/constants"),
     ("project", r"save.*", "#project/keep"),
-    ("local", r"sample|memory|cores|chunk_mb|heartbeat", "#project/size"),
+    ("local", r"sample|memory|cores|max_workers|chunk_mb|heartbeat", "#project/size"),
     ("local", r"options", "#project/constants"),
     ("local", r"inputs_dir", "#project/data"),
     ("local", r"skims_dir", "#project/skims"),
@@ -89,6 +89,7 @@ NOT = [
     ("project", r"run\.loop\.average", "there is one way so far"),
     ("project|package", r"steps\.(use|model)", "what the step is: another model is another step, by Add a step"),
     ("model", r"use", "what the step is: another model is another step, by Add a step"),
+    ("local", r"max_workers_cores", "written by choicegraph tune beside max_workers: the cores it was found on"),
     (
         "package",
         r"(package|description|reads|publishes)(\..*)?",
@@ -166,7 +167,7 @@ def test_no_list_names_a_key_that_is_gone():
 
 def test_the_only_keys_that_the_app_does_not_change_are_these():
     left = Counter(kind for kind, key in KEYS for kinds, keys, _ in NOT if named(kinds, keys, kind, key))
-    assert left == {"project": 4, "package": 8, "model": 1, "extension_models": 9}
+    assert left == {"project": 4, "package": 8, "model": 1, "local": 1, "extension_models": 9}
 
 
 @pytest.fixture(scope="module")

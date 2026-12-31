@@ -69,7 +69,7 @@ San Francisco, 1,000 of its 5,000 households) on choicegraph's models.
 pip install choicegraph
 choicegraph new myregion --from mtc
 cd myregion/inputs
-curl -fsSL --remote-name-all "https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"
+curl -fsSL --remote-name-all "https://raw.githubusercontent.com/ActivitySim/activitysim/v1.6.0/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"
 cd ..
 choicegraph run . --sample 1000
 ```

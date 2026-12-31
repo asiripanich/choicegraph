@@ -34,6 +34,7 @@ prints the same options.
 | [`estimate`](#estimate) | a survey project | experimental: fits the models' coefficients to what its people chose |
 | [`trace`](#trace) | YAML only | says where a column comes from and which steps use it |
 | [`compile`](#compile) | YAML and the skims | builds the kernels the project's models need, so that runs start warm |
+| [`tune`](#tune) | the project's data | finds how many blocks of households to run at once on this computer, and saves it in local.yaml |
 | [`explain`](#explain) | a saved run | says why choosers chose what they chose |
 | [`coefficients`](#coefficients) | one spec and its CSV | prints coefficients by key and alternative |
 | [`spec show`](#spec-show) | one spec | prints the joined terms and attributes |
@@ -550,6 +551,21 @@ lane for each package with its steps numbered in run order, then the entities.
 
 </details>
 
+## tune
+
+```
+choicegraph tune PROJECT
+```
+
+Finds how many blocks of households are best run at once on this computer, and saves it as `max_workers:` in [local.yaml](#local-yaml).
+It takes a few minutes and is worth doing once on a computer with many cores. [How it works](workers-memory-chunks.md#find-the-best-number-for-your-computer-tune).
+
+| Option | |
+|---|---|
+| `--dry-run` | time and print, and save nothing |
+| `--cores N`, `--memory 16` | as for [run](#run): the cores and the memory the runs will have |
+| `--sample`, `--inputs-dir`, `--skims-dir`, `--option`, `--packages`, `--flow` | as for [run](#run) |
+
 ## compile
 
 Builds the [compiled kernels](performance.md#compiled-kernels) of the project's models before a run. `run` does the same before its
@@ -752,7 +768,9 @@ runs_dir: /bigdisk/mtc_runs # the folder of the runs, instead of the project's r
 
 memory: 16                 # GB a run may use, or a percent of the machine's: 80%
 cores: 8                   # the most cores a run may use
-chunk_mb: 256              # the memory each model step works in, in MB
+chunk_mb: 512              # the memory each model step works in, in MB
+max_workers: 16            # the most blocks at once, as `choicegraph tune` found it
+max_workers_cores: 32      # on how many cores: with another number it is not used
 heartbeat: 120             # seconds between the lines a run in blocks says how far it is
 
 sample: 1000               # the households a run uses here
