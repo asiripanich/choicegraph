@@ -2417,7 +2417,7 @@ def test_a_run_is_ticked_alone_or_beside_others(app, page, city):
     runs.get_by_label("Tick base").click()
     shows("short_walks", ["short_walks"])
     page.get_by_role("group", name="What the charts show").get_by_role("button", name="Values").wait_for()
-    assert not page.get_by_role("button", name="Change", exact=True).count()
+    page.get_by_role("button", name="Change", exact=True).wait_for(state="hidden")  # once the numbers are of one run
     runs.get_by_label("Tick base").click()
     page.wait_for_function("document.querySelector('.ctitle h1')?.innerText === 'short_walks beside base'")
     page.get_by_role("button", name="Change", exact=True).wait_for()
@@ -2674,10 +2674,11 @@ def test_what_people_could_choose_beside_what_they_chose(app, page, city):
     page.get_by_role("button", name="Options", exact=True).click()
     card = page.get_by_role("article", name="tour_mode")
     row = lambda name: re.split(r"\s+", card.get_by_role("row", name=re.compile(f"^{name}")).inner_text())
+    page.get_by_role("button", name="Save these tables").wait_for(state="hidden")
     card.get_by_role(
         "row", name=re.compile("^Auto")
     ).wait_for()  # a nest, with its options under it once they are asked for
-    assert "show=could" in page.url and not page.get_by_role("button", name="Save these tables").count()
+    assert "show=could" in page.url
     card.get_by_role("button", name="Show all").click()
 
     def expected(run: str, where: str = "true") -> tuple[str, ...]:
@@ -5685,7 +5686,8 @@ def test_on_a_phone_the_steps_fold_away_until_they_are_asked_for(app, page):
     page.click(".cdecisions .step >> nth=0")
     page.wait_for_selector(".cdecisions", state="hidden")
     page.set_viewport_size({"width": 1200, "height": 800})
-    assert page.is_visible(".cdecisions") and not fold.is_visible()
+    fold.wait_for(state="hidden")
+    page.locator(".cdecisions").wait_for()
 
 
 def test_a_phone_shows_all_of_it_one_thing_under_the_other(shaped, page):
