@@ -126,7 +126,7 @@ An alternative can be available and still too slow or dear. **Was a realistic ch
 
 ![the same tours, with only the alternatives counted that were a realistic choice, with a 5% probability or more: the light bars of cycling and transit are much shorter](https://cg.amarin.dev/stable/_images/ui-could-likely.png)
 
-**Group by** splits the choosers by any column of their own, or of their person or household. The filters work here too, and buttons above the table pick the run.
+**Group by** splits the choosers by any column of their own, or of their person or household. Filters work here too; buttons pick the run.
 
 Working them out takes a few seconds a model.
 
