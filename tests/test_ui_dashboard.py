@@ -119,7 +119,7 @@ def test_what_they_could_choose_has_plain_words_for_its_options_and_groups(app, 
     assert [o["said"] for o in got["options"]][:2] == ["Drive alone", "Shared ride"]
     assert got["by"]["said"] == "Cars" and all(g["said"] for g in got["groups"][1:])
     assert got["nests"] and all(n["said"] for n in got["nests"])
-    poor = ask(app, "/could", run="base", panel="tour_mode", filters=POOR, by="households.cars", likely=1)[1]
+    poor = ask(app, "/could", run="base", panel="tour_mode", filters=POOR, by="households.cars", likely=5)[1]
     assert poor["groups"][0]["rows"] < got["groups"][0]["rows"]
     assert ask(app, "/could", run="base", panel="fly")[0] == 409
     assert ask(app, "/could", run="base", filters={"households": "cost < 3"})[0] == 409
@@ -177,8 +177,8 @@ def test_groups_in_words():
 
 def test_an_older_question_about_what_they_could_choose_is_dropped(city):
     screen = Dashboard(Workspace(city))
-    assert "options" in screen.could("base", "tour_mode", {}, None, False, page="a", asked=4)
-    assert screen.could("base", "tour_mode", {}, None, True, page="a", asked=3) == SUPERSEDED
+    assert "options" in screen.could("base", "tour_mode", {}, None, 0, page="a", asked=4)
+    assert screen.could("base", "tour_mode", {}, None, 5, page="a", asked=3) == SUPERSEDED
     assert "levels" in screen.view("base", [], {}, page="a", asked=1)  # another kind of question of the same page
 
 
