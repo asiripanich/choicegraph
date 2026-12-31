@@ -5,6 +5,7 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **The Run tab shows a study as one.** **Times of** lists a study once, with whether it is running, how many of its runs are done and **Stop**. A single run of it could stay picked, which said **finished** beside the study's count while its other runs still ran.
 - **Explain shows why the likeliest alternative was not chosen.** In a run with `method: eet`, **What was available** draws each alternative's utility as its deterministic part and its random draw, highest total first, with how far each
   is below the chosen one. **prob.** sorts by probability. A choice of a sampled zone opens on the sampled zones. **What would have changed it** is gone from the app; `choicegraph explain --what-if` still answers it ([One choice](docs/ui-results.md#one-choice)).
 - **Explain opens a random household.** **Random**, beside **Find a household**, opens any household of the run, each as likely as the others, to see what an ordinary day in it looks like. The words of both buttons are now level with their icons ([Find a household](docs/ui-results.md#find-a-household)).

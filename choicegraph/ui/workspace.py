@@ -1597,7 +1597,7 @@ def _is_model(step: "StepDecl") -> bool:
 def _run_row(name: str, meta: dict, size: int | None) -> dict:
     """A saved run in the list the Run and Results screens show. outcome: its status in one word, also for a run of
     several seeds or a study; opens: whether the Results screen has something to show of it; times: whether it has steps
-    of its own, for the Run screen; whole: whether it ran every step itself, so that its time says how long one takes; batch: the kind of a batch of test runs (core.batch), whose question has a page of its own."""
+    of its own, for the Run screen; study: a study, which the Run screen lists as one, not by its runs; whole: whether it ran every step itself, so that its time says how long one takes; batch: the kind of a batch of test runs (core.batch), whose question has a page of its own."""
     from ..core.saved import runs
 
     scenario = meta.get("scenario")
@@ -1612,6 +1612,7 @@ def _run_row(name: str, meta: dict, size: int | None) -> dict:
         # of a study there is nothing to show before it has numbers, and of any other run how far it got
         "opens": outcome != "unreadable" and not batch and ("wanted" not in meta or outcome == "finished"),
         "times": not several and outcome != "unreadable",
+        "study": "wanted" in meta and not batch and outcome != "unreadable",
         "whole": "carried_on" not in meta,
         "batch": batch,
         "scenario": scenario.get("name") if isinstance(scenario, dict) else scenario,
