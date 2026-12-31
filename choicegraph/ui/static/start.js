@@ -38,7 +38,7 @@ function Open({ start }) {
     ${recent.length ? html`<ul class="st-recent">${recent.map((p) => html`<li key=${p.path}><button class="st-project" disabled=${busy} onClick=${() => open(p.path)}><b>${p.name}</b><span class="mut">${ago(p.when)}</span><small class="mono">${p.shown}</small></button>
       <button class="link st-forget" aria-label=${`Take ${p.name} off this list`} title="Take it off this list. Its folder stays." onClick=${() => forget(p.path)}>×</button></li>`)}</ul>` : html`<p class="mut">Projects that you open are listed here.</p>`}
     <button class="btn" aria-expanded=${browsing} onClick=${() => { setWhy(""); setBrowsing(!browsing); }}>Another folder…</button>
-    ${browsing ? html`<${Folders} at=${start.here} busy=${busy} pick=${open} can=${(f) => f.project} act="Open this project" lacks="This folder holds no project. A project has a project.yaml." />` : null}
+    ${browsing ? html`<p class="mut">Open only projects that you trust: a project can run code on this computer.</p><${Folders} at=${start.here} busy=${busy} pick=${open} can=${(f) => f.project} act="Open this project" lacks="This folder holds no project. A project has a project.yaml." />` : null}
     <${Why} text=${why} /></section>`;
 }
 

@@ -77,7 +77,7 @@ Pick a step on the left. One table is its model:
 - **A nest is one column** until you open it with ▸. **1 of 5** under a coefficient says that only one alternative of the closed nest has one.
   A row with one coefficient for every column shows it once, and says so when it is only for some.
 - **No problems** or **2 problems** is what [`choicegraph lint`](cli.md#lint) says about the step. Click it to see why. **No problems found** or **3 problems found**, at the top
-  right, is about the whole project. **Reads a step with a problem** links to the spec to mend.
+  right, is about the whole project. A phone shows it only when there are problems. **Reads a step with a problem** links to the spec to mend.
 - **Reads 14 steps, read by 7** links to them.
 - **The address is where you are**, so Back, a reload and a bookmark work.
 

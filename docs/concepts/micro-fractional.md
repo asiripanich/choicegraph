@@ -30,7 +30,7 @@ The example `examples/mtc/shares` in the repository groups the 5,000 households 
 repository, this brings the example's data (4 MB, once) and runs it:
 
 ```console
-$ curl -fsSL --create-dirs --output-dir examples/mtc/shares/inputs --remote-name-all "https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"
+$ curl -fsSL --create-dirs --output-dir examples/mtc/shares/inputs --remote-name-all "https://raw.githubusercontent.com/ActivitySim/activitysim/v1.6.0/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"
 $ choicegraph run examples/mtc/shares --mode fractional --name base
 ```
 

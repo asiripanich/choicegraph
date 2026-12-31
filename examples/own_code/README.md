@@ -44,7 +44,7 @@ From the repository root, get ActivitySim's example data (4.7 MB) into a folder:
 
 ```
 mkdir -p /tmp/asim_data && cd /tmp/asim_data
-B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
+B=https://raw.githubusercontent.com/ActivitySim/activitysim/v1.6.0/activitysim/examples/prototype_mtc/data
 curl -fsSLO $B/land_use.csv
 curl -fsSLO $B/households.csv
 curl -fsSLO $B/persons.csv

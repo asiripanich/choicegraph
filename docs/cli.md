@@ -768,7 +768,7 @@ runs_dir: /bigdisk/mtc_runs # the folder of the runs, instead of the project's r
 
 memory: 16                 # GB a run may use, or a percent of the machine's: 80%
 cores: 8                   # the most cores a run may use
-chunk_mb: 256              # the memory each model step works in, in MB
+chunk_mb: 512              # the memory each model step works in, in MB
 max_workers: 16            # the most blocks at once, as `choicegraph tune` found it
 max_workers_cores: 32      # on how many cores: with another number it is not used
 heartbeat: 120             # seconds between the lines a run in blocks says how far it is

@@ -1,0 +1,34 @@
+name: try a machine again
+
+# GitHub is short of Macs, and cancels a job that got no machine after 15 minutes or more. Main's run is then red though no test
+# failed. This asks once more for those jobs. A test that failed is not run again: it is to be repaired.
+on:
+  workflow_run:
+    workflows: [tests, browser]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: write   # to run jobs again
+
+jobs:
+  again:
+    name: try again
+    # It takes no code of the run that started it, and leaves out pull requests, whose branch can be called main too.
+    if: >-
+      github.repository == 'asiripanich/choicegraph' && github.event.workflow_run.event != 'pull_request'
+      && github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 3
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Run the jobs again that got no machine
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: repos/${{ github.repository }}/actions/runs/${{ github.event.workflow_run.id }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" != "$SHA" ]; then
+            echo "main has moved on, and its next run asks for a Mac too"; exit 0
+          fi
+          gh api "$RUN/jobs?per_page=100" --jq '.jobs[] | select((.name | startswith("macos")) and .conclusion != "success" and (.runner_name // "") == "") | "\(.id) \(.name)"' | tee jobs
+          while read -r id _; do gh api -X POST "repos/$GITHUB_REPOSITORY/actions/jobs/$id/rerun"; done < jobs
