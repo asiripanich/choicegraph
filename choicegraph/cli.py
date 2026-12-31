@@ -1477,6 +1477,86 @@ def cmd_tune(args) -> int:
     return 0 if tune(request, dry_run=args.dry_run) is not None else 1
 
 
+def add_benchmark(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "benchmark",
+        help="time the project on this computer: how long a run takes and how much memory it needs (tune, not this, "
+        "finds and saves how many blocks to run at once)",
+    )
+    p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
+    p.add_argument("--runs", type=int, default=3, metavar="N", help="timed runs; the middle one counts (default 3)")
+    p.add_argument(
+        "-o",
+        "--out",
+        metavar="FOLDER",
+        help="where benchmark.json and each run's output go (default: PROJECT/benchmarks/DATE-TIME). With a folder "
+        "of an earlier benchmark of the same flags, the runs that are done are kept",
+    )
+    p.add_argument(
+        "--anyway",
+        action="store_true",
+        help="time the runs although the computer is on battery or busy; benchmark.json says so",
+    )
+    # what is run, as for run
+    p.add_argument("--packages", help="comma-separated subset of packages")
+    p.add_argument("--flow", help="the flow of run: to time, by name (default: the first one in project.yaml)")
+    p.add_argument("--scenario", metavar="NAME|FILE", help="time the project with this scenario, as for run")
+    p.add_argument(
+        "--seed", type=int, metavar="K", help="the seed of the random draws, instead of project.yaml's seed:"
+    )
+    _data_flags(p)
+    p.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
+    p.add_argument("--memory", metavar="GB", help="the memory a run may use, as for run (16, 16GB or 80%%)")
+    p.add_argument("--cores", metavar="N", help=CORES_HELP)
+    p.add_argument("--workers", metavar="N", help="blocks of households run at the same time, as for run")
+    p.add_argument("--blocks", metavar="B", type=int, help="the number of blocks of households, as for run")
+    p.add_argument("--no-compile", action="store_true", help="time runs that do not compile their kernels, as for run")
+    p.set_defaults(fn=cmd_benchmark)
+
+
+def cmd_benchmark(args) -> int:
+    from .core.benchmark import Benchmark, Uncounted, benchmark
+
+    flags: list[str] = []
+    named: list[str] = []  # as flags, without the folders
+    for name in ("packages", "flow", "scenario", "seed", "memory", "cores", "workers", "blocks"):
+        if (value := getattr(args, name)) is not None:
+            flags += [f"--{name}", str(value)]
+            named += [f"--{name}", Path(value).name if name == "scenario" else str(value)]
+    if args.no_compile:
+        flags.append("--no-compile")
+        named.append("--no-compile")
+    for option in args.option or []:
+        flags += ["--option", option]
+        key, _, value = option.partition("=")
+        if key not in (INPUTS_OPTION, SKIMS_OPTION):
+            named += ["--option", f"{key}={Path(value).name}" if key == "sample" else option]
+    request = RunRequest(
+        project=args.project,
+        packages=package_list(args.packages),
+        options=option_pairs(args.option, "--option"),
+        flow=args.flow,
+        scenario=args.scenario,
+        seed=args.seed,
+        compile=not args.no_compile,
+        save=False,
+    )
+    asked = Benchmark(
+        request,
+        tuple(flags),
+        tuple(named),
+        times=args.runs,
+        out=None if args.out is None else Path(args.out).expanduser().absolute(),
+        anyway=args.anyway,
+    )
+    try:
+        benchmark(asked)
+    except Uncounted as exc:
+        _say_error("benchmark", str(exc))
+        return 1
+    return 0
+
+
 def add_run(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser("run", help="run the project in its run order")
     # what to run
@@ -2038,6 +2118,7 @@ def build_parser() -> argparse.ArgumentParser:
         add_compile,
         add_run,
         add_tune,
+        add_benchmark,
         add_study,
         add_find,
         add_explain,

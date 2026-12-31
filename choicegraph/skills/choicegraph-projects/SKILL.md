@@ -271,7 +271,7 @@ could change (a mean over every row in the project's own Python), is in one piec
 - When `inputs:` names no households file (an adapter makes them), the run cannot count them and is in one piece: give `--workers N`.
 - `--from`, `--until` and `--checkpoint` do not go with blocks, and a run in blocks makes none of the checkpoints `save:` asks for.
 
-The choices are the same in one piece, in blocks or on several workers. On a computer with many cores, `choicegraph tune PROJECT` times a few numbers of blocks at once (some minutes, with the computer otherwise quiet) and saves the best as `max_workers:` in local.yaml, a ceiling for later runs; `--dry-run` saves nothing.
+The choices are the same in one piece, in blocks or on several workers. On a computer with many cores, `choicegraph tune PROJECT` times a few numbers of blocks at once (some minutes, with the computer otherwise quiet) and saves the best as `max_workers:` in local.yaml, a ceiling for later runs; `--dry-run` saves nothing. To measure how long a run takes on this computer and how much memory it needs, `choicegraph benchmark PROJECT` (three timed runs, the middle one counts; it changes nothing).
 
 ## When a run fails
 

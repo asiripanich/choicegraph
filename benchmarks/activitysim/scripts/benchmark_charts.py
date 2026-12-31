@@ -1,21 +1,22 @@
 """Draw the benchmark charts in docs/_static/performance.
 
-Usage: python benchmark_charts.py OUT_DIR. choicegraph 0.6 ran the whole MTC region natively on an M3 Pro on 30 December 2026
-(the middle of three runs). ActivitySim's figures are the best that its developers have published for the whole region, in
+Usage: python benchmark_charts.py OUT_DIR. choicegraph's figures are those of the release benchmark, as docs/_figures.yaml
+holds them (benchmarks/release/figures.py). ActivitySim's figures are the best that its developers have published for the whole region, in
 https://github.com/ActivitySim/activitysim-prototype-mtc/issues/12: the time of a run on 24 processes (30 April 2024) and the
 peak memory of a run on one process (27 June 2024).
 """
 
+import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "docs"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "release"))
 from _look import FONT, alone, token
+from figures import amount, ours
 
 CG, ASIM, SOFT = token("focus"), token("rest"), token("rest-soft")
 TEXT, LINE, PAPER = token("mid"), token("line"), token("paper")
-
-
 GAPS = [  # gap in standard errors, expected by chance, seen as run, seen with the four causes removed
     ("over 3", 56, 99, 57),
     ("over 4", 12, 50, 13),
@@ -50,36 +51,63 @@ def gaps(path):
             y += 20
         y += 20
     out.append("</svg>")
-    path.write_text("\n".join(out) + "\n")
+    path.write_text("\n".join(out) + "\n", encoding="utf-8", newline="\n")
 
 
 def region_vs():
-    """The two whole regions: choicegraph 0.6 beside ActivitySim's published time and memory. Returns the SVG."""
+    """The two whole regions: choicegraph beside ActivitySim's published time and memory. Returns the SVG.
+
+    choicegraph's figures are those of docs/_figures.yaml that the release benchmark measured.
+    """
     left, plot = 230, 290
+
+    def cg(key):  # (bar, what it says), and the run
+        written, run = ours(f"laptop.{key}")
+        said = next((form for form in written if form.endswith(" minutes")), written[0])
+        return (amount(said), said), run
+
+    bay_time, bay = cg("bay_area.seconds")
+    sd_time, sd = cg("san_diego.seconds")
+    release = bay["release"]
+    cg_name = f"choicegraph {bay['version']}"
+    machine = re.sub(r", \d+ cores|, macOS", "", bay["machine"])
+    date = f"{bay['date'].day} {bay['date']:%B %Y}"
     panels = [  # title, rows: name, value, colour, what the bar says, the rest of the line
         (
             "Run time (shorter is faster)",
             [
-                ("Bay Area, choicegraph 0.6", 5.1, CG, "5.1 minutes", ""),
+                (f"Bay Area, {cg_name}", bay_time[0], CG, bay_time[1], ""),
                 ("Bay Area, ActivitySim", 110, ASIM, "110 minutes", "24 processes"),
-                ("San Diego, choicegraph 0.6", 109, CG, "109 minutes", ""),
+                (f"San Diego, {cg_name}", sd_time[0], CG, sd_time[1], ""),
                 ("San Diego, ActivitySim", 141.1, ASIM, "141.1 minutes", "40 processes"),
             ],
         ),
         (
             "Peak memory (shorter is smaller)",
             [
-                ("Bay Area, choicegraph 0.6", 12.0, CG, "12.0 GB", "without the skims"),
+                (
+                    f"Bay Area, {cg_name}",
+                    cg("bay_area.own_gb")[0][0],
+                    CG,
+                    cg("bay_area.own_gb")[0][1],
+                    "without the skims",
+                ),
                 ("Bay Area, ActivitySim", 145, ASIM, "about 145 GB", "one process"),
-                ("San Diego, choicegraph 0.6", 17.1, CG, "17.1 GB", "without the skims"),
+                (
+                    f"San Diego, {cg_name}",
+                    cg("san_diego.own_gb")[0][0],
+                    CG,
+                    cg("san_diego.own_gb")[0][1],
+                    "without the skims",
+                ),
                 ("San Diego, ActivitySim", 540, ASIM, "about 540 GB", "one process"),
             ],
         ),
     ]
     notes = [
         "The machines differ, so read this as a rough guide.",
-        "choicegraph 0.6.0, 31 December 2026: Apple M3 Pro laptop, 36 GB, 8 workers. Bay Area: the middle of three runs.",
-        "Memory is without the skims. San Diego: one run; with the skims macOS kept cached, its highest sum was 37.9 GB.",
+        f"choicegraph {release}, {date}: {machine}, 8 workers. Bay Area: the middle of three runs.",
+        f"Memory is without the skims. San Diego: one run; with the skims macOS kept cached, its highest sum was {cg('san_diego.total_gb')[0][1]}.",
         "ActivitySim's fastest published times: the Bay Area on 24 processes; San Diego on 40 processes, on 64 cores.",
         "ActivitySim's memory is from other runs, on one process.",
     ]
@@ -144,14 +172,14 @@ def skims_vs_memory(path):
     for i, line in enumerate(notes):
         out.append(f'<text x="20" y="{60 + 34 * len(rows) + 16 + 20 * i}" font-size="12">{line}</text>')
     out.append("</svg>")
-    path.write_text("\n".join(out) + "\n")
+    path.write_text("\n".join(out) + "\n", encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":
     d = Path(sys.argv[1])
     versus = region_vs()
-    (d / "region-vs.svg").write_text(versus)
+    (d / "region-vs.svg").write_text(versus, encoding="utf-8", newline="\n")
     for name, dark in (("light", False), ("dark", True)):  # the README has no style sheet
-        (d / f"readme-{name}.svg").write_text(alone(versus, dark))
+        (d / f"readme-{name}.svg").write_text(alone(versus, dark), encoding="utf-8", newline="\n")
     gaps(d / "parity-gaps.svg")
     skims_vs_memory(d / "skims-vs-memory.svg")

@@ -110,15 +110,20 @@ then lead nowhere. It downloads ActivitySim's example data (18 MB) and the shape
 :file: ../_generated/showcase/release-flow.html
 ```
 
-1. **Open the release pull request:** the version in `pyproject.toml`, the date in `CHANGELOG.md`, and the release's description in
+1. **Measure the release.** On the commit that becomes it, with the new version in `pyproject.toml`
+   ([how, and the data it needs](https://github.com/asiripanich/choicegraph/blob/main/benchmarks/README.md#the-release-benchmark)):
+   `uv run python benchmarks/release/run.py COMMIT` on the maintainer's Mac, and the same with `--four-cores` on a Linux machine of 4
+   cores. It writes `docs/_benchmark.json` and puts its figures on the pages and charts, so nobody types one. Read what it leaves to you,
+   and the changed pages: the words around the figures, such as how they were measured, are still yours.
+2. **Open the release pull request** with those figures: the version in `pyproject.toml`, the date in `CHANGELOG.md`, and the release's description in
    `.github/release-notes/X.Y.Z.md`, a copy of `TEMPLATE.md` beside it. For a new X.Y its checks fail until [the public figures](#public-figures),
    the roadmap and the README's video are of that release. When the release holds work by others than the maintainer, its **🙏 Thanks** section
    names each of them, with what they did and their pull request.
-2. **Merge it, and merge nothing else until the release is out.** The full tests, macOS too, and the browser tests run on that commit. When a
+3. **Merge it, and merge nothing else until the release is out.** The full tests, macOS too, and the browser tests run on that commit. When a
    job is red or got no machine, repair it or run it again.
-3. **The draft release makes itself** once both have passed, with the notes as its description ([release draft](https://github.com/asiripanich/choicegraph/actions/workflows/release-draft.yml)).
+4. **The draft release makes itself** once both have passed, with the notes as its description ([release draft](https://github.com/asiripanich/choicegraph/actions/workflows/release-draft.yml)).
    It never publishes.
-4. **The maintainer reads the draft** on the [releases page](https://github.com/asiripanich/choicegraph/releases) **and presses Publish.** The
+5. **The maintainer reads the draft** on the [releases page](https://github.com/asiripanich/choicegraph/releases) **and presses Publish.** The
    upload to PyPI and the release's docs start by themselves. PyPI never takes the same version twice, so a mistake after this needs a new version.
 
 **Something wrong in the draft?** Merge the repair. New notes change its description at once, and new code moves the draft when its tests have
@@ -130,6 +135,8 @@ passed. Don't edit it on GitHub: the next update writes over that.
 
 `docs/_figures.yaml` holds every time and amount of memory that the README and the main pages show, with its version, machine, draw method,
 source and date. `tests/test_figures.py` holds the pages and charts to it: change a figure there and on each page that it lists.
+A figure with `from:` is the release benchmark's, and `benchmarks/release/figures.py` changes it from `docs/_benchmark.json`.
+After the release is tagged, `benchmarks/release/run.py vX.Y.Z --check` says whether its code is the code that was measured.
 
 | What fails for a new release | What to do |
 | --- | --- |
