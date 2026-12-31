@@ -161,6 +161,15 @@ VIDEOS = (
         "Recorded on a cloud machine with 4 cores, December 2026, so it takes longer there than in the figures on this page",
     ),
     Video(
+        "choice-draws",
+        "Choose how a choice is drawn",
+        "1:40",
+        "concepts/micro-fractional",
+        "Explicit error terms or Monte Carlo draws: what each does to one person, and who moves among 1,000 when the bus gets better.",
+        commit="c519507ba8da4fe725d2c5ecbdbcebf529fd0a13",
+        section="#how-a-micro-choice-is-drawn",
+    ),
+    Video(
         "own-step",
         "Write your own step",
         "1:44",
