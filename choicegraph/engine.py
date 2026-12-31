@@ -967,6 +967,7 @@ class CompiledModel:
         for pairs, arrays in parts:
             out[pairs], bad = run(arrays)
             stranded += bad
+            del arrays  # its skims, before the next part's are read
         blank = ~(out < np.inf)  # NaN or +inf
         if no_alternative.BLANK_STOPS and blank.any():
             stop(self._stop_pairs(ctx, pairs_of, unit, blank, BlankUtilities))

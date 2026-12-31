@@ -255,6 +255,15 @@ class Skims:
         """A kernel is about to read these cells: (skim, period, whether of the transposed matrix, the cells). Skims in
         memory have nothing to do; a store may have them read from the disk together (`ahead`)."""
 
+    def stay(self, names) -> bool:
+        """Whether every matrix of these skims stays in memory once it is read."""
+        return True
+
+    def cells_of(self, wanted):
+        """For each (what it is for, skim, period, `ahead.Cells`): what it is for, and the skim's values at these cells."""
+        for what, name, period, cells in wanted:
+            yield what, self.matrix(name, period)[cells.at]
+
     def positions(self, zones) -> np.ndarray:
         """The row of each zone in the matrices."""
         pos = self._index.find(zones)

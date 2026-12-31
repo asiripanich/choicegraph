@@ -92,6 +92,7 @@ its shadow prices. The run then says that the shared phase alone is over the bud
 - The estimates are lines through measured runs of the MTC region (`FIGURES` in `core/parallel/budget.py`), and every phase is counted. They are higher
   on macOS, where a process keeps the large blocks of memory that it frees.
 - Another project's steps can be bigger or smaller. A run in blocks prints each phase's real peak beside its estimate.
+- The estimate of a first run leaves out the [skim values that a step keeps](#chunks-chunk_mb) when the skims do not fit in the free memory. Give `--memory` about 0.5 GB less for each block at once.
 - The households are counted from the file that `inputs:` names for `households`, and `sample:`. When they come from a python adapter
   or a `data:` function they can't be counted and the run is in one piece, so give `--workers` or `--blocks`.
 - When a loop has tour or trip rows before it, or a step that makes them can't run in blocks, one process holds them all and blocks would not
@@ -282,6 +283,9 @@ within `chunk_mb` (default 512 MB). Chunks do not split the run across processes
 `chunk_mb:` in local.yaml or on a step to use more or less; `chunk_mb: null` runs all choosers at once. A step that
 must bind every row at once says why in the `all_at_once` column of steps.csv.
 [Detail](concepts/packages.md#memory).
+
+When a model's skims do not fit in the free memory, a step also keeps the skim values of its trips, up to `chunk_mb` more. So a mode choice or
+a tour's time reads each skim from the disk once, not at every chunk ([how](develop/skims.md#skims-larger-than-the-memory)).
 
 ## Why the choices do not change
 

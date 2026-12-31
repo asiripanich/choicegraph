@@ -247,13 +247,13 @@ one says little. When many of one kind look odd in the same way, look at that mo
 Every choice is listed in the order it was made, with its probability. An orange diamond marks the least likely 1% of its kind. Grey means no real alternative, mostly because of
 earlier choices. This woman works in zone 19, the 22nd likeliest of 25: click it to see why.
 
-**How has a line for each mode**, so a short trip says how it was made. This woman walks to three places, takes transit to work and back, and walks again. On a busier day:
+**How has a line for each mode**, drawn as on the map, so a short trip says how it was made. This woman walks to three places, takes transit to work and back, and walks again. On a busier day:
 
 ![A day with 14 trips, each on the line of its mode: walk, transit, car or taxi](https://cg.amarin.dev/stable/_images/ui-household-modes.png)
 
 ### One choice
 
-![Where the woman goes to work: the map with the probability of every zone, dark around her home, and her work outside of it; the panel with the zone she chose and the likeliest others](https://cg.amarin.dev/stable/_images/ui-household-choice.png)
+![Where the woman goes to work: the map with the probability of every zone, dark around her home, and her work outside of it; the panel with the zone she chose, highest in total utility, and bars for the other sampled zones](https://cg.amarin.dev/stable/_images/ui-household-choice.png)
 
 - **The box at the top** says how likely the choice was. A run [samples some zones](https://cg.amarin.dev/stable/models/spec.html#sampling-alternatives), here 13, and chooses among these.
 - **What was available** shows each sampled zone's utility as a bar: the deterministic part, then the random draw. The bar that ends furthest right was chosen,
