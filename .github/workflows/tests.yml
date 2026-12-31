@@ -204,25 +204,16 @@ jobs:
   passed:
     name: tests passed
     needs: [changes, test]
-    if: always()
+    if: ${{ !cancelled() }}   # a round that a newer push stops ends at once, and the new one starts
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      pull-requests: read
     steps:
       - name: Look at the results
         env:
           CHANGES: ${{ needs.changes.result }}
           CODE: ${{ needs.changes.outputs.code }}
           RESULT: ${{ needs.test.result }}
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          # a newer push cancels this run, and that is no failure to tell anybody of
-          if [ -n "$PR" ] && [ "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq .head.sha)" != "$HEAD" ]; then
-            echo "a newer commit is tested instead"; exit 0
-          fi
           echo "changes: $CHANGES, code: $CODE, test: $RESULT"
           [ "$CHANGES" = success ] || exit 1
           [ "$RESULT" = success ] || { [ "$CODE" = false ] && [ "$RESULT" = skipped ]; }
