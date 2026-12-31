@@ -1120,11 +1120,17 @@ details.summary summary { cursor: pointer; }
 .cnet-who { width: 100%; border-collapse: collapse; font-size: var(--t-small); font-variant-numeric: tabular-nums; }
 .cnet-who caption { text-align: left; color: var(--mut); font-size: var(--t-small); padding: 2px 0; }
 .cnet-who th { font-weight: 400; text-align: left; width: 38%; padding: 3px 6px 3px 0; overflow-wrap: anywhere; }
-.cnet-who td { text-align: right; padding: 3px 0 3px 6px; width: 38px; }
+.cnet-who td { text-align: right; padding: 3px 0 3px 8px; width: 1px; white-space: nowrap; }
+.cnet-who small { display: block; color: var(--mut); font-size: var(--t-small); }
 .cnet-who .cnet-share { width: auto; }
-.cnet-share > span { position: relative; display: flex; flex-direction: column; gap: 1px; }
-.cnet-share i { height: 6px; min-width: 1px; border-radius: 0 3px 3px 0; }
-.cnet-share b { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--ink); }
+.cnet-share > span { position: relative; display: flex; flex-direction: column; gap: 3px; }
+.cnet-share span span { position: relative; height: 8px; display: flex; align-items: center; }
+.cnet-share i { height: 6px; min-width: 1px; border-radius: 0 3px 3px 0; opacity: .55; }
+.cnet-share u, .cnet-range { height: 2px; border-radius: 1px; background: var(--mut); }
+.cnet-share u { position: absolute; top: 3px; }
+.cnet-share small { position: relative; width: fit-content; margin-top: 3px; }
+.cnet-range { display: inline-block; width: 16px; flex: none; }
+.cnet-share > span > b { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--ink); }
 .cnet-mark { width: 2px; height: 12px; background: var(--ink); }
 
 /* what they could choose, beside what they chose */

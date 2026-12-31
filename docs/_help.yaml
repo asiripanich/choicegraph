@@ -96,6 +96,7 @@
 - {at: results/parts, name: See the effect of each change, says: ["It splits the effect of a scenario over the changes that it makes."], video: what-did-what, docs: what-did-what}
 - {at: results/roads, name: See what roads and transit lines carry, says: ["Press Roads or Transit under Whole run, and pick a time of day.", "Click a road or a line for its numbers."], video: app-roads, docs: ui-roads}
 - {at: results/roads, name: See who uses a road, says: ["Pick a split, such as income, to see where each group travels."], video: app-who, docs: ui-roads#who-uses-it}
+- {at: results/roads, name: See how sure a share is, says: ["Click a road or a line: each share has a likely range.", "More sampled trips make it narrower."], video: share-range, docs: ui-roads#who-uses-it}
 - {at: results/roads, name: See where they live, says: ["Click a road or a line, and ask where the people on it live."], video: app-homes, docs: ui-roads#where-they-live}
 - {at: results/how, name: See how long each step took, says: ["The table has the time, the rows and the most memory of each step."], docs: ui-results#run-details}
 - {at: against, name: Compare with ActivitySim, says: ["Give the output folder that ActivitySim wrote.", "The page names the first model that differs, and why."], video: find-the-model-that-differs, docs: import-check}

@@ -65,6 +65,15 @@ const rounded = (x) => x >= 100 ? whole(x) : x.toFixed(1);
 // a length on the map in words; "" where its unit is not known
 const distance = (long, unit) => unit === "metres" ? `${rounded(long / 1000)} km` : unit === "feet" ? `${rounded(long / 5280)} mi` : "";
 const part = (x) => `${x > 0 && x < 0.01 ? "<1" : Math.round(100 * x)}%`;
+
+// The range that a share of so many sampled trips lies in 95 times in 100, with other homes like these and other random numbers: Wilson's, which
+// holds for few trips and for shares near 0 too. Trips of one home are alike, so three count as two: whole homes drawn again and again out of
+// 50,000 of the Bay Area had the share of them all in this range 95 to 99 times in 100, on roads in one period and over the day
+const ALIKE = 1.5, SURE = 1.96;
+export function likely(share, trips) {
+  const n = trips / ALIKE, z = SURE ** 2 / n, middle = (share + z / 2) / (1 + z), half = Math.sqrt(z * (share * (1 - share) + z / 4)) / (1 + z);
+  return [Math.max(0, middle - half), Math.min(1, middle + half)];
+}
 // a period inside a sentence; a code, such as AM, stays as it is
 const during = (said) => said === said.toUpperCase() ? `in ${said}` : `in the ${said.toLowerCase()}`;
 const minutes = (m) => m < 1 ? `${Math.max(1, Math.round(60 * m))} seconds` : `${m.toFixed(1)} minutes`;
@@ -325,11 +334,14 @@ function WhoUses({ view, one, words, time, splits, slot }) {
   const least = Math.min(...runs.map((r) => all("sampled", r, splits[0])));
   if (least < ENOUGH) return html`<h3>Who uses it ${when}</h3><p class="mut sm">Only about ${whole(least)} sampled ${least >= 0.5 && least < 1.5 ? "trip uses" : "trips use"} it, too few to say who they are.</p>`;
   return html`<h3>Who uses it ${when}</h3>${splits.map((s) => {
-    const rows = s.values.map((v) => ({ ...v, usual: averageOf(v, view, base, time), of: runs.map((r) => sum("amount", r, s.by, v.value) / (all("amount", r, s) || 1)) })).filter((v) => v.of.some((x) => x >= 0.005) || v.usual >= 0.005);
-    const most = Math.max(0.01, ...rows.flatMap((v) => [v.usual, ...v.of]));
-    return html`<table key=${s.by} class="cnet-who"><caption>${s.said}</caption><tbody>${rows.map((v) => html`<tr key=${v.value}><th scope="row">${v.said}</th>
-      <td class="cnet-share"><span aria-hidden="true">${v.of.map((x, k) => html`<i key=${k} style=${{ ...colour(runs[k]), width: `${100 * x / most}%` }}></i>`)}<b style=${{ left: `${100 * v.usual / most}%` }}></b></span></td>${v.of.map((x, k) => html`<td key=${k}>${part(x)}</td>`)}</tr>`)}</tbody></table>`;
-  })}<p class="csmall mut cnet-kinds">${runs.length > 1 ? runs.map((r) => html`<span key=${r}><i style=${colour(r)}></i><span class="mono">${r}</span></span>`) : null}<span><b class="cnet-mark"></b>Their share of ${everywhere(onLines)} in ${base}</span></p>`;
+    const rows = s.values.map((v) => ({ ...v, usual: averageOf(v, view, base, time), of: runs.map((r) => sum("amount", r, s.by, v.value) / (all("amount", r, s) || 1)) })).filter((v) => v.of.some((x) => x >= 0.005) || v.usual >= 0.005)
+      .map((v) => ({ ...v, range: v.of.map((x, k) => likely(x, all("sampled", runs[k], s) / one.who.seeds[runs[k]])) }));
+    const most = Math.max(0.01, ...rows.flatMap((v) => [v.usual, ...v.range.map((r) => r[1])])), wide = (x) => `${100 * x / most}%`, between = ([low, high]) => `${Math.round(100 * low)} to ${Math.round(100 * high)}%`;
+    return html`<table key=${s.by} class="cnet-who"><caption>${s.said}</caption><tbody>${rows.map((v) => html`<tr key=${v.value}><th scope="row">${v.said}${runs.length > 1 ? null : html`<small>likely ${between(v.range[0])}</small>`}</th>
+      <td class="cnet-share"><span aria-hidden="true">${v.of.map((x, k) => html`<span key=${k}><i style=${{ ...colour(runs[k]), width: wide(x) }}></i><u style=${{ left: wide(v.range[k][0]), width: wide(v.range[k][1] - v.range[k][0]) }}></u></span>`)}<b style=${{ left: wide(v.usual) }}></b></span><small style=${{ left: wide(v.usual), transform: `translateX(-${wide(v.usual)})` }}>all ${onLines ? "lines" : "roads"} ${part(v.usual)}</small></td>
+      ${v.of.map((x, k) => html`<td key=${k}>${part(x)}${runs.length > 1 ? html`<small>${between(v.range[k])}</small>` : null}</td>`)}</tr>`)}</tbody></table>`;
+  })}<p class="csmall mut cnet-kinds">${runs.length > 1 ? runs.map((r) => html`<span key=${r}><i style=${colour(r)}></i><span class="mono">${r}</span></span>`) : null}<span><b class="cnet-mark"></b>All ${onLines ? "lines" : "roads"}: their share of ${everywhere(onLines)} in ${base}</span></p>
+    <p class="csmall mut cnet-kinds"><span><u class="cnet-range"></u>Where the share likely is, by about ${whole(least)} sampled trips</span></p>`;
 }
 
 // null: the run does not say which trips use a road
