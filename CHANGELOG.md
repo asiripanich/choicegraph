@@ -5,6 +5,8 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **Explicit error terms are drawn faster where a choice has many alternatives.** Before working out an alternative's error term, a check sees whether it could still beat the second best, and skips it where it cannot. The choices and margins are the same. In our test, drawing alone was about twice
+  as fast from 190 alternatives, and a whole run about 1% faster at best. Thanks to Pedro Camargo (#939).
 - **The range of a change says what it holds.** It holds the average change of many runs 95 times in 100. `compare`, the app, the AI chat and the docs used to say so of the change in any other run, which falls in it less often, about 86 times in 100 in a test. No range is
   worked out otherwise. Where no household changed a row, it says `none changed` in place of a range with no width. [How sure is a forecast?](docs/how-sure.md#how-to-read-it) explains the method with a picture and a test of 40 seeds.
 - **The app that `choicegraph ui` opens is called the app, and the one on this site the app, online.** The docs, Help and the messages used to say "the browser app" and "in a browser tab". The first lines of
