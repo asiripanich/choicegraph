@@ -260,6 +260,9 @@ within `chunk_mb` (default 512 MB). Chunks do not split the run across processes
 must bind every row at once says why in the `all_at_once` column of steps.csv.
 [Detail](packages.md#memory).
 
+When a model's skims do not fit in the free memory, a step also keeps the skim values of its trips, up to `chunk_mb` more. So a mode choice or
+a tour's time reads each skim from the disk once, not at every chunk ([how](https://cg.amarin.dev/stable/develop/skims.html#skims-larger-than-the-memory)).
+
 ## Why the choices do not change
 
 Every draw depends only on the seed, the step and the chooser. So any number of blocks, any number of workers and any
