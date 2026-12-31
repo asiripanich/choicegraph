@@ -698,11 +698,8 @@ def types_over(app, page, city, monkeypatch, label: str, was: str, typed: str) -
     sees(page, "1 number changed", ".savebar")
     page.keyboard.type(".7")
     page.keyboard.press("Enter")
-    for _ in range(PATIENCE // 50):
-        if ",-0.7," in (city / CSV).read_text(encoding="utf-8"):
-            break
-        page.wait_for_timeout(50)
-    assert ",-0.7," in (city / CSV).read_text(encoding="utf-8") and cell.input_value() == "-0.7"
+    once(page, lambda: (city / CSV).read_text(encoding="utf-8"), lambda text: ",-0.7," in text)
+    assert cell.input_value() == "-0.7"
 
 
 @pytest.mark.parametrize("option, was, typed", [("Walk", "", "5"), ("Bike", "-0.35", "")])

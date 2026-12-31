@@ -2,24 +2,11 @@ name: docs check
 
 # Builds the documentation with Sphinx in strict mode, so any warning, broken link or bad
 # docstring fails the PR, then runs the lint and the tests that read the docs, because
-# tests.yml skips a PR that changes only documentation. Runs only when a change could affect
-# the docs: the docs themselves, the package's sources (their docstrings are rendered), the
-# examples (pages quote their files), the project metadata and lock file (the docs group's
-# dependencies), the README, the changelog, the release notes or this workflow.
+# tests.yml skips a PR that changes only documentation. It runs on every PR, as nearly every change
+# can affect the docs (docstrings are rendered, pages quote the examples), so main can require it.
 # It does not publish anything; docs.yml builds and publishes the site from main.
 on:
   pull_request:
-    paths:
-      - "docs/**"
-      - "choicegraph/**"
-      - "examples/**"
-      - "pyproject.toml"
-      - "uv.lock"
-      - "README.md"
-      - "CHANGELOG.md"
-      - ".github/release-notes/**"
-      - "scripts/release_notes.py"
-      - ".github/workflows/docs-check.yml"
   workflow_dispatch:
 
 concurrency:

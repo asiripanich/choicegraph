@@ -32,6 +32,7 @@ def models(tmp_path_factory):
 
 
 @pytest.mark.slow
+@pytest.mark.slow  # `models` imports two of MWCOG's models, 3 s on a slow machine
 def test_university_students_have_a_spec_of_their_own_where_the_configs_give_one(models):
     assert {name.rpartition("_")[2]: spec["filter"] for name, spec in list(models.items())[:3]} == {
         "work": "chooser.tour_type == 'work'",
@@ -40,6 +41,7 @@ def test_university_students_have_a_spec_of_their_own_where_the_configs_give_one
     }
 
 
+@pytest.mark.slow  # `models` imports two of MWCOG's models, 3 s on a slow machine
 def test_a_mandatory_tours_logsum_has_the_coefficients_of_its_purpose(models):
     purpose = "where(tour_type == 'school' and person.is_university, 'univ', tour_type)"
     for name in list(models)[:3]:
@@ -50,12 +52,14 @@ def test_a_mandatory_tours_logsum_has_the_coefficients_of_its_purpose(models):
     )
 
 
+@pytest.mark.slow  # `models` imports two of MWCOG's models, 3 s on a slow machine
 def test_a_persons_tours_are_scheduled_in_the_order_of_their_numbers(models):
     """ActivitySim numbers them by the columns of non_mandatory_tour_frequency_alternatives.csv."""
     order = ["escort", "shopping", "othmaint", "othdiscr", "eatout", "social"]
     assert list(models)[3:] == [f"non_mandatory_tour_scheduling_{t}" for t in order]
 
 
+@pytest.mark.slow  # `models` imports two of MWCOG's models, 3 s on a slow machine
 def test_a_non_mandatory_tours_logsum_is_worked_out_for_each_hour(models):
     spec = models["non_mandatory_tour_scheduling_escort"]
     assert spec["filter"] == "(chooser.tour_category == 'non_mandatory') and chooser.tour_type == 'escort'"

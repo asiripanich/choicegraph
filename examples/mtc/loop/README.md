@@ -11,7 +11,7 @@ files below that differ (`choicegraph lint --verbose examples/mtc/loop` lists th
 
 ```bash
 uv sync --extra aequilibrae
-B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
+B=https://raw.githubusercontent.com/ActivitySim/activitysim/v1.6.0/activitysim/examples/prototype_mtc/data
 (mkdir -p examples/mtc/loop/inputs && cd examples/mtc/loop/inputs &&
   curl -fsSLO $B/land_use.csv -O $B/households.csv -O $B/persons.csv -O $B/skims.omx)
 (cd examples/mtc/loop/inputs && curl -fsSL --remote-name-all "https://raw.githubusercontent.com/BayAreaMetro/travel-model-one/1b4bea5ae8dc967b99629ce6a2e0857aac575069/utilities/geographies/bayarea_rtaz1454_rev1_WGS84.{shp,dbf,prj}")

@@ -41,14 +41,28 @@ def test_passes_need_the_state():
 
 
 def _run(city, name, passes, *more):
-    assert main(["run", str(city), "--out", str(city / "runs" / name), "--option", f"save.passes={passes}", *more]) == 0
+    assert (
+        main(
+            [
+                "run",
+                str(city),
+                "--out",
+                str(city / "runs" / name),
+                "--option",
+                f"save.passes={passes}",
+                "--no-compile",
+                *more,
+            ]
+        )
+        == 0
+    )
     return city / "runs" / name
 
 
 @pytest.fixture(scope="module")
-def runs_of_the_loop(tmp_path_factory):
+def run_of_the_loop(tmp_path_factory):
     city = copy_loop(tmp_path_factory.mktemp("passes") / "city")
-    return city, _run(city, "one", "all"), _run(city, "blocks", "all", "--blocks", "2")
+    return city, _run(city, "one", "all")
 
 
 def _choices(project):
@@ -56,8 +70,8 @@ def _choices(project):
 
 
 @pytest.mark.xdist_group("passes")
-def test_the_last_pass_is_the_run_and_each_pass_is_what_it_was(runs_of_the_loop):
-    _, one, _ = runs_of_the_loop
+def test_the_last_pass_is_the_run_and_each_pass_is_what_it_was(run_of_the_loop):
+    _, one = run_of_the_loop
     loops = pl.read_parquet(one / "outputs" / "loop.parquet")
     folders = sorted((one / "state" / "passes").iterdir())
     assert [f.name for f in folders] == [str(k) for k in loops["iteration"]]
@@ -74,8 +88,8 @@ def test_the_last_pass_is_the_run_and_each_pass_is_what_it_was(runs_of_the_loop)
 
 
 @pytest.mark.xdist_group("passes")
-def test_the_changes_are_those_counted_by_hand(runs_of_the_loop):
-    _, one, _ = runs_of_the_loop
+def test_the_changes_are_those_counted_by_hand(run_of_the_loop):
+    _, one = run_of_the_loop
     table = pl.read_csv(one / "outputs" / "loop_changes.csv")
     for row in table.iter_rows(named=True):
         k = row["iteration"]
@@ -89,9 +103,11 @@ def test_the_changes_are_those_counted_by_hand(runs_of_the_loop):
     assert set(moved["iteration"]) == set(table["iteration"]) and (moved["moved"] > 0).any()
 
 
+@pytest.mark.slow  # each block of each pass has a process, and a Mac takes over a second to start one
 @pytest.mark.xdist_group("passes")
-def test_passes_in_blocks_are_those_of_one_process(runs_of_the_loop):
-    _, one, blocks = runs_of_the_loop
+def test_passes_in_blocks_are_those_of_one_process(run_of_the_loop):
+    city, one = run_of_the_loop
+    blocks = _run(city, "blocks", "all", "--blocks", "2")
     for name in ("loop_changes.csv", "loop_trips_moved.csv"):
         assert_frame_equal(pl.read_csv(blocks / "outputs" / name), pl.read_csv(one / "outputs" / name))
     for folder in sorted((one / "state" / "passes").iterdir()):
@@ -107,8 +123,8 @@ def _demand(folder, file):
 
 
 @pytest.mark.xdist_group("passes")
-def test_explain_takes_a_pass_and_a_pass_is_not_carried_on_from(runs_of_the_loop, capsys):
-    city, one, _ = runs_of_the_loop
+def test_explain_takes_a_pass_and_a_pass_is_not_carried_on_from(run_of_the_loop, capsys):
+    city, one = run_of_the_loop
     key = _choices(choicegraph.load(one))["key"][0]
     assert main(["explain", str(one), "tour_mode", "--pass", "2", "--where", f"key={key}"]) == 0
     assert main(["explain", str(one), "tour_mode", "--pass", "99"]) != 0
@@ -117,7 +133,7 @@ def test_explain_takes_a_pass_and_a_pass_is_not_carried_on_from(runs_of_the_loop
     assert "a saved pass of a loop" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("blocks", [(), ("--blocks", "2")])
+@pytest.mark.parametrize("blocks", [(), pytest.param(("--blocks", "2"), marks=pytest.mark.slow)])
 def test_only_the_passes_asked_for_are_kept(tmp_path, capsys, blocks):
     city = copy_loop(tmp_path / "city", passes=3)
     last = _run(city, "last", "{last: 2}", *blocks)
