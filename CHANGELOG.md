@@ -5,8 +5,8 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
-- **The card of a road says why its numbers differ from those of the list.** A row of the list of Roads adds up the links that join under one name, and a click opens one of them, so a road could show -8.8% in the list and -17.7% on its
-  card without a word. The card now says how many links the list adds up and what they have together ([Click a road or a line](docs/ui-roads.md#click-a-road-or-a-line)).
+- **The card of a road shows which piece of the list's row it is.** A row of the list of Roads adds up the links that join under one name, and a click opens one of them, so a road could show -8.8% in the list and -17.7% on its card without a word.
+  The card now draws the small shape of them all, with the picked piece in black and the others in green, and says the number of both. The map marks them in the same colours ([Click a road or a line](docs/ui-roads.md#click-a-road-or-a-line)).
 - **A run learns how much memory a block of your project takes.** A finished run in blocks keeps what its busiest block took, and the next run uses that and 15% more in place of the figure from the MTC region, which is well above what many projects take. So a small machine may run fewer and larger blocks ([Memory](docs/workers-memory-chunks.md#memory-memory)).
 - **Explicit error terms are drawn faster where a choice has many alternatives.** Before working out an alternative's error term, a check sees whether it could still beat the second best, and skips it where it cannot. The choices and margins are the same. In our test, drawing alone was about twice
   as fast from 190 alternatives, and a whole run about 1% faster at best. Thanks to Pedro Camargo (#939).

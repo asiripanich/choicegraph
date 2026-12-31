@@ -9,7 +9,7 @@ import { Key as KeyOfHomes } from "./compare-map.js";
 import { BASE, colorOf, signed, whole } from "./compare-numbers.js";
 import { onPage } from "./look.js";
 import { change, Key, kindsOf, LESS, looks, MORE, OTHER, percent, step, strip, topOf } from "./network-look.js";
-import { drawing, network } from "./network-map.js";
+import { BAND, drawing, network } from "./network-map.js";
 import { ZoneMap } from "./zone-map.js";
 
 const HEAVY = 90;  // percent: a road that is this full is listed
@@ -160,7 +160,9 @@ function Card({ view, ground, base, run, first, wanted, others, asks, go, slot, 
       compared ? `${base}: ${whole(was[i])}\n${run}: ${whole(now[i])}` : ""].filter(Boolean).join("\n");
     return { look, says, name, most, now, was, moved, full, lines: null };
   }, [it, shown, compared, time, kinds, theirs]);
-  const lines = useMemo(() => drawing(it.its, { look: picture.look, marked, says: picture.says, go: (i) => pick(`${onLines ? "piece" : "link"}:${it.id[i]}`) }), [picture, marked]);
+  // the row of the list that the picked link is a piece of, with others
+  const row = useMemo(() => { const i = known && kind === "link" ? it.at.get(id) : -1; return i < 0 ? null : rowsOf({ words, it, picture, theirs }).rows.slice(0, MOST).find((r) => r.links.length > 1 && r.links.includes(i)) || null; }, [picture, asks.pick]);
+  const lines = useMemo(() => drawing(it.its, { look: picture.look, marked, around: row ? row.links : [], says: picture.says, go: (i) => pick(`${onLines ? "piece" : "link"}:${it.id[i]}`) }), [picture, marked, row]);
 
   // the road or line alone, dark on the zones
   const alone = useMemo(() => live ? drawing(it.its, { look: (i) => marked.includes(i) ? { size: 0.35, colour: "#17171c", over: 0 } : null, marked, says: picture.says, go: () => go({ live: "" }) }) : null, [live, it, marked, picture]);
@@ -168,7 +170,7 @@ function Card({ view, ground, base, run, first, wanted, others, asks, go, slot, 
     zoneSays: (i) => !drawn ? "" : drawn.on.has(i) ? tip(drawn.on.get(i), words.things) : `${drawn.zones.names[i] || `Zone ${drawn.zones.ids[i]}`}: none` } : {};
   const called = !known ? "" : kind === "line" ? one.view ? one.view.name : id : kind === "piece" ? "these lines" : picture.name(it.at.get(id));
   const card = !known ? null : one.error ? html`<p class="error">${one.error}</p>` : !one.fresh ? html`<${Working}>Reading its numbers…<//>` : null;
-  const inside = { view, splits, one: one.view, words, time, slot, go, pick, it, id, picture, theirs, homes: follows(shown) ? () => { setAim({ key: asks.pick, links: marked }); go({ live: "1", who: group ? `${group.by}:${group.value}` : "" }); } : null };
+  const inside = { view, splits, one: one.view, words, time, slot, go, pick, it, id, picture, theirs, row, homes: follows(shown) ? () => { setAim({ key: asks.pick, links: marked }); go({ live: "1", who: group ? `${group.by}:${group.value}` : "" }); } : null };
   return html`<div class="cask">
       ${roads && transit ? html`<div class="cviews" role="group" aria-label="What to see"><button aria-pressed=${!onLines} onClick=${() => show({ what: "" })}>Roads</button><button aria-pressed=${onLines} onClick=${() => show({ what: "transit" })}>Transit</button></div>` : null}
       ${live ? html`<${HomesAsk} view=${homes.view} splits=${splits} group=${theirGroup} area=${asks.area} go=${go} />` : null}
@@ -247,27 +249,27 @@ const sum = (links, of) => links.reduce((all, i) => all + of(i), 0);
 const lengthOf = (it, links) => sum(links, (i) => it.its.long[i]);
 
 // The rows of the list beside the map: {far (whether they are of a kilometre or more), rows}. A row has its links, and a click goes to the first of them
-// by what it is sorted by. together: what all its links have, for the card, whose numbers are of one of them
+// by what it is sorted by. together: what all its links have, and alone(i) what one of them has: a card says both
 function rowsOf({ words, it, picture, theirs }) {
-  const { compared, unit } = words, { full, was, moved, share, enough, look, name } = picture, { long } = it.its, length = (links) => lengthOf(it, links);
+  const { compared, unit } = words, { full, was, now, moved, share, enough, look, name } = picture, { long } = it.its, length = (links) => lengthOf(it, links);
   const top = (links, of) => links.reduce((a, b) => of(b) > of(a) ? b : a), every = it.id.map((_, i) => i), least = unit === "feet" ? 3281 : 1000;
   const row = (links, more) => { const i = top(links, more.of); return { id: it.id[i], name: name(i), colour: look(i).colour, links, ...more.says(links, i) }; };
   if (theirs) {
     const much = every.filter((i) => enough(i) && share(i) >= SHARE_ENDS[2] * theirs.average);
     const all = stretches(it, much).map((links) => ({ links, far: length(links), share: sum(links, (i) => theirs.part[i] * long[i]) / (sum(links, (i) => theirs.all[i] * long[i]) || 1) }));
     const far = all.filter((s) => s.far >= least), some = (far.length ? far : all).sort((a, b) => b.share - a.share).slice(0, MOST + 1);
-    return { far: far.length > 0, rows: some.map(({ links, far, share }) => row(links, { of: (i) => theirs.part[i], says: (_, i) => ({ much: part(share), more: `up to ${whole(theirs.part[i])} vehicles${unit ? ` on ${distance(far, unit)}` : ""}`, together: `${part(share)}${unit ? ` over ${distance(far, unit)}` : ""}` }) })) };
+    return { far: far.length > 0, rows: some.map(({ links, far, share }) => row(links, { of: (i) => theirs.part[i], says: (_, i) => ({ much: part(share), more: `up to ${whole(theirs.part[i])} vehicles${unit ? ` on ${distance(far, unit)}` : ""}`, together: part(share), alone: (i) => part(picture.share(i)) }) })) };
   }
   if (compared) {
     const all = stretches(it, every.filter((i) => picture.look(i).over > 0), (i) => Math.sign(moved[i])).map((links) => ({ links, much: Math.abs(sum(links, (i) => moved[i] * long[i])) / (length(links) || 1) }));
     const far = all.filter(({ links }) => length(links) >= least), some = (far.length ? far : all).sort((a, b) => b.much - a.much).slice(0, MOST + 1);
     return { far: far.length > 0, rows: some.map(({ links }) => row(links, { of: (i) => Math.abs(moved[i]), says: () => {
       const all = length(links) || 1, before = sum(links, (i) => was[i] * long[i]) / all, more = sum(links, (i) => moved[i] * long[i]) / all, much = percent(change(before, before + more));
-      return { much, more: `${signed(more, 0)} vehicles${unit ? ` on ${distance(all, unit)}` : ""}`, together: `${much}${unit ? ` over ${distance(all, unit)}` : ""}` };
+      return { much, more: `${signed(more, 0)} vehicles${unit ? ` on ${distance(all, unit)}` : ""}`, together: much, alone: (i) => percent(change(was[i], now[i])) };
     } })) };
   }
   const rows = stretches(it, every.filter((i) => full[i] >= HEAVY)).map((links) => ({ links, much: length(links) })).sort((a, b) => b.much - a.much).slice(0, MOST + 1);
-  return { far: false, rows: rows.map(({ links, much }) => row(links, { of: (i) => full[i], says: (_, i) => ({ much: distance(much, unit) || `${Math.round(full[i])}%`, more: `up to ${Math.round(full[i])}% full`, together: distance(much, unit) }) })) };
+  return { far: false, rows: rows.map(({ links, much }) => row(links, { of: (i) => full[i], says: (_, i) => ({ much: distance(much, unit) || `${Math.round(full[i])}%`, more: `up to ${Math.round(full[i])}% full`, together: `up to ${Math.round(full[i])}%`, alone: (i) => `${Math.round(full[i])}%` }) })) };
 }
 const going = (rows, pick) => rows.map((r) => ({ ...r, go: () => pick(`link:${r.id}`, r.links) }));
 
@@ -360,13 +362,31 @@ function WhoUses({ view, one, words, time, splits, slot }) {
 // null: the run does not say which trips use a road
 const ShowHomes = ({ go }) => go ? html`<button class="btn cnet-homes" onClick=${go}>Show where they live</button>` : null;
 
-function Road({ view, splits, one, words, time, slot, it, id, picture, theirs, homes }) {
+// whether links go more than two ways from a node, as those of streets that only share a name do
+function branches({ from, to }, links) {
+  const ways = new Map();
+  for (const i of links) for (const [a, b] of [[from[i], to[i]], [to[i], from[i]]]) ways.set(a, (ways.get(a) || new Set()).add(b));
+  return [...ways.values()].some((others) => others.size > 2);
+}
+
+// The picked link and the stretch of the list that it is a piece of: their shape, small, in the colours of their edges on the map, and their numbers
+function Within({ row, i, it, unit }) {
+  const { ax, ay, bx, by } = it.its, [w, h, edge] = [64, 52, 4];
+  const end = (which, from, to) => row.links.reduce((most, l) => which(most, from[l], to[l]), from[row.links[0]]);
+  const [left, right, low, high] = [end(Math.min, ax, bx), end(Math.max, ax, bx), end(Math.min, ay, by), end(Math.max, ay, by)];
+  const k = Math.min((w - 2 * edge) / (right - left || 1), (h - 2 * edge) / (high - low || 1)), x = (v) => (w / 2 + (v - (left + right) / 2) * k).toFixed(1), y = (v) => (h / 2 - (v - (low + high) / 2) * k).toFixed(1);
+  const way = (links) => links.map((l) => `M${x(ax[l])} ${y(ay[l])}L${x(bx[l])} ${y(by[l])}`).join("");
+  const line = (kind, name, links, much) => { const far = lengthOf(it, links); return html`<dt class=${kind}>${name}${unit && far >= 50 ? `, ${distance(far, unit)}` : ""}</dt><dd>${much}</dd>`; };
+  return html`<div class="cnet-within" style=${{ "--band": onPage(BAND) }}><svg viewBox=${`0 0 ${w} ${h}`} aria-hidden="true"><path d=${way(row.links)} /><path class="piece" d=${way([i])} /></svg>
+    <dl>${line("piece", "This piece", [i], row.alone(i))}${line("stretch", branches(it, row.links) ? "Connected roads" : "Whole road", row.links, row.together)}</dl></div>`;
+}
+
+function Road({ view, splits, one, words, time, slot, it, id, picture, theirs, row, homes }) {
   const { base, run, when } = words, i = it.at.get(id), get = (measure) => (r, p) => ((one.runs[r] || {})[measure] || {})[p];
   const fullest = (r, of) => Math.max(0, ...of.map((p) => get("volume_to_capacity")(r, p) || 0));
   const takes = (r) => time < 0 ? null : get("time")(r, view.periods[time].name), [was, now] = [base, run].map((r) => r && takes(r));
-  const row = useMemo(() => rowsOf({ words, it, picture, theirs }).rows.slice(0, MOST).find((r) => r.links.includes(i)), [picture, id]), many = row && row.together ? row.links.length : 1;
-  return html`<h2 class="cnet-say">${picture.name(i)}</h2><p class="mut sm">Link ${id}${distance(it.its.long[i], words.unit) && it.its.long[i] >= 100 ? `, ${distance(it.its.long[i], words.unit)}` : ""}</p>
-    ${many > 1 ? html`<p class="sm">The list adds up ${many} links that join under this name: ${row.together}. The numbers here are of this link alone.</p>` : null}
+  return html`<h2 class="cnet-say">${picture.name(i)}</h2><p class="mut sm">Link ${id}${!row && distance(it.its.long[i], words.unit) && it.its.long[i] >= 100 ? `, ${distance(it.its.long[i], words.unit)}` : ""}</p>
+    ${row ? html`<${Within} row=${row} i=${i} it=${it} unit=${words.unit} />` : null}
     ${was ? html`<p class="sm">It takes ${minutes(was)} ${when}${now ? now.toFixed(2) === was.toFixed(2) ? " in both runs" : `, and ${minutes(now)} in ${run}` : ""}.</p>` : null}
     <${ShowHomes} go=${homes} />
     <${ByTime} view=${view} words=${words} time=${time} head="Vehicles" get=${get("volume")} more=${(r, of) => fullest(r, of) ? `${Math.round(100 * fullest(r, of))}% full` : ""} />

@@ -2991,7 +2991,7 @@ def test_what_the_roads_and_the_lines_carry(app, page, city):
     side.get_by_role("img", name="base: at most 45 riders; short_walks: at most 90 riders").wait_for()
 
 
-def test_the_card_of_a_road_says_that_the_list_adds_up_links(app, page, city, monkeypatch):
+def test_the_card_of_a_road_says_which_piece_of_its_row_it_is(app, page, city, monkeypatch):
     for run, scale in {"base": 1, "short_walks": 2}.items():
         network_runs.assigned(city / "runs" / run, scale)
     links = city / "runs" / "short_walks" / "outputs" / "roads" / "links.parquet"
@@ -3005,11 +3005,15 @@ def test_the_card_of_a_road_says_that_the_list_adds_up_links(app, page, city, mo
     row = side.get_by_role("button", name="Main Street east")
     assert " ".join(row.inner_text().split()) == "Main Street east +78% +519 vehicles on 2.7 km"
     row.click()
-    side.get_by_text("The list adds up 2 links that join under this name: +78% over 2.7 km.").wait_for()
+    within = side.locator(".cnet-within")
+    within.wait_for()
+    said = "This piece, 1.1 km +100% Whole road, 2.7 km +78%"
+    assert " ".join(within.inner_text().split()) == said
+    assert within.locator("path").first.get_attribute("d").count("M") == 2  # the shape of both links
     assert table.locator("tbody tr").first.inner_text().split()[-1] == "+100%"  # of link 1 alone
     go(page, app, "results?base=base&runs=short_walks&show=roads&see=change&time=AM&pick=link:2")
     side.get_by_role("heading", name="Main Street west").wait_for()
-    assert not side.get_by_text("The list adds up").count()  # a link that is a row by itself
+    assert not side.locator(".cnet-within").count()  # a link that is a row by itself
 
 
 def test_who_uses_the_roads_and_the_lines(app, page, city):
