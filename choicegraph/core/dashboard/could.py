@@ -36,9 +36,7 @@ from .about import About
 CANNOT = (ChoicegraphError, KeyError, pl.exceptions.PolarsError)  # what a model that can't be called again raises
 
 
-def could(
-    index: Index, about: About, panel: str, filters: Mapping[str, str], by: tuple[str, str] | None
-) -> dict:
+def could(index: Index, about: About, panel: str, filters: Mapping[str, str], by: tuple[str, str] | None) -> dict:
     """panel: "" for the one to look at first. by: None for the column whose groups differ most."""
     if index.project._mode != "micro":
         raise SpecError(choice_sets.SHARED)

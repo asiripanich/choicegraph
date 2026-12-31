@@ -196,9 +196,9 @@ def worked_out(run: Project, panel: Panel, source: Source, lend: Callable[[Proje
     ids = source.stored(panel.entity, decl.entities[panel.entity].key)
     assert ids is not None
     chosen = both["option"].replace_strict(line_of, default=None, return_dtype=pl.UInt8)
-    rows = both.select(
-        pl.Series("row", rows_of(both["key"], ids)), "available", chosen.alias("chosen")
-    ).filter(pl.col("row") >= 0, pl.col("chosen").is_not_null())
+    rows = both.select(pl.Series("row", rows_of(both["key"], ids)), "available", chosen.alias("chosen")).filter(
+        pl.col("row") >= 0, pl.col("chosen").is_not_null()
+    )
     single = [options[0] if len(options) == 1 else None for options in lines.values()]
     return Sets(list(lines), nests, rows, (len(read), len(homes)), name, single, _notes(both, choices.height, priced))
 
