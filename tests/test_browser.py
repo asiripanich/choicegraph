@@ -3182,7 +3182,7 @@ def test_a_constant_is_changed_added_and_taken_back_on_the_project_tab(app, page
     sees(page, "There is a constant wait already.")
     assert page.get_by_role("button", name="Add", exact=True).is_disabled()
     page.keyboard.type("_long")
-    page.get_by_label("number", exact=True).fill("0.4")
+    page.get_by_label("number or list", exact=True).fill("0.4")
     page.get_by_label("unit and meaning", exact=True).fill("hours")
     page.keyboard.press("Enter")
     page.get_by_role("button", name="Undo wait_long").wait_for()
