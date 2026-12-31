@@ -50,7 +50,7 @@ Four causes explain every gap that is bigger than chance:
 4. **ActivitySim labels some university students' escort trips "school".** Count the two
    purposes together and no stop purpose differs.
 
-```{image} _static/performance/v010-gaps.svg
+```{image} _static/performance/parity-gaps.svg
 :alt: Figures differing from ActivitySim by more than 3, 4, 5 and 8 standard errors. Expected by chance 56, 12, 3 and 0. As run 99, 50, 36 and 21. With the four causes removed 57, 13, 3 and 0.
 :width: 100%
 ```
@@ -85,16 +85,11 @@ The widest gaps in trip mode (the whole day, all trips) are the escort ones: wal
 
 </details>
 
-<details>
-<summary>What the v0.1.0 benchmark showed</summary>
+## A bug in ActivitySim's stop frequency
 
-In the [benchmark](performance.md#v0-1-0-benchmark), with 100,000 households, the counts agree within 0.5%.
-
-- **ActivitySim's stop frequency step has a bug** that explains the 0.3 to 0.4% trip gap (choicegraph makes 949,399 trips against 953,082). It looks up a household's shopping and maintenance tour counts by person ID, so they are usually missing. The [times](performance.md#v0-1-0-benchmark) were measured with the bug in place. The whole-region runs of ActivitySim have it repaired ([issue 429](https://github.com/asiripanich/choicegraph/issues/429)).
-- **Joint tour participants are 3.7% lower in choicegraph** (15,819 against 16,427). The stop frequency bug cannot cause this, because stop frequency runs after the joint tour models. Those models give the same choices as ActivitySim's on the same draws, so the gap is chance.
-- **SANDAG skipped 12 of 50,000 households (0.02%)** in the choicegraph run. A trip with no parking zone in walking distance stopped the whole run; ActivitySim only drops that trip's parking choice.
-
-</details>
+ActivitySim's stop frequency step looks up a household's shopping and maintenance tour counts by person ID, so they are usually
+missing. The whole-region runs of ActivitySim on these pages have it repaired
+([issue 429](https://github.com/asiripanich/choicegraph/issues/429)).
 
 <details>
 <summary>40 seeds a side, 5,000 households</summary>

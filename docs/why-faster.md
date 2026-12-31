@@ -11,17 +11,17 @@ two things, time and memory, and a model system that wastes either one stops fit
 ordinary machine, let alone several scenarios on one. choicegraph is built around those
 two costs. The figures below are all from runs at that scale.
 
-```{image} _static/performance/v010-time.svg
-:alt: Run time. MTC 100,000 households on 1 core: choicegraph 65 s, ActivitySim 437 s. On 4 cores: 32 s and 222 s. SANDAG 50,000 on 1 core: 122 s and 375 s.
+```{image} _static/performance/region-vs.svg
+:alt: Whole MTC region. Run time: choicegraph 0.6 4.8 minutes, ActivitySim 110 minutes on 24 processes. Peak memory: choicegraph 12.2 GB without the skims, ActivitySim 145 GB in another run, on one process, which took 10.7 hours. ActivitySim's figures are the best its developers have published, on other machines.
 :width: 100%
 ```
 
-Against ActivitySim 1.6.0 with sharrow, choicegraph is 3 to 7 times faster on these tests with a half to a fifth of the memory, and
-about 19 times faster on the whole MTC region. [Performance](performance.md#v0-1-0-benchmark) has every run and how it was measured.
+choicegraph runs the whole MTC region in 4.8 minutes and 12.2 GB. ActivitySim's best published figures are 110 minutes and 145 GB,
+on other machines. [Performance](performance.md#against-activitysim) says where each comes from.
 
 choicegraph is not faster because it does less. Fed ActivitySim's own random draws, it makes the same choices in 20 of 24 steps on
 10,000 households, and the few that differ in the other 4 are due to ActivitySim
-([parity](parity.md)). ActivitySim's memory limit (its "chunking") was off, so it could be made to use less.
+([parity](parity.md)).
 
 ## The nine choices, in one picture
 
@@ -256,6 +256,6 @@ settle. Nothing is held for earlier states. This has not been measured on its ow
   skims, and it takes ActivitySim's specs unchanged, which is its strength. choicegraph
   designed its specs and kernels together, which is why it can compile faster, and it pays for
   that by being a new format. `choicegraph import activitysim` converts a spec folder.
-- **Not measured yet:** ActivitySim on the whole region with shadow pricing on (we only have its published figure), or with a road
+- **Not measured yet:** ActivitySim and choicegraph on the whole region on the same machine, run alike, or with a road
   assignment loop, and how much of each gain belongs to which choice (the rows above measure one change against the
   version before it, and the totals come from all of them together).

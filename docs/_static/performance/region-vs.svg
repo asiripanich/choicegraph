@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 344" width="760" height="344" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="760" height="344" rx="8" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="20" y="28" font-size="15" font-weight="600">The whole Bay Area, 2.9 million households</text>
+<text x="20" y="56" font-weight="600">Run time (shorter is faster)</text>
+<text x="160" y="82" text-anchor="end">choicegraph 0.6</text>
+<rect x="170" y="66" width="13.1" height="22" rx="4" fill="var(--cg-focus, #6d28e8)"/>
+<text x="193.1" y="82"><tspan font-weight="600" font-size="14">4.8 minutes</tspan></text>
+<text x="160" y="112" text-anchor="end">ActivitySim</text>
+<rect x="170" y="96" width="300.0" height="22" rx="4" fill="var(--cg-rest, #9a96a6)"/>
+<text x="480.0" y="112"><tspan font-weight="600" font-size="14">110 minutes</tspan> · 24 processes</text>
+<text x="20" y="150" font-weight="600">Peak memory (shorter is smaller)</text>
+<text x="160" y="176" text-anchor="end">choicegraph 0.6</text>
+<rect x="170" y="160" width="25.2" height="22" rx="4" fill="var(--cg-focus, #6d28e8)"/>
+<text x="205.2" y="176"><tspan font-weight="600" font-size="14">12.2 GB</tspan> · without the shared skims</text>
+<text x="160" y="206" text-anchor="end">ActivitySim</text>
+<rect x="170" y="190" width="300.0" height="22" rx="4" fill="var(--cg-rest, #9a96a6)"/>
+<text x="480.0" y="206"><tspan font-weight="600" font-size="14">145 GB</tspan> · one process, another run</text>
+<text x="20" y="254" font-size="12" font-weight="600">The machines differ, so read this as a rough guide.</text>
+<text x="20" y="272" font-size="12">choicegraph: a laptop (Apple M3 Pro, 36 GB), 8 cores, December 2026. Its skims add about 3 GB.</text>
+<text x="20" y="290" font-size="12">ActivitySim's two figures come from two separate runs by its developers, both with sharrow, in 2024:</text>
+<text x="20" y="308" font-size="12">•  a fast one on 24 processes: 110 minutes, memory not published, machine not named;</text>
+<text x="20" y="326" font-size="12">•  a slow one on one process: 145 GB of memory, 10.7 hours long, on a 512 GB server.</text>
+</svg>
