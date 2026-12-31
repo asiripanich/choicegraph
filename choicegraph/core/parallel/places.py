@@ -24,15 +24,18 @@ matrices, a file that the blocks write parts of, a step that waits for them all 
 
 from __future__ import annotations
 
+import contextlib
 import json
 import shutil
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 import polars as pl
 
+from ...machine.files import insist
 from ...narrow import WEIGHT
 from ..choices.skip import skipped_share
 from ..packages.decl import HOUSEHOLDS
@@ -134,8 +137,9 @@ class Places:
                 old = checkpoints.folders_in(folder.parent)  # of the run that was here
             folder.parent.mkdir(parents=True, exist_ok=True)
             for gone in old:
-                runs.clear(gone)
-            whole.rename(folder)
+                with contextlib.suppress(OSError):  # a file in use must not stop the run
+                    runs.clear(gone)
+            insist(partial(whole.rename, folder), whole)
             shutil.rmtree(where, ignore_errors=True)
             self.reuse = self.reuse.next(folder)
             self.made = [*(() if self.spec.keep == "latest" else self.made), folder]
