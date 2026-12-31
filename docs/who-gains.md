@@ -1,7 +1,7 @@
 # Who gains, and how much
 
-**A scenario makes life easier for some people and harder for others. choicegraph says for whom, and by how much, in dollars and in minutes a day.** Press **Who gains**, at the
-top of the Results tab, or type `choicegraph compare SCENARIO --benefits`.
+**A scenario makes life easier for some people and harder for others. choicegraph says for whom, and by how much, in dollars and in minutes a day.** Press **Who gains**, under
+**Whole run** at the left of the Results tab, or type `choicegraph compare SCENARIO --benefits`.
 
 ```{raw} html
 :file: _generated/showcase/video-app-gains.html

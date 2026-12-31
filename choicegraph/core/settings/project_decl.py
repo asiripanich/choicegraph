@@ -63,9 +63,11 @@ class ProjectDecl:
     origins: dict[str, str] = field(default_factory=dict)  # "seed", "options.links" -> the project.yaml that set it
     flow: str = DEFAULT_FLOW  # the flow of run: this project runs (--flow; default: the first one written)
     flows: dict = field(default_factory=dict)  # every flow of run: by name, in order (None entries: left out)
-    # local.yaml's memory:, cores:, chunk_mb: and heartbeat:, how a run is done on this machine (core.settings.local)
+    # local.yaml's memory:, cores:, max_workers:, chunk_mb: and heartbeat:, how a run is done on this machine (core.settings.local)
     memory_gb: float | None = None  # the run's own memory in GB (core.parallel.budget), None: available memory less 10%
     cores: int | None = None  # the cores the run may use, threads and processes (machine.cores), None: every core
+    max_workers: int | None = None  # the most blocks at once, as `choicegraph tune` found
+    max_workers_cores: int | None = None  # on how many cores it was found
     chunk_mb: float | None = DEFAULT_CHUNK_MB  # memory budget of each model step, in MB (None: one chunk)
     heartbeat: float | None = (
         None  # seconds between the lines a run in blocks says how far it is (core.reporting.progress)
@@ -107,6 +109,11 @@ class ProjectDecl:
         """The folder of the chain that holds the file of `file.py:function`."""
         file = ref.partition(":")[0]
         return next((f for f in self.folders if (f / file).exists()), self.config)
+
+    @property
+    def tuned(self) -> tuple[int | None, int | None]:
+        """What `choicegraph tune` found, as core.parallel.budget takes it."""
+        return self.max_workers, self.max_workers_cores
 
     @classmethod
     def load(
@@ -199,6 +206,8 @@ class ProjectDecl:
                 flows=flows,
                 memory_gb=here.memory_gb,
                 cores=here.cores,
+                max_workers=here.max_workers,
+                max_workers_cores=here.max_workers_cores,
                 chunk_mb=here.chunk_mb,
                 heartbeat=here.heartbeat,
                 constants=constants,

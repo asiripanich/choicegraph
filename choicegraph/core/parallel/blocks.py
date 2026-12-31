@@ -35,7 +35,7 @@ from ..saved import runs
 from ..saved.warm import COLD, Warm
 from .block_plan import Plan
 from .hub import Hub, Outcome
-from .passes import run_passes
+from .passes import first_pass, run_passes
 from .phase_work import shared
 from .processes import Job, hand_over_specs
 
@@ -54,11 +54,14 @@ def run(
     warm: Warm = COLD,
     board: Board | None = None,
     own: Mapping[int, int] | None = None,
+    one_pass: bool = False,
 ) -> Outcome:
     """Run what `request` asks for in `blocks` blocks, `at_once` of them at a time, by `plan` (which must have a split).
     With out, the saved run goes there as a run in one process saves it, under `name` (left out: the request's, or the
     default of its flow and scenario). warm: where a scenario's loop and its shadow prices start.
-    own: how many blocks run at once of steps that ask for a number of their own, by the number; left out: `at_once`."""
+    own: how many blocks run at once of steps that ask for a number of their own, by the number; left out: `at_once`.
+    one_pass: of a loop, only the households' steps of one pass, for `choicegraph tune` to time; no road assignment, no
+    steps after the loop and no combine."""
     assert plan.split is not None, "a plan with no split runs in one piece"
     assert request.project is not None
     decl = request.decl()
@@ -79,7 +82,9 @@ def run(
     )
     hub = Hub(replace(job, folder=job.folder.resolve()), board or Board(show=not request.quiet), own)
     try:
-        return _run_phases(hub) if plan.loop is None else run_passes(hub)
+        if plan.loop is None:
+            return _run_phases(hub)
+        return first_pass(hub) if one_pass else run_passes(hub)
     finally:
         if job.specs is not None:
             job.specs.unlink(missing_ok=True)

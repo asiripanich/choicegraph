@@ -1153,7 +1153,7 @@ def _lint_blocks(args, g) -> int:
         show(f"  - {mark('bad', p)}")
     limit, households = budget.settle(None, decl), budget.count_households(decl, options)
     if limit is not None and households is not None:
-        print("  " + "\n  ".join(budget.pick(households, limit, plan=plan).lines()))
+        print("  " + "\n  ".join(budget.pick(households, limit, plan=plan, tuned=decl.tuned).lines()))
     return 1 if plan.problems else 0
 
 
@@ -1418,6 +1418,38 @@ def cmd_compile(args) -> int:
         "a run on this machine now loads them (a new CPU model compiles them again)"
     )
     return failed
+
+
+def add_tune(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "tune",
+        help="find how many blocks of households are best run at once on this machine, and save it as max_workers: in "
+        "local.yaml",
+    )
+    p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
+    p.add_argument("--packages", help="comma-separated subset of packages")
+    p.add_argument("--flow", help="the flow of run: to time, by name (default: the first one in project.yaml)")
+    p.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
+    _data_flags(p)
+    p.add_argument("--memory", metavar="GB", help="the memory a run may use, as for run (16, 16GB or 80%%)")
+    p.add_argument("--cores", metavar="N", help=CORES_HELP)
+    p.add_argument("--dry-run", action="store_true", help="time and say, and save nothing")
+    p.set_defaults(fn=cmd_tune)
+
+
+def cmd_tune(args) -> int:
+    from .core.tune import tune
+    from .machine.memory import parse_memory
+
+    request = RunRequest(
+        project=args.project,
+        packages=package_list(args.packages),
+        options=option_pairs(args.option, "--option"),
+        flow=args.flow,
+        memory=None if args.memory is None else parse_memory(args.memory, "--memory"),
+        save=False,
+    )
+    return 0 if tune(request, dry_run=args.dry_run) is not None else 1
 
 
 def add_run(commands: argparse._SubParsersAction) -> None:
@@ -1980,6 +2012,7 @@ def build_parser() -> argparse.ArgumentParser:
         add_status,
         add_compile,
         add_run,
+        add_tune,
         add_study,
         add_find,
         add_explain,

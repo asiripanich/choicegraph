@@ -869,7 +869,7 @@ def _memory(s: _Step) -> _Row:
         "text": "" if way != "own" else str(now),
         **({"box": {"kind": "number", "unit": "MB"}} if way == "own" else {}),
     }
-    says = "Lower it when this step runs out of memory. A run takes 256 MB unless it says another."
+    says = "Lower it when this step runs out of memory. A run takes 512 MB unless it says another."
     return _of_step(s, "chunk_mb", schema.CHUNK_MB, says=says, control=control)
 
 

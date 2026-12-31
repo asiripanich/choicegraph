@@ -23,9 +23,11 @@ import polars as pl
 from ...data import key_text
 from ...errors import SpecError
 from ...spec import ChoiceModel
+from ..choices.entity_choice import EntityChoice
 from ..choices.sets import MOST
 from ..packages.decl import HOUSEHOLDS
 from ..saved.asked import SAME, Asked, even
+from ..steps.call import alone
 from ..steps.steps import ModelStep, find_kind
 from .source import rows_of
 
@@ -40,6 +42,7 @@ HOMES = 100_000  # households that are read: a model of them takes seconds, and 
 LEAST = 0.05  # the chance from which an option counts as one that a chooser might take
 GROUPS = 8  # the groups of a table; of a column with more values, the most common are named and the others put together
 BANDS = 5  # the groups of a number that has many values
+SHARED = "this is a fractional run, where everybody takes a share of every option they have"
 NONE = -1  # the group of a row whose value is empty
 
 
@@ -85,19 +88,46 @@ class Group:
     empty: bool = False  # the choosers whose value is empty
 
 
-def why_not(decl: Declarations, panel: Panel) -> str:
-    """Why this panel has no choice sets to show, as far as its files say; "" for one that may have."""
+def why_not(run: Project, panel: Panel, source: Source) -> str:
+    """Why this panel has no choice sets to show, as far as it can be said without working them out; "" for one that may have.
+    run, source: as `worked_out` has them."""
     if panel.step is None:
         return "it is a summary, and no model"
-    step = step_of(decl, panel)
-    spec, kind = step.load(), step.options.get("kind")
-    if kind is not None and find_kind(kind).logged is not None:
+    if run._mode != "micro":
+        return SHARED
+    step = step_of(run.declarations, panel)
+    spec = step.load()
+    kind = find_kind(named) if (named := step.options.get("kind")) is not None else None
+    if kind is not None and kind.logged is not None:
         return "it chooses several times for each of its choosers"
     if panel.summary.kind == "bins" or getattr(spec, "sample", None) is not None:
         return "it chooses among the zones, and only models with a list of options are shown here"
-    if len(getattr(spec, "alternatives", ())) > MOST:
-        return f"it has more than {MOST} options"
+    if isinstance(spec, EntityChoice):
+        return "it chooses among the rows of a table, and only models with a list of options are shown here"
+    if not alone(spec, kind):
+        return "what it chose can't be worked out again on its own"
+    if (n := _count(run, panel, spec, source)) > MOST:
+        return _too_many(n)
     return ""
+
+
+def _too_many(n: int) -> str:
+    return f"it has {n:,} options, and at most {MOST} are shown here"
+
+
+def _count(run: Project, panel: Panel, spec: object, source: Source) -> int:
+    """How many lines the options of a model would be, of all that it has: `worked_out` counts those that its choosers had."""
+    table: pl.DataFrame | None = getattr(spec, "alternatives_table", None)
+    logged, name = run.log.models.get(getattr(spec, "name", "")), getattr(spec, "alternatives_from", None)
+    if table is None and name in run.declarations.entities:
+        columns = [source.stored(name, c) for c in (run.declarations.entities[name].key, str(panel.summary.share_of))]
+        if columns[0] is not None:
+            table = pl.DataFrame([c for c in columns if c is not None])
+    if logged is not None and logged.labels is not None:
+        return len(_lines(panel, logged.labels, list(range(len(logged.labels))), table))
+    if table is not None:
+        return len(_lines(panel, None, table[table.columns[0]].to_list(), table))
+    return len(getattr(spec, "alternatives", ()))
 
 
 def step_of(decl: Declarations, panel: Panel) -> ModelStep:
@@ -106,8 +136,8 @@ def step_of(decl: Declarations, panel: Panel) -> ModelStep:
 
 
 def first(decl: Declarations, panels: Sequence[Panel]) -> str | None:
-    """The panel to look at first."""
-    return telling({panel.name: step_of(decl, panel).load() for panel in panels if not why_not(decl, panel)})
+    """The one to look at first of these panels, which all have choice sets."""
+    return telling({panel.name: step_of(decl, panel).load() for panel in panels})
 
 
 def telling(models: Mapping[str, object]) -> str | None:
@@ -129,7 +159,7 @@ def worked_out(run: Project, panel: Panel, source: Source, lend: Callable[[Proje
     """What the choosers of this panel's model had. run: the saved run, loaded without its tables; source: its tables, a column at
     a time; lend: gives a part of the run the skims it read."""
     decl = run.declarations
-    if why := why_not(decl, panel):
+    if why := why_not(run, panel, source):
         raise SpecError(f"{panel.name}: {why}")
     homes = source.stored(HOUSEHOLDS, decl.entities[HOUSEHOLDS].key)
     assert homes is not None and panel.entity is not None
@@ -157,7 +187,7 @@ def worked_out(run: Project, panel: Panel, source: Source, lend: Callable[[Proje
             if len(lines) + len(nests) > MOST:
                 nests.clear()  # the options come first
             if len(lines) > MOST:
-                raise SpecError(f"{panel.name}: it has {len(lines)} options, and at most {MOST} are shown here")
+                raise SpecError(f"{panel.name}: {_too_many(len(lines))}")
         each = list(lines.values())
         return call.sets(some, [*each, *([o for k in its for o in each[k]] for its in nests.values())], LEAST)
 

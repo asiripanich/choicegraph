@@ -11,7 +11,8 @@ from types import SimpleNamespace
 import polars as pl
 import pytest
 
-from choicegraph.core.dashboard import board as boards, spread
+import network_runs
+from choicegraph.core.dashboard import board as boards, network, spread
 from choicegraph.core.dashboard.about import About
 from choicegraph.core.dashboard.board import Board
 from choicegraph.core.dashboard.rows import MOST, Column, Shown, keys_for, made
@@ -415,6 +416,18 @@ def test_a_column_may_be_the_changes_of_several_runs_added_up(city):
         board.look("base", ["short_walks", "nope"], sums={"walks": {"short_walks": 1.0}})
 
 
+def test_the_days_totals_of_the_roads_and_lines_are_those_of_the_map(city):
+    assert Board(city).view("base", ["short_walks"])["network"] == {"short_walks": {}}
+    for name, scale, transit in (("base", 1, True), ("short_walks", 1.5, False)):
+        network_runs.assigned(city / "runs" / name, scale, transit)
+    board = Board(city)
+    assert {r["name"]: r["network"] for r in board.runs()} == {"base": ["roads", "transit"], "short_walks": ["roads"]}
+    said = board.view("base", ["short_walks"], LOW)["network"]["short_walks"]  # no filter reaches them
+    totals = network.side_by_side(board.on_network("base", "short_walks")).totals
+    assert said == {"roads": [totals[n]["vehicle_distance"]["all"] for n in ("base", "short_walks")]}
+    assert said["roads"][1] == pytest.approx(1.5 * said["roads"][0])
+
+
 # --------------------------------------------------------------------------- runs that keep no tables, and studies
 def test_a_run_whose_state_is_gone_is_shown_for_what_it_kept(city, monkeypatch):
     short = "short_walks"
@@ -437,6 +450,7 @@ def test_a_run_whose_state_is_gone_is_shown_for_what_it_kept(city, monkeypatch):
     assert now["columns"] == [] and "keeps no tables (save: {state: false})" in now["cannot"]["short_walks"]
     assert rows(now, "tour_mode")["walk"]["values"][""] > 0  # the base is there all the same
     back = board.view("short_walks", ["base"], LOW)
+    assert back["tabs"]["tour_mode"] == dict.fromkeys(("could", "map"), "the run keeps no tables")
     assert back["levels"] == [] and "the rows of each table are not known" in back["warned"]["short_walks"]
     reached = {p["name"]: p["not_narrowed_by"] == [] for p in back["heads"] + back["panels"]}
     assert [name for name, narrowed in reached.items() if not narrowed] == ["oldest"]

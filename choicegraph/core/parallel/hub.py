@@ -48,6 +48,7 @@ class Outcome:
     block_households: list = field(default_factory=list)  # each block's households, by block
     loop_passes: int = 0  # a loop in blocks: how many passes it ran
     shared_procs: int = 1  # the processes the shared phase ran on, each with a keyed share of the households
+    phase_seconds: dict = field(default_factory=dict)  # what the phases of each kind took together
 
 
 @dataclass(frozen=True)
@@ -80,6 +81,7 @@ class Hub:
         self.shared_procs = job.plan.shared_processes(job.at_once, job.blocks)
         self.seconds = 0.0  # what the last phase took
         self._peaks: dict[str, int] = {}  # the most memory of the phases of each kind, in bytes
+        self._seconds: dict[str, float] = {}  # and the time of all of them
         self._blocks: list[PhaseResult] = []  # of the part whose largest block held the most memory
 
     def run(
@@ -217,6 +219,7 @@ class Hub:
             block_households=[b.households for b in self._blocks],
             loop_passes=passes,
             shared_procs=self.shared_procs,
+            phase_seconds=dict(self._seconds),
         )
 
     def _job(self, place: str, within: str, loop: LoopState | None) -> Job:
@@ -229,7 +232,9 @@ class Hub:
         began = time.perf_counter()
         with PeakWatch() as watch:
             yield
-        self.seconds = round(time.perf_counter() - began, 1)
+        took = time.perf_counter() - began
+        self.seconds = round(took, 1)
+        self._seconds[kind] = self._seconds.get(kind, 0.0) + took
         if watch.peak is not None:
             self._peaks[kind] = max(self._peaks.get(kind, 0), watch.peak)
 
