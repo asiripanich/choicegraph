@@ -125,6 +125,9 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
   const networked = here.filter((n) => ((run(n) || {}).network || []).length > 0), onRoads = networked.includes(state.of) ? state.of : networked.find((n) => !own[n]) || networked[0] || "";
   const roads = useRoads({ on: look === "roads", base: baseOf(onRoads), run: onRoads, made, anyway: state.anyway.includes(onRoads) });
 
+  const page_ = ofOne ? "" : `${look} ${state.what}`;  // one that has a page of its own starts at its top
+  useEffect(() => { const main = document.querySelector(".compare .main"); if (main && page_) main.scrollTop = 0; }, [page_]);
+
   const drawn = !!answer;
   useEffect(() => {  // a panel that opens is shown with its tabs; closing it goes back to where it stands among the others
     if (!charts.current) return;  // an address that names one: when the first answer is there
@@ -179,6 +182,11 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
   const tabsOf = (name) => {
     const p = view && view.panels.find((q) => q.name === name), can = view && view.tabs[name] || {};
     return !p ? [] : Object.keys(TABS).filter((id) => possible(id) && (id === "chose" || (id === "parts" ? canPart(p) : can[id] === "")));
+  };
+  // those that a choice model or a summary goes without, each with why, where it is not what every summary goes without
+  const withoutTabs = (name) => {
+    const p = view && view.panels.find((q) => q.name === name), can = view && view.tabs[name] || {};
+    return !p ? [] : [...(p.step === null ? [] : ["could"]), "map"].filter((id) => can[id] && id !== look).map((id) => [TABS[id], can[id]]);
   };
   // another one is of other people, who may have no such groups
   const chose = single && calibrated.length ? "chose" : "";  // the look at what they chose, in the address
@@ -242,7 +250,7 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
         ${name === state.base ? null : html` <button class="link" onClick=${() => { focusNow(boxOf(name)); go({ places: take(state.places, name) }); }} aria-label=${`Leave ${name} out`}>Leave it out</button>`}</p>`)}</div>` : null}
       ${view && counts && ready ? html`<${Who} run=${state.base} made=${(run(state.base) || {}).ended} levels=${view.levels} columns=${columns} filters=${state.filters} segments=${view.segments} changed=${changed} fresh=${fresh} wrong=${fresh ? view.wrong : {}}
         setFilters=${(filters) => { setSaving(false); go({ filters }); }} saving=${saving} setSaving=${setSaving} onSaved=${() => { setSaving(false); setAgain((n) => n + 1); }} short=${onWhole !== "overview"} />` : null}
-      ${ofOne && ready && view && !onWhole ? html`<${Tabs} tabs=${tabs} look=${look} go=${(to) => go({ look: to === "chose" ? chose : to, open: current, row: "" })} />` : null}
+      ${ofOne && ready && view && !onWhole ? html`<${Tabs} tabs=${tabs} look=${look} without=${withoutTabs(current)} go=${(to) => go({ look: to === "chose" ? chose : to, open: current, row: "" })} />` : null}
       ${(look === "chose" || gains && !state.on) && (fresh || wait) ? html`<${Same} state=${state} more=${gains ? ` --benefits${state.by ? ` --by ${state.by}` : ""}` : ""} view=${told} fresh=${fresh} segment=${segment} columns=${columns} here=${here} own=${own} some=${some} question=${key} wrong=${wrong.length > 0} askSave=${() => setSaving(true)} />` : null}
       ${numbers && !gains && !could && view.other_households.says ? html`<p class=${`mut chomes${fresh ? "" : " cdim"}`}>${named(sentence(view.other_households.says, columnNames), columnNames)}</p>` : null}
       ${failed && counts ? html`<section class="ccard cstate" role="alert"><h2>This can't be worked out</h2><p class="error">${sentence(failed, names)}</p>
@@ -307,10 +315,11 @@ function Same({ state, more, view, fresh, segment, columns, here, own, some, que
   </div>`;
 }
 
-// how the choice model or summary that is picked is looked at; tabs: the looks that can show it
-function Tabs({ tabs, look, go }) {
+// how the choice model or summary that is picked is looked at; tabs: the looks that can show it; without: [the name of one that can't, why]
+function Tabs({ tabs, look, without, go }) {
   return html`<nav class="vtabs rlooks" aria-label="How to look at it">${tabs.map((id) =>
-    html`<button class="sht" key=${id} aria-current=${look === id ? "true" : "false"} onClick=${() => { if (look !== id) go(id); }}>${TABS[id]}</button>`)}</nav>`;
+    html`<button class="sht" key=${id} aria-current=${look === id ? "true" : "false"} onClick=${() => { if (look !== id) go(id); }}>${TABS[id]}</button>`)}
+    ${without.map(([name, why]) => html`<span class="mut csmall" key=${name}>No ${name}: ${why}.</span>`)}</nav>`;
 }
 
 // names: the calibrations among the runs that are ticked

@@ -593,7 +593,8 @@ p.nbar { padding-top: 12px; }
 .run-form label, .pick { display: flex; flex-direction: column; gap: 4px; font-size: var(--t-body); color: var(--mut); }
 .run-form label { max-width: 100%; }
 .run-form input { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; min-width: 140px; max-width: 100%; color: var(--ink); }
-.run-tools { display: flex; gap: 8px; margin-top: 10px; }
+.run-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.run-tools > .btn { white-space: nowrap; }
 .run-tools + .rfrom { margin-top: 12px; }
 .run-table, table.data { border-collapse: collapse; font-size: var(--t-body); margin-top: 8px; }
 .run-table th, .run-table td, table.data th, table.data td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--thin); }
@@ -767,7 +768,7 @@ details.summary summary { cursor: pointer; }
 .ctitle > div { min-width: 0; }
 .ctitle .btn, .ctell .btn { flex: none; background: var(--page); }
 .ctell { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px 20px; }
-.ctell > div { min-width: 0; }
+.ctell > div { min-width: 0; min-height: 42px; }  /* room for where the tables were saved */
 .compare .ctitle h1 { font-size: var(--t-title); margin: 0 0 3px; overflow-wrap: anywhere; }
 .ctitle h1 span { font-weight: 400; }
 .ccommand { display: flex; align-items: baseline; gap: 12px; overflow-wrap: anywhere; }
@@ -1195,6 +1196,7 @@ details.summary summary { cursor: pointer; }
   .ccommand .link { margin-left: 8px; }
   .cwho-head .right { margin-left: 0; }
   .compare .rlooks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-items: start; }
+  .rlooks > span { grid-column: 1 / -1; padding: 6px 0; }
 }
 
 @media (pointer: coarse) {
@@ -1245,6 +1247,7 @@ details.summary summary { cursor: pointer; }
 .rtop .facts .chip { margin: 0; }
 .rsince { margin: 8px 0 0; font-size: var(--t-body); }
 .compare .rlooks { margin: 0; max-width: none; flex-wrap: wrap; gap: 0 22px; }
+.rlooks > span { align-self: center; }
 .rhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .compare .rhead .cviews { align-self: auto; }
 .reach th[scope="row"] { font-weight: 500; }

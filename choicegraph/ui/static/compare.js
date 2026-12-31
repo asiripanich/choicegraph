@@ -14,7 +14,7 @@ export function WholeRun({ rows, current, changes, compared, go }) {
   const percent = ({ was, now }) => 100 * (now / was - 1);
   const told = { roads: "distance driven", transit: "boardings" }, those = compared.map((what) => told[what]);
   return html`<nav class="cdecisions cwhole" aria-label="Whole run"><h2>Whole run</h2>
-    <p class="mut csmall">${those.length === 1 ? `Change in ${those[0]}, all day.` : those.length ? "Distance driven and boardings, all day." : "What all the choice models give together."}</p>
+    <p class="mut csmall">${those.length === 1 ? `Change in all ${those[0]}, over the day.` : those.length ? "Change in all distance driven and all boardings, over the day." : "What all the choice models give together."}</p>
     ${rows.map(([what, name]) => {
       const change = changes[what];
       return html`<button key=${what} class="step" aria-current=${what === current ? "true" : "false"} title=${told[what] ? `${change ? `${change.run}: ${told[what]}, ${signed(percent(change))}% over the whole day. ` : ""}Of everyone: filters do not reach it.` : null} onClick=${() => go(what)}>
