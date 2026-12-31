@@ -1,0 +1,52 @@
+name: chunk trial
+
+# Trial only, never for main: is chunk_mb 256 the best size? One job a machine, every size in turn and repeated in it.
+# It keeps times, memory and whether the choices are equal. The region's data are downloaded from their publisher on each
+# machine and go away with it: they are not cached and not in an artifact.
+on:
+  push:
+    branches: [claude/project-thread-zolg8d]
+    paths: [.github/workflows/chunk-trial.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest, macos-15-intel]
+    defaults:
+      run:
+        shell: bash
+    env:
+      UV_COMPILE_BYTECODE: 1
+      PYTHONUTF8: 1
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          python-version: "3.11"
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --locked --no-dev
+
+      - name: Download the region's data
+        run: |
+          W="$RUNNER_TEMP/w"; mkdir -p "$W"; echo "W=$W" >> "$GITHUB_ENV"
+          for try in 1 2 3 4; do
+            uv run --no-sync python benchmarks/aequilibrae/region.py "$W/cache" "$W/data" --households 100000 && exit 0
+            sleep 30
+          done
+          exit 1
+
+      - name: Every chunk size, in turn
+        run: uv run --no-sync python .github/chunk-trial/bench.py "$W/data" "$W" "$W/work" --rounds 8 --small-rounds 6
