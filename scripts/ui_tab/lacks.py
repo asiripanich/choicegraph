@@ -8,7 +8,7 @@ and without the engine that streams a table to a file.
     system    the module `resource`, which says that there is no limit on open files
     counts    np.repeat and np.bincount take counts of 64 bits
     files     a file mapped for writing is an array, written at flush(); a disk without links between files
-    tables    a Parquet file is an Arrow stream under the same name, with what its writer said of it after the stream; `as_here`
+    tables    a Parquet file is an Arrow stream under the same name, packed, with what its writer said of it after the stream; `as_here`
               makes one of a Parquet file on a computer that reads those. A CSV file is read as bytes: Polars maps one that has
               a name into memory, and asks for threads of its own from 1 MB on
 
@@ -35,10 +35,13 @@ import threading
 import types
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 import polars as pl
 
+# How a table is packed. The saved runs stay in the tab's memory: packed, one takes a tenth of the room
+SQUEEZED: Literal["zstd"] = "zstd"
 SAID = b"choicegraph-said"  # ends a file whose writer said something of it: the stream, that text, its length in 8 bytes, this
 
 
@@ -167,7 +170,7 @@ class _Missing(metaclass=_MissingType):
 def as_here(table: pl.DataFrame, said: Mapping[str, str] | None = None) -> bytes:
     """A table as its file has it in a tab. said: what a Parquet file would have as metadata."""
     out = io.BytesIO()
-    table.write_ipc_stream(out)
+    table.write_ipc_stream(out, compression=SQUEEZED)
     return out.getvalue() + _end(said)
 
 
@@ -223,7 +226,7 @@ def write_table(table: pl.DataFrame, file, *, metadata=None, **more) -> None:
     if hasattr(file, "write"):
         file.write(as_here(table, metadata))
         return
-    table.write_ipc_stream(file)
+    table.write_ipc_stream(file, compression=SQUEEZED)
     with open(file, "ab") as f:
         f.write(_end(metadata))
 

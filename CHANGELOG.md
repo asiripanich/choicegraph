@@ -7,6 +7,8 @@ can change between releases, and no compatibility shims are kept.
 
 - **Who uses a road or a line, with a likely range.** The card of a road or a transit line that you pick has a range beside each group's share, as **39%, likely 26 to 54%**: the range holds the share that a run of every
   household would give, about 95 times in 100 ([Who uses it](docs/ui-roads.md#who-uses-it)).
+- **The app, online, runs several seeds.** **Runs with other seeds** is in its Run form, with no limit: the runs go one after the other, and Results pairs them and shows their range.
+  Before they start, the form says about how long they take. A saved run there takes about a tenth of the memory that it took ([Several seeds, for a range](docs/in-your-browser.md#several-seeds-for-a-range)).
 - **`choicegraph tune` finds how many blocks to run at once on your computer.** It times a few numbers in some minutes and saves the best as `max_workers:` in local.yaml, a ceiling: small runs stay small and `--workers N` still orders N. Runs made at once share it, and on another number of cores it is not used ([Find the best number for your computer](docs/workers-memory-chunks.md#find-the-best-number-for-your-computer-tune)).
 - **The top of the app takes two rows on a phone, whatever the project is called.** With a name as long as `brisbane`, "No problems" and Help fell to a row of their own. Help now stands beside the name, a long name is
   shortened, and problems are counted there only when there are some. A long name no longer cuts off Help in a window 1,280 pixels wide.
