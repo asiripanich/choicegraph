@@ -211,9 +211,9 @@ def region_vs():
             "Run time (shorter is faster)",
             [
                 ("Bay Area, choicegraph 0.6", 5.1, CG, "5.1 minutes", ""),
-                ("Bay Area, ActivitySim", 254, ASIM, "254 minutes", "4 cores"),
+                ("Bay Area, ActivitySim", 110, ASIM, "110 minutes", "24 processes"),
                 ("San Diego, choicegraph 0.6", 109, CG, "109 minutes", ""),
-                ("San Diego, ActivitySim", 310, ASIM, "310 minutes", "4 cores"),
+                ("San Diego, ActivitySim", 141.1, ASIM, "141.1 minutes", "40 processes"),
             ],
         ),
         (
@@ -230,7 +230,8 @@ def region_vs():
         "The machines differ, so read this as a rough guide.",
         "choicegraph 0.6.0, 31 December 2026: Apple M3 Pro laptop, 36 GB, 8 workers. Bay Area: the middle of three runs.",
         "Memory is without the skims. San Diego: one run; with the skims macOS kept cached, its highest sum was 37.9 GB.",
-        "ActivitySim 1.6.0, as published: 4 cores of a server, with sharrow; memory from other runs, on one process.",
+        "ActivitySim's fastest published times: the Bay Area on 24 processes; San Diego on 40 processes, on 64 cores.",
+        "ActivitySim's memory is from other runs, on one process.",
     ]
     h = 56 + 2 * (14 + 30 * 4 + 30) + 4 + 18 * len(notes) + 12
     out = [

@@ -194,7 +194,8 @@ runs:
     source: https://github.com/ActivitySim/activitysim-prototype-mtc/issues/12
     figures:
       - value: [110 min, 110 minutes]
-        pages: [docs/performance.md]
+        pages: [README.md, docs/index.md, docs/why-faster.md, docs/activitysim-users.md, docs/performance.md,
+             docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]
 
   activitysim-least-memory:
     by: ActivitySim
@@ -212,6 +213,17 @@ runs:
       - {value: 7.7 hours, pages: [docs/performance.md]}
       - {value: 163 GB, pages: [docs/performance.md]}
 
+  activitysim-fastest-sandag:
+    by: ActivitySim
+    version: sharrow
+    date: 2026-02-25
+    machine: SANDAG modeling server, 64 cores, 1 TB memory, 40 processes
+    source: https://github.com/ActivitySim/sandag-abm3-example/issues/22
+    figures:
+      - value: [141.1 min, 141.1 minutes]
+        pages: [README.md, docs/index.md, docs/why-faster.md, docs/performance.md,
+             docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]
+
   activitysim-documented:
     by: ActivitySim
     version: a pre-release of 1.3
@@ -220,8 +232,8 @@ runs:
     source: https://activitysim.github.io/activitysim/v1.6.0/users-guide/example_performance.html and sandag-abm3-example issue 7
     figures:
       - {value: 141.4 minutes, pages: [docs/performance.md]}
-      - {value: [254 min, 254 minutes, 4 h 14 min, 4 hours 14 minutes], pages: [docs/performance.md, docs/_static/performance/region-cloud.svg, README.md, docs/index.md, docs/why-faster.md, docs/activitysim-users.md, docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
-      - {value: [310 min, 310 minutes, 5 h 10 min, 5 hours 10 minutes], pages: [docs/performance.md, docs/_static/performance/region-cloud.svg, README.md, docs/index.md, docs/why-faster.md, docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
+      - {value: [254 min, 4 h 14 min, 4 hours 14 minutes], pages: [docs/performance.md, docs/_static/performance/region-cloud.svg]}
+      - {value: [310 min, 5 h 10 min, 5 hours 10 minutes], pages: [docs/performance.md, docs/_static/performance/region-cloud.svg]}
       - {value: 540 GB, pages: [docs/performance.md, docs/_static/performance/region-cloud.svg, README.md, docs/index.md, docs/why-faster.md, docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
 
 # On these pages every time and every amount of memory is one of the figures above, one of its run's machine, or one of
