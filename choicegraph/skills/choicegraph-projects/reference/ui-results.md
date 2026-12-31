@@ -247,7 +247,7 @@ one says little. When many of one kind look odd in the same way, look at that mo
 Every choice is listed in the order it was made, with its probability. An orange diamond marks the least likely 1% of its kind. Grey means no real alternative, mostly because of
 earlier choices. This woman works in zone 19, the 22nd likeliest of 25: click it to see why.
 
-**How has a line for each mode**, so a short trip says how it was made. This woman walks to three places, takes transit to work and back, and walks again. On a busier day:
+**How has a line for each mode**, drawn as on the map, so a short trip says how it was made. This woman walks to three places, takes transit to work and back, and walks again. On a busier day:
 
 ![A day with 14 trips, each on the line of its mode: walk, transit, car or taxi](https://cg.amarin.dev/stable/_images/ui-household-modes.png)
 
