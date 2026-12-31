@@ -407,6 +407,17 @@ def test_workers_auto_keeps_the_blocks_the_user_gave(tmp_path, monkeypatch):
     assert asked == [(40, 4), (40, 3), (40, 1), (40, 1)]  # as many at once as fit, the shared phase on as many too
 
 
+def test_workers_auto_on_a_large_machine_is_what_a_run_picks(tmp_path, monkeypatch):
+    from choicegraph.cli import main
+
+    project = shadow_with_tours(tmp_path / "project", "ctramp")
+    asked = fake_blocks(monkeypatch)
+    monkeypatch.setattr(budget, "count_households", lambda decl, options: 2_875_192)
+    monkeypatch.setattr(cores, "available", lambda: 50)
+    assert main(["run", str(project), "--workers", "auto", "--memory", "500", "--no-compile", "-q"]) == 0
+    assert asked[0][1] == 24  # of 25 at most, not 12 (half of half the processors)
+
+
 def test_workers_that_do_not_fit_are_lowered_and_it_is_said():
     assert budget.for_workers(100_000, gb(8.0), 4) == (4, 4, [])
     assert budget.for_workers(None, None, 3) == (3, 3, [])
