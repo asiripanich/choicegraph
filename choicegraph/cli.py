@@ -35,6 +35,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import textwrap
 import time
 from pathlib import Path
 from typing import Any, NoReturn
@@ -2158,6 +2159,14 @@ def cmd_prune(args) -> int:
     return 0 if len(done.items) == len(items) else 1
 
 
+def _wrapped(text: str, indent: int) -> str:
+    """`text` for the column that starts at `indent`: broken to the width of a terminal, one line elsewhere."""
+    if not sys.stdout.isatty():
+        return text
+    width = max(30, shutil.get_terminal_size().columns - indent - 1)
+    return ("\n" + " " * indent).join(textwrap.wrap(text, width))
+
+
 def _say_items(items: list[prune.Item]) -> None:
     what = {
         prune.RUN: "all of it",
@@ -2173,7 +2182,7 @@ def _say_items(items: list[prune.Item]) -> None:
     roughly = "about " if prune.about(items) else ""
     show(f"frees {roughly}{runs.size_of(prune.freed(prune.paths_of(items)))}. Lost for good:")
     for kind in dict.fromkeys(item.kind for item in items):
-        show(f"  {prune.LOST[kind]}")
+        show(f"  {_wrapped(prune.LOST[kind], 2)}")
 
 
 def _say_offers(survey: prune.Survey) -> None:
@@ -2189,7 +2198,7 @@ def _say_offers(survey: prune.Survey) -> None:
     rows += [(offer.what, runs.size_of(offer.freed), offer.lost) for offer in offers]
     widths = [max(len(row[i]) for row in rows) for i in range(2)]
     for n, (what, size, lost) in enumerate(rows):
-        line = f"  {what.ljust(widths[0])}  {size.rjust(widths[1])}  {lost}"
+        line = f"  {what.ljust(widths[0])}  {size.rjust(widths[1])}  {_wrapped(lost, widths[0] + widths[1] + 6)}"
         show(mark("quiet", line) if n == 0 else line)
     show("nothing was deleted; delete with " + mark("next", "--failed, --checkpoints, --detail or --run NAME"))
     for offer in offers:
