@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/bed7313a8efc2a2272b26edc5fdc88fa7a9f159a">bed7313</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/4859cef9afaab29c87a61e6397b347adf15b4456">4859cef</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -656,15 +656,12 @@ differences put back, differs from the ten by chance alone: 50 figures over 3, 8
 <p>The widest gaps in trip mode (the whole day, all trips) are the escort ones: walk 11.79% against
 11.05%, single ride-hail 3.70% against 4.07%, two-person car 18.51% against 18.86%.</p>
 </details>
-<details>
-<summary>What the v0.1.0 benchmark showed</summary>
-<p>In the <a class="reference internal" href="performance.html#v0-1-0-benchmark"><span class="std std-ref">benchmark</span></a>, with 100,000 households, the counts agree within 0.5%.</p>
-<ul class="simple">
-<li><p><strong>ActivitySim's stop frequency step has a bug</strong> that explains the 0.3 to 0.4% trip gap (choicegraph makes 949,399 trips against 953,082). It looks up a household's shopping and maintenance tour counts by person ID, so they are usually missing. The <a class="reference internal" href="performance.html#v0-1-0-benchmark"><span class="std std-ref">times</span></a> were measured with the bug in place. The whole-region runs of ActivitySim have it repaired (<a class="reference external" href="https://github.com/asiripanich/choicegraph/issues/429">issue 429</a>).</p></li>
-<li><p><strong>Joint tour participants are 3.7% lower in choicegraph</strong> (15,819 against 16,427). The stop frequency bug cannot cause this, because stop frequency runs after the joint tour models. Those models give the same choices as ActivitySim's on the same draws, so the gap is chance.</p></li>
-<li><p><strong>SANDAG skipped 12 of 50,000 households (0.02%)</strong> in the choicegraph run. A trip with no parking zone in walking distance stopped the whole run; ActivitySim only drops that trip's parking choice.</p></li>
-</ul>
-</details>
+</section>
+<section id="a-bug-in-activitysim-s-stop-frequency">
+<span id="a-bug-in-activitysims-stop-frequency"></span><h2>A bug in ActivitySim's stop frequency<a class="headerlink" href="#a-bug-in-activitysim-s-stop-frequency" title="Link to this heading">¶</a></h2>
+<p>ActivitySim's stop frequency step looks up a household's shopping and maintenance tour counts by person ID, so they are usually
+missing. The whole-region runs of ActivitySim on these pages have it repaired
+(<a class="reference external" href="https://github.com/asiripanich/choicegraph/issues/429">issue 429</a>).</p>
 <details>
 <summary>40 seeds a side, 5,000 households</summary>
 <p>Every model, from accessibility to trip mode choice, was run 40 times with independent
@@ -864,6 +861,7 @@ says how to rerun it.</p>
 <li><a class="reference internal" href="#">Match with ActivitySim</a><ul>
 <li><a class="reference internal" href="#same-random-draws-every-step">Same random draws, every step</a></li>
 <li><a class="reference internal" href="#the-whole-region">The whole region</a></li>
+<li><a class="reference internal" href="#a-bug-in-activitysim-s-stop-frequency">A bug in ActivitySim's stop frequency</a></li>
 </ul>
 </li>
 </ul>

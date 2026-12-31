@@ -1,7 +1,8 @@
 # Speed and memory
 
-**choicegraph runs the whole MTC region, 2.9 million households, in 4.8 minutes on a laptop, and ActivitySim's models 3 to 7 times faster
-than ActivitySim 1.6.0 with sharrow.** This page has the figures of the [MTC starter project](extensions/activitysim/index.md) and how they
+**choicegraph runs the whole MTC region, 2.9 million households, in 4.8 minutes and 12.2 GB on a laptop. ActivitySim's best published
+figures are 110 minutes and 145 GB** ([where they come from](#against-activitysim)). This page has the figures of the
+[MTC starter project](extensions/activitysim/index.md) and how they
 were measured. [Why choicegraph is faster](why-faster.md) explains where the gain comes from.
 
 (parity-with-activitysim)=
@@ -23,8 +24,7 @@ A faster run is only worth having if the results agree: they do, and [Match with
 | `--cores 8 --workers 8 --memory 20` | 4.8 min (289.5 to 290.1 s) | 12.2 GB (11.8 to 12.3) | 24 blocks, 8 at once |
 | no options | 4.7 min (282.9 to 285.5 s) | not measured this way | 24 blocks, 8 at once |
 
-For scale, [ActivitySim's published figure](https://activitysim.github.io/activitysim/v1.6.0/users-guide/example_performance.html) for the full
-region on 8 cores is 160.6 minutes. It is another machine and an older version, so it is a rough guide only.
+50,000 households take 24 s with no options on the same laptop.
 
 <details>
 <summary>How it was measured</summary>
@@ -34,86 +34,34 @@ region on 8 cores is 160.6 minutes. It is another machine and an older version, 
 - Memory is the physical footprint of all the run's processes together, read about every half second from outside. It leaves out the
   skims, which the processes share. The computer did not swap more during the runs.
 - Each run made 174,156,768 choices, using 2,210 s of CPU time with the limits above.
-- The 160.6 minutes is ActivitySim's own published figure for the full MTC region (1,454 zones, 100% of households) on 8 cores with sharrow: a pre-release of ActivitySim 1.3, run in spring 2024 (the page is in the ActivitySim 1.6.0 documentation, and its figures have not been rerun for 1.6.0) on a Windows server with 24 cores and 500 GB of memory. Its table also gives 253.8 min on 4 cores, 141.4 on 12 and 144 on 20, and 318.9 on 8 cores with sharrow off.
 
 </details>
 
-(v0-1-0-benchmark)=
-## Against ActivitySim: the v0.1.0 benchmark
+(against-activitysim)=
+## Against ActivitySim
 
-On the smaller tests choicegraph's peak memory is a half to a fifth of ActivitySim's. ActivitySim could not run the whole region in one go.
+**These are the best figures that ActivitySim's developers have published for the whole region. The machines differ, so read them as a rough guide.**
 
-| Test | choicegraph | ActivitySim | choicegraph is |
+```{image} _static/performance/region-vs.svg
+:alt: Whole MTC region. Run time: choicegraph 0.6 4.8 minutes, ActivitySim 110 minutes on 24 processes. Peak memory: choicegraph 12.2 GB without the skims, ActivitySim 145 GB in another run, on one process, which took 10.7 hours. ActivitySim's figures are the best its developers have published, on other machines.
+:width: 100%
+```
+
+| | choicegraph 0.6 | ActivitySim: best time | ActivitySim: least memory |
 | --- | --- | --- | --- |
-| MTC, 100,000 households, 1 core | 65 s, 5.1 GB | 437 s, 13.6 GB | 6.7 times faster |
-| MTC, 100,000 households, 4 cores | 32 s, 7.1 GB | 222 s, 14.3 GB | 6.9 times faster |
-| SANDAG ABM3, 50,000 households, 1 core | 122 s, 2.5 GB | 375 s, 11.8 GB | 3.1 times faster |
-| MTC whole region, 2.9 million households, 8 cores, no shadow pricing | 6.3 min, 23 to 24 GB | 2 hours (ten runs of a tenth), 18 to 19 GB each | 19 times faster, 9 times less CPU time |
-
-Times are the middle of three runs. Memory is the peak of the whole run, including skim files. Every run had a 32 GB limit. The
-whole-region row is our own run of both tools; read it with the notes in "The whole region against ActivitySim" below.
-
-```{image} _static/performance/v010-time.svg
-:alt: Run time. MTC 100,000 households on 1 core: choicegraph 65 s, ActivitySim 437 s. On 4 cores: 32 s and 222 s. SANDAG 50,000 on 1 core: 122 s and 375 s.
-:width: 100%
-```
-
-```{image} _static/performance/v010-memory.svg
-:alt: Peak memory. MTC 100,000 households on 1 core: choicegraph 5.1 GB, ActivitySim 13.6 GB. On 4 cores: 7.1 and 14.3 GB. SANDAG 50,000 on 1 core: 2.5 and 11.8 GB.
-:width: 100%
-```
-
-```{image} _static/performance/v010-region-vs.svg
-:alt: Whole MTC region on 8 cores. choicegraph 0.6 takes 4.8 minutes with shadow pricing on, against ActivitySim's published 160.6 minutes (a pre-release of 1.3, a different machine). With shadow pricing off, choicegraph 0.1 takes 6.3 minutes against ActivitySim 1.6 at 2 hours, run in ten slices.
-:width: 100%
-```
+| Time | 4.8 min | [110 min](https://github.com/ActivitySim/activitysim-prototype-mtc/issues/12) | 10.7 hours |
+| Peak memory | 12.2 GB, and the skims | not reported | [145 GB](https://github.com/ActivitySim/activitysim-prototype-mtc/issues/12) |
+| How it ran | 24 blocks, 8 at once | 24 processes | one process |
+| Machine | Apple M3 Pro laptop, 11 cores, 36 GB | not named | AMD server, 512 GB |
+| Version | 0.6, with compiled kernels | with sharrow | pull request 867, sharrow 2.10.0 |
+| When | 30 December 2026 | 30 April 2024 | 27 June 2024 |
 
 <details>
-<summary>The whole region against ActivitySim</summary>
+<summary>What else is published</summary>
 
-Both tools ran all 2,875,192 households on 8 cores with shadow pricing off (choicegraph on 24 December 2026 at commit `9c59d103`, with #579, ActivitySim on 18 December 2026).
-
-| | choicegraph | ActivitySim |
-| --- | --- | --- |
-| How it ran | all households in one run, in blocks | 10 runs of a tenth of the households, one after another |
-| Time | 6.3 min (376, 380, 382 s) | 2 hours (7,185 s, the ten added up) |
-| CPU time | 48 min | 7.2 hours |
-| Own memory | 14.4 to 14.9 GB | 16.0 to 17.6 GB per run |
-| Peak memory with files | 23.0 to 23.6 GB | 18.1 to 18.9 GB per run |
-
-choicegraph's peak with files is the higher of the two, and each ActivitySim figure is for a tenth of the households.
-
-- choicegraph's figures are three runs (seeds 0, 1 and 2) of main with #579 on 24 December, which reads a chunk's link paths one at a time. The other rows of this benchmark are from `bd2cfa4d`.
-- ActivitySim could not run the region in one process: at 20% of the households location choice already held 23.6 GB, because it joins all households before it splits them into chunks. The ten runs give the same values as one run (on 287,519 households run both ways, every value matched except the sample rate and 181 logsums that differ by less than 5e-7).
-- ActivitySim used 8 threads in one process, not its multiprocessing, so this is not its best possible time.
-- ActivitySim ran with [its stop frequency bug](parity.md) repaired and did not write trip matrices. choicegraph did.
-- The 4.8 minutes [above](#the-whole-region-on-a-laptop), with shadow pricing on and without Docker, is a different test and is not comparable with these.
-
-</details>
-
-<details>
-<summary>Every run, and the memory without skim files</summary>
-
-| Test | Tool | Run 1 | Run 2 | Run 3 | Peak memory | Own memory, without files |
-| --- | --- | --- | --- | --- | --- | --- |
-| MTC 100,000, 1 core | choicegraph | 66 s | 65 s | 64 s | 5.1 GB | 1.0 to 1.2 GB |
-| MTC 100,000, 1 core | ActivitySim | 434 s | 443 s | 437 s | 13.6 GB | 11.0 to 11.6 GB |
-| MTC 100,000, 4 cores | choicegraph | 33 s | 32 s | 32 s | 7.1 GB | 3.3 to 3.4 GB |
-| MTC 100,000, 4 cores | ActivitySim | 225 s | 221 s | 222 s | 14.3 GB | 12.9 GB |
-| SANDAG 50,000, 1 core | choicegraph | 123 s | 122 s | 120 s | 2.5 GB | 1.2 to 1.3 GB |
-| SANDAG 50,000, 1 core | ActivitySim | 379 s | 368 s | 375 s | 11.8 GB | 10.2 to 10.7 GB |
-
-The "own memory" figures are measured slightly differently for the two tools, so compare the peak memory column.
-
-</details>
-
-<details>
-<summary>How it was measured</summary>
-
-- Apple M3 Pro with 36 GB. Everything ran in Docker with 8 cores and 31 GB, one run at a time, with nothing else running.
-- choicegraph at commit `bd2cfa4d`, measured on 23 December 2026 on mains power with Low Power Mode off. ActivitySim 1.6.0 with sharrow 2.16.2, run through [abench](https://github.com/ActivitySim/abench) with a small local change so both tools read and write data the same way. ActivitySim's chunking was off.
-- Both tools got the same households, the same list of models and the same number of cores. ActivitySim ran on 17 and 18 December 2026, choicegraph on 23 December 2026.
-- Compiling is done beforehand and is not in the times. Both tools started with the data files cleared from the cache.
+- ActivitySim's documentation has a table of runs on several processes: its lowest is [141.4 minutes on 12 cores](https://activitysim.github.io/activitysim/v1.6.0/users-guide/example_performance.html), with a pre-release of 1.3 on a Windows server with 24 cores and 500 GB. It gives no memory.
+- The same issue has a run of 7.7 hours on one process that peaked at about 163 GB.
+- The skims of choicegraph are one file of about 3 GB that all its processes share. The 12.2 GB leaves it out.
 
 </details>
 
@@ -125,14 +73,14 @@ shadow prices and every household, alone on the machine. ActivitySim did not run
 published.
 
 ```{image} _static/performance/region-cloud.svg
-:alt: Run time on 4 cores and peak memory. The whole Bay Area: choicegraph 16 minutes and 13.6 GB, ActivitySim's published figures 4 hours 14 minutes and about 163 GB. The whole of San Diego: choicegraph 3 hours 27 minutes and 14.3 GB, ActivitySim's published figures 5 hours 10 minutes and about 540 GB.
+:alt: Run time on 4 cores and peak memory. The whole Bay Area: choicegraph 16 minutes and 13.6 GB, ActivitySim's published figures 4 hours 14 minutes and about 145 GB. The whole of San Diego: choicegraph 3 hours 27 minutes and 14.3 GB, ActivitySim's published figures 5 hours 10 minutes and about 540 GB.
 :width: 100%
 ```
 
 | | choicegraph | ActivitySim's published runs |
 | --- | --- | --- |
 | MTC, time on 4 cores | 16 min | [254 min](https://activitysim.github.io/activitysim/v1.6.0/users-guide/example_performance.html), 546 without sharrow |
-| MTC, peak memory | 13.6 GB, of which 5.3 GB its own | [about 163 GB](https://github.com/ActivitySim/activitysim-prototype-mtc/issues/12), one process |
+| MTC, peak memory | 13.6 GB, of which 5.3 GB its own | [about 145 GB](https://github.com/ActivitySim/activitysim-prototype-mtc/issues/12), one process |
 | SANDAG, time on 4 cores | 207 min | [310 min](https://activitysim.github.io/activitysim/v1.6.0/users-guide/example_performance.html), 690 without sharrow |
 | SANDAG, peak memory | 14.3 GB, of which 6.1 GB its own | [about 540 GB](https://github.com/ActivitySim/sandag-abm3-example/issues/7), one process |
 | Machine | 4 virtual cores of an Intel Xeon at 2.6 GHz, 16.9 GB, Linux | time: Windows server, 24 cores, 500 GB; memory: servers with 1 TB |

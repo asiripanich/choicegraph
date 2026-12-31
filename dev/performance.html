@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/bed7313a8efc2a2272b26edc5fdc88fa7a9f159a">bed7313</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/4859cef9afaab29c87a61e6397b347adf15b4456">4859cef</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -443,8 +443,9 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="speed-and-memory">
 <h1>Speed and memory<a class="headerlink" href="#speed-and-memory" title="Link to this heading">¶</a></h1>
-<p><strong>choicegraph runs the whole MTC region, 2.9 million households, in 4.8 minutes on a laptop, and ActivitySim's models 3 to 7 times faster
-than ActivitySim 1.6.0 with sharrow.</strong> This page has the figures of the <a class="reference internal" href="extensions/activitysim/index.html"><span class="std std-doc">MTC starter project</span></a> and how they
+<p><strong>choicegraph runs the whole MTC region, 2.9 million households, in 4.8 minutes and 12.2 GB on a laptop. ActivitySim's best published
+figures are 110 minutes and 145 GB</strong> (<a class="reference internal" href="#against-activitysim">where they come from</a>). This page has the figures of the
+<a class="reference internal" href="extensions/activitysim/index.html"><span class="std std-doc">MTC starter project</span></a> and how they
 were measured. <a class="reference internal" href="why-faster.html"><span class="std std-doc">Why choicegraph is faster</span></a> explains where the gain comes from.</p>
 <p id="the-whole-region"><span id="same-random-draws-every-step"></span><span id="parity-with-activitysim"></span>A faster run is only worth having if the results agree: they do, and <a class="reference internal" href="parity.html"><span class="std std-doc">Match with ActivitySim</span></a> has the checks.</p>
 <section id="the-whole-region-on-a-laptop">
@@ -510,8 +511,7 @@ were measured. <a class="reference internal" href="why-faster.html"><span class=
 </tbody>
 </table>
 </div>
-<p>For scale, <a class="reference external" href="https://activitysim.github.io/activitysim/v1.6.0/users-guide/example_performance.html">ActivitySim's published figure</a> for the full
-region on 8 cores is 160.6 minutes. It is another machine and an older version, so it is a rough guide only.</p>
+<p>50,000 households take 24 s with no options on the same laptop.</p>
 <details>
 <summary>How it was measured</summary>
 <ul class="simple">
@@ -520,237 +520,86 @@ region on 8 cores is 160.6 minutes. It is another machine and an older version, 
 <li><p>Memory is the physical footprint of all the run's processes together, read about every half second from outside. It leaves out the
 skims, which the processes share. The computer did not swap more during the runs.</p></li>
 <li><p>Each run made 174,156,768 choices, using 2,210 s of CPU time with the limits above.</p></li>
-<li><p>The 160.6 minutes is ActivitySim's own published figure for the full MTC region (1,454 zones, 100% of households) on 8 cores with sharrow: a pre-release of ActivitySim 1.3, run in spring 2024 (the page is in the ActivitySim 1.6.0 documentation, and its figures have not been rerun for 1.6.0) on a Windows server with 24 cores and 500 GB of memory. Its table also gives 253.8 min on 4 cores, 141.4 on 12 and 144 on 20, and 318.9 on 8 cores with sharrow off.</p></li>
 </ul>
 </details>
 </section>
-<section id="v0-1-0-benchmark">
-<span id="against-activitysim-the-v0-1-0-benchmark"></span><span id="against-activitysim-the-v010-benchmark"></span><h2>Against ActivitySim: the v0.1.0 benchmark<a class="headerlink" href="#v0-1-0-benchmark" title="Link to this heading">¶</a></h2>
-<p>On the smaller tests choicegraph's peak memory is a half to a fifth of ActivitySim's. ActivitySim could not run the whole region in one go.</p>
-<div class="table-wrapper colwidths-auto docutils container">
-<table class="docutils align-default">
-<thead>
-<tr class="row-odd"><th class="head"><p>Test</p></th>
-<th class="head"><p>choicegraph</p></th>
-<th class="head"><p>ActivitySim</p></th>
-<th class="head"><p>choicegraph is</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p>MTC, 100,000 households, 1 core</p></td>
-<td><p>65 s, 5.1 GB</p></td>
-<td><p>437 s, 13.6 GB</p></td>
-<td><p>6.7 times faster</p></td>
-</tr>
-<tr class="row-odd"><td><p>MTC, 100,000 households, 4 cores</p></td>
-<td><p>32 s, 7.1 GB</p></td>
-<td><p>222 s, 14.3 GB</p></td>
-<td><p>6.9 times faster</p></td>
-</tr>
-<tr class="row-even"><td><p>SANDAG ABM3, 50,000 households, 1 core</p></td>
-<td><p>122 s, 2.5 GB</p></td>
-<td><p>375 s, 11.8 GB</p></td>
-<td><p>3.1 times faster</p></td>
-</tr>
-<tr class="row-odd"><td><p>MTC whole region, 2.9 million households, 8 cores, no shadow pricing</p></td>
-<td><p>6.3 min, 23 to 24 GB</p></td>
-<td><p>2 hours (ten runs of a tenth), 18 to 19 GB each</p></td>
-<td><p>19 times faster, 9 times less CPU time</p></td>
-</tr>
-</tbody>
-</table>
-</div>
-<p>Times are the middle of three runs. Memory is the peak of the whole run, including skim files. Every run had a 32 GB limit. The
-whole-region row is our own run of both tools; read it with the notes in &quot;The whole region against ActivitySim&quot; below.</p>
+<section id="against-activitysim">
+<span id="id1"></span><h2>Against ActivitySim<a class="headerlink" href="#against-activitysim" title="Link to this heading">¶</a></h2>
+<p><strong>These are the best figures that ActivitySim's developers have published for the whole region. The machines differ, so read them as a rough guide.</strong></p>
 <div class="cg-figure">
-<svg role="img" aria-label="Run time. MTC 100,000 households on 1 core: choicegraph 65 s, ActivitySim 437 s. On 4 cores: 32 s and 222 s. SANDAG 50,000 on 1 core: 122 s and 375 s." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 246" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
-<rect width="720" height="246" rx="6" fill="var(--cg-paper, #ffffff)"/>
-<text class="cg-title" x="16" y="24">Run time, middle of three runs (shorter is faster)</text>
-<text x="252" y="53" text-anchor="end">MTC 100,000 households, 1 core</text>
-<rect x="260" y="40" width="44.6" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
-<text x="310.6" y="54">65 s · choicegraph</text>
-<text x="252" y="79" text-anchor="end"></text>
-<rect x="260" y="66" width="300.0" height="18" rx="3" fill="var(--cg-rest, #9a96a6)"/>
-<text x="566.0" y="80">437 s · ActivitySim</text>
-<text x="252" y="119" text-anchor="end">MTC 100,000 households, 4 cores</text>
-<rect x="260" y="106" width="22.0" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
-<text x="288.0" y="120">32 s · choicegraph</text>
-<text x="252" y="145" text-anchor="end"></text>
-<rect x="260" y="132" width="152.4" height="18" rx="3" fill="var(--cg-rest, #9a96a6)"/>
-<text x="418.4" y="146">222 s · ActivitySim</text>
-<text x="252" y="185" text-anchor="end">SANDAG 50,000 households, 1 core</text>
-<rect x="260" y="172" width="83.8" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
-<text x="349.8" y="186">122 s · choicegraph</text>
-<text x="252" y="211" text-anchor="end"></text>
-<rect x="260" y="198" width="257.4" height="18" rx="3" fill="var(--cg-rest, #9a96a6)"/>
-<text x="523.4" y="212">375 s · ActivitySim</text>
+<svg role="img" aria-label="Whole MTC region. Run time: choicegraph 0.6 4.8 minutes, ActivitySim 110 minutes on 24 processes. Peak memory: choicegraph 12.2 GB without the skims, ActivitySim 145 GB in another run, on one process, which took 10.7 hours. ActivitySim&#x27;s figures are the best its developers have published, on other machines." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 344" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="760" height="344" rx="8" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="20" y="28" font-size="15" font-weight="600">The whole Bay Area, 2.9 million households</text>
+<text x="20" y="56" font-weight="600">Run time (shorter is faster)</text>
+<text x="160" y="82" text-anchor="end">choicegraph 0.6</text>
+<rect x="170" y="66" width="13.1" height="22" rx="4" fill="var(--cg-focus, #6d28e8)"/>
+<text x="193.1" y="82"><tspan font-weight="600" font-size="14">4.8 minutes</tspan></text>
+<text x="160" y="112" text-anchor="end">ActivitySim</text>
+<rect x="170" y="96" width="300.0" height="22" rx="4" fill="var(--cg-rest, #9a96a6)"/>
+<text x="480.0" y="112"><tspan font-weight="600" font-size="14">110 minutes</tspan> · 24 processes</text>
+<text x="20" y="150" font-weight="600">Peak memory (shorter is smaller)</text>
+<text x="160" y="176" text-anchor="end">choicegraph 0.6</text>
+<rect x="170" y="160" width="25.2" height="22" rx="4" fill="var(--cg-focus, #6d28e8)"/>
+<text x="205.2" y="176"><tspan font-weight="600" font-size="14">12.2 GB</tspan> · without the shared skims</text>
+<text x="160" y="206" text-anchor="end">ActivitySim</text>
+<rect x="170" y="190" width="300.0" height="22" rx="4" fill="var(--cg-rest, #9a96a6)"/>
+<text x="480.0" y="206"><tspan font-weight="600" font-size="14">145 GB</tspan> · one process, another run</text>
+<text x="20" y="254" font-size="12" font-weight="600">The machines differ, so read this as a rough guide.</text>
+<text x="20" y="272" font-size="12">choicegraph: a laptop (Apple M3 Pro, 36 GB), 8 cores, December 2026. Its skims add about 3 GB.</text>
+<text x="20" y="290" font-size="12">ActivitySim's two figures come from two separate runs by its developers, both with sharrow, in 2024:</text>
+<text x="20" y="308" font-size="12">•  a fast one on 24 processes: 110 minutes, memory not published, machine not named;</text>
+<text x="20" y="326" font-size="12">•  a slow one on one process: 145 GB of memory, 10.7 hours long, on a 512 GB server.</text>
 </svg>
 </div>
-<div class="cg-figure">
-<svg role="img" aria-label="Peak memory. MTC 100,000 households on 1 core: choicegraph 5.1 GB, ActivitySim 13.6 GB. On 4 cores: 7.1 and 14.3 GB. SANDAG 50,000 on 1 core: 2.5 and 11.8 GB." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 246" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
-<rect width="720" height="246" rx="6" fill="var(--cg-paper, #ffffff)"/>
-<text class="cg-title" x="16" y="24">Peak memory, with skim files (shorter is smaller)</text>
-<text x="252" y="53" text-anchor="end">MTC 100,000 households, 1 core</text>
-<rect x="260" y="40" width="107.0" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
-<text x="373.0" y="54">5.1 GB · choicegraph</text>
-<text x="252" y="79" text-anchor="end"></text>
-<rect x="260" y="66" width="285.3" height="18" rx="3" fill="var(--cg-rest, #9a96a6)"/>
-<text x="551.3" y="80">13.6 GB · ActivitySim</text>
-<text x="252" y="119" text-anchor="end">MTC 100,000 households, 4 cores</text>
-<rect x="260" y="106" width="149.0" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
-<text x="415.0" y="120">7.1 GB · choicegraph</text>
-<text x="252" y="145" text-anchor="end"></text>
-<rect x="260" y="132" width="300.0" height="18" rx="3" fill="var(--cg-rest, #9a96a6)"/>
-<text x="566.0" y="146">14.3 GB · ActivitySim</text>
-<text x="252" y="185" text-anchor="end">SANDAG 50,000 households, 1 core</text>
-<rect x="260" y="172" width="52.4" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
-<text x="318.4" y="186">2.5 GB · choicegraph</text>
-<text x="252" y="211" text-anchor="end"></text>
-<rect x="260" y="198" width="247.6" height="18" rx="3" fill="var(--cg-rest, #9a96a6)"/>
-<text x="513.6" y="212">11.8 GB · ActivitySim</text>
-</svg>
-</div>
-<div class="cg-figure">
-<svg role="img" aria-label="Whole MTC region on 8 cores. choicegraph 0.6 takes 4.8 minutes with shadow pricing on, against ActivitySim&#x27;s published 160.6 minutes (a pre-release of 1.3, a different machine). With shadow pricing off, choicegraph 0.1 takes 6.3 minutes against ActivitySim 1.6 at 2 hours, run in ten slices." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 270" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
-<rect width="720" height="270" rx="6" fill="var(--cg-paper, #ffffff)"/>
-<text class="cg-title" x="16" y="24">Whole MTC region, 2.9 million households, 8 cores (shorter is faster)</text>
-<text x="16" y="58" font-weight="600" font-size="12">Ours with shadow pricing on, and ActivitySim's published run</text>
-<text x="292" y="79" text-anchor="end">choicegraph 0.6</text>
-<rect x="300" y="66" width="8.4" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
-<text x="314.4" y="80">4.8 min</text>
-<text x="292" y="107" text-anchor="end">ActivitySim, published figure*</text>
-<rect x="300" y="94" width="280.0" height="18" rx="3" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<text x="586.0" y="108">2.7 hours</text>
-<text x="16" y="146" font-weight="600" font-size="12">Both measured here, shadow pricing off</text>
-<text x="292" y="167" text-anchor="end">choicegraph 0.1</text>
-<rect x="300" y="154" width="11.0" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
-<text x="317.0" y="168">6.3 min</text>
-<text x="292" y="195" text-anchor="end">ActivitySim 1.6, in ten slices</text>
-<rect x="300" y="182" width="208.8" height="18" rx="3" fill="var(--cg-rest, #9a96a6)"/>
-<text x="514.8" y="196">2 hours</text>
-<text x="16" y="240" font-size="12">* ActivitySim's own published run: a pre-release of 1.3 with sharrow, spring 2024, on a 24-core,</text>
-<text x="16" y="256" font-size="12">500 GB Windows server. Different machine and version from ours, so read it as a rough guide.</text>
-</svg>
-</div>
-<details>
-<summary>The whole region against ActivitySim</summary>
-<p>Both tools ran all 2,875,192 households on 8 cores with shadow pricing off (choicegraph on 24 December 2026 at commit <code class="docutils literal notranslate"><span class="pre">9c59d103</span></code>, with #579, ActivitySim on 18 December 2026).</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p></p></th>
-<th class="head"><p>choicegraph</p></th>
-<th class="head"><p>ActivitySim</p></th>
+<th class="head"><p>choicegraph 0.6</p></th>
+<th class="head"><p>ActivitySim: best time</p></th>
+<th class="head"><p>ActivitySim: least memory</p></th>
 </tr>
 </thead>
 <tbody>
+<tr class="row-even"><td><p>Time</p></td>
+<td><p>4.8 min</p></td>
+<td><p><a class="reference external" href="https://github.com/ActivitySim/activitysim-prototype-mtc/issues/12">110 min</a></p></td>
+<td><p>10.7 hours</p></td>
+</tr>
+<tr class="row-odd"><td><p>Peak memory</p></td>
+<td><p>12.2 GB, and the skims</p></td>
+<td><p>not reported</p></td>
+<td><p><a class="reference external" href="https://github.com/ActivitySim/activitysim-prototype-mtc/issues/12">145 GB</a></p></td>
+</tr>
 <tr class="row-even"><td><p>How it ran</p></td>
-<td><p>all households in one run, in blocks</p></td>
-<td><p>10 runs of a tenth of the households, one after another</p></td>
+<td><p>24 blocks, 8 at once</p></td>
+<td><p>24 processes</p></td>
+<td><p>one process</p></td>
 </tr>
-<tr class="row-odd"><td><p>Time</p></td>
-<td><p>6.3 min (376, 380, 382 s)</p></td>
-<td><p>2 hours (7,185 s, the ten added up)</p></td>
+<tr class="row-odd"><td><p>Machine</p></td>
+<td><p>Apple M3 Pro laptop, 11 cores, 36 GB</p></td>
+<td><p>not named</p></td>
+<td><p>AMD server, 512 GB</p></td>
 </tr>
-<tr class="row-even"><td><p>CPU time</p></td>
-<td><p>48 min</p></td>
-<td><p>7.2 hours</p></td>
+<tr class="row-even"><td><p>Version</p></td>
+<td><p>0.6, with compiled kernels</p></td>
+<td><p>with sharrow</p></td>
+<td><p>pull request 867, sharrow 2.10.0</p></td>
 </tr>
-<tr class="row-odd"><td><p>Own memory</p></td>
-<td><p>14.4 to 14.9 GB</p></td>
-<td><p>16.0 to 17.6 GB per run</p></td>
-</tr>
-<tr class="row-even"><td><p>Peak memory with files</p></td>
-<td><p>23.0 to 23.6 GB</p></td>
-<td><p>18.1 to 18.9 GB per run</p></td>
-</tr>
-</tbody>
-</table>
-</div>
-<p>choicegraph's peak with files is the higher of the two, and each ActivitySim figure is for a tenth of the households.</p>
-<ul class="simple">
-<li><p>choicegraph's figures are three runs (seeds 0, 1 and 2) of main with #579 on 24 December, which reads a chunk's link paths one at a time. The other rows of this benchmark are from <code class="docutils literal notranslate"><span class="pre">bd2cfa4d</span></code>.</p></li>
-<li><p>ActivitySim could not run the region in one process: at 20% of the households location choice already held 23.6 GB, because it joins all households before it splits them into chunks. The ten runs give the same values as one run (on 287,519 households run both ways, every value matched except the sample rate and 181 logsums that differ by less than 5e-7).</p></li>
-<li><p>ActivitySim used 8 threads in one process, not its multiprocessing, so this is not its best possible time.</p></li>
-<li><p>ActivitySim ran with <a class="reference internal" href="parity.html"><span class="std std-doc">its stop frequency bug</span></a> repaired and did not write trip matrices. choicegraph did.</p></li>
-<li><p>The 4.8 minutes <a class="reference internal" href="#the-whole-region-on-a-laptop">above</a>, with shadow pricing on and without Docker, is a different test and is not comparable with these.</p></li>
-</ul>
-</details>
-<details>
-<summary>Every run, and the memory without skim files</summary>
-<div class="table-wrapper colwidths-auto docutils container">
-<table class="docutils align-default">
-<thead>
-<tr class="row-odd"><th class="head"><p>Test</p></th>
-<th class="head"><p>Tool</p></th>
-<th class="head"><p>Run 1</p></th>
-<th class="head"><p>Run 2</p></th>
-<th class="head"><p>Run 3</p></th>
-<th class="head"><p>Peak memory</p></th>
-<th class="head"><p>Own memory, without files</p></th>
-</tr>
-</thead>
-<tbody>
-<tr class="row-even"><td><p>MTC 100,000, 1 core</p></td>
-<td><p>choicegraph</p></td>
-<td><p>66 s</p></td>
-<td><p>65 s</p></td>
-<td><p>64 s</p></td>
-<td><p>5.1 GB</p></td>
-<td><p>1.0 to 1.2 GB</p></td>
-</tr>
-<tr class="row-odd"><td><p>MTC 100,000, 1 core</p></td>
-<td><p>ActivitySim</p></td>
-<td><p>434 s</p></td>
-<td><p>443 s</p></td>
-<td><p>437 s</p></td>
-<td><p>13.6 GB</p></td>
-<td><p>11.0 to 11.6 GB</p></td>
-</tr>
-<tr class="row-even"><td><p>MTC 100,000, 4 cores</p></td>
-<td><p>choicegraph</p></td>
-<td><p>33 s</p></td>
-<td><p>32 s</p></td>
-<td><p>32 s</p></td>
-<td><p>7.1 GB</p></td>
-<td><p>3.3 to 3.4 GB</p></td>
-</tr>
-<tr class="row-odd"><td><p>MTC 100,000, 4 cores</p></td>
-<td><p>ActivitySim</p></td>
-<td><p>225 s</p></td>
-<td><p>221 s</p></td>
-<td><p>222 s</p></td>
-<td><p>14.3 GB</p></td>
-<td><p>12.9 GB</p></td>
-</tr>
-<tr class="row-even"><td><p>SANDAG 50,000, 1 core</p></td>
-<td><p>choicegraph</p></td>
-<td><p>123 s</p></td>
-<td><p>122 s</p></td>
-<td><p>120 s</p></td>
-<td><p>2.5 GB</p></td>
-<td><p>1.2 to 1.3 GB</p></td>
-</tr>
-<tr class="row-odd"><td><p>SANDAG 50,000, 1 core</p></td>
-<td><p>ActivitySim</p></td>
-<td><p>379 s</p></td>
-<td><p>368 s</p></td>
-<td><p>375 s</p></td>
-<td><p>11.8 GB</p></td>
-<td><p>10.2 to 10.7 GB</p></td>
+<tr class="row-odd"><td><p>When</p></td>
+<td><p>30 December 2026</p></td>
+<td><p>30 April 2024</p></td>
+<td><p>27 June 2024</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>The &quot;own memory&quot; figures are measured slightly differently for the two tools, so compare the peak memory column.</p>
-</details>
 <details>
-<summary>How it was measured</summary>
+<summary>What else is published</summary>
 <ul class="simple">
-<li><p>Apple M3 Pro with 36 GB. Everything ran in Docker with 8 cores and 31 GB, one run at a time, with nothing else running.</p></li>
-<li><p>choicegraph at commit <code class="docutils literal notranslate"><span class="pre">bd2cfa4d</span></code>, measured on 23 December 2026 on mains power with Low Power Mode off. ActivitySim 1.6.0 with sharrow 2.16.2, run through <a class="reference external" href="https://github.com/ActivitySim/abench">abench</a> with a small local change so both tools read and write data the same way. ActivitySim's chunking was off.</p></li>
-<li><p>Both tools got the same households, the same list of models and the same number of cores. ActivitySim ran on 17 and 18 December 2026, choicegraph on 23 December 2026.</p></li>
-<li><p>Compiling is done beforehand and is not in the times. Both tools started with the data files cleared from the cache.</p></li>
+<li><p>ActivitySim's documentation has a table of runs on several processes: its lowest is <a class="reference external" href="https://activitysim.github.io/activitysim/v1.6.0/users-guide/example_performance.html">141.4 minutes on 12 cores</a>, with a pre-release of 1.3 on a Windows server with 24 cores and 500 GB. It gives no memory.</p></li>
+<li><p>The same issue has a run of 7.7 hours on one process that peaked at about 163 GB.</p></li>
+<li><p>The skims of choicegraph are one file of about 3 GB that all its processes share. The 12.2 GB leaves it out.</p></li>
 </ul>
 </details>
 </section>
@@ -760,7 +609,7 @@ whole-region row is our own run of both tools; read it with the notes in &quot;T
 shadow prices and every household, alone on the machine. ActivitySim did not run here: its figures are those that its developers have
 published.</p>
 <div class="cg-figure">
-<svg role="img" aria-label="Run time on 4 cores and peak memory. The whole Bay Area: choicegraph 16 minutes and 13.6 GB, ActivitySim&#x27;s published figures 4 hours 14 minutes and about 163 GB. The whole of San Diego: choicegraph 3 hours 27 minutes and 14.3 GB, ActivitySim&#x27;s published figures 5 hours 10 minutes and about 540 GB." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 396" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<svg role="img" aria-label="Run time on 4 cores and peak memory. The whole Bay Area: choicegraph 16 minutes and 13.6 GB, ActivitySim&#x27;s published figures 4 hours 14 minutes and about 145 GB. The whole of San Diego: choicegraph 3 hours 27 minutes and 14.3 GB, ActivitySim&#x27;s published figures 5 hours 10 minutes and about 540 GB." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 396" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
 <rect width="720" height="396" rx="6" fill="var(--cg-paper, #ffffff)"/>
 <text class="cg-title" x="16" y="24">The Bay Area (MTC), 2.9 million households</text>
 <text x="16" y="50" font-weight="600" font-size="12">Run time, 4 cores</text>
@@ -772,11 +621,11 @@ published.</p>
 <text x="598.0" y="74">4 h 14 min</text>
 <text x="16" y="108" font-weight="600" font-size="12">Peak memory</text>
 <text x="308" y="108" text-anchor="end">choicegraph</text>
-<rect x="316" y="94" width="23.0" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
-<text x="345.0" y="108">13.6 GB</text>
+<rect x="316" y="94" width="25.9" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
+<text x="347.9" y="108">13.6 GB</text>
 <text x="308" y="132" text-anchor="end">ActivitySim, published²</text>
 <rect x="316" y="118" width="276.0" height="18" rx="3" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<text x="598.0" y="132">about 163 GB</text>
+<text x="598.0" y="132">about 145 GB</text>
 <text class="cg-title" x="16" y="182">San Diego (SANDAG), 1.3 million households</text>
 <text x="16" y="208" font-weight="600" font-size="12">Run time, 4 cores</text>
 <text x="308" y="208" text-anchor="end">choicegraph</text>
@@ -812,7 +661,7 @@ published.</p>
 </tr>
 <tr class="row-odd"><td><p>MTC, peak memory</p></td>
 <td><p>13.6 GB, of which 5.3 GB its own</p></td>
-<td><p><a class="reference external" href="https://github.com/ActivitySim/activitysim-prototype-mtc/issues/12">about 163 GB</a>, one process</p></td>
+<td><p><a class="reference external" href="https://github.com/ActivitySim/activitysim-prototype-mtc/issues/12">about 145 GB</a>, one process</p></td>
 </tr>
 <tr class="row-even"><td><p>SANDAG, time on 4 cores</p></td>
 <td><p>207 min</p></td>
@@ -852,7 +701,7 @@ memory and gives back when a program needs it. A run could use 14.3 GB at most, 
 </details>
 </section>
 <section id="windows">
-<span id="id1"></span><h2>Windows<a class="headerlink" href="#windows" title="Link to this heading">¶</a></h2>
+<span id="id2"></span><h2>Windows<a class="headerlink" href="#windows" title="Link to this heading">¶</a></h2>
 <p><strong>The whole Bay Area runs on Windows in 16 GB, and chooses what it chooses on Linux.</strong> Measured on 27 December 2026 on GitHub's own
 machines, which have 4 cores and 16 GB, with <code class="docutils literal notranslate"><span class="pre">--memory</span> <span class="pre">12</span></code> for the whole region:</p>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -910,7 +759,7 @@ longer, and the run says so.</p></li>
 it (<a class="reference internal" href="develop/kernels.html#where-compiled-kernels-are-kept"><span class="std std-ref">how it works</span></a>).</p>
 </section>
 <section id="many-cores-workers">
-<span id="id2"></span><span id="many-cores---workers"></span><h2>Many cores: <code class="docutils literal notranslate"><span class="pre">--workers</span></code><a class="headerlink" href="#many-cores-workers" title="Link to this heading">¶</a></h2>
+<span id="id3"></span><span id="many-cores---workers"></span><h2>Many cores: <code class="docutils literal notranslate"><span class="pre">--workers</span></code><a class="headerlink" href="#many-cores-workers" title="Link to this heading">¶</a></h2>
 <p>Threads alone stop near 1.6 times: only the compiled kernels use them well, and the rest of a run is NumPy, Polars and Python that
 runs one call at a time. So a run divides its households into blocks and runs one on each core
 (<a class="reference internal" href="workers-memory-chunks.html#what-a-run-picks"><span class="std std-ref">what it picks</span></a>). <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> sets how many.</p>
@@ -1072,7 +921,7 @@ when several scenarios share a machine that is short of memory. <code class="doc
             <ul>
 <li><a class="reference internal" href="#">Speed and memory</a><ul>
 <li><a class="reference internal" href="#the-whole-region-on-a-laptop">The whole region on a laptop</a></li>
-<li><a class="reference internal" href="#v0-1-0-benchmark">Against ActivitySim: the v0.1.0 benchmark</a></li>
+<li><a class="reference internal" href="#against-activitysim">Against ActivitySim</a></li>
 <li><a class="reference internal" href="#whole-regions-in-the-cloud">Two whole regions on a small cloud machine</a></li>
 <li><a class="reference internal" href="#windows">Windows</a></li>
 <li><a class="reference internal" href="#compiled-kernels">Compiled kernels</a></li>

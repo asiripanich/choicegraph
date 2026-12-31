@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/bed7313a8efc2a2272b26edc5fdc88fa7a9f159a">bed7313</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/4859cef9afaab29c87a61e6397b347adf15b4456">4859cef</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -453,34 +453,35 @@ two things, time and memory, and a model system that wastes either one stops fit
 ordinary machine, let alone several scenarios on one. choicegraph is built around those
 two costs. The figures below are all from runs at that scale.</p>
 <div class="cg-figure">
-<svg role="img" aria-label="Run time. MTC 100,000 households on 1 core: choicegraph 65 s, ActivitySim 437 s. On 4 cores: 32 s and 222 s. SANDAG 50,000 on 1 core: 122 s and 375 s." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 246" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
-<rect width="720" height="246" rx="6" fill="var(--cg-paper, #ffffff)"/>
-<text class="cg-title" x="16" y="24">Run time, middle of three runs (shorter is faster)</text>
-<text x="252" y="53" text-anchor="end">MTC 100,000 households, 1 core</text>
-<rect x="260" y="40" width="44.6" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
-<text x="310.6" y="54">65 s · choicegraph</text>
-<text x="252" y="79" text-anchor="end"></text>
-<rect x="260" y="66" width="300.0" height="18" rx="3" fill="var(--cg-rest, #9a96a6)"/>
-<text x="566.0" y="80">437 s · ActivitySim</text>
-<text x="252" y="119" text-anchor="end">MTC 100,000 households, 4 cores</text>
-<rect x="260" y="106" width="22.0" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
-<text x="288.0" y="120">32 s · choicegraph</text>
-<text x="252" y="145" text-anchor="end"></text>
-<rect x="260" y="132" width="152.4" height="18" rx="3" fill="var(--cg-rest, #9a96a6)"/>
-<text x="418.4" y="146">222 s · ActivitySim</text>
-<text x="252" y="185" text-anchor="end">SANDAG 50,000 households, 1 core</text>
-<rect x="260" y="172" width="83.8" height="18" rx="3" fill="var(--cg-focus, #6d28e8)"/>
-<text x="349.8" y="186">122 s · choicegraph</text>
-<text x="252" y="211" text-anchor="end"></text>
-<rect x="260" y="198" width="257.4" height="18" rx="3" fill="var(--cg-rest, #9a96a6)"/>
-<text x="523.4" y="212">375 s · ActivitySim</text>
+<svg role="img" aria-label="Whole MTC region. Run time: choicegraph 0.6 4.8 minutes, ActivitySim 110 minutes on 24 processes. Peak memory: choicegraph 12.2 GB without the skims, ActivitySim 145 GB in another run, on one process, which took 10.7 hours. ActivitySim&#x27;s figures are the best its developers have published, on other machines." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 344" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="760" height="344" rx="8" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="20" y="28" font-size="15" font-weight="600">The whole Bay Area, 2.9 million households</text>
+<text x="20" y="56" font-weight="600">Run time (shorter is faster)</text>
+<text x="160" y="82" text-anchor="end">choicegraph 0.6</text>
+<rect x="170" y="66" width="13.1" height="22" rx="4" fill="var(--cg-focus, #6d28e8)"/>
+<text x="193.1" y="82"><tspan font-weight="600" font-size="14">4.8 minutes</tspan></text>
+<text x="160" y="112" text-anchor="end">ActivitySim</text>
+<rect x="170" y="96" width="300.0" height="22" rx="4" fill="var(--cg-rest, #9a96a6)"/>
+<text x="480.0" y="112"><tspan font-weight="600" font-size="14">110 minutes</tspan> · 24 processes</text>
+<text x="20" y="150" font-weight="600">Peak memory (shorter is smaller)</text>
+<text x="160" y="176" text-anchor="end">choicegraph 0.6</text>
+<rect x="170" y="160" width="25.2" height="22" rx="4" fill="var(--cg-focus, #6d28e8)"/>
+<text x="205.2" y="176"><tspan font-weight="600" font-size="14">12.2 GB</tspan> · without the shared skims</text>
+<text x="160" y="206" text-anchor="end">ActivitySim</text>
+<rect x="170" y="190" width="300.0" height="22" rx="4" fill="var(--cg-rest, #9a96a6)"/>
+<text x="480.0" y="206"><tspan font-weight="600" font-size="14">145 GB</tspan> · one process, another run</text>
+<text x="20" y="254" font-size="12" font-weight="600">The machines differ, so read this as a rough guide.</text>
+<text x="20" y="272" font-size="12">choicegraph: a laptop (Apple M3 Pro, 36 GB), 8 cores, December 2026. Its skims add about 3 GB.</text>
+<text x="20" y="290" font-size="12">ActivitySim's two figures come from two separate runs by its developers, both with sharrow, in 2024:</text>
+<text x="20" y="308" font-size="12">•  a fast one on 24 processes: 110 minutes, memory not published, machine not named;</text>
+<text x="20" y="326" font-size="12">•  a slow one on one process: 145 GB of memory, 10.7 hours long, on a 512 GB server.</text>
 </svg>
 </div>
-<p>Against ActivitySim 1.6.0 with sharrow, choicegraph is 3 to 7 times faster on these tests with a half to a fifth of the memory, and
-about 19 times faster on the whole MTC region. <a class="reference internal" href="performance.html#v0-1-0-benchmark"><span class="std std-ref">Performance</span></a> has every run and how it was measured.</p>
+<p>choicegraph runs the whole MTC region in 4.8 minutes and 12.2 GB. ActivitySim's best published figures are 110 minutes and 145 GB,
+on other machines. <a class="reference internal" href="performance.html#id1"><span class="std std-ref">Performance</span></a> says where each comes from.</p>
 <p>choicegraph is not faster because it does less. Fed ActivitySim's own random draws, it makes the same choices in 20 of 24 steps on
 10,000 households, and the few that differ in the other 4 are due to ActivitySim
-(<a class="reference internal" href="parity.html"><span class="std std-doc">parity</span></a>). ActivitySim's memory limit (its &quot;chunking&quot;) was off, so it could be made to use less.</p>
+(<a class="reference internal" href="parity.html"><span class="std std-doc">parity</span></a>).</p>
 <section id="the-nine-choices-in-one-picture">
 <h2>The nine choices, in one picture<a class="headerlink" href="#the-nine-choices-in-one-picture" title="Link to this heading">¶</a></h2>
 <div class="cg-figure">
@@ -710,7 +711,7 @@ settle. Nothing is held for earlier states. This has not been measured on its ow
 skims, and it takes ActivitySim's specs unchanged, which is its strength. choicegraph
 designed its specs and kernels together, which is why it can compile faster, and it pays for
 that by being a new format. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">import</span> <span class="pre">activitysim</span></code> converts a spec folder.</p></li>
-<li><p><strong>Not measured yet:</strong> ActivitySim on the whole region with shadow pricing on (we only have its published figure), or with a road
+<li><p><strong>Not measured yet:</strong> ActivitySim and choicegraph on the whole region on the same machine, run alike, or with a road
 assignment loop, and how much of each gain belongs to which choice (the rows above measure one change against the
 version before it, and the totals come from all of them together).</p></li>
 </ul>
