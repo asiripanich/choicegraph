@@ -34,6 +34,7 @@ prints the same options.
 | [`estimate`](#estimate) | a survey project | experimental: fits the models' coefficients to what its people chose |
 | [`trace`](#trace) | YAML only | says where a column comes from and which steps use it |
 | [`compile`](#compile) | YAML and the skims | builds the kernels the project's models need, so that runs start warm |
+| [`tune`](#tune) | the project's data | finds how many blocks of households to run at once on this computer, and saves it in local.yaml |
 | [`explain`](#explain) | a saved run | says why choosers chose what they chose |
 | [`coefficients`](#coefficients) | one spec and its CSV | prints coefficients by key and alternative |
 | [`spec show`](#spec-show) | one spec | prints the joined terms and attributes |
@@ -563,7 +564,7 @@ It takes a few minutes and is worth doing once on a computer with many cores. [H
 |---|---|
 | `--dry-run` | time and print, and save nothing |
 | `--cores N`, `--memory 16` | as for [run](#run): the cores and the memory the runs will have |
-| `--sample`, `--option`, `--packages`, `--flow` | as for [run](#run) |
+| `--sample`, `--inputs-dir`, `--skims-dir`, `--option`, `--packages`, `--flow` | as for [run](#run) |
 
 ## compile
 

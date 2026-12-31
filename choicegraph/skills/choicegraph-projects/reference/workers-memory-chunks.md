@@ -95,13 +95,10 @@ its shadow prices. The run then says that the shared phase alone is over the bud
 choicegraph tune PROJECT
 ```
 
-```mermaid
-flowchart LR
-    A["run N blocks<br>of 12,500 households"] --> C["predict the whole<br>project at N"]
-    B["run N blocks<br>of 25,000 households"] --> C
-    C --> D{"more at once<br>saves 5%?"}
-    D -- yes --> E["try about 1.6 times N"] --> A
-    D -- no --> F["save max_workers:<br>in local.yaml"]
+```text
+run N blocks of 12,500 households ─┐
+                                   ├─► predict the whole ─► more at once ── yes ─► try about 1.6 × N
+run N blocks of 25,000 households ─┘   project at N         saves 5%?   └─ no ──► save max_workers:
 ```
 
 A small sample would make more blocks look less useful than they are, so `tune` keeps the size of a block and changes only how many run together.
