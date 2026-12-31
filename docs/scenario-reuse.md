@@ -1,5 +1,9 @@
 # What a scenario takes from its base
 
+```{raw} html
+:file: _generated/showcase/video-run-only-what-a-scenario-changes.html
+```
+
 **A scenario runs only the steps from its change on.** The steps before it would do again what they did in `runs/base`, so their choices and tables are taken from there:
 
 ```{raw} html

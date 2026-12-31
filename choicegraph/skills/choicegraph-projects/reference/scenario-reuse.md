@@ -2,12 +2,13 @@
 
 # What a scenario takes from its base
 
+
 **A scenario runs only the steps from its change on.** The steps before it would do again what they did in `runs/base`, so their choices and tables are taken from there:
 
 
 ```console
 $ choicegraph run .
-$ choicegraph run . --scenario slower_transit
+$ choicegraph run . --scenario trip_time
 taking 33 of 45 steps from runs/base, starting at stop_frequency
 ```
 
