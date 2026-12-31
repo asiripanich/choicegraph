@@ -5,6 +5,7 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **`choicegraph tune` finds how many blocks to run at once on your computer.** It times a few numbers in some minutes and saves the best as `max_workers:` in local.yaml, a ceiling: small runs stay small and `--workers N` still orders N. Runs made at once share it, and on another number of cores it is not used ([Find the best number for your computer](docs/workers-memory-chunks.md#find-the-best-number-for-your-computer-tune)).
 - **A large machine runs more than 8 blocks at once.** With nothing set, a run takes up to half the logical processors, and never fewer than 8 or more than there are: 16 on 32, 25 on 50. Each block has the others' share as
   threads, and a small run takes fewer. Up to 17 logical processors nothing changes. No machine with more than 11 cores has been timed, so the gain is calculated ([What a run picks](docs/workers-memory-chunks.md#what-a-run-picks)).
 - **`choicegraph fetch` brings data files only.** Links and files whose name begins with a dot are left out, and to a folder outside the project it writes only files of data, such as `.csv`, `.parquet`, `.omx` and `.geojson`. It names what it

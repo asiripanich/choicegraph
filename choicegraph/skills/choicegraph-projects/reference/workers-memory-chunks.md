@@ -89,6 +89,39 @@ its shadow prices. The run then says that the shared phase alone is over the bud
 [a run picks by itself](#what-a-run-picks), in blocks however small the run is. Threads alone stop near 1.6x, because some of a run uses one core. Each extra process costs about 0.5 GB.
 [Measured speed-up](https://cg.amarin.dev/stable/performance.html#many-cores-workers).
 
+## Find the best number for your computer: `tune`
+
+```
+choicegraph tune PROJECT
+```
+
+```mermaid
+flowchart LR
+    A["run N blocks<br>of 12,500 households"] --> C["predict the whole<br>project at N"]
+    B["run N blocks<br>of 25,000 households"] --> C
+    C --> D{"more at once<br>saves 5%?"}
+    D -- yes --> E["try about 1.6 times N"] --> A
+    D -- no --> F["save max_workers:<br>in local.yaml"]
+```
+
+A small sample would make more blocks look less useful than they are, so `tune` keeps the size of a block and changes only how many run together.
+It starts at [what a run picks](#what-a-run-picks), climbs while that saves time, and times the best two again. If a second timing is more than 10% away, your
+computer is busy with other work: nothing is saved, and you run it again later. A project with a loop is timed on one pass, without the road assignment.
+
+It saves this, and leaves the rest of local.yaml as it is:
+
+```yaml
+# found by `choicegraph tune`: 2027-01-05, 32 cores, choicegraph 0.7.0
+max_workers: 26
+max_workers_cores: 32
+```
+
+- **A ceiling, not an order.** Small runs stay in one piece, and memory can still lower it. `--workers N` still runs N.
+- **Another number of cores** (a new computer, a smaller virtual machine) means it is not used, and the run says to tune again.
+- **Several runs at once** share it, as they share the cores.
+
+Delete the two lines to go back to the default.
+
 ## What a run in blocks prints: `--verbose`, `--heartbeat`
 
 On a terminal a run in blocks draws [one screen](https://cg.amarin.dev/stable/cli.html#run). In a file or a pipe it prints a line for each phase and
