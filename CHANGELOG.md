@@ -5,6 +5,7 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **A run learns how much memory a block of your project takes.** A finished run in blocks keeps what its busiest block took, and the next run uses that and 15% more in place of the figure from the MTC region, which is well above what many projects take. So a small machine may run fewer and larger blocks ([Memory](docs/workers-memory-chunks.md#memory-memory)).
 - **`choicegraph tune` finds how many blocks to run at once on your computer.** It times a few numbers in some minutes and saves the best as `max_workers:` in local.yaml, a ceiling: small runs stay small and `--workers N` still orders N. Runs made at once share it, and on another number of cores it is not used ([Find the best number for your computer](docs/workers-memory-chunks.md#find-the-best-number-for-your-computer-tune)).
 - **The top of the app takes two rows on a phone, whatever the project is called.** With a name as long as `brisbane`, "No problems" and Help fell to a row of their own. Help now stands beside the name, a long name is
   shortened, and problems are counted there only when there are some. A long name no longer cuts off Help in a window 1,280 pixels wide.

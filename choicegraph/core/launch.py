@@ -355,6 +355,7 @@ class _Done:
 
     status: str
     peak_gb: float | None
+    block: dict | None = None  # the busiest block of a run in blocks: gb, households, platform, packages
 
 
 def _carry_out(
@@ -384,7 +385,7 @@ def _carry_out(
 
     try:
         done = body(request, decl, saved, kernels_ready)
-        saved.end(done.status, peak=None if done.peak_gb is None else done.peak_gb * 1e9)
+        saved.end(done.status, peak=None if done.peak_gb is None else done.peak_gb * 1e9, block=done.block)
         return RunResult(done.status, saved.folder, saved.seconds(), done.peak_gb)
     except BaseException as exc:  # whatever stopped the run is said, and kept in run.json and run.log
         saved.over(exc)
@@ -648,7 +649,8 @@ def _split(request: RunRequest, memory: float | None, workers: int | str | None,
             fit = f"{households:,} households in one piece (about {one_piece:.1f} GB): {why}"
             runlog.say(mark("quiet", f"memory: {limit.gb:.1f} GB ({limit.how}); {fit}"))
             return None
-    return _divide(request, decl, workers, households, limit, graph)
+    with budget.learnt(runs.busiest_block(decl.root, list(request.packages or decl.packages))):
+        return _divide(request, decl, workers, households, limit, graph)
 
 
 def _divide(
@@ -795,10 +797,21 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
     if saved.folder:
         show(f"saved the run to {mark('next', str(saved.folder))}")
         _say_targets(saved.folder)
-    return _Done("finished", max((v for v in outcome.phase_peaks_gb.values() if v is not None), default=None))
+    peak = max((v for v in outcome.phase_peaks_gb.values() if v is not None), default=None)
+    return _Done("finished", peak, _busiest(request, decl, outcome))
 
 
 # ----------------------------------------------------------------------------------------- shared pieces
+def _busiest(request: RunRequest, decl: ProjectDecl, outcome) -> dict | None:
+    """What the busiest block took, for the next run's estimate (saved.runs.busiest_block)."""
+    peaks = [(gb, n) for gb, n in zip(outcome.block_peaks_gb, outcome.block_households) if gb and n]
+    if not peaks:
+        return None
+    gb, households = max(peaks)
+    packages = list(request.packages or decl.packages)
+    return {"gb": round(gb, 3), "households": households, "platform": sys.platform, "packages": packages}
+
+
 def _say_start(start: warm.Warm) -> None:
     """Where a scenario's loop and its shadow prices start, on the run's first lines."""
     for line in start.lines:
@@ -927,7 +940,9 @@ class Saved:
         """Whether a step has started."""
         return self._board is not None and self._board.began
 
-    def end(self, status: str, message: str | None = None, peak: float | None = None) -> None:
+    def end(
+        self, status: str, message: str | None = None, peak: float | None = None, block: dict | None = None
+    ) -> None:
         """Write how the run ended, and settle the run it was to replace: deleted when this one finished, back in its
         place when no step of this one started, and else kept beside it."""
         if self.record is None:
@@ -937,7 +952,7 @@ class Saved:
             self.record = self.replaced = self.folder = None
             return
         failed = status in ("failed", "stopped")
-        self.record.end(status, message, peak, no_step=failed and not self.began)
+        self.record.end(status, message, peak, no_step=failed and not self.began, block=block)
         self.record = None
         replaced, self.replaced = self.replaced, None
         if replaced is None:
