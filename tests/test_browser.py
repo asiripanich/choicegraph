@@ -2722,10 +2722,8 @@ def test_what_people_could_choose_beside_what_they_chose(app, page, city):
     shows("short_walks", "income < 60000")
     page.get_by_label("Group by").select_option("households.cars")
     card.get_by_role("columnheader", name=re.compile("^One car")).wait_for()
-    page.get_by_role("button", name="was a realistic choice").click()
-    card.get_by_role("columnheader", name="Chosen when realistic").wait_for()
-    page.get_by_role("button", name="10%", exact=True).click()
-    card.get_by_text("Realistic (10% or more)").wait_for()
+    page.get_by_role("button", name="10%+", exact=True).click()
+    card.get_by_role("columnheader", name="Chosen when 10% or more").wait_for()
     for part in ("of=short_walks", "by=households.cars", "likely=10", "f.households=income"):
         assert part in page.url
     page.reload()
@@ -2747,9 +2745,9 @@ def test_the_last_click_is_the_one_that_is_answered(app, page):
     card.get_by_role("columnheader", name="Chosen when available").wait_for()
     numbers = card.locator("tbody").inner_text()
     with page.expect_request(re.compile("dashboard/could.*likely=5")):  # it is dimmed before it has asked
-        page.get_by_role("button", name="was a realistic choice").click()
+        page.get_by_role("button", name="5%+", exact=True).click()
     page.wait_for_function("document.querySelector('.cresult.cdim')")
-    page.get_by_role("button", name="was available").click()
+    page.get_by_role("button", name="any", exact=True).click()
     page.wait_for_function("!document.querySelector('.cresult.cdim')")
     with page.expect_response(re.compile("likely=5")):
         late[0].continue_()

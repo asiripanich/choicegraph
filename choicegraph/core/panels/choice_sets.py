@@ -39,7 +39,7 @@ if TYPE_CHECKING:
     from .source import Source
 
 HOMES = 100_000  # households that are read: a model of them takes seconds, and one or two GB for a while
-LEASTS = (1, 5, 10, 20)  # percent: the chances from which a reader may count an option as a realistic choice
+LEASTS = (1, 5, 10, 20)  # percent: the lowest probabilities from which a reader may count an option
 GROUPS = 8  # the groups of a table; of a column with more values, the most common are named and the others put together
 BANDS = 5  # the groups of a number that has many values
 SHARED = "this is a fractional run, where everybody takes a share of every option they have"

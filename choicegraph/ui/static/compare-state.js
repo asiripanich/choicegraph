@@ -22,7 +22,7 @@ export const VIEWS = { change: "Change", values: "Values", table: "Table" };
 // What the screen shows of the runs that are ticked, by the address's `show`; it names none till one is picked: then it is the report of a
 // calibration that is looked at alone, and else `chose`. TABS: how one choice model or summary (`open`) is looked at; without one, `chose` is
 // the overview of them all. WHOLE: what is of the whole run
-export const LEASTS = [1, 5, 10, 20];  // percent: what counts as a realistic choice (choice_sets.LEASTS)
+export const LEASTS = [1, 5, 10, 20];  // percent: the lowest probabilities that can be picked (choice_sets.LEASTS)
 export const TABS = { chose: "Choices", could: "Options", map: "Map", parts: "Effect of each change" };
 export const WHOLE = { calibration: "Calibration", roads: "Roads", transit: "Transit", gains: "Who gains", how: "Run details" };
 const LOOKS = [...Object.keys(TABS), "calibration", "roads", "gains", "how"];
