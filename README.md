@@ -94,13 +94,15 @@ The run is saved under `runs/base/`: ActivitySim's final tables, its summaries, 
 matrices, and the time and memory of each step. [Quickstart](https://cg.amarin.dev/dev/quickstart.html)
 says where to find them.
 
-> **See the results, then change something:**
-> ```
-> choicegraph ui .
-> ```
-> This opens the app. **Results** shows how people travel, such as the share of tours by car. Then make a scenario, for example with driving at twice the cost, run it, and see the change with its range of chance.
->
-> Prefer the terminal? `choicegraph explain runs/base tour_mode_choice --shares`
+**See the results, then change something:**
+
+```
+choicegraph ui .
+```
+
+This opens the app. **Results** shows how people travel, such as the share of tours by car. Then make a scenario, for example with driving at twice the cost, run it, and see the change with its range of chance.
+
+Prefer the terminal? `choicegraph explain runs/base tour_mode_choice --shares`
 
 ## What next
 
