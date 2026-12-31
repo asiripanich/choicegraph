@@ -56,6 +56,8 @@ A faster run is only worth having if the results agree: they do, and [Match with
 | Version | 0.6, with compiled kernels | with sharrow | pull request 867, sharrow 2.10.0 |
 | When | 30 December 2026 | 30 April 2024 | 27 June 2024 |
 
+The picture's 254 and 310 minutes are ActivitySim 1.6.0's published times for the Bay Area and San Diego on 4 cores of a server, with sharrow. The 110 minutes in this table is a 2024 run on 24 processes, so the two are different runs.
+
 <details>
 <summary>What else is published</summary>
 

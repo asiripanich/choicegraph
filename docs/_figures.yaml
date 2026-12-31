@@ -34,6 +34,7 @@ runs:
       - value: 17.1 GB
         pages: [README.md, docs/index.md, docs/why-faster.md, docs/performance.md,
              docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]
+      - {value: 37.9 GB, pages: [docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
 
   mac-region:
     by: choicegraph

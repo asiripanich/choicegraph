@@ -29,6 +29,6 @@
 <text x="530.0" y="356"><tspan font-weight="600" font-size="14">about 540 GB</tspan> · one process</text>
 <text x="20" y="388" font-size="12" font-weight="600">The machines differ, so read this as a rough guide.</text>
 <text x="20" y="406" font-size="12">choicegraph 0.6.0, 31 December 2026: Apple M3 Pro laptop, 36 GB, 8 workers. Bay Area: the middle of three runs.</text>
-<text x="20" y="424" font-size="12">San Diego: one run. Memory is without the skims, which all its processes share; macOS kept more of them cached.</text>
+<text x="20" y="424" font-size="12">Memory is without the skims. San Diego: one run; with the skims macOS kept cached, its highest sum was 37.9 GB.</text>
 <text x="20" y="442" font-size="12">ActivitySim 1.6.0, as published: 4 cores of a server, with sharrow; memory from other runs, on one process.</text>
 </svg>

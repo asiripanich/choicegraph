@@ -229,7 +229,7 @@ def region_vs():
     notes = [
         "The machines differ, so read this as a rough guide.",
         "choicegraph 0.6.0, 31 December 2026: Apple M3 Pro laptop, 36 GB, 8 workers. Bay Area: the middle of three runs.",
-        "San Diego: one run. Memory is without the skims, which all its processes share; macOS kept more of them cached.",
+        "Memory is without the skims. San Diego: one run; with the skims macOS kept cached, its highest sum was 37.9 GB.",
         "ActivitySim 1.6.0, as published: 4 cores of a server, with sharrow; memory from other runs, on one process.",
     ]
     h = 56 + 2 * (14 + 30 * 4 + 30) + 4 + 18 * len(notes) + 12
