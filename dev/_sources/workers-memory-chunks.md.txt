@@ -34,7 +34,7 @@ The peak follows the size of a block, not of the region. A small run is in one p
 | one step on every household together, or in its own blocks | [`blocks:` on the step](#blocks-for-one-step-blocks) | the run is divided again between its steps |
 | a step to use less working memory | `chunk_mb:` | smaller chunks inside a step |
 
-The [browser app](ui-project.md#this-machine) sets `memory:`, `cores:` and `chunk_mb:` for this computer, under **This machine**.
+The [browser app](ui-project.md#run-size-and-speed) sets `memory:`, `cores:` and `chunk_mb:` for this computer, under **Run size and speed**.
 
 ## What a run picks
 

@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/85d2129c8949f3815c64d2463602873d3f37a2fd">85d2129</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/bed7313a8efc2a2272b26edc5fdc88fa7a9f159a">bed7313</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -583,7 +583,7 @@ only what differs from the entry below. The keys they do not name stay:</p>
 table's own name for it, or when another <code class="docutils literal notranslate"><span class="pre">rename:</span></code> gives it. Otherwise <code class="docutils literal notranslate"><span class="pre">lint</span></code> says so, with the closest column of the file or
 all of them.
 <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">config</span> <span class="pre">PROJECT</span></code> shows each entry as the run reads it, and which file gave which part.</p>
-<p>The browser app's <a class="reference internal" href="../ui-project.html#data"><span class="std std-ref">Data page</span></a> writes the entry.</p>
+<p>The page <a class="reference internal" href="../ui-project.html#input-tables"><span class="std std-ref">Input tables</span></a> of the browser app writes the entry.</p>
 </section>
 <section id="what-the-models-need-from-inputs">
 <h3>What the models need from inputs<a class="headerlink" href="#what-the-models-need-from-inputs" title="Link to this heading">¶</a></h3>
@@ -861,7 +861,7 @@ found only by <code class="docutils literal notranslate"><span class="pre">level
 <section id="constants">
 <h2>Constants<a class="headerlink" href="#constants" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code>, at the project root beside <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, holds named numbers and lists that aren't estimated
-(<a class="reference internal" href="../ui-project.html#constants"><span class="std std-ref">in the browser app</span></a>). A spec or a formula reads one as <code class="docutils literal notranslate"><span class="pre">c.name</span></code>:</p>
+(<a class="reference internal" href="../ui-project.html#constants-and-options"><span class="std std-ref">in the browser app</span></a>). A spec or a formula reads one as <code class="docutils literal notranslate"><span class="pre">c.name</span></code>:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">costPerMile</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">18.29</span><span class="w">                                                   </span><span class="c1"># cents per mile</span>
 <span class="nt">Taxi_waitTime_mean</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">1</span><span class="p">:</span><span class="w"> </span><span class="nv">5.5</span><span class="p p-Indicator">,</span><span class="nt"> 2</span><span class="p">:</span><span class="w"> </span><span class="nv">9.5</span><span class="p p-Indicator">,</span><span class="nt"> 3</span><span class="p">:</span><span class="w"> </span><span class="nv">13.3</span><span class="p p-Indicator">,</span><span class="nt"> 4</span><span class="p">:</span><span class="w"> </span><span class="nv">17.3</span><span class="p p-Indicator">,</span><span class="nt"> 5</span><span class="p">:</span><span class="w"> </span><span class="nv">26.5</span><span class="p p-Indicator">}</span><span class="w">      </span><span class="c1"># by area type</span>
 <span class="nt">fare_factor</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">WALK_LOC</span><span class="p">:</span><span class="w"> </span><span class="nv">1.0</span><span class="p p-Indicator">,</span><span class="nt"> WALK_HVY</span><span class="p">:</span><span class="w"> </span><span class="nv">1.0</span><span class="p p-Indicator">}</span><span class="w">                          </span><span class="c1"># by alternative</span>
