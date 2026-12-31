@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ecced34d03fe3fb82f2a3c1f3f35e018e2840200">ecced34</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0e2d2c87b11b5e92e01f9d932395d7820af654e5">0e2d2c8</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -536,10 +536,20 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <p><img alt="The roads of the Bay Area in the morning peak by the share of low income people on them: dark violet in Oakland, Richmond and parts of San Jose, grey on the freeways of the hills" src="_images/ui-roads-who.png" /></p>
 <p>Which roads do people with a low income drive on? Press <strong>Who uses it</strong> and pick the group. A road is as wide as their vehicles, and the darker its violet, the higher
 their share. The list names where it is highest.</p>
-<p><img alt="The card of a road in Oakland: 40% of its morning traffic has a low income, where all roads together have 11%" src="_images/ui-roads-who-link.png" /></p>
-<p>A click on a road or a line says who uses it. The mark on each bar is that group's share of the whole network.</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/share-range.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/82e02ad35513e36b603c5da0cf2571d7539908d6/videos/share-range.mp4" aria-label="Video: How sure is a road&#x27;s share?, 1:09"></video>
+<figcaption><strong>Video, 1:09.</strong> A road&#x27;s card says who drives there, and where each share likely is: many sampled trips give a narrow range, few a wide one. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="The card of a road in Oakland: 39% of its morning traffic has a low income, likely 26 to 54%, where all roads together have 11%" src="_images/ui-roads-who-link.png" /></p>
+<p>A click on a road or a line says who uses it, and <strong>how sure each share is</strong>. Low income people make up 39% of the drivers on this road, and likely 26 to 54%. The upright
+line is no part of the range: it is their share on <strong>all roads</strong> together, 11%. It lies outside the range, so this road does have more of them.</p>
 <ul class="simple">
 <li><p><strong>Pale</strong>, or dim in the dark look, means under 30 sampled trips: too few to tell. A larger sample has fewer pale roads, and so has <strong>Whole day</strong>, which adds up its times.</p></li>
+<li><p><strong>The likely range</strong> holds the share that a run of every household would give, about 95 times in 100. It rests on the sampled trips: the more a road has, the narrower.
+It is <a class="reference external" href="https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval#Wilson_score_interval">Wilson's range</a>, with three trips counted as two, as trips of one home are
+alike. The seeds of a run have the same homes, so they don't make it narrower. Like every range of <a class="reference internal" href="how-sure.html"><span class="std std-doc">chance</span></a>, it says nothing of whether the model is right.</p></li>
 <li><p><strong>Residents only.</strong> Traffic that comes from a file, such as trucks and cars from outside, has no group, and the shares leave it out.</p></li>
 <li><p><strong>Your own groups.</strong> A project says what its trips are split by, with <code class="docutils literal notranslate"><span class="pre">by:</span></code> in the step that sums them
 (<a class="reference internal" href="extensions/aequilibrae.html#who-uses-each-road-and-line"><span class="std std-ref">Who uses each road and line</span></a>). <code class="docutils literal notranslate"><span class="pre">examples/mtc/loop</span></code> has income and purpose.</p></li>
@@ -568,7 +578,7 @@ is at once.</p></li>
 <section id="chance">
 <h2>Chance<a class="headerlink" href="#chance" title="Link to this heading">¶</a></h2>
 <p>A few percent on a small road can be chance, as the trips are those of the sampled households. The large roads and lines tell more. A run of several
-<a class="reference internal" href="scenarios.html#is-the-change-real-or-chance"><span class="std std-ref">seeds</span></a> shows the mean of its seeds.</p>
+<a class="reference internal" href="scenarios.html#is-the-change-real-or-chance"><span class="std std-ref">seeds</span></a> shows the mean of its seeds. For who uses a road or a line, the card gives <a class="reference internal" href="#who-uses-it">a likely range</a>.</p>
 </section>
 <section id="what-the-map-needs">
 <h2>What the map needs<a class="headerlink" href="#what-the-map-needs" title="Link to this heading">¶</a></h2>
