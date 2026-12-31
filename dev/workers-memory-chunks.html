@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/46bbfb547c5231cf0c0c3004be57f454725f8a02">46bbfb5</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/d70c21edd98afed0b9b5ddd95f2b429041bca470">d70c21e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -632,9 +632,39 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 125,000 households, 4 at once, to use the 4 cores
 </pre></div>
 </div>
-<ul class="simple">
+<ul>
 <li><p><strong>As many blocks at once as the cores</strong>, up to 8, in the fewest blocks that keep the memory within 85% of the budget. With less memory
 the blocks get smaller before fewer run at once. Each costs 6 to 9 seconds to start.</p></li>
+<li><p><strong>On more than 17 logical processors, up to half of them at once</strong>, each block with two threads or more. A small run takes fewer: of the
+numbers within 5% of the fastest, the fewest. No machine with more than 11 cores has been timed, so what more than 8 at once gain is
+calculated, not measured.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Logical processors</p></th>
+<th class="head"><p>2</p></th>
+<th class="head"><p>4</p></th>
+<th class="head"><p>8</p></th>
+<th class="head"><p>16</p></th>
+<th class="head"><p>28</p></th>
+<th class="head"><p>32</p></th>
+<th class="head"><p>64</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Most blocks at once</p></td>
+<td><p>2</p></td>
+<td><p>4</p></td>
+<td><p>8</p></td>
+<td><p>8</p></td>
+<td><p>14</p></td>
+<td><p>16</p></td>
+<td><p>32</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</li>
 <li><p><strong>One piece, when blocks would save little time</strong>: a run on one core, or one of fewer than about 33,000 households on 4 cores (80,000 on 2).</p></li>
 <li><p><strong>One piece, when blocks could change a result</strong>: where a Python step of your own <a class="reference internal" href="models/write-your-own-step.html#blocks-and-chunks"><span class="std std-ref">works out one number from every
 row</span></a>, where rows of an input link two households, or where project.yaml asks for checkpoints.
@@ -668,8 +698,8 @@ bound the peak. The plan names the step, and the run stays in one piece.</p></li
 </section>
 <section id="workers-workers">
 <span id="workers---workers"></span><h2>Workers: <code class="docutils literal notranslate"><span class="pre">--workers</span></code><a class="headerlink" href="#workers-workers" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> runs N blocks at the same time, or as many as fit the budget, which the run says. <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">auto</span></code> is every core, in
-blocks however small the run is. Threads alone stop near 1.6x, because some of a run uses one core. Each extra process costs about 0.5 GB.
+<p><code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> runs N blocks at the same time, or as many as fit the budget, which the run says. <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">auto</span></code> is as many as
+<a class="reference internal" href="#what-a-run-picks">a run picks by itself</a>, in blocks however small the run is. Threads alone stop near 1.6x, because some of a run uses one core. Each extra process costs about 0.5 GB.
 <a class="reference internal" href="performance.html#many-cores-workers"><span class="std std-ref">Measured speed-up</span></a>.</p>
 </section>
 <section id="what-a-run-in-blocks-prints-verbose-heartbeat">

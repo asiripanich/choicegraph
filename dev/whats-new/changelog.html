@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/46bbfb547c5231cf0c0c3004be57f454725f8a02">46bbfb5</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/d70c21edd98afed0b9b5ddd95f2b429041bca470">d70c21e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -448,6 +448,8 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>A large machine runs more than 8 blocks at once.</strong> With nothing set, a run takes up to half the logical processors, and never fewer than 8 or more than there are: 16 on 32, 25 on 50. Each block has the others' share as
+threads, and a small run takes fewer. Up to 17 logical processors nothing changes. No machine with more than 11 cores has been timed, so the gain is calculated (<a class="reference internal" href="../workers-memory-chunks.html#what-a-run-picks"><span class="std std-ref">What a run picks</span></a>).</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">fetch</span></code> brings data files only.</strong> Links and files whose name begins with a dot are left out, and to a folder outside the project it writes only files of data, such as <code class="docutils literal notranslate"><span class="pre">.csv</span></code>, <code class="docutils literal notranslate"><span class="pre">.parquet</span></code>, <code class="docutils literal notranslate"><span class="pre">.omx</span></code> and <code class="docutils literal notranslate"><span class="pre">.geojson</span></code>. It names what it
 leaves out (<a class="reference internal" href="../cli.html#fetch"><span class="std std-ref">fetch</span></a>).</p></li>
 <li><p><strong>The app no longer stops for a moment at a word with many spaces after it</strong> in the box of a formula, and a coefficient's name with many spaces is read at once.</p></li>
