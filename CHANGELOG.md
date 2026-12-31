@@ -6,6 +6,7 @@ can change between releases, and no compatibility shims are kept.
 ## Unreleased
 
 - **The second way to count an alternative in What people could choose has a clearer name.** The button reads **was a realistic choice**: one with a probability of 5% or more. **Lowest probability** sets the 5% to 1%, 10% or 20%, and the legend and the bars follow it ([What people could choose](docs/ui-results.md#what-people-could-choose)).
+- **The lines under How look like those on the map.** In one person's day in Explain, the line of walk is dotted, of bike dashed, of car solid and of transit double, as the map draws those trips. On a phone, "chosen later" beside the hours is no longer cut off.
 - **A run whose skims do not fit in memory waits far less for the disk.** Every chunk of a step used to look up its few cells in every matrix again, one page of the disk after another. A step now reads each matrix once and keeps the values that its own trips need, in at most `chunk_mb` more memory for each process.
   Scheduling and mode choice gain most. The choices are the same, and so are runs whose skims fit in memory ([Chunks](docs/workers-memory-chunks.md#chunks-chunk_mb)).
 - **Help keeps the word that you type as it opens.** A word typed in its box the moment that the panel appeared could be lost, as the panel then moved the keyboard to its heading.
