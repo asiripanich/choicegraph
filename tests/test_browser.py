@@ -5886,7 +5886,7 @@ def test_on_a_phone_the_steps_fold_away_until_they_are_asked_for(app, page):
     page.wait_for_selector(".cdecisions", state="hidden")
     page.set_viewport_size({"width": 1200, "height": 800})
     fold.wait_for(state="hidden")
-    page.locator(".cdecisions").wait_for()
+    page.get_by_role("navigation", name="Choice models").wait_for()  # the second of two lists, a moment after Whole run
 
 
 def test_a_phone_shows_all_of_it_one_thing_under_the_other(shaped, page):
