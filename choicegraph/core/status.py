@@ -86,12 +86,14 @@ def status(
     flow: str | None = None,
     scenario: str | Path | None = None,
     graph: "SystemGraph | None" = None,
+    of_scenario: bool = False,
 ) -> Status:
     """Compare a saved run with the project as it is now. flow: the flow of run: to compare with (None: the flow
     the run ran, so an edit that moves a stage to another flow shows as a changed run order). scenario: the
     scenario to compare with (None: the one the run ran, if any; of a file given by its path, that file, or the run's own
     copy once it is gone). graph: what `describe` gives for the project as it is now, without a scenario, from who has it
-    already; it takes the most time here, and is made again when the run is of another flow or packages, or of a scenario."""
+    already; it takes the most time here, and is made again when the run is of another flow or packages, or of a scenario.
+    of_scenario: it is of the project with this scenario."""
     from .lint.graph import describe
     from .settings.project_decl import ProjectDecl
 
@@ -118,7 +120,7 @@ def status(
     named = saved.get("packages", kept["packages"])  # by the command; None: all of the project's, as they are now
     packages = list(named or decl.packages)
     models = Models(decl, decl.declarations(packages))
-    if graph is None or scenario or (graph.flow, graph.packages) != (decl.flow, packages):
+    if graph is None or (scenario and not of_scenario) or (graph.flow, graph.packages) != (decl.flow, packages):
         graph = describe(root, packages, flow=flow, scenario=scenario)
 
     declared = models.declarations.packages

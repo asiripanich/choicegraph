@@ -10,7 +10,8 @@ from polars.testing import assert_frame_equal
 import choicegraph
 from blockdata import (
     NOTE,
-    assert_same_choices,
+    TABLES,
+    assert_same_run,
     check_loop_run,
     city_project,
     edit,
@@ -25,10 +26,7 @@ from choicegraph.core.launch import NotRun, RunRequest, execute
 from choicegraph.core.project import load
 from choicegraph.core.saved import runs
 from choicegraph.core.saved.checkpoints import checkpoints_of
-from choicegraph.core.status import status
 from choicegraph.core.world.layout import Layout
-
-TABLES = [("persons", "person_id"), ("tours", "tour_id"), ("zones", "zone_id")]
 
 
 def run(project, out, n, **asked):
@@ -42,26 +40,6 @@ def run(project, out, n, **asked):
 def made(folder):
     """The step that each checkpoint of a run is after, and its folder."""
     return {said["step"]: at for at, said in checkpoints_of(folder)}
-
-
-def outputs(folder):
-    """The files that a run gives, but for loop.parquet, which has its name, and the list of the skipped households."""
-    files = [p for p in Layout(folder).outputs.rglob("*") if p.is_file() and p.suffix != ".parquet"]
-    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in files}
-
-
-def assert_same_run(one, folder, tables=TABLES, exact=True):
-    many = load(folder)
-    if exact:
-        assert_same_choices(one, many)
-    else:  # what several processes add up is rounded in another order
-        assert_frame_equal(*(cg.log.choices().sort("model", "key").drop("run") for cg in (one, many)))
-    for table, key in tables:
-        assert_frame_equal(one.view(table).sort(key), many.view(table).sort(key))
-    a, b = outputs(one.run_dir), outputs(folder)
-    assert a.keys() == b.keys() and [name for name in a if a[name] != b[name]] == []
-    assert one._skip.summary() == many._skip.summary()
-    assert not status(folder).stale
 
 
 # ------------------------------------------------------------------ what a run in blocks can make

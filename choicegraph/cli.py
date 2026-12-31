@@ -1602,6 +1602,7 @@ def add_run(commands: argparse._SubParsersAction) -> None:
         "(default: the run of the scenario that it starts from, else the run of its flow without a scenario, base). compare "
         "then puts the run beside that one",
     )
+    p.add_argument("--steps-from", metavar="RUN", help=argparse.SUPPRESS)  # what a study and a batch give their runs
     p.add_argument("--mode", choices=["micro", "fractional"], help="default micro")
     _data_flags(p)
     p.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
