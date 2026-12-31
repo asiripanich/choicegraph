@@ -43,8 +43,8 @@ ActivitySim, change it in the app, or ask it questions from an AI chat.
 
 ## Faster than ActivitySim, in less memory
 
-choicegraph runs the whole MTC region, 2.9 million households, in **4.8 minutes and 12.2 GB** on a laptop. The best
-figures that ActivitySim's developers have published are **110 minutes** and **145 GB**, on other machines.
+choicegraph 0.6 runs the whole MTC region, 2.9 million households, in **4.8 minutes and 12.2 GB** on an Apple M3 Pro laptop.
+The 12.2 GB leaves out about 3 GB of skims, which all its processes share. The best figures that ActivitySim's developers have published are **110 minutes** and **145 GB**, on other machines.
 
 <p align="center">
   <picture>
@@ -100,11 +100,11 @@ choicegraph graph . -o model.html
 | run a demand and supply loop | [Run the MTC loop example](https://cg.amarin.dev/dev/mtc-loop.html) |
 | bring your own ActivitySim configs | [Import](https://cg.amarin.dev/dev/import-activitysim.html): `choicegraph import activitysim` |
 | see what a policy changes | [Scenarios](https://cg.amarin.dev/dev/scenarios.html): `choicegraph compare` |
-| run a whole region on every core, in a fixed amount of memory | [Workers, memory and chunks](https://cg.amarin.dev/dev/workers-memory-chunks.html): nothing to set, or `--memory 16` for a limit |
+| run a whole region on every core, in a fixed amount of memory | [Workers, memory and chunks](https://cg.amarin.dev/dev/workers-memory-chunks.html): nothing to set, or `--memory 16` for a limit; `choicegraph tune` finds the best number of blocks for your computer |
 | change a setting, a coefficient or a model | [Make it yours](https://cg.amarin.dev/dev/quickstart.html#make-it-yours) |
 | write a model | [Writing a model](https://cg.amarin.dev/dev/models/) |
 | make a model match what was observed | [Calibration](https://cg.amarin.dev/dev/calibration.html), [Estimation](https://cg.amarin.dev/dev/estimation.html) (experimental) |
-| read and edit a project in the browser (experimental) | [The app](https://cg.amarin.dev/dev/ui.html): `choicegraph ui` |
+| read and edit a project in the app (experimental) | [The app](https://cg.amarin.dev/dev/ui.html): `choicegraph ui`, or [online](https://cg.amarin.dev/app/) |
 | change choicegraph's own code | [Developer guide](https://cg.amarin.dev/dev/develop/) |
 
 Starters for ActivitySim's MTC and SANDAG examples ship with the package

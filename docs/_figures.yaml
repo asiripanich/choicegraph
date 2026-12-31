@@ -36,7 +36,7 @@ runs:
       - {value: 24 s, pages: [docs/performance.md, docs/status.md]}
       - {value: "2,210 s", pages: [docs/performance.md]}
       - {value: 20 GB, pages: [docs/performance.md]}
-      - {value: 3 GB, pages: [docs/performance.md, docs/_static/performance/region-vs.svg,
+      - {value: 3 GB, pages: [README.md, docs/performance.md, docs/_static/performance/region-vs.svg,
                            docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
 
   mac-memory-option:
