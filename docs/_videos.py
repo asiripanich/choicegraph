@@ -908,6 +908,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "random-household",
+        "Meet a random household",
+        "0:38",
+        "ui-results",
+        "What does an ordinary day look like? One button opens any household of the run, those who stay at home too.",
+        commit="b64cc78f8b6614469c0f9dbf9f7bb759439765ce",
+        section="#find-a-household",
+        group="videos-app",
+    ),
+    Video(
         "find-a-value",
         "Find the value that meets a goal",
         "0:51",

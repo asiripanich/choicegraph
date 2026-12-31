@@ -241,13 +241,21 @@ only trips that take a car of the household for certain, as when someone drives 
 
 ### Find a household
 
+```{raw} html
+:file: _generated/showcase/video-random-household.html
+```
+
 ![The list of households, the least likely choices first: each row has the people, the place they live in, the choice it is listed for with its probability, the trips and the cars](ui-household-find.png)
 
-**Find a household** takes a number, or a part of the name of the place they live in. The list has three orders: **Least likely** (the household with the least
+**Find a household** takes a number or a part of a place's name. The list has three orders: **Least likely** (the least
 likely choice of each kind first), **Most trips** and **Number**.
 
+**Random**, the button with a die, opens any household.
+
 <details>
-<summary>What the least likely choices tell you</summary>
+<summary>What the least likely choices tell you, and what a random household does</summary>
+
+**The first of a list are there because they are unusual.** A few random households show what an ordinary day in your run looks like. Each is as likely as the others, so some stay at home. **‹** goes back to the one before.
 
 **Rare means rare for its kind.** A choice is set beside all others that the same model made in the run. One in 100 is always among the least likely 1%, so a single
 one says little. When many of one kind look odd in the same way, look at that model.
