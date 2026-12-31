@@ -467,6 +467,11 @@ def _size(ws: "Workspace", loaded: "_Loaded") -> dict:
             says="A run divides the households so that each core has work. Fewer leaves the rest to other programs.",
         ),
         here.row(
+            "max_workers",
+            control={"kind": "number", "empty": "by the cores"},
+            says="Run choicegraph tune in a terminal to find it for this computer. Small runs take fewer.",
+        ),
+        here.row(
             "chunk_mb",
             control=_ways(
                 here.holds("chunk_mb"),

@@ -133,6 +133,16 @@ VIDEOS = (
         "Recorded on a cloud machine with 4 cores and 16 GB, December 2026",
     ),
     Video(
+        "tune",
+        "Find the best setting for your computer",
+        "0:52",
+        "workers-memory-chunks",
+        "choicegraph tune times a few numbers of blocks at once and keeps the fastest for your project.",
+        "Recorded on a cloud machine with 4 cores and 16 GB, December 2026",
+        commit="854553136e793cffc0d56d2c3309b89561a32974",
+        section="#find-the-best-number-for-your-computer-tune",
+    ),
+    Video(
         "every-core",
         "Every core, with nothing to set",
         "1:07",

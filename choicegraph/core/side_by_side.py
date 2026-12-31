@@ -86,11 +86,18 @@ class Machine:
     estimate_gb: float | None  # of one run (None: not known until one has finished)
     at_once: int | None = None  # --at-once: this many, whatever the estimate says
     in_one_piece: bool = False  # --checkpoint: a run that saves them takes no --memory
+    max_workers: int | None = None  # the tuned ceiling of blocks at once (budget.ceiling), which the runs share
 
     def how_many(self, left: int, measured_gb: float | None) -> int:
         if self.at_once is not None:
             return max(1, min(self.at_once, left))
         return fit(measured_gb or self.estimate_gb, self.budget_gb, self.cores, left)
+
+    def environment(self, at_once: int) -> dict[str, str]:
+        """The variables that give a run its part of the tuned ceiling, when there is one and it is not alone."""
+        if at_once == 1 or self.max_workers is None:
+            return {}
+        return {budget.TUNED_ENV: str(max(1, self.max_workers // at_once))}
 
     def share(self, at_once: int) -> list[str]:
         """The flags that give a run its part of the cores and of the memory. A run alone has them all."""
@@ -112,13 +119,13 @@ def _peak(folder: Path | None) -> float | None:
         return None
 
 
-def start(argv: list[str], out: IO[str] | None) -> subprocess.Popen:
+def start(argv: list[str], out: IO[str] | None, env: dict[str, str] | None = None) -> subprocess.Popen:
     """`choicegraph ARGV` in a new process; out: a file for its console, instead of this process's."""
     return subprocess.Popen(
         python("-m", "choicegraph", *argv),
         stdout=out,
         stderr=None if out is None else subprocess.STDOUT,
-        env={**os.environ, "PYTHONUNBUFFERED": "1", **({} if out is None else {"NO_COLOR": "1"})},
+        env={**os.environ, "PYTHONUNBUFFERED": "1", **({} if out is None else {"NO_COLOR": "1"}), **(env or {})},
     )
 
 
@@ -207,8 +214,9 @@ def run_all(
                 # closed when it ends
                 console: IO[str] | None = tempfile.TemporaryFile("w+", encoding="utf-8") if apart else None
                 argv = [*run.argv, *machine.share(many)]
+                shared = {"env": env} if (env := machine.environment(many)) else {}
                 with interrupt.held():  # a run that has started is one to wait for
-                    going[start(argv, console)] = (run, time.perf_counter(), console)
+                    going[start(argv, console, **shared)] = (run, time.perf_counter(), console)
             done = [p for p in going if p.poll() is not None]
             if not done:
                 time.sleep(0.05)
@@ -445,12 +453,14 @@ def machine_for(
     """The memory and the cores that several runs share, and what one of them is estimated to take. memory, at_once:
     --memory and --at-once, None when not given. alone: each run has the machine to itself, unless --at-once is given."""
     limit = budget.settle(parse_memory(memory, "--memory"), decls[0])
+    highest = budget.ceiling(*decls[0].tuned)[0]
     budget_gb = None if limit is None else limit.gb
     if at_once is None and alone:
-        return Machine(budget_gb, _cores.available(), None, 1)
+        return Machine(budget_gb, _cores.available(), None, 1, max_workers=highest)
     counts = [budget.count_households(d, options) for d in decls]
     known = [budget.one_piece_gb(n, loop=has_loop(d)) for n, d in zip(counts, decls) if n is not None]
-    return Machine(budget_gb, _cores.available(), max(known) if len(known) == len(decls) else None, at_once)
+    estimate = max(known) if len(known) == len(decls) else None
+    return Machine(budget_gb, _cores.available(), estimate, at_once, max_workers=highest)
 
 
 def _seed(seed: int | None) -> list[str]:

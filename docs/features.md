@@ -54,6 +54,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | Keep each pass of a loop, to debug it | ✅ `Project` | ✅ `run --option save.passes=all`, `explain --pass` | ✅ Project › Saved outputs | ○ |
 | See what an edit put out of date | ○ | ✅ `status` | ✅ Results | ○ |
 | Build the kernels before a run | ✕ a run builds them | ✅ `compile` | ✕ stays in the terminal | ✕ a run builds them |
+| Find the best number of blocks at once for this computer | ✕ stays in the terminal | ✅ `tune` | ✕ shows the saved number | ✕ stays in the terminal |
 
 ## Read the results
 

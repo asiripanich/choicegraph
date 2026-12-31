@@ -53,7 +53,7 @@ PAGES = {
     "map": "maps",
     "options": "constants",
     **dict.fromkeys(("method", "seed", "skip_failed_households"), "simulation"),
-    **dict.fromkeys(("sample", "memory", "cores", "chunk_mb", "heartbeat"), "size"),
+    **dict.fromkeys(("sample", "memory", "cores", "max_workers", "max_workers_cores", "chunk_mb", "heartbeat"), "size"),
     **dict.fromkeys(("save", "runs_dir"), "keep"),
 }
 KINDS = {
