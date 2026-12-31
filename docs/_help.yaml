@@ -22,6 +22,7 @@
 - {at: project/keep, name: Keep each pass of a loop, video: loop-passes, says: ["For a loop that does not settle, pick Every pass under Passes of a loop.", "Then read outputs/loop_changes.csv in the run's folder."], docs: models/loops#look-inside-each-pass}
 - {at: project/size, name: Limit memory and cores, says: ["Leave both empty, and a run uses every core and the memory that is free.", "What you type here stays on this computer."], docs: ui-project#run-size-and-speed}
 - {at: project/size, name: Find the fastest setting for this computer, says: ["In a terminal, run choicegraph tune and the folder of the project. It takes some minutes.", "Most blocks at once then shows what it found."], docs: workers-memory-chunks#find-the-best-number-for-your-computer-tune}
+- {at: project/disk, name: Free disk space, video: free-disk-space, says: ["Tick what can go: each line says what you lose and what it frees.", "Press Free, and say Delete in the question. There is no undo."], docs: ui-project#disk-space}
 - {at: project/files, name: See what you changed in the files, says: ["The number beside a file says how many of its lines you changed.", "Purple lines are new. Crossed out lines stood there before."], video: project-files, docs: ui-project#settings-files}
 - {at: project/files, name: Take your model home from the app online, says: ["In the app, online: press Download this project.", "The zip opens on your computer and makes the same choices."], video: download-this-project, docs: in-your-browser#take-your-model-home}
 
