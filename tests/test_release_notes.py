@@ -64,12 +64,19 @@ def test_good_notes_pass():
             "a page of https://cg.amarin.dev/0.9.1/",
         ),
         ("## 🐛 Fixes", "## ✨ Highlights", "links to its guide"),
+        ("[Full changelog]", "## 🙏 Thanks\n\n- Ann repaired the table.\n\n[Full changelog]", "a line of thanks"),
         ("## ⚠️", "## ⚡ Speed and memory\n\nFast.\n\n## ⚠️", "needs a table"),
     ],
 )
 def test_what_is_not_in_the_layout_is_said(old, new, said):
     assert old in GOOD
     assert any(said in problem for problem in notes.problems("0.9.1", GOOD.replace(old, new)))
+
+
+def test_a_contributor_is_thanked_by_name_with_the_pull_request():
+    line = "- **@ann-b** repaired the table ([#12](https://github.com/asiripanich/choicegraph/pull/12))"
+    text = GOOD.replace("[Full changelog]", f"## 🙏 Thanks\n\n{line}\n\n[Full changelog]")
+    assert notes.problems("0.9.1", text) == []
 
 
 def test_seven_highlights_are_too_many():
