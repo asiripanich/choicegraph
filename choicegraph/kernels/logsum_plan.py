@@ -37,7 +37,7 @@ columns, and text that a pair-level expression would have to read.
 from __future__ import annotations
 
 import ast
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from types import MappingProxyType
 from typing import Any
@@ -47,7 +47,7 @@ import polars as pl
 
 from ..data import DataContext, Skims
 from ..evaluator import Evaluator, has_zone
-from ..gathered import EVERY, GATHERING, Read, apart
+from ..gathered import EVERY, GATHERING, Read
 from ..spec import ChoiceModel
 from ..spec_tree import ALT, ALT_LEGS, LEGS, VIA_NS, Ref, _refs
 from .plan import (
@@ -122,8 +122,7 @@ class LogsumInputs:
         return self.via_pos[self.via[pairs]] if end == "via" else self.orig[self.row[pairs]]
 
 
-Calls = Iterable[tuple[np.ndarray, LogsumInputs]]  # the arrays of each call of a kernel, and the pairs it covers
-DEFAULT_HELD = 2**29  # bytes of skims that one call holds outside a step, which says how many (`gathered.gathering`)
+Calls = list[tuple[np.ndarray, LogsumInputs]]  # the arrays of each call of a kernel, and the pairs it covers
 
 
 class _LogsumPlanner(Planner):
@@ -325,21 +324,16 @@ def _parts(
 
 def _calls(plan: LogsumPlan, bound: Evaluator, arrays: LogsumInputs, row: np.ndarray | None = None) -> Calls:
     """The arrays of each call of the kernel, with the skims it reads: whole matrices, or when these do not fit in memory
-    the values of the step's trips alone, or of the call's own pairs."""
-    skims = bound.ctx.skims
-    if isinstance(skims, Skims) and plan.legs and not plan.goes_through:
-        if (found := _of_trips(plan, bound, arrays, row)) is not None:
-            return found
-        if not skims.whole.stay({leg.name for leg in plan.legs}):
-            return _of_pairs(plan, skims, arrays, combinations(plan, bound, row))
-    return _by_call(arrays, by_periods(plan, bound, arrays.position, row))
+    the values of the step's trips alone."""
+    found = _of_trips(plan, bound, arrays, row) if plan.legs and not plan.goes_through else None
+    return _by_call(arrays, by_periods(plan, bound, arrays.position, row)) if found is None else found
 
 
 def _of_trips(plan: LogsumPlan, bound: Evaluator, arrays: LogsumInputs, row: np.ndarray | None) -> Calls | None:
     """`_calls` with the values that the step gathered (`gathered`): a chooser's origin is then its place among the trips.
     None when it gathers none, or not for these pairs: a chooser may go to one zone only."""
     step, skims = GATHERING.get(), bound.ctx.skims
-    if step is None or skims is None or plan.varies != "dest":
+    if step is None or not isinstance(skims, Skims) or plan.varies != "dest":
         return None
     zone = np.zeros(len(arrays.orig), dtype=np.int64)
     zone[arrays.row] = arrays.zone
@@ -361,36 +355,6 @@ def _of_trips(plan: LogsumPlan, bound: Evaluator, arrays: LogsumInputs, row: np.
             place[choosers] = at
         calls.append((pairs, replace(arrays, orig=place, dest=nowhere), trips.legs(group, _reads(plan, label))))
     return [part for pairs, own, skims in calls for part in _by_call(own, [(pairs, skims)])]
-
-
-def _of_pairs(
-    plan: LogsumPlan, skims: Skims, arrays: LogsumInputs, calls: list[tuple[np.ndarray, dict[str, str]]]
-) -> Calls:
-    """`_calls` for choosers with a zone each of many, such as a sample of destinations: the values between the zones of a
-    call's pairs are read when the call comes and forgotten after it. Its zones are then the pairs of zones, each once."""
-    step = GATHERING.get()
-    limit = DEFAULT_HELD if step is None or step.limit is None else step.limit
-    for pairs, label in calls:
-        reads = _reads(plan, label)
-        orig, dest = arrays.orig[arrays.row[pairs]], arrays.dest[arrays.zone[pairs]]
-        for some, trips, place in apart(skims, orig, dest, len(set(reads)), limit):
-            own = pairs[some]
-            zone = np.empty(len(trips), dtype=np.int64)
-            zone[place] = arrays.zone[own]
-            yield (
-                own,
-                replace(
-                    arrays,
-                    row=arrays.row[own],
-                    zone=place,
-                    via=arrays.via[own],
-                    orig=np.zeros_like(arrays.orig),
-                    dest=np.arange(len(trips)),
-                    zone_values=arrays.zone_values[zone],
-                    skims=trips.legs(EVERY, reads),
-                ),
-            )
-            del trips
 
 
 def _reads(plan: LogsumPlan, label: Mapping[str, str] = MappingProxyType({})) -> list[Read]:
