@@ -43,6 +43,9 @@ Only a released version is measured: a release tag, or a commit with a new versi
 | Bay Area (MTC) | `data/region-full/`, `data/skims/` | `scripts/data_pack.sh build`, then `use ~/choicegraph-bench/data skims region-full`, both with `CHOICEGRAPH_DATA_PACK` set to a folder for the pack |
 | San Diego (SANDAG), 58 GB of matrices | `sandag/work/fullin/`, `sandag/work/skfull/` | `uv run --with h5py --with hdf5plugin python benchmarks/release/sandag_data.py ~/choicegraph-bench/sandag/work` |
 
+Making the San Diego data needs the downloaded files and the 58 GB store on the disk at once. That is more than a small cloud
+machine may have free, so check the disk before `--four-cores`; it has not been tried there with these scripts.
+
 To try the benchmark on a sample without changing a page: `run.py HEAD --trial --regions bay_area --bay-inputs FOLDER`.
 
 ## Compare two refs: `run_region.sh`
