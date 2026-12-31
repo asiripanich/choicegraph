@@ -31,9 +31,6 @@ export function useWhere({ on, page, base, own, runs, run, made, panel, filters,
   return { ...found, ground };
 }
 
-// the decisions that the list on the left has here, each with why it can't be shown (`cannot`)
-export const mapDecide = (panels, view) => panels.map((p) => ({ ...p, cannot: view && view.panels && view.panels[p.name] || "" }));
-
 // ---------------------------------------------------------------------- the numbers
 // The areas of an answer, or its zones that have rows: {name, i (its place on the map, -1 for none)}
 export function placesOf(view, zones) {

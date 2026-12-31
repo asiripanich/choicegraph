@@ -70,6 +70,7 @@ def pictures(page: Page, address: str, out: Path) -> None:
     shoot("ui-results")
     go("results?base=base&runs=dearer_driving,fast_transit&show=how")
     page.get_by_role("heading", name="Every step").wait_for()
+    page.get_by_role("heading", name="Choice models").wait_for()
     shoot("ui-results-how")
     go("results?base=base_seeds&runs=dearer_seeds")
     page.locator(".cwho-head select").select_option("low_income_east_bay")

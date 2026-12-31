@@ -25,7 +25,9 @@ can change between releases, and no compatibility shims are kept.
   A setting that stays on this computer has a badge that says so ([Project settings](docs/ui-project.md)).
 - **Who gains no longer names a file that is the same in both runs.** Where the base came from another computer, or from the examples of the app, online, it could say "Windows.py is not in these numbers", though the scenario
   changed no such file.
-- **The views of Results in the app have shorter names**: Choices, Options, Map, Who gains, Network and Run details. A phone shows them in even rows of three ([Results](docs/ui-results.md#results)).
+- **The list at the left of Results says what to look at, and a choice model has tabs for how.** **Whole run** has Overview, Roads, Transit, Who gains and Run details, each where a run has it. Roads and Transit say how much more or less is driven, and how many more or fewer
+  get on, over the whole day. Choice models and Summaries stand under it, and each has only the tabs that can show it: Choices, Options, Map and Effect of each change. Network is no longer a tab, and **Who and what to count** stands above the tabs. The addresses of the views are
+  the same ([Results](docs/ui-results.md#results)).
 - **The app, its Help, the docs and the AI chat use the words of activity-based modelling.** Coefficients (were numbers), alternatives (options), choice models (decisions), Individual and Interactions (Each person and Together), Multinomial logit and Nested logit (Plain and
   With nests), Shadow pricing and Zone capacity (Make everyone fit and Places in a zone), Checkpoints (Places to carry on from), Volume / capacity (How full), Effect of each change (What did what), New uncertainty study, Goal seek (Find a value). A calibration has Targets, Coefficients to adjust and
   Method. The switch over a model has Labels, Names and YAML. A run gives simulated choices or probabilities, and Explain names each choice by its model. `asks:` in a `words.yaml` still gives such a name. No setting, command or file is renamed.

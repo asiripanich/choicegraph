@@ -79,10 +79,11 @@
 
 # ---- Results
 - {at: results, name: Compare runs, says: ["Tick two runs or more in the list at the left.", "Each choice model has a dot for how far a run moved it.", "A hollow dot could be chance."], video: app-results, docs: ui-results#results}
+- {at: results, more: [results/could, results/map, results/parts], name: Look closer at one choice model, says: ["Click its name in the list at the left.", "Its tabs show what was chosen, what could be chosen, and where.", "Overview goes back to all of them."], video: app-results, docs: ui-results#results}
 - {at: results, name: See whether a change is more than chance, says: ["The line of a dot is its range. A filled dot is a clear change.", "A hollow dot could be chance: run more households, or several seeds."], video: range-on-forecasts, docs: how-sure#chance-shown-by-itself}
 - {at: results, name: Compare a policy with its own year, says: ["Tick the year and its policies. Each stands beside the one that it starts from.", "Compared with puts them all beside one."], video: policy-beside-its-year, docs: future-years#in-the-app}
 - {at: results, name: Look at one group of people, says: ["Press + Filter under Who and what to count, such as households by income.", "Save as segment keeps the group for next time."], docs: ui-results#filters-and-segments}
-- {at: results, more: [summary], name: Add a table of your own, says: ["Press + New summary under the list of choice models.", "Say what it counts and what it shows. No run is needed again."], video: ask-your-own-question, docs: ui-summaries#make-a-summary}
+- {at: results, more: [summary], name: Add a table of your own, says: ["Press + New summary under Summaries, at the left.", "Say what it counts and what it shows. No run is needed again."], video: ask-your-own-question, docs: ui-summaries#make-a-summary}
 - {at: results, name: Read a study, says: ["Tick a study to see the range of each result, and what moves it most."], video: compare-studies, docs: ui-results#how-sure-the-numbers-are}
 - {at: results, more: [start, run], name: Ask your model from an AI chat, says: ["Connect your project to Claude or another AI program, once, as the docs show.", "Then ask, such as: what if transit cost half as much?"], video: ask-from-an-ai-chat, docs: ai-chat}
 - {at: results/calibration, name: Read a calibration, says: ["The first lines say how many targets are met, and which are not.", "Accept these coefficients makes them your project's own."], video: app-calibrate, docs: ui-results#the-report-of-a-calibration}
@@ -92,7 +93,7 @@
 - {at: results/gains, name: See who gains, says: ["It says what the scenario is worth a day to each group, in dollars and minutes."], video: app-gains, docs: who-gains}
 - {at: results/gains, name: See who gains from a change for one group, says: ["When a scenario changes something for one group alone, it has rows of its own here."], video: who-gains-by-group, docs: one-group#who-gains-and-what-each-change-did}
 - {at: results/parts, name: See the effect of each change, says: ["It splits the effect of a scenario over the changes that it makes."], video: what-did-what, docs: what-did-what}
-- {at: results/roads, name: See what roads and transit lines carry, says: ["Pick roads or transit, and a time of day.", "Click a road or a line for its numbers."], video: app-roads, docs: ui-roads}
+- {at: results/roads, name: See what roads and transit lines carry, says: ["Press Roads or Transit under Whole run, and pick a time of day.", "Click a road or a line for its numbers."], video: app-roads, docs: ui-roads}
 - {at: results/roads, name: See who uses a road, says: ["Pick a split, such as income, to see where each group travels."], video: app-who, docs: ui-roads#who-uses-it}
 - {at: results/roads, name: See where they live, says: ["Click a road or a line, and ask where the people on it live."], video: app-homes, docs: ui-roads#where-they-live}
 - {at: results/how, name: See how long each step took, says: ["The table has the time, the rows and the most memory of each step."], docs: ui-results#run-details}

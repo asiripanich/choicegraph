@@ -227,13 +227,19 @@ def test_every_view_of_a_scenarios_results_is_worked_out_in_the_tab(opened, tmp_
 
     page = opened(city)
     page.evaluate("location.hash = 'results?base=base&runs=toll'")
-    views = page.get_by_role("navigation", name="What to see of these runs").get_by_role("button")
-    views.first.wait_for()
-    assert "Who gains" in views.all_inner_texts()
-    for name in views.and_(page.locator(":enabled")).all_inner_texts():
-        views.filter(has_text=name).click()
-        page.wait_for_function("() => !document.querySelector('main [aria-busy=true], main .loading')")
-    views.filter(has_text="Who gains").click()
+    rows = page.locator(".cdecisions .step")
+    rows.first.wait_for()
+    page.locator(".cdecisions:not(.cwhole) .step").first.wait_for()
+    names = rows.all_inner_texts()
+    assert "Who gains" in names
+    settled = "() => !document.querySelector('main [aria-busy=true], main .loading, .cresult.cdim')"
+    for at in range(len(names)):
+        rows.nth(at).click()
+        page.wait_for_function(settled)
+        for tab in page.locator(".rlooks button").all():
+            tab.click()
+            page.wait_for_function(settled)
+    rows.filter(has_text="Who gains").click()
     page.get_by_role("heading", name="Households lose").wait_for()
     there = page.evaluate("async (q) => (await fetch(`/api/dashboard/gains?${new URLSearchParams(q)}`)).json()", asked)
     amounts = lambda said: [g[a]["value"] for g in said["groups"] for a in ("money", "minutes", "as_before", "as_now")]

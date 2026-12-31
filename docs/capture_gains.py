@@ -33,7 +33,7 @@ steps:
 """
 PICTURES = {
     "ui-gains": (840, ""),
-    "ui-gains-map": (1090, "&on=map&area=DISTRICT"),
+    "ui-gains-map": (1130, "&on=map&area=DISTRICT"),
 }  # the height of the page, and what it is asked for
 
 
