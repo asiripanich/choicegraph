@@ -77,7 +77,10 @@ export function OnlyChanged({ runs, what, form, setForm, holds, reads, send, sto
 // Under how a run went: that it took steps from another. compare(): the two beside each other in Results; null when the other is gone
 export function TookFrom({ it, compare }) {
   const from = it.run.carried_on;
-  if (!from) return it.run.every_step ? html`<p>Every step ${it.goes ? "runs" : "ran"}: ${it.run.every_step}.</p>` : null;
+  if (!from) {
+    const why = it.run.every_step, every = `Every step ${it.goes ? "runs" : "ran"}`;
+    return !why ? null : html`<p>${why.startsWith("--cold") ? `${every}, as you asked: nothing is taken from another run.` : `${every}: ${why}.`}</p>`;
+  }
   return html`<p>${it.kept.size ? `${plural(it.kept.size, "step")} ${it.kept.size === 1 ? "was" : "were"}` : "The first steps were"} taken from <span class="mono">${from.run}</span>. ${it.kept.size === 1 ? "Its name is grey." : it.kept.size ? "Their names are grey." : ""}</p>
     ${compare ? html`<div class="run-tools"><button class="btn" onClick=${compare}>Compare with ${from.run}</button></div>` : null}`;
 }
