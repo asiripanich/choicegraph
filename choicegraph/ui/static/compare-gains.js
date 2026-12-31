@@ -118,7 +118,7 @@ function OnGround({ view, ground, main, go }) {
     title: "The largest clear changes", none: ["No place has a clear change", "No place has a change"], nobody: "nobody of these lives here",
   };
   const unclear = entries.filter((e) => !e.clear).length;
-  return html`<${Places} key=${where.by} view=${where} ground=${ground} entries=${entries} words=${words} says=${`Map of what a day is worth to ${people(view)}, by where they live. The list beside it says the same.`} />
+  return html`<${Places} view=${where} ground=${ground} entries=${entries} words=${words} says=${`Map of what a day is worth to ${people(view)}, by where they live. The list beside it says the same.`} />
     ${unclear > entries.length / 2 ? html`<p class="cwarn sm">In ${whole(unclear)} of the ${whole(entries.length)} ${area ? "areas" : "zones"} it could be chance: too few ${people(view)} live there.${larger ? html` Larger areas tell more: <button class="link" onClick=${() => go({ area: larger.column })}>show ${larger.said.toLowerCase()} (${larger.n})</button>.` : ""}</p>` : null}`;
 }
 
