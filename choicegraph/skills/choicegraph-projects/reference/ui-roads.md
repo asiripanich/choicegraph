@@ -2,7 +2,7 @@
 
 # The roads and the transit lines, on a map
 
-**Press Network, at the top of the Results tab, to see what every road and every transit line carries, who uses it and where they live, and what a
+**Press Roads or Transit, under Whole run at the left of the Results tab, to see what every road and every transit line carries, who uses it and where they live, and what a
 scenario changes there.** This page shows how to read that map in [the app](ui.md).
 
 
@@ -27,8 +27,9 @@ The two ways of a street lie side by side, each on the right of its middle line.
 ## Pick what it shows
 
 1. Tick a run, and another beside it if you want to compare them ([Results](ui-results.md#results)).
-2. Pick **Roads** or **Transit**, then **Who uses it** for one group of people, or **Change from** the base for what the other run changes.
-3. Pick a time of day under the map. At first it is the one when most of the road is full. For **Whole day** the vehicles of all times add up, and a road is as full as at its
+2. Press **Roads** or **Transit** at the left. Beside a run you compare, each says how much more or less is driven, or how many more or fewer get on, over the whole day, and
+   the map opens on that change. Then pick **Who uses it** for one group of people, or **Change from** the base for what the other run changes.
+3. Pick a time of day under the map. For **Whole day** the vehicles of all times add up, and a road is as full as at its
    fullest time.
 
 Lengths are measured on the map, in straight lines from node to node, so a winding road counts a little short.

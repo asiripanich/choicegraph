@@ -141,7 +141,9 @@ def test_models_of_every_kind_give_what_the_run_chose(starter_run):
                 assert got["groups"][0]["rows"] == rows, panel
                 assert sum(o["chosen"][0] for o in got["options"]) == pytest.approx(1, abs=1e-3), panel
                 assert gone <= 0.02 * rows, (panel, got["notes"])
-    assert {"cdap", "tour_mode_choice", "mandatory_tour_scheduling_work", "trip_scheduling", "stop_frequency"} <= set(told)
+    assert {"cdap", "tour_mode_choice", "mandatory_tour_scheduling_work", "trip_scheduling", "stop_frequency"} <= set(
+        told
+    )
     assert not any(told.values()), told  # the screen has a tab for each of these, so it must have something to show
 
 
@@ -212,7 +214,10 @@ def test_options_come_before_nests_where_there_is_no_room_for_both(city, monkeyp
     got = Board(city).could("base", "tour_mode")
     assert len(got["options"]) == 7 and got["nests"] == []
     monkeypatch.setattr(choice_sets, "MOST", 6)
-    assert Board(city).could("base", "tour_mode")["panels"]["tour_mode"] == "it has 7 options, and at most 6 are shown here"
+    assert (
+        Board(city).could("base", "tour_mode")["panels"]["tour_mode"]
+        == "it has 7 options, and at most 6 are shown here"
+    )
 
 
 def test_each_panel_says_whether_it_has_choice_sets_and_a_map(city, day):
