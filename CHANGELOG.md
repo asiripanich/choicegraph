@@ -5,6 +5,7 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **A run learns how much memory a block of your project takes.** A finished run in blocks keeps what its busiest block took, and the next run uses that and 15% more in place of the figure from the MTC region, which is well above what many projects take. So a small machine may run fewer and larger blocks ([Memory](docs/workers-memory-chunks.md#memory-memory)).
 - **Explicit error terms are drawn faster where a choice has many alternatives.** Before working out an alternative's error term, a check sees whether it could still beat the second best, and skips it where it cannot. The choices and margins are the same. In our test, drawing alone was about twice
   as fast from 190 alternatives, and a whole run about 1% faster at best. Thanks to Pedro Camargo (#939).
 - **The app, online, runs several seeds.** **Runs with other seeds** is in its Run form, with no limit: the runs go one after the other, and Results pairs them and shows their range.

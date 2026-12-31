@@ -1,5 +1,7 @@
 """`choicegraph tune` (core.tune): the numbers it tries, what it predicts from two timed sizes, and the ceiling it saves."""
 
+import json
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -8,6 +10,7 @@ from blockdata import city_project, plan_of, shadow_with_tours
 from choicegraph.cli import main
 from choicegraph.core import side_by_side, tune
 from choicegraph.core.parallel import budget
+from choicegraph.core.saved import runs
 from choicegraph.core.settings import local
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
@@ -160,3 +163,52 @@ def test_there_is_nothing_to_tune_on_one_core_or_with_few_households_or_one_piec
     monkeypatch.setattr(cores, "available", lambda: 1)
     assert main(["tune", str(city_project(tmp_path))]) == 2
     assert "one core" in capsys.readouterr().err
+
+
+def test_a_block_is_estimated_by_what_the_last_run_took(tmp_path, monkeypatch):
+    monkeypatch.setattr(budget, "FIGURES", budget.figures("linux"))
+    figure = budget.FIGURES["block"]
+    with budget.learnt(("base", 1.0, 100_000)):
+        block = budget.FIGURES["block"]
+        assert block.gb(100_000) == pytest.approx(1.15)
+        assert block.gb(100_000) < figure.gb(100_000)
+        assert block.gb(10_000) == pytest.approx(figure.gb(10_000))  # a smaller block, no more than the figure says
+        assert block.gb(200_000) == pytest.approx(2.3)
+        assert block.gb(200_001) == figure.gb(200_001)
+    with budget.learnt(("base", 3.0, 100_000)):  # a project heavier than the figure
+        assert budget.FIGURES["block"].gb(10_000) == pytest.approx(3.45)
+    assert budget.FIGURES["block"] is figure
+    plan = plan_of(shadow_with_tours(tmp_path / "project", "ctramp"))
+    limit = budget.Budget(16.0, "asked for", True)
+    without = budget.pick(2_875_192, limit, plan=plan, cores=4)
+    with budget.learnt(("base", 1.0, 200_000)):
+        with_it = budget.pick(2_875_192, limit, plan=plan, cores=4)
+    assert with_it.blocks < without.blocks and "from the run base" in "\n".join(with_it.lines())
+
+
+def test_the_newest_finished_run_in_blocks_of_the_same_packages_is_learnt_from(tmp_path):
+    block = {"gb": 1.0, "households": 100, "platform": sys.platform, "packages": ["work"]}
+    for name, more in (
+        ("old", {"ended": "2027-01-01", "block": block}),
+        ("new", {"ended": "2027-01-02", "block": {**block, "gb": 2.0}}),
+        ("failed", {"ended": "2027-01-03", "status": "failed", "block": {**block, "gb": 3.0}}),
+        ("other", {"ended": "2027-01-04", "block": {**block, "platform": "nowhere"}}),
+        ("whole", {"ended": "2027-01-05"}),
+    ):
+        folder = tmp_path / "runs" / name
+        folder.mkdir(parents=True)
+        (folder / "run.json").write_text(json.dumps({"status": "finished", **more}))
+    assert runs.busiest_block(tmp_path, ["work"]) == ("new", 2.0, 100)
+    assert runs.busiest_block(tmp_path, ["work", "more"]) is None
+
+
+@pytest.mark.slow
+def test_a_run_in_blocks_leaves_its_busiest_block_for_the_next(tmp_path, monkeypatch, capsys):
+    project = city_project(tmp_path)
+    assert main(["run", str(project), "--blocks", "2", "--no-compile", "-q"]) == 0
+    kept = runs.read(project / "runs" / "base")["block"]
+    assert kept["households"] > 0 and kept["gb"] > 0 and kept["platform"] == sys.platform
+    capsys.readouterr()
+    monkeypatch.setattr(budget, "count_households", lambda decl, options: 3_000)  # the city names no households file
+    assert main(["run", str(project), "--blocks", "2", "--memory", "16", "--no-compile"]) == 0
+    assert "the memory of a block is from the run base" in capsys.readouterr().out

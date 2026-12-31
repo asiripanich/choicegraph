@@ -39,6 +39,7 @@ import shutil
 import socket
 import stat
 import subprocess
+import sys
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import replace
@@ -177,6 +178,26 @@ def disk(folder: Path) -> int:
             if stat.S_ISREG(said.st_mode):
                 size += said.st_size
     return size
+
+
+def busiest_block(root: str | Path, packages: list[str]) -> tuple[str, float, int] | None:
+    """(run, GB, households) of the busiest block of the newest finished run in blocks of the project at `root` that
+    ran these `packages` on this system; None when no run says."""
+    found: list[tuple[str, str, float, int]] = []
+    for marker in run_folder(root, None).parent.glob("*/run.json"):
+        try:
+            meta = said(marker)
+            block = meta.get("block")
+            if meta.get("status") != "finished" or not block:
+                continue
+            if block["platform"] == sys.platform and block["packages"] == packages:
+                found.append((meta.get("ended", ""), marker.parent.name, float(block["gb"]), int(block["households"])))
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    if not found:
+        return None
+    _, name, gb, households = max(found)
+    return (name, gb, households) if gb > 0 and households > 0 else None
 
 
 def list_runs(root: str | Path) -> list[dict]:
@@ -484,9 +505,17 @@ class Record:
         _dump(folder, meta)
         return cls(folder, meta)
 
-    def end(self, status: str, message: str | None = None, peak: float | None = None, no_step: bool = False) -> None:
+    def end(
+        self,
+        status: str,
+        message: str | None = None,
+        peak: float | None = None,
+        no_step: bool = False,
+        block: dict | None = None,
+    ) -> None:
         """Mark the run finished, failed (with the message) or stopped, keeping what run.json holds
-        (project.save has written the rest by now when the run finished). no_step: it stopped before its first step."""
+        (project.save has written the rest by now when the run finished). no_step: it stopped before its first step.
+        block: the busiest block of a run in blocks, for busiest_block."""
         try:
             current = read(self.folder)
         except SpecError:  # the folder was cleared under us; say nothing more
@@ -499,6 +528,8 @@ class Record:
             meta["no_step"] = True
         if peak is not None:
             meta["peak_gb"] = round(peak / 1e9, 3)
+        if block is not None:
+            meta["block"] = block
         self.meta = meta
         write(self.folder, meta)
 
