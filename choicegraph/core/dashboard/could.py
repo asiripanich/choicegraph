@@ -41,10 +41,10 @@ def could(
 ) -> dict:
     """panel: "" for the one to look at first. by: None for the column whose groups differ most."""
     if index.project._mode != "micro":
-        raise SpecError("this is a fractional run, where everybody takes a share of every option they have")
-    shown = [p for p in index.shown.shown.values() if p.step is not None]
-    whys = {p.name: choice_sets.why_not(index.decl, p) for p in shown}
-    name = panel or choice_sets.first(index.decl, shown)
+        raise SpecError(choice_sets.SHARED)
+    shown = {n: p for n, p in index.shown.shown.items() if p.step is not None}
+    whys = {n: why for n, why in index.no_choice_sets().items() if n in shown}
+    name = panel or choice_sets.first(index.decl, [p for n, p in shown.items() if not whys[n]])
     if name not in whys:
         raise SpecError(
             f"there is no decision {name!r} in this run" if name else "no model of this run chooses from a list"

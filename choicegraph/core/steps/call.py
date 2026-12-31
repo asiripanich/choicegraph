@@ -986,6 +986,15 @@ class ModelCall:
 
 
 # ---------------------------------------------------------------------------- opening
+def alone(model: Any, kind: Kind | None) -> bool:
+    """Whether the choices of a step's model can be worked out apart from the step (`Project.model`)."""
+    if isinstance(model, EntityChoice):
+        model = model.spec
+    elif kind is not None and kind.again is not None and isinstance(model, ExtensionModel) and model.member is not None:
+        model = model.member
+    return isinstance(model, ChoiceModel) and (kind is None or kind.called)
+
+
 def open_call(
     project: Project, name: str, sample: int | str | None, shadow: Any = "run", survey: bool = False
 ) -> ModelCall:
