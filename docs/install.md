@@ -60,7 +60,7 @@ For the loop example, use `uv sync --extra aequilibrae`.
 ## Building these docs
 
 ```console
-$ uv sync --group docs
+$ uv sync --group docs --python 3.13   # or later: the docs need a newer Python than choicegraph
 $ uv run sphinx-build -W --keep-going -b html docs docs/_build/html
 ```
 

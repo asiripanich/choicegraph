@@ -54,9 +54,7 @@ The other keys are there when you need them. `choicegraph new` writes the most c
 | to say what the project is, over its column of [the Scenarios tab](../ui-scenarios.md) | `description: 2023, as counted` |
 | this machine's folders, memory and cores | [local.yaml](../cli.md#local-yaml), not project.yaml |
 
-(what-a-run-keeps)=
-
-`save:` says what a run keeps beside its results: see [What a run keeps](../run-output.md#what-a-run-keeps).
+<span id="what-a-run-keeps"></span>`save:` says what a run keeps beside its results: see [What a run keeps](../run-output.md#what-a-run-keeps).
 
 ### The order of the run
 

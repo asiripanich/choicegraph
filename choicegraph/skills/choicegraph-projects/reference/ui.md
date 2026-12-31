@@ -38,7 +38,7 @@ On other pages:
 **Set up and run**: [project settings](ui-project.md), [scenarios side by side](https://cg.amarin.dev/stable/ui-scenarios.html), [studies](ui-studies.md), [a run or a calibration](ui-run.md), [an estimation](ui-estimate.md).
 
 
-<span id="compare"></span>**Read the results**: [runs and households](ui-results.md), [where a scenario changes something, on a map](ui-map.md), [who gains, in dollars](who-gains.md),
+<span id="compare"></span><span id="what-people-could-choose"></span>**Read the results**: [runs and households](ui-results.md), [where a scenario changes something, on a map](ui-map.md), [who gains, in dollars](who-gains.md),
 [what the roads and the transit lines carry](ui-roads.md), [your own summaries and groups](ui-summaries.md).
 
 ## Reading a model
