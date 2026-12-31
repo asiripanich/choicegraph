@@ -45,6 +45,9 @@ class Checkpoint:
         return self.steps if isinstance(self.steps, tuple) else ()
 
 
+NO_CHECKPOINTS = Checkpoint()
+
+
 def parse_checkpoints(raw: object, where: str) -> Checkpoint:
     """checkpoints: of save: in project.yaml, or --checkpoint: all, none, a list of steps, or {steps:, keep:}."""
     if raw is None:

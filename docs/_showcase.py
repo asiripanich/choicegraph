@@ -85,6 +85,7 @@ def build(docs: Path, root: Path) -> None:
         "every-core",
         "workers-blocks",
         "blocks-per-step",
+        "checkpoint-blocks",
         "quickstart-steps",
         "dev-workflow",
         "ci-checks",

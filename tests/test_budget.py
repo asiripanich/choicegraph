@@ -256,9 +256,7 @@ def test_a_large_machine_runs_more_than_8_at_once_and_a_small_run_takes_fewer(tm
 def test_a_run_nobody_divided_stays_in_one_piece_where_blocks_could_change_it(tmp_path):
     project = shadow_with_tours(tmp_path / "project", "ctramp")
     assert plan_of(project).whole_because == ""
-    (project / "project.yaml").open("a").write("save: {checkpoints: all}\n")
-    plan = plan_of(project)
-    assert "checkpoints, which a run in blocks does not make" in plan.whole_because
+    plan = replace(plan_of(project), whole_because="its own code works out a mean")
     assert budget.pick(500_000, gb(14.0), plan=plan, cores=4).blocks is None
     assert budget.pick(2_875_192, gb(14.0), plan=plan, cores=4).blocks is not None  # it does not fit in one piece
 

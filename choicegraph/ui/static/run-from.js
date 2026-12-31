@@ -35,7 +35,7 @@ function Changed({ what }) {
 export function OnlyChanged({ runs, what, form, setForm, holds, reads, send, stopped }) {
   const [asking, setAsking] = useState(false);  // whether a second click replaces a saved run
   const { from } = form, ready = Boolean(what && what.ok);
-  const ask = ready ? { from, name: form.name.trim(), cores: form.cores.trim(), checkpoint: form.checkpoint } : null;
+  const ask = ready ? { from, name: form.name.trim(), ...Object.fromEntries(["memory", "workers", "cores"].map((k) => [k, form[k].trim()])), checkpoint: form.checkpoint } : null;
   const { would, wrong, sure } = useWould(ask, reads);
   const put = (more) => { setAsking(false); setForm({ ...form, ...more }); };
   const to = would && ask ? would.saves[`from/${from}`] : "", way = Boolean(would && sure && !wrong && would.way.length);
@@ -45,6 +45,8 @@ export function OnlyChanged({ runs, what, form, setForm, holds, reads, send, sto
     setAsking(false);
     await send({ ...ask, replace: way ? would.way : [] }, { ...form, name: "" });
   };
+  const field = (k, label, hint, holder, more = {}) => html`<label class="r-field"><span>${label}${hint ? html`<small>${hint}</small>` : null}</span>
+    <input class="mono" value=${form[k]} placeholder=${holder} onInput=${(e) => put({ [k]: e.target.value })} ...${more} /></label>`;
   const off = stopped || !ask || !would || Boolean(wrong), press = useStart(ask, sure, off, start);
   const over = what && what.status !== "finished";
   return html`
@@ -58,8 +60,10 @@ export function OnlyChanged({ runs, what, form, setForm, holds, reads, send, sto
         html`<${Changed} what=${what} /><div class=${`fit ${what.changed.length || what.status !== "finished" ? "bad" : "good"}`}>${what.why}</div>`}
       ${what.unseen ? html`<p class="r-hint">Not checked: ${what.unseen}.</p>` : null}`}
     ${ready ? html`<label class="r-field"><span>Save it as</span><input class="mono" value=${form.name} placeholder=${to} onInput=${(e) => put({ name: e.target.value })} /></label>
-      <button class="r-fold" aria-expanded=${form.more ? "true" : "false"} onClick=${() => put({ more: !form.more })}><i aria-hidden="true">${form.more ? "▾" : "▸"}</i> Cores, checkpoints</button>
-      ${form.more ? html`<label class="r-field"><span>Processor cores</span><input class="mono" inputmode="numeric" value=${form.cores} placeholder=${holds.cores} onInput=${(e) => put({ cores: e.target.value })} /></label>
+      <button class="r-fold" aria-expanded=${form.more ? "true" : "false"} onClick=${() => put({ more: !form.more })}><i aria-hidden="true">${form.more ? "▾" : "▸"}</i> Memory, cores, checkpoints</button>
+      ${form.more ? html`${field("memory", "Memory", "GB, or a share such as 80%", holds.memory)}
+        ${field("workers", "Blocks at once", "", "automatic")}
+        ${field("cores", "Processor cores", "", holds.cores, { inputmode: "numeric" })}
         <label class="r-field"><span>Checkpoints</span><select value=${form.checkpoint} onChange=${(e) => put({ checkpoint: e.target.value })}><option value="">${holds.checkpoint ? "as the project says" : "none"}</option><option value="all">after every step</option></select></label>` : null}` : null}
     ${wrong && ask ? html`<div class="fit bad why" role="alert">${wrong}</div>` : null}
     ${asking && way ? html`<div class="fit bad" role="alert">The results saved in ${run(`runs/${to}`)} are deleted once the new run finishes. To keep them, give the new run another name, such as ${run(would.free)}.
