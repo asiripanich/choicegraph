@@ -39,6 +39,7 @@ from ...machine.files import insist
 from ...narrow import WEIGHT
 from ..choices.skip import skipped_share
 from ..packages.decl import HOUSEHOLDS
+from ..reporting.progress import saved_steps, taken_steps
 from ..saved import checkpoints, runs, state
 from ..settings.save import Checkpoint
 from ..steps.team import Carried
@@ -48,7 +49,7 @@ from ..world.log import ChoiceLog
 from .merge import read_skipped, read_steps
 
 if TYPE_CHECKING:
-    from .block_plan import Plan, Planned
+    from .block_plan import Plan
 
 LOGGED = ("log", "steps.csv", "skipped_households.parquet")  # what a phase leaves that later ones do not hold
 HELD = (*LOGGED, "world", "state", "shadow_prices")  # and what its households are loaded from
@@ -79,9 +80,13 @@ def _link_all(phases: Sequence[Sequence[Path]], to: Path, root: Path, called: Pa
 
 
 # --------------------------------------------------------------------------- making them
-def wants(spec: Checkpoint, step: Planned) -> bool:
-    """Whether a checkpoint after this step is asked for."""
-    return spec.on and (not spec.names or bool({step.label, str(step)}.intersection(spec.names)))
+def wanted(spec: Checkpoint, plan: Plan) -> list[int]:
+    """The positions after which a checkpoint is asked for, of those that the plan can have one at."""
+    if not spec.on:
+        return []
+    ends = plan.graph.plan.stage_ends() if spec.steps == "stages" else range(len(plan.steps))
+    named = lambda step: not spec.names or bool({step.label, str(step)}.intersection(spec.names))
+    return [p for p in plan.places() if p - 1 in ends and named(plan.steps[p - 1])]
 
 
 @dataclass
@@ -206,6 +211,10 @@ def carry_on(checkpoint: Path, run: Path, root: Path, divided: Collection[str]) 
     if here.skipped.exists():  # as Skipper.read has them
         gone = pl.read_parquet(here.skipped)["household"].unique().to_list()
         skipped = dict.fromkeys(gone, meta["skipped"]["share"] * total / len(gone))
+    for save in (save for saves in phases for save in saves):  # an own file: the one there is the checkpoint's too
+        steps = taken_steps(saved_steps(Layout.of(save).steps), checkpoints.origin(checkpoint)["run"])
+        Layout.of(save).steps.unlink(missing_ok=True)
+        steps.write_csv(Layout.of(save).steps)
     logs = [(ChoiceLog.load(Layout.of(save).log), rank) for saves in phases for rank, save in enumerate(saves)]
     rows = sum(log._own_rows(divided if rank else None) for log, rank in logs)
     return Before(checkpoint, said["upto"][0], phases, Carried(total, skipped, state.link_skims(versions, run)), rows)

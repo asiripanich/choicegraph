@@ -14,6 +14,8 @@ from choicegraph.core.parallel.hub import Outcome
 from choicegraph.core.parallel.processes import Job
 from choicegraph.core.project import Project, load
 from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.status import status
+from choicegraph.core.world.layout import Layout
 from citydata import copy_city, copy_loop
 from shadow_project import core, make, solved
 
@@ -301,6 +303,29 @@ def assert_same_choices(one, many) -> None:
 
 
 # ------------------------------------------------------------------ a loop in blocks
+TABLES = [("persons", "person_id"), ("tours", "tour_id"), ("zones", "zone_id")]
+
+
+def outputs(folder):
+    """The files that a run gives, but for loop.parquet, which has its name, and the list of the skipped households."""
+    files = [p for p in Layout(folder).outputs.rglob("*") if p.is_file() and p.suffix != ".parquet"]
+    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in files}
+
+
+def assert_same_run(one, folder, tables=TABLES, exact=True):
+    many = load(folder)
+    if exact:
+        assert_same_choices(one, many)
+    else:  # what several processes add up is rounded in another order
+        assert_frame_equal(*(cg.log.choices().sort("model", "key").drop("run") for cg in (one, many)))
+    for table, key in tables:
+        assert_frame_equal(one.view(table).sort(key), many.view(table).sort(key))
+    a, b = outputs(one.run_dir), outputs(folder)
+    assert a.keys() == b.keys() and [name for name in a if a[name] != b[name]] == []
+    assert one._skip.summary() == many._skip.summary()
+    assert not status(folder).stale
+
+
 def check_same_run(one, many, tables):
     for table, key in tables:
         assert_frame_equal(one.view(table).sort(key), many.view(table).sort(key))

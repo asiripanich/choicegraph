@@ -66,6 +66,7 @@ from ..reporting.colour import mark, show
 from ..reporting.progress import within
 from ..reporting.words import and_, note as noted, said
 from ..saved import runs
+from ..saved.checkpoints import Under
 from ..saved.results import ZERO_WHEN_MISSING, key_columns
 from ..settings import calibration, coefficient_rows, fitted, parameters
 from ..settings.calibration import OF_FILE, Calibration, Goal, link_of
@@ -2429,7 +2430,7 @@ def run(
     def again(x: np.ndarray, folder: Path, note: str) -> "Project":
         """The project from the checkpoint, with the scenario of these shifts written and read."""
         file = calibration.write_scenario(root, cal, parameters.rows(at.shifts, x), note, run_name)
-        made = Project._resume(checkpoint, folder, scenario=cal.name if file is not None else None)
+        made = Project._resume(checkpoint, folder, under=Under(cal.name) if file is not None else None)
         declare(made, cal, at.homes)
         return made
 

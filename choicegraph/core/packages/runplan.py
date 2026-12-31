@@ -37,6 +37,7 @@ if TYPE_CHECKING:
     from .decl import Declarations, StepDecl
 
 Step = tuple[str, int]  # (package, index of the step in its package)
+UNSTAGED = 5  # steps of a package without stages from one checkpoint to the next (RunPlan.stage_ends)
 STAGE_ID = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
@@ -254,6 +255,18 @@ class RunPlan:
 
     def of_package(self, package: str) -> list[int]:
         return [k for k, (p, _) in enumerate(self.steps) if p == package]
+
+    def stage_ends(self) -> set[int]:
+        """The positions of the last step of each stage. A package that names no stages is one, which can be long: every
+        fifth step of it counts too."""
+        of = [(p, stage) for (p, _), stage in zip(self.steps, self.stages, strict=True)]
+        out, since = set(), 0
+        for k, here in enumerate(of):
+            since += 1
+            if k + 1 == len(of) or of[k + 1] != here or (here[0] == here[1] and since == UNSTAGED):
+                out.add(k)
+                since = 0
+        return out
 
     def only(self, package: str) -> "RunPlan":
         """The steps of one package in the order the plan runs them, each loop cut to those of its steps."""

@@ -337,6 +337,7 @@ def write(project: Project, folder: Path, part: bool, kept: bool = True) -> dict
     keeps its results only, which writes none."""
     said = {
         **resume.record(project),
+        **project._read_in,
         "given": project._given,
         **({"packages": project._packages_named} if project._packages_told else {}),
         "mode": project._mode,

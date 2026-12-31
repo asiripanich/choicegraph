@@ -31,7 +31,7 @@ from ..core.choices.skip import parse_skip_limit
 from ..core.packages.decl import DEFAULT_CHUNK_MB, HOUSEHOLDS
 from ..core.settings import local
 from ..core.settings.options import named
-from ..core.settings.save import parse_checkpoints, parse_passes
+from ..core.settings.save import AUTO, parse_checkpoints, parse_passes
 from ..core.tables import constants
 from ..core.world.store import parse_sample
 from ..errors import ChoicegraphError, SpecError
@@ -264,10 +264,13 @@ def _reasons(value: object) -> dict:
 
 
 def _checkpoints(value: object, steps: list[str]) -> dict:
-    """After which steps a run saves a place to carry on from: none, every one and keep the last, every one, some."""
+    """After which steps a run saves a place to carry on from: as the scenarios need them, none, each stage's last, every one
+    and keep the last, every one, some."""
     these = {"kind": "names", "choices": steps}
     choices = [
+        [AUTO, "Automatic", AUTO],
         ["none", "None", "none"],
+        ["stages", "Each stage", "stages"],
         ["latest", "The latest step", {"steps": "all", "keep": "latest"}],
         ["all", "Every step", "all"],
         ["steps", "These", None, these],
@@ -422,7 +425,8 @@ def _keep(ws: "Workspace", loaded: "_Loaded") -> dict:
             "save",
             "checkpoints",
             control=_checkpoints(project.holds("save", "checkpoints"), _to_carry_on_from(loaded)),
-            says="Lets a run start again from the middle, for some disk space.",
+            says="Lets a run start from the middle of another one, for some disk space. Automatic: after each stage, in the runs "
+            "that scenarios start from.",
         ),
         project.row(
             "save",

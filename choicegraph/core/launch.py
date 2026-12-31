@@ -34,11 +34,13 @@ from .reporting.colour import mark, show
 from .reporting.progress import FILE as EVENTS, parse_heartbeat, rows_to, working
 from .reporting.screen import wanted
 from .reporting.words import note, said
+from .reuse import Taken, take
 from .saved import checkpoints, resume, runs, seeds, state, warm
-from .settings import calibration, coefficient_rows, extends, fitted, local, segments
+from .settings import calibration, coefficient_rows, extends, fitted, local, scenarios, segments
 from .settings.options import STATE_OPTION, given as given_options
 from .settings.project_decl import ProjectDecl
-from .settings.save import Checkpoint, Passes, parse_checkpoints
+from .settings.save import AUTO, Checkpoint, Passes, parse_checkpoints
+from .settings.scenarios import children
 from .status import checkpoint_before_stale, format_text, status
 from .steps.steps import ModelStep
 from .tables.targets import lines_of
@@ -130,6 +132,9 @@ class RunRequest:
     heartbeat: float | str | None = None
     cold: bool = False
     base: str | Path | None = None  # the run a scenario starts from, by name or folder, instead of runs/base
+    steps_from: str | Path | None = (
+        None  # the folder of the run that it takes steps from, where that is another (core.reuse)
+    )
     compile: bool = True
     quiet: bool = False
     verbose: bool = False
@@ -179,6 +184,10 @@ class RunRequest:
                 )
         if self.base is not None and not self.scenario:
             raise NotRun("--base gives the run that a scenario starts from, so it goes with --scenario")
+        if self.steps_from is not None and self.base is None:
+            raise NotRun(
+                "--steps-from goes with --base, the run whose shadow prices and road times the scenario starts from"
+            )
         if self.base is not None and self.cold:
             raise NotRun("--base gives the run to start from and --cold starts from none, so give one of them")
         if not self.save:
@@ -219,7 +228,7 @@ def execute(request: RunRequest) -> RunResult:
     memory, workers = _asked(request)
     if request.base is not None:
         request = replace(request, base=base_folder(request.base, request.project))
-    checkpoint, carry_out = None, _carry_out
+    checkpoint, carry_out, taken = None, _carry_out, None
     if source := request.resume_from:
         found = _checkpoint(request)
         if found is None:
@@ -231,17 +240,40 @@ def execute(request: RunRequest) -> RunResult:
         _check_mode(request, graph)
         _check_segments(request)
     _check_steps(request, graph)
+    if request.scenario and not source:
+        taken = _taken(request, graph)
+    if taken is not None:
+        checkpoint = taken.checkpoint
+        carry_out = partial(_carry_out, protect=(checkpoint,), carried_on=checkpoints.origin(checkpoint))
     split = _split(request, memory, workers, graph, checkpoint)
     if split is not None:
         _say_own_numbers(split)
-        done = carry_out(request, partial(_in_blocks, split=split, checkpoint=checkpoint))
+        done = carry_out(request, partial(_in_blocks, split=split, checkpoint=checkpoint, taken=taken))
         if not (split.chosen and isinstance(done.error, BlocksError)):
             return done
         runlog.forget()
         show(note("the run was in blocks to use the cores, and this project cannot be: it starts again in one piece"))
     if checkpoint is not None:
-        return carry_out(request, partial(_resumed, checkpoint=checkpoint))
+        return carry_out(request, partial(_resumed, checkpoint=checkpoint, taken=taken))
     return carry_out(request, partial(_in_one_piece, graph=graph))
+
+
+def _taken(request: RunRequest, graph: SystemGraph) -> Taken | None:
+    """What the run of a scenario takes from the run that it starts from (core.reuse), and the line that says so or why it
+    runs every step."""
+    decl = request.decl()
+    into = Saved.folder_of(request, decl)
+    found, why = None, ""
+    if request.cold:
+        why = "--cold asks for it"
+    elif request.until or (request.checkpoint and _checkpoints(request, decl).on):
+        why = "--until stops it on the way" if request.until else "it saves the checkpoints that --checkpoint asks for"
+    else:
+        beside = Path(request.steps_from) if request.steps_from else None
+        mode = request.mode or "micro"
+        found, why = take(decl, graph, request.packages, request.options, mode, request.base, into, beside)
+    runlog.say(found.line() if found is not None else mark("quiet", f"{runs.EVERY_STEP}{why}"))
+    return found
 
 
 def base_folder(base: str | Path, project: str | Path | None) -> Path:
@@ -352,7 +384,22 @@ def _check_steps(request: RunRequest, graph: SystemGraph) -> None:
 def _checkpoints(request: RunRequest, decl: ProjectDecl) -> Checkpoint:
     """The checkpoints asked for: --checkpoint and --checkpoint-keep, else save: in project.yaml."""
     every = parse_checkpoints(request.checkpoint, "--checkpoint") if request.checkpoint else decl.save.checkpoints
+    if every.steps == AUTO:
+        every = replace(every, steps="stages" if _others_start_from(request, decl) else "none")
     return replace(every, keep=request.checkpoint_keep) if request.checkpoint_keep else every
+
+
+def _others_start_from(request: RunRequest, decl: ProjectDecl) -> bool:
+    """Whether scenarios take steps from this run when nobody says another (core.saved.warm.bases): the project's own run under
+    its own name, or that of a scenario that another one starts from."""
+    if not request.save or request.until or not decl.save.keeps_state(request.options.get(STATE_OPTION)):
+        return False
+    folder = Path(request.out) if request.out else runs.run_folder(decl.root, request.name or runs.default_name(decl))
+    folder = seeds.set_of(folder) or folder
+    if folder.resolve() != runs.run_folder(decl.root, runs.default_name(decl)).resolve():
+        return False
+    name = None if decl.scenario is None else decl.scenario.name
+    return name is None or any(children(layer.folder / scenarios.FOLDER, name) for layer in decl.chain)
 
 
 @dataclass
@@ -432,13 +479,16 @@ def _in_one_piece(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_
         return _walk(request, project, saved, partial(project.simulate, mode=mode))
 
 
-def _resumed(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready, *, checkpoint: Path) -> _Done:
-    """The rest of a run, from a checkpoint of it."""
+def _resumed(
+    request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready, *, checkpoint: Path, taken: Taken | None
+) -> _Done:
+    """The rest of a run, from a checkpoint of it, or of the run that this one takes steps from."""
     kernels_ready()
-    project = Project._resume(checkpoint, saved.folder, cold=request.cold)
+    under = None if taken is None else taken.under
+    project = Project._resume(checkpoint, saved.folder, cold=request.cold, under=under)
     project._carried_on = saved.carried_on
     try:
-        show(f"{mark('strong', f'resuming {project.decl.name}')} from {checkpoint}")
+        show(_header(project.decl.name, project._mode, None if taken else checkpoint))
         _say_start(project.warm)
         return _walk(request, project, saved, project.finish)
     finally:
@@ -737,6 +787,8 @@ def _with_checkpoints(request: RunRequest, decl: ProjectDecl, project: Project, 
     """The plan, with a note when a run in blocks makes fewer checkpoints than are asked for. Without one that is named, a
     run that nobody asked to divide stays in one piece."""
     every = _checkpoints(request, decl)
+    if not request.checkpoint and decl.save.checkpoints.steps == AUTO:
+        return plan  # nobody asked
     if not every.on or not request.save or plan.split is None or plan.left_from == len(plan.steps):
         return plan
     last = plan.left_from
@@ -809,16 +861,20 @@ def _say_pick(request: RunRequest, picked: budget.Pick) -> None:
 
 
 def _in_blocks(
-    request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready, *, split: _Split, checkpoint: Path | None
+    request: RunRequest,
+    decl: ProjectDecl,
+    saved: Saved,
+    kernels_ready,
+    *,
+    split: _Split,
+    checkpoint: Path | None,
+    taken: Taken | None,
 ) -> _Done:
     """The project in phases (core.parallel.blocks), each in processes of its own, or what a checkpoint leaves of them."""
     kernels_ready()  # compiled before the blocks start, so that they do not all compile
     mode = request.mode or "micro"
     how = f"in {split.blocks} blocks, {split.at_once} at once"
-    if checkpoint is None:
-        show(f"{mark('strong', f'running {decl.name}')} ({mode}) {how}")
-    else:
-        show(f"{mark('strong', f'resuming {decl.name}')} from {checkpoint}, {how}")
+    show(f"{_header(decl.name, mode, None if taken else checkpoint)}, {how}")
     if saved.folder:
         show(f"{mark('quiet', 'every step of every block:')} {mark('next', str(saved.folder / runlog.FILE))}")
     probe = Project(decl, request.packages, request.options, build=False)
@@ -828,9 +884,11 @@ def _in_blocks(
     if ran is not None:
         assert checkpoint is not None
         probe._upto = tuple(ran["state"]["upto"])
-        resume.check(probe, ran["state"], checkpoint)  # here, once, and not in every block
+        if taken is None:  # which was checked (core.reuse)
+            resume.check(probe, ran["state"], checkpoint)  # here, once, and not in every block
         ahead = [name for name in ahead if name in _phases_left(split.plan, probe._upto[0])]
-    start = warm.find(probe, mode, cold=request.cold, base=request.base, into=saved.folder, ran=ran)
+    before = None if taken else ran
+    start = warm.find(probe, mode, cold=request.cold, base=request.base, into=saved.folder, ran=before)
     _say_start(start)
     board = saved.board(
         how.removeprefix("in "),
@@ -851,6 +909,7 @@ def _in_blocks(
             checkpoints=_checkpoints(request, decl),
             checkpoint=checkpoint,
             carried_on=saved.carried_on,
+            under=None if taken is None else taken.under,
         )
     show(f"{mark('good', f'done in {saved.seconds():.1f} s')}: {blocks.describe(outcome)}")
     report = budget.report(split.picked, outcome.phase_peaks_gb, outcome.block_peaks_gb, outcome.block_households)
@@ -863,6 +922,13 @@ def _in_blocks(
         _say_targets(saved.folder)
     peak = max((v for v in outcome.phase_peaks_gb.values() if v is not None), default=None)
     return _Done("finished", peak, _busiest(request, decl, outcome))
+
+
+def _header(name: str, mode: str, checkpoint: Path | None) -> str:
+    """The first line of a run. checkpoint: the one that it is the rest of a run from."""
+    if checkpoint is None:
+        return f"{mark('strong', f'running {name}')} ({mode})"
+    return f"{mark('strong', f'resuming {name}')} from {checkpoint}"
 
 
 def _phases_left(plan: Plan, position: int) -> set[str]:
@@ -935,13 +1001,7 @@ class Saved:
     ):
         if request.name:
             runs.check_name(request.name)
-        self.folder: Path | None = (
-            None
-            if not request.save
-            else Path(request.out)
-            if request.out
-            else runs.run_folder(decl.root, runs.saved_as(decl, request.name))
-        )
+        self.folder = self.folder_of(request, decl)
         self.name = request.name or (self.folder.name if request.out and self.folder else runs.default_name(decl))
         if request.out and self.folder and seeds.set_of(self.folder):  # one seed of runs/NAME: NAME/seed_K
             self.name = f"{self.folder.parent.name}/{self.name}"
@@ -955,6 +1015,13 @@ class Saved:
         self.log: Log | None = None  # run.log, while the run goes
         self._logging: contextlib.AbstractContextManager | None = None
         self._t = time.perf_counter()
+
+    @staticmethod
+    def folder_of(request: RunRequest, decl: ProjectDecl) -> Path | None:
+        """The folder that a run is saved to; None for one that is not saved."""
+        if not request.save:
+            return None
+        return Path(request.out) if request.out else runs.run_folder(decl.root, runs.saved_as(decl, request.name))
 
     def seconds(self) -> float:
         """How long the run has taken."""

@@ -7,7 +7,7 @@ import { CalibrateForm } from "./calibrate.js";
 import { EstimateForm } from "./estimate.js";
 import { Got, ToGet, useGetting } from "./getting.js";
 import { Problems } from "./problems.js";
-import { given, Rare } from "./run-rare.js";
+import { CHECKPOINTS, COLD, given, Rare } from "./run-rare.js";
 import { OnlyChanged, StartAt, withPlaces } from "./run-from.js";
 import { useStart, useWould } from "./run-would.js";
 import { StudyDraws } from "./study-run.js";
@@ -41,7 +41,7 @@ export function RunForm({ data, form, what, setForm, plan, flows, chosen, reads,
     <nav class="vtabs" aria-label="What to start">${tab(!calibrates && !estimates, () => calibrate(null), "Run the model")}${tab(Boolean(calibrates), () => calibrate(""), "Calibrate it")}${tab(Boolean(estimates), () => estimate(), "Estimate it")}</nav>
     ${estimates ? html`<${EstimateForm} signature=${reads} show=${estimate} />` : before}
     ${estimates ? null : !calibrates ? html`
-      ${data.several && data.runs.some((r) => r.times) ? html`<${StartAt} runs=${places} from=${from} pick=${(name) => setForm({ ...form, from: name, name: "" })} keep=${() => setForm({ ...form, checkpoint: "all", more: true })} kept=${form.checkpoint === "all" || data.holds.checkpoint} />` : null}
+      ${data.several && data.runs.some((r) => r.times) ? html`<${StartAt} runs=${places} from=${from} pick=${(name) => setForm({ ...form, from: name, name: "" })} keep=${() => setForm({ ...form, checkpoint: "all", more: true })} kept=${form.checkpoint === "all" || data.holds.checkpoint === "set"} />` : null}
       ${from ? html`<${OnlyChanged} ...${{ runs: places, what, form, setForm, holds: data.holds, reads: saved, send, stopped }} />` :
         html`<${Runs} ...${{ data, form, setForm, flows, chosen, choose: plan && plan.choose || [], reads: saved, send, toStudy, stopped }} />`}` :
       calibrates.list ? html`<${CalibrateForm} list=${calibrates.list} name=${calibrates.name} pick=${calibrate} what=${calibrates.what} form=${form} setForm=${setForm} runs=${data.runs} holds=${data.holds} reads=${saved}
@@ -100,7 +100,8 @@ function Runs({ data, form, setForm, flows, chosen, choose, reads, send, toStudy
   return html`
     ${data.things.length > 1 ? html`<h4>What to run</h4><ul class="r-ticks">${data.things.map(tick)}</ul>` : null}
     ${!would || !ask ? null : lone ? html`<p class="r-hint"><span class="mono">${would.lone[lone]}</span> has no run yet. Tick it too: it goes first, and Results says what <span class="mono">${lone}</span> changes there.</p>`
-      : would.no_base ? html`<p class="r-hint">There is no run of the project as it is yet to compare with. Tick it too: it goes first, and the scenarios start from the road times that it ends on.</p>` : null}
+      : would.no_base ? html`<p class="r-hint">There is no run of the project as it is yet to compare with. Tick it too: it goes first, and the scenarios take from it the steps before their change.</p>`
+      : scenarios.length && form.start !== COLD ? html`<p class="r-hint">A scenario runs the steps from its change on, and takes the ones before it from the run that it starts from.</p>` : null}
     ${studies.map((t) => html`<${StudyDraws} key=${`${t.id} draws`} name=${t.name} alone=${things.length === 1} reads=${reads} change=${toStudy} />`)}
     ${stale.map((t) => html`<div class="fit bad" key=${t.id}>The runs saved in <span class="mono">${run(would.saves[t.id])}</span> are not what this study would make now: ${would.studies[t.name].changed}.
       <label class="r-again"><input type="checkbox" checked=${form.again} onChange=${(e) => put({ again: e.target.checked })} /> Make all its runs again</label></div>`)}
@@ -117,7 +118,7 @@ function Runs({ data, form, setForm, flows, chosen, choose, reads, send, toStudy
         ${many ? field("at_once", "Runs at once", "", "as many as fit", { inputmode: "numeric" }) : null}
         ${field("cores", "Processor cores", "", holds.cores, { inputmode: "numeric" })}
         ${models.length ? html`<label class="r-field"><span>Checkpoints</span>
-          <select value=${form.checkpoint} onChange=${set("checkpoint")}><option value="">${holds.checkpoint ? "as the project says" : "none"}</option><option value="all">after every step</option></select></label>` : null}` : null}` : null}
+          <select value=${form.checkpoint} onChange=${set("checkpoint")}><option value="">${CHECKPOINTS[holds.checkpoint]}</option><option value="all">after every step</option></select></label>` : null}` : null}` : null}
     <${Rare} ...${{ form, put, holds, runs: data.runs, scenarios, models: models.length > 0, choose }} />
     ${wrong && ask ? html`<div class="fit bad why" role="alert">${wrong}</div>` : null}
     ${asks ? html`<div class="fit bad" role="alert">The results saved in ${listed} are deleted once the new ${way.length > 1 ? "runs finish" : "run finishes"}.

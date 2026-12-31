@@ -6,6 +6,9 @@ can change between releases, and no compatibility shims are kept.
 ## Unreleased
 
 - **The map of Results stays where you moved it.** Choosing another **By zone of**, **Show** or choice model used to draw the whole region again. It now keeps your zoom and position, on the map of Who gains too.
+- **A scenario runs only the steps from its change on.** It takes the ones before from the run that it starts from, `runs/base` or that of the scenario it extends, with the same results as a run of every step. The first line says so, such as `taking 33 of 45 steps from runs/base`.
+  When the inputs, the skims, the project's Python or choicegraph changed since, every step runs and the line says why. `--cold` runs every step. Studies, goal seek and What did what take steps in the same way ([What a scenario takes from its base](docs/scenario-reuse.md)).
+- **The project's own run saves checkpoints after each stage by default**, and so does the run of a scenario that another one extends: `save: {checkpoints: auto}`. It takes some disk space; `none` turns it off. `stages` is new beside `all` and a list of steps ([Checkpoints as the run goes](docs/models/call.md#checkpoints-as-the-run-goes)).
 - **The lines under How look like those on the map.** In one person's day in Explain, the line of walk is dotted, of bike dashed, of car solid and of transit double, as the map draws those trips. On a phone, "chosen later" beside the hours is no longer cut off.
 - **A run whose skims do not fit in memory waits far less for the disk.** Every chunk of a step used to look up its few cells in every matrix again, one page of the disk after another. A step now reads each matrix once and keeps the values that its own trips need, in at most `chunk_mb` more memory for each process.
   Scheduling and mode choice gain most. The choices are the same, and so are runs whose skims fit in memory ([Chunks](docs/workers-memory-chunks.md#chunks-chunk_mb)).
