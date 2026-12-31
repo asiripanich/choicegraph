@@ -11,6 +11,16 @@ export const Stopped = createContext(false);
 export const GONE = "The app has stopped, so nothing can be saved from this page. Start choicegraph ui again and open the address it prints. What you saved before is in the project's files.";
 const gone = () => Object.assign(new Error(GONE), { stopped: true });
 
+// An answer that comes while a button is held down waits until it is let go: it may move what is under the pointer, and a click that ends
+// on something else than it began on is none. Not for longer than a second: a drag goes on for as long as it likes.
+let held = null;
+addEventListener("pointerdown", () => {
+  let go;
+  const mine = held = Object.assign(new Promise((ready) => { go = ready; }), { end: () => { go(); if (held === mine) held = null; } });
+  setTimeout(mine.end, 1000);
+}, true);
+for (const up of ["pointerup", "pointercancel"]) addEventListener(up, () => { if (held) setTimeout(held.end); }, true);  // after the click that it makes
+
 export async function api(path, body) {
   const init = { headers: { "X-Token": TOKEN } };
   if (PROJECT) init.headers["X-Project"] = encodeURIComponent(PROJECT);
@@ -22,6 +32,7 @@ export async function api(path, body) {
   const res = await fetch(`/api/${path}`, init).catch(() => { throw gone(); });
   if (res.status === 403) throw gone();  // started again at the same address: that one wants its own token
   const out = await res.json();
+  await held;
   if (!res.ok) throw new Error(out.error || res.statusText);
   return out;
 }

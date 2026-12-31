@@ -4103,6 +4103,27 @@ def test_a_summary_is_made_changed_and_taken_away_with_no_file_opened(app, city,
     assert file.read_text(encoding="utf-8") == was
 
 
+def test_an_answer_that_comes_in_the_middle_of_a_click_waits_for_its_end(app, page):
+    """It would move the button away, and the click would be none."""
+    go(page, app, "summary/")
+    page.get_by_label("The rows of").select_option("persons")
+    page.get_by_role("button", name="Spread").click()
+    page.get_by_label("The number").fill("age")
+    page.get_by_label("The edges").fill("0, 40")
+    page.get_by_label("Name").fill("everybody")
+    page.get_by_label("Only where").fill("age >")
+    page.locator(".fit.bad").wait_for()
+    save = page.get_by_role("button", name="Save the summary")
+    with held_back(page, r"/api/summary/shown"):
+        page.get_by_label("Only where").fill("")
+        page.wait_for_timeout(300)  # it is asked
+        save.hover()
+        page.mouse.down()
+    page.wait_for_timeout(300)  # it is answered
+    page.mouse.up()
+    page.locator("#panel-everybody").wait_for()
+
+
 def test_a_summary_is_made_on_a_phone(app, page):
     page.set_viewport_size({"width": 390, "height": 844})
     go(page, app, "summary/cars")
