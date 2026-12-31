@@ -2,11 +2,11 @@
 
 # Open or make a project in the app
 
-**`choicegraph ui`, in a folder that holds no project, opens on a page that lists your projects and makes new ones: from a starter, from a project of yours,
-or from ActivitySim's configs.** With this page, the only command to type is the one that starts [the app](ui.md).
+**`choicegraph ui`, in a folder that holds no project, opens on a page that lists your projects and makes new ones: from a starter, from an example,
+from a project of yours, or from ActivitySim's configs.** With this page, the only command to type is the one that starts [the app](ui.md).
 
 
-![The first page of the app: at the left the projects opened on this computer, at the right a new project from the MTC starter, and one from ActivitySim's configs](https://cg.amarin.dev/stable/_images/ui-start.png)
+![The first page of the app: at the left the projects opened on this computer, at the right a new project from the Brisbane example, with the button Create and download 520 MB, and one from ActivitySim's configs](https://cg.amarin.dev/stable/_images/ui-start.png)
 
 From a project that is open, **Projects**, beside its name at the top, leads here.
 
@@ -14,21 +14,38 @@ From a project that is open, **Projects**, beside its name at the top, leads her
 |---|---|
 | go on with a project | click it in the list |
 | open one that is not listed | press **Another folder…**, go to its folder, then **Open this project** |
-| start a new region | [make one from a starter](#a-new-project) |
+| start a new region | [make one from a starter or an example](#a-new-project) |
 | bring a model from ActivitySim | [import its configs](#from-activitysim) |
 
 The list holds the last 12 projects that you opened on this computer. The × takes one off the list, and its folder stays as it is.
 
 ## A new project
 
-Pick **MTC**, **SANDAG** or **A project of mine** to start from. Give it a name, and the folder that it goes in.
+
+```text
+pick one  ──►  name it  ──►  Create and download  ──►  Run tab: the data arrives  ──►  Start the run
+```
+
+| Pick | What you get | Downloads |
+|---|---|---|
+| **Bay Area (MTC)** | ActivitySim's small example of San Francisco, the quickest to run | 8 MB |
+| **San Diego (SANDAG)** | SANDAG's model. You bring its data: the Run tab says which files | nothing |
+| **Brisbane, with road traffic** | South East Queensland with every home, road traffic in a loop, estimations and calibrations. A whole run takes about half an hour | 520 MB |
+| **Bay Area, with road traffic** | MTC's small example with its roads and transit lines, in a loop | 22 MB |
+| **ActivitySim's examples** | San Francisco with vehicles, Atlanta, Washington, Seattle, Southeast Michigan | 60 to 90 MB |
+| **A project of mine** | a copy of, or one that reads from, a project you have | nothing |
+
+**The button says how much it downloads**, and the download starts by itself. A run can start once all of it is there. **Stop** ends a download; the **Run** tab then
+names what is missing, with [**Get it**](ui-run.md#when-the-button-is-grey). The two examples with road traffic need AequilibraE, and the page says so when it is not installed.
+
+A project from a starter can hold either of these:
 
 | It holds | Good for |
 |---|---|
 | **Only what you change** | most projects. The rest is read from the starter each time, with its later fixes |
 | **A copy of every file** | a model of your own that no update should touch |
 
-**Make it** opens the new project on the Run tab, which says what data it still needs ([your data files](ui-project.md)).
+A project from an example always holds every file.
 
 ## From ActivitySim
 
@@ -42,7 +59,7 @@ in the project's folder, too. [Import your ActivitySim configs](https://cg.amari
 
 ## The data
 
-A new project has no data yet. The **Run** tab names each file that is missing, and [**Get it**](ui-run.md#when-the-button-is-grey) downloads the ones that the project knows a source of.
+A project that you import, or make from one of yours, has no data yet. The **Run** tab names each file that is missing, and [**Get it**](ui-run.md#when-the-button-is-grey) downloads the ones that the project knows a source of.
 
 ## Several projects at once
 

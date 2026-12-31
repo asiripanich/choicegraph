@@ -1,0 +1,85 @@
+# What `choicegraph new --from NAME` and the first page of the app make a project from, beside the starters and a project of one's
+# own: the examples of the repository, whose files ship with choicegraph (setup.py). A project made from one is a copy of every
+# file, with no data: the entries of fetch: bring them.
+#
+#   title, says   as the app lists it          mb      what its data are to download, about
+#   group         the heading in the app       needs   a Python package that a run needs and choicegraph does not install
+#   folder        the project, from the repository's root; what it extends comes with it
+#   also          {folder in the new project: folder of the repository}, copied as they are
+#   write         {file of the new project: its text}
+#   replace       {files of the new project: {text: text}}, what differs now that the folders lie otherwise
+#   activitysim   the model of examples/activitysim whose data a command brings (examples/activitysim/data.py)
+#   starter       an entry that only names a starter of an extension and says what its data are
+starters:
+  activitysim/mtc: {title: "Bay Area (MTC)", mb: 8, says: "ActivitySim's small example of San Francisco: 25 zones, 5,000 homes."}
+  activitysim/sandag: {title: "San Diego (SANDAG)", says: "SANDAG's model. You bring its data."}
+
+examples:
+  brisbane:
+    title: Brisbane, with road traffic
+    group: From open data
+    says: "South East Queensland: 2,121 zones, every home, and the cars on the roads until the times settle. A whole run takes about half an hour. With its estimations and calibrations."
+    mb: 520
+    needs: aequilibrae
+    folder: examples/brisbane/calibrated
+    also: {survey/packages: examples/brisbane/survey/packages}
+    write:
+      survey/project.yaml: |
+        # The South East Queensland Travel Survey of 2017 to 2024, which the estimations are fitted on.
+        extends: ..
+        run: [activitysim]          # an estimation has no use for the roads
+        skims: ../../inputs/skims.omx    # from survey/inputs/
+        inputs:   # households and persons have the names that the project gives them, in survey/inputs/
+          zones: ../../inputs/zones
+          school_times: ../../inputs/school_times
+          links: null
+          tours: tours
+          trips: trips
+          joint_tour_participants: joint_tour_participants
+    replace:
+      project.yaml:
+        "../../project/inputs/": ""
+        "../project/inputs/": "inputs/"
+        "fetch:\n": |
+          fetch:
+            the travel survey and the calibration targets:
+              files: [../survey/inputs/households, ../survey/inputs/persons, ../survey/inputs/tours, ../survey/inputs/trips, ../survey/inputs/joint_tour_participants, ../calibrations/homes/cars.csv]
+              command: "{python} -m choicegraph.example_data brisbane {here}"
+      estimations/*/estimation.yaml: {"survey: ../../../survey": "survey: ../../survey"}
+  bay-area-roads:
+    title: Bay Area, with road traffic
+    group: From open data
+    says: "The MTC example with its car trips on MTC's road network, in a loop, and its transit lines."
+    mb: 22
+    needs: aequilibrae
+    folder: examples/mtc/loop
+  mtc-extended:
+    title: San Francisco, with vehicles
+    group: ActivitySim's examples
+    says: "ActivitySim's extended MTC example: the type of each vehicle, chargers and more."
+    mb: 60
+    activitysim: mtc-extended
+  arc:
+    title: Atlanta
+    group: ActivitySim's examples
+    says: "The model of the Atlanta Regional Commission, on a small part of the region."
+    mb: 60
+    activitysim: arc
+  mwcog:
+    title: Washington, DC
+    group: ActivitySim's examples
+    says: "MWCOG's model, on a small part of the region."
+    mb: 60
+    activitysim: mwcog
+  psrc:
+    title: Seattle
+    group: ActivitySim's examples
+    says: "PSRC's model, on a small part of the region. A run takes some minutes."
+    mb: 90
+    activitysim: psrc
+  semcog:
+    title: Southeast Michigan
+    group: ActivitySim's examples
+    says: "SEMCOG's model, on a small part of the region. A run takes some minutes."
+    mb: 60
+    activitysim: semcog

@@ -1,5 +1,5 @@
-// The first page: the projects that were opened on this computer, and three ways to a new one: a starter, a project of one's own, or
-// ActivitySim's configs. What it asks is in ui/start.py. A project opens in this window, at an address of its own.
+// The first page: the projects that were opened on this computer, and the ways to a new one: a starter or an example, a project of
+// one's own, or ActivitySim's configs. What it asks is in ui/start.py. A project opens in this window, at an address of its own.
 import { html, render, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, focusOn, plural } from "./common.js";
 import { whole } from "./compare-numbers.js";
@@ -50,24 +50,28 @@ function ago(when) {
 const Named = ({ value, set, hint }) => html`<div class="st-field"><label><span>Name</span><input class="txt" value=${value} placeholder=${hint} onInput=${(e) => set(e.target.value)} /></label></div>`;
 
 // ---------------------------------------------------------------------- a new project
+const size = (mb) => mb >= 1000 ? `${(mb / 1000).toFixed(1)} GB` : `${mb} MB`;
+
 function New({ start }) {
   const [from, setFrom] = useState(start.starters.length ? start.starters[0].ref : MINE), [mine, setMine] = useState("");
   const [extend, setExtend] = useState(true), [name, setName] = useState(""), [folder, setFolder] = useState(start.here), [busy, why, ask] = useAsked();
-  const starter = start.starters.find((s) => s.ref === from), source = starter ? starter.ref : mine;
+  const starter = start.starters.find((s) => s.ref === from), source = starter ? starter.ref : mine, groups = [...new Set(start.starters.map((s) => s.group))];
   const make = async (e) => {
     e.preventDefault();
     const out = await ask("start/new", { name, folder, source, extend });
     if (out) location.assign(out.address + NEXT);
   };
   const way = (on, head, says) => html`<label class="st-way"><input type="radio" name="st-way" checked=${extend === on} onChange=${() => setExtend(on)} /><span><b>${head}</b><small>${says}</small></span></label>`;
-  return html`<form class="ccard st-card" aria-labelledby="st-starter" onSubmit=${make}><h2 id="st-starter">From a starter</h2>
-    <div class="cviews" role="group" aria-label="Start from">${start.starters.map((s) => html`<button type="button" key=${s.ref} aria-pressed=${from === s.ref} onClick=${() => setFrom(s.ref)}>${s.name.toUpperCase()}</button>`)}
-      <button type="button" aria-pressed=${from === MINE} onClick=${() => setFrom(MINE)}>A project of mine</button></div>
-    ${starter ? html`<p class="mut">${starter.says}</p>` : html`<${FolderBox} label="Project" hint="its folder" value=${mine} set=${setMine} here=${start.here} can=${(f) => f.project} lacks="This folder holds no project." />`}
+  const choice = (ref, head, says, mb) => html`<label key=${ref} class="st-way st-choice"><input type="radio" name="st-from" checked=${from === ref} onChange=${() => setFrom(ref)} /><span><b>${head}</b>${mb ? html` <span class="mut sm">${size(mb)}</span>` : null}${from === ref && says ? html`<small>${says}</small>` : null}</span></label>`;
+  return html`<form class="ccard st-card" aria-labelledby="st-starter" onSubmit=${make}><h2 id="st-starter">From a starter or an example</h2>
+    <fieldset class="st-ways st-from"><legend class="sr-only">Start from</legend>
+      ${groups.map((group) => html`<p key=${group} class="st-group">${group}</p>${start.starters.filter((s) => s.group === group).map((s) => choice(s.ref, s.name, s.says, s.mb))}`)}
+      <p class="st-group">Your own</p>${choice(MINE, "A project of mine", "A copy of it, or what you change over it.", 0)}</fieldset>
+    ${starter ? null : html`<${FolderBox} label="Project" hint="its folder" value=${mine} set=${setMine} here=${start.here} can=${(f) => f.project} lacks="This folder holds no project." />`}
     <${Named} value=${name} set=${setName} hint="my_region" /><${FolderBox} label="In the folder" value=${folder} set=${setFolder} here=${start.here} />
-    <fieldset class="st-ways"><legend class="sr-only">What the new project holds</legend>
-      ${way(true, "Only what you change", starter ? "The rest is read from the starter, with its later fixes." : "The rest is read from that project, as it is then.")}${way(false, "A copy of every file", "All of it is yours to change, and nothing changes by itself.")}</fieldset>
-    <button class="btn strong" disabled=${busy || !name.trim() || !source.trim()}>${busy ? "Making it…" : "Make it"}</button><${Why} text=${why} /></form>`;
+    ${starter && starter.example ? null : html`<fieldset class="st-ways"><legend class="sr-only">What the new project holds</legend>
+      ${way(true, "Only what you change", starter ? "The rest is read from the starter, with its later fixes." : "The rest is read from that project, as it is then.")}${way(false, "A copy of every file", "All of it is yours to change, and nothing changes by itself.")}</fieldset>`}
+    <button class="btn strong" disabled=${busy || !name.trim() || !source.trim()}>${busy ? "Making it…" : starter && starter.mb ? `Create and download ${size(starter.mb)}` : "Make it"}</button>${name.trim() ? null : html`<span class="mut sm st-needs">Type a name first.</span>`}<${Why} text=${why} /></form>`;
 }
 
 // ---------------------------------------------------------------------- from ActivitySim

@@ -85,7 +85,8 @@ fetch:
 ```
 
 While one of the files is not there, `choicegraph lint`, a run and the app name it with this
-command. Only the app runs it, when you press **Get it**: `choicegraph fetch` shows it, as it is code of the project's own.
+command. The app runs it when you press **Get it**, and `choicegraph fetch` shows it and runs it only with
+[`--run`](https://cg.amarin.dev/stable/cli.html#fetch), as it is code of the project's own.
 
 In the command, `{inputs}` is the folder that the run reads its inputs from, `{here}` the folder of this `project.yaml`
 and `{python}` the Python that choicegraph runs on. They are filled in as whole paths, so the command works from any folder.
