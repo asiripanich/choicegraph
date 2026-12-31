@@ -34,7 +34,7 @@ A faster run is only worth having if the results agree: they do, and [Match with
 
 On the Mac, the whole of San Diego took 109 minutes and the whole Bay Area 5.1 minutes, although San Diego has fewer households: 1.28 million, against 2.9 million.
 
-The main reason is the skims, the table of travel times and distances between zones. The Bay Area's skims are about 3 GB and fit in the Mac's memory. San Diego's store is 57.9 GB, more than the Mac's 36 GB, so when the skims do not fit, the run has to read them from disk. The 0.6.0 run read 2,559 GB from disk.
+The main reason is most likely the skims, the table of travel times and distances between zones. The Bay Area's skims are about 3 GB and fit in the Mac's memory. San Diego's store is 57.9 GB, more than the Mac's 36 GB, so when the skims do not fit, the run has to read them from disk. The 0.6.0 run read 2,559 GB from disk.
 
 ```{image} _static/performance/skims-vs-memory.svg
 :alt: The skims of San Diego, 57.9 GB, do not fit in the Mac's 36 GB of memory. The Bay Area's skims, about 3 GB, do fit.
