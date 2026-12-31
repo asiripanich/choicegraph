@@ -2,24 +2,20 @@
 all worked out again from the saved run as `choicegraph explain` does (core.saved.asked).
 
     read         every option of a choice; of a zone, among those that the run drew, or among all of them
-    turns        how far a part of the utility must move before the choice is another
     zones_read   what a model knows of the zone its chooser lives or works in
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
 
-import numpy as np
 import polars as pl
 
-from ...errors import DataError, SpecError
+from ...errors import DataError
 from ...spec import ChoiceModel
 from ..choices.expected import by_simulation, saved_prices
-from ..choices.switch import turning_points
 from ..project import Project
-from ..saved.asked import Asked
+from ..saved.asked import SAME, Asked
 from ..saved.why import CANNOT
 from ..steps.call import ModelCall
 from ..tables import expr as cexpr
@@ -38,17 +34,9 @@ class Space:
     chance: list[float]
     utility: list[float]
     draw: list[float] | None  # the random draw of each in the run; None where it can't be made again, or there was none
+    lost: bool  # the run drew one for each option, and they can't be made again
     parts: dict[str, list[float]]  # a part of the utility (`labels:` of the spec) -> what it adds to each option
     notes: list[str]  # what is not as the run had it
-
-
-@dataclass(frozen=True)
-class Turn:
-    """A part of the utility that changes the choice by itself, with the same random draws."""
-
-    part: str
-    times: float  # how many times as much it counts then: 0.8 for a fifth less
-    option: int  # what is taken then
 
 
 def read(part: Project, model: str, key: int, every_zone: bool = False) -> Space:
@@ -67,13 +55,17 @@ def read(part: Project, model: str, key: int, every_zone: bool = False) -> Space
     rows = rows.sort("prob", descending=True, maintain_order=True)
     parts = found.parts.pivot(on="label", index="place", values="value", aggregate_function="first")
     parts = rows.select("place").join(parts, on="place", how="left", maintain_order="left").fill_null(0.0)
-    drawn = not every_zone and bool(found.choosers["drawn"].all()) and not rows["draw"].null_count()
+    each = not every_zone and not rows["draw"].null_count()  # a random draw for each option
+    # theirs are the run's when the choice wins again, and the utilities are the run's when it has the logged chance again
+    again = bool(found.choosers["drawn"].all()) and abs(found.choosers["taken"][0] - choice["prob"][0]) <= SAME
+    drawn = each and again
     return Space(
         int(rows["place"].arg_min() or 0),
         rows["option"].to_list(),
         rows["prob"].to_list(),
         rows["utility"].to_list(),
         rows["draw"].to_list() if drawn else None,
+        each and not drawn,
         {label: parts[label].to_list() for label in found.parts["label"].unique(maintain_order=True)},
         [] if every_zone else notes,
     )
@@ -83,33 +75,6 @@ def draws_zones(run: OpenRun, options: Options, model: str) -> bool:
     """Whether the model chooses among a sample of the zones."""
     spec = _spec(options, model)
     return spec is not None and spec.sample is not None and spec.alternatives_from == run.tables.zones
-
-
-def turns(
-    part: Project, model: str, key: int, its: Space | None = None, says: Callable[[str], str] = str
-) -> tuple[list[Turn], list[str]]:
-    """The parts that change the choice by themselves, the nearest first, and those that do not: each as `read` has it, all of
-    it. A part that is only a constant, or a yes or no, is in neither, as it is no amount. its: the choice, where it has been
-    read. says: the words of a part, which it then goes by here; parts with the same words count for more or less together, as
-    a screen shows them as one. Raises one of CANNOT where the draws of the run can't be made again."""
-    if part.decl.method != "eet":
-        raise SpecError("the run kept no random draws to choose again with (method: eet does)")
-    asked, choice = _asked(part, model, key, "run")
-    found, its = asked.switches(choice, {}, turns=False)[0], its or read(part, model, key)
-    if its.draw is None or not found.choosers["drawn"].all():
-        raise DataError("the random draws of this choice cannot be made again")
-    total, took = np.array([np.add(its.utility, its.draw)]), np.array([its.took])
-    named = {words: np.zeros(total.shape) for words in dict.fromkeys(map(says, found.labels))}
-    for label, adds in its.parts.items():
-        if says(label) in named:
-            named[says(label)] += adds
-    moved = []
-    for words, value in named.items():
-        for times, at in turning_points(total, value, took):
-            if np.isfinite(times[0]):
-                moved.append(Turn(words, float(times[0]), its.options[at[0]]))
-    moved.sort(key=lambda turn: abs(turn.times - 1))
-    return moved, [words for words in named if words not in {turn.part for turn in moved}]
 
 
 def _asked(part: Project, model: str, key: int, sample: str) -> tuple[Asked, pl.DataFrame]:

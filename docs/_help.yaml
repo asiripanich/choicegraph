@@ -105,7 +105,9 @@
 
 # ---- Explain
 - {at: explain, name: Follow a household through its day, says: ["Pick a household, or find one by its number.", "The map and the timeline show who goes where. Play the day moves them."], video: households, docs: ui-results#explain}
+- {at: explain, name: Look at a random household, says: ["Press Random, the button with a die, and again for another one.", "Every household of the run is as likely as the others. Press ‹ for the one before."], video: random-household, docs: ui-results#find-a-household}
 - {at: explain, name: Ask why somebody chose something, says: ["Click a choice in the list of a person.", "The bars say which parts of the utility favoured it, and which did not."], video: households, docs: ui-results#one-choice}
+- {at: explain, name: See why the likeliest was not chosen, says: ["With explicit error terms (method: eet), a bar is utility plus a random draw. The one furthest right was chosen.", "The draw is what the model does not observe. A utility has no zero, so only differences count.", "Sample correction makes up for zones that are drawn more often than others."], video: total-utility, docs: ui-results#one-choice}
 - {at: explain, name: See how each trip was made, says: ["Click a person. The timeline then has a line for each mode, such as walking or transit.", "Each line is drawn as the map draws a trip by that mode."], video: households, docs: ui-results#one-person}
 - {at: explain/model, name: Explain a whole model, says: ["Pick an alternative to see who chose it, and what sets them apart from those who did not."], video: explain-a-whole-model, docs: ui-whole-model}
 - {at: explain/model, name: Ask what if one part counted more, says: ["Pick a part of the utility, such as parking, and drag the slider.", "Only this model is made again. For the whole effect, run a scenario."], video: explain-a-whole-model, docs: ui-whole-model#what-if}

@@ -154,7 +154,7 @@ def test_a_model_of_a_kind_that_can_not_be_worked_out_again(tmp_path):
     day_project.run(root)
     said = answer(screen(root), "choice", run="base", id=1, choice="tour_od_choice:1")
     assert "a step of activitysim.od cannot be called on its own yet" in said["why"] and "\n" not in said["why"]
-    assert said["options"] is said["every"] is said["turns"] is None and said["notes"] == []
+    assert said["options"] is said["every"] is None and said["notes"] == []
 
 
 def test_a_run_whose_skims_are_gone_and_back(runs):

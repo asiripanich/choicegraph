@@ -1,5 +1,5 @@
 """What a choice was made from (core.diary.space): every option again, with its chance, the parts of its utility and its random
-draw, worked out from the rows of one household; and what would have changed the choice."""
+draw, worked out from the rows of one household."""
 
 import math
 import shutil
@@ -22,8 +22,8 @@ from choicegraph.core.diary.opened import OpenRun
 from choicegraph.core.diary.options import Options
 from choicegraph.core.project import Project
 from choicegraph.core.saved.asked import Asked
-from choicegraph.errors import DataError, SpecError
-from day_project import AT_HOME, FAMILY, MADE_UP, ONE_HOUR, TWO_TOURS, another, chosen_by, unlike, untrue
+from choicegraph.errors import DataError
+from day_project import FAMILY, MADE_UP, ONE_HOUR, TWO_TOURS, another, chosen_by, unlike
 from projects import rewrite
 
 
@@ -115,53 +115,6 @@ def test_which_models_draw_a_sample_of_the_zones(run):
     options = Options(run)
     draws = {model for model in run.project.log.models if space.draws_zones(run, options, model)}
     assert draws == {"workplace_location"}
-
-
-# --------------------------------------------------------------------------- what would have changed it
-@pytest.mark.parametrize("household", [FAMILY, TWO_TOURS, AT_HOME, MADE_UP + 13])
-@pytest.mark.slow
-def test_a_turn_changes_the_choice_and_nothing_nearer_does(run, household):
-    part = lent(run, household)
-    for c in chosen_by(run, household)[1]:
-        assert untrue(part, c) == []
-        moved, still = space.turns(part, c.model, c.key)
-        named = {turn.part for turn in moved} | set(still)
-        # a constant and a yes or no are no amounts, which could be more or less
-        assert set(space.read(part, c.model, c.key).parts) - named <= {"car", "bus", "early", "sample correction"}
-
-
-def test_a_turn_is_of_the_whole_part_that_is_shown(folder):
-    """Also where its label takes in a constant, beside the minutes."""
-    run = OpenRun(another(folder, "mixed", **{"models/trip_mode_choice": ("[walk, wait]", "[walk, wait, bus]")}))
-    for household in (MADE_UP, MADE_UP + 9):
-        part = lent(run, household)
-        for c in chosen_by(run, household)[1]:
-            assert c.model != "trip_mode_choice" or untrue(part, c) == []
-
-
-def test_parts_with_the_same_words_turn_together(run):
-    """The page has one bar for them: here a constant is in it too, beside the minutes."""
-    words = {"the way": "getting there", "bus": "getting there", "income": "money", "what is in reach": "money"}
-    apart, says = 0, lambda label: words.get(label, label)
-    part = lent(run, MADE_UP + 13)
-    for c in chosen_by(run, MADE_UP + 13)[1]:
-        if c.model in ("trip_mode_choice", "auto_ownership"):
-            assert untrue(part, c, says) == []
-            (moved, still), (alone, _) = (space.turns(part, c.model, c.key, says=how) for how in (says, str))
-            assert not ({turn.part for turn in moved} | set(still)) & words.keys()
-            apart += [turn.times for turn in moved] != [turn.times for turn in alone]
-    assert apart  # it is not the same as turning each by itself
-
-
-def test_a_run_without_draws_can_not_tell_what_would_have_changed_a_choice(tmp_path):
-    root = day_project.make(tmp_path / "project", project="method: monte_carlo\n")
-    run = OpenRun(day_project.run(root))
-    part = lent(run, FAMILY)
-    _, chosen = chosen_by(run, FAMILY)
-    assert [why for c in chosen for why in unlike(part, c)] == []
-    assert space.read(part, "tour_mode_choice", 710).draw is None
-    with pytest.raises(SpecError, match="the run kept no random draws to choose again with"):
-        space.turns(part, "tour_mode_choice", 710)
 
 
 # --------------------------------------------------------------------------- what a model knows of a zone
@@ -270,8 +223,6 @@ def test_a_zone_that_is_not_among_those_drawn_again(folder):
     part = lent(run, MADE_UP + 3)
     with pytest.raises(DataError, match="workplace_location: this choice cannot be made again from what the run saved"):
         space.read(part, "workplace_location", 1031)
-    with pytest.raises(space.CANNOT):
-        space.turns(part, "workplace_location", 1031)
     assert len(space.read(part, "workplace_location", 1031, every_zone=True).options) == 6
 
 
@@ -293,8 +244,7 @@ def test_other_coefficients_give_another_chance_and_a_note(folder):
     logged = next(c.chance for c in chosen_by(run, MADE_UP + 3)[1] if c.key == 103101)
     assert abs(its.chance[its.took] - logged) > 0.01 and its.draw is None
     assert len(its.notes) == 1 and "not the chance here" in its.notes[0]
-    with pytest.raises(space.CANNOT, match="the random draws of this choice cannot be made again"):
-        space.turns(part, "trip_mode_choice", 103101)
+    assert its.lost  # there were draws, and the utilities that they were added to are not the run's
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows does not let go of the skims while they are open")

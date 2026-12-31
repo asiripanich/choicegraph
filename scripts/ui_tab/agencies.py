@@ -82,7 +82,7 @@ def make(name: str, folder: Path, examples: Path, cache: Path) -> None:
     text = _once(
         text,
         "method: monte_carlo\n",
-        "method: eet  # keeps the draw of each option: what would have changed a choice\n",
+        "method: eet  # keeps the draw of each option: so that Explain shows each total utility\n",
     )
     tables = yaml.safe_load(text)["inputs"]
     _cut(inputs, tables, HOMES[name])

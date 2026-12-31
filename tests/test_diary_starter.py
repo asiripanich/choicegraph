@@ -17,7 +17,7 @@ from choicegraph.core.diary.opened import OpenRun
 from choicegraph.ui.dashboard import Dashboard
 from choicegraph.ui.households import Households, ask
 from choicegraph.ui.workspace import Workspace
-from day_project import chosen_by, unlike, untrue, wrong_with
+from day_project import chosen_by, unlike, wrong_with
 from mtcdata import copy_slice, copy_starter
 
 pytestmark = [pytest.mark.slow, pytest.mark.xdist_group("diary starter")]  # they share a run of the starter
@@ -28,7 +28,7 @@ PRICED, NO_DRAWS = {"workplace_location", "school_location"}, {"trip_scheduling"
 
 @pytest.fixture(scope="module")
 def folder(tmp_path_factory) -> Path:
-    """A run of the starter whose random draws can be made again (`method: eet`), to tell what would have changed a choice."""
+    """A run of the starter whose random draws can be made again (`method: eet`), to tell the total utility of each option."""
     here = tmp_path_factory.mktemp("starter")
     project, data = copy_starter(here / "mtc"), copy_slice(here / "data")
     settings = (project / "project.yaml").read_text(encoding="utf-8")
@@ -75,8 +75,8 @@ def test_the_days_of_a_whole_model_hold_together(run, folder):
 
 def test_every_model_is_worked_out_again_from_the_rows_of_one_household(run):
     """Household after household, until each model has given the chance again that the run logged, with the draws that the run
-    made and the truth of what would have changed it. Whatever is not as the run had it says so."""
-    households, left, turned = made(run), set(run.project.log.models), set[str]()
+    made. Whatever is not as the run had it says so."""
+    households, left = made(run), set(run.project.log.models)
     assert len(left) > 30
     said: list[str] = []
     while left:  # the household that has the most models to add for the choices that it takes
@@ -95,9 +95,6 @@ def test_every_model_is_worked_out_again_from_the_rows_of_one_household(run):
                 continue
             assert wrong == []
             left.discard(c.model)
-            if c.model not in turned | NO_DRAWS:
-                turned.add(c.model)
-                assert untrue(part, c) == []
     assert len(said) < 15, said
 
 

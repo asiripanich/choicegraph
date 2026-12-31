@@ -25,7 +25,8 @@
 .hh-step { flex: none; display: flex; border: 1px solid var(--edge); border-radius: 7px; }
 .hh-step button { border: 0; background: transparent; padding: 3px 9px; line-height: 1.5; }
 .hh-step button + button { border-left: 1px solid var(--edge); }
-.hh-step button:hover:not(:disabled) { background: var(--soft); }
+.hh-step button[aria-disabled="true"] { opacity: .4; cursor: default; }
+.hh-step button:hover:not([aria-disabled="true"]) { background: var(--soft); }
 .hh-chips::-webkit-scrollbar { display: none; }  /* Safari before 18.2 knows no scrollbar-width */
 .hh-chips { flex: 0 1 auto; min-width: 0; display: flex; gap: 4px; margin: -4px 0; padding: 4px 24px 4px 6px; overflow-x: auto; scrollbar-width: none; -webkit-mask: var(--hh-more); mask: var(--hh-more); --hh-more: linear-gradient(90deg, #000 calc(100% - 24px), transparent); }  /* fades where it goes on */
 .hh-chip { flex: none; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px 0 6px; border: 1px solid transparent; border-radius: 15px; background: transparent; color: var(--mut); }
@@ -35,6 +36,7 @@
 .hh-right { flex: none; margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .hh-right select { max-width: 180px; padding: 6px 8px; }
 .hh-right .btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; }
+.hh-right .btn .hh-word { text-box: trim-both cap alphabetic; position: relative; top: .5px; }  /* the capitals, not the line, are level with the icon, whatever the font */
 .hh-right .btn[aria-expanded="true"] { background: var(--hover); }
 
 /* the box that finds a household */
@@ -230,9 +232,30 @@ button.hh-b:hover { filter: brightness(.94); }
 .hh-draw { font-weight: 600; }
 .hh-draw .hh-two i { background: light-dark(#8d8f9d, #747684); border-radius: 3px; }
 
-/* what would have changed it */
-.hh-swing { width: calc(100% + 12px); margin: 0 -6px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 3px 6px; border: 0; border-radius: 6px; background: transparent; text-align: left; }
-.hh-swing:hover { background: var(--soft); }
+/* a list with totals: a bar is the utility and its random draw, and the mark is their total */
+.hh-totals .hh-op, .hh-head { grid-template-columns: minmax(0, 1fr) 32% 56px 46px; gap: 7px; }
+.hh-totals.hh-looks .hh-op, .hh-head.hh-looks { grid-template-columns: 16px minmax(0, 1fr) 32% 56px 46px; }
+.hh-head { display: grid; align-items: end; margin: 0 -6px; padding: 0 6px 2px; font-size: var(--t-small); color: var(--mut); }
+.hh-head > :first-child { grid-column: -4; }
+.hh-head button { padding: 0; border: 0; background: transparent; font: inherit; color: var(--acc); text-align: right; white-space: nowrap; }
+.hh-head button[aria-pressed="true"] { font-weight: 600; }
+.hh-head > span.hh-total, .hh-head > span.hh-chance { text-align: right; }
+.hh-boxed, .hh-box.hh-totals { scrollbar-gutter: stable; }
+.hh-boxed { overflow: hidden; }
+.hh-gap { text-align: right; white-space: nowrap; }
+.hh-taken .hh-gap { font-weight: 600; }
+.hh-sum { position: relative; height: 14px; }
+.hh-sum i { position: absolute; top: 2px; bottom: 2px; left: 0; }
+.hh-det { background: light-dark(#cbb8f3, #5b4690); }
+.hh-taken .hh-sum .hh-det { background: var(--acc); }
+.hh-plus { background: light-dark(#8d8f9d, #747684); }  /* the grey of the random draw below the list */
+.hh-minus { background: repeating-linear-gradient(135deg, light-dark(#6d6f7d, #b4b6c4) 0 2px, transparent 2px 4.5px); box-shadow: inset 0 0 0 1px light-dark(#8d8f9d, #747684); }
+.hh-end { background: light-dark(#17171c, #f2f2f5); }
+.hh-sum .hh-end { top: -1px; bottom: -1px; width: 2px; margin-left: -1px; }
+.hh-cut { position: absolute; top: 0; left: -8px; line-height: 14px; font-weight: 400; color: var(--mut); }
+.hh-keys { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 2px 0 6px; font-size: var(--t-small); color: var(--mut); }
+.hh-keys i { display: inline-block; width: 12px; height: 8px; margin-right: 5px; }
+.hh-keys b { display: inline-block; width: 2px; height: 11px; margin: 0 6px -1px 0; }
 
 /* the small maps */
 .hh-minis { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 9px; }
@@ -365,4 +388,5 @@ button.hh-b:hover { filter: brightness(.94); }
 .hh-i-dot { --hh-mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M12 8.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7z%22/%3E%3C/svg%3E"); }
 .hh-i-play { --hh-mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M7 4.500v15l12-7.500-12-7.500z%22/%3E%3C/svg%3E"); }
 .hh-i-pause { --hh-mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M6.500 5h4v14h-4V5zm7 0h4v14h-4V5z%22/%3E%3C/svg%3E"); }
+.hh-i-dice { --hh-mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath fill-rule=%22evenodd%22 d=%22M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zm0 2a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z%22/%3E%3Ccircle cx=%228.500%22 cy=%228.500%22 r=%221.700%22/%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%221.700%22/%3E%3Ccircle cx=%2215.500%22 cy=%2215.500%22 r=%221.700%22/%3E%3C/svg%3E"); }
 .hh-i-find { --hh-mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Cpath d=%22M10.500 4a6.500 6.500 0 1 0 4 11.600l4.400 4.500 1.500-1.500-4.500-4.400A6.500 6.500 0 0 0 10.500 4zm0 2a4.500 4.500 0 1 1 0 9 4.500 4.500 0 0 1 0-9z%22/%3E%3C/svg%3E"); }
