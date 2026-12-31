@@ -338,9 +338,9 @@ function WhoUses({ view, one, words, time, splits, slot }) {
       .map((v) => ({ ...v, range: v.of.map((x, k) => likely(x, all("sampled", runs[k], s) / one.who.seeds[runs[k]])) }));
     const most = Math.max(0.01, ...rows.flatMap((v) => [v.usual, ...v.range.map((r) => r[1])])), wide = (x) => `${100 * x / most}%`, between = ([low, high]) => `${Math.round(100 * low)} to ${Math.round(100 * high)}%`;
     return html`<table key=${s.by} class="cnet-who"><caption>${s.said}</caption><tbody>${rows.map((v) => html`<tr key=${v.value}><th scope="row">${v.said}${runs.length > 1 ? null : html`<small>likely ${between(v.range[0])}</small>`}</th>
-      <td class="cnet-share"><span aria-hidden="true">${v.of.map((x, k) => html`<span key=${k}><i style=${{ ...colour(runs[k]), width: wide(x) }}></i><u style=${{ left: wide(v.range[k][0]), width: wide(v.range[k][1] - v.range[k][0]) }}></u></span>`)}<b style=${{ left: wide(v.usual) }}></b></span></td>
+      <td class="cnet-share"><span aria-hidden="true">${v.of.map((x, k) => html`<span key=${k}><i style=${{ ...colour(runs[k]), width: wide(x) }}></i><u style=${{ left: wide(v.range[k][0]), width: wide(v.range[k][1] - v.range[k][0]) }}></u></span>`)}<b style=${{ left: wide(v.usual) }}></b></span><small style=${{ left: wide(v.usual), transform: `translateX(-${wide(v.usual)})` }}>all ${onLines ? "lines" : "roads"} ${part(v.usual)}</small></td>
       ${v.of.map((x, k) => html`<td key=${k}>${part(x)}${runs.length > 1 ? html`<small>${between(v.range[k])}</small>` : null}</td>`)}</tr>`)}</tbody></table>`;
-  })}<p class="csmall mut cnet-kinds">${runs.length > 1 ? runs.map((r) => html`<span key=${r}><i style=${colour(r)}></i><span class="mono">${r}</span></span>`) : null}<span><b class="cnet-mark"></b>Their share of ${everywhere(onLines)} in ${base}</span></p>
+  })}<p class="csmall mut cnet-kinds">${runs.length > 1 ? runs.map((r) => html`<span key=${r}><i style=${colour(r)}></i><span class="mono">${r}</span></span>`) : null}<span><b class="cnet-mark"></b>All ${onLines ? "lines" : "roads"}: their share of ${everywhere(onLines)} in ${base}</span></p>
     <p class="csmall mut cnet-kinds"><span><u class="cnet-range"></u>Where the share likely is, by about ${whole(least)} sampled trips</span></p>`;
 }
 

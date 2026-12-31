@@ -1126,10 +1126,11 @@ details.summary summary { cursor: pointer; }
 .cnet-share > span { position: relative; display: flex; flex-direction: column; gap: 3px; }
 .cnet-share span span { position: relative; height: 8px; display: flex; align-items: center; }
 .cnet-share i { height: 6px; min-width: 1px; border-radius: 0 3px 3px 0; opacity: .55; }
-.cnet-share u, .cnet-range { height: 8px; border: solid var(--mut); border-width: 0 1.5px; background: linear-gradient(var(--mut), var(--mut)) center / 100% 1.5px no-repeat; }
-.cnet-share u { position: absolute; top: 0; }
+.cnet-share u, .cnet-range { height: 2px; border-radius: 1px; background: var(--mut); }
+.cnet-share u { position: absolute; top: 3px; }
+.cnet-share small { position: relative; width: fit-content; margin-top: 3px; }
 .cnet-range { display: inline-block; width: 16px; flex: none; }
-.cnet-share b { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--ink); }
+.cnet-share > span > b { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--ink); }
 .cnet-mark { width: 2px; height: 12px; background: var(--ink); }
 
 /* what they could choose, beside what they chose */
