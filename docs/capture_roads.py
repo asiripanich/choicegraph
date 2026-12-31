@@ -21,14 +21,14 @@ ASKS = "results?base=base&runs=dearer_driving&show=roads"
 BAY = (0.52, 0.6)  # where the bay is on the map of the whole region, as shares of its width and height
 BRIDGE = "I-80 east, San Francisco"
 OVER = "20019"  # its link
-STREET = "8112"  # a link of a main road in Oakland
+STREET = "6640"  # a link of a main road in Oakland
 
 
 def picture(page: Page, path: Path) -> None:
-    """The part of the page from its row of looks down."""
+    """The part of the page from what the map says down."""
     page.mouse.move(0, 0)
     page.wait_for_timeout(2000)  # the map is painted
-    top, card = page.locator(".rlooks").bounding_box(), page.locator(".cmap").bounding_box()
+    top, card = page.locator(".cask").first.bounding_box(), page.locator(".cmap").bounding_box()
     assert top is not None and card is not None
     clip = {
         "x": card["x"] - 14,
@@ -77,7 +77,7 @@ def main(project: Path, out: Path, chromium: str | None = None) -> None:
             page.mouse.wheel(0, -300)
         picture(page, out / "ui-roads-who.png")
         page = browser.new_page(viewport={"width": 1400, "height": 1500}, device_scale_factor=1.5)
-        page.goto(f"{who}&pick=link:{STREET}")
+        page.goto(f"{who.replace('&runs=dearer_driving', '')}&pick=link:{STREET}")
         page.locator(".cnet-who").first.wait_for(timeout=120_000)
         page.locator(".cnet-card").screenshot(path=out / "ui-roads-who-link.png")
         smaller(out / "ui-roads-who-link.png")

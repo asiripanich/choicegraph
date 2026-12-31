@@ -6,6 +6,10 @@ can change between releases, and no compatibility shims are kept.
 ## Unreleased
 
 - **A run learns how much memory a block of your project takes.** A finished run in blocks keeps what its busiest block took, and the next run uses that and 15% more in place of the figure from the MTC region, which is well above what many projects take. So a small machine may run fewer and larger blocks ([Memory](docs/workers-memory-chunks.md#memory-memory)).
+- **Explicit error terms are drawn faster where a choice has many alternatives.** Before working out an alternative's error term, a check sees whether it could still beat the second best, and skips it where it cannot. The choices and margins are the same. In our test, drawing alone was about twice
+  as fast from 190 alternatives, and a whole run about 1% faster at best. Thanks to Pedro Camargo (#939).
+- **The app, online, runs several seeds.** **Runs with other seeds** is in its Run form, with no limit: the runs go one after the other, and Results pairs them and shows their range.
+  Before they start, the form says about how long they take. A saved run there takes about a tenth of the memory that it took ([Several seeds, for a range](docs/in-your-browser.md#several-seeds-for-a-range)).
 - **`choicegraph tune` finds how many blocks to run at once on your computer.** It times a few numbers in some minutes and saves the best as `max_workers:` in local.yaml, a ceiling: small runs stay small and `--workers N` still orders N. Runs made at once share it, and on another number of cores it is not used ([Find the best number for your computer](docs/workers-memory-chunks.md#find-the-best-number-for-your-computer-tune)).
 - **The top of the app takes two rows on a phone, whatever the project is called.** With a name as long as `brisbane`, "No problems" and Help fell to a row of their own. Help now stands beside the name, a long name is
   shortened, and problems are counted there only when there are some. A long name no longer cuts off Help in a window 1,280 pixels wide.
@@ -26,12 +30,16 @@ can change between releases, and no compatibility shims are kept.
   A setting that stays on this computer has a badge that says so ([Project settings](docs/ui-project.md)).
 - **Who gains no longer names a file that is the same in both runs.** Where the base came from another computer, or from the examples of the app, online, it could say "Windows.py is not in these numbers", though the scenario
   changed no such file.
-- **The views of Results in the app have shorter names**: Choices, Options, Map, Who gains, Network and Run details. A phone shows them in even rows of three ([Results](docs/ui-results.md#results)).
+- **The list at the left of Results says what to look at, and a choice model has tabs for how.** **Whole run** has Overview, Roads, Transit, Who gains and Run details, each where a run has it. Roads and Transit say how much more or less is driven, and how many more or fewer
+  get on, over the whole day. Choice models and Summaries stand under it, and each has only the tabs that can show it: Choices, Options, Map and Effect of each change. Network is no longer a tab, and **Who and what to count** stands above the tabs. The addresses of the views are
+  the same ([Results](docs/ui-results.md#results)).
 - **The app, its Help, the docs and the AI chat use the words of activity-based modelling.** Coefficients (were numbers), alternatives (options), choice models (decisions), Individual and Interactions (Each person and Together), Multinomial logit and Nested logit (Plain and
   With nests), Shadow pricing and Zone capacity (Make everyone fit and Places in a zone), Checkpoints (Places to carry on from), Volume / capacity (How full), Effect of each change (What did what), New uncertainty study, Goal seek (Find a value). A calibration has Targets, Coefficients to adjust and
   Method. The switch over a model has Labels, Names and YAML. A run gives simulated choices or probabilities, and Explain names each choice by its model. `asks:` in a `words.yaml` still gives such a name. No setting, command or file is renamed.
 - **A list can be a constant.** `constants.yaml` takes a list of numbers or words, such as `nonmotorized: [WALK, BIKE]`, and a formula asks `trip.mode in c.nonmotorized` or `not in`. The app's **Add a constant** and a scenario's box take a list with or without its brackets. A scenario can give it another list, and `choicegraph status` marks the steps
   that read it. `choicegraph import activitysim` keeps the names of the lists that its specs and formulas ask about, such as `TRANSIT_MODES` and `HHT_FAMILY`, where it wrote their members out ([Lists](docs/models/inputs.md#lists)).
+- **Who uses a road or a line, with a likely range.** The card of a road or a transit line that you pick has a range beside each group's share, as **39%, likely 26 to 54%**: the range holds the share that a run of every
+  household would give, about 95 times in 100 ([Who uses it](docs/ui-roads.md#who-uses-it)).
 - **Who uses it says when there are too few sampled trips to tell.** Where no road has enough at the time shown, the key and the list say so, and offer the whole day if that has enough. In the dark look, such roads are no longer
   nearly black on the map and nearly white in the key ([Who uses it](docs/ui-roads.md#who-uses-it)).
 - **Explain lists every choice in the order it was made.** Those with no real alternative, a chance of nearly 100%, stood folded at the end of their group. Each now stands in its place, in grey

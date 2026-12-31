@@ -18,6 +18,10 @@
     heads, panels         the tables of one number, and the others: `_what` here, and their rows in core.dashboard.rows
     left_out              model or summary -> why it has no panel
     command               the command that prints the same; None when the filters have no name yet
+    tabs                  each panel -> `could` and `map` -> why the base can't show what its choosers could choose, or the panel on a
+                          map; "" where it may
+    network               each run beside another -> roads and transit, those that both have -> the distance driven and the boardings
+                          of the whole day, [there, in the run]
 
 A run is one of three kinds: one run, a folder of seeds (`run --seeds`), taken seed by seed, or a study (`choicegraph
 study`), which stands in several columns: the project as it is, and each scenario it ran, with the ranges of its draws. A run
@@ -221,7 +225,13 @@ class Board:
     ) -> dict:
         """These runs beside the base, under the filters (table -> expression). bases: run -> the run that it stands beside instead,
         for those that have one of their own."""
-        return self.look(base, runs, filters, anyway, bases=bases).said
+        seen = self.look(base, runs, filters, anyway, bases=bases)
+        whole = {n: network.in_all(b.pairs) for n, b in seen.beside.items() if b.run.kind != STUDY}
+        return {
+            **seen.said,
+            "tabs": self._tabs(seen.ours[0], [p["name"] for p in seen.said["panels"]]),
+            "network": whole,
+        }
 
     def look(
         self,
@@ -321,6 +331,15 @@ class Board:
             "command": _command(beside, asked, named),
         }
         return View(said, first, ours, beside, without, warned, shown, rows)
+
+    def _tabs(self, run: Results, panels: Sequence[str]) -> dict[str, dict[str, str]]:
+        """Each panel -> `could` and `map` -> why this run can't show the panel there; "" where it may."""
+        if _stateless(run):
+            return {name: dict.fromkeys(("could", "map"), "the run keeps no tables") for name in panels}
+        with self._lock:
+            asked, placed = self._ask(run, lambda index: (index.no_choice_sets(), where.cannot(index)))
+        gone = f"{run.name} does not have it"
+        return {name: {"could": asked.get(name, gone), "map": placed.get(name, gone)} for name in panels}
 
     def pair(self, base: str, name: str, anyway: bool = False) -> tuple[Run, Beside]:
         """The base, and a run beside it as `look` puts it there, without their tables."""
@@ -655,7 +674,7 @@ class Board:
             "scenarios": scenarios,  # of a study: those that have a column each, beside that of its project as it is
             "ended": meta.get("ended"),
             "about": f"{whole}, {luck}",
-            "network": run.kind != STUDY and network.has(run.first),  # whether it put its trips on roads or lines
+            "network": [] if run.kind == STUDY else network.carried(run.first),  # what it put its trips on
             "benefits": run.kind != STUDY and self._tells_who_gains(run.first),
             "filters": reached,  # whether any filter reaches it; else only the segments worked out as it ended
         }

@@ -22,6 +22,8 @@ ROAD = ["link_id"]
 PIECE = ["from_node", "to_node", "type"]  # lines of one type between two nodes are drawn as one
 LINE = ["line", "type"]
 ENDS = ["from_node", "to_node"]
+ROADS, TRANSIT = "roads", "transit"
+IN_ALL = {ROADS: "vehicle_distance", TRANSIT: "boardings"}  # what a whole run says of each in one number
 
 Runs = Mapping[str, Sequence[Results]]  # by name: the run, or each of its seeds
 
@@ -43,11 +45,18 @@ class Network:
     totals: dict[str, dict[str, dict[str, float]]]  # run -> measure -> period, or "all"
 
 
-def has(run: Results) -> bool:
-    """Whether the run put its trips on roads or lines."""
-    return any((run.folder / "outputs").glob("*/links.parquet")) or any(
-        (run.folder / "outputs").glob("*/transit.parquet")
-    )
+def carried(run: Results) -> list[str]:
+    """Which of the two the run put its trips on, by what an assignment wrote into its folder: roads, transit."""
+    files, outputs = {ROADS: "links", TRANSIT: "transit"}, run.folder / "outputs"
+    return [what for what, name in files.items() if any(outputs.glob(f"*/{name}.parquet"))]
+
+
+def in_all(pairs: Sequence[tuple[Results, Results]]) -> dict[str, list[float]]:
+    """The distance driven and the boardings of a whole day, [in the base, in the run], where both say it: the same numbers as
+    `totals` of `side_by_side`, without the map."""
+    was, now = (_totals([pair[k] for pair in pairs]) for k in (0, 1))
+    each = {what: [t.get(m, {}).get("all") for t in (was, now)] for what, m in IN_ALL.items()}
+    return {what: both for what, both in each.items() if None not in both}  # type: ignore[misc]
 
 
 def side_by_side(runs: Runs) -> Network:
@@ -157,7 +166,6 @@ def lines_at(runs: Runs, start: int, end: int, kind: str) -> dict[str, dict[str,
 
 
 # --------------------------------------------------------------------------- who uses them
-ROADS, TRANSIT = "roads", "transit"
 Who = dict[str, dict[str, dict[str, float]]]  # split -> value -> period, or "all"
 
 
@@ -254,9 +262,10 @@ def _counted(users: pl.DataFrame, keys: list[str], amount: str, seeds: int, valu
     )
 
 
-def who(runs: Runs, what: str, here: pl.Expr, amount: str) -> dict[str, dict[str, Who]]:
-    """Who uses the links or pieces that `here` picks: `amount` and `sampled` -> run -> split -> value -> period."""
-    out: dict[str, dict[str, Who]] = {"amount": {}, "sampled": {}}
+def who(runs: Runs, what: str, here: pl.Expr, amount: str) -> dict[str, dict]:
+    """Who uses the links or pieces that `here` picks: `amount` and `sampled` -> run -> split -> value -> period. `sampled` is the
+    trips of all the run's seeds, and `seeds` -> run says how many these are: they are the same homes over again."""
+    out: dict[str, dict] = {"amount": {}, "sampled": {}, "seeds": {name: len(each) for name, each in runs.items()}}
     for name, each in runs.items():
         there = [t.filter(here) for run in each if (t := _users(run, what)) is not None]
         if not there:

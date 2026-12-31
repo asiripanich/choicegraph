@@ -1,6 +1,6 @@
 # Where it changes, on a map
 
-**Press Map, at the top of the Results tab, to see in which zones a scenario changes something.** This page shows how to read that map in
+**Click a choice model at the left of the Results tab, then Map, to see in which zones a scenario changes something.** This page shows how to read that map in
 [the app](ui.md).
 
 ```{raw} html
@@ -23,8 +23,8 @@ A quiet map of the place lies under the colours, as in the picture. **Base map**
 
 ## Pick what it shows
 
-1. Tick a run beside the base, as under [Choices](ui-results.md#compare). With several, buttons above the map pick one.
-2. Pick a choice model in the list at the left. Until you do, the map has the one that changed most.
+1. Tick a run beside the base, as in the [overview](ui-results.md#compare). With several, buttons above the map pick one.
+2. Click a choice model or a summary at the left, then **Map**.
 3. Set the rest above the map:
 
 | Setting | Picks |

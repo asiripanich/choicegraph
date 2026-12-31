@@ -122,6 +122,7 @@ class Index:
         self._filters: OrderedDict[tuple[str, str], np.ndarray] = OrderedDict()  # the rows each kept, as bits
         self._answers: OrderedDict[tuple, dict[str, Table]] = OrderedDict()
         self._sets: dict[str, Sets] = {}  # panel -> what its choosers could choose, once asked for
+        self._no_sets: dict[str, str] = {}  # panel -> why there are none (`no_choice_sets`)
         self._own: tuple[Panels, _Made] | None = None  # what the run's own project asks for, once there is more
         self._later: dict[str, Panel] = {}  # the summaries that the project has got or changed since (`also`)
         self._grouped_by: dict[str, tuple[str, str] | None] = {}  # panel -> how to group them where nobody says
@@ -740,6 +741,13 @@ class Index:
             for nest in (False, True)
         )
         return CouldChoose(panel, sets, by, groups, lines, nests)
+
+    def no_choice_sets(self) -> dict[str, str]:
+        """Each panel -> why what its choosers could choose can't be told; "" where it may."""
+        for name, panel in self.shown.shown.items():
+            if name not in self._no_sets:
+                self._no_sets[name] = choice_sets.why_not(self.project, panel, self._columns.source)
+        return {name: self._no_sets[name] for name in self.shown.shown}
 
     def _sets_of(self, panel: Panel) -> Sets:
         if panel.name not in self._sets:

@@ -175,6 +175,7 @@ def the_report(camera: Camera) -> None:
     page = camera.page
     camera.go(f"results?base={BY_CARS}", height=1140)
     page.locator(".vbig").wait_for()
+    page.get_by_role("heading", name="Choice models").wait_for()
     camera.shoot("ui-calibration")
     page.set_viewport_size({"width": 1360, "height": 1400})
     targets = page.get_by_role("region", name="Targets")
