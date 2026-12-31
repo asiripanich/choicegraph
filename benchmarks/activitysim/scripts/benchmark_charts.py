@@ -328,7 +328,9 @@ def skims_vs_memory(path):
         tail = f" · {rest}" if rest else ""
         out.append(f'<text x="{left - 10}" y="{y + 16}" text-anchor="end">{name}</text>')
         out.append(f'<rect x="{left}" y="{y}" width="{wide:.1f}" height="22" rx="4" fill="{colour}"/>')
-        out.append(f'<text x="{left + wide + 10:.1f}" y="{y + 16}"><tspan font-weight="600" font-size="14">{said}</tspan>{tail}</text>')
+        out.append(
+            f'<text x="{left + wide + 10:.1f}" y="{y + 16}"><tspan font-weight="600" font-size="14">{said}</tspan>{tail}</text>'
+        )
     notes = [
         "When the skims do not fit in memory, the run has to read them from disk.",
         "The 0.6.0 run on the Mac read 2,559 GB from disk. The Bay Area's skims fit in memory.",
