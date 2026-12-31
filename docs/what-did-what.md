@@ -12,7 +12,7 @@ Free transit takes away 18,101 car trips here, more than half of the 32,417 that
 
 ## Ask for it
 
-It works for any project, with nothing to set up. In the browser app:
+It works for any project, with nothing to set up. In the app:
 
 1. Open **Results** and tick the scenario beside its base.
 2. Press **Effect of each change**, which is there when the scenario changes two things or more, then **Find out**. The page says how many runs that takes, and shows how far they are.

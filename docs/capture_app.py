@@ -1,4 +1,4 @@
-"""Take every picture of the browser app that the docs show, with one command.
+"""Take every picture of the app that the docs show, with one command.
 
     uv run --group browser --extra mcp --extra aequilibrae --with pillow python docs/capture_app.py DATA WORK [GROUP ...]
 

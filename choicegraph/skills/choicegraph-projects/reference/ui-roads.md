@@ -3,7 +3,7 @@
 # The roads and the transit lines, on a map
 
 **Press Network, at the top of the Results tab, to see what every road and every transit line carries, who uses it and where they live, and what a
-scenario changes there.** This page shows how to read that map in [the browser app](ui.md).
+scenario changes there.** This page shows how to read that map in [the app](ui.md).
 
 
 ![The Results tab on its map of the roads in the evening peak: a wider road carries more vehicles and a darker one is fuller. A list beside the map names the longest full stretches, and bars under it pick the time of day](https://cg.amarin.dev/stable/_images/ui-roads.png)
@@ -19,7 +19,7 @@ This is the [whole Bay Area](https://cg.amarin.dev/stable/bay-area.html) in the 
 
 From an [AI chat](https://cg.amarin.dev/stable/ai-chat.html#straight-to-a-map), ask for a road or a line by its name, and this map opens there.
 
-**No loop of your own yet?** [An example in your browser](https://cg.amarin.dev/stable/in-your-browser.html#traffic-on-the-roads) has this map, with nothing to install.
+**No loop of your own yet?** [An example in the app, online,](https://cg.amarin.dev/stable/in-your-browser.html#traffic-on-the-roads) has this map, with nothing to install.
 
 The two ways of a street lie side by side, each on the right of its middle line. **Base map** lays a map of the place under them
 ([A map under the results](https://cg.amarin.dev/stable/ui-base-map.html)).

@@ -35,7 +35,7 @@ $ choicegraph compare free_over_65
 $ choicegraph compare free_over_65 --segment over_65
 ```
 
-## In the browser app
+## In the app
 
 
 On the [Scenarios tab](https://cg.amarin.dev/stable/ui-scenarios.html), a skim that is read times a number and a constant have a line **For everybody**. Click it and pick a group: it gets a row of its own, and you type its

@@ -6,7 +6,7 @@
 :file: ../_generated/showcase/asim-model-mwcog.html
 ```
 
-<p><b>Nothing to install:</b> <a class="reference external" href="../in-your-browser/index.html?example=mwcog">open Washington in your browser</a>, with some of its homes.</p>
+<p><b>Nothing to install:</b> <a class="reference external" href="../in-your-browser/index.html?example=mwcog">open Washington in the app, online</a>, with some of its homes.</p>
 
 ## Get it and run it
 

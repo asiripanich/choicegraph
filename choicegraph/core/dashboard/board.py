@@ -1004,7 +1004,7 @@ def _panels(
                     {n: retyped(of[n], types) for n in (name, nests) if n in of} for of in (side.ranges, side.of_value)
                 )
                 its = ranges.get(name), ranges.get(nests), side.of_change, of_value.get(name), of_value.get(nests)
-                columns.append(Column(side.name, pairs, *its, side.weights))
+                columns.append(Column(side.name, pairs, *its, side.weights, study=not side.rows))
             elif name not in unlike.setdefault(side.run, []):
                 unlike[side.run].append(name)
         tables = base or [b for c in columns for _, b in c.pairs if b is not None]

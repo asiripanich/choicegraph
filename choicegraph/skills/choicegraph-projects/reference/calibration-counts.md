@@ -76,7 +76,7 @@ $ choicegraph calibrate roads
 Each pass runs the loop whole, so a pass takes as long as the loop. Expect about six passes. When a pass draws other choices, a sum near the edge of its tolerance
 can fall out again, so look at how far off it is, not only at whether it is inside.
 
-**In the browser app**, the calibration stands on the Run tab with the others, and each sum beside what a run of yours has there. The counts themselves are
+**In the app**, the calibration stands on the Run tab with the others, and each sum beside what a run of yours has there. The counts themselves are
 edited in their file.
 
 ![Three lines, north, south and west, each in the morning, at midday and in the evening: the cars of the model as a bar, and the count as a mark

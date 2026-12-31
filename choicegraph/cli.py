@@ -915,7 +915,8 @@ def _say_skills(project) -> None:
 
 def add_ui(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser(
-        "ui", help="open the project in a local browser app: the run order, each model's utilities and coefficients"
+        "ui",
+        help="open the project in the app, in your browser: the run order, each model's utilities and coefficients",
     )
     p.add_argument(
         "project",

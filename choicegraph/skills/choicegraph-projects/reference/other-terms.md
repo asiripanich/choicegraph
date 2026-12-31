@@ -66,7 +66,7 @@ $ choicegraph compare car_nest
   Other steps are [a project that extends this one](scenarios.md#scenario-or-a-project-of-its-own).
 - **`coefficients:` of the same scenario go over the copy**, and so do those of a scenario that starts from it.
 - **The run keeps the folder** in its `config/`, so you can edit the scenario and still read the old run. `choicegraph status` says when an edit made the run stale.
-- **The [Scenarios tab](https://cg.amarin.dev/stable/ui-scenarios.html)** of the browser app says under the scenario's name which models it brings.
+- **The [Scenarios tab](https://cg.amarin.dev/stable/ui-scenarios.html)** of the app says under the scenario's name which models it brings.
 - **It can't [become the project](new-base.md) by itself.** Copy its files into the project's `packages/`, in place of the ones there.
 
 ## Compare a policy on one model

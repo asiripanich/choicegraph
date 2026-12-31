@@ -80,8 +80,8 @@ trips_per_household_count                  7.14          7.14  [2m-0.00361 (-0.
 [2m  and 16 rows that changed less[0m
 
 [2mchanges are in percent of the base; those of shares are in points (pts): 12% to 13% is +1.0 pts[0m
-[2mmeans over 4 seeds; ? marks a change that may be chance: the range that holds it 95 times in 100 has[0m
-[2m  0 in it[0m
+[2mmeans over 4 seeds; ? marks a change that may be chance: its range has 0 in it. The range holds the[0m
+[2m  average change of many more seeds 95 times in 100[0m
 [2mchance is all that these ranges hold, and not how sure the coefficients and the inputs are:[0m
 [2m  choicegraph study makes the range of those[0m
 [2m39 more tables changed, and 4 did not[0m

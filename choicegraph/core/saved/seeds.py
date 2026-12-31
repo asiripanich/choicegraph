@@ -59,10 +59,11 @@ def spread(changes: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 
 def from_lots(numbers: np.ndarray, lots: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """The range that chance leaves each of the numbers in 95 times in 100, from runs of one seed: other random numbers, and
-    other households like these. lots: what each lot of households adds to each number (core.panels.lots), of a change what
-    it changed. Where a few lots make up a number their count tells how sure the range is, not that of all: 6 households that
-    changed the same way could be chance, and 7 are not. A NaN has no range."""
+    """The range that holds the average of each number over many runs 95 times in 100, from runs of one seed: other random
+    numbers, and other households like these. One more run lies in it less often, as it has luck of its own. lots: what
+    each lot of households adds to each number (core.panels.lots), of a change what it changed. Where a few lots make up a
+    number their count tells how sure the range is, not that of all: 6 households that changed the same way could be chance,
+    and 7 are not. A NaN has no range."""
     n = len(lots)
     apart = np.square(lots - lots.mean(axis=0))
     total = apart.sum(axis=0)

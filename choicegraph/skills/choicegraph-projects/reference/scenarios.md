@@ -22,7 +22,7 @@ A [future year](future-years.md) is a scenario too, with its own people, land us
 Here it is one small file.
 
 
-[The browser app](https://cg.amarin.dev/stable/ui-scenarios.html) shows every scenario side by side, and writes these files as you type.
+[The app](https://cg.amarin.dev/stable/ui-scenarios.html) shows every scenario side by side, and writes these files as you type.
 
 ## Write one
 
@@ -118,7 +118,7 @@ $ choicegraph run . --scenario dearer_driving
 $ choicegraph status dearer_driving
 ```
 
-In [the browser app](ui-run.md#start-a-run), tick the project as it is and your scenarios on the Run tab: they go one after the other, and one click compares them.
+In [the app](ui-run.md#start-a-run), tick the project as it is and your scenarios on the Run tab: they go one after the other, and one click compares them.
 
 `lint` checks the changes, the coefficients too. Without `--scenario` it checks only that each scenario's file can be read, and names them. `config` shows every setting with the file
 it came from. `status` says which steps an edit to the scenario made stale.
@@ -257,8 +257,8 @@ For one scenario, `--parts` says [the effect of each change](https://cg.amarin.d
 
 ## Is the change real, or chance?
 
-One run is one set of random draws, and a small change, such as tours down 0.1%, may be only those draws. So `compare` gives each change a range: other random
-numbers, and other households like these, would leave the change in it 95 times in 100. A change with 0 in its range is marked `?`.
+One run is one set of random draws, and a small change, such as tours down 0.1%, may be only those draws. So `compare` gives each change a range. It holds
+the average change of many runs, with other random numbers and other households like these, [95 times in 100](how-sure.md#how-to-read-it). A change with 0 in its range is marked `?`.
 
 **One run of each side is enough.** `compare` sees how differently the households changed, and works the range out from that:
 

@@ -1,6 +1,6 @@
 # A map under the results
 
-**A quiet map of the place lies under every map of the [browser app](ui.md), so you see where the zones and the roads are.** Press **Base map** to pick another, or none. The choice holds for every map: [where a scenario changes something](ui-map.md),
+**A quiet map of the place lies under every map of [the app](ui.md), so you see where the zones and the roads are.** Press **Base map** to pick another, or none. The choice holds for every map: [where a scenario changes something](ui-map.md),
 [the roads and the transit lines](ui-roads.md) and [the day of a household](ui-results.md).
 
 ```{raw} html
@@ -22,8 +22,8 @@ Your browser remembers what you pick, **None** too. OpenStreetMap and your own a
 ## The quiet map
 
 It covers the whole world, shows more as you zoom in, down to the smallest streets, and needs no key. Its shapes are OpenStreetMap's, which
-[OpenFreeMap](https://openfreemap.org) gives away as map tiles, and choicegraph paints them in colours that leave yours alone. It works in the app on your computer,
-[in a browser tab](in-your-browser.md), on a phone and [in an AI chat](ai-chat.md#roads-and-lines-on-a-map).
+[OpenFreeMap](https://openfreemap.org) gives away as map tiles, and choicegraph paints them in colours that leave yours alone. It works in the app that you install,
+in [the app, online](in-your-browser.md), on a phone and [in an AI chat](ai-chat.md#roads-and-lines-on-a-map).
 
 ![The same map at night: suburbs with a larger change shine in a lighter blue on a dark city, and so does the key](ui-base-map-dark.png)
 

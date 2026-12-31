@@ -85,7 +85,15 @@ def _constants(ws: "Workspace", loaded: "_Loaded") -> dict:
                     used=readers.get(name, []) if n == 0 else None,
                 )
             )  # fmt: skip
-    add = {"what": "constant", "file": file, "path": [], "name": "name", "value": "number", "note": "unit and meaning"}
+    add = {
+        "what": "constant",
+        "file": file,
+        "path": [],
+        "name": "name",
+        "value": "number or list",
+        "note": "unit and meaning",
+        "example": "A list is words or numbers with commas: WALK, BIKE",
+    }
     return {
         "title": "Constants and options",
         "says": "Values that the formulas and the project's own code read by name.",

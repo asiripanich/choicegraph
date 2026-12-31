@@ -188,7 +188,7 @@ class Chat:
 
     # ---------------------------------------------------------------- the app
     def open_app(self, run: str = "", show: str = "", named: str = "", time: str = "", change: bool = False) -> str:
-        """Open the browser app on this computer, on a run's results, or on its progress while it has none. show and the rest: on one of
+        """Open the app on this computer, on a run's results, or on its progress while it has none. show and the rest: on one of
         the maps of its results (maps.Asked)."""
         place = where = ""
         if (named or time or change) and not show:

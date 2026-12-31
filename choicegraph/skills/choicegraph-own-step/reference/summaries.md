@@ -2,7 +2,7 @@
 
 # Summaries and targets
 
-A package's `models/summaries.yaml` says what every run reports. [The browser app](https://cg.amarin.dev/stable/ui-summaries.html) writes a summary for you, and shows its table while you do.
+A package's `models/summaries.yaml` says what every run reports. [The app](https://cg.amarin.dev/stable/ui-summaries.html) writes a summary for you, and shows its table while you do.
 
 **Coming from ActivitySim:** this file does the job of `summarize.csv`, which the importer does not convert. Each
 summary is one line of YAML, and `choicegraph compare` reads them to put a scenario beside its base.

@@ -17,7 +17,7 @@ Declare, check, draw, run and explain choice models.
 positional arguments:
   {graph,ui,mcp,lint,estimate,config,list,compare,compare activitysim,calibrate,new,copy,promote,import,trace,fetch,status,compile,run,study,find,explain,coefficients,spec,tables,schema,skills}
     graph               draw the model system: entities, links, models, inputs and run order
-    ui                  open the project in a local browser app: the run order, each model's
+    ui                  open the project in the app, in your browser: the run order, each model's
                         utilities and coefficients
     mcp                 let an AI program on this computer, such as the Claude desktop app, read a
                         project's totals, write scenarios and run them (Model Context Protocol;

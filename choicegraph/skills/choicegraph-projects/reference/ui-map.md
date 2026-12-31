@@ -3,7 +3,7 @@
 # Where it changes, on a map
 
 **Press Map, at the top of the Results tab, to see in which zones a scenario changes something.** This page shows how to read that map in
-[the browser app](ui.md).
+[the app](ui.md).
 
 
 ![The Results tab on its map: tours by bike when bikes are faster, by the suburb of the home. Darker blue suburbs gained more, pale ones could be chance, and a list beside the map names the largest changes with their ranges](https://cg.amarin.dev/stable/_images/ui-map.png)
@@ -63,7 +63,7 @@ Two runs with the same households and seed draw the same random numbers, so most
   change the same way are not enough for a clear change, and seven are.
 - **Three [seeds](scenarios.md#is-the-change-real-or-chance) or more on each side:** the range comes from the seeds, as in [the panels](ui-results.md#the-panels).
 
-A range holds the change 95 times in 100. So of 100 areas where nothing really changes, about 5 look clear.
+A range holds the average change of many runs 95 times in 100. So of 100 areas where nothing really changes, about 5 look clear.
 
 ## What a map needs
 

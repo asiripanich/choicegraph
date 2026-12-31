@@ -31,9 +31,9 @@ workplace_location (share): 1,894 persons by distance
   1 to 2                     25.9%         25.5%         -0.4 pts    -2.0 to +1.1 pts ?
   2 to 5                     30.3%         28.5%         -1.8 pts    -3.4 to -0.3 pts  
   5 to 10                     1.7%          2.2%         +0.5 pts   -0.03 to +1.1 pts ?
-  10 to 20                    0.0%          0.0%                0                   -  
-  20 to 50                    0.0%          0.0%                0                   -  
-  50 and more                 0.0%          0.0%                0                   -  
+  10 to 20                    0.0%          0.0%                0        none changed  
+  20 to 50                    0.0%          0.0%                0        none changed  
+  50 and more                 0.0%          0.0%                0        none changed  
 
 tour_mode_choice (share): 4,014 tours by tour_mode
   AUTO                       42.1%         41.7%         -0.4 pts   -0.8 to +0.02 pts ?
@@ -79,9 +79,11 @@ trips_by_purpose_count (sum): 12,008 trips by primary_purpose
   and 2 rows that changed less
 
 changes are in percent of the base; those of shares are in points (pts): 12% to 13% is +1.0 pts
-? marks a change that may be chance: other random numbers, and other households like these, would
-  leave it in a range that has 0 in it (95 times in 100, worked out from how differently these
-  households changed)
+? marks a change that may be chance: its range has 0 in it. The range holds the average change of
+  many runs, with other random numbers and other households like these, 95 times in 100 (worked out
+  from how differently these households changed)
+none changed: no household changed what the row counts. None did in these runs, which does not say
+  that none would
 * has no range, as the households alone can't tell it: running both with --seeds 4 gives it one
 chance is all that these ranges hold, and not how sure the coefficients and the inputs are:
   choicegraph study makes the range of those

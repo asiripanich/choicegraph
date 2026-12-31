@@ -168,7 +168,7 @@ function Card({ view, parts, base, asks, go }) {
     <${Steps} was=${row.values[""]} steps=${steps} all=${all} panel=${panel} base=${base} n=${n} />
     <p class="mut">${eachOther({ panel, row, n })}${steps.length > n ? " The step Together is what three or more of them do only when they are all there, which no change has for itself." : ""}</p>
     <${Alone} parts=${each} c=${c} panel=${panel} n=${n} />
-    <p class="mut csmall">${steps.some((s) => s.low !== null) ? "± is chance: the share lies that close 95 times in 100, with other random numbers and other households like these. " : "There is no range for this number, as the households alone can't tell it. "}A share is what a change does on average, whichever order the changes come in. It is a fair way to split what they do together, and not the only one.</p>
+    <p class="mut csmall">${steps.some((s) => s.low !== null) ? "± is chance: the average share of many runs, with other random numbers and other households like these, lies that close 95 times in 100. " : "There is no range for this number, as the households alone can't tell it. "}A share is what a change does on average, whichever order the changes come in. It is a fair way to split what they do together, and not the only one.</p>
     ${view.command ? html`<p class="mut sm ccommand"><span>The same numbers on the command line: <span class="mono">${view.command}</span></span> <button class="link sm" onClick=${copy}>${copied ? "Copied" : "Copy"}</button></p>` : null}
   </article>`;
 }

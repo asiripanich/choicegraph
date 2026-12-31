@@ -50,7 +50,7 @@ The left column is what you write today. The right column is where the same thin
 | `output_tables` (the `final_*` tables) | the `write_tables` step, with the same table names | [Final tables](extensions/activitysim/final-tables.md) |
 | `summarize.csv` | `models/summaries.yaml` | [Summaries](models/summaries.md) |
 | two output folders set side by side by hand | `choicegraph compare NAME`, each change with its range | [Scenarios](scenarios.md#compare-it-with-the-base) |
-| no screen | `choicegraph ui`: the models, the runs and a household's day in the browser | [The browser app](ui.md) |
+| no screen | `choicegraph ui`: the models, the runs and a household's day in the browser | [The app](ui.md) |
 | `write_trip_matrices` | the same step, with the same OMX matrix names | [Coverage](extensions/activitysim/coverage.md) |
 | the `output/` folder and the pipeline file | `runs/NAME/outputs/` to open in other tools, `runs/NAME/state/` for choicegraph | [What a run keeps](run-output.md#what-a-run-keeps) |
 

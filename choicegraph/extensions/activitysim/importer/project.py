@@ -321,7 +321,7 @@ def _write_project(out: Path, name: str, steps: list[dict], run: Import) -> dict
 
 
 def _name_time_terms(package: Path) -> None:
-    """Write the browser app's words for `coef_ivt` in models whose cost has a coefficient of its own.
+    """Write the app's words for `coef_ivt` in models whose cost has a coefficient of its own.
 
     The extension's words call it travel time and cost, as in ActivitySim's MTC models. Beside a `coef_cost` it is the
     time alone. An alternative's own coefficient keeps its number: `coef_ivt_2` is Travel time 2, beside Cost 2."""
@@ -334,7 +334,7 @@ def _name_time_terms(package: Path) -> None:
     if terms:
         _write(
             package / "words.yaml",
-            "plain words for the browser app (`choicegraph ui`): the cost has a coefficient of its own in these models",
+            "plain words for the app (`choicegraph ui`): the cost has a coefficient of its own in these models",
             {"terms": terms},
         )
 

@@ -1,7 +1,7 @@
 # Explain a choice
 
 `choicegraph explain` says why choosers chose what they chose. It works on any saved run, with nothing set up before the
-run. The Explain tab of the browser app shows [a whole model](ui-whole-model.md) or [one person](ui-results.md#explain) this way too.
+run. The Explain tab of the app shows [a whole model](ui-whole-model.md) or [one person](ui-results.md#explain) this way too.
 
 **Coming from ActivitySim:** it takes the place of `trace_hh_id` and its trace files. You ask after the run, about anyone.
 

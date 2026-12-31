@@ -207,7 +207,7 @@ def test_a_browser_tab_makes_one_run_at_a_time(city):
         "choicegraph run . --scenario fewer --sample 50",
     ]
     for more in ({"seeds": "2"}, {"cores": "2"}, {"at_once": "2"}, {"things": ["study/how_sure"]}):
-        with pytest.raises(SpecError, match="a browser tab has one process"):
+        with pytest.raises(SpecError, match="the app, online, has one process"):
             asked(city, {**these, **more}, several=False)
 
 

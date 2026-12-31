@@ -1,7 +1,7 @@
 # Where it changes, on a map
 
 **Press Map, at the top of the Results tab, to see in which zones a scenario changes something.** This page shows how to read that map in
-[the browser app](ui.md).
+[the app](ui.md).
 
 ```{raw} html
 :file: _generated/showcase/video-app-map.html
@@ -64,7 +64,7 @@ Two runs with the same households and seed draw the same random numbers, so most
   change the same way are not enough for a clear change, and seven are.
 - **Three [seeds](scenarios.md#is-the-change-real-or-chance) or more on each side:** the range comes from the seeds, as in [the panels](ui-results.md#the-panels).
 
-A range holds the change 95 times in 100. So of 100 areas where nothing really changes, about 5 look clear.
+A range holds the average change of many runs 95 times in 100. So of 100 areas where nothing really changes, about 5 look clear.
 
 ## What a map needs
 

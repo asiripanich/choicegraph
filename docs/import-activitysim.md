@@ -9,7 +9,7 @@ $ choicegraph import activitysim configs myproject
 made myproject: 31 steps; 0 rows not converted, 0 models not imported; see myproject/import_report.md
 ```
 
-That line is from prototype_mtc's configs: all 4,046 rows convert. The [browser app](ui-start.md#from-activitysim) imports too.
+That line is from prototype_mtc's configs: all 4,046 rows convert. [The app](ui-start.md#from-activitysim) imports too.
 
 ```{raw} html
 :file: _generated/showcase/video-import.html

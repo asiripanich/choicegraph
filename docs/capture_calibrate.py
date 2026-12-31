@@ -1,4 +1,4 @@
-"""Take the pictures of a calibration in the browser app that docs/ui-run.md and docs/ui-results.md show (docs/ui-calibrat*.png).
+"""Take the pictures of a calibration in the app that docs/ui-run.md and docs/ui-results.md show (docs/ui-calibrat*.png).
 
     uv run --group browser python docs/capture_calibrate.py DATA OUT_DIR PROJECT [CHROMIUM]
 
