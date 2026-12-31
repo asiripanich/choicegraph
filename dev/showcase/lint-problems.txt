@@ -6,7 +6,7 @@ $ choicegraph lint
       curl -fsSL --create-dirs --output-dir inputs --remote-name-all "https://raw.githubusercontent.com/BayAreaMetro/travel-model-one/1b4bea5ae8dc967b99629ce6a2e0857aac575069/utilities/geographies/bayarea_rtaz1454_rev1_WGS84.{shp,dbf,prj}"
 [1mbay_area:[0m [1;33mnot on this machine yet, and a run needs it:[0m
   - missing: inputs/land_use, inputs/households, inputs/persons and inputs/skims.omx. To bring the example's data, run:
-      [36mcurl -fsSL --create-dirs --output-dir inputs --remote-name-all "https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"[0m
+      [36mcurl -fsSL --create-dirs --output-dir inputs --remote-name-all "https://raw.githubusercontent.com/ActivitySim/activitysim/v1.6.0/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"[0m
 [1mbay_area:[0m [1;31m2 problems[0m
   - [1mpackages/activitysim/models/tour_mode_choice.yaml[0m: activitysim.steps[27] tour_mode_choice: tour_mode_choice: reads c.costPerMle, which constants.yaml does not have; did you mean [36mc.costPerMile[0m?
   - [1mpackages/activitysim/models/tour_mode_choice.yaml[0m: activitysim.steps[32] atwork_subtour_mode_choice: atwork_subtour_mode_choice: reads c.costPerMle, which constants.yaml does not have; did you mean [36mc.costPerMile[0m?
