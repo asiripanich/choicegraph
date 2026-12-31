@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/aaf74cc1fd3817fb115e3e4f55a1db70e0d3f47a">aaf74cc</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0583ee83aa706f640eefbb63e1c22db5e1975c96">0583ee8</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -494,7 +494,30 @@ skims, which the processes share: the skims really in memory were 3.0 GB, counte
 </details>
 </section>
 <section id="against-activitysim">
-<span id="id1"></span><h2>Against ActivitySim<a class="headerlink" href="#against-activitysim" title="Link to this heading">¶</a></h2>
+<span id="why-san-diego-takes-longer-than-the-bay-area-on-the-mac"></span><h2>Why San Diego takes longer than the Bay Area on the Mac<a class="headerlink" href="#against-activitysim" title="Link to this heading">¶</a></h2>
+<p>On the Mac, the whole of San Diego took 109 minutes and the whole Bay Area 5.1 minutes, although San Diego has fewer households: 1.28 million, against 2.9 million.</p>
+<p>The main reason is most likely the skims, the table of travel times and distances between zones. The Bay Area's skims are about 3 GB and fit in the Mac's memory. San Diego's store is 57.9 GB, more than the Mac's 36 GB, so when the skims do not fit, the run has to read them from disk. The 0.6.0 run read 2,559 GB from disk.</p>
+<div class="cg-figure">
+<svg role="img" aria-label="The skims of San Diego, 57.9 GB, do not fit in the Mac&#x27;s 36 GB of memory. The Bay Area&#x27;s skims, about 3 GB, do fit." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 262" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="760" height="262" rx="8" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="20" y="28" font-size="15" font-weight="600">The skims of San Diego do not fit in the Mac's memory</text>
+<text x="220" y="76" text-anchor="end">Bay Area skims</text>
+<rect x="230" y="60" width="15.0" height="22" rx="4" fill="var(--cg-focus, #6d28e8)"/>
+<text x="255.0" y="76"><tspan font-weight="600" font-size="14">about 3 GB</tspan></text>
+<text x="220" y="110" text-anchor="end">San Diego skims</text>
+<rect x="230" y="94" width="290.0" height="22" rx="4" fill="var(--cg-rest, #9a96a6)"/>
+<text x="530.0" y="110"><tspan font-weight="600" font-size="14">57.9 GB</tspan> · the whole store</text>
+<text x="220" y="144" text-anchor="end">Mac memory</text>
+<rect x="230" y="128" width="180.3" height="22" rx="4" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="420.3" y="144"><tspan font-weight="600" font-size="14">36 GB</tspan> · the Mac's whole memory</text>
+<text x="20" y="178" font-size="12">When the skims do not fit in memory, the run has to read them from disk.</text>
+<text x="20" y="198" font-size="12">The 0.6.0 run on the Mac read 2,559 GB from disk. The Bay Area's skims fit in memory.</text>
+</svg>
+</div>
+<p>San Diego also has more zones: 24,333 small zones (MAZs) and 4,947 larger ones (TAZs). The step that took the most time on that run was non-mandatory tour scheduling, which chooses the time of day for tours that are not for work or school. It took about 49 minutes of the 109, in two batches of blocks. We did not measure the processor's use on the Mac, so the disk is the likely cause, not a measured one.</p>
+</section>
+<section id="id1">
+<h2>Against ActivitySim<a class="headerlink" href="#id1" title="Link to this heading">¶</a></h2>
 <p><strong>These are the best figures that ActivitySim's developers have published for the whole region. The machines differ, so read them as a rough guide.</strong></p>
 <div class="cg-figure">
 <svg role="img" aria-label="Two whole regions, choicegraph 0.6 on a laptop beside ActivitySim&#x27;s fastest published runs. Bay Area: 5.1 minutes and 12.0 GB, ActivitySim 110 minutes on 24 processes, and about 145 GB on one process. San Diego: 109 minutes and 17.1 GB, ActivitySim 141.1 minutes on 40 processes, and about 540 GB on one process. The machines differ, so read this as a rough guide." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 490" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
@@ -903,7 +926,8 @@ when several scenarios share a machine that is short of memory. <code class="doc
             <ul>
 <li><a class="reference internal" href="#">Speed and memory</a><ul>
 <li><a class="reference internal" href="#the-whole-region-on-a-laptop">The whole region on a laptop</a></li>
-<li><a class="reference internal" href="#against-activitysim">Against ActivitySim</a></li>
+<li><a class="reference internal" href="#against-activitysim">Why San Diego takes longer than the Bay Area on the Mac</a></li>
+<li><a class="reference internal" href="#id1">Against ActivitySim</a></li>
 <li><a class="reference internal" href="#whole-regions-in-the-cloud">Two whole regions on a small cloud machine</a></li>
 <li><a class="reference internal" href="#windows">Windows</a></li>
 <li><a class="reference internal" href="#compiled-kernels">Compiled kernels</a></li>
