@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/e11131158de931afc4c2787a8a651dd9f7e148b8">e111311</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ff893823c01e41022317876d89a8358e2c8c29d3">ff89382</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -206,7 +206,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../install.html">Install</a></li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="../in-your-browser.html">Run a model in your browser</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../in-your-browser.html">The app, online</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../agent-skills.html">Agent skills</a></li>
@@ -281,7 +281,7 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../ui.html">The browser app</a><input aria-label="Toggle navigation of The browser app" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../ui.html">The app</a><input aria-label="Toggle navigation of The app" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="../ui-help.html">Help inside the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-look.html">Light or dark</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-start.html">Open or make a project in the app</a></li>
@@ -543,7 +543,7 @@ gets the same ones. Put them in one <code class="docutils literal notranslate"><
   <text x="544" y="47" text-anchor="middle">yes</text><text x="465" y="114">no</text>
 </svg>
 </div>
-<p><a class="reference internal" href="../cli.html#fetch"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">fetch</span></code></span></a> downloads what is missing, and so does <strong>Get it</strong> in <a class="reference internal" href="../ui-run.html#when-the-button-is-grey"><span class="std std-ref">the browser app</span></a>.</p>
+<p><a class="reference internal" href="../cli.html#fetch"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">fetch</span></code></span></a> downloads what is missing, and so does <strong>Get it</strong> in <a class="reference internal" href="../ui-run.html#when-the-button-is-grey"><span class="std std-ref">the app</span></a>.</p>
 <ul class="simple">
 <li><p><strong>Everybody gets the same files.</strong> A file with another checksum is refused. To print the checksum of yours: <code class="docutils literal notranslate"><span class="pre">shasum</span> <span class="pre">-a</span> <span class="pre">256</span> <span class="pre">FILE</span></code>, or <code class="docutils literal notranslate"><span class="pre">certutil</span> <span class="pre">-hashfile</span> <span class="pre">FILE</span> <span class="pre">SHA256</span></code> on Windows.</p></li>
 <li><p><strong>New data gets a new address and a new checksum.</strong> Whoever has the files of the old ones is told so by <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code>.</p></li>
@@ -559,7 +559,7 @@ gets the same ones. Put them in one <code class="docutils literal notranslate"><
 <span class="w">    </span><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">curl -fsSL --create-dirs --output-dir {inputs} --remote-name-all "https://example.org/{land_use.csv,...}"</span>
 </pre></div>
 </div>
-<p>While one of the files is not there, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code>, a run and the browser app name it with this
+<p>While one of the files is not there, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code>, a run and the app name it with this
 command. Only the app runs it, when you press <strong>Get it</strong>: <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">fetch</span></code> shows it, as it is code of the project's own.</p>
 <p>In the command, <code class="docutils literal notranslate"><span class="pre">{inputs}</span></code> is the folder that the run reads its inputs from, <code class="docutils literal notranslate"><span class="pre">{here}</span></code> the folder of this <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>
 and <code class="docutils literal notranslate"><span class="pre">{python}</span></code> the Python that choicegraph runs on. They are filled in as whole paths, so the command works from any folder.
@@ -583,7 +583,7 @@ only what differs from the entry below. The keys they do not name stay:</p>
 table's own name for it, or when another <code class="docutils literal notranslate"><span class="pre">rename:</span></code> gives it. Otherwise <code class="docutils literal notranslate"><span class="pre">lint</span></code> says so, with the closest column of the file or
 all of them.
 <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">config</span> <span class="pre">PROJECT</span></code> shows each entry as the run reads it, and which file gave which part.</p>
-<p>The page <a class="reference internal" href="../ui-project.html#input-tables"><span class="std std-ref">Input tables</span></a> of the browser app writes the entry.</p>
+<p>The page <a class="reference internal" href="../ui-project.html#input-tables"><span class="std std-ref">Input tables</span></a> of the app writes the entry.</p>
 </section>
 <section id="what-the-models-need-from-inputs">
 <h3>What the models need from inputs<a class="headerlink" href="#what-the-models-need-from-inputs" title="Link to this heading">¶</a></h3>
@@ -695,7 +695,7 @@ assignment gets everyone's demand, but not with <a class="reference internal" hr
 </section>
 <section id="the-shapes-of-the-zones">
 <h3>The shapes of the zones<a class="headerlink" href="#the-shapes-of-the-zones" title="Link to this heading">¶</a></h3>
-<p><code class="docutils literal notranslate"><span class="pre">map:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> names a file with the shapes of the zones, for the map of a household's day in <a class="reference internal" href="../ui.html"><span class="std std-doc">the browser app</span></a>:</p>
+<p><code class="docutils literal notranslate"><span class="pre">map:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> names a file with the shapes of the zones, for the map of a household's day in <a class="reference internal" href="../ui.html"><span class="std std-doc">the app</span></a>:</p>
 <div class="cg-figure">
 <svg role="img" aria-label="The day of one person on two maps, from home to work, to a shop and home. On the left each zone is a dot. On the right the zoneshave their shapes, with a river between them and an island" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 232" font-family="Inter, system-ui, sans-serif" font-size="13">
   <text class="cg-title" x="10" y="20">Without the shapes: a dot for each zone</text>
@@ -730,7 +730,7 @@ assignment gets everyone's demand, but not with <a class="reference internal" hr
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="../_static/video/zone-map.jpg"
  src="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/zone-map.mp4" aria-label="Video: Bring your own map, 1:01"></video>
-<figcaption><strong>Video, 1:01.</strong> Name the file with your zones, a shapefile, GeoPackage, GeoParquet or GeoJSON, and the browser app has a map. Recorded with the development version, December 2026; the voice is computer-generated,
+<figcaption><strong>Video, 1:01.</strong> Name the file with your zones, a shapefile, GeoPackage, GeoParquet or GeoJSON, and the app has a map. Recorded with the development version, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="../videos.html">All videos</a></figcaption>
 </figure>
 <p>Name the file you have. Choicegraph reads four kinds itself, with nothing more to install, such as GDAL:</p>
@@ -861,7 +861,7 @@ found only by <code class="docutils literal notranslate"><span class="pre">level
 <section id="constants">
 <h2>Constants<a class="headerlink" href="#constants" title="Link to this heading">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code>, at the project root beside <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, holds named numbers and lists that aren't estimated
-(<a class="reference internal" href="../ui-project.html#constants-and-options"><span class="std std-ref">in the browser app</span></a>). A spec or a formula reads one as <code class="docutils literal notranslate"><span class="pre">c.name</span></code>:</p>
+(<a class="reference internal" href="../ui-project.html#constants-and-options"><span class="std std-ref">in the app</span></a>). A spec or a formula reads one as <code class="docutils literal notranslate"><span class="pre">c.name</span></code>:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">costPerMile</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">18.29</span><span class="w">                                                   </span><span class="c1"># cents per mile</span>
 <span class="nt">Taxi_waitTime_mean</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">1</span><span class="p">:</span><span class="w"> </span><span class="nv">5.5</span><span class="p p-Indicator">,</span><span class="nt"> 2</span><span class="p">:</span><span class="w"> </span><span class="nv">9.5</span><span class="p p-Indicator">,</span><span class="nt"> 3</span><span class="p">:</span><span class="w"> </span><span class="nv">13.3</span><span class="p p-Indicator">,</span><span class="nt"> 4</span><span class="p">:</span><span class="w"> </span><span class="nv">17.3</span><span class="p p-Indicator">,</span><span class="nt"> 5</span><span class="p">:</span><span class="w"> </span><span class="nv">26.5</span><span class="p p-Indicator">}</span><span class="w">      </span><span class="c1"># by area type</span>
 <span class="nt">fare_factor</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">WALK_LOC</span><span class="p">:</span><span class="w"> </span><span class="nv">1.0</span><span class="p p-Indicator">,</span><span class="nt"> WALK_HVY</span><span class="p">:</span><span class="w"> </span><span class="nv">1.0</span><span class="p p-Indicator">}</span><span class="w">                          </span><span class="c1"># by alternative</span>

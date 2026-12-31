@@ -36,7 +36,7 @@ $ choicegraph compare free_over_65
 $ choicegraph compare free_over_65 --segment over_65
 ```
 
-## In the browser app
+## In the app
 
 ```{raw} html
 :file: _generated/showcase/video-pick-a-group.html

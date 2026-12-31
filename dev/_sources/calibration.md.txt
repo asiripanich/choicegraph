@@ -10,7 +10,7 @@ project changes until you accept it.
 coefficient does to every target, and moves them all at once. The adjustment by `ln(target / model)` is there too, as
 [a method](calibration-file.md#the-log-ratio-adjustment).
 
-Set it up [in the browser app](ui-run.md#set-one-up) with no file to write, or write one file, `calibrations/NAME/calibration.yaml`, with the target CSVs beside it, or the name of
+Set it up [in the app](ui-run.md#set-one-up) with no file to write, or write one file, `calibrations/NAME/calibration.yaml`, with the target CSVs beside it, or the name of
 [your survey](calibration-targets.md#targets-from-a-survey). Then four commands:
 
 ```console
@@ -25,9 +25,9 @@ $ choicegraph calibrate work_modes --accept      # make the result the project's
 | [Targets, and how far to trust them](calibration-targets.md) | several targets at once, targets from a survey or from any number a run gives, and how sure a result is |
 | [Calibrate to traffic counts](calibration-counts.md) | the vehicles counted on the roads as targets, with a trial |
 | [The calibration file](calibration-file.md) | every key, row patterns, methods, how it works, all limitations, time and memory |
-| [The browser app](ui-run.md#a-calibration) | the same with buttons: set it up, follow each pass, read the report and accept its numbers |
+| [The app](ui-run.md#a-calibration) | the same with buttons: set it up, follow each pass, read the report and accept its numbers |
 
-[![A calibration running in the browser app: a bar for each pass, with 16, 23 and 24 of 27 target rows met, and pass 4 running](ui-calibrate.png)](ui-run.md#a-calibration)
+[![A calibration running in the app: a bar for each pass, with 16, 23 and 24 of 27 target rows met, and pass 4 running](ui-calibrate.png)](ui-run.md#a-calibration)
 
 ## How to
 
@@ -259,7 +259,7 @@ model the shifts change.
 | allow more passes than the first time | `--resume --passes 10`: ten in all, the ones done included |
 | go on after a target, a tolerance or a limit was changed | `--resume`: it starts over, and tries the best shifts so far in its second pass |
 
-`--sample` and the other options of the run are the ones it had. In the [browser app](ui-run.md#a-calibration) the same is a
+`--sample` and the other options of the run are the ones it had. In [the app](ui-run.md#a-calibration) the same is a
 button: **Carry on from pass 2**.
 
 A stopped or failed calibration puts the last result, its scenario and its saved run, back as it was, and you can still accept that

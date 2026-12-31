@@ -26,7 +26,7 @@ Here it is one small file.
 :file: _generated/showcase/video-scenarios.html
 ```
 
-[The browser app](ui-scenarios.md) shows every scenario side by side, and writes these files as you type.
+[The app](ui-scenarios.md) shows every scenario side by side, and writes these files as you type.
 
 ## Write one
 
@@ -122,7 +122,7 @@ $ choicegraph run . --scenario dearer_driving
 $ choicegraph status dearer_driving
 ```
 
-In [the browser app](ui-run.md#start-a-run), tick the project as it is and your scenarios on the Run tab: they go one after the other, and one click compares them.
+In [the app](ui-run.md#start-a-run), tick the project as it is and your scenarios on the Run tab: they go one after the other, and one click compares them.
 
 `lint` checks the changes, the coefficients too. Without `--scenario` it checks only that each scenario's file can be read, and names them. `config` shows every setting with the file
 it came from. `status` says which steps an edit to the scenario made stale.

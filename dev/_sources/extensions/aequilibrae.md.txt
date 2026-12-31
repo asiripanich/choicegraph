@@ -365,7 +365,7 @@ with: {matrices: drivers}
 - **Traffic from a file** (`trips:`) has no group and is left out.
 - **Few trips say little.** `sampled` in the files says about how many trips of the run a number stands for.
 
-[The browser app](../ui-roads.md#who-uses-it) shows them on the map.
+[The app](../ui-roads.md#who-uses-it) shows them on the map.
 
 ## What a run keeps
 

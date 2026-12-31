@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/e11131158de931afc4c2787a8a651dd9f7e148b8">e111311</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ff893823c01e41022317876d89a8358e2c8c29d3">ff89382</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -206,7 +206,7 @@
 <li class="toctree-l2"><a class="reference internal" href="install.html">Install</a></li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="in-your-browser.html">Run a model in your browser</a></li>
+<li class="toctree-l1"><a class="reference internal" href="in-your-browser.html">The app, online</a></li>
 <li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
@@ -281,7 +281,7 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="ui.html">The browser app</a><input aria-label="Toggle navigation of The browser app" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="ui.html">The app</a><input aria-label="Toggle navigation of The app" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="ui-help.html">Help inside the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-look.html">Light or dark</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-start.html">Open or make a project in the app</a></li>
@@ -491,7 +491,7 @@ project changes until you accept it.</p>
 <p><strong>Coming from ActivitySim:</strong> you do not adjust constants by hand after each run. One command runs the models, works out what each
 coefficient does to every target, and moves them all at once. The adjustment by <code class="docutils literal notranslate"><span class="pre">ln(target</span> <span class="pre">/</span> <span class="pre">model)</span></code> is there too, as
 <a class="reference internal" href="calibration-file.html#the-log-ratio-adjustment"><span class="std std-ref">a method</span></a>.</p>
-<p>Set it up <a class="reference internal" href="ui-run.html#set-one-up"><span class="std std-ref">in the browser app</span></a> with no file to write, or write one file, <code class="docutils literal notranslate"><span class="pre">calibrations/NAME/calibration.yaml</span></code>, with the target CSVs beside it, or the name of
+<p>Set it up <a class="reference internal" href="ui-run.html#set-one-up"><span class="std std-ref">in the app</span></a> with no file to write, or write one file, <code class="docutils literal notranslate"><span class="pre">calibrations/NAME/calibration.yaml</span></code>, with the target CSVs beside it, or the name of
 <a class="reference internal" href="calibration-targets.html#targets-from-a-survey"><span class="std std-ref">your survey</span></a>. Then four commands:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> . <span class="na">--calibration</span> work_modes    <span class="c"># what will move, and for which targets</span>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes               <span class="c"># find the shifts, run them, report</span>
@@ -516,13 +516,13 @@ coefficient does to every target, and moves them all at once. The adjustment by 
 <tr class="row-even"><td><p><a class="reference internal" href="calibration-file.html"><span class="std std-doc">The calibration file</span></a></p></td>
 <td><p>every key, row patterns, methods, how it works, all limitations, time and memory</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="ui-run.html#a-calibration"><span class="std std-ref">The browser app</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="ui-run.html#a-calibration"><span class="std std-ref">The app</span></a></p></td>
 <td><p>the same with buttons: set it up, follow each pass, read the report and accept its numbers</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p><a class="reference internal" href="ui-run.html#a-calibration"><span class="std std-ref"><img alt="A calibration running in the browser app: a bar for each pass, with 16, 23 and 24 of 27 target rows met, and pass 4 running" src="_images/ui-calibrate.png" /></span></a></p>
+<p><a class="reference internal" href="ui-run.html#a-calibration"><span class="std std-ref"><img alt="A calibration running in the app: a bar for each pass, with 16, 23 and 24 of 27 target rows met, and pass 4 running" src="_images/ui-calibrate.png" /></span></a></p>
 <section id="how-to">
 <h2>How to<a class="headerlink" href="#how-to" title="Link to this heading">¶</a></h2>
 <p>The example is a project made with <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span> <span class="pre">myregion</span></code>, with 5,000 households of the MTC region. Its work tours share
@@ -813,7 +813,7 @@ model the shifts change.</p>
 </tbody>
 </table>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">--sample</span></code> and the other options of the run are the ones it had. In the <a class="reference internal" href="ui-run.html#a-calibration"><span class="std std-ref">browser app</span></a> the same is a
+<p><code class="docutils literal notranslate"><span class="pre">--sample</span></code> and the other options of the run are the ones it had. In <a class="reference internal" href="ui-run.html#a-calibration"><span class="std std-ref">the app</span></a> the same is a
 button: <strong>Carry on from pass 2</strong>.</p>
 <p>A stopped or failed calibration puts the last result, its scenario and its saved run, back as it was, and you can still accept that
 result. A calibration of a name that is still running is refused.</p>

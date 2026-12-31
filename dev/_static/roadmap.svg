@@ -31,7 +31,7 @@
   <text class="cg-sub" x="538.7" y="112" text-anchor="middle">calibrated to counts</text>
   <path class="cg-arrow" d="M456.7,130 L620.7,130"/>
   <text class="cg-sub" x="538.7" y="150" text-anchor="middle">Built already: road traffic</text>
-  <text class="cg-sub" x="538.7" y="168" text-anchor="middle">and all of Brisbane in a tab</text>
+  <text class="cg-sub" x="538.7" y="168" text-anchor="middle">and all of Brisbane online</text>
   <path class="cg-arrow" d="M638.7,72 L655,72" marker-end="url(#cg-rmhead)"/>
   <path class="cg-arrow" d="M538.7,188 L538.7,210"/>
   <path d="M538.7,210 l9,9 l-9,9 l-9,-9 z" fill="var(--cg-focus, #6d28e8)"/>

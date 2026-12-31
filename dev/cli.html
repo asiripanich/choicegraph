@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/e11131158de931afc4c2787a8a651dd9f7e148b8">e111311</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ff893823c01e41022317876d89a8358e2c8c29d3">ff89382</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -206,7 +206,7 @@
 <li class="toctree-l2"><a class="reference internal" href="install.html">Install</a></li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="in-your-browser.html">Run a model in your browser</a></li>
+<li class="toctree-l1"><a class="reference internal" href="in-your-browser.html">The app, online</a></li>
 <li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
@@ -281,7 +281,7 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="ui.html">The browser app</a><input aria-label="Toggle navigation of The browser app" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="ui.html">The app</a><input aria-label="Toggle navigation of The app" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="ui-help.html">Help inside the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-look.html">Light or dark</a></li>
 <li class="toctree-l2"><a class="reference internal" href="ui-start.html">Open or make a project in the app</a></li>
@@ -458,7 +458,7 @@ prints the same options.</p>
 <tr class="row-even"><td><p><a class="reference internal" href="run-output.html"><span class="std std-doc">What a run writes</span></a></p></td>
 <td><p>the run's folder, the time and memory of each step, a run that fails, and how to keep less</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="ui.html"><span class="std std-doc">The browser app</span></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="ui.html"><span class="std std-doc">The app</span></a></p></td>
 <td><p>everything about <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="ai-chat.html"><span class="std std-doc">Ask from an AI chat</span></a></p></td>
@@ -1159,7 +1159,7 @@ exit code covers, how to find the cause of a difference, and what it does not co
 <section id="estimate">
 <h2>estimate<a class="headerlink" href="#estimate" title="Link to this heading">¶</a></h2>
 <p>Experimental. Fits the coefficients that <code class="docutils literal notranslate"><span class="pre">estimations/NAME/estimation.yaml</span></code> names to what a survey's people chose.
-<a class="reference internal" href="estimation.html"><span class="std std-doc">Estimation</span></a> is the guide, and <a class="reference internal" href="ui-estimate.html"><span class="std std-doc">the browser app</span></a> does the same with buttons.</p>
+<a class="reference internal" href="estimation.html"><span class="std std-doc">Estimation</span></a> is the guide, and <a class="reference internal" href="ui-estimate.html"><span class="std std-doc">the app</span></a> does the same with buttons.</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> my_project <span class="na">--estimation</span> modes      <span class="c"># check it, with no data loaded</span>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">estimate</span> modes my_project
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">estimate</span> modes my_project <span class="na">--accept</span>
@@ -1633,7 +1633,7 @@ of its own: the old run is left as it was. Without <code class="docutils literal
 first stale step. It does nothing when no step is stale, and stops when no checkpoint is early enough. It is refused when
 something changed that a step of the checkpoint ran with, and when only a new run can take in what <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> declares
 now (<a class="reference internal" href="models/call.html#carrying-on-from-a-checkpoint"><span class="std std-ref">a new column of the inputs, another <code class="docutils literal notranslate"><span class="pre">draw:</span></code></span></a>).</p>
-<p>The browser app does the same with <a class="reference internal" href="ui-run.html#run-only-what-changed"><span class="std std-ref"><strong>Only what changed</strong></span></a> on its Run tab.</p>
+<p>The app does the same with <a class="reference internal" href="ui-run.html#run-only-what-changed"><span class="std std-ref"><strong>Only what changed</strong></span></a> on its Run tab.</p>
 <section id="the-project-s-own-options">
 <span id="the-projects-own-options"></span><h3>The project's own options<a class="headerlink" href="#the-project-s-own-options" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">name=value</span></code> sets a name under <code class="docutils literal notranslate"><span class="pre">options:</span></code> in project.yaml, one in braces in its <code class="docutils literal notranslate"><span class="pre">inputs:</span></code>, or an argument of its <code class="docutils literal notranslate"><span class="pre">data:</span></code>
@@ -1801,7 +1801,7 @@ that is missing.</p>
 </section>
 <section id="local-yaml">
 <span id="localyaml"></span><h2>local.yaml<a class="headerlink" href="#local-yaml" title="Link to this heading">¶</a></h2>
-<p>A file at the project root, not in Git, with this machine's settings. The browser app shows each beside the settings that it belongs with, marked <a class="reference internal" href="ui-project.html#this-computer-only"><span class="std std-ref">This computer only</span></a>.
+<p>A file at the project root, not in Git, with this machine's settings. The app shows each beside the settings that it belongs with, marked <a class="reference internal" href="ui-project.html#this-computer-only"><span class="std std-ref">This computer only</span></a>.
 Every key may be left out:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">inputs_dir</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">~/data/mtc</span><span class="w">     </span><span class="c1"># the folder of the input files, instead of the project's inputs/</span>
 <span class="nt">skims_dir</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">/fast/mtc_skims</span><span class="w"> </span><span class="c1"># the folder of the skim stores, one for every checkout of this region</span>
@@ -2061,7 +2061,7 @@ same command by itself and talks to it over standard input and output. Nothing l
 <td><p>how far a run is; stops one that the chat started</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">open_app</span></code></p></td>
-<td><p>opens <a class="reference internal" href="ui.html"><span class="std std-doc">the browser app</span></a> on this computer, on the results of a run or on <a class="reference internal" href="ai-chat.html#straight-to-a-map"><span class="std std-ref">one of their maps</span></a>: a road, a transit line, or an area</p></td>
+<td><p>opens <a class="reference internal" href="ui.html"><span class="std std-doc">the app</span></a> on this computer, on the results of a run or on <a class="reference internal" href="ai-chat.html#straight-to-a-map"><span class="std std-ref">one of their maps</span></a>: a road, a transit line, or an area</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">network_map</span></code></p></td>
 <td><p>what the roads or the transit lines carry, or how that changes, on <a class="reference internal" href="ai-chat.html#roads-and-lines-on-a-map"><span class="std std-ref">a map in the chat</span></a> where the program can show one</p></td>

@@ -37,7 +37,7 @@ $ uv run choicegraph run examples/mtc/loop --name loop
 pass 2 and 0.29% after pass 3, which stops the loop. The traffic is scaled up by 120 to load the sample's roads, so the run shows
 that the parts fit and says nothing about San Francisco.
 
-**See a household's day.** `uv run choicegraph ui examples/mtc/loop` opens [the browser app](ui.md), whose **Explain** tab draws
+**See a household's day.** `uv run choicegraph ui examples/mtc/loop` opens [the app](ui.md), whose **Explain** tab draws
 where each person goes:
 
 ![A household of two men in the app: a map of the 25 zones with a line for each of their trips, from home in zone 19 to work and to shops; the

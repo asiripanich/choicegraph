@@ -309,7 +309,7 @@ Open one person on the **Explain** tab. **How** has a line for each mode that th
 
 ## Check an import against ActivitySim
 
-On **Results**, **Against ActivitySim** says which models differ, and why ([more](../import-check.md#in-the-browser-app)).
+On **Results**, **Against ActivitySim** says which models differ, and why ([more](../import-check.md#in-the-app)).
 
 ```{clips} find-the-model-that-differs
 ```
