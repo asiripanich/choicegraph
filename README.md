@@ -55,15 +55,17 @@ The 12.2 GB leaves out about 3 GB of skims, which all its processes share. The b
 
 ## Try it in five minutes
 
-Nothing to install. Open **[the app, online](https://cg.amarin.dev/app/)** in a browser tab, and:
+Nothing to install. Open **[the app, online](https://cg.amarin.dev/app/)** in a browser tab. It starts with the San Francisco Bay Area example, 5,000 made-up homes, and a saved run, `base`.
 
-1. **See the results.** The example opens with a saved run, `base`. **Results** shows how people travel, such as the share of tours by car.
-2. **Change something.** Make a scenario, for example with driving at twice the cost, and run it.
-3. **Read the change.** Each change comes with its range of chance: a dot with a line is a clear change, and a hollow dot could be chance.
+1. **Change a coefficient.** Under **Models**, open `tour_mode_choice` and click the value for bikes, to make cycling more attractive.
+2. **Run it.** Under **Run**, press **Start the run**. Every household chooses again, in about half a minute in most examples.
+3. **Read the change.** Under **Results**, the new run stands beside `base`, with each change and its range of chance. A dot with a line is a clear change; a hollow dot could be chance.
 
 Everything runs in the tab, on your own computer, and nothing is uploaded.
 
-<!-- PICTURE OF RESULTS: pending coordinator's choice -->
+<p align="center">
+  <a href="https://cg.amarin.dev/app/"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/in-your-browser.png" alt="The app online on the Results screen: more-bikes beside base, with the saved runs at the left and each change with its range of chance" width="760"></a>
+</p>
 
 ### Run it on your computer
 
