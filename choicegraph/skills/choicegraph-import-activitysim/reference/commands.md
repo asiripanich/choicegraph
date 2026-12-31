@@ -8,14 +8,14 @@ Each command with its options, as `choicegraph COMMAND --help` prints them.
 
 ```text
 usage: choicegraph [-h] [--version]
-                   {graph,ui,mcp,lint,estimate,config,list,compare,compare
+                   {graph,ui,mcp,lint,estimate,config,list,prune,compare,compare
                    activitysim,calibrate,new,copy,promote,import,trace,fetch,status,compile,run,tune,benchmark,study,find,explain,coefficients,spec,tables,schema,skills}
                    ...
 
 Declare, check, draw, run and explain choice models.
 
 positional arguments:
-  {graph,ui,mcp,lint,estimate,config,list,compare,compare activitysim,calibrate,new,copy,promote,import,trace,fetch,status,compile,run,tune,benchmark,study,find,explain,coefficients,spec,tables,schema,skills}
+  {graph,ui,mcp,lint,estimate,config,list,prune,compare,compare activitysim,calibrate,new,copy,promote,import,trace,fetch,status,compile,run,tune,benchmark,study,find,explain,coefficients,spec,tables,schema,skills}
     graph               draw the model system: entities, links, models, inputs and run order
     ui                  open the project in the app, in your browser: the run order, each model's
                         utilities and coefficients
@@ -28,6 +28,8 @@ positional arguments:
                         (no run)
     list                list the project's saved runs: name, status, time, memory, households,
                         disk
+    prune               free the disk that the runs take: lists what can go, and deletes only what
+                        you ask for
     compare             scenarios' runs beside their base run: summaries, trips, roads, time and
                         memory
     compare activitysim
@@ -241,6 +243,28 @@ positional arguments:
 
 options:
   -h, --help  show this help message and exit
+```
+
+### choicegraph prune
+
+```text
+usage: choicegraph prune [-h] [--failed] [--checkpoints] [--detail] [--run NAME] [--yes] [project]
+
+With none of --failed, --checkpoints, --detail and --run it lists what can go and deletes nothing.
+It never touches inputs, skims or models, nor a run that is going.
+
+positional arguments:
+  project        the project folder (default: the one this folder is in)
+
+options:
+  -h, --help     show this help message and exit
+  --failed       delete the runs that failed or were stopped
+  --checkpoints  delete the checkpoints of runs; of a run that others start from, only with --run
+  --detail       delete the tables and choices of finished runs; their results stay, but Explain
+                 and new filters do not
+  --run NAME     this run: alone, all of it; with --failed, --checkpoints or --detail, that of it.
+                 Can be given again
+  --yes          delete without asking first
 ```
 
 ### choicegraph compare

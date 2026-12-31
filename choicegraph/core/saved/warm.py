@@ -278,6 +278,8 @@ def _times(decl: ProjectDecl, start: Base) -> tuple[WarmStart | None, str]:
     own = next((layer.label for layer in reversed(start.over) if layer.skims is not None), None)
     if own is not None:
         why = f"{own} names its own skims, so the road times of {named} are not its roads'"
+    elif not versions and runs.pruned(meta):
+        why = f"choicegraph prune took the road times of {named}; run it again to start from them"
     elif not versions and not meta.get("saved_run", True):
         why = (
             f"{named} was run with save: {{state: false}}, so it kept no road times; run it again with "

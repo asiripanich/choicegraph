@@ -25,6 +25,7 @@ uv run choicegraph lint PROJECT                                    # check decla
 uv run choicegraph estimate NAME PROJECT                           # experimental: fit a model's coefficients to what a survey's people chose
 uv run choicegraph config PROJECT                                  # print what project.yaml resolves to, each value with the file it came from (no run)
 uv run choicegraph list PROJECT                                    # list the project's saved runs: name, status, time, memory, households, disk
+uv run choicegraph prune PROJECT                                   # free the disk that the runs take: lists what can go, and deletes only what you ask for
 uv run choicegraph compare RUN PROJECT                             # scenarios' runs beside their base run: summaries, trips, roads, time and memory
 uv run choicegraph compare activitysim OUTPUT PROJECT              # whether each model of a project chooses what ActivitySim chose, from its output folder
 uv run choicegraph calibrate CALIBRATION PROJECT                   # move coefficients until summaries meet their targets: calibrate NAME reads calibrations/NAME/calibration.yaml

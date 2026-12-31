@@ -3,6 +3,7 @@
 import { html, useCallback, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, Fold } from "./common.js";
 import { DataPage, Fetches } from "./project-data.js";
+import { DiskSpace } from "./project-disk.js";
 import { fileAddress, ProjectFiles } from "./project-files.js";
 import { AddRow, Rows, useSet } from "./setting.js";
 import { TableList, TablePage } from "./tables.js";
@@ -19,6 +20,7 @@ const GROUPS = [["Inputs", [
 ]], ["Runs", [
   ["size", "Run size and speed", "households, memory, cores"],
   ["keep", "Saved outputs", "choices, checkpoints, folder"],
+  ["disk", "Disk space", "what runs take, free some"],
 ]], ["Files", [
   ["files", "Settings files", "the files themselves"],
 ]]];
@@ -34,7 +36,7 @@ export function ProjectScreen({ name, file, visit, changes, post, undo, reads, o
   const edits = useRef(0);
   const shown = (p) => { edits.current++; setPage(p); };
   useEffect(() => {
-    if (name === "files") return;
+    if (name === "files" || name === "disk") return;
     let stop = false;
     const asked = edits.current;  // an edit meanwhile answers with a newer page
     api(`settings?page=${encodeURIComponent(name)}`).then((p) => { if (!stop && edits.current === asked) { setPage(p); setError(null); } },
@@ -56,7 +58,7 @@ export function ProjectScreen({ name, file, visit, changes, post, undo, reads, o
     </aside>
     <main class="page">
       ${notices}
-      ${name === "files" ? html`<${ProjectFiles} file=${file} visit=${(to) => visit(fileAddress(to))} save=${post} reads=${reads} />` : html`${error ? html`<div class="notice" role="alert"><span>${error}</span></div>` : null}
+      ${name === "files" ? html`<${ProjectFiles} file=${file} visit=${(to) => visit(fileAddress(to))} save=${post} reads=${reads} />` : name === "disk" ? html`<${DiskSpace} reads=${reads} />` : html`${error ? html`<div class="notice" role="alert"><span>${error}</span></div>` : null}
       ${here ? html`<div class="head"><h1>${here.title}</h1><p class="mut say">${here.says}</p></div>
         ${top === "tables" ? html`<${TablePage} key=${here.table} page=${here} changes=${changes} post=${post} shown=${shown} undo=${undo} open=${open} visit=${(to) => visit(`project/${to}`)} said=${setError} />` : html`<div class="sheet settings">
           ${here.tables || here.skims || here.for_maps ? html`<${DataPage} page=${here} reads=${reads} changes=${changes} post=${post} shown=${shown} undo=${undo} set=${set} open=${open} again=${again} />` : null}
@@ -66,6 +68,6 @@ export function ProjectScreen({ name, file, visit, changes, post, undo, reads, o
           ${g.add ? html`<${AddRow} key=${name} add=${g.add} names=${g.rows.map((r) => r.path[g.add.path.length])} page=${name} post=${post} shown=${shown} />` : null}</section>`)}
           ${here.fetches ? html`<${Fetches} rows=${here.fetches} changes=${changes} set=${set} undo=${undo} open=${open} post=${post} shown=${shown} />` : null}
           <p class="mut sm sfile">Saved in ${files.map((f, i) => html`${i ? i === files.length - 1 ? " and " : ", " : ""}<span class="mono">${f}</span>`)}.</p></div>`}` : error ? null : html`<p class="loading">Reading the settings…</p>`}`}
-      ${bar}
+      ${name === "disk" ? null : bar}
     </main></div>`;
 }

@@ -215,7 +215,7 @@ Leave `save:` out and a run keeps its state, no reasons, no passes and no margin
 ### Keep the results only
 
 `state/` takes most of the disk. With a road assignment loop, each skim version in it can be hundreds of MB. With `state: false`, everything
-in `state/` but the shadow prices goes once the run has finished. You can also delete `state/` yourself later: every output stays.
+in `state/` but the shadow prices goes once the run has finished. To do the same to runs that you have, [free the disk](#free-disk-space) with `--detail`.
 
 `choicegraph list`, `status` and `compare` read such a run as before. What it can't do:
 
@@ -229,6 +229,31 @@ in `state/` but the shadow prices goes once the run has finished. You can also d
 While it goes, the run still needs its skim versions and, in blocks, each block's own files, so they are on disk until it
 ends. `keep_versions: 1` on the [loop](loops.md) keeps one skim version instead of two. A checkpoint that
 `--until` saves always has its state.
+
+## Free disk space
+
+
+Runs add up. `choicegraph prune` says what can go and what you lose with it, and deletes only what you ask for. In the app it is the [Disk space](ui-project.md#disk-space) page.
+
+```text
+runs/base/
+├── outputs/              results              goes only with the whole run
+├── state/                tables and choices   --detail
+│   ├── checkpoints/      the run half way     --checkpoints
+│   └── shadow_prices/    a later run's start  goes only with the whole run
+└── run.json, steps.csv   the record           goes only with the whole run
+```
+
+| Delete | You lose | What still works |
+| --- | --- | --- |
+| failed or stopped runs | their logs | every finished run |
+| checkpoints | carrying on from the middle: a scenario or an edit runs every step | everything of the finished run |
+| tables and choices | Explain, Who gains, new filters, Goal seek, the road times a scenario's loop starts from | summaries, files in `outputs/`, `compare`, Results for everyone and each segment |
+| a whole run | the run | the scenarios that took from it: they hold their own links |
+
+Before the tables go, the run writes `outputs/panels.parquet`, so that Results still shows it for everyone and for the segments of `segments.yaml`.
+
+A file that two runs share, as a scenario shares files with the run it started from, frees space only when both go. So the figure that `prune` and the app show is the space that you get back.
 
 ## Another disk, or several machines
 

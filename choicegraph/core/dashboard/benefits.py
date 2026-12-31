@@ -46,7 +46,7 @@ from ..project import Project
 from ..saved.asked import even
 from ..saved.beside import other_households, other_people, same_households
 from ..saved.results import Results
-from ..saved.runs import CONFIG
+from ..saved.runs import CONFIG, why_no_state
 from ..saved.warm import closed_zones
 from ..settings.extends import package_files
 from ..steps.steps import ModelStep
@@ -111,9 +111,8 @@ def why_not(base: Results, run: Results) -> str:
         return "a benefit is of a change: put a scenario beside the base"
     for one in (base, run):
         if not one.meta.get("saved_run", True):
-            return (
-                f"{one.name} kept its results only (save: {{state: false}}): run it again with --option save.state=true"
-            )
+            why = why_no_state(one.meta)
+            return f"{one.name} kept its results only ({why}): run it again with --option save.state=true"
         if (one.meta.get("state") or {}).get("mode", "micro") != "micro":
             return f"{one.name} is a fractional run, where nobody makes a trip of their own"
         if one.declarations is None:
