@@ -67,6 +67,9 @@ tab = ["cython>=3.1"]   # what compiles AequilibraE for the app in a browser tab
 browser = ["playwright>=1.63", { include-group = "tab" }]   # tests/test_browser.py; then `playwright install firefox`, or --browser chrome for the one you have
 docs = ["sphinx>=8", "myst-parser>=4", "furo>=2024.8", "sphinx-copybutton>=0.5", { include-group = "tab" }]
 
+[tool.uv.dependency-groups]
+docs = { requires-python = ">=3.13" }   # only what builds the docs: the newest Sphinx and docutils ask for a newer Python than choicegraph
+
 [tool.uv.sources]
 cg-av = { path = "examples/own_code/cg_av", editable = true }   # a dev install, so that the tests find its entry point
 

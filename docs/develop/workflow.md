@@ -83,14 +83,15 @@ Before a release is uploaded to PyPI, its wheel is installed in a new environmen
 <details>
 <summary>Docs</summary>
 
-`uv sync --group docs`, then
+`uv sync --group docs` (Python 3.13 or later: add `--python 3.13` if yours is older), then
 `uv run sphinx-build -W --keep-going -b html docs docs/_build/html`. Pages lead with a
 picture or a two-sentence summary and keep the detail in collapsed blocks like this one.
 
 **A page answers one question.** `tests/test_docs_length.py` fails when a page shows over 2,500 words, not counting code and collapsed
 blocks. Then move what fewer readers need to a page under it, with a hidden `toctree` at the end of the parent. Reference pages, which
 people search and don't read through, are named in the test. **An address never changes**: where a section moves to another page, leave
-`(old-heading)=` above the line that links there, so that old links still land.
+`(old-heading)=` above the line that links there, so that old links still land. Where the other page has that very label, write
+`<span id="old-heading"></span>` in the line instead: Sphinx refuses a label that two pages have.
 
 **A new feature goes in three places:** its guide, `CHANGELOG.md`, and, when it is one of a release's main features, a section under
 [What's new](../whats-new/index.md) (`docs/whats-new/0.3.md` for 0.3). A section says what the feature lets a user do, plays its video
