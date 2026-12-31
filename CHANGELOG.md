@@ -5,6 +5,8 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **Explain shows why the likeliest alternative was not chosen.** In a run with `method: eet`, **What was available** draws each alternative's utility as its deterministic part and its random draw, highest total first, with how far each
+  is below the chosen one. **prob.** sorts by probability. A choice of a sampled zone opens on the sampled zones. **What would have changed it** is gone from the app; `choicegraph explain --what-if` still answers it ([One choice](docs/ui-results.md#one-choice)).
 - **Explain opens a random household.** **Random**, beside **Find a household**, opens any household of the run, each as likely as the others, to see what an ordinary day in it looks like. The words of both buttons are now level with their icons ([Find a household](docs/ui-results.md#find-a-household)).
 - **What people could choose counts alternatives from the probability that you pick.** One row, **Count alternatives with a probability of**: **any** (all that were available), **1%+**, **5%+**, **10%+** or **20%+** ([What people could choose](docs/ui-results.md#what-people-could-choose)).
 - **A scenario runs only the steps from its change on.** It takes the ones before from the run that it starts from, `runs/base` or that of the scenario it extends, with the same results as a run of every step. The first line says so, such as `taking 33 of 45 steps from runs/base`.

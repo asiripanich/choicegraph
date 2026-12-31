@@ -5628,6 +5628,18 @@ def test_a_click_on_a_zone_compares_it_and_the_map_shows_a_choice_in_three_ways(
     go(page, shaped, address("base", WORKERS, 1, choice["id"]))
     why, views = panel(page, "The choice"), page.get_by_role("group", name="What is shown of the zones")
     options, chance = why.get_by_role("option"), f"{percent(every['chance'][at])} probability"
+    # it opens on the sampled zones, the highest total of utility and draw first: that is the one chosen
+    totals = [u + e for u, e in zip(looked["utility"], looked["draw"], strict=True)]
+    labels = lambda: options.evaluate_all("all => all.map((e) => e.getAttribute('aria-label'))")
+    why.get_by_role("option").first.wait_for()
+    assert "the highest total, the one chosen" in labels()[0] and len(labels()) == len(looked["zone"])
+    assert why.get_by_role("button", name="vs chosen").get_attribute("aria-pressed") == "true"
+    why.get_by_role("button", name="prob.").click()
+    likeliest = max(range(len(totals)), key=lambda i: looked["chance"][i])
+    assert f"{percent(looked['chance'][likeliest])} probability" in labels()[0]
+    why.get_by_role("button", name="vs chosen").click()
+    assert "the highest total" in labels()[0]
+    views.get_by_role("button", name="Every zone").click()
     there = spot(page, name, chance, "of 6 zones", "Click to compare")
     page.mouse.click(there["x"], there["y"])
     why.get_by_role("heading", name=f"Why this and not {every['says'][at]}").wait_for()

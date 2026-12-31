@@ -1,10 +1,9 @@
-// One choice of a household's day: what was taken and how likely that was, what else was available, why this and not that, and what would have
-// changed it. What the household's own answer has stands there at once; the rest is /api/choice's, which choice-space.js reads.
+// One choice of a household's day: what was taken and how likely that was, what else was available, and why this and not that. What the household's own answer has stands there at once; the rest is /api/choice's, which choice-space.js reads.
 // What is picked here is seen on the map as well: useChoice() holds it for both, and says what the map draws and shades.
 import { html, useEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 import { first } from "./common.js";
 import {
-  amongSays, beside, classesOf, count, countsSays, half, halfSays, hourSays, levelsOf, nth, oddsSay, placeSays, REST, rivalOf, shortly, spaceOf, turnsOf, zoneSays,
+  amongSays, beside, classesOf, count, gapSays, half, halfSays, hourSays, levelsOf, nth, oddsSay, placeSays, REST, rivalOf, scaleOf, shortly, signed, spaceOf, zoneSays,
 } from "./choice-space.js";
 import { chanceSays, ended, goesHome, Icon, iconOf, lower, notDrawn, RARE, timeSays, whoseSays } from "./day-timeline.js";
 import { onPage } from "./look.js";
@@ -33,6 +32,7 @@ export function useChoice({ h, choice, got, places, drawing }) {
   const [picked, setPicked] = useState({});  // {view, layer, rival, far, all} of each choice by its id: it is as it was left when one comes back
   const now = choice && picked[choice.id] || {}, set = (to) => setPicked((was) => ({ ...was, [choice.id]: { ...was[choice.id], ...to } }));
   const pointer = useMemo(makePointer, []), shown = useRef(null);
+  const [sort, setSort] = useState("total");  // of a list with totals: "total", or "chance". It stays from one choice to the next
   const drawn = useMemo(() => places && drawing ? drawnOf(places) : null, [places, !drawing]), zones = drawn && drawn.zones, of = drawn && drawn.of;
   const answer = choice && got.fresh ? got.answer : null, zoned = !!choice && choice.kind === "where";
   const row = useMemo(() => new Map(places ? places.ids.map((id, i) => [id, i]) : []), [places]);  // of a zone in `places`
@@ -41,7 +41,8 @@ export function useChoice({ h, choice, got, places, drawing }) {
   const known = space && space.looked ? space : null, wait = !!choice && !space && !got.error;
 
   const views = useMemo(() => known && known.zoned ? viewsOf(known, choice) : [], [known]);
-  const view = views.find((v) => v.key === now.view) || views[0] || null;
+  // It opens on the sampled zones where they have totals: the others have none, as the run drew nothing for them
+  const view = views.find((v) => v.key === now.view) || views.find((v) => v.key === "looked" && known.looked.total) || views[0] || null;
   const middle = useMemo(() => {  // what is to be in sight besides the trips
     if (!zones || !known) return [];
     return known.zoned ? middleOf(known.all, h.home, zones, index) : [...new Set(known.reach.map((r) => r.zone))].flatMap((zone) => aroundOf(zone, zones, index));
@@ -75,7 +76,7 @@ export function useChoice({ h, choice, got, places, drawing }) {
   return {
     space, known, wait, error: choice && got.error, zones, index, row, of, views, view, layers, layer, rival, pick,
     setView: (key) => set({ view: key, layer: null }), setLayer: (key) => set({ layer: layer && layer.key === key ? null : key }),
-    all: !!now.all, setAll: (all) => set({ all }), point: (zone) => pointer.at(index.get(zone) ?? -1),
+    all: !!now.all, setAll: (all) => set({ all }), sort, setSort, point: (zone) => pointer.at(index.get(zone) ?? -1),
     fills, frame: shown.current, base, items, pointer, says: view || layer ? of ? saysAll : says : undefined,
     go: known && known.zoned ? of ? (i) => { const zone = next(i); if (zone !== undefined) pick(zone); } : (i) => { if (open(zones.ids[i])) pick(zones.ids[i]); } : undefined,
   };
@@ -267,7 +268,7 @@ export function HouseholdChoice({ h, choice: c, n, open, seen }) {
     ${space && space.why ? html`<div class="hh-notes"><p>What else was available can't be worked out again. ${ended(space.why)}</p></div>` : null}
     ${c.now && known && known.all.keys.length > 1 ? html`<p class="mut">The rest is about the first choice, <b>${c.took}</b>.</p>` : null}
     ${known && known.all.keys.length > 1 ? html`<${Options} key=${c.id} ...${its} />
-      <${Beside} ...${its} /><${Turns} ...${its} /><${Parts} ...${its} />` : null}
+      <${Beside} ...${its} /><${Parts} ...${its} />` : null}
     ${known ? html`<${Known} ...${its} />` : null}
     ${known && known.notes.length ? html`<div class="hh-notes">${known.notes.map((text) => html`<p>${ended(text)}</p>`)}</div>` : null}
     <p><a class="link" href=${`#${wholeAddress({ run: h.run, model: c.model, option: c.option })}`}>Who else ${c.now ? `chose ${c.took}` : "took this"}, and who did not</a></p>
@@ -317,54 +318,93 @@ function Taken({ h, c, seen: { known, wait } }) {
 // ---------------------------------------------------------------------- what was available
 function Options({ c, seen }) {
   const { known, view, zones } = seen, { hours } = known.looked, list = view ? view.list : known.looked;
-  const line = view ? view.line : list.keys.length > SHORT ? halfSays(list, known.nouns) : "";
+  const line = list.total ? "" : view ? view.line : list.keys.length > SHORT ? halfSays(list, known.nouns) : "";
   return html`<section><h2>What was available</h2>
     ${zones ? null : html`<${Views} seen=${seen} narrow=${true} />`}
     ${line ? html`<p class="mut">${line}</p>` : null}
     ${hours && hours[0].length > 1 ? html`<${Hours} seen=${seen} />` : html`<${List} c=${c} seen=${seen} list=${list} />`}</section>`;
 }
 
-// The options as bars beside the likeliest: a few, with the one taken and the one it is beside, or all of them in a box that scrolls.
+// The options, a few of them with the one taken and the one it is beside, or all of them in a box that scrolls. With random draws that
+// can be made again, a bar is the utility and its draw, and the highest is first; else it is the probability beside the likeliest.
 // One stop of the Tab key; the arrows go from one to the next
 function List({ c, seen, list }) {
-  const { known, rival, pick, all, setAll, point } = seen, box = useRef(null);
+  const { known, rival, pick, all, setAll, sort, point } = seen, box = useRef(null), { total } = list;
   const [upto, setUpto] = useState(60);  // rows that are there: more come as the box is scrolled
   const [find, setFind] = useState("");
   const many = list.keys.length, own = list.at(known.taken), other = rival === null ? -1 : list.at(rival);
   const short = !list.hours && many > SHORT, open = all || !short, looks = open && many > 40;  // looks: there is a field to find one
   const nameOf = (i) => known.zoned ? zoneSays(list.says[i], list.keys[i]) : list.says[i];
+  const byTotal = !!total && sort === "total" && !list.hours;
+  const scale = useMemo(() => {
+    if (!total) return null;
+    const places = total.map((_, i) => i), top = [...places].sort((a, b) => total[b] - total[a]).slice(0, FEW);
+    return scaleOf(list, list.hours ? places : [...new Set([...top, ...places.slice(0, FEW), own])].filter((i) => i >= 0));
+  }, [list]);
   const order = useMemo(() => {
     const places = list.keys.map((_, i) => i), word = looks ? find.trim().toLowerCase() : "";
     if (list.hours) places.sort((a, b) => list.hours[a][0] - list.hours[b][0]);  // hours stand in their own order
+    else if (byTotal) places.sort((a, b) => total[b] - total[a]);
     return word ? places.filter((i) => nameOf(i).toLowerCase().includes(word)) : places;
-  }, [list, looks, find]);
+  }, [list, looks, find, byTotal]);
   const rows = useMemo(() => {
     const some = order.slice(0, open ? upto : FEW), pinned = new Set(open ? [own] : [own, other]);
-    return [...some, ...[...pinned].filter((i) => i >= 0 && !some.includes(i)).sort((a, b) => a - b)];
+    return [...some, ...[...pinned].filter((i) => i >= 0 && !some.includes(i)).sort((a, b) => order.indexOf(a) - order.indexOf(b))];
   }, [order, open, upto, own, other]);
   useEffect(() => { setUpto(60); if (box.current) box.current.scrollTop = 0; }, [order, all]);
   const more = ({ currentTarget: at }) => { if (upto < order.length && at.scrollTop + at.clientHeight > at.scrollHeight - 300) setUpto(upto + 120); };
   const zone = (e) => { const row = e.target.closest("[data-at]"); if (known.zoned) point(row ? list.keys[row.dataset.at] : -1); };
   const became = (i) => !!c.now && (c.now.zone === null ? list.says[i] === c.now.says : list.keys[i] === c.now.zone);
   const stop = rows.includes(other) ? other : rows[0], most = Math.max(...list.share) || 1;
+  const below = (i) => i === own ? "highest" : gapSays(total[own] - total[i]);
   const row = (i, at) => {
     const key = list.keys[i], taken = i === own, can = known.all.at(key) >= 0, chance = chanceSays(list.share[i]);
-    const sub = [nameOf(i) === list.says[i] ? "" : `zone ${key}`, short && i >= FEW && (taken || !all) ? nth(i + 1) : "", became(i) ? "in the end" : ""].filter(Boolean).join(", ");
-    const says = `${nameOf(i)}: ${list.counts ? `${count(list.counts[i])} of ${count(list.of)}` : `${chance} probability`}`;
+    const nthSays = !total && short && i >= FEW && (taken || !all) ? nth(i + 1) : "";  // of a list in the order of the probability
+    const sub = [nameOf(i) === list.says[i] ? "" : `zone ${key}`, nthSays, became(i) ? "in the end" : ""].filter(Boolean).join(", ");
+    const says = `${nameOf(i)}: ${list.counts ? `${count(list.counts[i])} of ${count(list.of)}` : `${chance} probability`}${total ? utilitySays(list, i, own) : ""}`;
     return html`<button key=${key} role="option" data-at=${i} class=${`hh-op${taken ? " hh-taken" : ""}${short && !all && at === FEW ? " hh-apart" : ""}`}
         title=${says} aria-label=${`${says}${taken ? ", the one chosen" : ""}${became(i) ? ", what it was in the end" : ""}`} aria-selected=${i === other} aria-disabled=${!can}
         aria-setsize=${many} aria-posinset=${i + 1} tabindex=${i === stop ? 0 : -1} onClick=${can ? () => pick(key, true) : null}>
       ${list.look ? html`<${Icon} is=${iconOf(list.look[i])} />` : null}
       <span class="hh-took"><span>${list.says[i]}</span>${sub ? html` <span class="mut">${sub}</span>` : null}</span>
-      <span class="hh-meter"><i style=${{ width: `${Math.max(1.5, 100 * list.share[i] / most)}%` }}></i></span><span class="hh-chance">${chance}</span></button>`;
+      ${total ? html`<${Stack} list=${list} i=${i} scale=${scale} /><span class="hh-gap">${below(i)}</span>`
+    : html`<span class="hh-meter"><i style=${{ width: `${Math.max(1.5, 100 * list.share[i] / most)}%` }}></i></span>`}<span class="hh-chance">${chance}</span></button>`;
   };
   return html`${looks ? html`<input class="find" type="search" aria-label="Find in what was available" value=${find} onInput=${(e) => setFind(e.target.value)}
       placeholder=${known.zoned ? "A place, or the number of a zone" : "A word of an alternative"} />` : null}
-    <div class=${`hh-ops${open && many > 14 ? " hh-box" : ""}${list.look ? " hh-looks" : ""}`} ref=${box} role="listbox"
+    ${total ? html`<${Head} list=${list} seen=${seen} boxed=${open && many > 14} cut=${rows.some(scale.cut)} />` : null}
+    <div class=${`hh-ops${open && many > 14 ? " hh-box" : ""}${list.look ? " hh-looks" : ""}${total ? " hh-totals" : ""}`} ref=${box} role="listbox"
       aria-label="What was available. Choose one to compare it" onScroll=${open ? more : null} onKeyDown=${walk}
       onPointerOver=${zone} onPointerLeave=${() => point(-1)} onfocusin=${zone} onfocusout=${() => point(-1)}>${rows.map(row)}</div>
     ${short ? html`<button class="link" aria-expanded=${all} onClick=${() => { setAll(!all); setFind(""); }}>
       ${all ? "Show fewer" : `Show all ${count(many)}`}</button>` : null}`;
+}
+
+// the utility and the draw of an option, and how it stands to the one chosen, for the pointer and a screen reader
+function utilitySays({ utility, draw, total }, i, own) {
+  const to = i === own ? "the highest total" : `total ${gapSays(total[own] - total[i]).replace("−", "")} below the one chosen`;
+  return `, utility ${utility[i].toFixed(2).replace("-", "−")}, random draw ${signed(draw[i])}, ${to}`;
+}
+// the same under the table of hours, where there is no bar: the total alone
+const gridSays = (total, i, own) => i === own ? ", the highest total utility" : `, total utility ${gapSays(total[own] - total[i]).replace("−", "")} below the chosen`;
+
+// what the colours of the bars are, and the names of the columns. Two of them sort the list
+function Head({ list, seen: { sort, setSort }, boxed, cut }) {
+  const by = (key, name, says) => list.hours ? html`<span class=${`hh-${key}`}>${name}</span>`
+    : html`<button class=${`hh-${key === "total" ? "gap" : "chance"}`} aria-pressed=${sort === key} title=${says} onClick=${() => setSort(key)}>
+      ${name}${sort === key ? "\u00a0▾" : ""}</button>`;
+  return html`<p class="hh-keys"><span><i class="hh-det"></i>Deterministic</span><span><i class="hh-plus"></i>Random draw</span>
+      <span><i class="hh-minus"></i>Negative draw</span><span><b class="hh-end"></b>Total</span>${cut ? html`<span>‹ Below the scale</span>` : null}</p>
+    <div class=${`hh-head${list.look ? " hh-looks" : ""}${boxed ? " hh-boxed" : ""}`}><span>Total utility</span>
+      ${by("total", "vs chosen", "Sort by total utility")}${by("chance", "prob.", "Sort by probability")}</div>`;
+}
+
+// The bar of one option: its deterministic utility, then its random draw, which takes away where it is negative. The mark is the total
+function Stack({ list: { utility, draw, total }, i, scale }) {
+  const from = scale.at(utility[i]), to = scale.at(total[i]);
+  return html`<span class="hh-sum" aria-hidden="true"><i class="hh-det" style=${{ width: `${from}%` }}></i>
+    <i class=${draw[i] < 0 ? "hh-minus" : "hh-plus"} style=${{ left: `${Math.min(from, to)}%`, width: `${Math.abs(to - from)}%` }}></i>
+    ${scale.cut(i) ? html`<b class="hh-cut">‹</b>` : null}${to > 0 ? html`<i class="hh-end" style=${{ left: `${to}%` }}></i>` : null}</span>`;
 }
 
 // the arrows go through the options of a list
@@ -378,7 +418,7 @@ function walk(e) {
 
 // Pairs of hours as a grid: when to leave down, when to come back across, dark where it is likely. An hour that was not available has no cell
 function Hours({ seen: { known, rival, pick } }) {
-  const { hours, says, share, keys, took } = known.looked;
+  const { hours, says, share, keys, took, total } = known.looked;
   const [over, setOver] = useState(-1);  // the cell at the pointer or the keyboard
   const { leave, back, at } = useMemo(() => {
     const each = (k) => [...new Set(hours.map((pair) => pair[k]))].sort((a, b) => a - b);
@@ -411,7 +451,7 @@ function Hours({ seen: { known, rival, pick } }) {
       <thead aria-hidden="true"><tr><td></td><td colspan=${back.length}>Come back at</td></tr>
         <tr><td>Leave</td>${back.map((b, i, all) => html`<td key=${b}>${tick(b, i, all)}</td>`)}</tr></thead>
       <tbody>${leave.map((a, i, all) => html`<tr key=${a} role="row"><td aria-hidden="true">${tick(a, i, all)}</td>${back.map((b) => cell(a, b))}</tr>`)}</tbody></table>
-    <p>${shown < 0 ? "" : html`<b>${says[shown]}</b>: ${chanceSays(share[shown])} probability, ${placeSays(shown)}`}</p>
+    <p>${shown < 0 ? "" : html`<b>${says[shown]}</b>: ${chanceSays(share[shown])} probability, ${placeSays(shown)}${total ? gridSays(total, shown, took) : ""}`}</p>
     <p class="mut hh-key"><${Swatches} colours=${VIOLET.slice(1)} /> Less to more likely <i class="hh-ringed"></i> Chosen <i class="hh-dashed"></i> Compared</p>`;
 }
 
@@ -430,9 +470,7 @@ function Beside({ c, seen: { known, rival } }) {
   return html`<section><h2 aria-live="polite">Why ${c.now ? taken : "this"} and not ${known.zoned && !same && zoneSays(b.says, b.key) !== b.says ? `${b.says} (zone ${b.key})` : other}</h2>
     <div class="hh-sides" aria-hidden="true"><span>◂ favours ${taken}</span><span>favours ${other}\u00a0▸</span></div>
     <ul class="hh-parts">${rows.map((row) => bar(row))}${draw === null ? null : bar({ name: "Random draw", by: draw }, "hh-draw")}</ul>
-    <${Sum} known=${known} its=${its} taken=${taken} other=${other} />
-    ${rows.some((row) => row.name === "Sample correction") ? html`<p class="mut">
-      The sample correction makes up for zones that are drawn more often than others.</p>` : null}</section>`;
+    <${Sum} known=${known} its=${its} taken=${taken} other=${other} /></section>`;
 }
 
 // the name of an option beside the one taken, which may have the same
@@ -442,39 +480,15 @@ function otherSays({ zoned, all, taken }, key, says) {
 
 const timesSay = (times) => times > 1.05 ? `${times.toFixed(times > 10 ? 0 : 1)} times as likely as` : "about as likely as";
 // what the bars come to
-function Sum({ known, its: { looked, a, b, draw, parts, ahead }, taken, other }) {
+function Sum({ known, its: { looked, a, b, draw, parts }, taken, other }) {
   const bold = (says) => html`<b>${says}</b>`, [one, two, more, less] = a.chance >= b.chance ? [taken, other, a, b] : [other, taken, b, a];
   const odds = html`${timesSay(more.chance / less.chance)} ${bold(two)} (${chanceSays(more.chance)} against ${chanceSays(less.chance)})`;
   const drawn = known.looked.keys.length;
   if (!looked) return html`<p>The run did not sample ${bold(zoneSays(b.says, b.key))}: only ${drawn} of the ${count(known.every.keys.length)} zones ${drawn === 1 ? "was" : "were"} drawn for this choice.${" "}
     Among all of them, ${bold(one)} would have been ${odds}.</p>`;
   if (draw === null) return html`<p>${known.every ? html`Among the ${drawn} sampled zones, ${bold(one)}` : bold(first(one))} was ${odds}.${" "}
-    This model draws one random number for each choice, not one for each alternative, and ${more === a ? "it fell on the likelier of the two" : "it fell on the less likely of the two"}.</p>`;
-  return html`<p>Together ${bold(taken)} has a utility ${ahead < 0.01 ? "less than 0.01" : ahead.toFixed(2)} above ${bold(other)}, with the random draw counted.${" "}
-      ${parts > 0 ? "It would be higher without the random draw too." : html`Without the random draw ${bold(other)} would be higher.`}</p>
-    <p class="mut">The random draw is the error term of the utility: what the model does not observe. The run draws one for each alternative.</p>`;
-}
-
-// ---------------------------------------------------------------------- what would have changed it
-function Turns({ seen: { known, pick, rival } }) {
-  const { moved, still } = useMemo(() => turnsOf(known), [known]), some = moved.slice(0, 4);
-  if (!moved.length && !still.length) return null;
-  const turn = ({ name, times, key, says }) => {
-    const full = known.zoned ? zoneSays(says, key) : says;
-    return html`<button key=${name} class="hh-swing" title=${`Compare with ${full}`} aria-label=${`${name} ${countsSays(times)}: ${full} instead`}
-        onClick=${() => { if (key !== rival) pick(key, true); }}>
-      <span>${name} <span class="mut">${countsSays(times)}</span></span><span><b>${otherSays(known, key, says)}</b> <span class="mut">instead</span></span></button>`;
-  };
-  const rest = moved.length > some.length ? "" : stillSays(still, moved.length > 0);
-  return html`<section><h2>What would have changed it</h2>${some.map(turn)}${rest ? html`<p class="mut">${rest}</p>` : null}</section>`;
-}
-// the parts that change nothing alone; others: whether there are some that do
-function stillSays(names, others) {
-  const n = names.length, alone = "changes it alone, not even counted three times.";
-  if (!n) return "";
-  if (others) return `No other part ${alone}`;
-  if (n === 1) return `${names[0]} does not change it alone, not even counted three times.`;
-  return n === 2 ? `Neither ${lower(names[0])} nor ${lower(names[1])} ${alone}` : `None of the ${n} parts ${alone}`;
+    ${known.looked.lost ? "" : `This model draws one random number for each choice, not one for each alternative, and ${more === a ? "it fell on the likelier of the two" : "it fell on the less likely of the two"}.`}</p>`;
+  return html`<p>${parts > 0 ? html`${bold(first(taken))} would be higher without the random draw too.` : html`Without the random draw ${bold(other)} would be higher.`}</p>`;
 }
 
 // ---------------------------------------------------------------------- the small maps

@@ -908,6 +908,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "total-utility",
+        "Why not the likeliest one?",
+        "1:08",
+        "ui-results",
+        "A zone with 19% was passed over for one with 3%: each alternative's utility and random draw, as bars.",
+        commit="b57f984d8221942186833d6fb7bf24f56ef10e6e",
+        section="#one-choice",
+        group="videos-app",
+    ),
+    Video(
         "random-household",
         "Meet a random household",
         "0:38",
