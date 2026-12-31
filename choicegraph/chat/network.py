@@ -1,6 +1,6 @@
 """The map of the roads or of the transit lines that `choicegraph mcp` sends to a chat app, and what the language model is told of it.
 
-The numbers are those of the part Roads and transit of the Results screen (ui.network). An answer of a tool has little room (a chat app puts
+The numbers are those of the part Network of the Results screen (ui.network). An answer of a tool has little room (a chat app puts
 one that is too long into a file, and the page gets nothing), so the map has the roads that carry or change the most, packed as below, and
 the page asks again for another time of day. Left out: a road that fewer than FEW use in each run.
 """

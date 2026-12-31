@@ -19,7 +19,7 @@ inputs:                          # beside the starter's
   transit_segments: {file: network/transit_segments}
   walk_links: {file: network/walk_links}
 map:                             # beside the starter's zones
-  nodes: inputs/network/nodes.parquet   # where the roads are, for the map of Roads and transit in `choicegraph ui`
+  nodes: inputs/network/nodes.parquet   # where the roads are, for the map of Network in `choicegraph ui`
 fetch:                           # shown when a file is not there, beside the starter's for its data
   the roads:                     # 11 MB
     files: [network/links, network/nodes]

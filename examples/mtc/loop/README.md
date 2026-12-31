@@ -101,4 +101,4 @@ boardings a day (the busiest lines are Muni's 38R, F, 30 and 45). Drive to trans
 
 The stage `users` then says who uses each road: `drivers.yaml` sums the last pass's road trips by income and purpose (`by:`), and
 `road_users.yaml` puts each group on the paths of the last assignment (`road_users.parquet`). `transit_trips.yaml` has the same `by:`, so
-`transit_users.parquet` says who rides. `choicegraph ui` shows both under Results, Roads and transit.
+`transit_users.parquet` says who rides. `choicegraph ui` shows both under Results, Network.

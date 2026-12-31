@@ -76,7 +76,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | Explain a whole model, and ask what if | ✅ `Project.explain` | ✅ `explain --what-if` | ✅ Explain | ○ |
 | See what people could choose | ✅ `ModelCall` | ○ | ✅ Results | ○ |
 | Compute one model without a run | ✅ `Project.model`, `ModelCall` | ○ | ○ | ○ |
-| See the time and memory of a run | ○ | ✅ `compare`, `list` | ✅ Results › How it ran | ○ |
+| See the time and memory of a run | ○ | ✅ `compare`, `list` | ✅ Results › Run details | ○ |
 
 ## Scenarios and forecasts
 

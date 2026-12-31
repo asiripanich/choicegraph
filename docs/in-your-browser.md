@@ -81,7 +81,7 @@ is the first example with its car trips on real roads. Full roads get slower, th
 
 ![The Results tab in the browser tab, on a map of downtown San Francisco in the morning peak, when driving costs more: roads with fewer vehicles than in the saved run are orange](_static/in-your-browser-roads.png)
 
-**Try it:** open **Run**, tick `dearer_driving`, where a mile costs 25 cents in place of 18, and press **Start the run**. Then open **Roads and transit** under **Results**
+**Try it:** open **Run**, tick `dearer_driving`, where a mile costs 25 cents in place of 18, and press **Start the run**. Then open **Network** under **Results**
 ([how to read the map](ui-roads.md)).
 
 - **A run takes about 2 minutes on a computer,** and 2.3 GB of memory in Chrome or 3.4 GB in Safari's engine. The page downloads 15 MB for this example, and 18 MB more with its first run.
@@ -139,7 +139,7 @@ All of it was changed on the way: sampled, repeated and, for the small one, join
 
 ## A change, start to finish
 
-1. **Change a number.** Under **Models**, open any step and click a number, such as the one for bikes in `tour_mode_choice`.
+1. **Change a coefficient.** Under **Models**, open any step and click a value, such as the one for bikes in `tour_mode_choice`.
 2. **Run it.** Under **Run**, press **Start the run**. Every household chooses again, in about half a minute in most examples.
 3. **Compare.** Under **Results**, tick your run beside `base`: who changed, and to what. For a scenario, [**Who gains**](who-gains.md) says it in money or minutes, after some seconds the first time.
 4. **Ask why.** Under **Explain**, follow one household through its day on a map, and click a trip to see why it was chosen.
@@ -150,7 +150,7 @@ All of it was changed on the way: sampled, repeated and, for the small one, join
 Beside the name of the app stands its version: the number of a release, or **dev** and the commit that the page was built from. Click it to open the same page of another version.
 
 <img src="_static/in-your-browser-versions.png" width="520"
-  alt="The top of the app with its version menu open: dev, which is this one and not yet released, then 0.5.0, the latest release, and 0.4.0. Below them: each opens in a new tab, so your changes stay in this one">
+  alt="The top of the app with its version menu open: dev, which is this one and not yet released, then 0.6.0, the latest release, and 0.5.0. Below them: each opens in a new tab, so your changes stay in this one">
 
 Each opens in a new tab, with the example as that version has it. Your changes stay in the tab where you made them. An installed app shows its version in the same place; to change it,
 [install](install.md) another one.

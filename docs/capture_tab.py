@@ -22,7 +22,7 @@ from playwright.sync_api import Browser, Page, sync_playwright
 
 BUILD = Path(__file__).parents[1] / "scripts/ui_tab/build.py"
 COUPLE = 223096  # a household of Brisbane, where both work in the city
-RELEASES = ("0.5.0", "0.4.0")  # that have the page, the newest first
+RELEASES = ("0.6.0", "0.5.0")  # that have the page, the newest first
 
 
 class Quiet(SimpleHTTPRequestHandler):

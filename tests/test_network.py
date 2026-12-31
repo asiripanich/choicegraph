@@ -1,4 +1,4 @@
-"""The part Roads and transit of the Results screen: where the nodes are on the map (core.diary.nodes), what the links and lines of two
+"""The part Network of the Results screen: where the nodes are on the map (core.diary.nodes), what the links and lines of two
 runs carry side by side (core.dashboard.network), and what the app answers of them (ui.network)."""
 
 import json
