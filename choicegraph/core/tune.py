@@ -23,6 +23,7 @@ from .parallel.block_plan import Plan, make_plan
 from .project import Project
 from .reporting.board import Board
 from .reporting.colour import mark, show
+from .saved import runs
 from .settings import local
 
 SIZE = 25_000  # households of the larger of the two blocks that are timed; the other has half
@@ -209,6 +210,12 @@ def _prepare(request: RunRequest) -> tuple[_Trials, int]:
 def tune(request: RunRequest, *, dry_run: bool = False, say: Callable[[str], None] = show) -> int | None:
     """Time numbers of blocks at once for the project of `request`, print them, and save the best as `max_workers:` in
     its local.yaml. Returns that number; None when the machine was too busy to say, and nothing was saved."""
+    decl = request.decl()
+    with budget.learnt(runs.busiest_block(decl.root, list(request.packages or decl.packages))):  # as `run` estimates
+        return _tune(request, dry_run, say)
+
+
+def _tune(request: RunRequest, dry_run: bool, say: Callable[[str], None]) -> int | None:
     trials, default = _prepare(request)
     cores, households = _cores.available(), trials.households
     up, down = ladder(default, cores)
