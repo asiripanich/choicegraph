@@ -111,3 +111,22 @@ def test_a_step_reads_each_matrix_once_and_computes_the_same(skims, own, few, ke
     assert np.array_equal(got, want)
     assert read and len(read) == len(set(read))  # by the first chunk, for the ones after it
     assert np.array_equal(logsums(), want) and gathered.GATHERING.get() is None
+
+
+@pytest.mark.parametrize("limit", [None, 300], ids=["at once", "a few pairs at a time"])
+@pytest.mark.parametrize("varies", ["dest", "orig"])
+def test_a_sample_of_zones_is_computed_from_the_values_between_its_pairs(
+    skims, varies, limit, plain_logsums, monkeypatch
+):
+    model, tours, ctx = tours_model(skims)
+    rng = np.random.default_rng(6)
+    row, zone = np.repeat(np.arange(60), 5), rng.integers(0, len(skims.zone_ids), 300)
+
+    def logsums() -> np.ndarray:
+        return model.kernel_logsums(ctx, tours, row, skims.zone_ids, zone, varies=varies)
+
+    want = logsums()
+    monkeypatch.setattr(SkimStore, "stay", lambda self, names: False)
+    monkeypatch.setattr(SkimStore, "expect", None)  # no matrix is read by the kernel itself
+    with gathered.gathering(lambda *of: [], limit):
+        assert np.array_equal(logsums(), want)

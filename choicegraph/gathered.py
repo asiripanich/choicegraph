@@ -10,8 +10,8 @@ and the rounds after it.
 A kernel reads these values as a matrix of its own, with a row for each trip and one column, or for the way back one row and a
 column for each trip (`Trips.legs`), so it is the same kernel.
 
-A model with a sample of zones for each chooser goes between far more pairs than a step can hold, so it reads the matrices
-themselves, a page at a time.
+A model with a sample of zones for each chooser goes between far more pairs than a step can hold, so there the values are kept
+for the pairs of one chunk and period alone (`apart`).
 """
 
 from __future__ import annotations
@@ -70,10 +70,11 @@ class _Slabs:
 
 
 class Trips:
-    """The pairs of zones that the choosers of a step go between, by the periods they go in, and the skims between them."""
+    """The pairs of zones that the choosers of a step go between, by the periods they go in, and the skims between them.
+    at_dest: a kernel reads a trip's values by its destination, not by its origin."""
 
-    def __init__(self, skims: Skims, ends: Ends):
-        self.skims, self._zones = skims, len(skims.zone_ids)
+    def __init__(self, skims: Skims, ends: Ends, at_dest: bool = False):
+        self.skims, self._zones, self._at_dest = skims, len(skims.zone_ids), at_dest
         keys = ends.orig * self._zones + ends.dest
         self._keys: dict[tuple[str, str], np.ndarray] = {}  # by the periods of the trips: each pair once, in order
         if ends.periods is None:
@@ -133,7 +134,7 @@ class Trips:
         found = (leg[1][cells[at]] if isinstance(leg, tuple) else cells[at]).astype(float)
         if isinstance(pairs, tuple):  # the pairs of small zones that the skim has go before the large zones
             _, start, dest, value = pairs
-            if read.back:
+            if read.back != self._at_dest:
                 first = np.searchsorted(dest, place)
                 has = np.append(dest, -1)[first] == place
             else:
@@ -165,7 +166,9 @@ class Trips:
             table = np.asarray(cells.values) if coded else None
             for group in groups[read]:
                 n = len(self._keys[group])
-                values = found[at : at + n].reshape((1, -1) if read.back else (-1, 1))  # one row or column
+                values = found[at : at + n].reshape(
+                    (1, -1) if read.back != self._at_dest else (-1, 1)
+                )  # one row or column
                 self._held[read, group] = self._leg(read, group, (_closed(values), table) if coded else _closed(values))
                 at += n
 
@@ -188,7 +191,7 @@ class Trips:
         values = np.full(len(keys), np.nan)
         pairs.overlay(*_ends(self.skims, keys, read.back, small=True), values)
         has = ~np.isnan(values)
-        if read.back:  # they are the pairs of the one row
+        if read.back != self._at_dest:  # they are the pairs of the one row
             start, dest = np.full(len(keys) + 1, has.sum()), np.flatnonzero(has)
             start[0] = 0
         else:
@@ -258,6 +261,23 @@ class TripRows:
                 self._trips.legs(group, [*same, read])
                 out[rows[at]] = self._trips.values(read, group, place[at])
         return out
+
+
+def apart(
+    skims: Skims, orig: np.ndarray, dest: np.ndarray, legs: int, limit: float
+) -> Iterator[tuple[Any, Trips, Any]]:
+    """The skims between these pairs of zones, for a kernel that reads `legs` of them: (which of the pairs, their trips, the
+    place of each among them), as many at a time as `limit` bytes hold. The memory of one part goes before the next."""
+    keys = orig * len(skims.zone_ids) + dest
+    every = np.unique(keys)
+    room = max(int(limit / (CELL * legs)), 1)
+    for start in range(0, len(every), room):
+        some: Any = slice(None)
+        if len(every) > room:
+            last = every[min(start + room, len(every)) - 1]
+            some = np.flatnonzero((keys >= every[start]) & (keys <= last))
+        trips = Trips(skims, Ends(orig[some], dest[some]), at_dest=True)
+        yield some, trips, trips.find(EVERY, orig[some], dest[some])
 
 
 Find = Callable[[Any, str | None, Collection[str]], list[Ends]]
