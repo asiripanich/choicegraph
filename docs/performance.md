@@ -1,7 +1,7 @@
 # Speed and memory
 
-**choicegraph runs the whole MTC region, 2.9 million households, in 4.8 minutes and 12.2 GB on a laptop. ActivitySim's best published
-figures are 110 minutes and 145 GB** ([where they come from](#against-activitysim)). This page has the figures of the
+**choicegraph runs the whole MTC region, 2.9 million households, in 5.1 minutes and 12.0 GB on a laptop, and San Diego in 109 minutes and 17.1 GB.
+ActivitySim's published figures on 4 cores are 254 and 310 minutes, and about 145 and 540 GB** ([where they come from](#against-activitysim)). This page has the figures of the
 [MTC starter project](extensions/activitysim/index.md) and how they
 were measured. [Why choicegraph is faster](why-faster.md) explains where the gain comes from.
 
@@ -43,7 +43,7 @@ A faster run is only worth having if the results agree: they do, and [Match with
 **These are the best figures that ActivitySim's developers have published for the whole region. The machines differ, so read them as a rough guide.**
 
 ```{image} _static/performance/region-vs.svg
-:alt: Whole MTC region. Run time: choicegraph 0.6 4.8 minutes, ActivitySim 110 minutes on 24 processes. Peak memory: choicegraph 12.2 GB without the skims, ActivitySim 145 GB in another run, on one process, which took 10.7 hours. ActivitySim's figures are the best its developers have published, on other machines.
+:alt: Two whole regions, choicegraph 0.6 on a laptop beside ActivitySim's published figures. Bay Area: 5.1 minutes and 12.0 GB, ActivitySim 254 minutes on 4 cores and about 145 GB. San Diego: 109 minutes and 17.1 GB, ActivitySim 310 minutes on 4 cores and about 540 GB. The machines differ, so read this as a rough guide.
 :width: 100%
 ```
 
@@ -55,6 +55,8 @@ A faster run is only worth having if the results agree: they do, and [Match with
 | Machine | Apple M3 Pro laptop, 11 cores, 36 GB | not named | AMD server, 512 GB |
 | Version | 0.6, with compiled kernels | with sharrow | pull request 867, sharrow 2.10.0 |
 | When | 30 December 2026 | 30 April 2024 | 27 June 2024 |
+
+The picture's 254 and 310 minutes are ActivitySim 1.6.0's published times for the Bay Area and San Diego on 4 cores of a server, with sharrow. The 110 minutes in this table is a 2024 run on 24 processes, so the two are different runs.
 
 <details>
 <summary>What else is published</summary>
