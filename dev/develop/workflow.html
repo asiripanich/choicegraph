@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0583ee83aa706f640eefbb63e1c22db5e1975c96">0583ee8</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/b2a2ab26b0c28584d7a7e06ecc6fccbb022f71d5">b2a2ab2</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -650,7 +650,12 @@ then lead nowhere. It downloads ActivitySim's example data (18 MB) and the shape
 </svg>
 </div>
 <ol class="arabic simple">
-<li><p><strong>Open the release pull request:</strong> the version in <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>, the date in <code class="docutils literal notranslate"><span class="pre">CHANGELOG.md</span></code>, and the release's description in
+<li><p><strong>Measure the release.</strong> On the commit that becomes it, with the new version in <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>
+(<a class="reference external" href="https://github.com/asiripanich/choicegraph/blob/main/benchmarks/README.md#the-release-benchmark">how, and the data it needs</a>):
+<code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">python</span> <span class="pre">benchmarks/release/run.py</span> <span class="pre">COMMIT</span></code> on the maintainer's Mac, and the same with <code class="docutils literal notranslate"><span class="pre">--four-cores</span></code> on a Linux machine of 4
+cores. It writes <code class="docutils literal notranslate"><span class="pre">docs/_benchmark.json</span></code> and puts its figures on the pages and charts, so nobody types one. Read what it leaves to you,
+and the changed pages: the words around the figures, such as how they were measured, are still yours.</p></li>
+<li><p><strong>Open the release pull request</strong> with those figures: the version in <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>, the date in <code class="docutils literal notranslate"><span class="pre">CHANGELOG.md</span></code>, and the release's description in
 <code class="docutils literal notranslate"><span class="pre">.github/release-notes/X.Y.Z.md</span></code>, a copy of <code class="docutils literal notranslate"><span class="pre">TEMPLATE.md</span></code> beside it. For a new X.Y its checks fail until <a class="reference internal" href="#public-figures">the public figures</a>,
 the roadmap and the README's video are of that release. When the release holds work by others than the maintainer, its <strong>🙏 Thanks</strong> section
 names each of them, with what they did and their pull request.</p></li>
@@ -666,7 +671,9 @@ passed. Don't edit it on GitHub: the next update writes over that.</p>
 <details>
 <summary>The public figures</summary>
 <p><code class="docutils literal notranslate"><span class="pre">docs/_figures.yaml</span></code> holds every time and amount of memory that the README and the main pages show, with its version, machine, draw method,
-source and date. <code class="docutils literal notranslate"><span class="pre">tests/test_figures.py</span></code> holds the pages and charts to it: change a figure there and on each page that it lists.</p>
+source and date. <code class="docutils literal notranslate"><span class="pre">tests/test_figures.py</span></code> holds the pages and charts to it: change a figure there and on each page that it lists.
+A figure with <code class="docutils literal notranslate"><span class="pre">from:</span></code> is the release benchmark's, and <code class="docutils literal notranslate"><span class="pre">benchmarks/release/figures.py</span></code> changes it from <code class="docutils literal notranslate"><span class="pre">docs/_benchmark.json</span></code>.
+After the release is tagged, <code class="docutils literal notranslate"><span class="pre">benchmarks/release/run.py</span> <span class="pre">vX.Y.Z</span> <span class="pre">--check</span></code> says whether its code is the code that was measured.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>

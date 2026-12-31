@@ -38,6 +38,7 @@ uv run choicegraph status RUN PROJECT                              # which steps
 uv run choicegraph compile PROJECT                                 # build the kernels the project's models need, so that runs start warm; no data is loaded
 uv run choicegraph run PROJECT                                     # run the project in its run order
 uv run choicegraph tune PROJECT                                    # find how many blocks of households are best run at once on this machine, and save it as max_workers: in local.yaml
+uv run choicegraph benchmark PROJECT                               # time the project on this computer: how long a run takes and how much memory it needs (tune, not this, finds and saves how many blocks to run at once)
 uv run choicegraph study STUDY PROJECT                             # run the project many times with uncertain numbers drawn, and say how far its results can move and why
 uv run choicegraph find WHAT PROJECT                               # find the value of one number at which a result is what you want, by running the model
 uv run choicegraph explain RUN MODEL                               # why choosers chose what they chose, from a saved run
@@ -55,6 +56,7 @@ uv run sphinx-build -W --keep-going -b html docs docs/_build/html  # docs build;
 <!-- BEGIN GENERATED: map -->
 ```
 benchmarks/                                          # activitysim and aequilibrae comparisons, and kernels (step timing, parity), with results
+benchmarks/release/sandag/                           # the release benchmark's San Diego project: ActivitySim's SANDAG example with every household
 choicegraph/                                         # package root: spec compiler, engines (NumPy reference, generated Numba logsum kernels), skim store, CLI
 choicegraph/chat/                                    # `choicegraph mcp`: a project for an AI chat over the Model Context Protocol. server.py has the tools and is the only file that imports the SDK (an extra); chart.html and map.html are what a chat app shows, and page.py puts the parts of the app that draw a map into the second
 choicegraph/core/                                    # A project and its run: what its files declare, the tables, the steps, and what a run leaves.

@@ -136,7 +136,7 @@ max_workers_cores: 32
 - **Another number of cores** (a new computer, a smaller virtual machine) means it is not used, and the run says to tune again.
 - **Several runs at once** share it, as they share the cores.
 
-Delete the two lines to go back to the default.
+Delete the two lines to go back to the default. To only measure what a run takes, use [`choicegraph benchmark`](cli.md#benchmark).
 
 ## What a run in blocks prints: `--verbose`, `--heartbeat`
 

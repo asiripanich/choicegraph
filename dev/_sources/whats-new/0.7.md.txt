@@ -75,6 +75,19 @@ choicegraph tune my_project
 
 **Try it:** [Find the best number for your computer](../workers-memory-chunks.md#find-the-best-number-for-your-computer-tune).
 
+## Know what a run takes
+
+How long does your project run on your computer, and how much memory does it need? `choicegraph benchmark` times whole runs the same way every time.
+
+```
+choicegraph benchmark my_project
+```
+
+```{clips} benchmark
+```
+
+**Try it:** [benchmark](../cli.md#benchmark).
+
 ## Ask a chat who gains
 
 Transit costs half as much. Who is better off, and was it that or the dearer driving? Ask in an AI chat.

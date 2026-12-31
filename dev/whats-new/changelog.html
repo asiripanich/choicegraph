@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0583ee83aa706f640eefbb63e1c22db5e1975c96">0583ee8</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/b2a2ab26b0c28584d7a7e06ecc6fccbb022f71d5">b2a2ab2</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -473,6 +473,7 @@ The card now draws the small shape of them all, with the picked piece in black a
 as fast from 190 alternatives, and a whole run about 1% faster at best. Thanks to Pedro Camargo (#939).</p></li>
 <li><p><strong>The app, online, runs several seeds.</strong> <strong>Runs with other seeds</strong> is in its Run form, with no limit: the runs go one after the other, and Results pairs them and shows their range.
 Before they start, the form says about how long they take. A saved run there takes about a tenth of the memory that it took (<a class="reference internal" href="../in-your-browser.html#several-seeds-for-a-range"><span class="std std-ref">Several seeds, for a range</span></a>).</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">benchmark</span></code> says how long a run of your project takes on your computer, and how much memory it needs.</strong> It times whole runs, three by default, and reports the time, the run's own memory and the skims in memory. It refuses a computer on battery or busy (<a class="reference internal" href="../cli.html#benchmark"><span class="std std-ref">benchmark</span></a>).</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">tune</span></code> finds how many blocks to run at once on your computer.</strong> It times a few numbers in some minutes and saves the best as <code class="docutils literal notranslate"><span class="pre">max_workers:</span></code> in local.yaml, a ceiling: small runs stay small and <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> still orders N. Runs made at once share it, and on another number of cores it is not used (<a class="reference internal" href="../workers-memory-chunks.html#find-the-best-number-for-your-computer-tune"><span class="std std-ref">Find the best number for your computer</span></a>).</p></li>
 <li><p><strong>The top of the app takes two rows on a phone, whatever the project is called.</strong> With a name as long as <code class="docutils literal notranslate"><span class="pre">brisbane</span></code>, &quot;No problems&quot; and Help fell to a row of their own. Help now stands beside the name, a long name is
 shortened, and problems are counted there only when there are some. A long name no longer cuts off Help in a window 1,280 pixels wide.</p></li>
