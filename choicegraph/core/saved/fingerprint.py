@@ -137,9 +137,16 @@ def _python(decl: ProjectDecl) -> dict[str, str]:
 @functools.cache
 def _engine() -> str:
     """The hash of choicegraph's code but for the app's, and of what it runs on, as they are when first asked."""
-    on = [platform.python_version(), platform.machine(), *(f"{name} {metadata.version(name)}" for name in LIBRARIES)]
+    on = [platform.python_version(), platform.machine(), *map(_version, LIBRARIES)]
     said = hashlib.sha256(" ".join(on).encode())
     for path in _files(ENGINE, ".py", frozenset({"__pycache__", "ui", "chat"})):
         said.update(path.relative_to(ENGINE).as_posix().encode())
         said.update(path.read_bytes().replace(b"\r\n", b"\n"))
     return said.hexdigest()[:16]
+
+
+def _version(library: str) -> str:
+    try:
+        return f"{library} {metadata.version(library)}"
+    except metadata.PackageNotFoundError:  # the app in a browser tab has no numba
+        return f"no {library}"
