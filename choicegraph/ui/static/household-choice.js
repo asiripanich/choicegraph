@@ -372,7 +372,7 @@ function List({ c, seen, list }) {
   };
   return html`${looks ? html`<input class="find" type="search" aria-label="Find in what was available" value=${find} onInput=${(e) => setFind(e.target.value)}
       placeholder=${known.zoned ? "A place, or the number of a zone" : "A word of an alternative"} />` : null}
-    ${total ? html`<${Head} list=${list} seen=${seen} boxed=${open && many > 14} />` : null}
+    ${total ? html`<${Head} list=${list} seen=${seen} boxed=${open && many > 14} cut=${rows.some(scale.cut)} />` : null}
     <div class=${`hh-ops${open && many > 14 ? " hh-box" : ""}${list.look ? " hh-looks" : ""}${total ? " hh-totals" : ""}`} ref=${box} role="listbox"
       aria-label="What was available. Choose one to compare it" onScroll=${open ? more : null} onKeyDown=${walk}
       onPointerOver=${zone} onPointerLeave=${() => point(-1)} onfocusin=${zone} onfocusout=${() => point(-1)}>${rows.map(row)}</div>
@@ -386,16 +386,16 @@ function utilitySays({ utility, draw, total }, i, own) {
   return `, utility ${utility[i].toFixed(2).replace("-", "−")}, random draw ${signed(draw[i])}, ${to}`;
 }
 // the same under the table of hours, where there is no bar: the total alone
-const gridSays = (total, i, own) => i === own ? ", the highest utility" : `, utility ${gapSays(total[own] - total[i]).replace("−", "")} below the chosen`;
+const gridSays = (total, i, own) => i === own ? ", the highest total utility" : `, total utility ${gapSays(total[own] - total[i]).replace("−", "")} below the chosen`;
 
 // what the colours of the bars are, and the names of the columns. Two of them sort the list
-function Head({ list, seen: { sort, setSort }, boxed }) {
+function Head({ list, seen: { sort, setSort }, boxed, cut }) {
   const by = (key, name, says) => list.hours ? html`<span class=${`hh-${key}`}>${name}</span>`
     : html`<button class=${`hh-${key === "total" ? "gap" : "chance"}`} aria-pressed=${sort === key} title=${says} onClick=${() => setSort(key)}>
       ${name}${sort === key ? "\u00a0▾" : ""}</button>`;
   return html`<p class="hh-keys"><span><i class="hh-det"></i>Deterministic</span><span><i class="hh-plus"></i>Random draw</span>
-      <span><i class="hh-minus"></i>Negative draw</span><span><b class="hh-end"></b>Total</span></p>
-    <div class=${`hh-head${list.look ? " hh-looks" : ""}${boxed ? " hh-boxed" : ""}`}><span>Utility</span>
+      <span><i class="hh-minus"></i>Negative draw</span><span><b class="hh-end"></b>Total</span>${cut ? html`<span>‹ Below the scale</span>` : null}</p>
+    <div class=${`hh-head${list.look ? " hh-looks" : ""}${boxed ? " hh-boxed" : ""}`}><span>Total utility</span>
       ${by("total", "vs chosen", "Sort by total utility")}${by("chance", "prob.", "Sort by probability")}</div>`;
 }
 

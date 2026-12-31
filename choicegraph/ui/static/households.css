@@ -232,8 +232,8 @@ button.hh-b:hover { filter: brightness(.94); }
 .hh-totals.hh-looks .hh-op, .hh-head.hh-looks { grid-template-columns: 16px minmax(0, 1fr) 32% 56px 46px; }
 .hh-head { display: grid; align-items: end; margin: 0 -6px; padding: 0 6px 2px; font-size: var(--t-small); color: var(--mut); }
 .hh-head > :first-child { grid-column: -4; }
-.hh-head button { padding: 0; border: 0; background: transparent; font: inherit; color: inherit; text-align: right; white-space: nowrap; }
-.hh-head button[aria-pressed="true"] { color: var(--acc); font-weight: 600; }
+.hh-head button { padding: 0; border: 0; background: transparent; font: inherit; color: var(--acc); text-align: right; white-space: nowrap; }
+.hh-head button[aria-pressed="true"] { font-weight: 600; }
 .hh-head > span.hh-total, .hh-head > span.hh-chance { text-align: right; }
 .hh-boxed, .hh-box.hh-totals { scrollbar-gutter: stable; }
 .hh-boxed { overflow: hidden; }
