@@ -1,0 +1,35 @@
+name: pull request text
+
+# Pull requests are public, and so are their descriptions and commit messages: this fails when one holds a private link
+# or path. scripts/check_pr_text.py has the list. It runs again when the title or the description is edited.
+# Anybody can write that text, so it only goes from GitHub into files, and never into a command.
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  text:
+    name: no private links
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Read the title, the description and the commit messages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PULL: repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}
+        run: |
+          gh api "$PULL" > "$RUNNER_TEMP/pull.json"
+          gh api --paginate "$PULL/commits?per_page=100" --jq '.[]' | jq -s . > "$RUNNER_TEMP/commits.json"
+          python3 scripts/check_pr_text.py "$RUNNER_TEMP/pull.json" "$RUNNER_TEMP/commits.json"
