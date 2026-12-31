@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import shutil
 import time
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -26,6 +26,7 @@ from .block_plan import Part
 from .combine import finish
 from .merge import each_row_once
 from .phase_work import PhaseResult, Rest, together
+from .places import Places
 from .processes import Job, Work, run_alone, run_blocks, run_team
 
 if TYPE_CHECKING:
@@ -75,8 +76,12 @@ START = Start()
 class Hub:
     """Runs the phases of a run in blocks, one after another: each starts with what those before it left."""
 
-    def __init__(self, job: Job, board: Board, own: Mapping[int, int] | None = None) -> None:
-        """own: how many blocks run at once of steps that ask for a number of their own, by the number (core.parallel.budget)."""
+    def __init__(
+        self, job: Job, board: Board, own: Mapping[int, int] | None = None, places: Places | None = None
+    ) -> None:
+        """own: how many blocks run at once of steps that ask for a number of their own, by the number (core.parallel.budget).
+        places: the checkpoints that the run makes; None: it makes none."""
+        self.places = places
         self.job, self.board, self.own = job, board, own or {}
         self.shared_procs = job.plan.shared_processes(job.at_once, job.blocks)
         self.seconds = 0.0  # what the last phase took
@@ -96,25 +101,38 @@ class Hub:
         loop: LoopState | None = None,
         processes: int = 1,
         kind: str = "shared",
+        before: Sequence[list[Path]] = (),
+        span: tuple[int, int] = (0, 0),
     ) -> tuple[PhaseResult, list[Path]]:
         """Run a phase on one process, or on several that each hold a keyed share of the households: what one process would
         give back of it, and where each saved.
         name, steps, note: what the board says of it. place: what an error calls it (left out: name). within, loop: the
-        folder and the state of a pass of a loop. kind: what the report of the peaks calls it."""
-        job = self._job(place or name, within, loop)
+        folder and the state of a pass of a loop. kind: what the report of the peaks calls it. before: the saves of the phases
+        before it; span: the positions in the plan that it runs from and to; both for the checkpoints in it."""
+        job = self._job(place or name, within, loop, span)
         with self._phase(kind, name, steps, note):
             if processes == 1:
                 done = run_alone(job, work, self.board)
             else:
                 done = together(run_team(processes, job, work, self.board))
         self._go_on(done)
-        return done, shared_saves(job.base, processes)
+        saves = shared_saves(job.base, processes)
+        self._close_places(before, saves, done, span)
+        return done, saves
 
     def blocks(
-        self, work: Work, part: Part, name: str, *, place: str = "", within: str = "", loop: LoopState | None = None
+        self,
+        work: Work,
+        part: Part,
+        name: str,
+        *,
+        place: str = "",
+        within: str = "",
+        loop: LoopState | None = None,
+        span: tuple[int, int] = (0, 0),
     ) -> tuple[PhaseResult, list[Path]]:
         """Run a phase of blocks, as `run` does another. place: what comes before `block 2` in what an error calls one."""
-        job = self._job(place, within, loop)
+        job = self._job(place, within, loop, span)
         if part.own is not None:
             job = replace(job, blocks=part.own, at_once=min(self.own.get(part.own, job.at_once), part.own))
         with self._phase("blocks", name, len(part.steps), part.note):
@@ -136,12 +154,14 @@ class Hub:
         state: LoopState | None = None,
         start: Start = START,
         sums: bool = True,
+        first: Path | None = None,
     ) -> list[Ran]:
         """Run parts one after another, each from what the one before it saved, the first from the last of `earlier`: the
         saves of the phases so far, whose choices a step may read.
         name: what comes before a part's in what the board and an error call it. within: the folder they save in. state: of
         the pass of a loop they are in, which steps that run together count in. start: what the first pass does not have.
-        sums: the last leaves its share of the summaries."""
+        sums: the last leaves its share of the summaries. first: the checkpoint that the run carries on from, when
+        they are the first phases after it."""
         out: list[Ran] = []
         kept = {**start.kept, **(state.kept if state is not None else {})}
         for k, part in enumerate(parts):
@@ -152,9 +172,11 @@ class Hub:
                 part.together,
                 tuple(before),
                 last=start.last if k == 0 else None,
+                first=first if k == 0 else None,
                 sums=sums and part is parts[-1],
             )
             called, folder = f"{name}{part.name}", f"{within}/parts/{k}".lstrip("/") if k or part.together else within
+            span = (part.steps[0].position if part.steps else part.stop, part.stop)
             if part.together:
                 processes = part.processes(self.job.at_once)
                 if state is not None:
@@ -168,6 +190,8 @@ class Hub:
                     loop=state,
                     processes=processes,
                     kind="together",
+                    before=before,
+                    span=span,
                 )
                 state = done.carried.loop
                 if state is not None:
@@ -175,9 +199,11 @@ class Hub:
                     state.kept = kept
             else:
                 loop = None if state is None else LoopState(state.loop, state.iteration, block=True)
-                done, saves = self.blocks(work, part, called, place=name, within=folder, loop=loop)
+                done, saves = self.blocks(work, part, called, place=name, within=folder, loop=loop, span=span)
             if len(saves) > 1 and part is not parts[-1]:  # the combine phase looks at what the last one leaves
                 self._rows_once(part, saves)
+            if not part.together:
+                self._close_places(before, saves, done, span)
             out.append(Ran(part, done, saves, state))
         return out
 
@@ -222,9 +248,18 @@ class Hub:
             phase_seconds=dict(self._seconds),
         )
 
-    def _job(self, place: str, within: str, loop: LoopState | None) -> Job:
+    def _job(self, place: str, within: str, loop: LoopState | None, span: tuple[int, int]) -> Job:
         carried = self.job.carried and replace(self.job.carried, loop=loop)
-        return replace(self.job, place=place, within=within, carried=carried)
+        # what a phase saves as it ends is the checkpoint at its end
+        places = () if self.places is None else tuple(p for p in self.places.within(*span) if p < span[1])
+        return replace(self.job, place=place, within=within, carried=carried, places=places)
+
+    def _close_places(
+        self, before: Sequence[list[Path]], saves: list[Path], done: PhaseResult, span: tuple[int, int]
+    ) -> None:
+        """Make the checkpoints that a phase saved the shares of."""
+        if self.places is not None:
+            self.places.close(self.places.within(*span), span[1], before, saves, done.skipped, done.carried)
 
     @contextmanager
     def _phase(self, kind: str, name: str, steps: int, note: str = "") -> Iterator[None]:

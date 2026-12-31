@@ -311,16 +311,14 @@ def test_a_column_that_a_step_attaches_in_some_blocks_only_is_in_the_run(tmp_pat
 
 
 # ------------------------------------------------------------------ the command
-def test_blocks_and_workers_do_not_go_with_checkpoints(tmp_path, capsys):
+def test_blocks_and_workers_do_not_go_with_until(tmp_path, capsys):
     from choicegraph.cli import main
 
     project = city_project(tmp_path)
     assert main(["run", str(project), "--blocks", "2", "--until", "tour_mode", "--out", str(tmp_path / "o")]) == 2
-    assert "--until cannot go with --blocks" in capsys.readouterr().err
+    assert "--until cannot go with --blocks: a run in blocks goes to its end" in capsys.readouterr().err
     assert main(["run", str(project), "--workers", "2", "--until", "tour_mode", "--out", str(tmp_path / "o")]) == 2
     assert "--until cannot go with --workers" in capsys.readouterr().err
-    assert main(["run", str(project), "--workers", "2", "--checkpoint", "all"]) == 2
-    assert "--checkpoint cannot go with --workers" in capsys.readouterr().err
     assert main(["run", str(project), "--blocks", "0"]) == 2
     assert "at least 1" in capsys.readouterr().err
     assert main(["run", str(project), "--workers", "0"]) == 2

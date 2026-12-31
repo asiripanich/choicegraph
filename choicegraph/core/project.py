@@ -103,7 +103,7 @@ from .world.inputs import (
     read_sample,
     sample_after,
 )
-from .world.layout import Layout
+from .world.layout import Layout, phases_of
 from .world.links import end_others, households_of, link_path, partitioned_entities
 from .world.log import ChoiceLog
 from .world.model_files import model_files, read_model_files
@@ -1268,6 +1268,19 @@ class Project:
             replaced.delete()
         return folder
 
+    def _put_log_together(self, phases: list[list[Path]], folder: Path | None, record: Path) -> None:
+        """Make the log of a checkpoint that a run in blocks made one log in `folder`, which the run goes on writing, with
+        its loop.parquet in `record`; None: in a scratch folder, to be read."""
+        if folder is None:
+            scratch = Path(tempfile.mkdtemp(prefix="choicegraph-log-"))
+            once_gone(self, scratch, partial(discard, scratch))
+            folder = record = scratch / "log"
+        elif folder.exists():
+            shutil.rmtree(folder)
+        logs = [Layout.of(save).log for saves in phases for save in saves]
+        ChoiceLog._merge(logs, folder, record, partitioned_entities(self.declarations), keep=True)
+        self.log = ChoiceLog.load(folder, record)
+
     def _own_folder(self) -> Path:
         """runs/NAME of the project, as the command names a run: after its flow and its scenario when it is not the
         project's own run."""
@@ -1330,6 +1343,15 @@ class Project:
         was, self._upto = self._upto, (at, False)
         try:
             self.save(folder, reuse=reuse)
+        finally:
+            self._upto = was
+
+    def _save_share(self, folder: Path, at: int, reuse: Any) -> None:
+        """Save what this process of a run in blocks holds, as stopped before position `at` of the plan, while the run goes
+        on (core.parallel.places)."""
+        was, self._upto = self._upto, (at, False)
+        try:
+            self._save(folder, reuse, final=False)
         finally:
             self._upto = was
 
@@ -1498,6 +1520,7 @@ class Project:
         carried: Carried | None = None,
         cold: bool = False,
         scenario: str | None = None,
+        first: Path | None = None,
     ) -> "Project":
         """resume, for a run in blocks and for `choicegraph run --from`.
 
@@ -1510,6 +1533,9 @@ class Project:
 
         shared: the same for a project that holds every household (steps that run together, core.parallel.phase_work):
         its log starts empty. carried: what the phases before this one leave besides their saves (core.steps.team).
+
+        first: of the first phase of a run in blocks that carries on from a checkpoint, that one: its folder, which the run has
+        checked, and of which `folder` is a part.
 
         scenario: carry on under this scenario of the project and not the checkpoint's own (none): a pass of a
         calibration, whose rows change only files that steps after the checkpoint read (core.calibration.calibrate)."""
@@ -1544,8 +1570,9 @@ class Project:
                     f"whose earlier iterations are not in the tables. Save a checkpoint before the loop and "
                     f"resume that: the loop then runs from its start"
                 )
-            saved_resume.check(project, meta["state"], folder)
-            saved_resume.check_tables(project, meta["packages"], meta["state"], folder)
+            if first is None:
+                saved_resume.check(project, meta["state"], folder)
+            saved_resume.check_tables(project, meta["packages"], meta["state"], first or folder)
         except Exception:
             if temporary:
                 discard(into)
@@ -1553,8 +1580,9 @@ class Project:
         if temporary:
             project._write_to_scratch(into)
         project._carried = Layout.of(folder)
-        if carried is None:  # a run of its own from here on: what the steps before the checkpoint left is its own too
+        if carried is None or first is not None:
             saved_resume.read_files_again(project, meta["state"])
+        if carried is None:  # a run of its own from here on: what the steps before the checkpoint left is its own too
             project._segments = panels_kept.to_keep(project.decl, project.declarations, project._given)
             checkpoints.copy_outputs(folder, into)
             project.warm = warm.find(project, project._mode, cold=cold, into=into, ran=meta)
@@ -1597,6 +1625,8 @@ class Project:
         use = kept if kept.is_dir() and (a_pass or not Layout.of(folder).flat) else None
         saved = meta.get("state")  # None: a run saved before state was kept, which can be read but not resumed
         # the saves that hold its households, when several hold a share each
+        phases = [] if saves else phases_of(folder)  # a checkpoint of a run in blocks, read by one process
+        saves = saves or (phases[-1] if phases else ())
         parts = [saves[k] for k in overlap(team.rank, team.size, len(saves))] if saves else [folder]
         metas = [meta, *(runs.read(save) for save in parts[1:])]
         root = Path(inputs) if inputs else runs.project_of(folder, meta)
@@ -1628,7 +1658,7 @@ class Project:
         here = Layout.of(folder)
         share = project.world._slice  # a block's share of the households, as the team made it
         project.world = World.load(
-            here.world,
+            Layout.of(phases[-1][0]).world if phases else here.world,
             project.declarations,
             slice=share,
             saves=[Layout.of(save).world for save in saves],
@@ -1646,6 +1676,8 @@ class Project:
         if not team.alone or shared:
             assert log_to is not None, "a phase's log has a folder to stream to"
             project.log = ChoiceLog._begin_stream([Layout.of(save).log for save in parts], log_to, here.record)
+        elif phases:
+            project._put_log_together(phases, log_to, Layout(run_dir).outputs)
         elif log_to is not None:
             project.log = ChoiceLog._carry_on(here.log, log_to, here.record, Layout(run_dir).outputs)
         else:
