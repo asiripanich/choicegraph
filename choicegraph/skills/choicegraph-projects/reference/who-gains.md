@@ -2,8 +2,8 @@
 
 # Who gains, and how much
 
-**A scenario makes life easier for some people and harder for others. choicegraph says for whom, and by how much, in dollars and in minutes a day.** Press **Who gains**, at the
-top of the Results tab, or type `choicegraph compare SCENARIO --benefits`.
+**A scenario makes life easier for some people and harder for others. choicegraph says for whom, and by how much, in dollars and in minutes a day.** Press **Who gains**, under
+**Whole run** at the left of the Results tab, or type `choicegraph compare SCENARIO --benefits`.
 
 
 ![Who gains from dearer driving, by income: households lose $4.08 a day on average, or 46 minutes. A bar for each of five income groups, with the loss in dollars, in minutes and as a share of a day's income](https://cg.amarin.dev/stable/_images/ui-gains.png)

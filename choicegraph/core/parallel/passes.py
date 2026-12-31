@@ -243,6 +243,29 @@ def run_passes(hub: Hub) -> Outcome:
     return hub.outcome(first.rows + last.rows + sum(r.done.rows for r in after), passes=k)
 
 
+def first_pass(hub: Hub) -> Outcome:
+    """The households' steps of the loop's first pass, and no more (core.parallel.blocks.run, one_pass): the steps
+    before the loop, the pass's shared phase and its blocks."""
+    plan, lp = hub.job.plan, hub.job.plan.loop
+    assert lp is not None
+    first, start = hub.run(shared, "before the loop", len(plan.steps_in(SHARED, "before")))
+    state, before, rows = LoopState(lp, 1), [start], first.rows
+    meeting = plan.steps_in(SHARED, "in")
+    if meeting:
+        done, saves = hub.run(
+            SharedPass(start[0], lp.first + len(meeting), None),
+            "shared",
+            len(meeting),
+            within="passes/1",
+            loop=state,
+            processes=hub.shared_procs,
+        )
+        assert done.carried.loop is not None
+        state, rows, before = done.carried.loop, rows + done.rows, [start, saves]
+    ran = hub.parts(plan.parts("in"), before, within="passes/1", state=state, sums=False)
+    return hub.outcome(rows + sum(r.done.rows for r in ran), passes=1)
+
+
 def _run_pass(hub: Hub, lp: PlanLoop, k: int, start: list[Path], last: _Pass, looped: Looped, keep_raw: bool) -> _Pass:
     """Pass k of the loop. start: the save of the steps before the loop. last: the pass before. keep_raw: hold the
     matrices of the pass as summed."""

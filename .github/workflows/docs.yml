@@ -13,18 +13,24 @@ on:
     paths: ["docs/**", "choicegraph/**", "examples/**", "pyproject.toml", "scripts/publish_docs.py", "scripts/ui_tab/**", ".github/workflows/docs.yml"]
   workflow_dispatch:
 
+# What builds the pages runs many packages, so it can only read. The job that can write to the repository runs our own script alone.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: docs-publish
   cancel-in-progress: false
 
 jobs:
-  docs:
+  build:
     runs-on: ubuntu-latest
+    outputs:
+      name: ${{ steps.v.outputs.name }}
+      stable: ${{ steps.v.outputs.stable }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
@@ -67,8 +73,33 @@ jobs:
           DOCS_BASEURL: https://cg.amarin.dev/${{ steps.v.outputs.stable != '' && 'stable' || steps.v.outputs.name }}/
         run: uv run sphinx-build -W --keep-going -b html docs docs/_build/html
 
-      - name: Publish to gh-pages
+      - name: Keep the pages for the next job
         if: github.event_name == 'push'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: pages
+          path: docs/_build/html
+          include-hidden-files: true
+          retention-days: 1
+
+  publish:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # the gh-pages branch
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: pages
+          path: docs/_build/html
+
+      - name: Publish to gh-pages
+        env:
+          NAME: ${{ needs.build.outputs.name }}
+          STABLE: ${{ needs.build.outputs.stable }}
         run: |
           if git ls-remote --exit-code --heads origin gh-pages >/dev/null; then
             git fetch origin gh-pages
@@ -76,10 +107,10 @@ jobs:
           else
             git worktree add --orphan -b gh-pages /tmp/pages
           fi
-          python scripts/publish_docs.py docs/_build/html /tmp/pages "${{ steps.v.outputs.name }}" ${{ steps.v.outputs.stable }}
+          python3 scripts/publish_docs.py docs/_build/html /tmp/pages "$NAME" $STABLE
           cd /tmp/pages
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
           git add -A
-          git commit -m "Docs for ${{ steps.v.outputs.name }}" || exit 0
+          git commit -m "Docs for $NAME" || exit 0
           git push origin HEAD:gh-pages

@@ -43,6 +43,14 @@ memory: 14.2 GB (15.9 GB available at start, less a 10% margin of 1.7 GB on 16.9
 
 - **As many blocks at once as the cores**, up to 8, in the fewest blocks that keep the memory within 85% of the budget. With less memory
   the blocks get smaller before fewer run at once. Each costs 6 to 9 seconds to start.
+- **On more than 17 logical processors, up to half of them at once**, each block with two threads or more. A small run takes fewer: of the
+  numbers within 5% of the fastest, the fewest. No machine with more than 11 cores has been timed, so what more than 8 at once gain is
+  calculated, not measured.
+
+  | Logical processors | 2 | 4 | 8 | 16 | 28 | 32 | 64 |
+  |---|---|---|---|---|---|---|---|
+  | Most blocks at once | 2 | 4 | 8 | 8 | 14 | 16 | 32 |
+
 - **One piece, when blocks would save little time**: a run on one core, or one of fewer than about 33,000 households on 4 cores (80,000 on 2).
 - **One piece, when blocks could change a result**: where a Python step of your own [works out one number from every
   row](https://cg.amarin.dev/stable/models/write-your-own-step.html#5-blocks-and-chunks), where rows of an input link two households, or where project.yaml asks for checkpoints.
@@ -77,9 +85,40 @@ its shadow prices. The run then says that the shared phase alone is over the bud
 
 ## Workers: `--workers`
 
-`--workers N` runs N blocks at the same time, or as many as fit the budget, which the run says. `--workers auto` is every core, in
-blocks however small the run is. Threads alone stop near 1.6x, because some of a run uses one core. Each extra process costs about 0.5 GB.
+`--workers N` runs N blocks at the same time, or as many as fit the budget, which the run says. `--workers auto` is as many as
+[a run picks by itself](#what-a-run-picks), in blocks however small the run is. Threads alone stop near 1.6x, because some of a run uses one core. Each extra process costs about 0.5 GB.
 [Measured speed-up](https://cg.amarin.dev/stable/performance.html#many-cores-workers).
+
+## Find the best number for your computer: `tune`
+
+
+```
+choicegraph tune PROJECT
+```
+
+```text
+run N blocks of 12,500 households ─┐
+                                   ├─► predict the whole ─► more at once ── yes ─► try about 1.6 × N
+run N blocks of 25,000 households ─┘   project at N         saves 5%?   └─ no ──► save max_workers:
+```
+
+A small sample would make more blocks look less useful than they are, so `tune` keeps the size of a block and changes only how many run together.
+It starts at [what a run picks](#what-a-run-picks), climbs while that saves time, and times the best two again. If a second timing is more than 10% away, your
+computer is busy with other work: nothing is saved, and you run it again later. A project with a loop is timed on one pass, without the road assignment.
+
+It saves this, and leaves the rest of local.yaml as it is:
+
+```yaml
+# found by `choicegraph tune`: 2027-01-05, 32 cores, choicegraph 0.7.0
+max_workers: 26
+max_workers_cores: 32
+```
+
+- **A ceiling, not an order.** Small runs stay in one piece, and memory can still lower it. `--workers N` still runs N.
+- **Another number of cores** (a new computer, a smaller virtual machine) means it is not used, and the run says to tune again.
+- **Several runs at once** share it, as they share the cores.
+
+Delete the two lines to go back to the default.
 
 ## What a run in blocks prints: `--verbose`, `--heartbeat`
 
@@ -211,7 +250,7 @@ adds up the blocks' trip matrices, averages them with the earlier passes and ass
 ## Chunks: `chunk_mb`
 
 Inside every process a step computes utilities for its choosers a chunk at a time, so a step's working arrays stay
-within `chunk_mb` (default 256 MB). Chunks do not split the run across processes and do not change a choice. Set
+within `chunk_mb` (default 512 MB). Chunks do not split the run across processes and do not change a choice. Set
 `chunk_mb:` in local.yaml or on a step to use more or less; `chunk_mb: null` runs all choosers at once. A step that
 must bind every row at once says why in the `all_at_once` column of steps.csv.
 [Detail](packages.md#memory).

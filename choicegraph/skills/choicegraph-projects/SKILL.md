@@ -260,9 +260,9 @@ another machine, pick a port with `--port N` and forward that port over SSH. `ch
 | the run to stay inside some memory | `--memory 16` (GB or `80%`); the blocks of households are picked for that much |
 | another number of blocks at once | `--workers 4`; `--workers 1` is one after another, in the least memory |
 | the run to use fewer cores (shared machine, a fair timing) | `--cores 2` |
-| a step to use less working memory | `chunk_mb:` in `local.yaml` (default 256) |
+| a step to use less working memory | `chunk_mb:` in `local.yaml` (default 512) |
 
-With nothing set, a large run goes in blocks, as many at once as the cores (up to 8) and the free memory allow. A small one (under about 33,000 households on 4 cores), or one that blocks
+With nothing set, a large run goes in blocks, as many at once as the cores (up to 8, or half the logical processors where that is more) and the free memory allow. A small one (under about 33,000 households on 4 cores), or one that blocks
 could change (a mean over every row in the project's own Python), is in one piece. Its first lines say why. `choicegraph lint PROJECT --blocks` prints the plan: the phase of each step, the memory it should take, and each step that blocks cannot run, with the reason. Read it before you promise a memory bound:
 
 - Steps where households meet before there are tours (shadow prices), and all before them, run once on everyone, in the shared phase. The rest go in
@@ -271,7 +271,7 @@ could change (a mean over every row in the project's own Python), is in one piec
 - When `inputs:` names no households file (an adapter makes them), the run cannot count them and is in one piece: give `--workers N`.
 - `--from`, `--until` and `--checkpoint` do not go with blocks, and a run in blocks makes none of the checkpoints `save:` asks for.
 
-The choices are the same in one piece, in blocks or on several workers.
+The choices are the same in one piece, in blocks or on several workers. On a computer with many cores, `choicegraph tune PROJECT` times a few numbers of blocks at once (some minutes, with the computer otherwise quiet) and saves the best as `max_workers:` in local.yaml, a ceiling for later runs; `--dry-run` saves nothing.
 
 ## When a run fails
 

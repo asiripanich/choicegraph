@@ -119,7 +119,7 @@ trip matrices of a scenario went from 1.74 GB to 3.6 MB. A test (`tests/test_mem
 fails if a later change makes a run hold more than its ceiling.
 
 What is held between steps is not the peak. The peak is set by what a step makes while it
-works. Inside a process a step computes utilities for a chunk of choosers at a time (256 MB
+works. Inside a process a step computes utilities for a chunk of choosers at a time (512 MB
 of working arrays by default), and the next choice bounds what a whole run holds.
 
 </details>

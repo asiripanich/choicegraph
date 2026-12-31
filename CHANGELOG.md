@@ -7,6 +7,20 @@ can change between releases, and no compatibility shims are kept.
 
 - **Explicit error terms are drawn faster where a choice has many alternatives.** Before working out an alternative's error term, a check sees whether it could still beat the second best, and skips it where it cannot. The choices and margins are the same. In our test, drawing alone was about twice
   as fast from 190 alternatives, and a whole run about 1% faster at best. Thanks to Pedro Camargo (#939).
+- **The app, online, runs several seeds.** **Runs with other seeds** is in its Run form, with no limit: the runs go one after the other, and Results pairs them and shows their range.
+  Before they start, the form says about how long they take. A saved run there takes about a tenth of the memory that it took ([Several seeds, for a range](docs/in-your-browser.md#several-seeds-for-a-range)).
+- **`choicegraph tune` finds how many blocks to run at once on your computer.** It times a few numbers in some minutes and saves the best as `max_workers:` in local.yaml, a ceiling: small runs stay small and `--workers N` still orders N. Runs made at once share it, and on another number of cores it is not used ([Find the best number for your computer](docs/workers-memory-chunks.md#find-the-best-number-for-your-computer-tune)).
+- **The top of the app takes two rows on a phone, whatever the project is called.** With a name as long as `brisbane`, "No problems" and Help fell to a row of their own. Help now stands beside the name, a long name is
+  shortened, and problems are counted there only when there are some. A long name no longer cuts off Help in a window 1,280 pixels wide.
+- **A large machine runs more than 8 blocks at once.** With nothing set, a run takes up to half the logical processors, and never fewer than 8 or more than there are: 16 on 32, 25 on 50. Each block has the others' share as
+  threads, and a small run takes fewer. Up to 17 logical processors nothing changes. No machine with more than 11 cores has been timed, so the gain is calculated ([What a run picks](docs/workers-memory-chunks.md#what-a-run-picks)).
+- **`choicegraph fetch` brings data files only.** Links and files whose name begins with a dot are left out, and to a folder outside the project it writes only files of data, such as `.csv`, `.parquet`, `.omx` and `.geojson`. It names what it
+  leaves out ([fetch](docs/cli.md#fetch)).
+- **The app no longer stops for a moment at a word with many spaces after it** in the box of a formula, and a coefficient's name with many spaces is read at once.
+- **The app checks the name of a page file before it looks for it**, which matters on Windows.
+- **The app says to open only projects that you trust** where you pick a folder, as a project can run code. [SECURITY.md](https://github.com/asiripanich/choicegraph/blob/main/SECURITY.md) says how to report a weakness in private.
+- **The MTC starter's data comes from ActivitySim 1.6.0**, not from its newest version of the day. The files are the same today.
+- **A model step works in chunks of 512 MB, not 256 MB, unless `chunk_mb` says another.** Runs are a little faster and hold a little more memory at their peak. The choices are the same.
 - **The range of a change says what it holds.** It holds the average change of many runs 95 times in 100. `compare`, the app, the AI chat and the docs used to say so of the change in any other run, which falls in it less often, about 86 times in 100 in a test. No range is
   worked out otherwise. Where no household changed a row, it says `none changed` in place of a range with no width. [How sure is a forecast?](docs/how-sure.md#how-to-read-it) explains the method with a picture and a test of 40 seeds.
 - **The app that `choicegraph ui` opens is called the app, and the one on this site the app, online.** The docs, Help and the messages used to say "the browser app" and "in a browser tab". The first lines of
@@ -15,7 +29,9 @@ can change between releases, and no compatibility shims are kept.
   A setting that stays on this computer has a badge that says so ([Project settings](docs/ui-project.md)).
 - **Who gains no longer names a file that is the same in both runs.** Where the base came from another computer, or from the examples of the app, online, it could say "Windows.py is not in these numbers", though the scenario
   changed no such file.
-- **The views of Results in the app have shorter names**: Choices, Options, Map, Who gains, Network and Run details. A phone shows them in even rows of three ([Results](docs/ui-results.md#results)).
+- **The list at the left of Results says what to look at, and a choice model has tabs for how.** **Whole run** has Overview, Roads, Transit, Who gains and Run details, each where a run has it. Roads and Transit say how much more or less is driven, and how many more or fewer
+  get on, over the whole day. Choice models and Summaries stand under it, and each has only the tabs that can show it: Choices, Options, Map and Effect of each change. Network is no longer a tab, and **Who and what to count** stands above the tabs. The addresses of the views are
+  the same ([Results](docs/ui-results.md#results)).
 - **The app, its Help, the docs and the AI chat use the words of activity-based modelling.** Coefficients (were numbers), alternatives (options), choice models (decisions), Individual and Interactions (Each person and Together), Multinomial logit and Nested logit (Plain and
   With nests), Shadow pricing and Zone capacity (Make everyone fit and Places in a zone), Checkpoints (Places to carry on from), Volume / capacity (How full), Effect of each change (What did what), New uncertainty study, Goal seek (Find a value). A calibration has Targets, Coefficients to adjust and
   Method. The switch over a model has Labels, Names and YAML. A run gives simulated choices or probabilities, and Explain names each choice by its model. `asks:` in a `words.yaml` still gives such a name. No setting, command or file is renamed.

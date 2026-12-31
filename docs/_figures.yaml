@@ -1,0 +1,223 @@
+# Every performance figure that the README, the docs or a chart shows the public, each once, with what it was measured on.
+# tests/test_figures.py holds the pages to this file, and this file to the release in pyproject.toml.
+#
+# A run of choicegraph's that is older than that release fails the test, so a release can't go out with it. Measure it again, or
+# keep it on purpose for this one release:  kept: {at: "0.7", why: ...}
+# The next release asks again.
+#
+# figures: `value` is what a page shows (a list when pages write it in different ways), `pages` the pages that show it.
+# draws: monte_carlo or eet (explicit error terms), for a run that simulates choices with the MTC or SANDAG starter.
+
+# The video at the top of the README, in docs/_videos.py: its `recorded` names the release it was made with. To release without a
+# new one, add here:  kept: {at: "0.7", why: ...}
+readme_video:
+  name: promo
+
+runs:
+  mac-region:
+    by: choicegraph
+    version: "0.6"
+    date: 2026-12-30
+    machine: Apple M3 Pro laptop, 11 cores, 36 GB, macOS
+    draws: monte_carlo
+    source: the MTC starter with every household, at commit 438adb2a; the middle of three runs
+    figures:
+      - value: [4.8 min, 4.8 minutes]
+        pages: [README.md, docs/index.md, docs/activitysim-users.md, docs/performance.md, docs/status.md, docs/why-faster.md,
+             docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg,
+             docs/_static/performance/readme-dark.svg, docs/_static/performance/region-memory.svg]
+      - value: 12.2 GB
+        pages: [README.md, docs/index.md, docs/activitysim-users.md, docs/performance.md, docs/why-faster.md,
+             docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg,
+             docs/_static/performance/readme-dark.svg, docs/_static/performance/region-memory.svg]
+      - {value: 290.1 s, pages: [docs/performance.md]}
+      - {value: 4.7 min, pages: [docs/performance.md]}
+      - {value: 285.5 s, pages: [docs/performance.md]}
+      - {value: 24 s, pages: [docs/performance.md, docs/status.md]}
+      - {value: "2,210 s", pages: [docs/performance.md]}
+      - {value: 20 GB, pages: [docs/performance.md]}
+      - {value: 3 GB, pages: [docs/performance.md, docs/_static/performance/region-vs.svg,
+                           docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
+
+  mac-memory-option:
+    by: choicegraph
+    version: "0.6"
+    date: 2026-12-31
+    machine: Apple M3 Pro laptop, 11 cores, 36 GB, macOS
+    draws: monte_carlo
+    source: the MTC region with shadow pricing, two runs of each row
+    figures:
+      - {value: 15.7 GB, pages: [docs/performance.md, docs/why-faster.md]}
+      - {value: 743 s, pages: [docs/performance.md]}
+      - {value: 8.5 GB, pages: [docs/performance.md]}
+      - {value: 2.9 GB, pages: [docs/performance.md]}
+      - {value: 734 s, pages: [docs/performance.md]}
+      - {value: 7.2 GB, pages: [docs/performance.md, docs/why-faster.md]}
+      - {value: 6.1 GB, pages: [docs/performance.md]}
+      - {value: 330 s, pages: [docs/performance.md]}
+      - {value: 11.8 GB, pages: [docs/performance.md]}
+      - {value: 4.3 GB, pages: [docs/performance.md]}
+      - {value: 300 s, pages: [docs/performance.md]}
+
+  cloud-two-regions:
+    by: choicegraph
+    version: "0.5"
+    date: 2026-12-29
+    machine: 4 virtual cores of an Intel Xeon at 2.6 GHz, 16.9 GB, Linux
+    draws: monte_carlo
+    source: the MTC and SANDAG starters on main of 28 and 29 December (commits 5f055d46 and c200a3c5), before 0.6.0
+    kept: {at: "0.6", why: measured while 0.6 was being made, and not run again for it}
+    figures:
+      - {value: [16 min, 16 minutes], pages: [docs/performance.md, docs/_static/performance/region-cloud.svg]}
+      - {value: [3 hours 27 minutes, 3 h 27 min, 207 min], pages: [docs/performance.md, docs/_static/performance/region-cloud.svg]}
+      - {value: 13.6 GB, pages: [docs/performance.md, docs/_static/performance/region-cloud.svg]}
+      - {value: 5.3 GB, pages: [docs/performance.md]}
+      - {value: 14.3 GB, pages: [docs/performance.md, docs/_static/performance/region-cloud.svg]}
+      - {value: 6.1 GB, pages: [docs/performance.md]}
+      - {value: 14 GB, pages: [docs/performance.md]}
+      - {value: 15.9 minutes, pages: [docs/performance.md]}
+
+  windows:
+    by: choicegraph
+    version: "0.3"
+    date: 2026-12-27
+    machine: GitHub's Windows and Linux machines, 4 cores, 16 GB
+    draws: monte_carlo
+    source: the MTC starter and examples/mtc/loop-region
+    kept: {at: "0.6", why: shows that Windows chooses as Linux does; not run again since}
+    figures:
+      - {value: 16 s, pages: [docs/performance.md]}
+      - {value: 0.44 GB, pages: [docs/performance.md]}
+      - {value: 15 s, pages: [docs/performance.md]}
+      - {value: 0.41 GB, pages: [docs/performance.md]}
+      - {value: 61 s, pages: [docs/performance.md]}
+      - {value: 0.96 GB, pages: [docs/performance.md]}
+      - {value: 34 s, pages: [docs/performance.md]}
+      - {value: 0.97 GB, pages: [docs/performance.md]}
+      - {value: [25 min, 25 minutes], pages: [docs/performance.md, docs/status.md]}
+      - {value: 4.4 GB, pages: [docs/performance.md, docs/status.md]}
+      - {value: 20 min, pages: [docs/performance.md]}
+      - {value: 4.3 GB, pages: [docs/performance.md]}
+      - {value: [93 min, 93 minutes], pages: [docs/performance.md, docs/status.md]}
+      - {value: 6.0 GB, pages: [docs/performance.md, docs/status.md]}
+      - {value: 57 min, pages: [docs/performance.md]}
+      - {value: 5.7 GB, pages: [docs/performance.md]}
+
+  loop-region:
+    by: choicegraph
+    version: "0.1"
+    date: 2026-12-25
+    machine: a cloud machine, 4 cores, 16 GB
+    draws: monte_carlo
+    source: examples/mtc/loop-region with every household, partly beside other work
+    kept: {at: "0.6", why: the only whole-region run with the road loop to quote; not run again since}
+    figures:
+      - {value: 76 minutes, pages: [docs/status.md]}
+
+  compiled-kernels:
+    by: choicegraph
+    version: "0.2"
+    date: 2026-12-26
+    machine: a cloud machine, 4 cores
+    source: the 34 kernels of the MTC starter
+    kept: {at: "0.6", why: depends on the models' formulas only; not timed again since}
+    figures:
+      - {value: 55 seconds, pages: [docs/performance.md]}
+
+  workers:
+    by: choicegraph
+    version: "0.4"
+    date: 2026-12-28
+    machine: an Intel Xeon of 2.1 GHz in the cloud, 4 cores
+    draws: monte_carlo
+    source: the MTC starter with shadow prices
+    kept: {at: "0.6", why: shows what --workers does; not run again since}
+    figures:
+      - {value: 43 s, pages: [docs/performance.md]}
+      - {value: 1.0 GB, pages: [docs/performance.md]}
+      - {value: 34 s, pages: [docs/performance.md]}
+      - {value: 3.3 GB, pages: [docs/performance.md]}
+      - {value: 71 s, pages: [docs/performance.md]}
+      - {value: 1.3 GB, pages: [docs/performance.md]}
+      - {value: 45 s, pages: [docs/performance.md]}
+      - {value: 3.4 GB, pages: [docs/performance.md]}
+      - {value: 294 s, pages: [docs/performance.md]}
+      - {value: 2.9 GB, pages: [docs/performance.md]}
+      - {value: 139 s, pages: [docs/performance.md]}
+      - {value: 4.3 GB, pages: [docs/performance.md]}
+
+  mac-location-choice:
+    by: choicegraph
+    version: "0.1"
+    date: 2026-12-17
+    machine: a Mac
+    draws: monte_carlo
+    source: location choice with shadow prices, all households of the MTC region
+    kept: {at: "0.6", why: shows that location choice gains from processes too; not run again since}
+    figures:
+      - {value: 123 s, pages: [docs/performance.md]}
+      - {value: 67 s, pages: [docs/performance.md]}
+
+  mac-held-memory:
+    by: choicegraph
+    version: "0.1"
+    date: 2026-12-19
+    machine: a Mac
+    source: what macOS keeps of a run of 5,000 households
+    kept: {at: "0.6", why: about macOS rather than about a release}
+    figures:
+      - {value: 0.76 GB, pages: [docs/performance.md]}
+      - {value: 0.38 GB, pages: [docs/performance.md]}
+
+  activitysim-fast:
+    by: ActivitySim
+    version: with sharrow
+    date: 2024-04-30
+    machine: not named, 24 processes
+    source: https://github.com/ActivitySim/activitysim-prototype-mtc/issues/12
+    figures:
+      - value: [110 min, 110 minutes]
+        pages: [README.md, docs/index.md, docs/activitysim-users.md, docs/performance.md, docs/why-faster.md,
+             docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg,
+             docs/_static/performance/readme-dark.svg]
+
+  activitysim-least-memory:
+    by: ActivitySim
+    version: pull request 867, sharrow 2.10.0
+    date: 2024-06-27
+    machine: AMD server, 512 GB, one process
+    source: https://github.com/ActivitySim/activitysim-prototype-mtc/issues/12
+    figures:
+      - value: 145 GB
+        pages: [README.md, docs/index.md, docs/activitysim-users.md, docs/performance.md, docs/why-faster.md,
+             docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg,
+             docs/_static/performance/readme-dark.svg, docs/_static/performance/region-cloud.svg]
+      - value: 10.7 hours
+        pages: [README.md, docs/index.md, docs/performance.md, docs/why-faster.md, docs/_static/performance/region-vs.svg,
+             docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]
+      - {value: 7.7 hours, pages: [docs/performance.md]}
+      - {value: 163 GB, pages: [docs/performance.md]}
+
+  activitysim-documented:
+    by: ActivitySim
+    version: a pre-release of 1.3
+    date: 2024-04-30
+    machine: Windows server, 24 cores, 500 GB; memory on servers with 1 TB
+    source: https://activitysim.github.io/activitysim/v1.6.0/users-guide/example_performance.html and sandag-abm3-example issue 7
+    figures:
+      - {value: 141.4 minutes, pages: [docs/performance.md]}
+      - {value: [254 min, 4 h 14 min, 4 hours 14 minutes], pages: [docs/performance.md, docs/_static/performance/region-cloud.svg]}
+      - {value: [310 min, 5 h 10 min, 5 hours 10 minutes], pages: [docs/performance.md, docs/_static/performance/region-cloud.svg]}
+      - {value: 540 GB, pages: [docs/performance.md, docs/_static/performance/region-cloud.svg]}
+
+# On these pages every time and every amount of memory is one of the figures above, one of its run's machine, or one of
+# `not_figures`. A page not listed here is only held to show what is listed for it.
+complete:
+  README.md: [4 minutes, 90 seconds]  # how long the videos are
+  docs/index.md: []
+  docs/status.md: [16 GB]
+  docs/performance.md: [16 GB, 30 GB, 51 GB, 1 GB, 1 TB, 3.1 TB, 33 s]  # limits, data on disk and its speed, a conversion
+  docs/_static/performance/region-vs.svg: []
+  docs/_static/performance/readme-light.svg: []
+  docs/_static/performance/readme-dark.svg: []
+  docs/_static/performance/region-cloud.svg: [1 TB]

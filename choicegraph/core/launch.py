@@ -642,7 +642,9 @@ def _split(request: RunRequest, memory: float | None, workers: int | str | None,
                 )
             return None
         one_piece = budget.one_piece_gb(households, loop=has_loop(decl))
-        if one_piece <= limit.gb and (why := budget.why_whole(households, budget.cores_at_once())):
+        if one_piece <= limit.gb and (
+            why := budget.why_whole(households, _cores.available(), budget.ceiling(*decl.tuned)[0])
+        ):
             fit = f"{households:,} households in one piece (about {one_piece:.1f} GB): {why}"
             runlog.say(mark("quiet", f"memory: {limit.gb:.1f} GB ({limit.how}); {fit}"))
             return None
@@ -676,10 +678,12 @@ def _divide(
     if asked is not None and (n := left_to_combine(project.declarations, project.packages, asked)):
         plan.whole_summaries["the dashboard"] = f"{n} of the tables it keeps read skims or whole columns"
     if workers is not None:
-        return _by_workers(request, plan, workers, households, limit)
+        return _by_workers(request, plan, workers, households, limit, decl.tuned)
     picked = None  # what the budget says of the plan, when the households and the budget are known
     if households is not None and limit is not None:
-        picked = budget.pick(households, limit, plan=plan, cores=1 if alone else None, blocks=request.blocks)
+        picked = budget.pick(
+            households, limit, plan=plan, cores=1 if alone else None, blocks=request.blocks, tuned=decl.tuned
+        )
     if request.blocks is not None:
         _say_plan(request, plan)
         if plan.split is None:  # every step meets: one piece, as without the flag
@@ -697,7 +701,12 @@ def _divide(
 
 
 def _by_workers(
-    request: RunRequest, plan: Plan, workers: int | str, households: int | None, limit: budget.Budget | None
+    request: RunRequest,
+    plan: Plan,
+    workers: int | str,
+    households: int | None,
+    limit: budget.Budget | None,
+    tuned: tuple[int | None, int | None],
 ) -> _Split | None:
     """`--workers N`: N blocks at once, even when one piece would be as fast. `--workers auto`: what the cores and the budget
     allow, and as many as the cores for a run that would go in one piece."""
@@ -712,14 +721,13 @@ def _by_workers(
         return None
     picked = None
     notes: list[str] = []
-    cores = budget.cores_at_once()
     if households is not None and limit is not None and workers == "auto":  # which asks for as many at once as fit
         asked = replace(limit, asked=True)
-        picked = budget.pick(households, asked, plan=plan, cores=cores, blocks=request.blocks)
+        picked = budget.pick(households, asked, plan=plan, blocks=request.blocks, tuned=tuned)
     if picked is not None and picked.blocks is not None:
         blocks, at_once = picked.blocks, picked.at_once
     else:
-        want = workers if isinstance(workers, int) else cores
+        want = workers if isinstance(workers, int) else budget.cores_at_once(tuned)
         shared = not plan.shared_alone
         blocks, at_once, notes = budget.for_workers(households, limit, want, request.blocks, shared=shared)
     if households is not None and limit is not None:

@@ -9,13 +9,13 @@ Each command with its options, as `choicegraph COMMAND --help` prints them.
 ```text
 usage: choicegraph [-h] [--version]
                    {graph,ui,mcp,lint,estimate,config,list,compare,compare
-                   activitysim,calibrate,new,copy,promote,import,trace,fetch,status,compile,run,study,find,explain,coefficients,spec,tables,schema,skills}
+                   activitysim,calibrate,new,copy,promote,import,trace,fetch,status,compile,run,tune,study,find,explain,coefficients,spec,tables,schema,skills}
                    ...
 
 Declare, check, draw, run and explain choice models.
 
 positional arguments:
-  {graph,ui,mcp,lint,estimate,config,list,compare,compare activitysim,calibrate,new,copy,promote,import,trace,fetch,status,compile,run,study,find,explain,coefficients,spec,tables,schema,skills}
+  {graph,ui,mcp,lint,estimate,config,list,compare,compare activitysim,calibrate,new,copy,promote,import,trace,fetch,status,compile,run,tune,study,find,explain,coefficients,spec,tables,schema,skills}
     graph               draw the model system: entities, links, models, inputs and run order
     ui                  open the project in the app, in your browser: the run order, each model's
                         utilities and coefficients
@@ -49,6 +49,8 @@ positional arguments:
     compile             build the kernels the project's models need, so that runs start warm; no
                         data is loaded
     run                 run the project in its run order
+    tune                find how many blocks of households are best run at once on this machine,
+                        and save it as max_workers: in local.yaml
     study               run the project many times with uncertain numbers drawn, and say how far
                         its results can move and why
     find                find the value of one number at which a result is what you want, by
@@ -605,11 +607,12 @@ options:
                         of the run or of one checkpoint), through the rest of the run; --name (or
                         --out) then gets the finished run and the checkpoint is left as it was
   --workers N           run N blocks of households at the same time (a number; 1: one after
-                        another; auto: as many as the cores, in blocks however small the run). The
-                        shared phase (steps where households meet) runs on N processes too when
-                        shadow prices are the only place they meet, else on one. The choices are
-                        the same as in one piece. Default: as many as the cores and the memory
-                        allow, and one piece for a run so small that blocks would save little time
+                        another; auto: as many as the cores, up to 8 or half of them, in blocks
+                        however small the run). The shared phase (steps where households meet)
+                        runs on N processes too when shadow prices are the only place they meet,
+                        else on one. The choices are the same as in one piece. Default: as many as
+                        the cores (up to 8, or half of them) and the memory allow, and one piece
+                        for a run so small that blocks would save little time
   --blocks B            the number of blocks of households, instead of the one --memory (or
                         --workers) picks; the peak memory is set by the size of a block. Rarely
                         needed
@@ -637,6 +640,40 @@ options:
   --no-compile          do not compile the kernels the cache lacks before the run starts (they
                         compile when a step first needs them; for tests and quick small runs).
                         `choicegraph compile` does it without a run
+```
+
+### choicegraph tune
+
+```text
+usage: choicegraph tune [-h] [--packages PACKAGES] [--flow FLOW] [--option OPTION]
+                        [--sample N|PERCENT|IDS] [--inputs-dir FOLDER] [--skims-dir FOLDER]
+                        [--memory GB] [--cores N] [--dry-run]
+                        [project]
+
+positional arguments:
+  project               project folder (default: the project this folder is in)
+
+options:
+  -h, --help            show this help message and exit
+  --packages PACKAGES   comma-separated subset of packages
+  --flow FLOW           the flow of run: to time, by name (default: the first one in project.yaml)
+  --option OPTION       one of the project's own options, name=value (repeatable)
+  --sample N|PERCENT|IDS
+                        the households to use: a number or a share of them at random (1000, 10%),
+                        ids ('[12, 15]'), a CSV or parquet file of ids, or all (over sample: in
+                        project.yaml and local.yaml)
+  --inputs-dir FOLDER   the folder of the input files (default: inputs/ in the project;
+                        inputs_dir: in local.yaml keeps another)
+  --skims-dir FOLDER    the folder of the skim stores (default: the inputs folder; skims_dir: in
+                        local.yaml keeps another)
+  --memory GB           the memory a run may use, as for run (16, 16GB or 80%)
+  --cores N             the cores the run may use in all: every thread pool (Numba, BLAS, OpenMP,
+                        Polars) and every process (--workers, blocks at once, the shared phase,
+                        kernel compiling) is held to N; --cores 1 is one process on one thread, on
+                        macOS too. --workers above N is cut to N, and each of W workers gets N//W
+                        threads. The command starts itself again once with the pools sized, a
+                        second or two. Default: cores: in local.yaml, else every core
+  --dry-run             time and say, and save nothing
 ```
 
 ### choicegraph study

@@ -7,11 +7,11 @@
 | You want to know | Go to |
 |---|---|
 | what a run gave | [Results](#results) |
-| what a scenario changes, and for whom | [Choices](#compare) |
+| what a scenario changes, and for whom | [Overview](#compare) |
 | where it changes something | [Map](ui-map.md) |
 | the effect of each change | [Effect of each change](https://cg.amarin.dev/stable/what-did-what.html) |
 | who gains, in dollars and minutes | [Who gains](who-gains.md) |
-| which roads are full | [Network](ui-roads.md) |
+| which roads are full | [Roads and transit](ui-roads.md) |
 | why few people take the bus | [What people could choose](#what-people-could-choose) |
 | how long each step took, and what an edit makes out of date | [Run details](#run-details) |
 | whether a calibration met its targets | [The report of a calibration](#the-report-of-a-calibration) |
@@ -21,14 +21,20 @@
 ## Results
 
 
-![One saved run: the list of runs with a box for each and one of them ticked, the parts of the page in a row, who is counted, and the run's own numbers](https://cg.amarin.dev/stable/_images/ui-results.png)
+![One saved run: the list of runs with a box for each and one of them ticked, what to look at of the whole run, the choice models, who is counted, and the run's own numbers](https://cg.amarin.dev/stable/_images/ui-results.png)
 
-**Tick the runs that you want to see**, in the list at the left:
+The list at the left says what you look at, from the top:
 
-| Ticked | What you see |
+
+| At the left | What it has |
 |---|---|
-| one run | its own results |
-| two or more | what each changes, in its own colour |
+| **Saved runs** | the runs to tick |
+| **Whole run** | **Overview**, **Roads**, **Transit**, **Who gains** and **Run details**, each where a run has it |
+| **Choice models** and **Summaries** | one table at a time, with tabs for how to look at it |
+
+A choice model has the tabs that can show it: **Choices**, [**Options**](#what-people-could-choose), [**Map**](ui-map.md) and [**Effect of each change**](https://cg.amarin.dev/stable/what-did-what.html).
+
+**Tick the runs that you want to see**: one for its own results, or two and more for what each changes, in its own colour.
 
 - **Click the name of a run** to see that run and no other.
 - **Each scenario stands beside the one it starts from**, if that is ticked too: [a policy of 2050](future-years.md#in-the-app) beside 2050. The others stand
@@ -36,17 +42,17 @@
 - **A run that failed or was stopped has no box to tick.** Click its name to see its message and the steps it got through.
 - **A run of several seeds** is one run in the list. Click its name to have its seeds under it.
 
-The tab opens with `base` beside one other run. The address holds all you picked.
+The address holds all you picked.
 
-## Choices
+## Overview: every number at once
 
 ![a scenario beside its base for poorer households of two counties: the runs and the choice models on the left, what is counted at each level, and the headline figures](https://cg.amarin.dev/stable/_images/ui-compare.png)
 
-1. Tick the runs. With one, every number is that run's own.
+1. Tick the runs.
 2. Under **Who and what to count**, add filters to look at a part of the population.
 3. Read the headline figures, then the panel of each choice model, in run order or the biggest change first.
 
-With two runs or more, the line under the title is the [`choicegraph compare`](https://cg.amarin.dev/stable/cli.html#compare) command that prints the same numbers, and **Save these tables** writes the
+With two runs or more, the line above the headline figures has the [`choicegraph compare`](https://cg.amarin.dev/stable/cli.html#compare) command that prints the same numbers, and **Save these tables** writes the
 tables that it writes.
 
 ### Filters and segments
@@ -74,10 +80,10 @@ Where a scenario changes something [for one group of people](one-group.md), a li
   About 1 change in 20 looks clear by chance.
 - **Faded** changes are of fewer than 500 rows.
 - **Values** draws the base and each run as bars, and **Table** gives the numbers.
-- **Open** shows one choice model with all its alternatives.
-- **+ New summary** at the left [adds a table of your own](ui-summaries.md).
+- **Open** shows one choice model with all its alternatives, as a click on its name at the left does.
+- **+ New summary**, under **Summaries** at the left, [adds a table of your own](ui-summaries.md).
 
-At the foot are the roads, transit and the matrices, and the summary tables with every column. They are for
+At the foot of the overview are the totals of the roads, transit and the matrices, and the summary tables with every column. They are for
 everyone: no filter reaches them. Only [several seeds](how-sure.md#when-to-run-several-seeds) give the first three a range. A run of another sample or another seed than the
 base is shown only after you press **Compare anyway**.
 
@@ -95,14 +101,19 @@ one, where there are 20 or more), and a hollow one up in some and down in others
 
 ![tour_mode_choice, open, with two studies: the range of the project as it is and of free transit in each, and the input that moves each mode most](https://cg.amarin.dev/stable/_images/ui-compare-study.png)
 
+<details>
+<summary>Every run behind a number</summary>
+
 Click a row of an open model to see **every run** behind it, a dot for each draw or seed. **What moves it** has a bar for each input of a
 study: how far the result goes when that input goes from low to high, and its share of the ups and downs.
 
 ![the transit row, open: a dot for each draw of two studies, with and without free transit, and bars for the inputs that move it](https://cg.amarin.dev/stable/_images/ui-compare-runs.png)
 
+</details>
+
 ## Options: what people could choose
 
-Few people take the bus. Is there none for them, or do they prefer something else? Press **Options**, under the title. The light
+Few people take the bus. Is there none for them, or do they prefer something else? Click a choice model at the left, then **Options**. The light
 bar is how many an alternative was **available** to, and the dark bar on it how many **chose** it.
 
 ![tour_mode_choice by the kind of person: for each mode, a light bar for the tours it was available to and a dark one for those that chose it, for everyone and for each group](https://cg.amarin.dev/stable/_images/ui-could.png)
@@ -125,9 +136,9 @@ Working the alternatives out takes a few seconds for each model.
 
 - Of more than 100,000 households it reads 100,000, evenly picked, and says so.
 - When a later step changed what a choice had read, a line counts the choices that do not fit any more.
-- Some models are grey in the list: a choice of a zone, as every zone has its own answer (follow it on [Explain](#explain)), one with more than
-  64 alternatives, and one that chooses several times for the same chooser. Click a grey name to see why.
-- A fractional run, and one saved without its tables, cannot be shown.
+- Some models have no **Options**: a choice of a zone, as every zone has its own answer (follow it on [Explain](#explain)), one with more than
+  64 alternatives, and one that chooses several times for the same chooser.
+- A fractional run, and one saved without its tables, have none either.
 
 </details>
 
@@ -140,7 +151,7 @@ Working the alternatives out takes a few seconds for each model.
 - **Several runs**: a column for each. The small number beside a step is the difference from the base.
 - **A run of several seeds** has the average of its seeds for each step, and the highest peak.
 
-A line under the title says when an edit has made a run out of date, whichever part you look at.
+A line under the title says when an edit has made a run out of date, whatever you look at.
 
 ## The report of a calibration
 
