@@ -225,3 +225,50 @@ def test_nested_error_term_kernel_gives_the_numpy_answer(monkeypatch):
     kidx, kmargin = pick_with_errors(U, np.arange(n), keys, s, nests)
     assert (kidx == idx).all()
     np.testing.assert_allclose(kmargin, margin, rtol=0, atol=1e-9)
+
+
+@pytest.mark.slow
+def test_error_term_bound_test_matches_full_evaluation_across_extreme_spreads(monkeypatch):
+    s = RandomStreams(7).step("m")
+    g = np.random.default_rng(7)
+    U = g.normal(0.0, 25.0, size=(2_000, 80))
+    U[g.random(U.shape) < 0.2] = -np.inf
+    U[0] = -np.inf
+    U[1] = -np.inf
+    U[1, 3] = 5.0
+    U[2] = -np.inf
+    U[2, :7] = [0.0, 0.0, -36.7367, -36.7368, -36.7369, -36.74, -40.0]
+    ids, keys = np.arange(len(U)) * 13, alt_keys(np.arange(U.shape[1]))
+    idx, margin = pick_with_errors(U, ids, keys, s)
+    monkeypatch.setattr(rng, "PARALLEL_PICK_MIN", 0)
+    kidx, kmargin = pick_with_errors(U, ids, keys, s)
+    assert (kidx == idx).all()
+    np.testing.assert_allclose(kmargin, margin, rtol=0, atol=1e-12)
+
+    # Near-1 draw regression: alt key 10537790077361823440 yields r == _BELOW_ONE for id=0
+    # in RandomStreams(7).step("m"), exercising both -_MAX_GUMBEL_BOUND and Sterbenz exactness.
+    edge_keys = np.array([0, 1, 10537790077361823440], dtype=np.uint64)
+    edge_U = np.array([[0.67008208, 0.24299907, -36.4]])
+    edge_ids = np.array([0], dtype=np.int64)
+    monkeypatch.setattr(rng, "PARALLEL_PICK_MIN", 10**12)
+    want_edge, want_edge_m = pick_with_errors(edge_U, edge_ids, edge_keys, s)
+    monkeypatch.setattr(rng, "PARALLEL_PICK_MIN", 0)
+    got_edge, got_edge_m = pick_with_errors(edge_U, edge_ids, edge_keys, s)
+    assert (got_edge == want_edge).all()
+    np.testing.assert_allclose(got_edge_m, want_edge_m, rtol=0, atol=1e-12)
+
+    # Nested logit with extreme utility spreads and small nest scales.
+    n = 2_000
+    U_nl = g.normal(0.0, 25.0, size=(n, 6))
+    U_nl[g.random(U_nl.shape) < 0.2] = -np.inf
+    U_nl[0] = -np.inf
+    mu = g.uniform(0.05, 1.0, size=(n, 3))
+    mu[:, 2] *= mu[:, 1]
+    nests = NestKeys(PARENT, mu, nest_keys(["auto", "transit", "rail"]), LEAF)
+    nl_keys = alt_keys(["da", "sr", "bus", "lrt", "hvy", "walk"])
+    monkeypatch.setattr(rng, "PARALLEL_PICK_MIN", 10**12)
+    want_nl, want_nl_m = pick_with_errors(U_nl, np.arange(n), nl_keys, s, nests)
+    monkeypatch.setattr(rng, "PARALLEL_PICK_MIN", 0)
+    got_nl, got_nl_m = pick_with_errors(U_nl, np.arange(n), nl_keys, s, nests)
+    assert (got_nl == want_nl).all()
+    np.testing.assert_allclose(got_nl_m, want_nl_m, rtol=0, atol=1e-9)
