@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/998e5eb64bfeb94f1e62ae3bebee9ebbd6382c7b">998e5eb</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/e814a424b073741034fd6a760e1dbc6cd5878e51">e814a42</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -456,11 +456,10 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="quickstart">
 <h1>Quickstart<a class="headerlink" href="#quickstart" title="Link to this heading">¶</a></h1>
-<p>Install choicegraph, make a project from the MTC starter, bring ActivitySim's example data
-and run it. About five minutes, and about a minute and a half of that is the first run, most of it
-compiling the models' kernels.</p>
+<p><strong>Two commands install choicegraph and open its app. In the app you make a project from an example, run it and see what a change does.</strong> It takes
+about five minutes, and a minute or two of that is the first run, which gets the models ready.</p>
 <div class="cg-figure">
-<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 104" role="img" aria-label="Quick start in five steps: install choicegraph, make a project from the MTC starter, put the data into inputs, run the project, read the outputs.">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 104" role="img" aria-label="Quick start in five steps. In a terminal: install choicegraph, and open the app. In the app: make a project from an example, which downloads its data, start the run, then change something and see what it does.">
   <defs><marker id="cg-qshead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
   <rect class="cg-box" x="24.0" y="16" width="148.0" height="84" rx="10"/>
   <text class="cg-name" x="98.0" y="41" text-anchor="middle">Install</text>
@@ -468,36 +467,83 @@ compiling the models' kernels.</p>
   <text class="cg-code" x="98.0" y="78" text-anchor="middle">choicegraph</text>
   <path class="cg-arrow" d="M174,58.0 L188,58.0" marker-end="url(#cg-qshead)"/>
   <rect class="cg-box" x="190.0" y="16" width="148.0" height="84" rx="10"/>
-  <text class="cg-name" x="264.0" y="41" text-anchor="middle">New project</text>
-  <text class="cg-code" x="264.0" y="62" text-anchor="middle">choicegraph new</text>
-  <text class="cg-code" x="264.0" y="78" text-anchor="middle">myregion --from mtc</text>
+  <text class="cg-name" x="264.0" y="41" text-anchor="middle">Open the app</text>
+  <text class="cg-code" x="264.0" y="62" text-anchor="middle">choicegraph ui</text>
   <path class="cg-arrow" d="M340,58.0 L354,58.0" marker-end="url(#cg-qshead)"/>
-  <rect class="cg-box" x="356.0" y="16" width="148.0" height="84" rx="10"/>
-  <text class="cg-name" x="430.0" y="41" text-anchor="middle">Data</text>
-  <text class="cg-code" x="430.0" y="62" text-anchor="middle">inputs/</text>
-  <text class="cg-sub" x="430.0" y="78" text-anchor="middle">ActivitySim's example</text>
+  <rect class="cg-cmd" x="356.0" y="16" width="148.0" height="84" rx="10"/>
+  <text class="cg-name" x="430.0" y="41" text-anchor="middle">Make a project</text>
+  <text class="cg-sub" x="430.0" y="62" text-anchor="middle">From an example,</text>
+  <text class="cg-sub" x="430.0" y="78" text-anchor="middle">with its data</text>
   <path class="cg-arrow" d="M506,58.0 L520,58.0" marker-end="url(#cg-qshead)"/>
   <rect class="cg-cmd" x="522.0" y="16" width="148.0" height="84" rx="10"/>
-  <text class="cg-name" x="596.0" y="41" text-anchor="middle">Run</text>
-  <text class="cg-code" x="596.0" y="62" text-anchor="middle">choicegraph run .</text>
+  <text class="cg-name" x="596.0" y="41" text-anchor="middle">Run it</text>
+  <text class="cg-sub" x="596.0" y="62" text-anchor="middle">Press</text>
+  <text class="cg-sub" x="596.0" y="78" text-anchor="middle">Start the run</text>
   <path class="cg-arrow" d="M672,58.0 L686,58.0" marker-end="url(#cg-qshead)"/>
-  <rect class="cg-box" x="688.0" y="16" width="148.0" height="84" rx="10"/>
-  <text class="cg-name" x="762.0" y="41" text-anchor="middle">Outputs</text>
-  <text class="cg-code" x="762.0" y="62" text-anchor="middle">runs/base/outputs/</text>
+  <rect class="cg-cmd" x="688.0" y="16" width="148.0" height="84" rx="10"/>
+  <text class="cg-name" x="762.0" y="41" text-anchor="middle">What if</text>
+  <text class="cg-sub" x="762.0" y="62" text-anchor="middle">Change something,</text>
+  <text class="cg-sub" x="762.0" y="78" text-anchor="middle">see what it does</text>
 </svg>
 </div>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/getting-started.jpg"
- src="https://raw.githubusercontent.com/asiripanich/choicegraph/6544c5480f2926ea61e0b549f3878102f042317a/videos/getting-started.mp4" aria-label="Video: Getting started, 3:46"></video>
-<figcaption><strong>Video, 3:46.</strong> Install it, run a model, tour the app, follow a household through its day on a map, and try a change. Recorded with the development version, December 2026; the voice is computer-generated,
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/f16be691fc0eb77f993704b8c42e86394033d728/videos/getting-started.mp4" aria-label="Video: Getting started, 1:31"></video>
+<figcaption><strong>Video, 1:31.</strong> Install it, open the app, make a project from an example, run it, follow a household through its day, and try a change. Recorded with the development version, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
-<p>You need Python 3.11 or newer (see <a class="reference internal" href="install.html"><span class="std std-doc">Install</span></a>). To try choicegraph before you install it,
-<strong><a class="reference internal" href="in-your-browser.html"><span class="std std-doc">try the app online</span></a></strong>.</p>
-<section id="install-and-make-a-project">
-<span id="1-install-and-make-a-project"></span><h2>1. Install and make a project<a class="headerlink" href="#install-and-make-a-project" title="Link to this heading">¶</a></h2>
+<section id="install-and-open-the-app">
+<span id="1-install-and-open-the-app"></span><h2>1. Install and open the app<a class="headerlink" href="#install-and-open-the-app" title="Link to this heading">¶</a></h2>
+<p>You need Python 3.11 or newer (see <a class="reference internal" href="install.html"><span class="std std-doc">Install</span></a>). In a terminal, in the folder where your projects should go:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">pip</span> <span class="k">install</span> choicegraph
-<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">new</span> myregion <span class="na">--from</span> mtc
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">ui</span>
+</pre></div>
+</div>
+<p>The app opens in your browser, and runs on your own computer. To look before you install, <strong><a class="reference internal" href="in-your-browser.html"><span class="std std-doc">try the app online</span></a></strong>.</p>
+</section>
+<section id="make-a-project">
+<span id="2-make-a-project"></span><h2>2. Make a project<a class="headerlink" href="#make-a-project" title="Link to this heading">¶</a></h2>
+<p>Under <strong>From a starter or an example</strong>, keep <strong>Bay Area (MTC)</strong>, type a name such as <code class="docutils literal notranslate"><span class="pre">my_city</span></code>, and press <strong>Create and download 8 MB</strong>
+(<a class="reference internal" href="ui-start.html#a-new-project"><span class="std std-ref">the other examples</span></a>).</p>
+<p>The project opens on its <strong>Run</strong> tab, and its data arrives by itself. It is ActivitySim's prototype_mtc example with its 33 models: 25 zones of San Francisco
+and 5,000 households. The files are ActivitySim's, under ActivitySim's licence, and the shapes of the zones are from the Metropolitan Transportation Commission.</p>
+</section>
+<section id="run-it">
+<span id="3-run-it"></span><h2>3. Run it<a class="headerlink" href="#run-it" title="Link to this heading">¶</a></h2>
+<p>Press <strong>Start the run</strong>. The graph shows the time of each step.</p>
+<p>The first run takes a minute or two, most of it compiling the models. They are kept, so later runs take seconds (<a class="reference internal" href="performance.html#compiled-kernels"><span class="std std-ref">more</span></a>).</p>
+</section>
+<section id="look-at-the-results">
+<span id="4-look-at-the-results"></span><h2>4. Look at the results<a class="headerlink" href="#look-at-the-results" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p><strong>Results</strong> shows what people chose: how many tours and trips they made, how, when and where to (<a class="reference internal" href="ui-results.html"><span class="std std-doc">Results</span></a>).</p></li>
+<li><p><strong>Explain</strong> follows one household through its day, with the reason for each choice:</p></li>
+</ul>
+<p><img alt="Three adults of zone 11 in San Francisco, in the app: a map of the zones with a line for each of their 12 trips, to work, for leisure and onerrands; the timeline of their day below it; and beside it who they are and their least likely choices" src="_images/ui-household-starter.png" /></p>
+</section>
+<section id="ask-what-if">
+<span id="5-ask-what-if"></span><h2>5. Ask what if<a class="headerlink" href="#ask-what-if" title="Link to this heading">¶</a></h2>
+<p>What if driving cost twice as much? Keep the change in a <a class="reference internal" href="ui-scenarios.html"><span class="std std-doc">scenario</span></a>, and the project stays as it is:</p>
+<ol class="arabic simple">
+<li><p>Under <strong>Scenarios</strong>, press <strong>New scenario</strong> and call it <code class="docutils literal notranslate"><span class="pre">dear_driving</span></code>.</p></li>
+<li><p>Press <strong>Change something</strong>, pick <code class="docutils literal notranslate"><span class="pre">costPerMile</span></code>, and type <code class="docutils literal notranslate"><span class="pre">36.58</span></code> in its cell, twice the 18.29 of the project.</p></li>
+<li><p>Press <strong>Run it</strong> under the scenario's name, then <strong>Start the run</strong>.</p></li>
+<li><p>Press <strong>See the results</strong> and tick <code class="docutils literal notranslate"><span class="pre">base</span></code>. The two runs stand side by side.</p></li>
+</ol>
+<p>People drive about 4% fewer miles. A full dot is a clear change, and a hollow one could be chance (<a class="reference internal" href="how-sure.html"><span class="std std-doc">How sure is a forecast?</span></a>).</p>
+</section>
+<section id="make-it-yours">
+<span id="id1"></span><span id="6-make-it-yours"></span><h2>6. Make it yours<a class="headerlink" href="#make-it-yours" title="Link to this heading">¶</a></h2>
+<p>Change a model on the <a class="reference internal" href="ui.html#editing-a-model"><span class="std std-ref">Models tab</span></a> and the settings on the <a class="reference internal" href="ui-project.html"><span class="std std-doc">Project tab</span></a>. To use your own region, <a class="reference internal" href="ui-project.html"><span class="std std-doc">bring your input files</span></a>,
+or <a class="reference internal" href="import-activitysim.html"><span class="std std-doc">import your ActivitySim configs</span></a>.</p>
+<p>Everything that the app changes is a plain file in the project's folder, so you can edit it by hand too, and keep it in Git.</p>
+</section>
+<section id="in-a-terminal">
+<span id="the-same-in-a-terminal"></span><h2>The same in a terminal<a class="headerlink" href="#in-a-terminal" title="Link to this heading">¶</a></h2>
+<p>The app starts the commands that you could type yourself, and shows them. For a script or a server without a browser:</p>
+<section id="id2">
+<h3>Make a project<a class="headerlink" href="#id2" title="Link to this heading">¶</a></h3>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">new</span> myregion <span class="na">--from</span> mtc
 <span class="gp">$ </span><span class="k">cd</span> myregion
 </pre></div>
 </div>
@@ -516,21 +562,17 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </pre></div>
 </div>
 </section>
-<section id="bring-the-data">
-<span id="2-bring-the-data"></span><h2>2. Bring the data<a class="headerlink" href="#bring-the-data" title="Link to this heading">¶</a></h2>
-<p>The MTC starter reads ActivitySim's prototype_mtc example: 25 zones of San Francisco and
-5,000 households (4.7 MB). Download it into <code class="docutils literal notranslate"><span class="pre">inputs/</span></code>:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">cd</span> inputs
-<span class="gp">$ </span><span class="k">curl</span> <span class="na">-fsSL</span> <span class="na">--remote-name-all</span> <span class="s">"https://raw.githubusercontent.com/ActivitySim/activitysim/v1.6.0/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"</span>
-<span class="gp">$ </span><span class="k">cd</span> ..
+<section id="see-it-on-a-map">
+<span id="bring-the-data"></span><h3>Bring the data<a class="headerlink" href="#see-it-on-a-map" title="Link to this heading">¶</a></h3>
+<p>Each project knows where its data comes from. This brings all of it into <code class="docutils literal notranslate"><span class="pre">inputs/</span></code>, with the shapes of the zones for the map of <strong>Explain</strong>:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">fetch</span> <span class="na">--all</span> <span class="na">--run</span>
 </pre></div>
 </div>
-<p>In Windows PowerShell 5.1, write <code class="docutils literal notranslate"><span class="pre">curl.exe</span></code> in place of <code class="docutils literal notranslate"><span class="pre">curl</span></code>.</p>
-<p>These are ActivitySim's files, under ActivitySim's licence. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span> <span class="pre">.</span></code> checks the
-project without loading data, and says which files and columns are missing. For a file it shows the command above, with the paths filled in. <a class="reference internal" href="ui-run.html#when-the-button-is-grey"><span class="std std-ref">The app</span></a> runs it when you press <strong>Get it</strong>.</p>
+<p>Without <code class="docutils literal notranslate"><span class="pre">--run</span></code> it shows the commands and starts none (<a class="reference internal" href="cli.html#fetch"><span class="std std-ref">fetch</span></a>).</p>
+<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span> <span class="pre">.</span></code> checks the project without loading data, and says which files and columns are missing. For a file it shows the command that brings it.</p>
 </section>
-<section id="run-it">
-<span id="3-run-it"></span><h2>3. Run it<a class="headerlink" href="#run-it" title="Link to this heading">¶</a></h2>
+<section id="id3">
+<h3>Run it<a class="headerlink" href="#id3" title="Link to this heading">¶</a></h3>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> . <span class="na">--sample</span> <span class="m">1000</span>
 </pre></div>
 </div>
@@ -541,7 +583,7 @@ later runs (<a class="reference internal" href="performance.html#compiled-kernel
 to run all 5,000.</p>
 </section>
 <section id="read-the-results">
-<span id="4-read-the-results"></span><h2>4. Read the results<a class="headerlink" href="#read-the-results" title="Link to this heading">¶</a></h2>
+<h3>Read the results<a class="headerlink" href="#read-the-results" title="Link to this heading">¶</a></h3>
 <p>The run is saved in <code class="docutils literal notranslate"><span class="pre">runs/base/</span></code>. What you open is in <code class="docutils literal notranslate"><span class="pre">runs/base/outputs/</span></code>, one folder for each package that
 writes some: ActivitySim's final tables (<code class="docutils literal notranslate"><span class="pre">final_trips</span></code> and the rest, as Parquet) and the trip matrices in
 <code class="docutils literal notranslate"><span class="pre">outputs/activitysim/</span></code>, its summaries as CSV files in <code class="docutils literal notranslate"><span class="pre">outputs/activitysim/summaries/</span></code>. Beside <code class="docutils literal notranslate"><span class="pre">outputs/</span></code>,
@@ -558,23 +600,11 @@ writes some: ActivitySim's final tables (<code class="docutils literal notransla
 </pre></div>
 </div>
 <p>A rerun replaces <code class="docutils literal notranslate"><span class="pre">runs/base</span></code> once it finishes; <code class="docutils literal notranslate"><span class="pre">--name</span> <span class="pre">other</span></code> keeps both.</p>
-<section id="see-it-on-a-map">
-<h3>See it on a map<a class="headerlink" href="#see-it-on-a-map" title="Link to this heading">¶</a></h3>
-<p><a class="reference internal" href="ui.html"><span class="std std-doc">The app</span></a> draws the day of each household on MTC's zones. Bring their shapes (3 MB), which no run needs, and open it:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">cd</span> inputs
-<span class="gp">$ </span><span class="k">curl</span> <span class="na">-fsSL</span> <span class="na">--remote-name-all</span> <span class="s">"https://raw.githubusercontent.com/BayAreaMetro/travel-model-one/1b4bea5ae8dc967b99629ce6a2e0857aac575069/utilities/geographies/bayarea_rtaz1454_rev1_WGS84.{shp,dbf,prj}"</span>
-<span class="gp">$ </span><span class="k">cd</span> ..
-<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">ui</span> .
-</pre></div>
-</div>
-<p>Its <strong>Explain</strong> tab has a map, the times of the day, and the reasons for each choice:</p>
-<p><img alt="Three adults of zone 11 in San Francisco, in the app: a map of the zones with a line for each of their 12 trips, to work, for leisure and onerrands; the timeline of their day below it; and beside it who they are and their least likely choices" src="_images/ui-household-starter.png" /></p>
+<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span> <span class="pre">.</span></code> opens the same project in the app, with its runs on charts and maps.</p>
 </section>
-</section>
-<section id="make-it-yours">
-<span id="5-make-it-yours"></span><h2>5. Make it yours<a class="headerlink" href="#make-it-yours" title="Link to this heading">¶</a></h2>
-<p>Change it in the app, whose <a class="reference internal" href="ui-project.html"><span class="std std-doc">Project tab</span></a> has the settings and <a class="reference internal" href="ui.html#editing-a-model"><span class="std std-ref">Models tab</span></a> the models, or edit the files.
-After an edit by hand, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> checks them all in a few seconds, and names the file and the
+<section id="edit-the-files">
+<h3>Edit the files<a class="headerlink" href="#edit-the-files" title="Link to this heading">¶</a></h3>
+<p>After an edit by hand, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> checks them all in a few seconds, and names the file and the
 line of a mistake. Put the project in Git first, and <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">diff</span></code> shows what you changed.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
@@ -606,11 +636,11 @@ line of a mistake. Put the project in Git first, and <code class="docutils liter
 <a class="reference internal" href="concepts/changing-a-project.html#changing-one-step"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">steps:</span></code></span></a> changes one step, and
 <a class="reference internal" href="concepts/changing-a-project.html#changing-a-few-coefficients"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">coefficients:</span></code></span></a> a few values. The comments at the end of the file show both.
 Take the <code class="docutils literal notranslate"><span class="pre">#</span> </code> off a line to use it, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> says what it goes over.</p>
-<p>To make a project without a terminal, run <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> in an empty folder (<a class="reference internal" href="ui-start.html"><span class="std std-doc">the first page of the app</span></a>).</p>
 <p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span> <span class="pre">myregion</span> <span class="pre">--extends</span> <span class="pre">mtc</span></code> makes the other kind of project: it holds only what you change and reads the rest from
 the starter each time, with its later fixes (<a class="reference internal" href="cli.html#hold-only-what-you-change"><span class="std std-ref">which one to use</span></a>).</p>
-<section id="ask-what-if">
-<h3>Ask what if<a class="headerlink" href="#ask-what-if" title="Link to this heading">¶</a></h3>
+</section>
+<section id="run-a-scenario">
+<h3>Run a scenario<a class="headerlink" href="#run-a-scenario" title="Link to this heading">¶</a></h3>
 <p>To see what a change does, keep it in a <a class="reference internal" href="scenarios.html"><span class="std std-doc">scenario</span></a>: a small file with only what differs from the base. This one, <code class="docutils literal notranslate"><span class="pre">scenarios/slower_walking.yaml</span></code>,
 makes people walk more slowly:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">people walk at 2.5 miles an hour, not 3</span>
@@ -698,15 +728,19 @@ makes people walk more slowly:</p>
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">Quickstart</a><ul>
-<li><a class="reference internal" href="#install-and-make-a-project">1. Install and make a project</a></li>
-<li><a class="reference internal" href="#bring-the-data">2. Bring the data</a></li>
+<li><a class="reference internal" href="#install-and-open-the-app">1. Install and open the app</a></li>
+<li><a class="reference internal" href="#make-a-project">2. Make a project</a></li>
 <li><a class="reference internal" href="#run-it">3. Run it</a></li>
-<li><a class="reference internal" href="#read-the-results">4. Read the results</a><ul>
-<li><a class="reference internal" href="#see-it-on-a-map">See it on a map</a></li>
-</ul>
-</li>
-<li><a class="reference internal" href="#make-it-yours">5. Make it yours</a><ul>
-<li><a class="reference internal" href="#ask-what-if">Ask what if</a></li>
+<li><a class="reference internal" href="#look-at-the-results">4. Look at the results</a></li>
+<li><a class="reference internal" href="#ask-what-if">5. Ask what if</a></li>
+<li><a class="reference internal" href="#make-it-yours">6. Make it yours</a></li>
+<li><a class="reference internal" href="#in-a-terminal">The same in a terminal</a><ul>
+<li><a class="reference internal" href="#id2">Make a project</a></li>
+<li><a class="reference internal" href="#see-it-on-a-map">Bring the data</a></li>
+<li><a class="reference internal" href="#id3">Run it</a></li>
+<li><a class="reference internal" href="#read-the-results">Read the results</a></li>
+<li><a class="reference internal" href="#edit-the-files">Edit the files</a></li>
+<li><a class="reference internal" href="#run-a-scenario">Run a scenario</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#bigger-runs">Bigger runs</a></li>

@@ -1,8 +1,7 @@
 # Quickstart
 
-Install choicegraph, make a project from the MTC starter, bring ActivitySim's example data
-and run it. About five minutes, and about a minute and a half of that is the first run, most of it
-compiling the models' kernels.
+**Two commands install choicegraph and open its app. In the app you make a project from an example, run it and see what a change does.** It takes
+about five minutes, and a minute or two of that is the first run, which gets the models ready.
 
 ```{raw} html
 :file: _generated/showcase/quickstart-steps.html
@@ -12,13 +11,68 @@ compiling the models' kernels.
 :file: _generated/showcase/video-getting-started.html
 ```
 
-You need Python 3.11 or newer (see [Install](install.md)). To try choicegraph before you install it,
-**[try the app online](in-your-browser.md)**.
+## 1. Install and open the app
 
-## 1. Install and make a project
+You need Python 3.11 or newer (see [Install](install.md)). In a terminal, in the folder where your projects should go:
 
 ```console
 $ pip install choicegraph
+$ choicegraph ui
+```
+
+The app opens in your browser, and runs on your own computer. To look before you install, **[try the app online](in-your-browser.md)**.
+
+## 2. Make a project
+
+Under **From a starter or an example**, keep **Bay Area (MTC)**, type a name such as `my_city`, and press **Create and download 8 MB**
+([the other examples](ui-start.md#a-new-project)).
+
+The project opens on its **Run** tab, and its data arrives by itself. It is ActivitySim's prototype_mtc example with its 33 models: 25 zones of San Francisco
+and 5,000 households. The files are ActivitySim's, under ActivitySim's licence, and the shapes of the zones are from the Metropolitan Transportation Commission.
+
+## 3. Run it
+
+Press **Start the run**. The graph shows the time of each step.
+
+The first run takes a minute or two, most of it compiling the models. They are kept, so later runs take seconds ([more](performance.md#compiled-kernels)).
+
+## 4. Look at the results
+
+- **Results** shows what people chose: how many tours and trips they made, how, when and where to ([Results](ui-results.md)).
+- **Explain** follows one household through its day, with the reason for each choice:
+
+![Three adults of zone 11 in San Francisco, in the app: a map of the zones with a line for each of their 12 trips, to work, for leisure and on
+errands; the timeline of their day below it; and beside it who they are and their least likely choices](ui-household-starter.png)
+
+## 5. Ask what if
+
+What if driving cost twice as much? Keep the change in a [scenario](ui-scenarios.md), and the project stays as it is:
+
+1. Under **Scenarios**, press **New scenario** and call it `dear_driving`.
+2. Press **Change something**, pick `costPerMile`, and type `36.58` in its cell, twice the 18.29 of the project.
+3. Press **Run it** under the scenario's name, then **Start the run**.
+4. Press **See the results** and tick `base`. The two runs stand side by side.
+
+People drive about 4% fewer miles. A full dot is a clear change, and a hollow one could be chance ([How sure is a forecast?](how-sure.md)).
+
+(make-it-yours)=
+
+## 6. Make it yours
+
+Change a model on the [Models tab](ui.md#editing-a-model) and the settings on the [Project tab](ui-project.md). To use your own region, [bring your input files](ui-project.md),
+or [import your ActivitySim configs](import-activitysim.md).
+
+Everything that the app changes is a plain file in the project's folder, so you can edit it by hand too, and keep it in Git.
+
+(in-a-terminal)=
+
+## The same in a terminal
+
+The app starts the commands that you could type yourself, and shows them. For a script or a server without a browser:
+
+### Make a project
+
+```console
 $ choicegraph new myregion --from mtc
 $ cd myregion
 ```
@@ -39,23 +93,21 @@ myregion/
   runs/                     each run is saved here
 ```
 
-## 2. Bring the data
+(see-it-on-a-map)=
 
-The MTC starter reads ActivitySim's prototype_mtc example: 25 zones of San Francisco and
-5,000 households (4.7 MB). Download it into `inputs/`:
+### Bring the data
+
+Each project knows where its data comes from. This brings all of it into `inputs/`, with the shapes of the zones for the map of **Explain**:
 
 ```console
-$ cd inputs
-$ curl -fsSL --remote-name-all "https://raw.githubusercontent.com/ActivitySim/activitysim/v1.6.0/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"
-$ cd ..
+$ choicegraph fetch --all --run
 ```
 
-In Windows PowerShell 5.1, write `curl.exe` in place of `curl`.
+Without `--run` it shows the commands and starts none ([fetch](cli.md#fetch)).
 
-These are ActivitySim's files, under ActivitySim's licence. `choicegraph lint .` checks the
-project without loading data, and says which files and columns are missing. For a file it shows the command above, with the paths filled in. [The app](ui-run.md#when-the-button-is-grey) runs it when you press **Get it**.
+`choicegraph lint .` checks the project without loading data, and says which files and columns are missing. For a file it shows the command that brings it.
 
-## 3. Run it
+### Run it
 
 ```console
 $ choicegraph run . --sample 1000
@@ -67,7 +119,7 @@ float32 skim store from `skims.omx` and compiles the models' kernels, which are 
 later runs ([more](performance.md#compiled-kernels)). Leave `--sample 1000` out
 to run all 5,000.
 
-## 4. Read the results
+### Read the results
 
 The run is saved in `runs/base/`. What you open is in `runs/base/outputs/`, one folder for each package that
 writes some: ActivitySim's final tables (`final_trips` and the rest, as Parquet) and the trip matrices in
@@ -89,25 +141,10 @@ print(trips.group_by("trip_mode").len().sort("len", descending=True))
 
 A rerun replaces `runs/base` once it finishes; `--name other` keeps both.
 
-### See it on a map
+`choicegraph ui .` opens the same project in the app, with its runs on charts and maps.
 
-[The app](ui.md) draws the day of each household on MTC's zones. Bring their shapes (3 MB), which no run needs, and open it:
+### Edit the files
 
-```console
-$ cd inputs
-$ curl -fsSL --remote-name-all "https://raw.githubusercontent.com/BayAreaMetro/travel-model-one/1b4bea5ae8dc967b99629ce6a2e0857aac575069/utilities/geographies/bayarea_rtaz1454_rev1_WGS84.{shp,dbf,prj}"
-$ cd ..
-$ choicegraph ui .
-```
-
-Its **Explain** tab has a map, the times of the day, and the reasons for each choice:
-
-![Three adults of zone 11 in San Francisco, in the app: a map of the zones with a line for each of their 12 trips, to work, for leisure and on
-errands; the timeline of their day below it; and beside it who they are and their least likely choices](ui-household-starter.png)
-
-## 5. Make it yours
-
-Change it in the app, whose [Project tab](ui-project.md) has the settings and [Models tab](ui.md#editing-a-model) the models, or edit the files.
 After an edit by hand, `choicegraph lint` checks them all in a few seconds, and names the file and the
 line of a mistake. Put the project in Git first, and `git diff` shows what you changed.
 
@@ -124,12 +161,10 @@ To try something and leave the models as they are, write it in `project.yaml`:
 [`coefficients:`](concepts/changing-a-project.md#changing-a-few-coefficients) a few values. The comments at the end of the file show both.
 Take the `# ` off a line to use it, and `choicegraph lint` says what it goes over.
 
-To make a project without a terminal, run `choicegraph ui` in an empty folder ([the first page of the app](ui-start.md)).
-
 `choicegraph new myregion --extends mtc` makes the other kind of project: it holds only what you change and reads the rest from
 the starter each time, with its later fixes ([which one to use](cli.md#hold-only-what-you-change)).
 
-### Ask what if
+### Run a scenario
 
 To see what a change does, keep it in a [scenario](scenarios.md): a small file with only what differs from the base. This one, `scenarios/slower_walking.yaml`,
 makes people walk more slowly:
