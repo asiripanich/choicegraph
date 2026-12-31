@@ -373,6 +373,10 @@ save: {checkpoints: all}                     # or none, or [cdap, tour_mode_choi
 
 ### Checkpoints of a run in blocks
 
+```{raw} html
+:file: ../_generated/showcase/video-carry-on-in-blocks.html
+```
+
 A run [in blocks](../workers-memory-chunks.md#what-a-run-picks) makes them too, and `--from` carries on from any checkpoint in any number of
 blocks, or in one piece:
 
