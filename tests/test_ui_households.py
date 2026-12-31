@@ -117,6 +117,23 @@ def test_households_are_found_by_their_number_or_the_place_they_live_in(app, roo
             assert said["of"] == sum(z in its for z in lives), find
 
 
+def test_a_random_household_is_any_of_the_run_but_the_one_on_the_screen(app, monkeypatch):
+    ids = [row["id"] for page in range(3) for row in ask(app, "households", sort="id", page=page)["rows"]]
+    draws, of = [], []
+
+    def drawn(n: int) -> int:
+        of.append(n)
+        return draws.pop(0)
+
+    monkeypatch.setattr("choicegraph.ui.households.random.randrange", drawn)
+    draws[:] = range(46)
+    assert sorted(ask(app, "random", run="")["id"] for _ in ids) == ids and set(of) == {46}  # those without trips too
+    draws[:] = [5]
+    its = ask(app, "random")["id"]
+    draws[:] = [5, 5, 6]
+    assert ask(app, "random", but=its)["id"] not in (its, None) and not draws
+
+
 # --------------------------------------------------------------------------- one household
 def test_a_household_in_plain_words(app):
     said = ask(app, "household", id=FAMILY)
@@ -321,6 +338,8 @@ def test_a_question_without_an_answer_says_why(app):
         ("households", {"run": "none"}, "there is no saved run 'none'"),
         ("households", {"run": "base", "sort": "size"}, "sort is one of rare, trips, id, not 'size'"),
         ("households", {"run": "base", "page": "two"}, "page is a whole number, not 'two'"),
+        ("random", {"run": "none"}, "there is no saved run 'none'"),
+        ("random", {"run": "base", "but": "seven"}, "but is a whole number, not 'seven'"),
         ("map", {"run": "none"}, "there is no saved run 'none'"),
         ("choice", {"run": "base", "id": 7}, "household 7 of base made no choice ''"),
         ("choice", {"run": "base", "id": 7, "choice": "auto_ownership:103"}, "household 7 of base made no choice"),
