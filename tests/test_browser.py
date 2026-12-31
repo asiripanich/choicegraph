@@ -3006,7 +3006,13 @@ def test_who_uses_the_roads_and_the_lines(app, page, city):
     side.get_by_role("button", name="Road 1").click()
     who = side.locator(".cnet-who").first
     who.wait_for()
-    assert [" ".join(row.split()) for row in who.locator("tbody tr").all_inner_texts()] == ["1 50% 50%", "2 50% 50%"]
+    shares = [" ".join(row.split()) for row in who.locator("tbody tr").all_inner_texts()]
+    assert shares == [
+        "1 all roads 37% 50% 38 to 62% 50% 38 to 62%",
+        "2 all roads 63% 50% 38 to 62% 50% 38 to 62%",
+    ]  # Wilson's range of 90 sampled trips / 1.5
+    nobody = "import('./static/compare-roads.js').then(m => m.likely(0, 45).map(x => Math.round(1000 * x)))"
+    assert page.evaluate(nobody) == [0, 114]  # none of 30 can still be 11%
     page.reload()
     who.wait_for()  # the address has it all
     page.get_by_label("Group").select_option("Shopping")
