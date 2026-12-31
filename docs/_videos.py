@@ -159,7 +159,7 @@ VIDEOS = (
         "run-output",
         "What the runs of a project take, what can go and what you lose with it, in the app and with choicegraph prune.",
         "Recorded with the development version, December 2026",
-        commit="ce7574952afc520b6b221c21ec17996a71fe289e",
+        commit="ee93bdc503fb877e84bba254dcc3ba1ea833904b",
         section="#free-disk-space",
     ),
     Video(
