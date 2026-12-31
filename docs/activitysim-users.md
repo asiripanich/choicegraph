@@ -79,7 +79,7 @@ Each point is one choice made to fix something ActivitySim users run into.
    `choicegraph lint` checks every model, link and column without loading data, at once, and a typo stops
    the run before the first model instead of an hour in.
 2. **It is faster and uses less memory.** The whole MTC region runs on a laptop in 5.1 minutes and 12.0 GB. ActivitySim's
-   published figures on 4 cores are 254 minutes and about 145 GB, from other runs ([sources](performance.md#against-activitysim)).
+   fastest published time is 110 minutes on 24 processes, and its memory about 145 GB, from another run ([sources](performance.md#against-activitysim)).
 3. **Memory needs no setting.** A run looks at the free memory and the cores, and works out how to split the households.
    `--memory 16` holds it to less. There is no chunk training, and the choices are the same however the run is split.
 4. **A choice does not move unless its options changed.** By default each chooser keeps its own random error
