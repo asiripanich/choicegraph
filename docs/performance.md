@@ -30,6 +30,19 @@ A faster run is only worth having if the results agree: they do, and [Match with
 </details>
 
 (against-activitysim)=
+## Why San Diego takes longer than the Bay Area on the Mac
+
+On the Mac, the whole of San Diego took 109 minutes and the whole Bay Area 5.1 minutes, although San Diego has fewer households: 1.28 million, against 2.9 million.
+
+The main reason is most likely the skims, the table of travel times and distances between zones. The Bay Area's skims are about 3 GB and fit in the Mac's memory. San Diego's store is 57.9 GB, more than the Mac's 36 GB, so when the skims do not fit, the run has to read them from disk. The 0.6.0 run read 2,559 GB from disk.
+
+```{image} _static/performance/skims-vs-memory.svg
+:alt: The skims of San Diego, 57.9 GB, do not fit in the Mac's 36 GB of memory. The Bay Area's skims, about 3 GB, do fit.
+:width: 100%
+```
+
+San Diego also has more zones: 24,333 small zones (MAZs) and 4,947 larger ones (TAZs). The step that took the most time on that run was non-mandatory tour scheduling, which chooses the time of day for tours that are not for work or school. It took about 49 minutes of the 109, in two batches of blocks. We did not measure the processor's use on the Mac, so the disk is the likely cause, not a measured one.
+
 ## Against ActivitySim
 
 **These are the best figures that ActivitySim's developers have published for the whole region. The machines differ, so read them as a rough guide.**

@@ -140,6 +140,41 @@ def region_vs():
     return "\n".join(out) + "\n"
 
 
+def skims_vs_memory(path):
+    """The skims of each region beside the memory of the Mac. Writes the SVG."""
+    left, plot = 230, 290
+    rows = [
+        ("Bay Area skims", 3.0, CG, "about 3 GB", ""),
+        ("San Diego skims", 57.9, ASIM, "57.9 GB", "the whole store"),
+        ("Mac memory", 36.0, SOFT, "36 GB", "the Mac's whole memory"),
+    ]
+    most = max(v for _, v, *_ in rows)
+    h = 120 + 34 * len(rows) + 40
+    out = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 {h}" width="760" height="{h}" '
+        f'font-family="{FONT}" font-size="13" fill="{TEXT}">',
+        f'<rect width="760" height="{h}" rx="8" fill="{PAPER}"/>',
+        '<text class="cg-title" x="20" y="28" font-size="15" font-weight="600">The skims of San Diego do not fit in the Mac\'s memory</text>',
+    ]
+    for i, (name, value, colour, said, rest) in enumerate(rows):
+        y = 60 + 34 * i
+        wide = plot * value / most
+        tail = f" · {rest}" if rest else ""
+        out.append(f'<text x="{left - 10}" y="{y + 16}" text-anchor="end">{name}</text>')
+        out.append(f'<rect x="{left}" y="{y}" width="{wide:.1f}" height="22" rx="4" fill="{colour}"/>')
+        out.append(
+            f'<text x="{left + wide + 10:.1f}" y="{y + 16}"><tspan font-weight="600" font-size="14">{said}</tspan>{tail}</text>'
+        )
+    notes = [
+        "When the skims do not fit in memory, the run has to read them from disk.",
+        "The 0.6.0 run on the Mac read 2,559 GB from disk. The Bay Area's skims fit in memory.",
+    ]
+    for i, line in enumerate(notes):
+        out.append(f'<text x="20" y="{60 + 34 * len(rows) + 16 + 20 * i}" font-size="12">{line}</text>')
+    out.append("</svg>")
+    path.write_text("\n".join(out) + "\n", encoding="utf-8", newline="\n")
+
+
 if __name__ == "__main__":
     d = Path(sys.argv[1])
     versus = region_vs()
@@ -147,3 +182,4 @@ if __name__ == "__main__":
     for name, dark in (("light", False), ("dark", True)):  # the README has no style sheet
         (d / f"readme-{name}.svg").write_text(alone(versus, dark), encoding="utf-8", newline="\n")
     gaps(d / "parity-gaps.svg")
+    skims_vs_memory(d / "skims-vs-memory.svg")
