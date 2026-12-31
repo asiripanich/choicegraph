@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0e2d2c87b11b5e92e01f9d932395d7820af654e5">0e2d2c8</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/7e9c3f294d3b294d341e6e24ce767c2c2fcb8660">7e9c3f2</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -681,6 +681,10 @@ its blocks for its share.</p></li>
 are not counted. Without it a run is given the memory available when it starts, as the system reports it, less 10% of the machine's RAM. In a container
 both are of its limit. Files that the system only keeps in memory to read them again count as available.
 <a class="reference internal" href="performance.html#less-memory-say-how-much-you-have"><span class="std std-ref">Figures for the MTC region</span></a>.</p>
+<p><strong>A project learns its own figure.</strong> The first run in blocks estimates a block's memory from the MTC region, which is well above what many
+projects take. A finished run in blocks writes what its busiest block took to run.json, and the next run of the
+project uses that and 15% more, for blocks up to twice as large, on the same system with the same packages. Fewer and larger blocks
+save some time. The run says which earlier run the figure is from. A run saved with <code class="docutils literal notranslate"><span class="pre">--no-save</span></code> teaches nothing.</p>
 <p>Below about 6 GB more blocks can't help a region like MTC's: the shared phase holds every household at once while location choice finds
 its shadow prices. The run then says that the shared phase alone is over the budget, and goes on.</p>
 <details>

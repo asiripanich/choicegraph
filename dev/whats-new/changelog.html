@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0e2d2c87b11b5e92e01f9d932395d7820af654e5">0e2d2c8</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/7e9c3f294d3b294d341e6e24ce767c2c2fcb8660">7e9c3f2</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -448,6 +448,7 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>A run learns how much memory a block of your project takes.</strong> A finished run in blocks keeps what its busiest block took, and the next run uses that and 15% more in place of the figure from the MTC region, which is well above what many projects take. So a small machine may run fewer and larger blocks (<a class="reference internal" href="../workers-memory-chunks.html#memory-memory"><span class="std std-ref">Memory</span></a>).</p></li>
 <li><p><strong>Explicit error terms are drawn faster where a choice has many alternatives.</strong> Before working out an alternative's error term, a check sees whether it could still beat the second best, and skips it where it cannot. The choices and margins are the same. In our test, drawing alone was about twice
 as fast from 190 alternatives, and a whole run about 1% faster at best. Thanks to Pedro Camargo (#939).</p></li>
 <li><p><strong>The app, online, runs several seeds.</strong> <strong>Runs with other seeds</strong> is in its Run form, with no limit: the runs go one after the other, and Results pairs them and shows their range.
