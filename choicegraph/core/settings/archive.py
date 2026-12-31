@@ -4,6 +4,9 @@ The project names the checksum, so a version of a project gets the files that it
 that is not whole, or is another one, comes near the inputs: it is downloaded beside them (`part_of`), a download that broke
 off goes on where it stopped, and each file moves to its place once the checksum is right. A file that is there already is left
 as it is, unless it is asked for again. `.fetched.json` beside the files says which archive they are from.
+
+An archive brings files, not links, and none whose name begins with a dot. In a folder that is not the project's own, such as one
+beside it or that of --inputs-dir, it brings files of data alone (`DATA`). What is left out is named.
 """
 
 from __future__ import annotations
@@ -27,6 +30,10 @@ from .fetch import Fetch
 
 MARK = ".fetched.json"  # {name of the entry: the checksum that its files came with}
 TARS, ZIPS = (".tar.gz", ".tgz", ".tar", ".tar.xz"), (".zip",)
+# the endings of files that hold data and that no program runs
+DATA = frozenset(
+    ".arrow .cpg .csv .dbf .feather .geojson .gpkg .gz .h5 .hdf5 .md .npz .omx .parquet .prj .shp .shx .tif .tsv .txt .xlsx .zip".split()
+)
 WAITS = (1, 5, 20)  # seconds before each new try of one that broke off
 _PIECE = 1 << 20
 
@@ -40,7 +47,7 @@ def bring(
         return []
     all_new = again or not has_any(fetch, inputs)
     folder.mkdir(parents=True, exist_ok=True)
-    part = part_of(fetch, inputs)
+    part = _own(part_of(fetch, inputs))
     if file is None:
         say(f"downloading {fetch.address}")
         _download(fetch.address, part, say)
@@ -57,15 +64,17 @@ def bring(
     with tempfile.TemporaryDirectory(
         prefix=".fetching-", dir=folder
     ) as name:  # on the same disk, so that a move is quick
-        _unpack(got, unquote(Path(urlparse(fetch.address).path).name), Path(name))
-        came = _put(Path(name), folder, again)
+        _unpack(got, Path(unquote(urlparse(fetch.address).path)).name, Path(name))
+        came, left = _put(Path(name), folder, fetch.here, again)
+    if left:
+        say(f"left out, as only data files are brought: {', '.join(left)}")
     part.unlink(missing_ok=True)
     lost = [f for f, places in fetch.paths(inputs).items() if not any(p.exists() for p in places)]
     if lost:
         raise DataError(f"{fetch.address} does not hold {', '.join(lost)}, which fetch: says it brings")
     if all_new:  # files of an older archive that were left keep its mark
         text = json.dumps({**_marks(folder), fetch.name: fetch.sha256}, indent=1)
-        (folder / MARK).write_text(text + "\n", encoding="utf-8")
+        _own(folder / MARK).write_text(text + "\n", encoding="utf-8")
     return came
 
 
@@ -147,13 +156,30 @@ def _unpack(archive: Path, name: str, to: Path) -> None:
         raise DataError(f"{name} can't be unpacked: {exc}") from exc
 
 
-def _put(found: Path, folder: Path, again: bool) -> list[Path]:
-    came = []
-    for path in sorted(p for p in found.rglob("*") if p.is_file()):
-        there = folder / path.relative_to(found)
+def _own(path: Path) -> Path:
+    """A path of ours to write to, and not what a link there leads to."""
+    if path.is_symlink():
+        path.unlink()
+    return path
+
+
+def _put(found: Path, folder: Path, project: Path, again: bool) -> tuple[list[Path], list[str]]:
+    """The files that came, and the names of those that were left out."""
+    came, left = [], []
+    for path in sorted(p for p in found.rglob("*") if p.is_symlink() or p.is_file()):
+        name = path.relative_to(found)
+        there = folder / name
+        in_project = there.parent.resolve().is_relative_to(project.resolve())
+        if (
+            path.is_symlink()
+            or any(part.startswith(".") for part in name.parts)
+            or not (in_project or path.suffix.lower() in DATA)
+        ):
+            left.append(name.as_posix())
+            continue
         if there.exists() and not again:
             continue
         there.parent.mkdir(parents=True, exist_ok=True)
         path.replace(there)
         came.append(there)
-    return came
+    return came, left

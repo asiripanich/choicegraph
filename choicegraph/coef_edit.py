@@ -44,7 +44,7 @@ from .errors import SpecError
 from .spec_files import reused
 from .viazone import VIA_KEY
 
-_KEY = re.compile(r"^\s*([A-Za-z_]\w*)\s*(?:\[(.*)\])?\s*$")
+_KEY = re.compile(r"^\s*([A-Za-z_]\w*)(?:\s*\[(.*)\])?\s*$")
 _COLUMNS = {"name": pl.String, "index": pl.String, "value": pl.Float64, ALT_COLUMN: pl.String}
 
 
