@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/c9f931edd9ddd528b95ba198f1c7ad78cdf5883a">c9f931e</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/c0d41dcd4b7abb850ace2987ace473853c912d5e">c0d41dc</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -448,6 +448,10 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">fetch</span></code> brings data files only.</strong> Links and files whose name begins with a dot are left out, and to a folder outside the project it writes only files of data, such as <code class="docutils literal notranslate"><span class="pre">.csv</span></code>, <code class="docutils literal notranslate"><span class="pre">.parquet</span></code>, <code class="docutils literal notranslate"><span class="pre">.omx</span></code> and <code class="docutils literal notranslate"><span class="pre">.geojson</span></code>. It names what it
+leaves out (<a class="reference internal" href="../cli.html#fetch"><span class="std std-ref">fetch</span></a>).</p></li>
+<li><p><strong>The app no longer stops for a moment at a word with many spaces after it</strong> in the box of a formula, and a coefficient's name with many spaces is read at once.</p></li>
+<li><p><strong>The app checks the name of a page file before it looks for it</strong>, which matters on Windows.</p></li>
 <li><p><strong>The range of a change says what it holds.</strong> It holds the average change of many runs 95 times in 100. <code class="docutils literal notranslate"><span class="pre">compare</span></code>, the app, the AI chat and the docs used to say so of the change in any other run, which falls in it less often, about 86 times in 100 in a test. No range is
 worked out otherwise. Where no household changed a row, it says <code class="docutils literal notranslate"><span class="pre">none</span> <span class="pre">changed</span></code> in place of a range with no width. <a class="reference internal" href="../how-sure.html#how-to-read-it"><span class="std std-ref">How sure is a forecast?</span></a> explains the method with a picture and a test of 40 seeds.</p></li>
 <li><p><strong>The app that <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> opens is called the app, and the one on this site the app, online.</strong> The docs, Help and the messages used to say &quot;the browser app&quot; and &quot;in a browser tab&quot;. The first lines of
