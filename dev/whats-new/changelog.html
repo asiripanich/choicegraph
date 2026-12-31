@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/d70c21edd98afed0b9b5ddd95f2b429041bca470">d70c21e</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/9d653d5c2dcf4bbc1ce104bb77a0084f1dbc9784">9d653d5</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -448,6 +448,8 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>The top of the app takes two rows on a phone, whatever the project is called.</strong> With a name as long as <code class="docutils literal notranslate"><span class="pre">brisbane</span></code>, &quot;No problems&quot; and Help fell to a row of their own. Help now stands beside the name, a long name is
+shortened, and problems are counted there only when there are some. A long name no longer cuts off Help in a window 1,280 pixels wide.</p></li>
 <li><p><strong>A large machine runs more than 8 blocks at once.</strong> With nothing set, a run takes up to half the logical processors, and never fewer than 8 or more than there are: 16 on 32, 25 on 50. Each block has the others' share as
 threads, and a small run takes fewer. Up to 17 logical processors nothing changes. No machine with more than 11 cores has been timed, so the gain is calculated (<a class="reference internal" href="../workers-memory-chunks.html#what-a-run-picks"><span class="std std-ref">What a run picks</span></a>).</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">fetch</span></code> brings data files only.</strong> Links and files whose name begins with a dot are left out, and to a folder outside the project it writes only files of data, such as <code class="docutils literal notranslate"><span class="pre">.csv</span></code>, <code class="docutils literal notranslate"><span class="pre">.parquet</span></code>, <code class="docutils literal notranslate"><span class="pre">.omx</span></code> and <code class="docutils literal notranslate"><span class="pre">.geojson</span></code>. It names what it
