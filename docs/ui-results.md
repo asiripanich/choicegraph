@@ -242,6 +242,10 @@ only trips that take a car of the household for certain, as when someone drives 
 
 ### Find a household
 
+```{raw} html
+:file: _generated/showcase/video-random-household.html
+```
+
 ![The list of households, the least likely choices first: each row has the people, the place they live in, the choice it is listed for with its probability, the trips and the cars](ui-household-find.png)
 
 **Find a household** takes a number or a part of a place's name. The list has three orders: **Least likely** (the least
