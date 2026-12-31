@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1b9b0c79fc57b2625779fc1affe3ecb9a69b8ecc">1b9b0c7</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/b0b463040a877fc48312cd0198930fb65df6bae2">b0b4630</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -461,6 +461,7 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>Help keeps the word that you type as it opens.</strong> A word typed in its box the moment that the panel appeared could be lost, as the panel then moved the keyboard to its heading.</p></li>
 <li><p><strong>A run in blocks makes checkpoints, and carries on from one.</strong> A run with <code class="docutils literal notranslate"><span class="pre">--checkpoint</span></code>, or <code class="docutils literal notranslate"><span class="pre">save:</span> <span class="pre">{checkpoints:</span> <span class="pre">all}</span></code>, uses every core as any other. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">--from</span></code> and <strong>Only what changed</strong> in the app carry on in any number of
 blocks, whatever the number of the run that they start from, with the same choices as a whole run. <code class="docutils literal notranslate"><span class="pre">--workers</span></code>, <code class="docutils literal notranslate"><span class="pre">--blocks</span></code> and <code class="docutils literal notranslate"><span class="pre">--memory</span></code> go with both (<a class="reference internal" href="../models/call.html#checkpoints-of-a-run-in-blocks"><span class="std std-ref">Checkpoints of a run in blocks</span></a>).</p></li>
 <li><p><strong>The app says what a first run waits for, and Explain brings its own map.</strong> While a first run gets the models ready, which can take a minute or two, the Run tab says so. Where the shapes of the zones are not on this machine, Explain has <strong>Get it</strong> beside the reason. A download that
