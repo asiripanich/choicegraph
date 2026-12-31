@@ -141,9 +141,10 @@ def parse(argv: list[str] | None) -> argparse.Namespace:
     trial.add_argument("--trial", action="store_true", help="any code, any machine, a sample of households")
     trial.add_argument("--regions", help="bay_area, san_diego or both with a comma")
     trial.add_argument("--bay-inputs", help="another folder of tables for the Bay Area, such as a sample")
+    trial.add_argument("--sample", help="run only these households, as choicegraph run --sample")
     args = ap.parse_args(argv)
-    if not args.trial and (args.regions or args.bay_inputs):
-        ap.error("a release is measured whole and with fixed settings; --regions and --bay-inputs need --trial")
+    if not args.trial and (args.regions or args.bay_inputs or args.sample):
+        ap.error("a release is measured whole and with fixed settings; --regions, --bay-inputs and --sample need --trial")
     return args
 
 
@@ -183,7 +184,8 @@ def main(argv: list[str] | None = None) -> int:
             project = str(out / "sandag-project")
             shutil.copytree(HERE / "sandag", project, dirs_exist_ok=True)
         inputs, skims = data[region]
-        run = command(tree, project, REGIONS[region]["runs"], kind.flags, inputs, skims, out / region)
+        flags = kind.flags + (("--sample", args.sample) if args.sample else ())
+        run = command(tree, project, REGIONS[region]["runs"], flags, inputs, skims, out / region)
         print(f"== {region}", flush=True)
         if subprocess.run(run, cwd=tree, env=env).returncode:
             die(f"{region} was not measured (see above). The same command goes on from the runs that are done")
