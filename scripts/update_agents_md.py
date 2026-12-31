@@ -162,11 +162,17 @@ def render(text: str) -> str:
     return BLOCK.sub(fill, text)
 
 
-def unknown_names(text: str, file: str = "AGENTS.md") -> list[str]:
-    """A problem for each ``Class.name`` in the text that choicegraph/ does not have, with its line. An inherited
-    name counts as missing: the text names the class that defines it."""
-    found = [(n, *m) for n, line in enumerate(text.splitlines(), 1) for m in CLASS_NAME.findall(line)]
-    classes = dict.fromkeys((cls for _, cls, _ in found), "")  # the source of every class of that name
+def unknown_names(texts: dict[str, str]) -> list[str]:
+    """A problem for each ``Class.name`` in the texts ({file: text}) that choicegraph/ does not have, with its file and
+    line. An inherited name counts as missing: the text names the class that defines it. All the texts at once, as
+    reading the package once for each takes seconds."""
+    found = [
+        (file, n, *m)
+        for file, text in texts.items()
+        for n, line in enumerate(text.splitlines(), 1)
+        for m in CLASS_NAME.findall(line)
+    ]
+    classes = dict.fromkeys((cls for *_, cls, _ in found), "")  # the source of every class of that name
     for path in (ROOT / "choicegraph").rglob("*.py"):
         source = path.read_text(encoding="utf-8")
         if classes.keys().isdisjoint(re.findall(r"^class (\w+)", source, re.M)):
@@ -175,7 +181,7 @@ def unknown_names(text: str, file: str = "AGENTS.md") -> list[str]:
             if isinstance(node, ast.ClassDef) and node.name in classes:
                 classes[node.name] += (ast.get_source_segment(source, node) or "") + "\n"
     problems = []
-    for n, cls, name in found:
+    for file, n, cls, name in found:
         # a method or a field in the class's body, or an attribute its methods use
         if not re.search(rf"^    (def )?{name}\b|\bself\.{name}\b", classes[cls], re.M):
             why = f"class {cls} has no {name}" if classes[cls] else f"no class {cls}"
@@ -187,20 +193,22 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true", help="fail if a block is stale instead of rewriting it")
     args = ap.parse_args(argv)
-    problems = []
+    problems, texts = [], {}
     for path in [AGENTS, *sorted(PAGES.glob("*.md"))]:
         file = path.relative_to(ROOT).as_posix()
         text = path.read_text(encoding="utf-8")
         new = render(text)
+        texts[file] = text
         if args.check:
             if new != text:
                 problems.append(f"{file} is stale: run python scripts/update_agents_md.py and commit the result")
             if PLACEHOLDER in new:
                 problems.append(f"{file} has a new folder marked {PLACEHOLDER}: describe it in a few words")
-            problems += unknown_names(text, file)
         elif new != text:
             path.write_text(new, encoding="utf-8", newline="\n")
             print(f"{file} updated" + (f"; describe the folders marked {PLACEHOLDER}" if PLACEHOLDER in new else ""))
+    if args.check:
+        problems += unknown_names(texts)
     for p in problems:
         print(p, file=sys.stderr)
     return 1 if problems else 0
