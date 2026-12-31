@@ -9,4 +9,4 @@ include benchmarks/aequilibrae/network.py benchmarks/aequilibrae/transit.py
 prune examples/*/inputs
 prune examples/*/*/inputs
 prune examples/*/*/runs
-global-exclude __pycache__ *.py[cod] .fetched.json
+global-exclude __pycache__ *.py[cod] .fetched.json local.yaml

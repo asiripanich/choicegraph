@@ -599,7 +599,7 @@ def add_new(commands: argparse._SubParsersAction) -> None:
         "--from",
         dest="source",
         metavar="STARTER",  # no default=: Python 3.11 lets a value that is the default stand beside --extends
-        help="copy every file of this starter (mtc, sandag), example (brisbane, bay-area-roads, arc, ...) or project "
+        help="copy every file of this starter (mtc, sandag), example (brisbane, arc, ...) or project "
         "folder (default mtc)",
     )
     of.add_argument(

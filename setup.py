@@ -18,7 +18,7 @@ SHIPPED = (  # files and folders, at the same places under choicegraph/_examples
     "benchmarks/aequilibrae/network.py",
     "benchmarks/aequilibrae/transit.py",
 )
-LEFT_OUT = shutil.ignore_patterns("inputs", "runs", "__pycache__", ".*")  # data that was brought, and what runs left
+LEFT_OUT = shutil.ignore_patterns("inputs", "runs", "__pycache__", "local.yaml", ".*")  # data, runs and this machine's own
 
 
 class WithExamples(build_py):
