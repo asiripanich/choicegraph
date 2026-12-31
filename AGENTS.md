@@ -244,6 +244,12 @@ These were decided by the project owner. Don't change them without being asked.
 - **One PR per model or feature.** It may include the small core change that feature
   needs. Core changes that alter shared design or other projects (like link naming)
   get their own PR first.
+- **One shape for PR descriptions.** `.github/pull_request_template.md`: video cover, 1 to 3 sentences,
+  `## What changes`, `## Checked`, with empty parts left out. `gh api` and `--body` do not fill the
+  template in, so write the body in this order yourself.
+- **Show what changes.** A new feature has a short video, its cover at the very top of the description. A small repair that users
+  can see has before and after pictures. A change inside the code or to tests needs only a short text. Elsewhere, add a picture
+  or a graph where it helps. Video files never go into `main`.
 - **Tests stay quick.** Tiny fixtures by default; anything over about a second gets
   `@pytest.mark.slow` (or `benchmark` if it needs outside data). The test run fails
   any unmarked test that uses over 3 s of CPU time (`QUICK_LIMIT` in `tests/conftest.py`), not counting
