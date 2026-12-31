@@ -26,6 +26,9 @@ runs:
       - {value: 12.0 GB, measure: Bay Area peak memory without the skims, pages: [README.md, docs/index.md, docs/why-faster.md, docs/performance.md, docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
       - {value: [3 GB, 3.0 GB], measure: Bay Area skims, pages: [docs/performance.md]}
       - {value: 310 s, measure: Bay Area time in seconds, pages: [docs/performance.md]}
+      - {value: 57.9 GB, measure: San Diego skims, pages: [README.md, docs/performance.md, docs/_static/performance/skims-vs-memory.svg]}
+      - {value: "2,559 GB", measure: San Diego read from disk, pages: [docs/performance.md, docs/_static/performance/skims-vs-memory.svg]}
+      - {value: 49 minutes, measure: San Diego non-mandatory tour scheduling, pages: [docs/performance.md]}
 
   mac-sandag-0-6:
     by: choicegraph
