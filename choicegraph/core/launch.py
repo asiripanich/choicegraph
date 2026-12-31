@@ -265,14 +265,14 @@ def _taken(request: RunRequest, graph: SystemGraph) -> Taken | None:
     into = Saved.folder_of(request, decl)
     found, why = None, ""
     if request.cold:
-        why = "--cold"
+        why = "--cold asks for it"
     elif request.until or (request.checkpoint and _checkpoints(request, decl).on):
-        why = "--until" if request.until else "--checkpoint asks for checkpoints of this run"
+        why = "--until stops it on the way" if request.until else "it saves the checkpoints that --checkpoint asks for"
     else:
         beside = Path(request.steps_from) if request.steps_from else None
         mode = request.mode or "micro"
         found, why = take(decl, graph, request.packages, request.options, mode, request.base, into, beside)
-    runlog.say(found.line() if found is not None else mark("quiet", f"running every step: {why}"))
+    runlog.say(found.line() if found is not None else mark("quiet", f"{runs.EVERY_STEP}{why}"))
     return found
 
 

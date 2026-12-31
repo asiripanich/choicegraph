@@ -212,7 +212,7 @@ def carry_on(checkpoint: Path, run: Path, root: Path, divided: Collection[str]) 
         gone = pl.read_parquet(here.skipped)["household"].unique().to_list()
         skipped = dict.fromkeys(gone, meta["skipped"]["share"] * total / len(gone))
     for save in (save for saves in phases for save in saves):  # an own file: the one there is the checkpoint's too
-        steps = taken_steps(saved_steps(Layout.of(save).steps), meta["name"])
+        steps = taken_steps(saved_steps(Layout.of(save).steps), checkpoints.origin(checkpoint)["run"])
         Layout.of(save).steps.unlink(missing_ok=True)
         steps.write_csv(Layout.of(save).steps)
     logs = [(ChoiceLog.load(Layout.of(save).log), rank) for saves in phases for rank, save in enumerate(saves)]

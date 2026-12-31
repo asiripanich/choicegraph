@@ -1712,7 +1712,9 @@ class Project:
         if carried is None:
             project.warm = warm.Warm.recorded(meta)
             before = saved_steps(here.steps)
-            project.progress.before = before if log_to is None else taken_steps(before, meta["name"])
+            project.progress.before = (
+                before if log_to is None else taken_steps(before, checkpoints.origin(folder)["run"])
+            )
             project._skip.read(here, meta["skipped"])
         else:
             project._loop = carried.loop

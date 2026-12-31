@@ -95,7 +95,7 @@ def _of(probe: Project, graph: SystemGraph, parent: warm.Base, under: Under) -> 
     if (was := meta.get("choicegraph")) != runs.version():
         return None, f"{named} was made with choicegraph {was}, and this is {runs.version()}"
     if why := fingerprint.changed(saved, decl, probe.options, probe._logs, probe.world.skim_catalog.digest()):
-        return None, f"{named}: {why}"
+        return None, f"{why} {named} ran" if why.endswith(" since") else f"{named}: {why}"
     now = status(folder, decl.root, decl.flow, under.scenario, graph, of_scenario=True)
     if now.unseen:
         return None, f"{named} kept no record of {now.unseen}"

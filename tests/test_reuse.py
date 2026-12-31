@@ -75,9 +75,9 @@ def test_steps_are_taken_up_to_the_last_checkpoint_before_the_change(city):
 
 
 CHANGES = {
-    "a file of the inputs": ("inputs/jobs.csv", "a\n2\n3\n", "inputs/jobs.csv changed since"),
-    "a new file": ("inputs/more.csv", "a\n", "inputs/more.csv is new since"),
-    "Python": ("data.py", None, "data.py changed since"),
+    "a file of the inputs": ("inputs/jobs.csv", "a\n2\n3\n", "inputs/jobs.csv changed since runs/base ran"),
+    "a new file": ("inputs/more.csv", "a\n", "inputs/more.csv is new since runs/base ran"),
+    "Python": ("data.py", None, "data.py changed since runs/base ran"),
 }
 
 
@@ -93,9 +93,9 @@ def test_every_step_runs_when_nobody_can_say_what_the_run_read(city):
     record = city / "runs" / "base" / "run.json"
     was = json.loads(record.read_text())
     for change, said in {
-        "engine": "choicegraph's own code, or a library that it uses, changed since",
+        "engine": "choicegraph's own code, or a library that it uses, changed since runs/base ran",
         "logs": "its choice log has",
-        "skims": "the skims changed since",
+        "skims": "the skims changed since runs/base ran",
     }.items():
         record.write_text(json.dumps(was | {"state": was["state"] | {change: "other"}}))
         assert said in found(city)
@@ -118,7 +118,7 @@ def test_every_step_runs_with_other_options_or_another_seed(city):
 
 def test_a_run_says_what_it_takes_and_keeps_it(city, capsys):
     whole = load(run(city, scenario="late", name="whole", cold=True))
-    assert "running every step: --cold\n" in capsys.readouterr().out
+    assert "running every step: --cold asks for it\n" in capsys.readouterr().out
     folder = run(city, scenario="late")
     assert "taking 6 of 9 steps from runs/base, starting at household_move\n" in capsys.readouterr().out
     assert_same_run(whole, folder, [("households", "hh_id"), ("firms", "firm_id")])

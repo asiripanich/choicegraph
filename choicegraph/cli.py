@@ -1592,13 +1592,14 @@ def add_run(commands: argparse._SubParsersAction) -> None:
     p.add_argument(
         "--cold",
         action="store_true",
-        help="start a scenario's loop from the project's skims and its shadow prices afresh, as the base run did, "
-        "instead of from the base run's final road times and prices",
+        help="run every step of a scenario, its loop from the project's skims and its shadow prices afresh, as the base run "
+        "did, instead of taking the steps before its change, the final road times and the prices from the base run",
     )
     p.add_argument(
         "--base",
         metavar="RUN",
-        help="the base run whose final road times and shadow prices a scenario starts from: a run's name or its folder "
+        help="the run that a scenario takes the steps before its change from, and starts from the final road times and shadow "
+        "prices of: a run's name or its folder "
         "(default: the run of the scenario that it starts from, else the run of its flow without a scenario, base). compare "
         "then puts the run beside that one",
     )
@@ -1629,8 +1630,9 @@ def add_run(commands: argparse._SubParsersAction) -> None:
     p.add_argument(
         "--checkpoint",
         metavar="STEPS",
-        help="save a checkpoint to the run's state/checkpoints/ folder after these steps as the run goes: all, none "
-        "or step names a,b (default: checkpoints: under save: in project.yaml, else none)",
+        help="save a checkpoint to the run's state/checkpoints/ folder after these steps as the run goes: all, stages (the "
+        "last step of each stage), none or step names a,b (default: checkpoints: under save: in project.yaml, else stages "
+        "for a run that scenarios start from)",
     )
     p.add_argument(
         "--checkpoint-keep",

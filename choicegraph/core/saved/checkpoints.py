@@ -216,12 +216,18 @@ def checkpoints_of(folder: Path) -> list[tuple[Path, dict]]:
 
 
 def origin(checkpoint: str | Path) -> dict:
-    """What the run.json of a run that goes on from this checkpoint says of it: {run: whose it is, after: the last step that it
-    holds, as package.step}."""
-    meta = runs.read(checkpoint)
+    """What the run.json of a run that goes on from this checkpoint says of it: {run: whose it is (NAME, or NAME/seed_K), after: the
+    last step that it holds, as package.step}."""
+    meta, folder = runs.read(checkpoint), Path(checkpoint).absolute()
     saved = meta.get("state") or {}
     steps, upto = (saved.get("plan") or {}).get("steps") or [], saved.get("upto")
-    return {"run": meta.get("name"), "after": steps[upto[0] - 1] if upto and 0 < upto[0] <= len(steps) else None}
+    of = next(
+        (f for f in folder.parents if Layout(f).checkpoints == folder.parent), None
+    )  # none: a checkpoint of --until
+    return {
+        "run": meta.get("name") if of is None else runs.called(of),
+        "after": steps[upto[0] - 1] if upto and 0 < upto[0] <= len(steps) else None,
+    }
 
 
 def find(folder: str | Path, step: str | None = None) -> Path:

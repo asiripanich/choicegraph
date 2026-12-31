@@ -20,7 +20,8 @@ state.reads). Status hashes those files again, without loading any data, and mar
 A step in a loop that is stale makes the whole loop stale, since the iterations feed each other. A run that choicegraph
 0.2.0 saved has a hash of each entities.yaml in place of what each step read of it: an edit to one marks every step that
 may have read it (resume.ByFile), and what such a run kept no record of at all is said (Status.unseen).
-Not hashed: the input data and the skims, so a change to them is not seen. A run that another version of choicegraph
+Not hashed: the input data and the skims, so a change to them is not seen here (core.saved.fingerprint sees it, for a scenario
+that takes steps by itself). A run that another version of choicegraph
 made is not stale for that, and the text says so.
 
     stale = status("runs/base")        # a list of Stale, in run order

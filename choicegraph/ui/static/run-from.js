@@ -2,6 +2,7 @@
 // of date, which steps run again and which are taken from the saved run, and the graph beside it shows the same.
 import { html, useState } from "./vendor/preact-htm.js";
 import { plural } from "./common.js";
+import { CHECKPOINTS } from "./run-rare.js";
 import { useStart, useWould } from "./run-would.js";
 import { said } from "./run-times.js";
 
@@ -18,8 +19,8 @@ export const aheadRows = (what, steps) => {
 export function StartAt({ runs, from, pick, keep, kept }) {
   const choice = (on, go, name, says, off) => html`<li><label><input type="radio" name="r-from" checked=${on} disabled=${off} onChange=${go} /><span><b>${name}</b><small>${says}</small></span></label></li>`;
   return html`<h4>What to run again</h4><ul class="r-ticks">
-    ${choice(!from, () => pick(""), "Everything, from the beginning", "")}
-    ${choice(Boolean(from), () => pick((runs.find((r) => r.outcome === "finished") || runs[0]).name), "Only what changed", runs.length ? "the rest is taken from a saved run" : "no saved run kept checkpoints", !runs.length)}</ul>
+    ${choice(!from, () => pick(""), "The runs that you tick", "")}
+    ${choice(Boolean(from), () => pick((runs.find((r) => r.outcome === "finished") || runs[0]).name), "Only what changed", runs.length ? "after an edit of the project: the rest is taken from a saved run" : "no saved run kept checkpoints", !runs.length)}</ul>
     ${runs.length || kept ? null : html`<p class="r-hint">Have the next run keep checkpoints, and after an edit only the steps that it changes run again. <button class="g-link" onClick=${keep}>Keep checkpoints in the next run</button></p>`}`;
 }
 
@@ -64,7 +65,7 @@ export function OnlyChanged({ runs, what, form, setForm, holds, reads, send, sto
       ${form.more ? html`${field("memory", "Memory", "GB, or a share such as 80%", holds.memory)}
         ${field("workers", "Blocks at once", "", "automatic")}
         ${field("cores", "Processor cores", "", holds.cores, { inputmode: "numeric" })}
-        <label class="r-field"><span>Checkpoints</span><select value=${form.checkpoint} onChange=${(e) => put({ checkpoint: e.target.value })}><option value="">${holds.checkpoint ? "as the project says" : "none"}</option><option value="all">after every step</option></select></label>` : null}` : null}
+        <label class="r-field"><span>Checkpoints</span><select value=${form.checkpoint} onChange=${(e) => put({ checkpoint: e.target.value })}><option value="">${CHECKPOINTS[holds.checkpoint]}</option><option value="all">after every step</option></select></label>` : null}` : null}
     ${wrong && ask ? html`<div class="fit bad why" role="alert">${wrong}</div>` : null}
     ${asking && way ? html`<div class="fit bad" role="alert">The results saved in ${run(`runs/${to}`)} are deleted once the new run finishes. To keep them, give the new run another name, such as ${run(would.free)}.
       <button class="slink" onClick=${() => setAsking(false)}>Keep them</button></div>` : null}
@@ -76,7 +77,7 @@ export function OnlyChanged({ runs, what, form, setForm, holds, reads, send, sto
 // Under how a run went: that it took steps from another. compare(): the two beside each other in Results; null when the other is gone
 export function TookFrom({ it, compare }) {
   const from = it.run.carried_on;
-  if (!from) return null;
+  if (!from) return it.run.every_step ? html`<p>Every step ${it.goes ? "runs" : "ran"}: ${it.run.every_step}.</p>` : null;
   return html`<p>${it.kept.size ? `${plural(it.kept.size, "step")} ${it.kept.size === 1 ? "was" : "were"}` : "The first steps were"} taken from <span class="mono">${from.run}</span>. ${it.kept.size === 1 ? "Its name is grey." : it.kept.size ? "Their names are grey." : ""}</p>
     ${compare ? html`<div class="run-tools"><button class="btn" onClick=${compare}>Compare with ${from.run}</button></div>` : null}`;
 }
