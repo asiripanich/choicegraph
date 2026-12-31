@@ -14,7 +14,7 @@
 
 **See what a policy would do to a whole region's travel, on one ordinary computer.**
 
-choicegraph simulates the daily choices of every household, several times faster than ActivitySim and in less memory. So you can
+choicegraph simulates the daily choices of every household, faster than ActivitySim's fastest published runs, and in less memory. So you can
 run many scenarios and get a range for each forecast, not a single number. Models are plain YAML and CSV files. Import one from
 ActivitySim, change it in the app, or ask it questions from an AI chat.
 
@@ -41,13 +41,12 @@ ActivitySim, change it in the app, or ask it questions from an AI chat.
 
 ## Faster than ActivitySim, in less memory
 
-choicegraph 0.6 runs the whole MTC region, 2.9 million households, in **4.8 minutes and 12.2 GB** on an Apple M3 Pro laptop.
-The 12.2 GB leaves out about 3 GB of skims, which all its processes share. The best figures that ActivitySim's developers have published are **110 minutes** and **145 GB**, on other machines.
+choicegraph 0.6 runs the whole MTC region, 2.9 million households, in **5.1 minutes and 12.0 GB** on an Apple M3 Pro laptop, and San Diego, 1.3 million, in **109 minutes and 17.1 GB**. The memory leaves out the skims, which all processes share. ActivitySim's fastest published times are **110 minutes** on 24 processes (the Bay Area) and **141.1 minutes** on 40 processes (San Diego), and its memory **about 145 GB** and **about 540 GB**, from other runs on one process.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/performance/readme-dark.svg">
-    <img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/performance/readme-light.svg" alt="Whole MTC region. Run time: choicegraph 0.6 4.8 minutes, ActivitySim 110 minutes on 24 processes. Peak memory: choicegraph 12.2 GB without the skims, ActivitySim 145 GB in another run, on one process, which took 10.7 hours. ActivitySim's figures are the best its developers have published, on other machines." width="760">
+    <img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/performance/readme-light.svg" alt="Two whole regions, choicegraph 0.6 on a laptop beside ActivitySim's fastest published runs. Bay Area: 5.1 minutes and 12.0 GB, ActivitySim 110 minutes on 24 processes, and about 145 GB on one process. San Diego: 109 minutes and 17.1 GB, ActivitySim 141.1 minutes on 40 processes, and about 540 GB on one process. The machines differ, so read this as a rough guide." width="760">
   </picture>
 </p>
 
@@ -70,45 +69,30 @@ Everything runs in the tab, on your own computer, and nothing is uploaded.
 ### Run it on your computer
 
 <p align="center">
-  <a href="https://cg.amarin.dev/dev/quickstart.html"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/video/getting-started.jpg" alt="Watch the getting started video, 4 minutes" width="560"></a><br>
-  <a href="https://cg.amarin.dev/dev/quickstart.html">Watch it first (4 minutes)</a> or see <a href="https://cg.amarin.dev/dev/videos.html">all the videos</a>
+  <a href="https://cg.amarin.dev/dev/quickstart.html"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/video/getting-started.jpg" alt="Watch the getting started video, 90 seconds" width="560"></a><br>
+  <a href="https://cg.amarin.dev/dev/quickstart.html">Watch it first (90 seconds)</a> or see <a href="https://cg.amarin.dev/dev/videos.html">all the videos</a>
 </p>
 
-You need Python 3.11 or newer, on Linux, macOS or Windows. This runs ActivitySim's prototype_mtc example (25 zones of
-San Francisco, 1,000 of its 5,000 households) on choicegraph's models.
+You need Python 3.11 or newer, on Linux, macOS or Windows. Two commands install choicegraph and open the app:
 
 ```
 pip install choicegraph
-choicegraph new myregion --from mtc
-cd myregion/inputs
-curl -fsSL --remote-name-all "https://raw.githubusercontent.com/ActivitySim/activitysim/v1.6.0/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"
-cd ..
-choicegraph run . --sample 1000
+choicegraph ui
 ```
 
-`myregion` is a copy of the MTC starter, yours to change: each model, with its coefficients beside it, is in
-`packages/activitysim/models/`. The download is 4.7 MB. The first run takes
-about a minute, most of it compiling the models' kernels (Numba); they are cached on disk, so later runs start warm.
+The rest is in the app:
 
-The run is saved under `runs/base/`: ActivitySim's final tables, its summaries, trip
-matrices, and the time and memory of each step. [Quickstart](https://cg.amarin.dev/dev/quickstart.html)
-says where to find them.
+1. **Make a project.** Keep **Bay Area (MTC)**, type a name and press **Create and download 8 MB**. It is ActivitySim's prototype_mtc example: 25 zones of San Francisco and 5,000 households. The other examples, such as Brisbane, are in the same list.
+2. **Run it.** Once the data is there, press **Start the run**. The first run takes a minute or two, most of it compiling the models. Later runs take seconds.
+3. **Ask what if.** Under **Scenarios**, make driving cost twice as much, run it, and **Results** shows the change with its range of chance.
 
-**See the results, then change something:**
-
-```
-choicegraph ui .
-```
-
-This opens the app. **Results** shows how people travel, such as the share of tours by car. Then make a scenario, for example with driving at twice the cost, run it, and see the change with its range of chance.
-
-Prefer the terminal? `choicegraph explain runs/base tour_mode_choice --shares`
+[Quickstart](https://cg.amarin.dev/dev/quickstart.html) shows each step, and [the same in a terminal](https://cg.amarin.dev/dev/quickstart.html#in-a-terminal).
 
 ## What next
 
 | You want to | Start at |
 | --- | --- |
-| a slower, step-by-step first run | [Quickstart](https://cg.amarin.dev/dev/quickstart.html) |
+| a step-by-step first run | [Quickstart](https://cg.amarin.dev/dev/quickstart.html) |
 | let an AI agent do it with you | [Agent skills](https://cg.amarin.dev/dev/agent-skills.html): `choicegraph skills install` |
 | ask from an AI chat what a change would do | [Ask from an AI chat](https://cg.amarin.dev/dev/ai-chat.html): `choicegraph mcp` |
 | install, or get the road assignment (AequilibraE) | [Install](https://cg.amarin.dev/dev/install.html) |

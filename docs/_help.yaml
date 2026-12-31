@@ -4,7 +4,8 @@
 # After a change run `python scripts/update_help.py`, which writes choicegraph/ui/static/help-topics.js (tests/test_help.py).
 
 # ---- the first page
-- {at: start, name: Open or make a project, says: ["Pick a project on this computer, or make one from a starter.", "A new project is a folder of small text files, yours to change."], video: start-without-a-terminal, docs: ui-start}
+- {at: start, name: Open or make a project, says: ["Pick a project on this computer, or make one from a starter or an example.", "A new project is a folder of small text files, yours to change."], video: start-without-a-terminal, docs: ui-start}
+- {at: start, name: Start from an example, says: ["Pick Brisbane, the Bay Area or one of ActivitySim's examples, and give it a name.", "Its data arrives by itself, and a run can start once it is all there."], video: new-from-example, docs: ui-start#a-new-project}
 - {at: start, name: Bring an ActivitySim model, says: ["Give the configs folder, the one with settings.yaml.", "The app turns it into a project and says what it could not convert."], video: import, docs: ui-start#from-activitysim}
 - {at: start, more: [project], name: Make the app dark or light, says: ["It is as your computer is. The half circle beside Help picks one for good.", "On a phone the choice is at the foot of this panel."], docs: ui-look}
 

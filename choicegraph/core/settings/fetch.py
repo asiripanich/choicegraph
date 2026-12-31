@@ -1,6 +1,6 @@
 """fetch: of project.yaml: what brings the project's data files, for `choicegraph lint`, a run and the app to show when
-a file is not there (core.lint.ready). An entry has a command of its own, which only the app runs, once its reader has said so
-(ui/getting.py), or the address of an archive, which `choicegraph fetch` downloads (core.settings.archive).
+a file is not there (core.lint.ready). An entry has a command of its own, which runs only when asked for (`choicegraph fetch
+--run`, or the app once its reader has said so: ui/getting.py), or the address of an archive, which `choicegraph fetch` downloads (core.settings.archive).
 
     fetch:
       the example's data:                       # what it brings, as a message names it
@@ -23,12 +23,13 @@ from __future__ import annotations
 import os
 import re
 import shlex
+import subprocess
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from ...errors import SpecError
+from ...errors import DataError, SpecError
 
 KEY = "fetch"
 TABLES = (".csv", ".parquet")  # the endings that a table's file may be named without
@@ -78,6 +79,19 @@ class Fetch:
         that extends it may read where they are; with the ending it was given, or with .csv or .parquet."""
         folders = dict.fromkeys([self.folder(inputs)] if self.address else [inputs, self.here / "inputs"])
         return {f: [Path(f"{folder / f}{end}") for folder in folders for end in ("", *TABLES)] for f in self.files}
+
+
+def in_shell(fetch: Fetch, inputs: Path) -> str:
+    """The command for the shell that Python starts: cmd on Windows, which knows no single quotes and takes a / in the path
+    of a program for a switch."""
+    return fetch.shown(inputs, (lambda path: f'"{path}"') if sys.platform == "win32" else None)
+
+
+def run_command(fetch: Fetch, inputs: Path, root: Path) -> None:
+    """Run the command of an entry that has no address, in the project's folder."""
+    done = subprocess.run(in_shell(fetch, inputs), shell=True, cwd=root)
+    if done.returncode:
+        raise DataError(f"the command that brings {fetch.name} ended with code {done.returncode}")
 
 
 def quoted(path: str) -> str:

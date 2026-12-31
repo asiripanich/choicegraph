@@ -232,3 +232,32 @@ def test_the_app_gets_them_with_the_same_button(tmp_path, site):
     now = ended(app)
     assert (now["status"], now["lacking"], now["left"]) == ("finished", [], []), now["lines"]
     assert now["size"] == len(ZONES) and ask(app, "project")["to_get"] == []
+
+
+COPY = "import pathlib, sys; pathlib.Path(sys.argv[1]).write_text('a\\n', encoding='utf-8')\n"
+
+
+def test_all_of_it_and_the_projects_own_commands_when_asked(tmp_path, site, capsys):
+    notes = "  the notes:\n    files: [notes.csv]\n    command: '{python} {here}/copy.py {inputs}/notes.csv'\n"
+    root = project(tmp_path / "my project", site, tar(zones_csv=ZONES), more=notes)
+    (root / "copy.py").write_text(COPY, encoding="utf-8")
+    assert main(["fetch", str(root)]) == 0 and not (root / "inputs/notes.csv").exists()  # no run needs the notes
+    assert main(["fetch", str(root), "--all"]) == 1 and "Run it if you trust" in capsys.readouterr().out
+    assert main(["fetch", str(root), "--all", "--run"]) == 0 and (root / "inputs/notes.csv").is_file()
+    assert main(["fetch", str(root), "--all", "--run"]) == 0 and "every file is there" in capsys.readouterr().out
+    (root / "inputs/notes.csv").unlink()
+    (root / "copy.py").write_text("raise SystemExit(3)\n", encoding="utf-8")
+    assert main(["fetch", str(root), "--all", "--run"]) == 2 and "ended with code 3" in capsys.readouterr().err
+
+
+def test_the_app_brings_all_of_a_new_project(tmp_path, site):
+    notes = "  the notes:\n    files: [notes.csv]\n    command: '{python} {here}/copy.py {inputs}/notes.csv'\n"
+    root = project(tmp_path / "my project", site, tar(zones_csv=ZONES), more=notes)
+    (root / "copy.py").write_text(COPY, encoding="utf-8")
+    app = Answers(Workspace(root))
+    app.workspace.getting.start_all(app.workspace)
+    now = ended(app)
+    assert (now["status"], now["name"], now["all"], now["lacking"]) == ("finished", "the data", True, [])
+    assert (root / "inputs/notes.csv").is_file() and ask(app, "project")["to_get"] == []
+    app.workspace.getting.start_all(app.workspace)  # everything is there: nothing starts
+    assert ask(app)["seconds"] == now["seconds"]

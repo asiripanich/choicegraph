@@ -1,7 +1,7 @@
 # Speed and memory
 
-**choicegraph runs the whole MTC region, 2.9 million households, in 4.8 minutes and 12.2 GB on a laptop. ActivitySim's best published
-figures are 110 minutes and 145 GB** ([where they come from](#against-activitysim)). This page has the figures of the
+**choicegraph runs the whole MTC region, 2.9 million households, in 5.1 minutes and 12.0 GB on a laptop, and San Diego in 109 minutes and 17.1 GB.
+ActivitySim's fastest published times are 110 minutes (the Bay Area, 24 processes) and 141.1 minutes (San Diego, 40 processes), and its memory about 145 and 540 GB** ([where they come from](#against-activitysim)). This page has the figures of the
 [MTC starter project](extensions/activitysim/index.md) and how they
 were measured. [Why choicegraph is faster](why-faster.md) explains where the gain comes from.
 
@@ -12,28 +12,20 @@ A faster run is only worth having if the results agree: they do, and [Match with
 
 ## The whole region on a laptop
 
-**All 2,875,192 households take 4.8 minutes and 12.2 GB on 8 cores**, with shadow pricing on (choicegraph 0.6, on 30 December 2026).
+**All 2,875,192 households take 5.1 minutes and 12.0 GB on 8 cores**, with shadow pricing on and Monte Carlo draws (choicegraph 0.6.0, on 31 December 2026).
 
-```{image} _static/performance/region-memory.svg
-:alt: Memory over time for the whole MTC region on 8 cores. It rises during the shared steps, then 24 blocks run 8 at once and peak at 12.2 GB, under the 20 GB allowed, then the results are combined. The run ends after 4.8 minutes.
-:width: 100%
-```
-
-| 8 cores | Time | Peak memory | How it ran |
+| 8 cores | Time, median of 3 runs | Peak memory, without the skims | How it ran |
 | --- | --- | --- | --- |
-| `--cores 8 --workers 8 --memory 20` | 4.8 min (289.5 to 290.1 s) | 12.2 GB (11.8 to 12.3) | 24 blocks, 8 at once |
-| no options | 4.7 min (282.9 to 285.5 s) | not measured this way | 24 blocks, 8 at once |
-
-50,000 households take 24 s with no options on the same laptop.
+| `--cores 8 --workers 8 --memory 20` | 5.1 min (304 to 310 s) | 12.0 GB (11.5 to 13.0) | 24 blocks, 8 at once |
 
 <details>
 <summary>How it was measured</summary>
 
-- Apple M3 Pro (11 cores, 36 GB), macOS, without Docker, on mains power. choicegraph at commit `438adb2a`, the MTC starter with every household.
-- Each time is the middle of three runs, after the kernels were compiled.
-- Memory is the physical footprint of all the run's processes together, read about every half second from outside. It leaves out the
-  skims, which the processes share. The computer did not swap more during the runs.
-- Each run made 174,156,768 choices, using 2,210 s of CPU time with the limits above.
+- Apple M3 Pro (11 cores, 36 GB), macOS, without Docker, on mains power. choicegraph 0.6.0, the MTC starter with every household.
+- The time is the wall clock of the whole run, from outside: the median of three timed runs, after one warm-up.
+- The memory is the physical footprint of all the run's processes together, sampled every 50 ms from outside. It leaves out the
+  skims, which the processes share: the skims really in memory were 3.0 GB, counted once. The computer did not swap more during the runs.
+- Every run gave the same households, persons, tours and trips.
 
 </details>
 
@@ -43,25 +35,24 @@ A faster run is only worth having if the results agree: they do, and [Match with
 **These are the best figures that ActivitySim's developers have published for the whole region. The machines differ, so read them as a rough guide.**
 
 ```{image} _static/performance/region-vs.svg
-:alt: Whole MTC region. Run time: choicegraph 0.6 4.8 minutes, ActivitySim 110 minutes on 24 processes. Peak memory: choicegraph 12.2 GB without the skims, ActivitySim 145 GB in another run, on one process, which took 10.7 hours. ActivitySim's figures are the best its developers have published, on other machines.
+:alt: Two whole regions, choicegraph 0.6 on a laptop beside ActivitySim's fastest published runs. Bay Area: 5.1 minutes and 12.0 GB, ActivitySim 110 minutes on 24 processes, and about 145 GB on one process. San Diego: 109 minutes and 17.1 GB, ActivitySim 141.1 minutes on 40 processes, and about 540 GB on one process. The machines differ, so read this as a rough guide.
 :width: 100%
 ```
 
 | | choicegraph 0.6 | ActivitySim: best time | ActivitySim: least memory |
 | --- | --- | --- | --- |
-| Time | 4.8 min | [110 min](https://github.com/ActivitySim/activitysim-prototype-mtc/issues/12) | 10.7 hours |
-| Peak memory | 12.2 GB, and the skims | not reported | [145 GB](https://github.com/ActivitySim/activitysim-prototype-mtc/issues/12) |
+| Time | 5.1 min | [110 min](https://github.com/ActivitySim/activitysim-prototype-mtc/issues/12) | 10.7 hours |
+| Peak memory | 12.0 GB, and the skims | not reported | [145 GB](https://github.com/ActivitySim/activitysim-prototype-mtc/issues/12) |
 | How it ran | 24 blocks, 8 at once | 24 processes | one process |
 | Machine | Apple M3 Pro laptop, 11 cores, 36 GB | not named | AMD server, 512 GB |
-| Version | 0.6, with compiled kernels | with sharrow | pull request 867, sharrow 2.10.0 |
-| When | 30 December 2026 | 30 April 2024 | 27 June 2024 |
+| Version | 0.6.0, with compiled kernels | with sharrow | pull request 867, sharrow 2.10.0 |
+| When | 31 December 2026 | 30 April 2024 | 27 June 2024 |
 
 <details>
 <summary>What else is published</summary>
 
-- ActivitySim's documentation has a table of runs on several processes: its lowest is [141.4 minutes on 12 cores](https://activitysim.github.io/activitysim/v1.6.0/users-guide/example_performance.html), with a pre-release of 1.3 on a Windows server with 24 cores and 500 GB. It gives no memory.
 - The same issue has a run of 7.7 hours on one process that peaked at about 163 GB.
-- The skims of choicegraph are one file of about 3 GB that all its processes share. The 12.2 GB leaves it out.
+- The skims of choicegraph are one file of about 3 GB that all its processes share. The 12.0 GB leaves it out.
 
 </details>
 
@@ -70,7 +61,8 @@ A faster run is only worth having if the results agree: they do, and [Match with
 
 **With 4 cores and 14 GB, the whole Bay Area takes 16 minutes and the whole of San Diego 3 hours 27 minutes.** Both starters ran with their
 shadow prices and every household, alone on the machine. ActivitySim did not run here: its figures are those that its developers have
-published.
+published. The choicegraph times in this section were measured on the code of 28 December 2026, shortly before 0.6.0, not on 0.6.0 itself; they will be measured again on the 0.7 release. This section compares on 4 cores, as ActivitySim's own documentation does, where it gives 254 min for the Bay Area and 310 min for
+San Diego. The figures at the top of this page use its fastest published runs instead (110 and 141.1 minutes), on more processes.
 
 ```{image} _static/performance/region-cloud.svg
 :alt: Run time on 4 cores and peak memory. The whole Bay Area: choicegraph 16 minutes and 13.6 GB, ActivitySim's published figures 4 hours 14 minutes and about 145 GB. The whole of San Diego: choicegraph 3 hours 27 minutes and 14.3 GB, ActivitySim's published figures 5 hours 10 minutes and about 540 GB.
@@ -84,7 +76,7 @@ published.
 | SANDAG, time on 4 cores | 207 min | [310 min](https://activitysim.github.io/activitysim/v1.6.0/users-guide/example_performance.html), 690 without sharrow |
 | SANDAG, peak memory | 14.3 GB, of which 6.1 GB its own | [about 540 GB](https://github.com/ActivitySim/sandag-abm3-example/issues/7), one process |
 | Machine | 4 virtual cores of an Intel Xeon at 2.6 GHz, 16.9 GB, Linux | time: Windows server, 24 cores, 500 GB; memory: servers with 1 TB |
-| Version | main of 28 (MTC) and 29 December 2026 (SANDAG) | time: a pre-release of 1.3, spring 2024 |
+| Version | code of 28 December (MTC) and 29 December 2026 (SANDAG), shortly before 0.6.0 | time: a pre-release of 1.3, spring 2024 |
 
 The machines and the versions differ, so read the two columns as a rough guide. No peak memory is published for ActivitySim's runs on several processes.
 
@@ -173,7 +165,7 @@ the MTC region, with shadow pricing on, on an 11-core Mac (memory without the sk
 | one piece | `--workers 1 --memory 28` | 15.7 GB | | 743 s |
 | 2 blocks, one at a time | `--blocks 2 --workers 1` | 8.5 GB | 3.1, 8.5, 2.9 GB | 734 s |
 | 16 blocks, 4 at once (shared phase on 4 processes) | `--blocks 16 --workers 4` | 7.2 GB | 6.7, 7.2, 6.1 GB | 330 s |
-| 40 blocks, 8 at once: what the run picked | `--memory 16` | 11.8 GB | 10.9, 11.8, 4.3 GB | 300 s |
+| 40 blocks, 8 at once | `--memory 16` | 11.8 GB | 10.9, 11.8, 4.3 GB | 300 s |
 
 Households, persons, tours and trips were the same in every run.
 

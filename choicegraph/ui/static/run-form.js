@@ -1,7 +1,7 @@
 // The form of the Run screen, in the panel of the graph: what to start. The project as it is, its scenarios and its studies are
 // ticked together, and a ticked study shows what it draws (study-run.js). The server says which commands that makes, how many runs, and which saved runs make way (ui/commands.py):
 // it shows before anything starts. A calibration is started by itself (calibrate.js), and so is an estimation (estimate.js).
-import { html, useState } from "./vendor/preact-htm.js";
+import { html, useEffect, useState } from "./vendor/preact-htm.js";
 import { first, plural } from "./common.js";
 import { CalibrateForm } from "./calibrate.js";
 import { EstimateForm } from "./estimate.js";
@@ -23,13 +23,14 @@ export const blocked = (plan) => !plan || Boolean(plan.error) || plan.problems.l
 // files of the project; what: what carrying on from form.from would do; here: the steps that can be opened; send(body, form): start it, and what the form holds then;
 // calibrates: null, or {list, name, what} of the calibrations; calibrate(name): show one (null: a run); setUp(name): the page to change one, or to make one with no name; estimates: whether the
 // estimations show; estimate(name): the page of one, to make one with no name, and here with none said; toStudy: to the studies; close: back to the run
-// that is shown, when there is one
-export function RunForm({ data, form, what, setForm, plan, flows, chosen, reads, open, here, send, calibrates, calibrate, setUp, estimates, estimate, toStudy, close }) {
+// that is shown, when there is one; show: open this panel
+export function RunForm({ data, form, what, setForm, plan, flows, chosen, reads, open, here, send, calibrates, calibrate, setUp, estimates, estimate, toStudy, close, show }) {
   const problems = plan && !plan.error ? plan.problems : [], lacks = plan && !plan.error ? plan.to_get : [];
-  const getting = useGetting(reads), stopped = blocked(plan) || getting.goes;
+  const getting = useGetting(reads), stopped = blocked(plan) || getting.goes, brings = getting.goes && getting.it.all;
+  useEffect(() => { if (brings) show(); }, [brings]);  // a new project gets its data: on a phone the panel that says so is closed until asked for
   const before = html`
     ${plan && plan.error ? html`<div class="fit bad">The project does not read, so a run would not start: ${plan.error}</div>` : null}
-    ${problems.length ? html`<div class="fit bad">Lint found ${plural(problems.length, "problem")}${flows.length > 1 ? ` in flow ${chosen}` : ""}, so a run would stop before it starts.
+    ${problems.length && !brings ? html`<div class="fit bad">Lint found ${plural(problems.length, "problem")}${flows.length > 1 ? ` in flow ${chosen}` : ""}, so a run would stop before it starts.
       <${Problems} problems=${problems} open=${open} here=${here} /></div>` : null}
     <${Got} getting=${getting} />
     ${lacks.length ? html`<${ToGet} items=${lacks} getting=${getting} />` : null}`;

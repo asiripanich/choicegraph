@@ -5,6 +5,11 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **The app says what a first run waits for, and Explain brings its own map.** While a first run gets the models ready, which can take a minute or two, the Run tab says so. Where the shapes of the zones are not on this machine, Explain has **Get it** beside the reason. A download that
+  ended within half a second could leave its note standing, and no longer does.
+- **A new project can start from any example, and downloads its data by itself.** The first page of the app and `choicegraph new --from` offer Brisbane with road traffic,
+  estimations and calibrations, the MTC loop and ActivitySim's examples beside the two starters. In the app the button says the size, and the download starts when the project is made.
+  `choicegraph fetch --all --run` does it from a terminal ([A new project](docs/ui-start.md#a-new-project)).
 - **The card of a road shows which piece of the list's row it is.** A row of the list of Roads adds up the links that join under one name, and a click opens one of them, so a road could show -8.8% in the list and -17.7% on its card without a word.
   The card now draws the small shape of them all, with the picked piece in black and the others in green, and says the number of both. The map marks them in the same colours ([Click a road or a line](docs/ui-roads.md#click-a-road-or-a-line)).
 - **A run learns how much memory a block of your project takes.** A finished run in blocks keeps what its busiest block took, and the next run uses that and 15% more in place of the figure from the MTC region, which is well above what many projects take. So a small machine may run fewer and larger blocks ([Memory](docs/workers-memory-chunks.md#memory-memory)).

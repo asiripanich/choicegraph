@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "docs"))
-from _look import FONT, alone, over, token
+from _look import FONT, alone, token
 
 CG, ASIM, SOFT = token("focus"), token("rest"), token("rest-soft")
 TEXT, LINE, PAPER = token("mid"), token("line"), token("paper")
@@ -204,37 +204,48 @@ def gaps(path):
 
 
 def region_vs():
-    """The whole region: choicegraph beside ActivitySim's best published time and memory. Returns the SVG."""
-    left, plot = 170, 300
-    panels = [  # title, y, rows: name, value, colour, what the bar says, the rest of the line
+    """The two whole regions: choicegraph 0.6 beside ActivitySim's published time and memory. Returns the SVG."""
+    left, plot = 230, 290
+    panels = [  # title, rows: name, value, colour, what the bar says, the rest of the line
         (
             "Run time (shorter is faster)",
-            66,
             [
-                ("choicegraph 0.6", 4.8, CG, "4.8 minutes", ""),
-                ("ActivitySim", 110, ASIM, "110 minutes", "24 processes"),
+                ("Bay Area, choicegraph 0.6", 5.1, CG, "5.1 minutes", ""),
+                ("Bay Area, ActivitySim", 110, ASIM, "110 minutes", "24 processes"),
+                ("San Diego, choicegraph 0.6", 109, CG, "109 minutes", ""),
+                ("San Diego, ActivitySim", 141.1, ASIM, "141.1 minutes", "40 processes"),
             ],
         ),
         (
             "Peak memory (shorter is smaller)",
-            160,
             [
-                ("choicegraph 0.6", 12.2, CG, "12.2 GB", "without the shared skims"),
-                ("ActivitySim", 145, ASIM, "145 GB", "one process, another run"),
+                ("Bay Area, choicegraph 0.6", 12.0, CG, "12.0 GB", "without the skims"),
+                ("Bay Area, ActivitySim", 145, ASIM, "about 145 GB", "one process"),
+                ("San Diego, choicegraph 0.6", 17.1, CG, "17.1 GB", "without the skims"),
+                ("San Diego, ActivitySim", 540, ASIM, "about 540 GB", "one process"),
             ],
         ),
     ]
-    out = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 344" width="760" height="344" '
-        f'font-family="{FONT}" font-size="13" fill="{TEXT}">',
-        f'<rect width="760" height="344" rx="8" fill="{PAPER}"/>',
-        '<text class="cg-title" x="20" y="28" font-size="15" font-weight="600">The whole Bay Area, 2.9 million households</text>',
+    notes = [
+        "The machines differ, so read this as a rough guide.",
+        "choicegraph 0.6.0, 31 December 2026: Apple M3 Pro laptop, 36 GB, 8 workers. Bay Area: the middle of three runs.",
+        "Memory is without the skims. San Diego: one run; with the skims macOS kept cached, its highest sum was 37.9 GB.",
+        "ActivitySim's fastest published times: the Bay Area on 24 processes; San Diego on 40 processes, on 64 cores.",
+        "ActivitySim's memory is from other runs, on one process.",
     ]
-    for title, top, rows in panels:
-        out.append(f'<text x="20" y="{top - 10}" font-weight="600">{title}</text>')
+    h = 56 + 2 * (14 + 30 * 4 + 30) + 4 + 18 * len(notes) + 12
+    out = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 {h}" width="760" height="{h}" '
+        f'font-family="{FONT}" font-size="13" fill="{TEXT}">',
+        f'<rect width="760" height="{h}" rx="8" fill="{PAPER}"/>',
+        '<text class="cg-title" x="20" y="28" font-size="15" font-weight="600">Two whole regions, choicegraph beside ActivitySim</text>',
+    ]
+    top = 56
+    for title, rows in panels:
+        out.append(f'<text x="20" y="{top}" font-weight="600">{title}</text>')
         most = max(value for _, value, *_ in rows)
         for i, (name, value, colour, said, rest) in enumerate(rows):
-            y = top + 30 * i
+            y = top + 14 + 30 * i + (16 if i >= 2 else 0)
             wide = plot * value / most
             tail = f" · {rest}" if rest else ""
             out.append(f'<text x="{left - 10}" y="{y + 16}" text-anchor="end">{name}</text>')
@@ -242,62 +253,13 @@ def region_vs():
             out.append(
                 f'<text x="{left + wide + 10:.1f}" y="{y + 16}"><tspan font-weight="600" font-size="14">{said}</tspan>{tail}</text>'
             )
-    notes = [
-        "The machines differ, so read this as a rough guide.",
-        "choicegraph: a laptop (Apple M3 Pro, 36 GB), 8 cores, December 2026. Its skims add about 3 GB.",
-        "ActivitySim's two figures come from two separate runs by its developers, both with sharrow, in 2024:",
-        "•  a fast one on 24 processes: 110 minutes, memory not published, machine not named;",
-        "•  a slow one on one process: 145 GB of memory, 10.7 hours long, on a 512 GB server.",
-    ]
+        top += 14 + 30 * len(rows) + 30
+    base = top + 4
     for i, line in enumerate(notes):
         weight = ' font-weight="600"' if i == 0 else ""
-        out.append(f'<text x="20" y="{254 + 18 * i}" font-size="12"{weight}>{line}</text>')
+        out.append(f'<text x="20" y="{base + 18 * i}" font-size="12"{weight}>{line}</text>')
     out.append("</svg>")
     return "\n".join(out) + "\n"
-
-
-def region_memory(path):
-    """Memory over time of one whole-region run, with its phases."""
-    w, h, x0, pw, yb, ph = 720, 340, 56, 640, 280, 200
-    end = 2 * len(REGION_MEMORY)
-    xs = lambda t: x0 + t / end * pw
-    ys = lambda v: yb - v / 22 * ph
-    peak = max(REGION_MEMORY)
-    out = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
-        f'font-family="{FONT}" font-size="12" fill="{TEXT}">',
-        f'<rect width="{w}" height="{h}" rx="6" fill="{PAPER}"/>',
-        f'<text class="cg-title" x="16" y="24">The whole region takes 4.8 minutes and peaks at {peak:.1f} GB</text>',
-        '<text x="16" y="44">8 cores, 2,875,192 households, shadow pricing on. All processes together, without the skims.</text>',
-    ]
-    for i, (name, a, b) in enumerate(REGION_PHASES):
-        out.append(
-            f'<rect x="{xs(a):.1f}" y="56" width="{xs(b) - xs(a):.1f}" height="{yb - 56}" fill="{LINE}" fill-opacity="{0.9 if i % 2 == 0 else 0.4}"/>'
-        )
-        if i < len(REGION_PHASES) - 1:
-            out.append(f'<text x="{xs(a) + 4:.1f}" y="70" font-size="11">{name}</text>')
-        else:  # the last band is narrower than its name
-            out.append(f'<text x="{xs(b):.1f}" y="70" font-size="11" text-anchor="end">{name}</text>')
-    for v in (0, 4, 8, 12, 16, 20):
-        out.append(f'<line x1="{x0}" x2="{x0 + pw}" y1="{ys(v):.1f}" y2="{ys(v):.1f}" stroke="{LINE}"/>')
-        out.append(f'<text x="{x0 - 8}" y="{ys(v) + 4:.1f}" text-anchor="end">{v} GB</text>')
-    for t in range(5):
-        out.append(f'<text x="{xs(t * 60):.1f}" y="{yb + 18}" text-anchor="middle">{t} min</text>')
-    out.append(
-        f'<line x1="{x0}" x2="{x0 + pw}" y1="{ys(20):.1f}" y2="{ys(20):.1f}" stroke="{ASIM}" stroke-dasharray="5 4"/>'
-    )
-    out.append(f'<text x="{x0 + pw / 2:.1f}" y="{ys(20) - 6:.1f}" text-anchor="middle">20 GB allowed</text>')
-    d = " ".join(f"{'ML'[i > 0]}{xs(2 * i):.1f} {ys(v):.1f}" for i, v in enumerate(REGION_MEMORY))
-    out.append(f'<path d="{d} L{xs(end - 2):.1f} {yb} L{xs(0):.1f} {yb} Z" fill="{CG}" fill-opacity="0.25"/>')
-    out.append(f'<path d="{d}" fill="none" stroke="{CG}" stroke-width="2"/>')
-    t = 2 * REGION_MEMORY.index(peak)
-    out.append(f'<circle cx="{xs(t):.1f}" cy="{ys(peak):.1f}" r="4" fill="{CG}"/>')
-    out.append(over(f'<text x="{min(xs(t) + 8, x0 + pw - 80):.1f}" y="{ys(peak) - 8:.1f}">{peak:.1f} GB</text>'))
-    out.append(
-        f'<text x="16" y="{h - 14}" font-size="11">Memory read about every half second, highest value in each 2 s.</text>'
-    )
-    out.append("</svg>")
-    path.write_text("\n".join(out) + "\n")
 
 
 if __name__ == "__main__":
@@ -307,4 +269,3 @@ if __name__ == "__main__":
     for name, dark in (("light", False), ("dark", True)):  # the README has no style sheet
         (d / f"readme-{name}.svg").write_text(alone(versus, dark))
     gaps(d / "parity-gaps.svg")
-    region_memory(d / "region-memory.svg")

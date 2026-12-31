@@ -12,12 +12,12 @@ ordinary machine, let alone several scenarios on one. choicegraph is built aroun
 two costs. The figures below are all from runs at that scale.
 
 ```{image} _static/performance/region-vs.svg
-:alt: Whole MTC region. Run time: choicegraph 0.6 4.8 minutes, ActivitySim 110 minutes on 24 processes. Peak memory: choicegraph 12.2 GB without the skims, ActivitySim 145 GB in another run, on one process, which took 10.7 hours. ActivitySim's figures are the best its developers have published, on other machines.
+:alt: Two whole regions, choicegraph 0.6 on a laptop beside ActivitySim's fastest published runs. Bay Area: 5.1 minutes and 12.0 GB, ActivitySim 110 minutes on 24 processes, and about 145 GB on one process. San Diego: 109 minutes and 17.1 GB, ActivitySim 141.1 minutes on 40 processes, and about 540 GB on one process. The machines differ, so read this as a rough guide.
 :width: 100%
 ```
 
-choicegraph runs the whole MTC region in 4.8 minutes and 12.2 GB. ActivitySim's best published figures are 110 minutes and 145 GB,
-on other machines. [Performance](performance.md#against-activitysim) says where each comes from.
+choicegraph runs the whole MTC region in 5.1 minutes and 12.0 GB, and San Diego in 109 minutes and 17.1 GB. ActivitySim's fastest published
+times are 110 minutes (the Bay Area, 24 processes) and 141.1 minutes (San Diego, 40 processes), and its memory about 145 and 540 GB, from other runs. [Performance](performance.md#against-activitysim) says where each comes from.
 
 choicegraph is not faster because it does less. Fed ActivitySim's own random draws, it makes the same choices in 20 of 24 steps on
 10,000 households, and the few that differ in the other 4 are due to ActivitySim
@@ -132,7 +132,7 @@ reads every matrix of the file into memory before the model starts and keeps all
 the whole run. In a measurement on synthetic skims for 5,000 zones (4.9 GB of OMX, 12 December
 2026), the load took 51 s, and about 85% of it was unpacking the compression on one core. ActivitySim
 shares those matrices between its own worker processes. A script or a second run that opens
-the file itself makes a private copy: two processes took 12.2 GB.
+the file itself makes a private copy in each process.
 
 **choicegraph.** The skims are converted once into a **skim store**: one file of raw
 matrices. A run *memory-maps* it, which means the operating system reads a part of the file
@@ -169,7 +169,7 @@ peak depends on the size of a block and not on the size of the region.
 
 **What it was worth.** The whole MTC region (2,875,192 households) took 15.7 GB in one piece and 7.2 GB in 16 blocks, four at
 once, in less than half the time and with the same households, tours and trips ([every row](performance.md#less-memory-say-how-much-you-have)). On a 4-core
-16 GB cloud machine `--memory 10` chose 24 blocks and ran in 22.4 min with a 9.64 GB peak, set by the final step that puts the
+cloud machine a whole region is cut into blocks to fit the memory it is given, and its peak is then set by the final step that puts the
 blocks together.
 
 Blocks do not help below about 6 GB: one stage has to hold every household at once. Details
