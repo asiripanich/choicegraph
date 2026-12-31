@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/b0b463040a877fc48312cd0198930fb65df6bae2">b0b4630</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/162f1a83fac7d3495b1c333cb5118a34a3530eee">162f1a8</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -707,6 +707,7 @@ its shadow prices. The run then says that the shared phase alone is over the bud
 <li><p>The estimates are lines through measured runs of the MTC region (<code class="docutils literal notranslate"><span class="pre">FIGURES</span></code> in <code class="docutils literal notranslate"><span class="pre">core/parallel/budget.py</span></code>), and every phase is counted. They are higher
 on macOS, where a process keeps the large blocks of memory that it frees.</p></li>
 <li><p>Another project's steps can be bigger or smaller. A run in blocks prints each phase's real peak beside its estimate.</p></li>
+<li><p>The estimate of a first run leaves out the <a class="reference internal" href="#chunks-chunk-mb">skim values that a step keeps</a> when the skims do not fit in the free memory. Give <code class="docutils literal notranslate"><span class="pre">--memory</span></code> about 0.5 GB less for each block at once.</p></li>
 <li><p>The households are counted from the file that <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> names for <code class="docutils literal notranslate"><span class="pre">households</span></code>, and <code class="docutils literal notranslate"><span class="pre">sample:</span></code>. When they come from a python adapter
 or a <code class="docutils literal notranslate"><span class="pre">data:</span></code> function they can't be counted and the run is in one piece, so give <code class="docutils literal notranslate"><span class="pre">--workers</span></code> or <code class="docutils literal notranslate"><span class="pre">--blocks</span></code>.</p></li>
 <li><p>When a loop has tour or trip rows before it, or a step that makes them can't run in blocks, one process holds them all and blocks would not
@@ -956,6 +957,8 @@ within <code class="docutils literal notranslate"><span class="pre">chunk_mb</sp
 <code class="docutils literal notranslate"><span class="pre">chunk_mb:</span></code> in local.yaml or on a step to use more or less; <code class="docutils literal notranslate"><span class="pre">chunk_mb:</span> <span class="pre">null</span></code> runs all choosers at once. A step that
 must bind every row at once says why in the <code class="docutils literal notranslate"><span class="pre">all_at_once</span></code> column of steps.csv.
 <a class="reference internal" href="concepts/packages.html#memory"><span class="std std-ref">Detail</span></a>.</p>
+<p>When a model's skims do not fit in the free memory, a step also keeps the skim values of its trips, up to <code class="docutils literal notranslate"><span class="pre">chunk_mb</span></code> more. So a mode choice or
+a tour's time reads each skim from the disk once, not at every chunk (<a class="reference internal" href="develop/skims.html#skims-larger-than-the-memory"><span class="std std-ref">how</span></a>).</p>
 </section>
 <section id="why-the-choices-do-not-change">
 <h2>Why the choices do not change<a class="headerlink" href="#why-the-choices-do-not-change" title="Link to this heading">¶</a></h2>

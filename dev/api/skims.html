@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/b0b463040a877fc48312cd0198930fb65df6bae2">b0b4630</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/162f1a83fac7d3495b1c333cb5118a34a3530eee">162f1a8</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -615,6 +615,24 @@ Returns seconds taken.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.skimstore.SkimStore.stay">
+<span class="sig-name descname"><span class="pre">stay</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">names</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/skimstore.html#SkimStore.stay"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.skimstore.SkimStore.stay" title="Link to this definition">¶</a></dt>
+<dd><p>Whether every matrix of these skims stays in memory once it is read.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>bool</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.skimstore.SkimStore.cells_of">
+<span class="sig-name descname"><span class="pre">cells_of</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">wanted</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/skimstore.html#SkimStore.cells_of"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.skimstore.SkimStore.cells_of" title="Link to this definition">¶</a></dt>
+<dd><p>As <cite>Skims.cells_of</cite>: every matrix once, in the order of the data file. One of which many pages are wanted is read
+from end to end, so that nothing waits for one page after another; the pages of the others are asked for together.</p>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.skimstore.SkimStore.release">
 <span class="sig-name descname"><span class="pre">release</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/skimstore.html#SkimStore.release"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.skimstore.SkimStore.release" title="Link to this definition">¶</a></dt>
 <dd><p>Drop the matrices and close the map, for a store whose files are about to be moved or deleted: a matrix asked
@@ -864,6 +882,20 @@ between large zones (twozone.TwoZoneSkims).</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.twozone.TwoZoneSkims.between_large">
+<span class="sig-name descname"><span class="pre">between_large</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/twozone.html#TwoZoneSkims.between_large"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.twozone.TwoZoneSkims.between_large" title="Link to this definition">¶</a></dt>
+<dd><p>Whether a skim is between large zones, with or without pairs of small ones.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>name</strong> (<em>str</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>bool</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.twozone.TwoZoneSkims.has">
 <span class="sig-name descname"><span class="pre">has</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">period</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/twozone.html#TwoZoneSkims.has"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.twozone.TwoZoneSkims.has" title="Link to this definition">¶</a></dt>
 <dd><p>Whether matrix() answers for a skim and period; with period &quot;&quot;, whether the skim has one matrix for every period.</p>
@@ -1066,6 +1098,8 @@ order. A NaN is a pair that skim lacks.</p>
 <li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.has"><code class="docutils literal notranslate"><span class="pre">SkimStore.has()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.warm_keys"><code class="docutils literal notranslate"><span class="pre">SkimStore.warm_keys()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.expect"><code class="docutils literal notranslate"><span class="pre">SkimStore.expect()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.stay"><code class="docutils literal notranslate"><span class="pre">SkimStore.stay()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.cells_of"><code class="docutils literal notranslate"><span class="pre">SkimStore.cells_of()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.release"><code class="docutils literal notranslate"><span class="pre">SkimStore.release()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.open"><code class="docutils literal notranslate"><span class="pre">SkimStore.open()</span></code></a></li>
 </ul>
@@ -1083,6 +1117,7 @@ order. A NaN is a pair that skim lacks.</p>
 <li><a class="reference internal" href="#choicegraph.twozone.TwoZoneSkims.whole"><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims.whole</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.twozone.TwoZoneSkims.unpaired"><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims.unpaired</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.twozone.TwoZoneSkims.over"><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims.over()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.twozone.TwoZoneSkims.between_large"><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims.between_large()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.twozone.TwoZoneSkims.has"><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims.has()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.twozone.TwoZoneSkims.parts"><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims.parts()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.twozone.TwoZoneSkims.gather"><code class="docutils literal notranslate"><span class="pre">TwoZoneSkims.gather()</span></code></a></li>

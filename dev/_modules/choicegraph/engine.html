@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/b0b463040a877fc48312cd0198930fb65df6bae2">b0b4630</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/162f1a83fac7d3495b1c333cb5118a34a3530eee">162f1a8</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -1489,6 +1489,7 @@
         <span class="k">for</span> <span class="n">pairs</span><span class="p">,</span> <span class="n">arrays</span> <span class="ow">in</span> <span class="n">parts</span><span class="p">:</span>
             <span class="n">out</span><span class="p">[</span><span class="n">pairs</span><span class="p">],</span> <span class="n">bad</span> <span class="o">=</span> <span class="n">run</span><span class="p">(</span><span class="n">arrays</span><span class="p">)</span>
             <span class="n">stranded</span> <span class="o">+=</span> <span class="n">bad</span>
+            <span class="k">del</span> <span class="n">arrays</span>  <span class="c1"># its skims, before the next part's are read</span>
         <span class="n">blank</span> <span class="o">=</span> <span class="o">~</span><span class="p">(</span><span class="n">out</span> <span class="o">&lt;</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>  <span class="c1"># NaN or +inf</span>
         <span class="k">if</span> <span class="n">no_alternative</span><span class="o">.</span><span class="n">BLANK_STOPS</span> <span class="ow">and</span> <span class="n">blank</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
             <span class="n">stop</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_stop_pairs</span><span class="p">(</span><span class="n">ctx</span><span class="p">,</span> <span class="n">pairs_of</span><span class="p">,</span> <span class="n">unit</span><span class="p">,</span> <span class="n">blank</span><span class="p">,</span> <span class="n">BlankUtilities</span><span class="p">))</span>

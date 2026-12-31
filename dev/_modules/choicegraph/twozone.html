@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/b0b463040a877fc48312cd0198930fb65df6bae2">b0b4630</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/162f1a83fac7d3495b1c333cb5118a34a3530eee">162f1a8</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -857,6 +857,14 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">over</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">version</span><span class="p">:</span> <span class="n">SkimStore</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"TwoZoneSkims"</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""These skims with a version laid over the ones between large zones."""</span>
         <span class="k">return</span> <span class="n">TwoZoneSkims</span><span class="p">(</span><span class="n">SkimStack</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">large</span><span class="p">,</span> <span class="n">version</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">small</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="TwoZoneSkims.between_large">
+<a class="viewcode-back" href="../../api/skims.html#choicegraph.twozone.TwoZoneSkims.between_large">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">between_large</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Whether a skim is between large zones, with or without pairs of small ones."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_check</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">name</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_large_names</span></div>
 
 
     <span class="k">def</span><span class="w"> </span><span class="nf">names</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
