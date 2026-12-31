@@ -5830,6 +5830,9 @@ def test_on_a_phone_the_steps_fold_away_until_they_are_asked_for(app, page):
         go(page, app, f"project/{place}")
         page.wait_for_selector(".settings .srow, .sadd")
         assert page.locator("html").evaluate("e => e.scrollWidth - e.clientWidth") <= 1  # nothing to the side
+    go(page, app, "project/disk")
+    page.get_by_role("button", name="Free space").wait_for()
+    assert page.locator("html").evaluate("e => e.scrollWidth - e.clientWidth") <= 1
     fold.click()
     page.get_by_role("button", name="Constants and options").click()
     page.get_by_role("heading", name="Constants and options").wait_for()
@@ -6257,6 +6260,7 @@ HELPED = {  # places of the app (their hash), and the topic that Help opens ther
     "project/simulation": "Choose how a choice is drawn",
     "project/size": "Try fewer households",
     "project/keep": "Choose what a run keeps",
+    "project/disk": "Free disk space",
     "project/files": "See what you changed in the files",
     "scenarios": "Read the scenarios side by side",
     "scenarios/find": "Find the value that meets a goal",
