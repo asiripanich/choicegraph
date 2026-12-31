@@ -354,9 +354,11 @@ def test_a_kernel_names_the_large_zones_it_reads(two, monkeypatch):
     spec = parse_spec({"model": "way", "unit": "tours", "alternatives": ["a", "b"], "utilities": ["od.DIST", "do.DIST"],
         "od": {"orig": "chooser.home_zone", "dest": "chooser.dest_zone", "period": "AM", "back_period": "AM"}})  # fmt: skip
     model = compile_model(spec, {})
-    own_inputs(plan_logsums(spec), Evaluator(model, ctx, tours))
+    monkeypatch.setattr("choicegraph.skimstore.FEW", 0)  # the pages of the pairs, not the matrix
+    list(own_inputs(plan_logsums(spec), Evaluator(model, ctx, tours)))
     (out, back), there = parts.pop(), at(tours["dest_zone"])
-    assert np.array_equal(out, (homes, there)) and np.array_equal(back, (there, homes))
+    pairs = lambda a, b: set(zip(a.tolist(), b.tolist(), strict=True))
+    assert pairs(*out) == pairs(homes, there) and pairs(*back) == pairs(there, homes)
 
 
 def test_compile_builds_kernels_for_the_types_of_both_zone_levels(folders, two):

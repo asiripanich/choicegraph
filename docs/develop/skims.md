@@ -43,8 +43,14 @@ households of a chunk live near each other, so it reads few rows of each matrix:
 | The matrices of a model | What is read from the disk |
 |---|---|
 | fit in 70% of the free memory | all of them once, before the first chunk, in one pass |
-| do not fit | the pages that a chunk's kernel is about to read, asked for together before it starts (`choicegraph/ahead.py`) |
+| do not fit, a logsum or a mode for one destination each | each matrix once for the whole step, and the values of the step's trips are kept (`choicegraph/gathered.py`) |
+| do not fit, a logsum for each zone of a sample | each matrix once for each chunk and period, and the values of those pairs are kept until they are used (`gathered.apart`) |
+| do not fit, any other model | the pages that a chunk's kernel is about to read, asked for together before it starts (`choicegraph/ahead.py`) |
 
+- `gathering` goes around a step's chunks and rounds. The first kernel that needs a matrix has the zones of every chooser of the step
+  worked out. A matrix is read from end to end, or only its pages when they are under a quarter of it, so nothing waits for one page after another.
+- The kernel is the same: it is given the values as a matrix of one row or one column, with a place for each pair of zones.
+- The values held at once take no more than the step's `chunk_mb`. A step or a chunk with more reads the matrices again for the next part of its pairs.
 - `plan.by_periods` has the zones of every leg, and tells the skims which cells come next (`Skims.expect`). A store works out their pages only
   when its matrices do not fit. The legs between the same zones share that work.
 - A page that several legs read is asked for once, and runs of pages up to 4 apart as one.
