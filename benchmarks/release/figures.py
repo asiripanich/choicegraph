@@ -89,12 +89,10 @@ def _yaml(text: str, values: dict[str, list[str]], runs: dict[str, dict]) -> str
         if found := re.match(r"  ([\w-]+):\s*$", line):
             current = found[1]
         elif current in runs:
-            if line.startswith(("    kept:", "    development:")):
+            if line.startswith("    kept:"):
                 continue
             if (found := re.match(r"    (\w+): ", line)) and found[1] in runs[current]:
                 line = f"    {found[1]}: {runs[current][found[1]]}\n"
-                if found[1] == "release" and runs[current][found[1]].endswith('.dev"'):
-                    line += "    development: true\n"  # said as such on the pages, and measured again for the release
             elif found := re.match(r"(      - \{from: ([\w.]+), value: )(?:\[[^\]]*\]|[^,}]+)(.*)", line, flags=re.S):
                 if new := values.get(found[2]):
                     value = f"[{', '.join(new)}]" if len(new) > 1 else new[0]
@@ -130,7 +128,7 @@ def apply(result: dict, root: Path = ROOT) -> list[str]:
             for region, count in regions.items()
         )
         now[name] = {
-            "version": f'"{".".join(result["version"].split(".")[:2])}"',
+            "version": f'"{result["version"].rsplit(".", 1)[0]}"',
             "release": f'"{result["version"]}"',
             "date": found["date"],
             "limit": " and ".join(f"{gb} GB" for gb in sorted(set(limits.values()))),

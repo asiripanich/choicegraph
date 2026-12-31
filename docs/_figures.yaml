@@ -8,7 +8,7 @@
 # figures: `value` is what a page shows (a list when pages write it in different ways), `pages` the pages that show it.
 # A figure with `from: <set>.<region>.<measure>` is the release benchmark's: benchmarks/release/figures.py takes it from
 # docs/_benchmark.json and writes it here and on its pages, so nobody types it.
-# limit: the runs' --memory. development: true marks figures of a release in development; its release measures again.
+# limit: the runs' --memory.
 # draws: monte_carlo or eet (explicit error terms), for a run that simulates choices with the MTC or SANDAG starter.
 
 # The video at the top of the README, in docs/_videos.py: its `recorded` names the release it was made with. To release without a

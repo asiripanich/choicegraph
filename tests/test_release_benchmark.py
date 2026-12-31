@@ -7,7 +7,6 @@ import shutil
 import sys
 from pathlib import Path
 
-import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -98,30 +97,11 @@ def test_the_other_set_is_kept_only_beside_figures_of_the_same_code():
     assert "four_cores" not in release.merged(before, "0.7.0", "c", "other", "laptop", {})
 
 
-def test_figures_of_a_release_in_development_say_so(tmp_path):
+def test_each_region_keeps_its_own_memory_limit_on_the_pages(tmp_path):
     pages = {p for run in figures.runs_of(ROOT).values() for figure in run["figures"] for p in figure["pages"]}
     for page in [*pages, "docs/_figures.yaml"]:
         (tmp_path / page).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / page, tmp_path / page)
-    figures.apply({**_result(), "version": "0.7.0.dev"}, tmp_path)
-    run = figures.runs_of(tmp_path)["release-san-diego"]
-    assert (run["version"], run["release"], run["development"], run["limit"]) == ("0.7", "0.7.0.dev", True, "32 GB")
-    figures.apply(_result(), tmp_path)  # the release itself
-    assert "development" not in figures.runs_of(tmp_path)["release-san-diego"]
-
-
-def test_a_commit_in_development_is_not_taken_for_a_release(monkeypatch):
-    code = {"v0.6.0": "tagged", "later": "changed", "tag": "tagged"}
-    monkeypatch.setattr(release, "code_of", lambda commit: code[commit])
-
-    def git(*args, check=True):
-        if args[0] == "show":
-            return '[project]\nversion = "0.6.0"\n'
-        return "v0.6.0" if args[-1].startswith("refs/tags/") else args[-1].removesuffix("^{commit}")
-
-    monkeypatch.setattr(release, "git", git)
-    assert release.release_of("later", unreleased=True) == ("0.7.0.dev", "later")
-    assert release.release_of("tag") == ("0.6.0", "tag")
-    for ref, unreleased in (("later", False), ("tag", True)):
-        with pytest.raises(SystemExit):
-            release.release_of(ref, unreleased=unreleased)
+    figures.apply(_result(), tmp_path)
+    runs = figures.runs_of(tmp_path)
+    assert (runs["release-bay-area"]["limit"], runs["release-san-diego"]["limit"]) == ("20 GB", "32 GB")

@@ -68,7 +68,7 @@ def region_vs():
 
     bay_time, bay = cg("bay_area.seconds")
     sd_time, sd = cg("san_diego.seconds")
-    release = f"{bay['version']} in development" if bay.get("development") else bay["release"]
+    release = bay["release"]
     cg_name = f"choicegraph {bay['version']}"
     machine = re.sub(r", \d+ cores|, macOS", "", bay["machine"])
     date = f"{bay['date'].day} {bay['date']:%B %Y}"

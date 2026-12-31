@@ -3,7 +3,6 @@
     uv run python benchmarks/release/run.py v0.7.0                  # on the maintainer's Mac: the headline figures
     uv run python benchmarks/release/run.py v0.7.0 --four-cores     # on a 4-core Linux machine: the comparison on 4 cores
     uv run python benchmarks/release/run.py v0.7.0 --check          # is this the code that was measured?
-    uv run python benchmarks/release/run.py COMMIT --unreleased     # of the next release, while it is in development
 
 It times the whole Bay Area (MTC) and the whole of San Diego (SANDAG) with `choicegraph benchmark` from the release's own
 code, with fixed settings, and writes one result file, docs/_benchmark.json, from which the pages and charts take their
@@ -63,9 +62,8 @@ def code_of(commit: str) -> str:
     return hashlib.sha256(git("ls-tree", commit, "--", *CODE).encode()).hexdigest()[:16]
 
 
-def release_of(ref: str, trial: bool = False, unreleased: bool = False) -> tuple[str, str]:
-    """(version, commit) of a ref that is a release, or is about to be one. With `unreleased`, of a commit on the way
-    to the next release: its version is that release's with ".dev" after it, so that nothing takes it for a release's."""
+def release_of(ref: str, trial: bool = False) -> tuple[str, str]:
+    """(version, commit) of a ref that is a release, or is about to be one."""
     commit = git("rev-parse", "--verify", f"{ref}^{{commit}}")
     version = tomllib.loads(git("show", f"{commit}:pyproject.toml"))["project"]["version"]
     if trial:
@@ -73,17 +71,8 @@ def release_of(ref: str, trial: bool = False, unreleased: bool = False) -> tuple
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         die(f"{ref} has version {version}, which is not a release")
     tag = git("rev-parse", "--verify", "--quiet", f"refs/tags/v{version}^{{commit}}", check=False)
-    out_already = bool(tag) and code_of(tag) != code_of(commit)
-    if unreleased:
-        if not out_already:
-            die(f"{ref} is {version} itself, not a version in development: leave out --unreleased")
-        major, minor, _ = version.split(".")
-        return f"{major}.{int(minor) + 1}.0.dev", commit
-    if out_already:
-        die(
-            f"{version} is out and the code of {ref} differs from it: measure v{version}, or a ref with a new version, "
-            f"or add --unreleased for figures of the next release in development"
-        )
+    if tag and code_of(tag) != code_of(commit):
+        die(f"{version} is out and the code of {ref} differs from it: measure v{version}, or a ref with a new version")
     return version, commit
 
 
@@ -151,11 +140,6 @@ def parse(argv: list[str] | None) -> argparse.Namespace:
     ap.add_argument("ref", help="the release: a tag like v0.7.0, or the commit that becomes it")
     ap.add_argument("--four-cores", action="store_true", help="the comparison on 4 cores, on a Linux machine")
     ap.add_argument("--check", action="store_true", help="only say whether this ref's code is what was measured")
-    ap.add_argument(
-        "--unreleased",
-        action="store_true",
-        help="a commit on the way to the next release: the pages call its figures that release's in development",
-    )
     ap.add_argument("--work", default=os.environ.get("CHOICEGRAPH_BENCH_WORK", "~/choicegraph-bench"))
     ap.add_argument("--bay-area", help="the folder with region-full/ and skims/ (default: WORK/data)")
     ap.add_argument("--san-diego", help="the folder with fullin/ and skfull/ (default: WORK/sandag/work)")
@@ -181,7 +165,7 @@ def main(argv: list[str] | None = None) -> int:
     kind = KINDS[name]
     if not args.trial and sys.platform != kind.platform:
         die(f"the {name} figures are measured on {'macOS' if kind.platform == 'darwin' else 'Linux'}; or add --trial")
-    version, commit = release_of(args.ref, args.trial, args.unreleased)
+    version, commit = release_of(args.ref, args.trial)
     work = Path(args.work).expanduser().resolve()
     bay = Path(args.bay_area or work / "data").expanduser().resolve()
     sandiego = Path(args.san_diego or work / "sandag" / "work").expanduser().resolve()

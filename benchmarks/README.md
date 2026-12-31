@@ -23,7 +23,6 @@ run.py COMMIT ─► checkout + locked packages ─► choicegraph benchmark, wh
 uv run python benchmarks/release/run.py COMMIT               # on the maintainer's Mac: the headline figures
 uv run python benchmarks/release/run.py COMMIT --four-cores  # on a Linux machine: the comparison on 4 cores
 uv run python benchmarks/release/run.py v0.7.0 --check       # after the tag: is this the code that was measured?
-uv run python benchmarks/release/run.py COMMIT --unreleased  # on the Mac: the next release, while it is in development
 ```
 
 | Set | Settings | Bay Area | San Diego | Runs |
@@ -35,9 +34,7 @@ Shadow prices are on, the draws are Monte Carlo and every household runs. The ke
 dropped from memory before each run. It waits for a quiet computer, and it refuses one on battery or in Low Power Mode. A run
 that is done is kept, so after a stop the same command goes on. On the Mac it takes a bit over two hours.
 
-A release is measured on its tag, or on the commit with the new version that becomes it. `--unreleased` measures a commit on the
-way to the next release: the result has that version with `.dev`, the figures are marked `development: true`, the pages say that
-they are in development, and the tests ask for new ones when that release is made.
+Only a released version is measured: a release tag, or a commit with a new version that becomes it.
 
 **The data**, once per computer, in `~/choicegraph-bench` (or `--work`):
 

@@ -69,11 +69,7 @@ def test_a_run_says_what_it_was_measured_on(name):
 
 
 def old(run: dict, release: str) -> bool:
-    """Older than the release. Figures of a release in development are right until that release, which measures again."""
-    if run["by"] != "choicegraph" or run.get("kept", {}).get("at") == release:
-        return False
-    of, now = ([int(part) for part in version.split(".")] for version in (run["version"], release))
-    return of <= now if run.get("development") else of < now
+    return run["by"] == "choicegraph" and release not in (run["version"], run.get("kept", {}).get("at"))
 
 
 def test_no_figure_is_of_an_older_release():
@@ -87,8 +83,6 @@ def test_a_figure_kept_for_one_release_is_asked_about_at_the_next():
     run = {"by": "choicegraph", "version": "0.3", "kept": {"at": "0.6"}}
     assert not old(run, "0.6") and old(run, "0.7")
     assert not old({"by": "ActivitySim", "version": "1.3"}, "0.7")
-    coming = {"by": "choicegraph", "version": "0.7", "development": True}
-    assert not old(coming, "0.6") and old(coming, "0.7")
 
 
 def test_the_roadmap_says_that_the_release_is_out():
