@@ -47,11 +47,19 @@ def test_a_wrong_or_an_old_key_says_what_to_write(tmp_path, raw, says):
 
 
 def test_local_yaml_says_how_this_machine_runs_a_project(tmp_path):
-    machine = {"memory": "16GB", "cores": 2, "chunk_mb": None, "heartbeat": 30}
+    machine = {
+        "memory": "16GB",
+        "cores": 2,
+        "chunk_mb": None,
+        "heartbeat": 30,
+        "max_workers": 4,
+        "max_workers_cores": 8,
+    }
     root = project(tmp_path, machine=yaml.safe_dump(machine))
     decl = ProjectDecl.load(root)
     assert (decl.memory_gb, decl.cores, decl.chunk_mb, decl.heartbeat) == (16.0, 2, None, 30.0)
     assert not decl.options, "a setting of the machine is no option of the run"
+    assert decl.tuned == (4, 8)
     rows = {key: (value, source) for key, value, source in config_rows(decl)}
     assert rows["memory"] == ("16GB", "local.yaml") and rows["cores"] == ("2", "local.yaml")
     assert set(machine) == set(local.MACHINE)
