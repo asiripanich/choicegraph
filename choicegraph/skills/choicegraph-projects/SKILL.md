@@ -262,7 +262,7 @@ another machine, pick a port with `--port N` and forward that port over SSH. `ch
 | the run to use fewer cores (shared machine, a fair timing) | `--cores 2` |
 | a step to use less working memory | `chunk_mb:` in `local.yaml` (default 512) |
 
-With nothing set, a large run goes in blocks, as many at once as the cores (up to 8) and the free memory allow. A small one (under about 33,000 households on 4 cores), or one that blocks
+With nothing set, a large run goes in blocks, as many at once as the cores (up to 8, or half the logical processors where that is more) and the free memory allow. A small one (under about 33,000 households on 4 cores), or one that blocks
 could change (a mean over every row in the project's own Python), is in one piece. Its first lines say why. `choicegraph lint PROJECT --blocks` prints the plan: the phase of each step, the memory it should take, and each step that blocks cannot run, with the reason. Read it before you promise a memory bound:
 
 - Steps where households meet before there are tours (shadow prices), and all before them, run once on everyone, in the shared phase. The rest go in

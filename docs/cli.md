@@ -224,6 +224,7 @@ got the survey: 4 files in my_city/inputs
 
 - **A download that broke off goes on** where it stopped when you give the command again.
 - **A file that is there is left as it is**, also when you changed it, unless you say `--again`.
+- **Only files come.** Links and files whose name begins with a dot are left out, and outside the project's folder it writes data files alone, such as `.csv`, `.parquet`, `.omx` and `.geojson`. What is left out is named.
 - **An entry with a command** is shown and not run, as it is code of the project's own. The exit code is 1 then.
 
 ## new
@@ -612,7 +613,7 @@ In a file or a pipe it prints [a row for each step](run-output.md#the-time-and-m
 |---|---|
 | `--memory 16` | the memory the run may use, in GB or as a percent of the machine's (`80%`). Default: `memory:` in [local.yaml](#local-yaml), else [what is free](workers-memory-chunks.md#which-option-when) |
 | `--cores N` | [the most cores](workers-memory-chunks.md#cores-cores), threads and processes together. Give it in a container with a limit on processor time |
-| `--workers N` | [run N blocks of households at once](workers-memory-chunks.md#workers-workers), instead of [as many as the cores and the memory allow](workers-memory-chunks.md#what-a-run-picks). `auto`: as many as the cores, however small the run. Not with `--from`, `--until` or `--checkpoint` |
+| `--workers N` | [run N blocks of households at once](workers-memory-chunks.md#workers-workers), instead of [as many as the cores and the memory allow](workers-memory-chunks.md#what-a-run-picks). `auto`: as many as a run picks by itself, however small the run. Not with `--from`, `--until` or `--checkpoint` |
 | `--blocks B` | [the number of blocks](workers-memory-chunks.md#blocks-blocks), instead of the one that the run picks |
 | `--at-once N` | how many runs go at once, with `--seeds` or several scenarios. Default: as many as fit [the memory](scenarios.md#memory-and-time) and the cores |
 | `--no-compile` | compile a kernel only when a step first needs it: for tests and quick runs on small data. A run with `--from` always does so |

@@ -53,6 +53,14 @@ memory: 14.2 GB (15.9 GB available at start, less a 10% margin of 1.7 GB on 16.9
 
 - **As many blocks at once as the cores**, up to 8, in the fewest blocks that keep the memory within 85% of the budget. With less memory
   the blocks get smaller before fewer run at once. Each costs 6 to 9 seconds to start.
+- **On more than 17 logical processors, up to half of them at once**, each block with two threads or more. A small run takes fewer: of the
+  numbers within 5% of the fastest, the fewest. No machine with more than 11 cores has been timed, so what more than 8 at once gain is
+  calculated, not measured.
+
+  | Logical processors | 2 | 4 | 8 | 16 | 28 | 32 | 64 |
+  |---|---|---|---|---|---|---|---|
+  | Most blocks at once | 2 | 4 | 8 | 8 | 14 | 16 | 32 |
+
 - **One piece, when blocks would save little time**: a run on one core, or one of fewer than about 33,000 households on 4 cores (80,000 on 2).
 - **One piece, when blocks could change a result**: where a Python step of your own [works out one number from every
   row](models/write-your-own-step.md#5-blocks-and-chunks), where rows of an input link two households, or where project.yaml asks for checkpoints.
@@ -87,8 +95,8 @@ its shadow prices. The run then says that the shared phase alone is over the bud
 
 ## Workers: `--workers`
 
-`--workers N` runs N blocks at the same time, or as many as fit the budget, which the run says. `--workers auto` is every core, in
-blocks however small the run is. Threads alone stop near 1.6x, because some of a run uses one core. Each extra process costs about 0.5 GB.
+`--workers N` runs N blocks at the same time, or as many as fit the budget, which the run says. `--workers auto` is as many as
+[a run picks by itself](#what-a-run-picks), in blocks however small the run is. Threads alone stop near 1.6x, because some of a run uses one core. Each extra process costs about 0.5 GB.
 [Measured speed-up](performance.md#many-cores-workers).
 
 ## What a run in blocks prints: `--verbose`, `--heartbeat`
