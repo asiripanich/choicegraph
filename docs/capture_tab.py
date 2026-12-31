@@ -33,7 +33,9 @@ class Quiet(SimpleHTTPRequestHandler):
 def opened(page: Page, address: str) -> None:
     page.goto(address)
     page.locator(".in-tab", has_text="Everything runs in this tab").wait_for(timeout=180_000)
-    page.get_by_text("✓ No problems found").first.wait_for(timeout=180_000)
+    page.get_by_text("✓ No problems found").first.wait_for(
+        state="attached", timeout=180_000
+    )  # a phone has it out of sight
 
 
 def started(page: Page, name: str) -> None:

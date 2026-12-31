@@ -5,6 +5,8 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **The top of the app takes two rows on a phone, whatever the project is called.** With a name as long as `brisbane`, "No problems" and Help fell to a row of their own. Help now stands beside the name, a long name is
+  shortened, and problems are counted there only when there are some. A long name no longer cuts off Help in a window 1,280 pixels wide.
 - **A large machine runs more than 8 blocks at once.** With nothing set, a run takes up to half the logical processors, and never fewer than 8 or more than there are: 16 on 32, 25 on 50. Each block has the others' share as
   threads, and a small run takes fewer. Up to 17 logical processors nothing changes. No machine with more than 11 cores has been timed, so the gain is calculated ([What a run picks](docs/workers-memory-chunks.md#what-a-run-picks)).
 - **`choicegraph fetch` brings data files only.** Links and files whose name begins with a dot are left out, and to a folder outside the project it writes only files of data, such as `.csv`, `.parquet`, `.omx` and `.geojson`. It names what it

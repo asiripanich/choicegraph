@@ -6123,6 +6123,36 @@ def test_help_finds_a_topic_and_plays_its_video_and_gives_the_keyboard_back(app,
     expect(button).to_be_focused()
 
 
+@pytest.mark.parametrize("width", [402, 360])
+def test_the_header_has_two_rows_on_a_phone_with_a_long_name_and_with_problems(ran, tmp_path, page, width):
+    root = shutil.copytree(ran, tmp_path / "brisbane-with-every-zone")
+    spec = root / "packages/travel/models/tour_mode.yaml"
+    was = spec.read_text(encoding="utf-8")
+    page.set_viewport_size({"width": width, "height": 700})
+    for app in served(root):
+        for wrong in (False, True):
+            if wrong:
+                spec.write_text(was.replace("p.b_pass * transit_pass", "p.b_pass * transit_past"), encoding="utf-8")
+                page.goto("about:blank")
+            go(page, app, "project")
+            helps = page.locator(".top .help-open")
+            helps.wait_for()
+            count = page.locator(".top .nofit")
+            if wrong:
+                count.wait_for()
+            assert count.count() == wrong and not page.locator(".top .fits").is_visible()
+            at, name, top = (one.bounding_box() for one in (helps, page.locator(".proj"), page.locator(".top")))
+            assert at["y"] < name["y"] + name["height"] / 2 < at["y"] + at["height"]  # side by side
+            assert name["width"] > 40 and top["height"] < 90 and at["x"] + at["width"] <= width
+            near = "([x, y]) => document.elementFromPoint(x, y).className"
+            assert page.evaluate(near, [at["x"] + 10, at["y"] - 5]) == "help-open"  # for a finger that is a little off
+        count.click()
+        listed = page.get_by_role("region", name="Problems")
+        assert "transit_past" in listed.inner_text()
+        at = listed.bounding_box()
+        assert at["x"] >= 0 and at["x"] + at["width"] <= width
+
+
 def test_help_leaves_the_header_in_two_rows_on_a_phone_and_a_question_mark_in_a_box(app, helped):
     from playwright.sync_api import expect
 
