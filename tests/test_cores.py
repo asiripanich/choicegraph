@@ -95,7 +95,7 @@ def test_nothing_starts_again_for_every_core_or_for_no_cap(monkeypatch, uncapped
 def test_the_blocks_share_the_cap_not_the_machine(capped, uncapped, monkeypatch):
     monkeypatch.setattr(cores, "machine", lambda: 8)  # GitHub's Macs have 3
     capped(4)
-    assert budget.cores_at_once() == min(4, budget.MAX_AT_ONCE)
+    assert budget.cores_at_once() == 4
     assert threads_for(2) == dict.fromkeys(("POLARS_MAX_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"), "2")
     assert threads_for(8)["POLARS_MAX_THREADS"] == "1"  # never below one
     assert cores.share_numba_threads()  # the cap sets NUMBA_NUM_THREADS; blocks cut it further
