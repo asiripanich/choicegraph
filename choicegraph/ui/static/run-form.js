@@ -41,7 +41,7 @@ export function RunForm({ data, form, what, setForm, plan, flows, chosen, reads,
     <nav class="vtabs" aria-label="What to start">${tab(!calibrates && !estimates, () => calibrate(null), "Run the model")}${tab(Boolean(calibrates), () => calibrate(""), "Calibrate it")}${tab(Boolean(estimates), () => estimate(), "Estimate it")}</nav>
     ${estimates ? html`<${EstimateForm} signature=${reads} show=${estimate} />` : before}
     ${estimates ? null : !calibrates ? html`
-      ${data.several && data.runs.some((r) => r.times) ? html`<${StartAt} runs=${places} from=${from} pick=${(name) => setForm({ ...form, from: name, name: "" })} keep=${() => setForm({ ...form, checkpoint: "all", more: true })} kept=${form.checkpoint === "all" || data.holds.checkpoint} />` : null}
+      ${data.several && data.runs.some((r) => r.times) ? html`<${StartAt} runs=${places} from=${from} pick=${(name) => setForm({ ...form, from: name, name: "" })} keep=${() => setForm({ ...form, checkpoint: "all", more: true })} kept=${form.checkpoint === "all" || data.holds.checkpoint === "set"} />` : null}
       ${from ? html`<${OnlyChanged} ...${{ runs: places, what, form, setForm, holds: data.holds, reads: saved, send, stopped }} />` :
         html`<${Runs} ...${{ data, form, setForm, flows, chosen, choose: plan && plan.choose || [], reads: saved, send, toStudy, stopped }} />`}` :
       calibrates.list ? html`<${CalibrateForm} list=${calibrates.list} name=${calibrates.name} pick=${calibrate} what=${calibrates.what} form=${form} setForm=${setForm} runs=${data.runs} holds=${data.holds} reads=${saved}

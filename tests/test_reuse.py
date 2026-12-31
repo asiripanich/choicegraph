@@ -12,6 +12,7 @@ from choicegraph.core.lint.graph import describe
 from choicegraph.core.project import load
 from choicegraph.core.reuse import take
 from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.world.catalog import INPUTS_OPTION
 from citydata import PACKAGES, copy_city
 
 
@@ -114,6 +115,17 @@ def test_every_step_runs_with_other_options_or_another_seed(city):
     assert "ran with firms=100, this run with firms=90" in found(city, options={"firms": 90})
     edit(city / "project.yaml", ("seed: 42", "seed: 43"))
     assert "ran with seed 42, this run with 43" in found(city)
+
+
+@pytest.mark.slow  # runs the whole MTC starter
+def test_what_the_steps_of_the_mtc_starter_read_says_how_many_are_taken(starter_run, tmp_path):
+    for changes, said in {
+        "coefficients: {trip_mode_choice: {'coef_ivt[work]': -0.05}}": "taking 33 of 45 steps from runs/base, starting at",
+        "constants: {costPerMile: 25}": "taking 2 of 45 steps from runs/base, starting at school_location",
+        "skims: {times: {'*_FAR': 1.2}}": "changes the skims",
+    }.items():
+        (tmp_path / "one.yaml").write_text(changes)
+        assert said in found(starter_run, str(tmp_path / "one.yaml"), {INPUTS_OPTION: str(starter_run.parent / "data")})
 
 
 def test_a_run_says_what_it_takes_and_keeps_it(city, capsys):

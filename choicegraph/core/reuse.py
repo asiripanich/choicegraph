@@ -94,6 +94,9 @@ def _of(probe: Project, graph: SystemGraph, parent: warm.Base, under: Under) -> 
         return None, f"{named} has no checkpoints"
     if (was := meta.get("choicegraph")) != runs.version():
         return None, f"{named} was made with choicegraph {was}, and this is {runs.version()}"
+    for layer in parent.over:
+        if layer.skims is not None or layer.scaling is not None or layer.inputs:
+            return None, f"{layer.label} changes the {'inputs' if layer.inputs else 'skims'}"
     if why := fingerprint.changed(saved, decl, probe.options, probe._logs, probe.world.skim_catalog.digest()):
         return None, f"{why} {named} ran" if why.endswith(" since") else f"{named}: {why}"
     now = status(folder, decl.root, decl.flow, under.scenario, graph, of_scenario=True)

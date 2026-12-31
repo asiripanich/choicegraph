@@ -34,7 +34,8 @@ The first row is choicegraph 0.6.0 on an Apple M3 Pro laptop, 31 December 2026. 
   [953 counted road links and 182 targets](bay-area.md) of the region's surveys.
 - **Every core, within the memory.** A large run divides its households into blocks by itself, with the same choices
   ([how](workers-memory-chunks.md)). `--memory` and `--workers` overrule it. Every run on a machine shares one copy of the [skims](skims.md).
-- **Checkpoints.** Off by default ([how](models/call.md#saved-runs-and-checkpoints)).
+- **A scenario runs only the steps from its change on**, and takes the others from the run that it starts from ([how](scenario-reuse.md)).
+- **[Checkpoints](models/call.md#saved-runs-and-checkpoints)** to carry on from the middle of a run.
 - **Choosers with no alternative, or blank utilities,** stop the run, which names the clause or the term.
 
 **What you learn from it**

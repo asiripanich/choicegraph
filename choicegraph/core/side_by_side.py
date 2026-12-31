@@ -40,6 +40,7 @@ from .launch import (
     package_list,
     parse_workers,
     refuse_unready,
+    starts_warm,
 )
 from .lint.graph import describe
 from .parallel import budget
@@ -296,7 +297,7 @@ def run_each(args) -> int:
     todo = [run for s in several for run in _runs(args, s)]
     of = {s.name: s for s in several}
     if base is None and not args.cold:
-        _in_turn(several, todo)
+        _in_turn(several, todo, takes_steps=args.checkpoint in (None, "none"))
     alone = args.blocks is not None or args.workers is not None  # its own blocks or workers: one run at a time
     options = option_pairs(args.option, "--option")
     machine = machine_for([s.decl for s in several], options, args.memory, args.at_once, alone)
@@ -399,13 +400,14 @@ def _runs(args, s: _Scenario) -> list[Run]:
     return out
 
 
-def _in_turn(several: list[_Scenario], todo: list[Run]) -> None:
+def _in_turn(several: list[_Scenario], todo: list[Run], takes_steps: bool) -> None:
     """Let the run of a scenario wait for the one with its seed of the nearest scenario that it starts from: it takes steps
-    from that run (core.reuse), and starts from what it ended on."""
+    from that run (core.reuse), and starts from what it ended on. takes_steps: not with --checkpoint, which makes every step
+    run: only what starts from another run's road times or shadow prices waits then."""
     names, made = {s.name for s in several}, {(run.scenario, run.seed): run for run in todo}
     for s in several:
         before = next((name for name in s.starts_from if name in names), None)
-        if before is not None:
+        if before is not None and (takes_steps or starts_warm(s.decl)):
             for run in (run for run in todo if run.scenario == s.name):
                 run.after = made[before, run.seed]
 

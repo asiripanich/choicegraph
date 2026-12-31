@@ -63,9 +63,8 @@ Read a reference page when you need its rules, not all of them first:
    entities need a run with `--option save.reasons=all` for their reasons; origin-destination choices and leg departures keep
    none (`reference/explain.md`).
 7. **After an edit,** `choicegraph status RUN PROJECT` says which steps of a saved run are stale. It loads no
-   data. To rerun only the stale steps, the run needs checkpoints from before them: save them in the first run
-   (`--checkpoint all`, or `save: {checkpoints: all}` in `project.yaml`; the default is none). Then
-   `choicegraph run --from runs/NAME --name NEW` starts at the latest checkpoint before the first stale step and
+   data. To rerun only the stale steps, the run needs checkpoints from before them: `runs/base` saves
+   them after each stage, any other run with `--checkpoint stages` or `all`. Then `choicegraph run --from runs/NAME --name NEW` starts at the latest checkpoint before the first stale step and
    writes the finished run beside the old one (`--resume-after STEP` picks another; the project is left out).
    A run saved without checkpoints fails with "a finished run, with nothing left to run": rerun it whole with
    `--checkpoint all`, or use `--until STEP` to make one checkpoint.
@@ -120,7 +119,7 @@ Write `PACKAGE.STEP` when two packages have a step of that name. `lint` says to 
   `--flow NAME` picks another (`reference/loops.md` and `choicegraph run --help`).
 - **A demand and supply loop** is an entry of `run:` (`- loop: {name, max_iterations, until, steps}`);
   `reference/loops.md` has every key.
-- **What a run keeps** is `save:`, such as `save: {reasons: 1%, checkpoints: all}` (default: neither). `state: false`
+- **What a run keeps** is `save:`, such as `save: {reasons: 1%, checkpoints: all}` (default: no reasons, and checkpoints after each stage of a run that scenarios start from). `state: false`
   there keeps the results only (`outputs/`, and shadow prices), which saves most of the disk, but that run can't be explained,
   resumed or loaded again, and no scenario's loop can start from its road times: keep the base run whole. `margin: true`
   (default false) fills the choice log's `margin` column: how far ahead of the runner-up each choice came, with `method: eet`. A loop that does not settle: `--option save.passes=all`, then `outputs/loop_changes.csv` and `explain --pass K`.
@@ -157,8 +156,9 @@ sample: that is another project, which `extends:` the base. `--scenario` also ta
 5. Whom does it help? Name a part of the population in `segments.yaml` (`low_income: {households: income < 50000}`) and add `--segment low_income`: no run is made again (`reference/segments.md`). `--parts` says how much each of its changes did, on average over their orders.
 6. What must a toll or a fare be to reach a goal? Don't try scenarios by hand: `choicegraph find costPerMile --between 18 73 --until 'trip_mode_choice[AUTO]' --is -5%` makes 4 to 10 runs, in the background (`reference/find-a-value.md`). Report the value **with its range**; on exit code 1 no value gives the goal: say the nearest.
 
-A scenario's loop and shadow prices start from those of `runs/base`, or of the run of the scenario that it starts from, when that run matches, and `compare` uses
-the same run. `--base RUN` names another base run for both, and `--cold` starts afresh. `--option keep_shadow_prices=true` keeps the base's prices as they are.
+A scenario runs only the steps from its change on and takes the ones before from `runs/base`; the first line says how many (`taking 33 of 45 steps from runs/base`), or why every step runs. So run the project as it is first, with the same version and data.
+Its loop and shadow prices start from those of `runs/base`, or of the run of the scenario that it starts from, when that run matches, and `compare` uses
+the same run. `--base RUN` names another base run for all of this, and `--cold` runs every step afresh. `--option keep_shadow_prices=true` keeps the base's prices as they are.
 
 ## How sure a result is: a study
 

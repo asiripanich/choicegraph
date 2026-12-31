@@ -266,45 +266,21 @@ turn. Each run divides its households [for its share of the cores](workers-memor
 
 Runs one after another each draw their [screen](cli.md#run); of runs at the same time you see a line when each starts and
 ends, and the rest is in each run's `run.log`. A run that fails is reported and the others still run. A misspelt name stops
-all of them.
+all of them. A scenario waits for the one that it [starts from](future-years.md), to take steps from it.
 
 (starting-from-the-base-run)=
 
 ### Starting from another run
 
-A scenario's run starts from what an earlier run found: that of the scenario it [starts from](future-years.md), else `runs/base`. The earlier run must have
-finished with the same seed, flow, packages, mode and options. The first lines say which it is:
-
-```text
-loop: starts from the final road times of runs/base (its skim version 4); --cold starts from the project's skims
-shadow prices: start from those of runs/base; --cold starts afresh
-```
-
-**A [loop](models/loops.md)** between demand and supply starts from the base's final road times, which saves passes when the scenario leaves
-the roads much as they were. On `examples/mtc/loop` (5,000 households) the base takes 3 passes and a scenario that changes nothing 2.
-`dearer_driving` takes 4 with or without this start, as a handful of its about 350 car trips can add a pass.
-The two `dearer_driving` runs ended 1.3% apart in vehicle hours.
-
-- Only the loop starts there. The steps before it read the skims that the base's read.
-- The run's folder gets the road times as links (copies where the disk cannot link), so the base can be run again later.
-- A scenario whose `skims:` names another store starts from that store's times; with `times:` alone it starts from the base's.
-
-**[Shadow prices](models/shadow-pricing.md#results-and-saved-prices)** start from the base's, with or without a loop. A zone whose target changed,
-because the scenario moves jobs or school places, starts afresh. So does every zone with the `simulation` method. A model that
-the scenario leaves alone fits in its first round and makes the base's choices.
-
-Without a base to start from, the run says why and starts cold, as the base did. `--cold` does so anyway. `--base RUN` names another
-base run, by name or folder:
+**A scenario runs only the steps from its change on.** The steps before it would do again what they did in `runs/base`, so it takes them from there, with the same results:
 
 ```console
-$ choicegraph run . --name base_2000 --option households=2000
-$ choicegraph run . --scenario dearer_driving --option households=2000 --base base_2000
+$ choicegraph run . --scenario slower_transit
+taking 33 of 45 steps from runs/base, starting at stop_frequency
 ```
 
-That run must fit as `runs/base` would: one with other options, or of a scenario that this one does not start from, is no base. `compare` then puts the
-scenario beside it unless you give another. `run.json` names what the run started from (`base_run`, `warm_start`, `warm_prices`). A run
-[carried on from a checkpoint](models/call.md#carrying-on-from-a-checkpoint) starts as the checkpoint's run did, and warns
-when it cannot, because the base was run again since or is gone.
+Its loop and its shadow prices start from what that run ended on. `--cold` runs every step afresh, and `--base RUN` names another run to start from.
+[What a scenario takes from its base](scenario-reuse.md) says how much this saves, and when every step runs.
 
 (scenario-or-extends)=
 
@@ -323,6 +299,7 @@ when it cannot, because the base was run again since or is gone.
 :hidden:
 
 A future year <future-years>
+What it takes from its base <scenario-reuse>
 One group of people <one-group>
 Other model terms <other-terms>
 A value that meets a goal <find-a-value>
