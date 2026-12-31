@@ -252,7 +252,7 @@ likely choice of each kind first), **Most trips** and **Number**.
 <details>
 <summary>What the least likely choices tell you, and what a random household does</summary>
 
-**The first of a list are there because they are unusual.** A few random households show what an ordinary day in your run looks like. Each is as likely as the others, so some stay at home. Go back in the browser for the one before.
+**The first of a list are there because they are unusual.** A few random households show what an ordinary day in your run looks like. Each is as likely as the others, so some stay at home. **‹** goes back to the one before.
 
 **Rare means rare for its kind.** A choice is set beside all others that the same model made in the run. One in 100 is always among the least likely 1%, so a single
 one says little. When many of one kind look odd in the same way, look at that model.

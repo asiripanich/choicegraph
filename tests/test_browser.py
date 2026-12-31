@@ -5120,6 +5120,12 @@ def test_a_random_household_is_one_click_away(days, page):
     sees(page, f"household {its}", "aside")  # everyone in it, not one person
     page.go_back()
     arrives(page, address("base", WORKERS, 1))
+    page.go_forward()
+    arrives(page, address("base", its))
+    before = page.get_by_role("button", name="The household before")
+    before.click()  # the way back, also when the household is in no page of the list
+    arrives(page, address("base", WORKERS, 1))
+    assert before.evaluate("e => e === document.activeElement") or page.evaluate("navigator.vendor").startswith("Apple")
 
     page.route("**/api/random?*", lambda route: route.fulfill(status=409, json={"error": "the run is gone"}))
     button.click()

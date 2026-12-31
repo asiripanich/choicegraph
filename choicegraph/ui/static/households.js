@@ -77,6 +77,9 @@ export function ExplainScreen({ place, visit, toRun, signature }) {
   const picked = useRef(null);  // the run that was picked last in the menu, until the address changes or the screen goes
   useEffect(() => () => { picked.current = null; }, [run, id, place.n, place.choice]);
   const picking = useRef(null);  // a random household is being picked, until the address changes or the screen goes
+  const [trail, setTrail] = useKept("households.trail", {});  // household -> the place that Random led to it from, for the button ‹
+  const from = trail[`${run}/${id}`];
+  const retrace = from && (() => { const { [`${run}/${id}`]: _, ...rest } = trail; setTrail(rest); visit(from); });
   const [unpicked, setUnpicked] = useState(null);  // why there is none
   useEffect(() => () => { picking.current = null; setUnpicked(null); }, [run, id, place.n, place.choice]);
   useEffect(() => () => clock.stop(), [clock]);
@@ -96,7 +99,7 @@ export function ExplainScreen({ place, visit, toRun, signature }) {
   // goes to a household, a person or a choice of the one that is shown; what stands after it in the address goes
   const open = (to) => {
     const c = to.choice && h.choice(to.choice);
-    if (to.id !== undefined) setLacks(null);
+    if (to.id !== undefined) { setLacks(null); setTrail({}); }
     if (to.id !== undefined) visit({ run, id: String(to.id) });
     else visit({ run: h.run, id: String(h.id), n: c ? dayOf(c, n) : to.n, choice: c && c.id });  // of the one that is seen, also while the next is on its way
   };
@@ -109,7 +112,11 @@ export function ExplainScreen({ place, visit, toRun, signature }) {
     const its = await api(asks("random", { run, but: id || "" })).catch((e) => ({ wrong: e }));
     if (picking.current !== mine) return;
     picking.current = null;
-    if (its.id !== undefined) { setLacks(null); visit({ run: its.run, id: String(its.id) }); }
+    if (its.id !== undefined) {
+      setLacks(null);
+      if (id) setTrail({ ...trail, [`${its.run}/${its.id}`]: place });
+      visit({ run: its.run, id: String(its.id) });
+    }
     else if (!its.wrong.stopped) setUnpicked(String(its.wrong.message || its.wrong));  // when the app has stopped, the page above says so
   };
   // the same day or choice in another run, or its first household when it does not have this one
@@ -130,7 +137,7 @@ export function ExplainScreen({ place, visit, toRun, signature }) {
   const way = !gone || !list.fresh && !list.error ? "" : here ? "Open the first household of this run" : run && run !== newest ? "Open the newest run" : "";
   const out = () => { setFinder({ ...finder, page: 0, find: "" }); visit(here ? { run } : {}); };
   return html`<main class="hh" aria-busy=${!!moving || !ready && !failed}>
-    <${Bar} place=${place} visit=${visit} h=${gone ? null : h} n=${n} list=${list} finder=${finder} setFinder=${setFinder} open=${open} rerun=${rerun} random=${random} moving=${moving} />
+    <${Bar} place=${place} visit=${visit} h=${gone ? null : h} n=${n} list=${list} finder=${finder} setFinder=${setFinder} open=${open} rerun=${rerun} random=${random} retrace=${retrace} moving=${moving} />
     <div role="status">${lacks && lacks.run === run && !failed ? html`<p class="hh-note"><span class="mono">${run}</span> has no household ${lacks.id}.${" "}
       This is the first of its list. <button class="link" onClick=${() => setLacks(null)}>Close</button></p>` : null}</div>
     ${unpicked && !failed ? html`<div class="notice" role="alert"><span>${ended(unpicked)}</span></div>` : null}
@@ -144,14 +151,15 @@ export function ExplainScreen({ place, visit, toRun, signature }) {
 const dayOf = (c, n) => c.who.length === 1 ? c.who[0] : c.who.includes(n) ? n : 0;
 
 // ---------------------------------------------------------------------- the bar
-function Bar({ place, visit, h, n, list, finder, setFinder, open, rerun, random, moving }) {
+function Bar({ place, visit, h, n, list, finder, setFinder, open, rerun, random, retrace, moving }) {
   const all = list.answer;
   const chips = useRef(null);
   const over = useRef(0);  // 1 or -1: gone over the end of the page, so the first or last household of the next one is wanted
   const rows = all ? all.rows : [], at = rows.findIndex((r) => String(r.id) === place.id);
-  const more = (by) => all && (at < 0 ? by > 0 && rows.length > 0 : !!rows[at + by] || all.page + by >= 0 && all.page + by < all.pages);
+  const more = (by) => by < 0 && retrace || all && (at < 0 ? by > 0 && rows.length > 0 : !!rows[at + by] || all.page + by >= 0 && all.page + by < all.pages);
   const step = (by) => {
-    if (!list.fresh) return;
+    if (by < 0 && retrace) { retrace(); return; }
+    if (!list.fresh || !more(by)) return;
     if (rows[at + by]) { open({ id: rows[at + by].id }); return; }
     over.current = by;
     setFinder({ ...finder, page: all.page + by });
@@ -168,7 +176,8 @@ function Bar({ place, visit, h, n, list, finder, setFinder, open, rerun, random,
     const a = on.offsetLeft - row.offsetLeft - 14, b = a + on.offsetWidth + 28;
     if (a < row.scrollLeft) row.scrollLeft = a; else if (b > row.scrollLeft + row.clientWidth) row.scrollLeft = b - row.clientWidth;
   }, [h, n]);
-  const stepper = (by, sign, says) => html`<button aria-label=${says} title=${`${says} in the list`} disabled=${!more(by)} onClick=${() => step(by)}>${sign}</button>`;
+  // one that leads nowhere is still a place for the keyboard, which may have just pressed it
+  const stepper = (by, sign, says) => html`<button aria-label=${says} title=${by < 0 && retrace ? says : at < 0 && by > 0 ? "The first household in the list" : `${says} in the list`} aria-disabled=${!more(by)} onClick=${() => step(by)}>${sign}</button>`;
   const chip = (k, body) => html`<button class="hh-chip" aria-pressed=${n === k} onClick=${() => open({ n: k })}>${body}</button>`;
   const runs = all ? all.runs : [], run = place.run || all && all.run, its = runs.find((r) => r.name === run);
   return html`<div class="hh-bar">
