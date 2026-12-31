@@ -443,7 +443,7 @@ class Board:
         panel: str = "",
         filters: Mapping[str, str] | None = None,
         by: tuple[str, str] | None = None,
-        likely: bool = False,
+        likely: int = 0,
     ) -> dict:
         """What the choosers of a decision could choose in the run (of several seeds, the first), beside what they chose
         (core.dashboard.could)."""

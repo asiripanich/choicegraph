@@ -121,7 +121,7 @@ class Dashboard:
         panel: str,
         filters: Mapping[str, str],
         by: tuple[str, str] | None,
-        likely: bool,
+        likely: int,
         page: str = "",
         asked: int = 0,
     ) -> dict:
@@ -596,13 +596,15 @@ def ask(dashboard: Dashboard, route: str, query: Mapping[str, str]) -> dict | No
         )
     run, table = query.get("run", ""), query.get("table", "")
     if route == "could":
+        from ..core.panels.choice_sets import LEASTS  # it loads polars, which the app starts without
+
         of, _, column = query.get("by", "").partition(".")
         return dashboard.could(
             run,
             query.get("panel", ""),
             _filters(query.get("filters", "")),
             (of, column) if column else None,
-            query.get("likely") == "1",
+            next((n for n in LEASTS if str(n) == query.get("likely")), 0),
             query.get("page", ""),
             _count(query.get("asked") or "0"),
         )
