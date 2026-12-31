@@ -79,7 +79,7 @@ BLOCKS = {
 CHUNK_MB = {
     "type": ["number", "null"],
     "exclusiveMinimum": 0,
-    "description": "memory budget in MB (256 by default), or null for none",
+    "description": "memory budget in MB (512 by default), or null for none",
     "title": "Memory for one chunk",
 }
 

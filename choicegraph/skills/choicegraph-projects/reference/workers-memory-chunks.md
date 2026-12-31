@@ -219,7 +219,7 @@ adds up the blocks' trip matrices, averages them with the earlier passes and ass
 ## Chunks: `chunk_mb`
 
 Inside every process a step computes utilities for its choosers a chunk at a time, so a step's working arrays stay
-within `chunk_mb` (default 256 MB). Chunks do not split the run across processes and do not change a choice. Set
+within `chunk_mb` (default 512 MB). Chunks do not split the run across processes and do not change a choice. Set
 `chunk_mb:` in local.yaml or on a step to use more or less; `chunk_mb: null` runs all choosers at once. A step that
 must bind every row at once says why in the `all_at_once` column of steps.csv.
 [Detail](packages.md#memory).
