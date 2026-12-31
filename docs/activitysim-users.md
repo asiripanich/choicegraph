@@ -78,8 +78,8 @@ Each point is one choice made to fix something ActivitySim users run into.
 1. **A model is YAML, and it is checked before it runs.** A spec's terms are formulas, not Python. So
    `choicegraph lint` checks every model, link and column without loading data, at once, and a typo stops
    the run before the first model instead of an hour in.
-2. **It is faster and uses less memory.** 3 to 7 times faster than ActivitySim 1.6 with sharrow, with a
-   half to a fifth of its peak memory ([why](why-faster.md)). The whole MTC region runs in one go on a laptop.
+2. **It is faster and uses less memory.** The whole MTC region runs on a laptop in 4.8 minutes and 12.2 GB. ActivitySim's
+   best published figures are 110 minutes and 145 GB, on other machines ([sources](performance.md#against-activitysim)).
 3. **Memory needs no setting.** A run looks at the free memory and the cores, and works out how to split the households.
    `--memory 16` holds it to less. There is no chunk training, and the choices are the same however the run is split.
 4. **A choice does not move unless its options changed.** By default each chooser keeps its own random error
