@@ -92,6 +92,7 @@ What the Help panel of the app says is in `docs/_help.yaml`: a new screen gets i
 A test fails for a command, a chat tool, a public Python name or a screen of the app that it lacks (`tests/test_features.py`).
 A docs page shows at most 2,500 words outside code and folds (`tests/test_docs_length.py`): split it, and leave `(old-heading)=` where a section was, so that links to it still work.
 
+A time or amount of memory on the README or a main page goes in `docs/_figures.yaml` too, with what it was measured on (`tests/test_figures.py`).
 A release's description is `.github/release-notes/X.Y.Z.md`, in the layout of `TEMPLATE.md` there (`scripts/release_notes.py check`, held by `tests/test_release_notes.py`). `release-draft.yml` makes
 the draft release by itself once the tests and the browser tests of `main` pass; the maintainer presses Publish. Never publish a release for them ([steps](docs/develop/workflow.md#making-a-release)).
 
