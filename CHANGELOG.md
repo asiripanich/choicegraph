@@ -21,6 +21,7 @@ can change between releases, and no compatibility shims are kept.
   leaves out ([fetch](docs/cli.md#fetch)).
 - **The app no longer stops for a moment at a word with many spaces after it** in the box of a formula, and a coefficient's name with many spaces is read at once.
 - **The app checks the name of a page file before it looks for it**, which matters on Windows.
+- **The app no longer loses a click when an answer comes in the middle of it.** The answer could move the button away before the click ended. It now waits until the button is let go, for a second at most.
 - **The app says to open only projects that you trust** where you pick a folder, as a project can run code. [SECURITY.md](https://github.com/asiripanich/choicegraph/blob/main/SECURITY.md) says how to report a weakness in private.
 - **The MTC starter's data comes from ActivitySim 1.6.0**, not from its newest version of the day. The files are the same today.
 - **A model step works in chunks of 512 MB, not 256 MB, unless `chunk_mb` says another.** Runs are a little faster and hold a little more memory at their peak. The choices are the same.
