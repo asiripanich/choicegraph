@@ -163,6 +163,15 @@ VIDEOS = (
         section="#what-a-run-picks",
     ),
     Video(
+        "run-only-what-a-scenario-changes",
+        "Run only what a scenario changes",
+        "1:01",
+        "scenario-reuse",
+        "A scenario takes the steps before its change from the base run, with the same choices. When the data or the code changed, every step runs, and the first line says why.",
+        "Run on a cloud machine with 4 cores and 16 GB, December 2026",
+        commit="3b721c965c0ec5f3fd17bb3151cbedb581da3321",
+    ),
+    Video(
         "carry-on-in-blocks",
         "Carry on a large run from the middle",
         "0:59",

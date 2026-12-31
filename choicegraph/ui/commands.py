@@ -45,6 +45,7 @@ from ..core.launch import parse_workers
 from ..core.saved import runs, seeds, warm
 from ..core.settings import options as project_options, scenarios, studies
 from ..core.settings.project_decl import ProjectDecl
+from ..core.settings.save import AUTO
 from ..core.world.store import parse_sample
 from ..errors import ChoicegraphError, SpecError
 from ..machine import cores
@@ -487,7 +488,7 @@ def holds(decl: ProjectDecl) -> dict:
         "seed": str(decl.seed),
         "memory": "automatic" if decl.memory_gb is None else f"{decl.memory_gb:g} GB",
         "cores": str(decl.cores or f"all {cores.machine()}"),
-        "checkpoint": decl.save.checkpoints.on,
+        "checkpoint": "auto" if (every := decl.save.checkpoints).steps == AUTO else "set" if every.on else "",
         "base": warm.bases(decl)[-1],
         "options": {name: text_of(value) for name, value in own_options(decl).items()},
     }

@@ -78,7 +78,7 @@ export function RunScreen({ project, order, reads, picked, of, see, calibrates, 
   const told = useAnswer(data && name && !itself ? `progress?name=${encodeURIComponent(name)}` : null, live.includes(name) || mine && mine.state === "running" ? 1000 : 0, `${row && `${row.started} ${row.status}`} ${mine && mine.state}`, setError);
   // what the form said of a run that carries on from another, until its folder says so itself
   const run = itself ? took && !active.carried_on && active.running && active.name === took.name ? { ...active, carried_on: took } : active : told;
-  const last = saved.find((r) => r.outcome === "finished" && r.name !== name && r.seconds != null);
+  const last = saved.find((r) => r.outcome === "finished" && r.whole && r.name !== name && r.seconds != null);
   const before = useAnswer(run && run.running && last ? `progress?name=${encodeURIComponent(last.name)}` : null, 0, 0, setError);
   useEffect(() => { setView(null); setFollow(true); }, [name, run && run.running]);
   useEffect(() => { if (going) setAsks(false); }, [going]);
@@ -212,7 +212,7 @@ function Bar({ it, name, row, mine, live, saved, show, home, picked, ask, rows, 
       ${going || home ? null : html`<button class="btn strong" onClick=${() => ask(true)}>Start a run</button>`}
       ${home ? html`<button class="btn strong r-phone" onClick=${() => ask(true)}>Start a run</button>` : null}
     </span>
-    ${status === "failed" ? html`<p class="r-why r-phone">${broke ? `${said(broke)}: ` : ""}${reason(run.message)}</p>` : null}`;
+    ${status === "failed" ? html`<p class="r-why r-phone">${broke ? `${said(broke)}: ` : ""}${reason(run.message)}</p>` : html`<div class="r-took r-phone"><${TookFrom} it=${it} /></div>`}`;
 }
 
 // ---------------------------------------------------------------------- the panel, with nothing picked: how the run goes, or went
@@ -236,7 +236,7 @@ function HowItGoes({ it, name, mine, among, listed, busy, broke, carry, pick, se
     ${goes ? html`<div>${busy.length ? html`<h4>Now</h4><ul>${busy.map((id) => html`<li key=${id}>${link(id)} <em>${text(id)}</em></li>`)}</ul>` : study && it.began ? null : html`<p>${it.began ? "Between two steps…" : run.console.some((l) => l.startsWith("kernels: compiling")) ? "Getting the models ready. The first run does this, which can take a minute or two. Later runs start in seconds." : "Reading the project and the inputs…"}</p>`}</div>` : null}
     ${status === "finished" ? html`<p>${study ? "The graph shows the project as it is, the study's first run. " : settled ? `The loop settled after ${passes(settled.iteration)}. ` : cutOff ? `The loop made all its ${passes(cutOff.iteration)} and had not settled. ` : ""}Pick a step to see its time${it.loops.length ? " in each pass" : ""}.</p>
       <div class="run-tools"><button class=${`btn${among ? "" : " strong"}`} onClick=${() => see(who)}>See the ${c ? "report" : "results"}</button></div>` : null}
-    ${goes ? null : html`<${TookFrom} it=${it} compare=${status === "finished" && others.some((r) => r.name === run.carried_on?.run && r.outcome === "finished") ? () => beside(run.carried_on.run) : null} />`}
+    <${TookFrom} it=${it} compare=${status === "finished" && others.some((r) => r.name === run.carried_on?.run && r.outcome === "finished") ? () => beside(run.carried_on.run) : null} />
     <${Longest} it=${it} pick=${pick} />
     ${run.command ? html`<h4>The command</h4><p class="r-cmd"><code>${run.command}</code></p>` : null}`;
 }

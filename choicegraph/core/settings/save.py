@@ -2,13 +2,13 @@
 
     save:
       reasons: 1%              # whose reasons the choice log keeps, for `choicegraph explain` (core.choices.reasons)
-      checkpoints: all         # checkpoints to carry on from: all, none, or a list of steps (core.saved.checkpoints)
+      checkpoints: all         # checkpoints to carry on from: all, stages, none, or a list of steps (core.saved.checkpoints)
       state: false             # keep the results only: leave out what explain, load and a warm start read
       margin: true             # keep how far ahead of the runner-up each choice came, a column of the choice log
       passes: all              # keep each pass of a loop, to debug it: all, none, [1, 2] or {last: 3} (core.saved.passes)
 
-Every key may be left out: a run then keeps no reasons, no checkpoints, no passes and no margin, and keeps its state: the tables, the
-choices and the road times its loops wrote. They are nearly all of a run's disk use, so a project that compares many
+Every key may be left out: a run then keeps no reasons, no passes and no margin, checkpoints after each stage when scenarios
+start from it (core.launch), and its state: the tables, the choices and the road times its loops wrote. They are nearly all of a run's disk use, so a project that compares many
 scenarios can drop them once each run has finished (core.saved.state `drop`). What is in outputs/ (tables, summaries,
 matrices, the loop's record) and the shadow prices are always kept.
 """
@@ -25,48 +25,51 @@ from .options import MARGIN_OPTION, PASSES_OPTION, STATE_OPTION
 
 KEY = "save"
 KEYS = ("reasons", "state", "checkpoints", "margin", "passes")
+AUTO = "auto"
 KEEP = ("all", "latest")  # how many checkpoints are kept
 
 
 @dataclass(frozen=True)
 class Checkpoint:
-    """What a run checkpoints: the steps (none, all, or their names) and how many folders are kept."""
+    """What a run checkpoints: the steps (none, all, stages for the last of each stage, or their names) and how many folders
+    are kept. auto, where nobody says: none or stages, by the run (core.launch)."""
 
     steps: str | tuple[str, ...] = "none"
     keep: str = "all"
 
     @property
     def on(self) -> bool:
-        return self.steps != "none"
+        return self.steps not in ("none", AUTO)
 
     @property
     def names(self) -> tuple[str, ...]:
-        """The steps it names, as they were written; all and none name no step."""
+        """The steps it names, as they were written; a word for several names no step."""
         return self.steps if isinstance(self.steps, tuple) else ()
 
 
-NO_CHECKPOINTS = Checkpoint()
+NO_CHECKPOINTS, STAGES = Checkpoint(), Checkpoint("stages")
+WORDS = ("all", "stages", "none")
 
 
 def parse_checkpoints(raw: object, where: str) -> Checkpoint:
-    """checkpoints: of save: in project.yaml, or --checkpoint: all, none, a list of steps, or {steps:, keep:}."""
+    """checkpoints: of save: in project.yaml, or --checkpoint: all, stages, none, a list of steps, or {steps:, keep:}."""
     if raw is None:
-        return Checkpoint()
+        return Checkpoint(AUTO)
     keep = "all"
     if isinstance(raw, dict):
         if set(raw) - {"steps", "keep"}:
             raise SpecError(f"{where} takes steps: and keep:")
         keep = str(raw.get("keep", "all"))
-        raw = raw.get("steps", "none")
+        raw = raw.get("steps", AUTO)
     if keep not in KEEP:
         raise SpecError(f"{where} keep: is {' or '.join(KEEP)}, got {keep!r}")
     if isinstance(raw, str):
-        if raw in ("all", "none"):
+        if raw in (*WORDS, AUTO):
             return Checkpoint(raw, keep)
         raw = [s.strip() for s in raw.split(",") if s.strip()]  # the command line's a,b
     if isinstance(raw, list) and raw and all(isinstance(s, str) for s in raw):
         return Checkpoint(tuple(raw), keep)
-    raise SpecError(f"{where} is all, none or a list of step names, got {raw!r}")
+    raise SpecError(f"{where} is all, stages, none or a list of step names, got {raw!r}")
 
 
 @dataclass(frozen=True)
@@ -114,7 +117,7 @@ def parse_passes(raw: object, where: str) -> Passes:
 class Save:
     reasons: Reasons = NONE  # whose reasons the choice log keeps
     state: bool = True  # keep the world, the choice log and the loops' road times
-    checkpoints: Checkpoint = field(default_factory=Checkpoint)  # the checkpoints written as the run goes
+    checkpoints: Checkpoint = Checkpoint(AUTO)  # the checkpoints written as the run goes
     margin: bool = False  # keep the choice log's margin column, which nothing reads back and which is random digits
     passes: Passes = field(default_factory=Passes)  # the passes of a loop kept whole, to debug it
 

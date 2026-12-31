@@ -31,13 +31,14 @@ from ..panels.kept import to_keep
 from ..reporting.board import Board
 from ..reporting.colour import mark
 from ..saved import runs
+from ..saved.checkpoints import Under
 from ..saved.warm import COLD, Warm
 from ..settings.save import NO_CHECKPOINTS, Checkpoint
 from ..world.links import partitioned_entities
 from .block_plan import Part, Plan
 from .hub import Hub, Outcome
 from .passes import before_the_blocks, first_pass, run_passes
-from .places import Before, Places, carry_on, wants
+from .places import Before, Places, carry_on, wanted
 from .processes import Job, hand_over_specs
 
 if TYPE_CHECKING:
@@ -59,6 +60,7 @@ def run(
     checkpoints: Checkpoint = NO_CHECKPOINTS,
     checkpoint: Path | None = None,
     carried_on: dict | None = None,
+    under: Under | None = None,
 ) -> Outcome:
     """Run what `request` asks for in `blocks` blocks, `at_once` of them at a time, by `plan` (which must have a split).
     With out, the saved run goes there as a run in one process saves it, under `name` (left out: the request's, or the
@@ -67,7 +69,8 @@ def run(
     one_pass: of a loop, only the households' steps of one pass, for `choicegraph tune` to time; no road assignment, no
     steps after the loop and no combine.
     checkpoints: those to make as it goes, of the ones that the plan can have (core.parallel.places). checkpoint: the one that
-    it carries on from, which `request` holds the settings of; carried_on: what run.json says of that."""
+    it carries on from, which `request` holds the settings of; carried_on: what run.json says of that; under: what this run
+    is, when it is not the rest of that one."""
     assert plan.split is not None, "a plan with no split runs in one piece"
     assert request.project is not None
     decl = request.decl()
@@ -85,6 +88,7 @@ def run(
         warm=warm,
         segments=None if out is None else to_keep(decl, decl.declarations(request.packages), request.options),
         carried_on=carried_on,
+        under=under,
         specs=hand_over_specs(),  # every block starts with what this process parsed and compiled
     )
     job = replace(job, folder=job.folder.resolve())
@@ -92,8 +96,8 @@ def run(
         divided = partitioned_entities(decl.declarations(request.packages))
         before = None if checkpoint is None else carry_on(checkpoint, job.folder, decl.root, divided)
         over = 0 if before is None else before.position
-        wanted = [p for p in plan.places() if p > over and wants(checkpoints, plan.steps[p - 1])]
-        places = Places.of(decl.root, job.folder, job.name, plan, checkpoints, wanted) if wanted and out else None
+        asked = [p for p in wanted(checkpoints, plan) if p > over]
+        places = Places.of(decl.root, job.folder, job.name, plan, checkpoints, asked) if asked and out else None
         if before is not None:
             job = replace(job, carried=before.carried)
         hub = Hub(job, board or Board(show=not request.quiet), own, places)

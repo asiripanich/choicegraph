@@ -29,6 +29,7 @@ from ..reporting import failure, runlog
 from ..reporting.board import Board, Lines
 from ..reporting.colour import mark
 from ..reporting.words import warnings_as_notes
+from ..saved.checkpoints import Under
 from ..saved.warm import COLD, Warm
 from ..steps.team import ALONE, BlockTeam, Carried, Team, _Member, add
 from ..world.layout import block_saves
@@ -59,6 +60,7 @@ class Job:
     # the segments whose tables the run works out as it ends (core.panels.kept); None: it keeps its state, or nothing
     segments: Mapping[str, Segment] | None = None
     carried_on: dict | None = None  # what run.json says of the run whose checkpoint this one carries on from
+    under: Under | None = None  # of one that is not the rest of that run (core.reuse)
     specs: Path | None = None  # the file of the specs the hub parsed and compiled (`hand_over_specs`)
     # ---- of one phase
     place: str = ""  # what the log and the errors call it: shared phase; pass 2, once

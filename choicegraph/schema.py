@@ -387,17 +387,23 @@ PROJECT = obj(
                     ),
                     "checkpoints": {
                         "anyOf": [
-                            {"enum": ["all", "none"]},
+                            {"enum": ["all", "stages", "none", "auto"]},
                             {"type": "array", "items": STR},
                             obj(
                                 {
-                                    "steps": {"anyOf": [{"enum": ["all", "none"]}, {"type": "array", "items": STR}]},
+                                    "steps": {
+                                        "anyOf": [
+                                            {"enum": ["all", "stages", "none", "auto"]},
+                                            {"type": "array", "items": STR},
+                                        ]
+                                    },
                                     "keep": {"enum": ["all", "latest"]},
                                 }
                             ),
                         ],
-                        "description": "checkpoints a run writes as it goes, to restart from: all, none (the default) or "
-                        "the steps; keep: latest leaves the newest",
+                        "description": "checkpoints a run writes as it goes, to carry on from: all, stages (after each "
+                        "stage), none or the steps; keep: latest leaves the newest. Default auto: stages for a run that "
+                        "scenarios start from, else none",
                         "title": "Checkpoints",
                     },
                     "passes": {

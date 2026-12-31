@@ -21,7 +21,7 @@ checkpoint.json in each folder says what the step wrote and what it linked.
 A run in blocks makes them too: each process saves its share after the wanted steps (`Writer.share`), and the hub puts the
 shares in one folder (core.parallel.places).
 
-project.yaml:   save: {checkpoints: all}          # or none, or [tour_mode, travel.accessibility]
+project.yaml:   save: {checkpoints: all}          # or stages (after each stage), none, or [tour_mode, travel.accessibility]
                 save: {checkpoints: {steps: all, keep: latest}}
 """
 
@@ -32,6 +32,7 @@ import filecmp
 import json
 import shutil
 from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -44,6 +45,22 @@ from . import runs, state
 
 if TYPE_CHECKING:
     from ..project import Project
+
+
+@dataclass(frozen=True)
+class Under:
+    """What a run that carries on from a checkpoint of another run is, where it is not the rest of that run: a pass of a
+    calibration, whose rows change only files that steps after the checkpoint read (core.calibration.calibrate), or a run of
+    its own that takes the steps before the checkpoint from there (core.reuse), which has options."""
+
+    scenario: str | None
+    options: dict[str, Any] | None = None  # those it was given; None: as that run's
+    base: str | Path | None = None  # the run that --base gave
+
+    @property
+    def own(self) -> Under | None:
+        """It, when it is a run of its own."""
+        return None if self.options is None else self
 
 
 class Reuse:
@@ -132,6 +149,8 @@ class Writer:
                 "to another folder"
             )
         self.steps = {project._in_run(name, "checkpoint") for name in spec.names}
+        if spec.steps == "stages":
+            self.steps = {project.plan.steps[k] for k in project.plan.stage_ends()}
         self.root, self.spec = root.resolve(), spec
 
     def after(self, plan, done: int) -> Path | None:
@@ -197,12 +216,18 @@ def checkpoints_of(folder: Path) -> list[tuple[Path, dict]]:
 
 
 def origin(checkpoint: str | Path) -> dict:
-    """What the run.json of a run that goes on from this checkpoint says of it: {run: whose it is, after: the last step that it
-    holds, as package.step}."""
-    meta = runs.read(checkpoint)
+    """What the run.json of a run that goes on from this checkpoint says of it: {run: whose it is (NAME, or NAME/seed_K), after: the
+    last step that it holds, as package.step}."""
+    meta, folder = runs.read(checkpoint), Path(checkpoint).absolute()
     saved = meta.get("state") or {}
     steps, upto = (saved.get("plan") or {}).get("steps") or [], saved.get("upto")
-    return {"run": meta.get("name"), "after": steps[upto[0] - 1] if upto and 0 < upto[0] <= len(steps) else None}
+    of = next(
+        (f for f in folder.parents if Layout(f).checkpoints == folder.parent), None
+    )  # none: a checkpoint of --until
+    return {
+        "run": meta.get("name") if of is None else runs.called(of),
+        "after": steps[upto[0] - 1] if upto and 0 < upto[0] <= len(steps) else None,
+    }
 
 
 def find(folder: str | Path, step: str | None = None) -> Path:
