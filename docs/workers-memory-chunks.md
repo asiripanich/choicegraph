@@ -101,6 +101,10 @@ its shadow prices. The run then says that the shared phase alone is over the bud
 
 ## Find the best number for your computer: `tune`
 
+```{raw} html
+:file: _generated/showcase/video-tune.html
+```
+
 ```
 choicegraph tune PROJECT
 ```
