@@ -251,7 +251,6 @@ def benchmark(asked: Benchmark, say: Callable[[str], None] = show) -> dict:
     decl = request.decl()
     stamp = datetime.now().strftime("%Y-%m-%dT%H-%M-%S")
     folder = Path(asked.out) if asked.out else decl.root / "benchmarks" / stamp
-    folder.mkdir(parents=True, exist_ok=True)
     name = decl.root.name
     # what a kept run must have in common with the runs still to do
     key = hashlib.sha256(json.dumps([runs.version(), str(decl.root.resolve()), *asked.flags]).encode()).hexdigest()[:16]
@@ -272,6 +271,7 @@ def benchmark(asked: Benchmark, say: Callable[[str], None] = show) -> dict:
     problems: list[str] = []
     if len(kept) < asked.times:
         problems = _ready(asked.anyway, say)
+        folder.mkdir(parents=True, exist_ok=True)  # not before: a refusal leaves nothing behind
         background = compile_ahead(replace(request, compile=True)) if request.compile else None
         if background is not None:
             say(mark("quiet", "  compiling the kernels first (not timed)"))
@@ -295,6 +295,7 @@ def benchmark(asked: Benchmark, say: Callable[[str], None] = show) -> dict:
 
     answer = middle(kept)
     by_time = sorted(kept, key=lambda r: r["seconds"])[len(kept) // 2]
+    folder.mkdir(parents=True, exist_ok=True)
     memory = machine_gb()
     result = {
         "project": name,

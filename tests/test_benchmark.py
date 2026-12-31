@@ -65,6 +65,13 @@ def test_how_much_of_a_file_is_in_memory(tmp_path):
     only.drop()  # whether the pages leave is the system's to say
 
 
+def test_a_refused_benchmark_leaves_nothing_behind(tmp_path, monkeypatch):
+    monkeypatch.setattr(benchmark, "unfit", lambda others: ["it is on battery"])
+    city = copy_city(tmp_path / "city")
+    assert main(["benchmark", str(city), "--out", str(tmp_path / "out")]) == 2
+    assert not (tmp_path / "out").exists() and not (city / "benchmarks").exists()
+
+
 def test_the_command_times_a_run_and_keeps_it(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr(benchmark, "unfit", lambda others: [])
     city = copy_city(tmp_path / "city")
