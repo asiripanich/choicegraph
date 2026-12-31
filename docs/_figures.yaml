@@ -14,6 +14,28 @@ readme_video:
   name: promo
 
 runs:
+  mac-whole-regions-0-6:
+    by: choicegraph
+    version: "0.6"
+    date: 2026-12-31
+    machine: Apple M3 Pro laptop, 11 cores, 36 GB, macOS
+    draws: monte_carlo
+    source: the MTC and SANDAG starters, 8 workers, --memory 20, shadow prices on; the Bay Area is the middle of three runs
+    figures:
+      - value: [5.1 min, 5.1 minutes]
+        pages: [README.md, docs/index.md, docs/why-faster.md, docs/activitysim-users.md, docs/status.md, docs/performance.md,
+             docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]
+      - value: 12.0 GB
+        pages: [README.md, docs/index.md, docs/why-faster.md, docs/performance.md,
+             docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]
+      - value: [109 min, 109 minutes]
+        pages: [README.md, docs/index.md, docs/why-faster.md, docs/performance.md,
+             docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]
+      - value: 17.1 GB
+        pages: [README.md, docs/index.md, docs/why-faster.md, docs/performance.md,
+             docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]
+      - {value: 37.9 GB, pages: [docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
+
   mac-region:
     by: choicegraph
     version: "0.6"
@@ -23,21 +45,16 @@ runs:
     source: the MTC starter with every household, at commit 438adb2a; the middle of three runs
     figures:
       - value: [4.8 min, 4.8 minutes]
-        pages: [README.md, docs/index.md, docs/activitysim-users.md, docs/performance.md, docs/status.md, docs/why-faster.md,
-             docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg,
-             docs/_static/performance/readme-dark.svg, docs/_static/performance/region-memory.svg]
+        pages: [docs/performance.md, docs/_static/performance/region-memory.svg]
       - value: 12.2 GB
-        pages: [README.md, docs/index.md, docs/activitysim-users.md, docs/performance.md, docs/why-faster.md,
-             docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg,
-             docs/_static/performance/readme-dark.svg, docs/_static/performance/region-memory.svg]
+        pages: [docs/performance.md, docs/why-faster.md, docs/_static/performance/region-memory.svg]
       - {value: 290.1 s, pages: [docs/performance.md]}
       - {value: 4.7 min, pages: [docs/performance.md]}
       - {value: 285.5 s, pages: [docs/performance.md]}
       - {value: 24 s, pages: [docs/performance.md, docs/status.md]}
       - {value: "2,210 s", pages: [docs/performance.md]}
       - {value: 20 GB, pages: [docs/performance.md]}
-      - {value: 3 GB, pages: [README.md, docs/performance.md, docs/_static/performance/region-vs.svg,
-                           docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
+      - {value: 3 GB, pages: [docs/performance.md]}
 
   mac-memory-option:
     by: choicegraph
@@ -177,9 +194,7 @@ runs:
     source: https://github.com/ActivitySim/activitysim-prototype-mtc/issues/12
     figures:
       - value: [110 min, 110 minutes]
-        pages: [README.md, docs/index.md, docs/activitysim-users.md, docs/performance.md, docs/why-faster.md,
-             docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg,
-             docs/_static/performance/readme-dark.svg]
+        pages: [docs/performance.md]
 
   activitysim-least-memory:
     by: ActivitySim
@@ -193,8 +208,7 @@ runs:
              docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg,
              docs/_static/performance/readme-dark.svg, docs/_static/performance/region-cloud.svg]
       - value: 10.7 hours
-        pages: [README.md, docs/index.md, docs/performance.md, docs/why-faster.md, docs/_static/performance/region-vs.svg,
-             docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]
+        pages: [docs/performance.md]
       - {value: 7.7 hours, pages: [docs/performance.md]}
       - {value: 163 GB, pages: [docs/performance.md]}
 
@@ -206,9 +220,9 @@ runs:
     source: https://activitysim.github.io/activitysim/v1.6.0/users-guide/example_performance.html and sandag-abm3-example issue 7
     figures:
       - {value: 141.4 minutes, pages: [docs/performance.md]}
-      - {value: [254 min, 4 h 14 min, 4 hours 14 minutes], pages: [docs/performance.md, docs/_static/performance/region-cloud.svg]}
-      - {value: [310 min, 5 h 10 min, 5 hours 10 minutes], pages: [docs/performance.md, docs/_static/performance/region-cloud.svg]}
-      - {value: 540 GB, pages: [docs/performance.md, docs/_static/performance/region-cloud.svg]}
+      - {value: [254 min, 254 minutes, 4 h 14 min, 4 hours 14 minutes], pages: [docs/performance.md, docs/_static/performance/region-cloud.svg, README.md, docs/index.md, docs/why-faster.md, docs/activitysim-users.md, docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
+      - {value: [310 min, 310 minutes, 5 h 10 min, 5 hours 10 minutes], pages: [docs/performance.md, docs/_static/performance/region-cloud.svg, README.md, docs/index.md, docs/why-faster.md, docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
+      - {value: 540 GB, pages: [docs/performance.md, docs/_static/performance/region-cloud.svg, README.md, docs/index.md, docs/why-faster.md, docs/_static/performance/region-vs.svg, docs/_static/performance/readme-light.svg, docs/_static/performance/readme-dark.svg]}
 
 # On these pages every time and every amount of memory is one of the figures above, one of its run's machine, or one of
 # `not_figures`. A page not listed here is only held to show what is listed for it.

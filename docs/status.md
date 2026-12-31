@@ -6,7 +6,7 @@ know of. This page lists what works today, what is experimental and what is miss
 | How fast | Households | Machine | Time |
 | --- | --- | --- | --- |
 | the models alone | 50,000 | a laptop, 11 cores | 24 s |
-| the models alone | the whole Bay Area, 2.9 million | 8 cores | 4.8 minutes |
+| the models alone | the whole Bay Area, 2.9 million | 8 cores | 5.1 minutes |
 | with the road assignment loop, until the car trips settle | the whole Bay Area | 4 cores, 16 GB | 76 minutes |
 
 [Performance](performance.md) has how the first two were measured.
