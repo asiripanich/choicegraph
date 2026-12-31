@@ -82,10 +82,9 @@ choicegraph ui
 
 The rest is in the app:
 
-1. **Make a project.** Keep the starter **MTC**, type a name and press **Make it**. It is ActivitySim's prototype_mtc example: 25 zones of San Francisco and 5,000 households.
-2. **Bring the data.** Press **Get it**, 4.7 MB.
-3. **Run it.** Press **Start the run**. The first run takes a minute or two, most of it compiling the models. Later runs take seconds.
-4. **Ask what if.** Under **Scenarios**, make driving cost twice as much, run it, and **Results** shows the change with its range of chance.
+1. **Make a project.** Keep **Bay Area (MTC)**, type a name and press **Create and download 8 MB**. It is ActivitySim's prototype_mtc example: 25 zones of San Francisco and 5,000 households. The other examples, such as Brisbane, are in the same list.
+2. **Run it.** Once the data is there, press **Start the run**. The first run takes a minute or two, most of it compiling the models. Later runs take seconds.
+3. **Ask what if.** Under **Scenarios**, make driving cost twice as much, run it, and **Results** shows the change with its range of chance.
 
 [Quickstart](https://cg.amarin.dev/dev/quickstart.html) shows each step, and [the same in a terminal](https://cg.amarin.dev/dev/quickstart.html#in-a-terminal).
 

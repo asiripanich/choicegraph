@@ -1,6 +1,6 @@
 # Quickstart
 
-**Two commands install choicegraph and open its app. In the app you make a project, bring its data, run it and see what a change does.** It takes
+**Two commands install choicegraph and open its app. In the app you make a project from an example, run it and see what a change does.** It takes
 about five minutes, and a minute or two of that is the first run, which gets the models ready.
 
 ```{raw} html
@@ -24,21 +24,22 @@ The app opens in your browser, and runs on your own computer. To look before you
 
 ## 2. Make a project
 
-Under **From a starter**, keep **MTC**, type a name such as `my_city`, and press **Make it** ([more on this page](ui-start.md)).
+Under **From a starter or an example**, keep **Bay Area (MTC)**, type a name such as `my_city`, and press **Create and download 8 MB**
+([the other examples](ui-start.md#a-new-project)).
 
-The project opens on its **Run** tab. It is ActivitySim's prototype_mtc example with its 33 models: 25 zones of San Francisco and 5,000 households.
+The project opens on its **Run** tab, and its data arrives by itself. It is ActivitySim's prototype_mtc example with its 33 models: 25 zones of San Francisco
+and 5,000 households. The files are ActivitySim's, under ActivitySim's licence, and the shapes of the zones are from the Metropolitan Transportation Commission.
 
-## 3. Bring the data and run it
+## 3. Run it
 
-1. Press **Get it**, then **Run it**. The example's data comes in, 4.7 MB. These are ActivitySim's files, under ActivitySim's licence.
-2. Press **Start the run**. The graph shows the time of each step.
+Press **Start the run**. The graph shows the time of each step.
 
 The first run takes a minute or two, most of it compiling the models. They are kept, so later runs take seconds ([more](performance.md#compiled-kernels)).
 
 ## 4. Look at the results
 
 - **Results** shows what people chose: how many tours and trips they made, how, when and where to ([Results](ui-results.md)).
-- **Explain** follows one household through its day, with the reason for each choice. Press **Get it** there once, for the shapes of the zones on its map (3 MB):
+- **Explain** follows one household through its day, with the reason for each choice:
 
 ![Three adults of zone 11 in San Francisco, in the app: a map of the zones with a line for each of their 12 trips, to work, for leisure and on
 errands; the timeline of their day below it; and beside it who they are and their least likely choices](ui-household-starter.png)
@@ -92,19 +93,19 @@ myregion/
   runs/                     each run is saved here
 ```
 
+(see-it-on-a-map)=
+
 ### Bring the data
 
-Download it into `inputs/`:
+Each project knows where its data comes from. This brings all of it into `inputs/`, with the shapes of the zones for the map of **Explain**:
 
 ```console
-$ cd inputs
-$ curl -fsSL --remote-name-all "https://raw.githubusercontent.com/ActivitySim/activitysim/v1.6.0/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"
-$ cd ..
+$ choicegraph fetch --all --run
 ```
 
-In Windows PowerShell 5.1, write `curl.exe` in place of `curl`.
+Without `--run` it shows the commands and starts none ([fetch](cli.md#fetch)).
 
-`choicegraph lint .` checks the project without loading data, and says which files and columns are missing. For a file it shows the command above, with the paths filled in.
+`choicegraph lint .` checks the project without loading data, and says which files and columns are missing. For a file it shows the command that brings it.
 
 ### Run it
 
@@ -140,16 +141,7 @@ print(trips.group_by("trip_mode").len().sort("len", descending=True))
 
 A rerun replaces `runs/base` once it finishes; `--name other` keeps both.
 
-(see-it-on-a-map)=
-
-For the map of Explain, bring the shapes of the zones, which no run needs, and open the app:
-
-```console
-$ cd inputs
-$ curl -fsSL --remote-name-all "https://raw.githubusercontent.com/BayAreaMetro/travel-model-one/1b4bea5ae8dc967b99629ce6a2e0857aac575069/utilities/geographies/bayarea_rtaz1454_rev1_WGS84.{shp,dbf,prj}"
-$ cd ..
-$ choicegraph ui .
-```
+`choicegraph ui .` opens the same project in the app, with its runs on charts and maps.
 
 ### Edit the files
 
