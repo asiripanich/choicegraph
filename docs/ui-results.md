@@ -244,10 +244,10 @@ only trips that take a car of the household for certain, as when someone drives 
 
 ![The list of households, the least likely choices first: each row has the people, the place they live in, the choice it is listed for with its probability, the trips and the cars](ui-household-find.png)
 
-**Find a household** takes a number, or a part of the name of the place they live in. The list has three orders: **Least likely** (the household with the least
+**Find a household** takes a number or a part of a place's name. The list has three orders: **Least likely** (the least
 likely choice of each kind first), **Most trips** and **Number**.
 
-**Random**, the button with a die, opens any household of the run. Click again for another.
+**Random**, the button with a die, opens any household.
 
 <details>
 <summary>What the least likely choices tell you, and what a random household does</summary>
