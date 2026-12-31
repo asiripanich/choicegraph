@@ -204,37 +204,47 @@ def gaps(path):
 
 
 def region_vs():
-    """The whole region: choicegraph beside ActivitySim's best published time and memory. Returns the SVG."""
-    left, plot = 170, 300
-    panels = [  # title, y, rows: name, value, colour, what the bar says, the rest of the line
+    """The two whole regions: choicegraph 0.6 beside ActivitySim's published time and memory. Returns the SVG."""
+    left, plot = 230, 290
+    panels = [  # title, rows: name, value, colour, what the bar says, the rest of the line
         (
             "Run time (shorter is faster)",
-            66,
             [
-                ("choicegraph 0.6", 4.8, CG, "4.8 minutes", ""),
-                ("ActivitySim", 110, ASIM, "110 minutes", "24 processes"),
+                ("Bay Area, choicegraph 0.6", 5.1, CG, "5.1 minutes", ""),
+                ("Bay Area, ActivitySim", 254, ASIM, "254 minutes", "4 cores"),
+                ("San Diego, choicegraph 0.6", 109, CG, "109 minutes", ""),
+                ("San Diego, ActivitySim", 310, ASIM, "310 minutes", "4 cores"),
             ],
         ),
         (
             "Peak memory (shorter is smaller)",
-            160,
             [
-                ("choicegraph 0.6", 12.2, CG, "12.2 GB", "without the shared skims"),
-                ("ActivitySim", 145, ASIM, "145 GB", "one process, another run"),
+                ("Bay Area, choicegraph 0.6", 12.0, CG, "12.0 GB", "without the skims"),
+                ("Bay Area, ActivitySim", 145, ASIM, "about 145 GB", "one process"),
+                ("San Diego, choicegraph 0.6", 17.1, CG, "17.1 GB", "without the skims"),
+                ("San Diego, ActivitySim", 540, ASIM, "about 540 GB", "one process"),
             ],
         ),
     ]
-    out = [
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 344" width="760" height="344" '
-        f'font-family="{FONT}" font-size="13" fill="{TEXT}">',
-        f'<rect width="760" height="344" rx="8" fill="{PAPER}"/>',
-        '<text class="cg-title" x="20" y="28" font-size="15" font-weight="600">The whole Bay Area, 2.9 million households</text>',
+    notes = [
+        "The machines differ, so read this as a rough guide.",
+        "choicegraph 0.6.0, 31 December 2026: Apple M3 Pro laptop, 36 GB, 8 workers. Bay Area: the middle of three runs.",
+        "San Diego: one run. Memory is without the skims, which all its processes share; macOS kept more of them cached.",
+        "ActivitySim 1.6.0, as published: 4 cores of a server, with sharrow; memory from other runs, on one process.",
     ]
-    for title, top, rows in panels:
-        out.append(f'<text x="20" y="{top - 10}" font-weight="600">{title}</text>')
+    h = 56 + 2 * (14 + 30 * 4 + 30) + 4 + 18 * len(notes) + 12
+    out = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 {h}" width="760" height="{h}" '
+        f'font-family="{FONT}" font-size="13" fill="{TEXT}">',
+        f'<rect width="760" height="{h}" rx="8" fill="{PAPER}"/>',
+        '<text class="cg-title" x="20" y="28" font-size="15" font-weight="600">Two whole regions, choicegraph beside ActivitySim</text>',
+    ]
+    top = 56
+    for title, rows in panels:
+        out.append(f'<text x="20" y="{top}" font-weight="600">{title}</text>')
         most = max(value for _, value, *_ in rows)
         for i, (name, value, colour, said, rest) in enumerate(rows):
-            y = top + 30 * i
+            y = top + 14 + 30 * i + (16 if i >= 2 else 0)
             wide = plot * value / most
             tail = f" · {rest}" if rest else ""
             out.append(f'<text x="{left - 10}" y="{y + 16}" text-anchor="end">{name}</text>')
@@ -242,16 +252,11 @@ def region_vs():
             out.append(
                 f'<text x="{left + wide + 10:.1f}" y="{y + 16}"><tspan font-weight="600" font-size="14">{said}</tspan>{tail}</text>'
             )
-    notes = [
-        "The machines differ, so read this as a rough guide.",
-        "choicegraph: a laptop (Apple M3 Pro, 36 GB), 8 cores, December 2026. Its skims add about 3 GB.",
-        "ActivitySim's two figures come from two separate runs by its developers, both with sharrow, in 2024:",
-        "•  a fast one on 24 processes: 110 minutes, memory not published, machine not named;",
-        "•  a slow one on one process: 145 GB of memory, 10.7 hours long, on a 512 GB server.",
-    ]
+        top += 14 + 30 * len(rows) + 30
+    base = top + 4
     for i, line in enumerate(notes):
         weight = ' font-weight="600"' if i == 0 else ""
-        out.append(f'<text x="20" y="{254 + 18 * i}" font-size="12"{weight}>{line}</text>')
+        out.append(f'<text x="20" y="{base + 18 * i}" font-size="12"{weight}>{line}</text>')
     out.append("</svg>")
     return "\n".join(out) + "\n"
 
