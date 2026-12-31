@@ -39,7 +39,7 @@ KINDS = (FAILED, CHECKPOINTS, DETAIL)  # that can go from every run at once, in 
 LOST = {
     FAILED: "each goes whole, logs too; nothing that finished",
     CHECKPOINTS: "carrying on from the middle of a run: after an edit, every step is computed again",
-    DETAIL: "no more Explain, Who gains, new filters or carrying on for them, nor road times for a scenario to start from",
+    DETAIL: "no more Explain, Who gains or new filters for them, nor Goal seek or road times that start from them",
     RUN: "the whole run, results and all",
 }
 _ENDED_BADLY = ("failed", "stopped", "deleted")  # deleted: a folder whose clearing was cut short

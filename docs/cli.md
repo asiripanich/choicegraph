@@ -460,7 +460,7 @@ $ choicegraph prune myproject
 myproject/runs takes 4.1 GB
   what                           frees  what is lost
   1 failed or stopped run      40.4 MB  each goes whole, logs too; nothing that finished
-  tables and choices of 5 runs  2.1 GB  no more Explain, Who gains, new filters or carrying on for them, nor road times for a scenario to start from
+  tables and choices of 5 runs  2.1 GB  no more Explain, Who gains or new filters for them, nor Goal seek or road times that start from them
   checkpoints of base           750 MB  an edit, or running dearer_fuel, then computes every step again
 nothing was deleted; delete with --failed, --checkpoints, --detail or --run NAME
   the checkpoints of base go with: --checkpoints --run base

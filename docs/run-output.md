@@ -204,7 +204,7 @@ runs/base/
 | --- | --- | --- |
 | failed or stopped runs | their logs | every finished run |
 | checkpoints | carrying on from the middle: a scenario or an edit runs every step | everything of the finished run |
-| tables and choices | Explain, Who gains, new filters, carrying on, the road times a scenario's loop starts from | summaries, files in `outputs/`, `compare`, Results for everyone and each segment |
+| tables and choices | Explain, Who gains, new filters, Goal seek, the road times a scenario's loop starts from | summaries, files in `outputs/`, `compare`, Results for everyone and each segment |
 | a whole run | the run | the scenarios that took from it: they hold their own links |
 
 Before the tables go, the run writes `outputs/panels.parquet`, so that Results still shows it for everyone and for the segments of `segments.yaml`.

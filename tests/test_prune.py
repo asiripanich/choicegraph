@@ -6,12 +6,13 @@ import shutil
 import pytest
 
 import choicegraph
+from blockdata import edit
 from choicegraph.cli import main
 from choicegraph.core import prune
 from choicegraph.core.dashboard.board import Board
 from choicegraph.core.saved import runs
 from choicegraph.errors import DataError, SpecError
-from citydata import copy_city
+from citydata import PACKAGES, copy_city
 
 OPT = ["--option", "households=30", "-q", "--no-compile"]
 
@@ -119,3 +120,24 @@ def test_a_failed_run_goes_and_the_run_it_was_to_replace_comes_back(city):
     done = prune.prune(city, [(prune.FAILED, None)])
     assert [i.run.name for i in done.items] == ["base"]
     assert not kept.exists() and runs.read(base)["status"] == "finished"
+
+
+def test_a_parent_gives_its_steps_without_its_tables_and_none_without_its_checkpoints(tmp_path, capsys):
+    root = copy_city(tmp_path / "city", *PACKAGES)
+    edit(root / "project.yaml", ("households: 3000", "households: 200"), ("firms: 2000", "firms: 100"))
+    (root / "scenarios").mkdir()
+    for name, asc in (("late", -2.0), ("later", -3.0)):
+        (root / "scenarios" / f"{name}.yaml").write_text(
+            f"coefficients: {{household_move: {{asc_move_home: {asc}}}}}\n", encoding="utf-8"
+        )
+    assert main(["run", str(root), "-q", "--no-compile"]) == 0
+
+    assert main(["prune", str(root), "--detail", "--run", "base", "--yes"]) == 0
+    capsys.readouterr()
+    assert main(["run", str(root), "--scenario", "late", "--no-compile"]) == 0
+    assert "taking 6 of 9 steps from runs/base" in capsys.readouterr().out
+
+    assert main(["prune", str(root), "--checkpoints", "--run", "base", "--yes"]) == 0
+    capsys.readouterr()
+    assert main(["run", str(root), "--scenario", "later", "--no-compile"]) == 0
+    assert "running every step: runs/base has no checkpoints" in capsys.readouterr().out
