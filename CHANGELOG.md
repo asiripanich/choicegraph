@@ -5,6 +5,8 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **A run whose skims do not fit in memory reads them from the disk far less often.** Every chunk of a step used to read a few cells of every matrix again. A step now reads each matrix once and keeps the values that its own trips need, in at most `chunk_mb` of memory. Scheduling, mode choice and the logsums of destinations
+  gain most. Runs whose skims fit in memory are the same as before, and so are the choices ([Chunks](docs/workers-memory-chunks.md#chunks-chunk_mb)).
 - **The app says what a first run waits for, and Explain brings its own map.** While a first run gets the models ready, which can take a minute or two, the Run tab says so. Where the shapes of the zones are not on this machine, Explain has **Get it** beside the reason. A download that
   ended within half a second could leave its note standing, and no longer does.
 - **A new project can start from any example, and downloads its data by itself.** The first page of the app and `choicegraph new --from` offer Brisbane with road traffic,
