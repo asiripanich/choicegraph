@@ -14,7 +14,7 @@ households (131,787 people), a random 1.7% of the region's 2.88 million.
 
 **Without installing anything:** [a small one runs in the app, online](in-your-browser.md#traffic-on-the-roads), with 25 zones, made-up traffic and no transit lines.
 
-It runs from a clone of the repository, because the example folders are not in the pip package. To run the MTC models alone, from
+The commands here run from a clone of the repository; without one, [`choicegraph new --from bay-area-roads`](cli.md#new-from-an-example) makes the small one. To run the MTC models alone, from
 `pip install choicegraph`, use the [quickstart](quickstart.md).
 
 ```{raw} html

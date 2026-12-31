@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1399ad746a3910ea0cbf9ed03428854dc18a795b">1399ad7</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/998e5eb64bfeb94f1e62ae3bebee9ebbd6382c7b">998e5eb</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -900,6 +900,12 @@ project's own project.yaml, a parent, <code class="docutils literal notranslate"
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--only</span> <span class="pre">NAME</span></code></p></td>
 <td><p>one entry of <code class="docutils literal notranslate"><span class="pre">fetch:</span></code>, also when no run needs its files</p></td>
 </tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--all</span></code></p></td>
+<td><p>every entry of <code class="docutils literal notranslate"><span class="pre">fetch:</span></code> whose files are not there, also those that no run needs</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--run</span></code></p></td>
+<td><p>run the commands of the entries too, not only show them. A command is code of the project's own, so do this only with a project you trust</p></td>
+</tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--again</span></code></p></td>
 <td><p>bring files that are there too, and write over them</p></td>
 </tr>
@@ -916,12 +922,12 @@ project's own project.yaml, a parent, <code class="docutils literal notranslate"
 <li><p><strong>A download that broke off goes on</strong> where it stopped when you give the command again.</p></li>
 <li><p><strong>A file that is there is left as it is</strong>, also when you changed it, unless you say <code class="docutils literal notranslate"><span class="pre">--again</span></code>.</p></li>
 <li><p><strong>Only files come.</strong> Links and files whose name begins with a dot are left out, and outside the project's folder it writes data files alone, such as <code class="docutils literal notranslate"><span class="pre">.csv</span></code>, <code class="docutils literal notranslate"><span class="pre">.parquet</span></code>, <code class="docutils literal notranslate"><span class="pre">.omx</span></code> and <code class="docutils literal notranslate"><span class="pre">.geojson</span></code>. What is left out is named.</p></li>
-<li><p><strong>An entry with a command</strong> is shown and not run, as it is code of the project's own. The exit code is 1 then.</p></li>
+<li><p><strong>An entry with a command</strong> is shown and not run, as it is code of the project's own. The exit code is 1 then. <code class="docutils literal notranslate"><span class="pre">--run</span></code> runs it.</p></li>
 </ul>
 </section>
 <section id="new">
 <h2>new<a class="headerlink" href="#new" title="Link to this heading">¶</a></h2>
-<p>Makes a project folder with every file of a starter, yours to change (<a class="reference internal" href="quickstart.html#install-and-make-a-project"><span class="std std-ref">what is in it</span></a>).</p>
+<p>Makes a project folder with every file of a starter or an example, yours to change (<a class="reference internal" href="quickstart.html#install-and-make-a-project"><span class="std std-ref">what is in it</span></a>).</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">new</span> my_city <span class="na">--from</span> mtc
 <span class="go">made my_city: a copy of mtc; its models and their coefficients are in my_city/packages</span>
 <span class="go">next: put the input files in my_city/inputs (see its README.md), then cd my_city and run choicegraph lint</span>
@@ -937,7 +943,7 @@ project's own project.yaml, a parent, <code class="docutils literal notranslate"
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--from</span> <span class="pre">STARTER</span></code></p></td>
-<td><p>copy a starter (<code class="docutils literal notranslate"><span class="pre">mtc</span></code>, <code class="docutils literal notranslate"><span class="pre">sandag</span></code> or <code class="docutils literal notranslate"><span class="pre">extension/starter</span></code>; default <code class="docutils literal notranslate"><span class="pre">mtc</span></code>) or a project folder</p></td>
+<td><p>copy a starter (<code class="docutils literal notranslate"><span class="pre">mtc</span></code>, <code class="docutils literal notranslate"><span class="pre">sandag</span></code> or <code class="docutils literal notranslate"><span class="pre">extension/starter</span></code>; default <code class="docutils literal notranslate"><span class="pre">mtc</span></code>), <a class="reference internal" href="#new-from-an-example">an example</a> or a project folder</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--extends</span> <span class="pre">STARTER</span></code></p></td>
 <td><p><a class="reference internal" href="#hold-only-what-you-change">hold only what you change</a>, and read the rest from the starter or project folder</p></td>
@@ -954,6 +960,42 @@ project's own project.yaml, a parent, <code class="docutils literal notranslate"
 </tbody>
 </table>
 </div>
+<p id="new-from-an-example"><strong>From an example.</strong> The examples of <a class="reference internal" href="ui-start.html#a-new-project"><span class="std std-ref">the app's first page</span></a> work with <code class="docutils literal notranslate"><span class="pre">--from</span></code> too. The data is not copied; one more command downloads it:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">new</span> my_city <span class="na">--from</span> brisbane
+<span class="gp">$ </span><span class="k">cd</span> my_city
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">fetch</span> <span class="na">--all</span> <span class="na">--run</span>      <span class="c"># about 520 MB</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span>
+</pre></div>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>example</p></th>
+<th class="head"><p>what it is</p></th>
+<th class="head"><p>download</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">brisbane</span></code></p></td>
+<td><p>South East Queensland with road traffic, estimations and calibrations</p></td>
+<td><p>520 MB</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">bay-area-roads</span></code></p></td>
+<td><p>MTC's small example with road traffic and transit lines</p></td>
+<td><p>22 MB</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">mtc-extended</span></code>, <code class="docutils literal notranslate"><span class="pre">arc</span></code>, <code class="docutils literal notranslate"><span class="pre">mwcog</span></code>, <code class="docutils literal notranslate"><span class="pre">semcog</span></code></p></td>
+<td><p>ActivitySim's examples: San Francisco with vehicles, Atlanta, Washington, Southeast Michigan</p></td>
+<td><p>60 MB</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">psrc</span></code></p></td>
+<td><p>ActivitySim's example of Seattle</p></td>
+<td><p>90 MB</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">brisbane</span></code> and <code class="docutils literal notranslate"><span class="pre">bay-area-roads</span></code> need AequilibraE (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;choicegraph[aequilibrae]&quot;</span></code>). An example is copied whole: <code class="docutils literal notranslate"><span class="pre">--extends</span></code> takes a starter.</p>
 <ul class="simple">
 <li><p><strong>The folder</strong> must not exist, or be empty. Its <code class="docutils literal notranslate"><span class="pre">.gitignore</span></code> keeps <code class="docutils literal notranslate"><span class="pre">inputs/</span></code>, <code class="docutils literal notranslate"><span class="pre">runs/</span></code> and <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code> out of Git.</p></li>
 <li><p><strong>A copy of a project folder</strong> has its segments, scenarios, studies, calibrations and estimations too, but not its data, runs or
