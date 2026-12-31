@@ -29,7 +29,6 @@ No starter chooses otherwise than with 0.6.0.
 
 ### Commands
 
-- **The Run tab shows a study as one.** **Times of** lists a study once, with whether it is running, how many of its runs are done and **Stop**. A single run of it could stay picked, which said **finished** beside the study's count while its other runs still ran.
 - **`choicegraph prune` frees the disk that runs take.** It lists what can go and what you lose with it, and deletes only what you ask for: failed runs, checkpoints, the tables and choices of finished runs, or whole runs.
   The space it says is the space it frees, counting files that runs share once. In the app it is the **Disk space** page of the Project tab ([Free disk space](docs/run-output.md#free-disk-space)).
 - **`choicegraph benchmark` says how long a run of your project takes on your computer, and how much memory it needs.** It times whole runs, three by default, and reports the time, the run's own memory and the skims in memory. It refuses a computer on battery or busy ([benchmark](docs/cli.md#benchmark)).
@@ -41,6 +40,7 @@ No starter chooses otherwise than with 0.6.0.
 
 ### The app and the AI chat
 
+- **The Run tab shows a study as one.** **Times of** lists a study once, with whether it is running, how many of its runs are done and **Stop**. A single run of it could stay picked, which said **finished** beside the study's count while its other runs still ran.
 - **The map of Results stays where you moved it.** Choosing another **By zone of**, **Show** or choice model used to draw the whole region again. It now keeps your zoom and position, on the map of Who gains too.
 - **Explain shows why the likeliest alternative was not chosen.** In a run with `method: eet`, **What was available** draws each alternative's utility as its deterministic part and its random draw, highest total first, with how far each
   is below the chosen one. **prob.** sorts by probability. A choice of a sampled zone opens on the sampled zones. **What would have changed it** is gone from the app; `choicegraph explain --what-if` still answers it ([One choice](docs/ui-results.md#one-choice)).
