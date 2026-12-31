@@ -1088,6 +1088,14 @@ details.summary summary { cursor: pointer; }
 .cnet-card { position: relative; display: flex; flex-direction: column; gap: 6px; }
 .cnet-card .cnet-say { padding-right: 46px; }
 .cnet-card .cnet-close { position: absolute; right: 0; top: 2px; }
+.cnet-within { display: flex; align-items: center; gap: 10px; margin: 4px 0; font-size: var(--t-small); }
+.cnet-within svg { flex: none; width: 64px; height: 52px; fill: none; stroke: var(--band); stroke-width: 2; stroke-linecap: round; }
+.cnet-within svg .piece { stroke: var(--ink); stroke-width: 5; }
+.cnet-within dl { flex: 1; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
+.cnet-within dt::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 3px; background: var(--band); }
+.cnet-within dt.piece::before { background: var(--ink); }
+.cnet-within dt.piece { font-weight: 600; }
+.cnet-within dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .cnet-homes { align-self: flex-start; }
 .cnet-table { width: 100%; border-collapse: collapse; font-size: var(--t-small); font-variant-numeric: tabular-nums; }
 .cnet-table th { font-weight: 400; text-align: left; color: var(--mut); padding: 4px 5px; vertical-align: top; }
