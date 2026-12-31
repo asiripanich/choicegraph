@@ -232,6 +232,7 @@ ends. `keep_versions: 1` on the [loop](loops.md) keeps one skim version instead 
 
 ## Free disk space
 
+
 Runs add up. `choicegraph prune` says what can go and what you lose with it, and deletes only what you ask for. In the app it is the [Disk space](ui-project.md#disk-space) page.
 
 ```text
