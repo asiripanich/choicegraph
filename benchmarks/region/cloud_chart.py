@@ -15,7 +15,7 @@ OURS, THEIRS_TIME, THEIRS_MEMORY = "choicegraph", "ActivitySim, published¹", "A
 REGIONS = [  # each panel has a scale of its own
     ("The Bay Area (MTC), 2.9 million households", [
         ("Run time, 4 cores", [(OURS, 15.6, CG, "16 min"), (THEIRS_TIME, 253.8, SOFT, "4 h 14 min")]),
-        ("Peak memory", [(OURS, 13.6, CG, "13.6 GB"), (THEIRS_MEMORY, 163, SOFT, "about 163 GB")]),
+        ("Peak memory", [(OURS, 13.6, CG, "13.6 GB"), (THEIRS_MEMORY, 145, SOFT, "about 145 GB")]),
     ]),
     ("San Diego (SANDAG), 1.3 million households", [
         ("Run time, 4 cores", [(OURS, 207.1, CG, "3 h 27 min"), (THEIRS_TIME, 309.5, SOFT, "5 h 10 min")]),

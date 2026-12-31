@@ -58,7 +58,10 @@ def test_several_runs_have_a_column_each_and_their_own_files(city, capsys):
     assert [re.sub(r" ±[\d.]+", "", cell).removesuffix(" ?") for cell in row(out, "bike")] == expected
     assert all("±" in cell for cell in row(out, "bike")[1:])  # how far chance could move it to either side
     words = " ".join(out.split())
-    assert "? marks a change that may be chance: other random numbers, and other households like these" in words
+    assert (
+        "The range holds the average change of many runs, with other random numbers and other households like these, 95"
+        in words
+    )
     assert "choicegraph study makes the range of those" in words
     assert max(len(line) for line in lines if str(city) not in line) <= 100
     # the files are those of one run, and the models' beside them

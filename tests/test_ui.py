@@ -191,6 +191,8 @@ def test_the_page_and_the_api_need_the_token(app):
 def test_another_host_name_and_paths_outside_static_are_refused(app):
     assert get(app, "/api/steps", host="evil.example:80")[0] == 403  # a name that points here
     assert get(app, "/static/../server.py")[0] == 404
+    for name in ("//evil.example/share/x.js", "/etc/hosts", "c:/x.js", "a%5Cb.js", "vendor/../app.js"):
+        assert get(app, f"/static/{name}")[0] == 404
     assert get(app, "/static/app.js")[0] == 200
     assert get(app, "/static/graph/page.html")[0] == 404  # of the shared folder only what the app uses
 

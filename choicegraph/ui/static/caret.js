@@ -87,7 +87,7 @@ export function type(names, ed, value, more = () => false) {
   }
   const ps = pieces(v), end = ps.at(-1), spaced = /\s$/.test(value);
   if (!ps.length) return { ...now, draft: "" };
-  if (/^[A-Za-z][\w-]*(\s+[\w-]*)+$/.test(v) && ps[0].k === "name" && !names.canonical(ps[0].t) && more(v)) return { ...now, draft: v };  // plain words: "shops by car"
+  if (/^[A-Za-z][\w-]*\s[\w\s-]*$/.test(v) && ps[0].k === "name" && !names.canonical(ps[0].t) && more(v)) return { ...now, draft: v };  // plain words: "shops by car"
   const done = spaced || WHOLE.has(end.t) || end.k === "coef" && end.t.endsWith("]") || end.k === "str" && end.t.length > 1 && end.t.at(-1) === end.t[0];
   const out = put(names, now, settle(names, done ? ps : ps.slice(0, -1), [...now.left, ...now.right]));
   return done ? out : { ...out, draft: end.t };

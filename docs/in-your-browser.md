@@ -1,9 +1,10 @@
-# Run a model in your browser
+# The app, online
 
-Open one page, change a number and run a real model, without installing anything. Python itself runs in the page, so there is no server and
-nothing you do is sent anywhere. (A map asks openfreemap.org for the place under it, unless you pick **None** under **Base map**, and **? Help** gets its pictures and videos from this site and GitHub.)
+**Everything runs on your own computer or phone, and nothing is uploaded.** Open one page, change a coefficient and run a real model, without installing anything.
 
-<p><a class="reference external" href="in-your-browser/index.html"><b>Open choicegraph in your browser</b></a>, or go
+The page only downloads: the app itself, Python and the data of an example. A map also asks openfreemap.org for the streets of the place you look at, unless you pick **None** under **Base map**, and **? Help** gets its pictures and videos from this site and GitHub.
+
+<p><a class="reference external" href="in-your-browser/index.html"><b>Try it without installing</b></a>, or go
 <a class="reference external" href="in-your-browser/index.html?example=brisbane"><b>straight to Brisbane</b></a> (it downloads about 40 MB and starts in some
 10 seconds)</p>
 
@@ -13,7 +14,7 @@ It opens the same version of the app as [cg.amarin.dev](https://cg.amarin.dev) d
 <a href="in-your-browser/index.html"><img src="_static/in-your-browser.png" width="100%"
   alt="The Results screen inside a browser tab, under a black bar that says that everything runs in this tab: a run with a change beside the run without it"></a>
 
-It is [the browser app](ui.md) as you would have it on your computer, with an example project. A saved run, `base`, is there to look at first.
+It is [the app](ui.md) that `choicegraph ui` opens on a computer with choicegraph installed, with an example project. A saved run, `base`, is there to look at first.
 
 ```{raw} html
 :file: _generated/showcase/video-in-your-browser.html
@@ -59,7 +60,7 @@ out: that of the modes had not ended after two and a half minutes in a browser.
 | **Tours on foot** | 5 of 100 | 7 of 100 | 7 of 100 |
 | **One run** | 25 seconds | 2 minutes | 33 minutes |
 
-![Who gains, in the browser tab: with quicker buses and trains a household gains 3.2 minutes a day on average, and one of four people or more gains 6.7](_static/in-your-browser-gains.png)
+![Who gains, in the app online: with quicker buses and trains a household gains 3.2 minutes a day on average, and one of four people or more gains 6.7](_static/in-your-browser-gains.png)
 
 **Try it:** open **Run**, tick `faster_transit`, where every bus, train, tram and ferry is 20% quicker, and press **Start the run**. Then open **Who gains** under **Results**.
 
@@ -79,9 +80,9 @@ is the first example with its car trips on real roads. Full roads get slower, th
 :file: _generated/showcase/video-roads-tab.html
 ```
 
-![The Results tab in the browser tab, on a map of downtown San Francisco in the morning peak, when driving costs more: roads with fewer vehicles than in the saved run are orange](_static/in-your-browser-roads.png)
+![The Results tab in the app online, on a map of downtown San Francisco in the morning peak, when driving costs more: roads with fewer vehicles than in the saved run are orange](_static/in-your-browser-roads.png)
 
-**Try it:** open **Run**, tick `dearer_driving`, where a mile costs 25 cents in place of 18, and press **Start the run**. Then open **Network** under **Results**
+**Try it:** open **Run**, tick `dearer_driving`, where a mile costs 25 cents in place of 18, and press **Start the run**. Then open **Roads** under **Results**
 ([how to read the map](ui-roads.md)).
 
 - **A run takes about 2 minutes on a computer,** and 2.3 GB of memory in Chrome or 3.4 GB in Safari's engine. The page downloads 15 MB for this example, and 18 MB more with its first run.
@@ -111,7 +112,7 @@ The roads are those of the [Metropolitan Transportation Commission](https://gith
 | <a href="in-your-browser/index.html?example=psrc">Seattle</a> | 2,000 | 29 s | yes | [small zones within large ones](activitysim-models/psrc.md) |
 | <a href="in-your-browser/index.html?example=semcog">Southeast Michigan</a> | 2,000 | 35 s | by large zone | [small zones and half hours together](activitysim-models/semcog.md) |
 
-![Washington in the browser tab: a map of the zones around the National Mall, darker where more people work at home than in the saved run, 173 more in all](_static/in-your-browser-washington.png)
+![Washington in the app online: a map of the zones around the National Mall, darker where more people work at home than in the saved run, 173 more in all](_static/in-your-browser-washington.png)
 
 **They say nothing about the region.** ActivitySim cut its data to a small part of each, to try the model, and we keep some of those homes. ActivitySim's data don't say where the
 zones are, so [the shapes come from the agencies](activitysim-models.md#where-the-maps-come-from). Michigan's is of its large zones, because the shapes of its small ones are not published. In Seattle nobody takes transit until you run `boardings_as_count`, as the data count boardings in hundredths.
@@ -139,7 +140,7 @@ All of it was changed on the way: sampled, repeated and, for the small one, join
 
 ## A change, start to finish
 
-1. **Change a number.** Under **Models**, open any step and click a number, such as the one for bikes in `tour_mode_choice`.
+1. **Change a coefficient.** Under **Models**, open any step and click a value, such as the one for bikes in `tour_mode_choice`.
 2. **Run it.** Under **Run**, press **Start the run**. Every household chooses again, in about half a minute in most examples.
 3. **Compare.** Under **Results**, tick your run beside `base`: who changed, and to what. For a scenario, [**Who gains**](who-gains.md) says it in money or minutes, after some seconds the first time.
 4. **Ask why.** Under **Explain**, follow one household through its day on a map, and click a trip to see why it was chosen.
@@ -150,7 +151,7 @@ All of it was changed on the way: sampled, repeated and, for the small one, join
 Beside the name of the app stands its version: the number of a release, or **dev** and the commit that the page was built from. Click it to open the same page of another version.
 
 <img src="_static/in-your-browser-versions.png" width="520"
-  alt="The top of the app with its version menu open: dev, which is this one and not yet released, then 0.5.0, the latest release, and 0.4.0. Below them: each opens in a new tab, so your changes stay in this one">
+  alt="The top of the app with its version menu open: dev, which is this one and not yet released, then 0.6.0, the latest release, and 0.5.0. Below them: each opens in a new tab, so your changes stay in this one">
 
 Each opens in a new tab, with the example as that version has it. Your changes stay in the tab where you made them. An installed app shows its version in the same place; to change it,
 [install](install.md) another one.
@@ -162,10 +163,10 @@ Each opens in a new tab, with the example as that version has it. Your changes s
 :file: _generated/showcase/video-download-this-project.html
 ```
 
-![In the browser tab you change the model. Download this project gives myregion.zip, with the project and all your changes. Unzipped on your
+![In the app online you change the model. Download this project gives myregion.zip, with the project and all your changes. Unzipped on your
 computer it is the same project, and makes the same choices](_static/in-your-browser-download.svg)
 
-**Download this project** is on the black bar, and under **Project**, **Files**. The zip has every file of the project as you left it, 1 to 13 MB in all, or 152 MB for Brisbane with all its zones. On a computer with
+**Download this project** is on the black bar, and under **Project**, **Settings files**. The zip has every file of the project as you left it, 1 to 13 MB in all, or 152 MB for Brisbane with all its zones. On a computer with
 [choicegraph installed](install.md):
 
 ```bash
@@ -184,7 +185,7 @@ worker, which does the run and sends its progress and results back. Stopping the
 
 ## Which one to use
 
-| | In your browser | [Installed](install.md) |
+| | Online | [Installed](install.md) |
 |---|---|---|
 | **Good for** | trying your own changes | your own region |
 | **Results** | worked out in the page | worked out on your computer |

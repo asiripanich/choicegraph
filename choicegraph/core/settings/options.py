@@ -68,6 +68,7 @@ ELSEWHERE = {
     "households": "--sample, or sample: in project.yaml",
     "skim_store": "--skims-dir, or skims_dir: in local.yaml",
     "cores": "--cores, or cores: in local.yaml",
+    "max_workers": "choicegraph tune, or max_workers: in local.yaml",
     "flow": "--flow, or open(flow=...)",
     "heartbeat": "--heartbeat, or heartbeat: in local.yaml",
     "log.reasons": "--option save.reasons=...",

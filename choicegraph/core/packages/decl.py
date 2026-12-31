@@ -361,7 +361,7 @@ class PackageDecl:
         return getattr(module, fn)
 
 
-DEFAULT_CHUNK_MB = 256.0  # the memory budget of a model step where project.yaml gives none
+DEFAULT_CHUNK_MB = 512.0  # the memory budget of a model step where project.yaml gives none
 # that of a call and of write_tables where chunk_mb: is null, which gives a step one chunk: these are always cut
 STREAM_CHUNK_MB = 256.0
 

@@ -27,8 +27,8 @@ def told(answer: Mapping, table: str = "") -> results.Told:
     parts = {name: [x["says"] for x in answer["lines"] if x["part"] == name] for name in answer["parts"]}
     out += [f"- the part {name} is {'; '.join(says)}" for name, says in parts.items()]
     out.append(
-        f"Under each number: what {WHOLE} changes, then the share of each part in that. The range after a change is where it lies "
-        "95 times in 100."
+        f"Under each number: what {WHOLE} changes, then the share of each part in that. The range after a change holds the average change "
+        "of many runs 95 times in 100."
     )
     if table:
         shown = next((p for p in panels if table in (p["name"], p["step"])), None)

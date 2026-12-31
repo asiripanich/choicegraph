@@ -1,4 +1,4 @@
-"""Take the pictures of a calibration in the browser app that docs/ui-run.md and docs/ui-results.md show (docs/ui-calibrat*.png).
+"""Take the pictures of a calibration in the app that docs/ui-run.md and docs/ui-results.md show (docs/ui-calibrat*.png).
 
     uv run --group browser python docs/capture_calibrate.py DATA OUT_DIR PROJECT [CHROMIUM]
 
@@ -175,6 +175,7 @@ def the_report(camera: Camera) -> None:
     page = camera.page
     camera.go(f"results?base={BY_CARS}", height=1140)
     page.locator(".vbig").wait_for()
+    page.get_by_role("heading", name="Choice models").wait_for()
     camera.shoot("ui-calibration")
     page.set_viewport_size({"width": 1360, "height": 1400})
     targets = page.get_by_role("region", name="Targets")

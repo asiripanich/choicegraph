@@ -16,7 +16,7 @@
 
 choicegraph simulates the daily choices of every household, several times faster than ActivitySim and in less memory. So you can
 run many scenarios and get a range for each forecast, not a single number. Models are plain YAML and CSV files. Import one from
-ActivitySim, change it in the browser app, or ask it questions from an AI chat.
+ActivitySim, change it in the app, or ask it questions from an AI chat.
 
 <h3 align="center"><a href="https://cg.amarin.dev/">Read the documentation at cg.amarin.dev</a></h3>
 
@@ -27,7 +27,7 @@ ActivitySim, change it in the browser app, or ask it questions from an AI chat.
   <a href="https://cg.amarin.dev/dev/videos.html">Videos</a>
 </p>
 
-**Try it in your browser at [cg.amarin.dev/app](https://cg.amarin.dev/app/)**: change a number and run a real model, with nothing to install.
+**Try it without installing at [cg.amarin.dev/app](https://cg.amarin.dev/app/)**: change a coefficient and run a real model in the app, online. Everything runs on your own computer.
 
 > **Early release.** Until 1.0, names and file formats may change between releases, with no upgrade steps. For a project that
 > must stay the same, pin the version you use: `choicegraph==X.Y.Z`. [What works today](https://cg.amarin.dev/dev/status.html).
@@ -43,22 +43,16 @@ ActivitySim, change it in the browser app, or ask it questions from an AI chat.
 
 ## Faster than ActivitySim, in less memory
 
-On the MTC region, choicegraph ran 100,000 households **about 7 times faster** than ActivitySim with sharrow, in
-**a third to a half of the memory**. The whole region, 2.9 million households, takes **4.8 minutes** on 8 cores of a
-laptop (choicegraph 0.6). Set against ActivitySim with shadow pricing off, 0.1.0 took 6.3 minutes against 2 hours.
+choicegraph runs the whole MTC region, 2.9 million households, in **4.8 minutes and 12.2 GB** on a laptop. The best
+figures that ActivitySim's developers have published are **110 minutes** and **145 GB**, on other machines.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/performance/v010-readme-dark.svg">
-    <img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/performance/v010-readme-light.svg" alt="MTC, 100,000 households. Run time on 1 core: choicegraph 65 s, ActivitySim 437 s. On 4 cores: 32 s and 222 s. Peak memory on 1 core: 5.1 GB and 13.6 GB. On 4 cores: 7.1 GB and 14.3 GB. The whole region on 8 cores: choicegraph 6.3 minutes in one run, ActivitySim 2 hours in ten runs of a tenth of the households." width="760">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/performance/readme-dark.svg">
+    <img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/performance/readme-light.svg" alt="Whole MTC region. Run time: choicegraph 0.6 4.8 minutes, ActivitySim 110 minutes on 24 processes. Peak memory: choicegraph 12.2 GB without the skims, ActivitySim 145 GB in another run, on one process, which took 10.7 hours. ActivitySim's figures are the best its developers have published, on other machines." width="760">
   </picture>
 </p>
 
-ActivitySim could not run the whole region in one go on this laptop, so it ran a tenth of the households at a time.
-Each of those runs peaked at 18 to 19 GB; choicegraph held all the households at once in 23 to 24 GB. Shadow pricing
-was off in both.
-
-The comparison was measured in December 2026 with choicegraph 0.1.0 and ActivitySim 1.6.0, on an Apple M3 Pro with 36 GB.
 [All the numbers and how they were measured](https://cg.amarin.dev/dev/performance.html).
 
 ## Try it in five minutes
@@ -75,7 +69,7 @@ San Francisco, 1,000 of its 5,000 households) on choicegraph's models.
 pip install choicegraph
 choicegraph new myregion --from mtc
 cd myregion/inputs
-curl -fsSL --remote-name-all "https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"
+curl -fsSL --remote-name-all "https://raw.githubusercontent.com/ActivitySim/activitysim/v1.6.0/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"
 cd ..
 choicegraph run . --sample 1000
 ```
@@ -110,7 +104,7 @@ choicegraph graph . -o model.html
 | change a setting, a coefficient or a model | [Make it yours](https://cg.amarin.dev/dev/quickstart.html#make-it-yours) |
 | write a model | [Writing a model](https://cg.amarin.dev/dev/models/) |
 | make a model match what was observed | [Calibration](https://cg.amarin.dev/dev/calibration.html), [Estimation](https://cg.amarin.dev/dev/estimation.html) (experimental) |
-| read and edit a project in the browser (experimental) | [The browser app](https://cg.amarin.dev/dev/ui.html): `choicegraph ui` |
+| read and edit a project in the browser (experimental) | [The app](https://cg.amarin.dev/dev/ui.html): `choicegraph ui` |
 | change choicegraph's own code | [Developer guide](https://cg.amarin.dev/dev/develop/) |
 
 Starters for ActivitySim's MTC and SANDAG examples ship with the package

@@ -18,14 +18,11 @@ const word = (n) => COUNTED[n] || String(n);
 export const useParts = ({ on, base, run, made, filters, again, status }) =>
   useAsked("dashboard/parts", on && run ? JSON.stringify([base, run, made, filters, again, status]) : null, { base, run, filters: JSON.stringify(filters) });
 
-// the decisions that the list on the left has here, each with why it can't be shown (`cannot`)
-export const partsDecide = (panels, view) => {
-  const has = view && view.view && new Set(panelsOf(view.view).map((p) => p.name));
-  return panels.map((p) => ({ ...p, cannot: !has || has.has(p.name) ? "" : "it has no number that every run has" }));
-};
+// whether this can be told of a panel of the view: it has a number that every run has
+export const canPart = (p) => !p.by_zone && !p.more && p.alternatives.length > 0;
 
 // ---------------------------------------------------------------------- what is counted
-const panelsOf = (view) => [...view.heads, ...view.panels].filter((p) => !p.by_zone && !p.more && p.alternatives.length);
+const panelsOf = (view) => [...view.heads, ...view.panels].filter(canPart);
 const rowsIn = (panel) => [...panel.groups.map((row) => ({ row, id: rowId(row, true), nest: true })), ...panel.alternatives.map((row) => ({ row, id: rowId(row, false) }))]
   .filter(({ row }) => row.changes[ALL] && row.changes[ALL].change !== null);
 const isOne = (panel) => !panel.groups.length && panel.alternatives.length === 1 && !panel.alternatives[0].key.length;
@@ -45,7 +42,7 @@ function picked(view, { open, pick }) {
   return { panels, panel, rows, at: rows.find((r) => r.id === pick) || usual || rows[0] };
 }
 
-// the decision that is shown, for the list on the left
+// the choice model or summary that is shown, for the list on the left
 export const partsOpen = (view, asks) => { const at = view && view.view ? picked(view.view, asks).panel : null; return at ? at.name : asks.open; };
 
 // what a number of the row is called: its trips, or the summary itself
@@ -168,7 +165,7 @@ function Card({ view, parts, base, asks, go }) {
     <${Steps} was=${row.values[""]} steps=${steps} all=${all} panel=${panel} base=${base} n=${n} />
     <p class="mut">${eachOther({ panel, row, n })}${steps.length > n ? " The step Together is what three or more of them do only when they are all there, which no change has for itself." : ""}</p>
     <${Alone} parts=${each} c=${c} panel=${panel} n=${n} />
-    <p class="mut csmall">${steps.some((s) => s.low !== null) ? "± is chance: the share lies that close 95 times in 100, with other random numbers and other households like these. " : "There is no range for this number, as the households alone can't tell it. "}A share is what a change does on average, whichever order the changes come in. It is a fair way to split what they do together, and not the only one.</p>
+    <p class="mut csmall">${steps.some((s) => s.low !== null) ? "± is chance: the average share of many runs, with other random numbers and other households like these, lies that close 95 times in 100. " : "There is no range for this number, as the households alone can't tell it. "}A share is what a change does on average, whichever order the changes come in. It is a fair way to split what they do together, and not the only one.</p>
     ${view.command ? html`<p class="mut sm ccommand"><span>The same numbers on the command line: <span class="mono">${view.command}</span></span> <button class="link sm" onClick=${copy}>${copied ? "Copied" : "Copy"}</button></p>` : null}
   </article>`;
 }

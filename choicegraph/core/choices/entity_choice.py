@@ -43,7 +43,7 @@ from .chunks import all_at_once, bound_chunks
 if TYPE_CHECKING:
     from ..steps.step_context import StepContext
 
-_TARGET = re.compile(r"^\s*([A-Za-z_]\w*)\s*(?:\[(.*)\])?\s*$")
+_TARGET = re.compile(r"^\s*([A-Za-z_]\w*)(?:\s*\[(.*)\])?\s*$")
 ALT = "_alt"
 
 

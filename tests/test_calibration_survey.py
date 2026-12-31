@@ -254,7 +254,7 @@ def test_a_survey_that_fails_is_a_problem_of_its_own_calibration_alone(city, fai
 
 
 def test_asking_for_targets_that_cannot_be_made_changes_no_file(city):
-    """The browser app asks again when a file of the project changes: with the CSV of the first target written each time,
+    """The app asks again when a file of the project changes: with the CSV of the first target written each time,
     it would ask without end why the second cannot be made."""
     both = (
         "  modes: {{summary: {{from: tours, share_of: {}}}, tolerance: 0.01}}\n"

@@ -21,8 +21,8 @@ And under it, the chart:
 
 ![The chart of the scenario half_fares beside base, for 5,000 households. Totals: vehicle miles fall by 5.9%, and tours and trips could be unchanged. What changed most: walk to bus gains 3.2 points of the tours and 3.1 of the trips, walking loses 2.9 and 2.6](_static/chat-chart.png)
 
-A dot is the change, and its line is the range where the change lies 95 times in 100. A hollow dot could be chance. The numbers are those
-of the [browser app](ui.md), from a real run of the MTC starter. The words are the AI's own, so they differ each time.
+A dot is the change, and its line is [its range](how-sure.md#how-to-read-it), which holds the average change of many runs 95 times in 100. A hollow dot could be chance. The numbers are those
+of [the app](ui.md), from a real run of the MTC starter. The words are the AI's own, so they differ each time.
 
 ## Roads and lines on a map
 
@@ -42,11 +42,11 @@ Ask about traffic or riders, and the map comes into the chat: *Which roads are f
 | Press **Roads**, **Change** or a time of day | see another map, without a new question |
 | Press **Base map** | lay the map of OpenStreetMap under it in place of the [quiet map](ui-base-map.md), which is there at first, or none |
 | Press **Larger** | fill the window |
-| Press **Open in the app** | go to the same place in the [browser app](ui-roads.md), with who uses it and where they live |
+| Press **Open in the app** | go to the same place in [the app](ui-roads.md), with who uses it and where they live |
 
-- **The colours are those of the [browser app](ui-roads.md)**: a wider line carries more, and a darker one is fuller. For a change, blue is more and orange is less.
+- **The colours are those of [the app](ui-roads.md)**: a wider line carries more, and a darker one is fuller. For a change, blue is more and orange is less.
 - **It shows up to 6,000 roads or pieces of lines, those that carry or change the most**, as a chat has little room. The app has them all.
-- **Your runs must put their trips on roads or lines**, and the project must say where the nodes are. [Network](ui-roads.md) says how.
+- **Your runs must put their trips on roads or lines**, and the project must say where the nodes are. [Roads and transit](ui-roads.md) says how.
 
 (who-gains-and-which-change-did-what)=
 ## Who gains, and the effect of each change
@@ -141,18 +141,18 @@ $ choicegraph mcp models/bay-area --name bay-area
 | Who gains from that, and who loses? | says [what a day is worth](#who-gains-and-which-change-did-what) to each group, in dollars and minutes |
 | Which of the changes mattered? | splits the change [between them](#who-gains-and-which-change-did-what), making the runs that it needs |
 | How far is it? Stop it. | follows a long run, or stops one that the chat started |
-| Open it in the app | starts the [browser app](ui.md) on your computer and opens your browser on the results of that run |
+| Open it in the app | starts [the app](ui.md) on your computer and opens your browser on the results of that run |
 | Which roads are full? Which lines gain riders? | shows [a map in the chat](#roads-and-lines-on-a-map) |
-| Show me I-80 in the app | opens the browser app on its [map of the roads](ui-roads.md), at that road ([more](#straight-to-a-map)) |
+| Show me I-80 in the app | opens the app on its [map of the roads](ui-roads.md), at that road ([more](#straight-to-a-map)) |
 
 **Say which numbers you mean** when you know them. The chat has to tell you each number before and after, so read that line first: it shows
 whether it understood you.
 
 ## Open it in the app
 
-The chat is quick for a question. The [browser app](ui.md) shows what the chat never gets: maps, single households, every table. Say **"open it in the app"**:
+The chat is quick for a question. [The app](ui.md) shows what the chat never gets: maps, single households, every table. Say **"open it in the app"**:
 
-![The browser app on the results of half_fares beside base: vehicle miles fall by 5.9%, and the runs and the choice models are listed on the left](_static/chat-open-app.png)
+![The app on the results of half_fares beside base: vehicle miles fall by 5.9%, and the runs and the choice models are listed on the left](_static/chat-open-app.png)
 
 - **It opens on the run that you talk about**, beside the one it is read against. A run that has no results opens on its progress.
 - **One app per project.** If `choicegraph ui` already runs on the project, the chat opens that one. An app that the chat started ends when you quit your AI program.
@@ -169,7 +169,7 @@ Ask for a road, a transit line or a place in the app, and it opens on the map of
 | Show me in the app where more people take transit | the [map of the areas](ui-map.md) where they live |
 
 - **Say a road or a line as you know it**, or by its number. When the words fit several, the map goes to the one that carries most, and the chat names the others.
-- **The chat says so when there is no map**, such as for a run that put no trips on roads. [Network](ui-roads.md) says what a project needs for one.
+- **The chat says so when there is no map**, such as for a run that put no trips on roads. [Roads and transit](ui-roads.md) says what a project needs for one.
 - **The AI only learns which map it opened**, and none of its numbers.
 
 ## Where the chart shows
@@ -183,12 +183,12 @@ The chart needs a program that supports [MCP Apps](https://github.com/modelconte
 | A terminal, such as Claude Code, and every other program | the same numbers as text |
 
 Which programs support it changes often, and choicegraph's chart has not been tried in each of them. Where there is no chart, ask the AI to draw one: choicegraph's answer tells
-it how, with a dot and a range for each change, so it means the same everywhere. In place of a map, it can open the browser app.
+it how, with a dot and a range for each change, so it means the same everywhere. In place of a map, it can open the app.
 
 ## What it can't do
 
 - **It never changes your project.** Every change, a coefficient's too, goes into a new file of `scenarios/`. To make one the project's own,
-  use the [browser app](ui.md) or edit the file. It can add a group of people to `segments.yaml`, which changes no result by itself.
+  use [the app](ui.md) or edit the file. It can add a group of people to `segments.yaml`, which changes no result by itself.
 - **It never overwrites or deletes** a scenario or a finished run, and it stops only the runs that it started.
 - **It can't open the app on another computer.** The app opens where the project is.
 - **It can't change what belongs to one zone, road or person**, such as a parking price, or a model's formulas.
@@ -208,7 +208,7 @@ It does send the descriptions that you wrote for constants, scenarios and segmen
 ## Check what it says
 
 An AI can be wrong. The numbers in choicegraph's answers are from your runs, but the AI picks which change stands for your question and writes the
-sentences. Open the file in `scenarios/`, and the run in the [browser app](ui.md), before you use a result.
+sentences. Open the file in `scenarios/`, and the run in [the app](ui.md), before you use a result.
 
 [Agent skills](agent-skills.md) are the other way to work with an AI. They teach an agent such as Claude Code to **build and edit** a project's files.
 This page is for asking questions of a project that already runs. You can have both.

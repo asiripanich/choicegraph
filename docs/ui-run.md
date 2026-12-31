@@ -1,7 +1,7 @@
 # Run and calibrate in the app
 
 **Open the Run tab, tick what to run and press Start. The runs go one after the other, each step of the model shows its time, and one click compares them.**
-This page shows how to start runs, read the graph of the model, set the limits of a loop, and start a calibration, all in [the browser app](ui.md).
+This page shows how to start runs, read the graph of the model, set the limits of a loop, and start a calibration, all in [the app](ui.md).
 
 **Coming from ActivitySim:** the form stands for a script with an `activitysim run -c ... -o ...` line for each scenario.
 
@@ -142,7 +142,7 @@ The times stay on the graph, and the panel lists the steps that took the longest
 
 After an edit, take the steps before it from a saved run, and run only the rest:
 
-1. **Have a run keep checkpoints**, under **Memory, cores, checkpoints** or, for every run, on [the Project tab](ui-project.md#what-a-run-keeps).
+1. **Have a run keep checkpoints**, under **Memory, cores, checkpoints** or, for every run, on [the Project tab](ui-project.md#saved-outputs).
 2. **Change the model**, choose **Only what changed** and run it. The result is a run of its own, with the choices that a whole run makes.
 3. **Compare with base** puts the two side by side.
 

@@ -24,4 +24,8 @@ What was run, on which machine.
 
 - **What goes wrong**, and how to avoid it.
 
+## 🙏 Thanks
+
+- **@name** what they did, for everyone but the maintainer whose work is in this release ([#N](https://github.com/asiripanich/choicegraph/pull/N))
+
 [What's new, with videos](https://cg.amarin.dev/stable/whats-new/X.Y.html) · [Full changelog](https://github.com/asiripanich/choicegraph/blob/vX.Y.Z/CHANGELOG.md)

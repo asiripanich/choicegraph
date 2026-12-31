@@ -3,7 +3,7 @@
 # Build a model in the app
 
 **Change the rules, formulas and nests of a model, every setting of a step, what the columns hold and what runs when, and add steps, without opening a file.**
-This page is about the models of [the browser app](ui.md), whose first page shows how to read one, and change a coefficient.
+This page is about the models of [the app](ui.md), whose first page shows how to read one, and change a coefficient.
 
 
 ## Write a formula

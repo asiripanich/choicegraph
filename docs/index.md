@@ -4,9 +4,9 @@
 
 choicegraph simulates the daily choices of every household, several times [faster than ActivitySim](performance.md) and in less memory. So you
 can run [many scenarios](scenarios.md) and get [a range](how-sure.md) for each forecast, not a single number. Models are plain YAML and CSV
-files. [Import one](import-activitysim.md) from ActivitySim, change it in the [browser app](ui.md), or ask it questions from [an AI chat](ai-chat.md).
+files. [Import one](import-activitysim.md) from ActivitySim, change it in [the app](ui.md), or ask it questions from [an AI chat](ai-chat.md).
 
-**[Try it in your browser](in-your-browser.md)**: change a number and run a real model, with nothing to install.
+**[Try it without installing](in-your-browser.md)**: change a coefficient and run a real model in the app, online. Everything runs on your own computer.
 
 ```{raw} html
 :file: _generated/showcase/video-promo.html
@@ -25,7 +25,7 @@ been reviewed by a person. Check results against a model you trust before relyin
 | --- | --- |
 | see how ActivitySim's files and ideas map to choicegraph | [Coming from ActivitySim](activitysim-users.md) |
 | run something now | [Quickstart](quickstart.md) |
-| change and run a model without installing it | [Run a model in your browser](in-your-browser.md) |
+| change and run a model without installing it | [The app, online](in-your-browser.md) |
 | let an AI agent do it with you | [Agent skills](agent-skills.md) |
 | ask from an AI chat what a change would do, and see the chart there | [Ask from an AI chat](ai-chat.md) |
 | bring your own ActivitySim configs | [Import your ActivitySim configs](import-activitysim.md) |
@@ -64,12 +64,12 @@ which, and the columns between them). `choicegraph graph PROJECT -o page.html` m
 
 ## Faster than ActivitySim, in less memory
 
-choicegraph runs 3 to 7 times faster than ActivitySim 1.6.0 with sharrow, with a half to a fifth of its peak memory on the smaller
-tests. The whole MTC region, 2.9 million households, takes **4.8 minutes on 8 cores** of a laptop
-([every figure, and how it was measured](performance.md), and [why it is faster](why-faster.md)).
+The whole MTC region, 2.9 million households, takes **4.8 minutes and 12.2 GB** on a laptop. ActivitySim's best published figures are
+110 minutes and 145 GB, on other machines ([every figure, and how it was measured](performance.md#against-activitysim), and
+[why choicegraph is faster](why-faster.md)).
 
-```{image} _static/performance/v010-region-vs.svg
-:alt: Whole MTC region on 8 cores. choicegraph 0.6 takes 4.8 minutes with shadow pricing on, against ActivitySim's published 160.6 minutes (a pre-release of 1.3, a different machine). With shadow pricing off, choicegraph 0.1 takes 6.3 minutes against ActivitySim 1.6 at 2 hours, run in ten slices.
+```{image} _static/performance/region-vs.svg
+:alt: Whole MTC region. Run time: choicegraph 0.6 4.8 minutes, ActivitySim 110 minutes on 24 processes. Peak memory: choicegraph 12.2 GB without the skims, ActivitySim 145 GB in another run, on one process, which took 10.7 hours. ActivitySim's figures are the best its developers have published, on other machines.
 :width: 100%
 ```
 

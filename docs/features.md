@@ -1,6 +1,6 @@
 # What you can do, and where
 
-choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **command line**, the **browser app**
+choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **command line**, **the app**
 (`choicegraph ui`) and an **AI chat** (`choicegraph mcp`). This page shows which of them does what.
 
 | Mark | Means |
@@ -11,27 +11,27 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 
 ## Start a project
 
-| You want to | Python | Command line | Browser app | AI chat |
+| You want to | Python | Command line | App | AI chat |
 | --- | --- | --- | --- | --- |
 | Make a project from a starter | ○ | ✅ `new` | ✅ first page | ○ |
 | Bring in ActivitySim configs | ○ | ✅ `import activitysim` | ✅ first page | ○ |
 | Check it against an ActivitySim run | ○ | ✅ `compare activitysim` | ✅ Against ActivitySim | ○ |
-| Use your own data files | ✅ `cg.open` | ✅ `run --inputs-dir` | ✅ Project › Data | ✕ it never changes the project |
+| Use your own data files | ✅ `cg.open` | ✅ `run --inputs-dir` | ✅ Project › Input tables | ✕ it never changes the project |
 | Download the data that is missing | ○ | ✅ `fetch` | ✅ Project, Run | ○ |
 
 ## Look at the model
 
-| You want to | Python | Command line | Browser app | AI chat |
+| You want to | Python | Command line | App | AI chat |
 | --- | --- | --- | --- | --- |
 | See what the project holds | ✅ `Project`, `Project.plan`, `Project.models` | ✅ `config` | ✅ Project, Models | ✅ `about_project` |
 | Read a model's terms and coefficients | ✅ `load_spec`, `load_coefficients` | ✅ `spec show`, `coefficients` | ✅ Models | ✅ `coefficients` |
-| See the tables and their columns | ✅ `Project.view` | ✅ `tables` | ✅ Project › Tables | ○ |
+| See the tables and their columns | ✅ `Project.view` | ✅ `tables` | ✅ Project › Tables and columns | ○ |
 | See what feeds what | ✅ `Project.graph` | ✅ `graph`, `trace` | ✅ Run, Models | ○ |
 | Check for mistakes before a run | ○ | ✅ `lint` | ✅ Models, Run | ○ |
 
 ## Change the model
 
-| You want to | Python | Command line | Browser app | AI chat |
+| You want to | Python | Command line | App | AI chat |
 | --- | --- | --- | --- | --- |
 | Change a coefficient or a term | ✕ edit the files | ✕ edit the files | ✅ Models | ✕ in a scenario only |
 | Change a constant or a setting | ✕ edit the files | ✕ edit the files | ✅ Project, Models | ✕ in a scenario only |
@@ -44,20 +44,21 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 
 ## Run it
 
-| You want to | Python | Command line | Browser app | AI chat |
+| You want to | Python | Command line | App | AI chat |
 | --- | --- | --- | --- | --- |
 | Run the model | ✅ `cg.run`, `RunResult`, `Project.simulate`, `Project.run_package` | ✅ `run` | ✅ Run | ✅ `run_scenario` |
 | Choose the households | ✅ `cg.run` | ✅ `run --sample` | ✅ Run | ✅ `run_scenario` |
 | Choose the seed, cores and memory | ✅ `cg.run`, cores in local.yaml | ✅ `run` | ✅ Run | ○ |
 | Follow a run, and stop it | ○ | ✅ `run`, and Ctrl-C | ✅ Run | ✅ `run_status`, `stop_run` |
 | Carry on from the middle of a run | ✅ `run_until`, `finish`, `cg.resume`, `checkpoint_to` | ✅ `run --from` | ✅ Run › Only what changed | ○ |
-| Keep each pass of a loop, to debug it | ✅ `Project` | ✅ `run --option save.passes=all`, `explain --pass` | ✅ Project › What a run keeps | ○ |
+| Keep each pass of a loop, to debug it | ✅ `Project` | ✅ `run --option save.passes=all`, `explain --pass` | ✅ Project › Saved outputs | ○ |
 | See what an edit put out of date | ○ | ✅ `status` | ✅ Results | ○ |
 | Build the kernels before a run | ✕ a run builds them | ✅ `compile` | ✕ stays in the terminal | ✕ a run builds them |
+| Find the best number of blocks at once for this computer | ✕ stays in the terminal | ✅ `tune` | ✕ shows the saved number | ✕ stays in the terminal |
 
 ## Read the results
 
-| You want to | Python | Command line | Browser app | AI chat |
+| You want to | Python | Command line | App | AI chat |
 | --- | --- | --- | --- | --- |
 | List, save and reopen runs | ✅ `cg.load`, `Project.save` | ✅ `list` | ✅ Results | ✅ `about_project` |
 | Read totals and shares | ✅ `Project.summaries` | ✅ `compare` | ✅ Results | ✅ `results` |
@@ -80,7 +81,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 
 ## Scenarios and forecasts
 
-| You want to | Python | Command line | Browser app | AI chat |
+| You want to | Python | Command line | App | AI chat |
 | --- | --- | --- | --- | --- |
 | Make a scenario | ✕ edit the files | ✕ edit the files | ✅ Scenarios | ✅ `write_scenario` |
 | Run scenarios | ✅ `cg.run` | ✅ `run --scenario` | ✅ Run | ✅ `run_scenario` |
@@ -90,7 +91,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 
 ## Calibrate and estimate
 
-| You want to | Python | Command line | Browser app | AI chat |
+| You want to | Python | Command line | App | AI chat |
 | --- | --- | --- | --- | --- |
 | Calibrate to targets | ○ | ✅ `calibrate` | ✅ Run › Calibrate | ○ |
 | Estimate from a survey | ○ | ✅ `estimate` | ✅ Run › Estimate | ○ |
@@ -98,14 +99,14 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 
 ## Tools around it
 
-| You want to | Python | Command line | Browser app | AI chat |
+| You want to | Python | Command line | App | AI chat |
 | --- | --- | --- | --- | --- |
-| Open the browser app | ○ | ✅ `ui` | ✅ this is it | ✅ `open_app` |
+| Open the app | ○ | ✅ `ui` | ✅ this is it | ✅ `open_app` |
 | Connect an AI chat | ○ | ✅ `mcp` | ○ | ✕ it is connected |
 | Have your editor check the YAML | ○ | ✅ `schema` | ✕ stays in the terminal | ✕ for editing files |
 | Give an AI agent the skills | ○ | ✅ `skills install`, `skills list` | ✕ stays in the terminal | ✕ for editing files |
 
 ```{seealso}
-[Command line](cli.md) has every option. [Browser app](ui.md), [AI chat](ai-chat.md) and [API reference](api/index.md) describe
+[Command line](cli.md) has every option. [The app](ui.md), [AI chat](ai-chat.md) and [API reference](api/index.md) describe
 the other three.
 ```

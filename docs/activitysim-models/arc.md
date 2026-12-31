@@ -6,7 +6,7 @@
 :file: ../_generated/showcase/asim-model-arc.html
 ```
 
-<p><b>Nothing to install:</b> <a class="reference external" href="../in-your-browser/index.html?example=arc">open Atlanta in your browser</a>, with some of its homes.</p>
+<p><b>Nothing to install:</b> <a class="reference external" href="../in-your-browser/index.html?example=arc">open Atlanta in the app, online</a>, with some of its homes.</p>
 
 ## Get it and run it
 

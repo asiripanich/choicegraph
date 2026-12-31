@@ -73,7 +73,7 @@ A comparison takes far less than the ActivitySim run it reads. With 10,000 house
 MTC starter's 28 models took under a minute and 3.5 GB on four cores, against ActivitySim's 5.9 minutes and 8.4 GB. The first
 comparison also compiles the project's kernels and converts its skims.
 
-### In the browser app
+### In the app
 
 ```{raw} html
 :file: _generated/showcase/video-find-the-model-that-differs.html

@@ -190,6 +190,20 @@ def sees(page, text: str, within: str = "body") -> None:
     page.locator(within).get_by_text(text).first.wait_for()
 
 
+def pick(page, name: str, of: str = "Whole run") -> None:
+    """Click a row of the list on the left of Results, which a phone has folded away; of: its part."""
+    page.locator(".cwhole").wait_for(state="attached")
+    if (fold := page.get_by_role("button", name="Runs and choice models")).is_visible():
+        fold.click()
+    page.get_by_role("navigation", name=of).get_by_role("button", name=re.compile(rf"\b{name}\b")).click()
+
+
+def tabs(page) -> list[str]:
+    """How the choice model that is picked in Results can be looked at."""
+    page.locator(".rlooks").wait_for()
+    return page.locator(".rlooks button").all_inner_texts()
+
+
 def once(page, value, holds=bool):
     """What `value()` gives as soon as it holds: for what no locator can wait for, as what is drawn on a canvas or stands in
     a file. Windows opens no file at the moment that the app replaces it."""
@@ -698,11 +712,8 @@ def types_over(app, page, city, monkeypatch, label: str, was: str, typed: str) -
     sees(page, "1 number changed", ".savebar")
     page.keyboard.type(".7")
     page.keyboard.press("Enter")
-    for _ in range(PATIENCE // 50):
-        if ",-0.7," in (city / CSV).read_text(encoding="utf-8"):
-            break
-        page.wait_for_timeout(50)
-    assert ",-0.7," in (city / CSV).read_text(encoding="utf-8") and cell.input_value() == "-0.7"
+    once(page, lambda: (city / CSV).read_text(encoding="utf-8"), lambda text: ",-0.7," in text)
+    assert cell.input_value() == "-0.7"
 
 
 @pytest.mark.parametrize("option, was, typed", [("Walk", "", "5"), ("Bike", "-0.35", "")])
@@ -2351,9 +2362,10 @@ def test_what_each_change_of_a_scenario_did(app, page, city):
     file.write_text("constants: {walk_limit: 0.5}\ncoefficients:\n  tour_mode: {b_cost: -1}\n")
     assert main(["run", str(city), "--scenario", "pricing", *dashboard_city.OPT]) == 0
     go(page, app, "results?base=base&runs=short_walks")
-    page.get_by_role("button", name="Map", exact=True).wait_for()
-    assert not page.get_by_role("button", name="Effect of each change").count()  # it changes one thing
+    pick(page, "tour_mode", "Choice models")
+    assert tabs(page) == ["Choices", "Options", "Map"]  # it changes one thing
     go(page, app, "results?base=base&runs=pricing")
+    pick(page, "tour_mode", "Choice models")
     page.get_by_role("button", name="Effect of each change").click()
     page.get_by_role("heading", name="What did each of the two changes do?").wait_for()
     sees(
@@ -2419,7 +2431,7 @@ def test_a_run_is_ticked_alone_or_beside_others(app, page, city):
     runs.get_by_role("button", name=re.compile("^half")).click()
     sees(page, "This run did not finish")
     page.get_by_role("cell", name="make_tours").wait_for()
-    assert page.get_by_role("button", name="Choices", exact=True).is_disabled()
+    assert page.locator(".cdecisions button").all_inner_texts() == ["Run details"]
 
 
 EACH_ITS_OWN = "each beside the one it starts from"
@@ -2470,14 +2482,14 @@ def test_a_scenario_of_a_study_stands_beside_the_one_that_it_starts_from(future,
 def test_a_map_and_the_roads_are_of_the_run_that_it_stands_beside(future, page):
     go(page, future, "results?base=base&runs=2050,2050_walks&show=map&of=2050_walks")
     page.get_by_role("article", name="Map").get_by_text("2050_walks beside 2050").wait_for()
-    page.get_by_role("button", name="Network", exact=True).click()
+    pick(page, "Roads")
     which, side = page.get_by_role("group", name="Which run"), page.locator(".cnet-side")
     which.get_by_role("button", name="2050_walks").click()
-    page.get_by_role("button", name="Change from 2050").click()
-    side.get_by_text("\u221220% distance driven in AM").wait_for()
+    page.get_by_role("button", name="Change from 2050").wait_for()
+    side.get_by_text("\u221220% distance driven over the whole day").wait_for()
     assert not page.get_by_text("other households than").count()
     which.get_by_role("button", name="2050", exact=True).click()
-    side.get_by_text("+100% distance driven in AM").wait_for()
+    side.get_by_text("+100% distance driven over the whole day").wait_for()
     sees(page, "2050 has other households than base, 120 instead of 80.")
 
 
@@ -2520,25 +2532,25 @@ def test_a_study_alone_stands_beside_its_own_run_of_the_project(app, page, city)
     page.wait_for_function("document.querySelector('.ctitle h1')?.innerText === 'limits'")
 
 
-@pytest.mark.parametrize("look", ["chose", "could"])
-def test_the_results_keep_still_while_new_numbers_are_worked_out(app, page, look):
+@pytest.mark.parametrize(("look", "open_"), [("chose", ""), ("chose", "&open=tour_mode"), ("could", "")])
+def test_the_results_keep_still_while_new_numbers_are_worked_out(app, page, look, open_):
     """Else the answer moves what is under the mouse, and a click that it comes in the middle of is lost."""
     with held_back(page, r"/api/dashboard\?"):
-        go(page, app, f"results?base=base&runs=short_walks&show={look}")
+        go(page, app, f"results?base=base&runs=short_walks&show={look}{open_}")
         sees(page, "Working out")
-        before = page.evaluate(TOPS, ".rlooks")
+        before = page.evaluate(TOPS, ".ctitle, .cwhole")
     page.locator(".cresult").wait_for()
-    assert page.evaluate(TOPS, ".rlooks") == before
+    assert page.evaluate(TOPS, ".ctitle, .cwhole") == before
     clear = page.get_by_role("button", name="Clear filters")
     with held_back(page, r"/api/dashboard\?"):
         page.get_by_label("Saved segment").select_option("low_income")
         clear.hover()
-        before = page.evaluate(TOPS, ".cwho, .cask, .cresult")
+        before = page.evaluate(TOPS, ".cwho, .rlooks, .ctell, .cask, .cresult")
         page.mouse.down()
         sees(page, "Working out")
-        assert page.evaluate(TOPS, ".cwho, .cask, .cresult") == before
+        assert page.evaluate(TOPS, ".cwho, .rlooks, .ctell, .cask, .cresult") == before
     page.wait_for_function("!document.querySelector('.cresult.cdim')")
-    assert page.evaluate(TOPS, ".cwho, .cask, .cresult") == before
+    assert page.evaluate(TOPS, ".cwho, .rlooks, .ctell, .cask, .cresult") == before
     page.mouse.up()
     clear.wait_for(state="detached")
 
@@ -2657,6 +2669,7 @@ def test_what_people_could_choose_beside_what_they_chose(app, page, city):
     """The shares are those of the server, which tests/test_choice_sets.py counts; here: that they are in the right cells."""
     go(page, app, "results?base=base&runs=short_walks")
     page.get_by_role("heading", name="short_walks beside base").wait_for()
+    pick(page, "tour_mode", "Choice models")
     page.get_by_role("button", name="Options", exact=True).click()
     card = page.get_by_role("article", name="tour_mode")
     row = lambda name: re.split(r"\s+", card.get_by_role("row", name=re.compile(f"^{name}")).inner_text())
@@ -2740,30 +2753,31 @@ def greys(tmp_path_factory):
 
 
 @pytest.mark.parametrize(
-    ("look", "name", "why"),
+    ("look", "tab", "name", "why"),
     [
-        ("could", "workplace_location", "it chooses among the zones"),
-        ("map", "each_age", "it is worked out by Python code"),
+        ("could", "Options", "workplace_location", "it chooses among the zones"),
+        ("map", "Map", "each_age", "it is worked out by Python code"),
     ],
 )
-def test_a_click_on_a_grey_name_says_why_it_cannot_be_shown(greys, page, look, name, why):
+def test_a_choice_model_has_only_the_tabs_that_can_show_it(greys, page, look, tab, name, why):
     go(page, greys, f"results?base=base&show={look}")
-    decisions = page.get_by_role("navigation", name="Choice models")
-    decisions.get_by_text("or says why not").wait_for()  # with the first answer
-    grey = decisions.locator("button.cant")
-    assert grey.count() == 1 and grey.get_attribute("title").startswith(f"{name}: {why}")
-    grey.click()
-    said = page.locator("section.cstate").filter(has_text=why)
-    said.wait_for()
-    assert decisions.locator("[aria-current=true]").get_attribute("title").startswith(name) and name in page.url
-    decisions.locator("button:not(.cant)").first.click()
-    said.wait_for(state="detached")
+    page.locator(".cdecisions .step[aria-current=true]").wait_for()  # the first that can be shown so
+    assert tab in tabs(page)
+    pick(page, name, "Choice models")
+    page.wait_for_url(lambda url: f"open={name}" in url and "show=" not in url)  # what they chose instead
+    page.get_by_role("article", name=name).wait_for()
+    assert tab not in tabs(page) and tabs(page)[0] == "Choices"
+    go(page, greys, f"results?base=base&show={look}&open={name}")  # an address says why not
+    page.locator("section.cstate").filter(has_text=why).wait_for()
+    page.get_by_role("button", name="Choices", exact=True).click()
+    page.get_by_role("article", name=name).wait_for()
 
 
 def test_where_a_run_differs_from_its_base_on_a_map(app, page, city):
     """The numbers are those of the server, which tests/test_dashboard_where.py counts; here: that they are in the right places."""
     go(page, app, "results?base=base&runs=short_walks")
     page.get_by_role("heading", name="short_walks beside base").wait_for()
+    pick(page, "tour_mode", "Choice models")
     page.get_by_role("button", name="Map", exact=True).click()
     card = page.get_by_role("article", name="Map")
     page.get_by_role("combobox", name=re.compile("^Count")).select_option('["walk"]')
@@ -2815,7 +2829,7 @@ def test_who_gains_is_told_by_group_and_by_where_they_live(tolled, page, width):
     said = Board(tolled.answers.workspace.root).gains("base", ["toll"], run="toll", by=("households", "cars"))
     page.set_viewport_size({"width": width, "height": 900})
     go(page, tolled, "results?base=base&runs=toll")
-    page.get_by_role("button", name="Who gains").click()
+    pick(page, "Who gains")
     card = page.get_by_role("article", name="Who gains")
     card.get_by_role(
         "heading", name=f"Households lose ${-said['total']['money']['value']:.2f} a day on average"
@@ -2876,10 +2890,10 @@ def test_who_gains_needs_a_scenario_beside_the_base(tolled, page):
     page.get_by_role("heading", name="Nothing to compare").wait_for()
 
 
-def test_who_gains_is_no_button_where_no_model_says_what_a_dollar_is(app, page):
+def test_who_gains_is_not_listed_where_no_model_says_what_a_dollar_is(app, page):
     go(page, app, "results?base=base&runs=short_walks&show=gains")  # an address from elsewhere shows what they chose
     page.get_by_role("heading", name="short_walks beside base").wait_for()
-    assert page.get_by_role("button", name="Options", exact=True).count()
+    assert page.locator(".cwhole [aria-current=true]").inner_text() == "Overview"
     assert not page.get_by_role("button", name="Who gains").count()
 
 
@@ -2930,14 +2944,26 @@ def test_what_the_roads_and_the_lines_carry(app, page, city):
     """The numbers are those of network_runs.py; the second run has twice as many."""
     go(page, app, "results?base=base&runs=short_walks")
     page.get_by_role("heading", name="short_walks beside base").wait_for()
-    look = page.get_by_role("button", name="Network", exact=True)
-    assert not look.count()  # no run put its trips on a network
+    whole = page.get_by_role("navigation", name="Whole run").get_by_role("button")
+    assert whole.all_inner_texts() == ["Overview", "Run details"]  # no run put its trips on a network
     for run, scale in {"base": 1, "short_walks": 2}.items():
         network_runs.assigned(city / "runs" / run, scale)
     network_runs.places(city)
     page.reload()
-    look.click()
+    page.locator(".cwhole .cnum").first.wait_for()  # the change of the day's total, which the map opens on
+    assert [" ".join(row.split()) for row in whole.all_inner_texts()] == [
+        "Overview",
+        "Roads +100%",
+        "Transit +100%",
+        "Run details",
+    ]
     side, table = page.locator(".cnet-side"), page.locator(".cnet-table")
+    pick(page, "Transit")
+    side.get_by_text("+100% boardings over the whole day").wait_for()
+    pick(page, "Roads")
+    side.get_by_text("+100% distance driven over the whole day").wait_for()
+    assert page.locator(".cdecisions:not(.cwhole) .step").count() == 4  # the choice models stay in the list
+    go(page, app, "results?base=base&runs=short_walks&show=roads")
     side.get_by_text("1.1 km of road at least 90% full in AM").wait_for()  # link 1; PM has no more
     page.get_by_role("button", name="PM", exact=True).click()
     side.get_by_role("button", name="Road 2").click()  # 800 vehicles then
@@ -3153,7 +3179,7 @@ def test_the_page_keeps_still_while_a_study_is_read(app, page, city):
     dashboard_city.drawn(city, draws=2)
     go(page, app, "results?base=base")
     page.locator(".cresult").wait_for()
-    tops = """() => ["[aria-label='Tick short_walks']", ".rlooks", ".cwho"]
+    tops = """() => ["[aria-label='Tick short_walks']", ".cwhole", ".cwho"]
         .map((what) => document.querySelector(what).getBoundingClientRect().top)"""
     with held_back(page, r"/api/dashboard\?"):
         page.get_by_label("Tick limits").click()
@@ -3174,9 +3200,9 @@ def test_a_constant_is_changed_added_and_taken_back_on_the_project_tab(app, page
     file.write_text(text, encoding="utf-8")
     go(page, app)
     page.get_by_role("navigation", name="Screens").get_by_role("button", name="Project").click()
-    page.get_by_role("heading", name="Data", exact=True).wait_for()
-    page.get_by_role("complementary").get_by_role("button", name="Constants").click()
-    page.get_by_role("heading", name="Constants").wait_for()
+    page.get_by_role("heading", name="Input tables", exact=True).wait_for()
+    page.get_by_role("complementary").get_by_role("button", name="Constants and options").click()
+    page.get_by_role("heading", name="Constants and options").wait_for()
     fuel = page.get_by_label("fuel", exact=True)
     fuel.fill("20")
     fuel.press("Enter")
@@ -3188,7 +3214,7 @@ def test_a_constant_is_changed_added_and_taken_back_on_the_project_tab(app, page
     sees(page, "There is a constant wait already.")
     assert page.get_by_role("button", name="Add", exact=True).is_disabled()
     page.keyboard.type("_long")
-    page.get_by_label("number", exact=True).fill("0.4")
+    page.get_by_label("number or list", exact=True).fill("0.4")
     page.get_by_label("unit and meaning", exact=True).fill("hours")
     page.keyboard.press("Enter")
     page.get_by_role("button", name="Undo wait_long").wait_for()
@@ -3264,7 +3290,7 @@ def test_columns_are_matched_one_by_one_and_taken_back(filed, page, width):
 def test_skims_are_read_times_a_number_and_a_command_is_added(filed, page):
     root = filed.answers.workspace.root
     before = (root / "project.yaml").read_text(encoding="utf-8")
-    go(page, filed, "project/data")
+    go(page, filed, "project/skims")
     page.get_by_role("button", name="Scale some skims").click()
     page.locator("input:focus").wait_for()
     page.keyboard.type("*_fare")
@@ -3281,6 +3307,7 @@ def test_skims_are_read_times_a_number_and_a_command_is_added(filed, page):
     page.get_by_label("Which skims 1").wait_for(state="detached")
     assert (root / "project.yaml").read_text(encoding="utf-8") == before
 
+    go(page, filed, "project/data")
     page.get_by_role("button", name="Add a command").click()
     for label, typed in (
         ("What it brings", "the survey"),
@@ -3809,7 +3836,7 @@ def test_scenarios_on_a_phone_keep_the_names_in_sight(app, page, city):
 def test_a_setting_with_several_forms_is_written_as_the_one_that_is_picked(app, page, city):
     file = city / "project.yaml"
     before = file.read_text(encoding="utf-8")
-    go(page, app, "project/run")
+    go(page, app, "project/size")
     households = page.get_by_role("group", name="Households")
     households.get_by_role("button", name="A number").click()
     assert households.get_by_role("button", name="A number").get_attribute("aria-pressed") == "true"  # at once
@@ -3831,7 +3858,7 @@ def test_a_setting_with_several_forms_is_written_as_the_one_that_is_picked(app, 
     page.get_by_role("button", name="Undo Households").wait_for(state="detached")
     assert file.read_text(encoding="utf-8") == before
 
-    page.get_by_role("complementary").get_by_role("button", name="What a run keeps").click()
+    page.get_by_role("complementary").get_by_role("button", name="Saved outputs").click()
     page.get_by_role("switch", name="Tables and choices").click()
     sees(page, "Only the results stay.")
     sees(page, "was Kept")
@@ -3839,9 +3866,9 @@ def test_a_setting_with_several_forms_is_written_as_the_one_that_is_picked(app, 
     sees(page, "checkpoints need the tables and the choices")  # it is refused, and shows as it was
     none = page.get_by_role("group", name="Checkpoints").get_by_role("button", name="None")
     assert none.get_attribute("aria-pressed") == "true"
-    page.get_by_role("complementary").get_by_role("button", name="This machine").click()
-    page.get_by_label("Households, on this machine only").select_option("share")
-    page.get_by_role("button", name="Undo Households, on this machine only").wait_for()
+    page.get_by_role("complementary").get_by_role("button", name="Run size and speed").click()
+    page.get_by_label("Households here").select_option("share")
+    page.get_by_role("button", name="Undo Households here").wait_for()
     assert (city / "local.yaml").read_text(encoding="utf-8") == "sample: 10%\n"
     page.get_by_role("button", name="Revert all").click()
     sees(page, "Everything is back as it was", ".savebar")
@@ -3850,7 +3877,7 @@ def test_a_setting_with_several_forms_is_written_as_the_one_that_is_picked(app, 
 
 def test_the_links_of_the_bar_keep_still_while_an_edit_is_saved(app, page):
     """Else a click on one is lost when the save ends in the middle of it."""
-    go(page, app, "project/run")
+    go(page, app, "project/simulation")
     seed = page.get_by_role("textbox", name="Random seed")
     seed.fill("7")
     page.keyboard.press("Enter")
@@ -3870,7 +3897,7 @@ def test_the_links_of_the_bar_keep_still_while_an_edit_is_saved(app, page):
 def test_a_file_shows_its_changed_lines_and_is_changed_as_text(app, page, city):
     file = city / "project.yaml"
     before = file.read_text(encoding="utf-8")
-    go(page, app, "project/run")
+    go(page, app, "project/simulation")
     page.get_by_label("Random seed").fill("7")
     page.keyboard.press("Enter")
     page.get_by_role("button", name="Undo Random seed").wait_for()
@@ -3895,7 +3922,7 @@ def test_a_file_shows_its_changed_lines_and_is_changed_as_text(app, page, city):
     )  # the line is picked
     assert file.read_text(encoding="utf-8") == text
     page.once("dialog", lambda d: d.dismiss())  # what is written is not left without a question
-    page.get_by_role("button", name="How it runs").click()
+    page.get_by_role("button", name="Choice simulation").click()
     assert box.is_visible()
     box.fill(text + "method: monte_carlo\n")
     view.get_by_role("button", name="Check and save").click()
@@ -5632,13 +5659,13 @@ def test_on_a_phone_the_steps_fold_away_until_they_are_asked_for(app, page):
     assert page.is_visible(".head h1") and not steps.first.is_visible()
     sees(page, f"2 of {steps.count()}", ".fold")
 
-    for place in ("data", "constants", "run", "keep", "machine"):
+    for place in ("data", "skims", "maps", "constants", "simulation", "size", "keep"):
         go(page, app, f"project/{place}")
         page.wait_for_selector(".settings .srow, .sadd")
         assert page.locator("html").evaluate("e => e.scrollWidth - e.clientWidth") <= 1  # nothing to the side
     fold.click()
-    page.get_by_role("button", name="Constants").click()
-    page.get_by_role("heading", name="Constants").wait_for()
+    page.get_by_role("button", name="Constants and options").click()
+    page.get_by_role("heading", name="Constants and options").wait_for()
 
     go(page, app, "project/files")
     page.get_by_role("navigation", name="Files of the project").get_by_role("button", name="project.yaml").click()
@@ -6057,9 +6084,11 @@ HELPED = {  # places of the app (their hash), and the topic that Help opens ther
     "project/data": "Use your own data",
     "project/tables": "Describe a column",
     "project/constants": "Change a constant",
-    "project/run": "Try fewer households",
+    "project/skims": "Read your own skims",
+    "project/maps": "Draw your zones on the maps",
+    "project/simulation": "Choose how a choice is drawn",
+    "project/size": "Try fewer households",
     "project/keep": "Choose what a run keeps",
-    "project/machine": "Limit memory and cores",
     "project/files": "See what you changed in the files",
     "scenarios": "Read the scenarios side by side",
     "scenarios/find": "Find the value that meets a goal",
@@ -6127,6 +6156,36 @@ def test_help_finds_a_topic_and_plays_its_video_and_gives_the_keyboard_back(app,
     panel.get_by_role("button", name="Close").click()
     expect(panel).to_have_count(0)
     expect(button).to_be_focused()
+
+
+@pytest.mark.parametrize("width", [402, 360])
+def test_the_header_has_two_rows_on_a_phone_with_a_long_name_and_with_problems(ran, tmp_path, page, width):
+    root = shutil.copytree(ran, tmp_path / "brisbane-with-every-zone")
+    spec = root / "packages/travel/models/tour_mode.yaml"
+    was = spec.read_text(encoding="utf-8")
+    page.set_viewport_size({"width": width, "height": 700})
+    for app in served(root):
+        for wrong in (False, True):
+            if wrong:
+                spec.write_text(was.replace("p.b_pass * transit_pass", "p.b_pass * transit_past"), encoding="utf-8")
+                page.goto("about:blank")
+            go(page, app, "project")
+            helps = page.locator(".top .help-open")
+            helps.wait_for()
+            count = page.locator(".top .nofit")
+            if wrong:
+                count.wait_for()
+            assert count.count() == wrong and not page.locator(".top .fits").is_visible()
+            at, name, top = (one.bounding_box() for one in (helps, page.locator(".proj"), page.locator(".top")))
+            assert at["y"] < name["y"] + name["height"] / 2 < at["y"] + at["height"]  # side by side
+            assert name["width"] > 40 and top["height"] < 90 and at["x"] + at["width"] <= width
+            near = "([x, y]) => document.elementFromPoint(x, y).className"
+            assert page.evaluate(near, [at["x"] + 10, at["y"] - 5]) == "help-open"  # for a finger that is a little off
+        count.click()
+        listed = page.get_by_role("region", name="Problems")
+        assert "transit_past" in listed.inner_text()
+        at = listed.bounding_box()
+        assert at["x"] >= 0 and at["x"] + at["width"] <= width
 
 
 def test_help_leaves_the_header_in_two_rows_on_a_phone_and_a_question_mark_in_a_box(app, helped):

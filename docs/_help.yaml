@@ -1,4 +1,4 @@
-# The Help panel of the browser app: a topic is something to do on a screen, in up to three short lines.
+# The Help panel of the app: a topic is something to do on a screen, in up to three short lines.
 # at: the screen, as `placeOf` of choicegraph/ui/static/help.js names it; the screen of a tab shows its own topics first, then those of
 # the whole screen (models/nests, then models). more: other screens that show it too. video: a name of _videos.py. docs: the page and its section.
 # After a change run `python scripts/update_help.py`, which writes choicegraph/ui/static/help-topics.js (tests/test_help.py).
@@ -10,16 +10,19 @@
 
 # ---- Project
 - {at: project, name: Read and change a setting, says: ["Grey is what holds when your project says nothing. Stronger letters are what your project says.", "Type a value and press Enter: it is saved at once.", "Empty the box to go back to the grey value."], video: project-settings, docs: ui-project#read-a-row}
-- {at: project/data, name: Use your own data, says: ["Put your file in the folder inputs/ of the project.", "Pick it beside its table, then match its columns.", "It is ready when the row is green. Your file is never changed."], video: your-own-data, docs: ui-project#data}
-- {at: project/data, name: Draw your zones on the maps, says: ["Under Shapes of the zones and the network, pick the file with your zones.", "A shapefile, GeoPackage, GeoParquet or GeoJSON will do."], video: zone-map, docs: models/inputs#the-shapes-of-the-zones}
+- {at: project/data, name: Use your own data, says: ["Put your file in the folder inputs/ of the project.", "Pick it beside its table, then match its columns.", "It is ready when the row is green. Your file is never changed."], video: your-own-data, docs: ui-project#input-tables}
+- {at: project/skims, name: Read your own skims, says: ["Put the OMX files in the folder inputs/, and pick them here.", "To make every fare a fifth dearer, read *_FAR times 1.2."], docs: ui-project#skims}
+- {at: project/maps, name: Draw your zones on the maps, says: ["Pick the file with the shapes of your zones.", "A shapefile, GeoPackage, GeoParquet or GeoJSON will do."], video: zone-map, docs: models/inputs#the-shapes-of-the-zones}
 - {at: project/tables, name: Describe a column, says: ["Pick a table to see its columns, their types and what their codes mean."], video: app-tables, docs: ui-model#tables-and-columns}
-- {at: project/constants, name: Change a constant, says: ["Formulas read these numbers by name, such as c.costPerMile.", "Used by names the models that read it. Click one to open it."], docs: ui-project#constants}
-- {at: project/run, name: Try fewer households, says: ["Type a number or a share, such as 10%, under Households.", "It holds for every run, until you empty the box."], docs: ui-project#how-it-runs}
-- {at: project/keep, name: Choose what a run keeps, says: ["Results are always written.", "The Explain tab needs the tables and choices, so keep them unless disk space is short."], docs: ui-project#what-a-run-keeps}
+- {at: project/constants, name: Change a constant, says: ["Formulas read these numbers by name, such as c.costPerMile.", "Used by names the models that read it. Click one to open it."], docs: ui-project#constants-and-options}
+- {at: project/simulation, name: Choose how a choice is drawn, says: ["Explicit error terms keep each person's luck the same, so runs compare well and a loop settles sooner.", "Monte Carlo draws are as in ActivitySim."], video: choice-draws, docs: ui-project#choice-simulation}
+- {at: project/size, name: Try fewer households, says: ["Type a number or a share, such as 10%, under Households.", "It holds for every run, until you empty the box."], docs: ui-project#run-size-and-speed}
+- {at: project/keep, name: Choose what a run keeps, says: ["Results are always written.", "The Explain tab needs the tables and choices, so keep them unless disk space is short."], docs: ui-project#saved-outputs}
 - {at: project/keep, name: Keep each pass of a loop, video: loop-passes, says: ["For a loop that does not settle, pick Every pass under Passes of a loop.", "Then read outputs/loop_changes.csv in the run's folder."], docs: models/loops#look-inside-each-pass}
-- {at: project/machine, name: Limit memory and cores, says: ["Leave both empty, and a run uses every core and the memory that is free.", "What you type here stays on this computer."], docs: ui-project#this-machine}
-- {at: project/files, name: See what you changed in the files, says: ["The number beside a file says how many of its lines you changed.", "Purple lines are new. Crossed out lines stood there before."], video: project-files, docs: ui-project#files}
-- {at: project/files, name: Take your model home from a browser tab, says: ["For the app that runs inside a web page: press Download this project.", "The zip opens on your computer and makes the same choices."], video: download-this-project, docs: in-your-browser#take-your-model-home}
+- {at: project/size, name: Limit memory and cores, says: ["Leave both empty, and a run uses every core and the memory that is free.", "What you type here stays on this computer."], docs: ui-project#run-size-and-speed}
+- {at: project/size, name: Find the fastest setting for this computer, says: ["In a terminal, run choicegraph tune and the folder of the project. It takes some minutes.", "Most blocks at once then shows what it found."], docs: workers-memory-chunks#find-the-best-number-for-your-computer-tune}
+- {at: project/files, name: See what you changed in the files, says: ["The number beside a file says how many of its lines you changed.", "Purple lines are new. Crossed out lines stood there before."], video: project-files, docs: ui-project#settings-files}
+- {at: project/files, name: Take your model home from the app online, says: ["In the app, online: press Download this project.", "The zip opens on your computer and makes the same choices."], video: download-this-project, docs: in-your-browser#take-your-model-home}
 
 # ---- Models
 - {at: models/table, name: Read the table, says: ["A row is a term, a column is an alternative, and a cell is its coefficient.", "Blue makes the alternative more likely, orange less.", "Click the name of a term to see what its formula reads."], video: app-read, docs: ui#reading-a-model}
@@ -45,7 +48,7 @@
 - {at: scenarios, name: Read the scenarios side by side, says: ["A row is something that a scenario changes, and a column is a scenario.", "An empty cell is as the project has it."], video: scenarios-side-by-side, docs: ui-scenarios#read-it}
 - {at: scenarios, name: Make a scenario and run it, says: ["Press New scenario and give it a name.", "Type in its column what it changes.", "Press Run it under its name."], video: scenarios-side-by-side, docs: ui-scenarios#make-copy-rename-and-delete}
 - {at: scenarios, name: Start a scenario from another, says: ["The new one has every change of the one that it starts from, and follows it.", "The tree above the columns shows which starts from which."], video: a-tree-of-scenarios, docs: ui-scenarios#read-it}
-- {at: scenarios, name: Make a future year, says: ["Put the files of the year in a folder of their own, such as inputs/2050/.", "Press New scenario, and pick that folder as its data.", "New scenario from it, in its ⋯ menu, makes a policy of that year."], video: future-years, docs: future-years#in-the-browser-app}
+- {at: scenarios, name: Make a future year, says: ["Put the files of the year in a folder of their own, such as inputs/2050/.", "Press New scenario, and pick that folder as its data.", "New scenario from it, in its ⋯ menu, makes a policy of that year."], video: future-years, docs: future-years#in-the-app}
 - {at: scenarios, name: Change a coefficient in one scenario, says: ["Press Change something else, and pick the model and the coefficient.", "Type its number in the column of the scenario."], video: numbers-of-a-coefficient, docs: ui-scenarios#the-numbers-of-one-coefficient}
 - {at: scenarios, name: Change it for one group of people, says: ["Click For everybody under a fare or a constant.", "Pick the group, such as people over 65, and type its number."], video: pick-a-group, docs: ui-scenarios#change-it-for-one-group-of-people}
 - {at: scenarios, name: Give a scenario terms of its own, says: ["Make a specification under Estimate it, on the Run tab, and keep it as a scenario.", "The docs also show how to write one by hand."], video: other-terms, docs: other-terms}
@@ -76,10 +79,11 @@
 
 # ---- Results
 - {at: results, name: Compare runs, says: ["Tick two runs or more in the list at the left.", "Each choice model has a dot for how far a run moved it.", "A hollow dot could be chance."], video: app-results, docs: ui-results#results}
+- {at: results, more: [results/could, results/map, results/parts], name: Look closer at one choice model, says: ["Click its name in the list at the left.", "Its tabs show what was chosen, what could be chosen, and where.", "Overview goes back to all of them."], video: app-results, docs: ui-results#results}
 - {at: results, name: See whether a change is more than chance, says: ["The line of a dot is its range. A filled dot is a clear change.", "A hollow dot could be chance: run more households, or several seeds."], video: range-on-forecasts, docs: how-sure#chance-shown-by-itself}
-- {at: results, name: Compare a policy with its own year, says: ["Tick the year and its policies. Each stands beside the one that it starts from.", "Compared with puts them all beside one."], video: policy-beside-its-year, docs: future-years#in-the-browser-app}
+- {at: results, name: Compare a policy with its own year, says: ["Tick the year and its policies. Each stands beside the one that it starts from.", "Compared with puts them all beside one."], video: policy-beside-its-year, docs: future-years#in-the-app}
 - {at: results, name: Look at one group of people, says: ["Press + Filter under Who and what to count, such as households by income.", "Save as segment keeps the group for next time."], docs: ui-results#filters-and-segments}
-- {at: results, more: [summary], name: Add a table of your own, says: ["Press + New summary under the list of choice models.", "Say what it counts and what it shows. No run is needed again."], video: ask-your-own-question, docs: ui-summaries#make-a-summary}
+- {at: results, more: [summary], name: Add a table of your own, says: ["Press + New summary under Summaries, at the left.", "Say what it counts and what it shows. No run is needed again."], video: ask-your-own-question, docs: ui-summaries#make-a-summary}
 - {at: results, name: Read a study, says: ["Tick a study to see the range of each result, and what moves it most."], video: compare-studies, docs: ui-results#how-sure-the-numbers-are}
 - {at: results, more: [start, run], name: Ask your model from an AI chat, says: ["Connect your project to Claude or another AI program, once, as the docs show.", "Then ask, such as: what if transit cost half as much?"], video: ask-from-an-ai-chat, docs: ai-chat}
 - {at: results/calibration, name: Read a calibration, says: ["The first lines say how many targets are met, and which are not.", "Accept these coefficients makes them your project's own."], video: app-calibrate, docs: ui-results#the-report-of-a-calibration}
@@ -89,7 +93,7 @@
 - {at: results/gains, name: See who gains, says: ["It says what the scenario is worth a day to each group, in dollars and minutes."], video: app-gains, docs: who-gains}
 - {at: results/gains, name: See who gains from a change for one group, says: ["When a scenario changes something for one group alone, it has rows of its own here."], video: who-gains-by-group, docs: one-group#who-gains-and-what-each-change-did}
 - {at: results/parts, name: See the effect of each change, says: ["It splits the effect of a scenario over the changes that it makes."], video: what-did-what, docs: what-did-what}
-- {at: results/roads, name: See what roads and transit lines carry, says: ["Pick roads or transit, and a time of day.", "Click a road or a line for its numbers."], video: app-roads, docs: ui-roads}
+- {at: results/roads, name: See what roads and transit lines carry, says: ["Press Roads or Transit under Whole run, and pick a time of day.", "Click a road or a line for its numbers."], video: app-roads, docs: ui-roads}
 - {at: results/roads, name: See who uses a road, says: ["Pick a split, such as income, to see where each group travels."], video: app-who, docs: ui-roads#who-uses-it}
 - {at: results/roads, name: See how sure a share is, says: ["Click a road or a line: each share has a likely range.", "More sampled trips make it narrower."], video: share-range, docs: ui-roads#who-uses-it}
 - {at: results/roads, name: See where they live, says: ["Click a road or a line, and ask where the people on it live."], video: app-homes, docs: ui-roads#where-they-live}

@@ -213,14 +213,16 @@ def test_a_constant_of_the_starter_is_changed_in_the_projects_own_file_which_goe
     (fuel,) = (r for r in out["page"]["groups"][0]["rows"] if r["name"] == "fuel")
     assert (fuel["value"], fuel["written"], fuel["below"], fuel["from"]) == (25, True, 18.29, "this project")
     assert ProjectDecl.load(child).constants.values["fuel"] == 25
-    assert listed(ws) == {"Constants": [("fuel", "18.29", "25")]} and out["changes"]["counts"] == {"page:constants": 1}
+    assert listed(ws) == {"Constants and options": [("fuel", "18.29", "25")]} and out["changes"]["counts"] == {
+        "page:constants": 1
+    }
 
     put(ws, "constants.yaml", "wait_by_area 2", "8")  # of a table, only the number that differs
     put(ws, "constants.yaml", "share", "0.4", note="of the cost")
     assert (child / "constants.yaml").read_text(encoding="utf-8").splitlines() == [
         "fuel: 25", "wait_by_area:", "  2: 8", "share: 0.4  # of the cost",
     ]  # fmt: skip
-    assert listed(ws)["Constants"][1:] == [("wait_by_area.2", "9.5", "8"), ("share", "not there", "0.4")]
+    assert listed(ws)["Constants and options"][1:] == [("wait_by_area.2", "9.5", "8"), ("share", "not there", "0.4")]
     assert rows(ws)["wait_by_area[1]"]["value"] == 5.5 and rows(ws)["share"]["own"]
 
     out = put(ws, "constants.yaml", "fuel", "18.290", was=25)  # as the starter has it
@@ -236,13 +238,15 @@ def test_a_constant_that_differed_before_the_app_goes_back_to_what_it_was_then_o
     text = "# ours\nfuel: 20   # dear\nown: 1\n"
     (child / "constants.yaml").write_text(text, encoding="utf-8")
     ws = Workspace(child)
-    assert listed(ws) == {"Constants": [("fuel", "18.29", "20")]}  # one that no parent has is no change by itself
+    assert listed(ws) == {
+        "Constants and options": [("fuel", "18.29", "20")]
+    }  # one that no parent has is no change by itself
     assert items(ws)["fuel"]["older"] and not items(ws)["fuel"]["here"]
     put(ws, "constants.yaml", "fuel", "22")
     put(ws, "constants.yaml", "own", "2")
     fuel = items(ws)["fuel"]
     assert (fuel["was"], fuel["held"], fuel["now"], fuel["here"], fuel["older"]) == ("18.29", "20", "22", True, True)
-    assert listed(ws)["Constants"][1] == ("own", "1", "2")
+    assert listed(ws)["Constants and options"][1] == ("own", "1", "2")
     ws.undo({"items": [fuel["id"]], "made_here": True})
     assert (child / "constants.yaml").read_text(encoding="utf-8") == text.replace("own: 1", "own: 2")
     ws.undo({"items": [items(ws)["fuel"]["id"]]})
@@ -307,7 +311,9 @@ def test_the_settings_of_this_machine_are_a_file_that_comes_with_the_first_and_g
     put(ws, "local.yaml", "memory", "8", was=None)
     put(ws, "local.yaml", "cores", "2")
     assert (child / "local.yaml").read_text(encoding="utf-8") == "memory: 8\ncores: 2\n"
-    assert listed(ws) == {"This machine": [("memory", "the standard value", "8"), ("cores", "the standard value", "2")]}
+    assert listed(ws) == {
+        "Run size and speed": [("memory", "the standard value", "8"), ("cores", "the standard value", "2")]
+    }
     put(ws, "local.yaml", "memory", None, was=8)
     ws.undo({"items": [items(ws)["cores"]["id"]]})
     assert files_in(child) == before
@@ -326,23 +332,23 @@ def test_every_file_goes_back_byte_for_byte_whether_one_change_a_page_or_all_are
     put(ws, "scenarios/dearer.yaml", "constants fuel", "30")
     put(ws, "scenarios/dearer.yaml", "constants walk_limit", "2")
     assert listed(ws) == {
-        "How it runs": [("seed", "3", "7"), ("method", "eet", "monte_carlo")],
-        "What a run keeps": [("save.margin", "false", "true")],
+        "Choice simulation": [("seed", "3", "7"), ("method", "eet", "monte_carlo")],
+        "Saved outputs": [("save.margin", "false", "true")],
         "Scenario dearer": [
             ("constants.fuel", "25", "30"), ("constants.walk_limit", "as the project has it", "2"),
         ],
     }  # fmt: skip
     assert [(g["step"], g["kind"]) for g in ws.changes()["groups"]] == [
-        ("page:run", "page"), ("page:keep", "page"), ("page:scenarios/dearer", "scenario"),
+        ("page:simulation", "page"), ("page:keep", "page"), ("page:scenarios/dearer", "scenario"),
     ]  # fmt: skip
     ws.undo({"items": [items(ws)["constants.fuel"]["id"]]})
     assert (child / "scenarios/dearer.yaml").read_text(encoding="utf-8") == DEARER + "  walk_limit: 2\n"
-    ws.undo({"step": "page:run"})
+    ws.undo({"step": "page:simulation"})
     assert (child / "project.yaml").read_bytes() == marked + b"save:\r\n  reasons: all\r\n  margin: true\r\n"
     ws.undo({"all": True})
     assert files_in(child) == before and listed(ws) == {}
     ws.undo({"bring_back": True})
-    assert listed(ws).keys() == {"What a run keeps", "Scenario dearer"}
+    assert listed(ws).keys() == {"Saved outputs", "Scenario dearer"}
 
 
 def test_a_comment_changed_by_itself_is_a_change_and_goes_back(child):
@@ -392,9 +398,10 @@ def test_a_change_made_by_hand_stays_when_the_apps_goes(child):
     assert path.read_text(encoding="utf-8") == "options: {fast: 1}\n" + DEARER + "  walk_limit: 2\n"
 
 
-# ---------------------------------------------------------------------- How it runs, What a run keeps, This machine
+# ---------------------------------------------------------------------- Choice simulation, Run size and speed, Saved outputs
 def by_key(ws: Workspace, page: str) -> dict[str, dict]:
-    return {".".join(r["path"]): r for g in pages.page(ws, page)["groups"] for r in g["rows"]}
+    """The rows of a page by their key: "here.KEY" for those of this computer only."""
+    return {"here." * r["here"] + ".".join(r["path"]): r for g in pages.page(ws, page)["groups"] for r in g["rows"]}
 
 
 def test_the_standard_values_are_those_of_a_project_and_a_machine_that_say_nothing(tmp_path):
@@ -417,8 +424,14 @@ def test_a_setting_says_its_value_and_whether_the_project_the_starter_or_nobody_
     (child / "project.yaml").write_text(PROJECT + "sample: 1000   # to try\n", encoding="utf-8")
     (child / "local.yaml").write_text("sample: 50\noptions: {firms: 10}\n", encoding="utf-8")
     ws = Workspace(child)
-    run, keep, machine = (by_key(ws, page) for page in ("run", "keep", "machine"))
-    got = {k: (r["value"], r["from"], r["written"]) for k, r in {**run, **keep}.items()}
+    run = {
+        k: r
+        for page in ("simulation", "size", "constants", "keep")
+        for k, r in by_key(ws, page).items()
+        if r["file"] != "constants.yaml"
+    }
+    machine = {k.removeprefix("here."): run.pop(k) for k in list(run) if k.startswith("here.")}
+    got = {k: (r["value"], r["from"], r["written"]) for k, r in run.items()}
     assert got == {
         "method": ("eet", "standard value", False), "seed": (42, "../city", False),
         "sample": (1000, "this project", True), "skip_failed_households": ("none", "standard value", False),
@@ -428,12 +441,12 @@ def test_a_setting_says_its_value_and_whether_the_project_the_starter_or_nobody_
         "save.passes": ("none", "standard value", False),
     }  # fmt: skip
     assert run["sample"]["note"] == "to try" and run["sample"]["below"] == "all"
-    assert run["sample"]["warn"] == "This computer takes 50 instead, as This machine says."
+    assert run["sample"]["warn"] == "This computer takes 50 instead, as set below."
     assert run["options.firms"]["warn"] and not run["options.households"]["warn"]
     assert run["options.households"]["about"].startswith("micro population size")
     assert {k: (r["value"], r["from"]) for k, r in machine.items() if r["value"] is not None} == {
-        "chunk_mb": (256, "standard value"), "heartbeat": (120, "standard value"), "sample": (50, "this machine"),
-        "options.households": (3000, "as the project says"), "options.firms": (10, "this machine"),
+        "chunk_mb": (512, "standard value"), "heartbeat": (120, "standard value"), "sample": (50, "this computer"),
+        "options.households": (3000, "as the project says"), "options.firms": (10, "this computer"),
     }  # fmt: skip
     assert machine["sample"]["below"] == 1000 and machine["sample"]["control"]["choices"][0][1].endswith("(1000)")
 
@@ -441,10 +454,10 @@ def test_a_setting_says_its_value_and_whether_the_project_the_starter_or_nobody_
 @pytest.mark.parametrize(
     ("page", "key", "written", "way", "text"),
     [
-        ("run", "sample", "all", "all", ""), ("run", "sample", 500, "number", "500"),
-        ("run", "sample", "2.5%", "share", "2.5"), ("run", "sample", [3, 5], "ids", "3, 5"),
-        ("run", "sample", "mine.csv", "ids", "mine.csv"), ("run", "skip_failed_households", 10, "number", "10"),
-        ("run", "skip_failed_households", "0.01%", "share", "0.01"), ("keep", "save.reasons", "none", "none", ""),
+        ("size", "sample", "all", "all", ""), ("size", "sample", 500, "number", "500"),
+        ("size", "sample", "2.5%", "share", "2.5"), ("size", "sample", [3, 5], "ids", "3, 5"),
+        ("size", "sample", "mine.csv", "ids", "mine.csv"), ("simulation", "skip_failed_households", 10, "number", "10"),
+        ("simulation", "skip_failed_households", "0.01%", "share", "0.01"), ("keep", "save.reasons", "none", "none", ""),
         ("keep", "save.reasons", "1%", "share", "1"), ("keep", "save.reasons", {"households": [1, 2]}, "ids", "1, 2"),
         ("keep", "save.reasons", {"persons": [7]}, "ids", "{persons: [7]}"),
         ("keep", "save.checkpoints", "all", "all", ""),
@@ -453,23 +466,23 @@ def test_a_setting_says_its_value_and_whether_the_project_the_starter_or_nobody_
         ("keep", "save.checkpoints", {"steps": ["tour_mode"], "keep": "latest"}, "", "{steps: [tour_mode], keep: latest}"),
         ("keep", "save.passes", "all", "all", ""), ("keep", "save.passes", {"last": 3}, "last", "3"),
         ("keep", "save.passes", [1, 2], "these", "1, 2"),
-        ("machine", "chunk_mb", 64, "mb", "64"), ("machine", "sample", 20, "number", "20"),
+        ("size", "here.chunk_mb", 64, "mb", "64"), ("size", "here.sample", 20, "number", "20"),
     ],
 )  # fmt: skip
 def test_a_setting_with_several_forms_shows_the_one_that_it_has(child, page, key, written, way, text):
     ws = Workspace(child)
-    file = "local.yaml" if page == "machine" else "project.yaml"
-    out = put(ws, file, key.replace(".", " "), written, page=page)
+    file, at = ("local.yaml", key[5:]) if key.startswith("here.") else ("project.yaml", key.replace(".", " "))
+    out = put(ws, file, at, written, page=page)
     assert out["value"] == written and out["changes"]["total"] <= 1  # one setting, also when it is a mapping
     control = by_key(ws, page)[key]["control"]
     assert (control["way"], control["text"]) == (way, text)
     box, first = control["box"], {c[0]: c[2] for c in control["choices"]}
     if isinstance(text, str) and text and box["kind"] != "yaml":  # what the box says is typed, and it is the same again
         typed = "".join([box["wrap"][0], text, box["wrap"][1]]) if "wrap" in box and "csv" not in text else text
-        assert put(ws, file, key.replace(".", " "), typed, page=page)["value"] == written
+        assert put(ws, file, at, typed, page=page)["value"] == written
     for value in first.values():  # each form can be picked, as the page does it
         if value is not None:
-            assert put(ws, file, key.replace(".", " "), value, page=page)["changes"]["total"] <= 1
+            assert put(ws, file, at, value, page=page)["changes"]["total"] <= 1
 
 
 def test_save_over_a_parents_holds_all_of_it_and_goes_once_it_says_the_same(child):
@@ -477,11 +490,11 @@ def test_save_over_a_parents_holds_all_of_it_and_goes_once_it_says_the_same(chil
     put(ws, "project.yaml", "save margin", True, page="keep")
     assert (child / "project.yaml").read_text(encoding="utf-8") == PROJECT + "save:\n  reasons: all\n  margin: true\n"
     assert by_key(ws, "keep")["save.reasons"]["from"] == "this project"
-    assert listed(ws) == {"What a run keeps": [("save.margin", "false", "true")]}
+    assert listed(ws) == {"Saved outputs": [("save.margin", "false", "true")]}
     put(ws, "project.yaml", "save margin", None)
     assert files_in(child) == before
     put(ws, "project.yaml", "save reasons", "1%")
-    assert listed(ws) == {"What a run keeps": [("save.reasons", "all", "1%")]}
+    assert listed(ws) == {"Saved outputs": [("save.reasons", "all", "1%")]}
     put(ws, "project.yaml", "save reasons", None)  # nobody's, as any project that says nothing
     assert ProjectDecl.load(child).save.reasons.mode == "none"
     ws.undo({"all": True})
@@ -498,14 +511,14 @@ def test_an_option_keeps_the_kind_of_its_value_and_one_of_the_projects_own_can_g
     text = PROJECT + "options:\n  code: '05'   # of the survey\n  fast: true\n"
     (child / "project.yaml").write_text(text, encoding="utf-8")
     ws = Workspace(child)
-    code, fast, firms = (by_key(ws, "run")[f"options.{k}"] for k in ("code", "fast", "firms"))
+    code, fast, firms = (by_key(ws, "constants")[f"options.{k}"] for k in ("code", "fast", "firms"))
     assert [r["control"]["kind"] for r in (code, fast, firms)] == ["text", "switch", "number"]
     assert (code["own"], firms["own"], code["note"]) == (True, False, "of the survey")
     put(ws, "project.yaml", "options code", "06")
     put(ws, "project.yaml", "options firms", "50")
     put(ws, "project.yaml", "options fast", None)
     assert ProjectDecl.load(child).options == {"households": 3000, "firms": 50, "code": "06"}
-    assert ("options.fast", "true", "not there") in listed(ws)["How it runs"]
+    assert ("options.fast", "true", "not there") in listed(ws)["Constants and options"]
     put(ws, "local.yaml", "options code", "07")
     assert ProjectDecl.load(child).options["code"] == "07"
     with pytest.raises(EditError, match="'fats' is not one of project.yaml's options"):
@@ -515,9 +528,9 @@ def test_an_option_keeps_the_kind_of_its_value_and_one_of_the_projects_own_can_g
 def test_a_folder_that_is_not_there_is_said_beside_it(child):
     ws = Workspace(child)
     put(ws, "local.yaml", "inputs_dir", "elsewhere")
-    assert by_key(ws, "machine")["inputs_dir"]["warn"] == "There is no such folder on this computer."
+    assert by_key(ws, "data")["here.inputs_dir"]["warn"] == "There is no such folder on this computer."
     (child / "elsewhere").mkdir()
-    assert not by_key(ws, "machine")["inputs_dir"]["warn"]
+    assert not by_key(ws, "data")["here.inputs_dir"]["warn"]
 
 
 def test_the_page_asks_for_its_settings_and_writes_them_over_the_server(child):
@@ -527,7 +540,12 @@ def test_the_page_asks_for_its_settings_and_writes_them_over_the_server(child):
         return answer[0], json.loads(answer[1])
 
     status, page = told(answers.to_question("settings", {"page": "constants"}))
-    assert (status, page["page"], page["title"], len(page["groups"][0]["rows"])) == (200, "constants", "Constants", 4)
+    assert (status, page["page"], page["title"], len(page["groups"][0]["rows"])) == (
+        200,
+        "constants",
+        "Constants and options",
+        4,
+    )
     body = {"op": "set_key", "file": "constants.yaml", "path": ["fuel"], "value": "9", "was": None, "page": "constants"}
     status, out = told(answers.to_order("edit", body))
     assert status == 200 and out["changes"]["total"] == 1 and out["page"]["groups"][0]["rows"][0]["value"] == 9
@@ -555,3 +573,24 @@ def test_the_csv_of_a_scenario_goes_and_comes_back_with_it_and_is_a_change_of_it
     assert ws.changes()["total"] == 1 and not csv.exists()  # the CSV is part of the scenario
     ws.undo({"all": True})
     assert "-0.7" in csv.read_text() and file.exists()
+
+
+def test_a_list_is_added_and_changed_with_or_without_its_brackets(child):
+    ws = Workspace(child)
+
+    def held() -> dict:
+        return dict(ProjectDecl.load(child).constants.values)
+
+    put(ws, "constants.yaml", "active", "WALK, BIKE", was=None)
+    put(ws, "constants.yaml", "codes", "[1, 2]", was=None)
+    put(ws, "constants.yaml", "places", "'NO', ON,", was=None)
+    assert (held()["active"], held()["codes"], held()["places"]) == (["WALK", "BIKE"], [1, 2], ["NO", "ON"])
+    for typed, means in (("WALK, BIKE, TAXI", ["WALK", "BIKE", "TAXI"]), ("WALK", ["WALK"]), ("[BIKE]", ["BIKE"])):
+        put(ws, "constants.yaml", "active", typed)
+        assert held()["active"] == means
+    put(ws, "constants.yaml", "codes", "3")
+    assert held()["codes"] == [3]
+    with pytest.raises(EditError, match="write 1000 without the comma"):
+        put(ws, "constants.yaml", "codes", "1,000")
+    with pytest.raises(EditError, match="does not read as YAML|fuel"):  # a number stays one
+        put(ws, "constants.yaml", "fuel", "1,5")

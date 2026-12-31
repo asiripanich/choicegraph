@@ -25,10 +25,10 @@ STREET = "6640"  # a link of a main road in Oakland
 
 
 def picture(page: Page, path: Path) -> None:
-    """The part of the page from its row of looks down."""
+    """The part of the page from what the map says down."""
     page.mouse.move(0, 0)
     page.wait_for_timeout(2000)  # the map is painted
-    top, card = page.locator(".rlooks").bounding_box(), page.locator(".cmap").bounding_box()
+    top, card = page.locator(".cask").first.bounding_box(), page.locator(".cmap").bounding_box()
     assert top is not None and card is not None
     clip = {
         "x": card["x"] - 14,

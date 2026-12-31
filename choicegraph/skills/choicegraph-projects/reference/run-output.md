@@ -190,7 +190,7 @@ Only a folder that holds a `run.json`, or the `seeds.json` of several seeds, is 
 ## What a run keeps
 
 A run writes the results that its `run:` lists. `save:` in `project.yaml` says what it keeps beside them, or pick it
-[in the browser app](ui-project.md#what-a-run-keeps):
+[in the app](ui-project.md#saved-outputs):
 
 ```yaml
 save:
@@ -247,7 +247,7 @@ A run looks before each step whether the folder is still its own. When another r
 
 ## Follow a run from a program
 
-`progress.jsonl` is written while the run goes, one JSON object a line. The browser app reads it too. `event` says what happened, and
+`progress.jsonl` is written while the run goes, one JSON object a line. The app reads it too. `event` says what happened, and
 `package`, `name`, `loop` and `iteration` say to which step:
 
 | `event` | when | also has |

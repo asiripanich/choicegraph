@@ -35,7 +35,7 @@ export function Heads({ heads, groups, levels, summary }) {
       ${g.columns.map((c) => {
         const d = delta(h, h.alternatives[0], c.name);
         const w = words(d, c);
-        return html`<p class=${`cheadrow${d && d.clear ? " clear" : ""}`} title=${`${c.label}: ${value(h, c.name)}, ${w.note}${d && d.by ? `, moved most by ${d.by}` : ""}`}>
+        return html`<p class=${`cheadrow${d && d.clear ? " clear" : ""}`} title=${`${c.label}: ${value(h, c.name)}, ${w.note || w.range}${d && d.by ? `, moved most by ${d.by}` : ""}`}>
           <${Mark} slot=${c.slot} hollow=${!(d && d.clear)} /><span class="sr-only">${c.label}</span><span class="cnum">${w.text}</span><span class="crange">${w.range}</span></p>`;
       })}`)}
       ${h.few && columns.length ? html`<p class="cwarn csmall">${few(true)}</p>` : null}
@@ -240,7 +240,7 @@ function Dot({ d, slot, at, top }) {
 // a change as a cell of numbers: bold when it is clear
 function Change({ d, column }) {
   const w = words(d, column);
-  return html`<span class=${`cchange${d && d.clear ? " clear" : ""}`} title=${w.note}><span>${column.own && d ? w.text.replace(d.unit, "") : w.text}</span>${!w.range || d && d.lo === null && d.x !== null ? null : html`<br /><span class="crange">${w.range}</span>`}${d && d.by ? html`<br /><span class="crange">by <span class="mono">${soft(d.by)}</span></span>` : null}</span>`;
+  return html`<span class=${`cchange${d && d.clear ? " clear" : ""}`} title=${w.note || null}><span>${column.own && d ? w.text.replace(d.unit, "") : w.text}</span>${!w.range || d && d.lo === null && d.x !== null ? null : html`<br /><span class="crange">${w.range}</span>`}${d && d.by ? html`<br /><span class="crange">by <span class="mono">${soft(d.by)}</span></span>` : null}</span>`;
 }
 
 // ---------------------------------------------------------------------- values: a bar for the base and one for each run
@@ -289,7 +289,7 @@ export function Legend({ groups, columns, base, view, open, own }) {
   const runs = columns.filter((c) => c.kind !== "study" && c.range);
   const alone = columns.some((c) => !c.range);
   const both = runs.length > 0 && studies.length > 0;
-  const chance = runs.length || own ? "other random numbers, and other households like these, would leave it there 95 times in 100" : "";
+  const chance = runs.length || own ? "the average of many runs, with other random numbers and other households like these, lies there 95 times in 100" : "";
   const held = [...new Map(studies.map((c) => [c.run, `${c.range.replace(/^9 in 10 of its/, "9 in 10 of the")}${studies.some((x) => x.run !== c.run) ? ` of ${c.run}` : ""}`])).values()];
   return html`<div class="clegend">
     <span><${Mark} slot=${-1} /><span class="mono">${base}</span></span>${columns.map((c) => html`<span key=${c.name}><${Mark} slot=${c.slot} /><span class="mono">${c.label}</span>${groups.length > 1 && view !== "values" ? html`<span class="mut">beside ${c.beside}</span>` : null}</span>`)}

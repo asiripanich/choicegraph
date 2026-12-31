@@ -9,7 +9,7 @@ model, table       the model that the amounts are from, and what its choosers ar
 unit               the table that an average is over: households, or persons for groups of persons
 homes              the households that were asked, and those that the run has (benefits.MOST)
 total              the line of everyone: `rows` of the unit, and of each measure below its average a day, with `low` and `high`, the
-                   range that chance leaves it in 95 times in 100 (None where nothing says it), and whether that leaves out zero (`clear`)
+                   range that holds the average of many runs 95 times in 100 (None where nothing says it), and whether that leaves out zero (`clear`)
                        money, minutes       what the scenario is worth; below 0 where they lose
                        of_income            the money as a share of a day's income (a year's / 365); None where it is not known
                        as_before, as_now    the same if everybody had gone on as in the base, and on the trips of the scenario alone

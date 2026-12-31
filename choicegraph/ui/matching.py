@@ -1,5 +1,5 @@
 """Which column of a table's file is which column of the table: what `rename:` and `links:` of an entry of inputs: say,
-as the Data page shows it and as it writes it (data_page.py).
+as the page Input tables shows it and as it writes it (data_page.py).
 
     head       the columns of a file and their first values, without reading the rest of it
     filled     each needed column and link -> the column of the file that fills it

@@ -2,8 +2,8 @@
 
 # The roads and the transit lines, on a map
 
-**Press Network, at the top of the Results tab, to see what every road and every transit line carries, who uses it and where they live, and what a
-scenario changes there.** This page shows how to read that map in [the browser app](ui.md).
+**Press Roads or Transit, under Whole run at the left of the Results tab, to see what every road and every transit line carries, who uses it and where they live, and what a
+scenario changes there.** This page shows how to read that map in [the app](ui.md).
 
 
 ![The Results tab on its map of the roads in the evening peak: a wider road carries more vehicles and a darker one is fuller. A list beside the map names the longest full stretches, and bars under it pick the time of day](https://cg.amarin.dev/stable/_images/ui-roads.png)
@@ -19,7 +19,7 @@ This is the [whole Bay Area](https://cg.amarin.dev/stable/bay-area.html) in the 
 
 From an [AI chat](https://cg.amarin.dev/stable/ai-chat.html#straight-to-a-map), ask for a road or a line by its name, and this map opens there.
 
-**No loop of your own yet?** [An example in your browser](https://cg.amarin.dev/stable/in-your-browser.html#traffic-on-the-roads) has this map, with nothing to install.
+**No loop of your own yet?** [An example in the app, online,](https://cg.amarin.dev/stable/in-your-browser.html#traffic-on-the-roads) has this map, with nothing to install.
 
 The two ways of a street lie side by side, each on the right of its middle line. **Base map** lays a map of the place under them
 ([A map under the results](https://cg.amarin.dev/stable/ui-base-map.html)).
@@ -27,8 +27,9 @@ The two ways of a street lie side by side, each on the right of its middle line.
 ## Pick what it shows
 
 1. Tick a run, and another beside it if you want to compare them ([Results](ui-results.md#results)).
-2. Pick **Roads** or **Transit**, then **Who uses it** for one group of people, or **Change from** the base for what the other run changes.
-3. Pick a time of day under the map. At first it is the one when most of the road is full. For **Whole day** the vehicles of all times add up, and a road is as full as at its
+2. Press **Roads** or **Transit** at the left. Beside a run you compare, each says how much more or less is driven, or how many more or fewer get on, over the whole day, and
+   the map opens on that change. Then pick **Who uses it** for one group of people, or **Change from** the base for what the other run changes.
+3. Pick a time of day under the map. For **Whole day** the vehicles of all times add up, and a road is as full as at its
    fullest time.
 
 Lengths are measured on the map, in straight lines from node to node, so a winding road counts a little short.

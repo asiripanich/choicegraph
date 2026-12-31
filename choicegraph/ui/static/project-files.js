@@ -32,7 +32,7 @@ export function ProjectFiles({ file, visit, save, reads }) {
   const first = all.files.find((f) => f.changed) || all.files[0];
   const open = all.files.find((f) => f.file === file) || (file ? null : first);
   const folders = [...new Set(all.files.map((f) => folderOf(f.file)))];
-  return html`<div class="head"><h1>Files</h1><p class="mut say">What you change in the app is written in these files. A line that is not as it was is marked.</p>
+  return html`<div class="head"><h1>Settings files</h1><p class="mut say">What you change in the app is written in these files. A line that is not as it was is marked.</p>
       <dl class="pfacts"><div><dt>Name</dt><dd>${all.name}</dd></div>${all.extends.length ? html`<div><dt>Extends</dt><dd class="mono">${all.extends.join(", ")}</dd></div>` : null}</dl><${Download} /></div>
     ${all.error ? html`<div class="notice" role="alert"><span><b>A file does not read.</b> ${all.error}<br />Mend it here: pick it, and press Edit as text.</span></div>` : null}
     <div class=${`sheet pfiles${file ? " picked" : ""}`}>

@@ -7,11 +7,33 @@ can change between releases, and no compatibility shims are kept.
 
 - **Who uses a road or a line, with a likely range.** The card of a road or a transit line that you pick has a range beside each group's share, as **39%, likely 26 to 54%**: the range holds the share that a run of every
   household would give, about 95 times in 100 ([Who uses it](docs/ui-roads.md#who-uses-it)).
-- **The views of Results in the browser app have shorter names**: Choices, Options, Map, Who gains, Network and Run details. A phone shows them in even rows of three ([Results](docs/ui-results.md#results)).
-- **The browser app, its Help, the docs and the AI chat use the words of activity-based modelling.** Coefficients (were numbers), alternatives (options), choice models (decisions), Individual and Interactions (Each person and Together), Multinomial logit and Nested logit (Plain and
+- **`choicegraph tune` finds how many blocks to run at once on your computer.** It times a few numbers in some minutes and saves the best as `max_workers:` in local.yaml, a ceiling: small runs stay small and `--workers N` still orders N. Runs made at once share it, and on another number of cores it is not used ([Find the best number for your computer](docs/workers-memory-chunks.md#find-the-best-number-for-your-computer-tune)).
+- **The top of the app takes two rows on a phone, whatever the project is called.** With a name as long as `brisbane`, "No problems" and Help fell to a row of their own. Help now stands beside the name, a long name is
+  shortened, and problems are counted there only when there are some. A long name no longer cuts off Help in a window 1,280 pixels wide.
+- **A large machine runs more than 8 blocks at once.** With nothing set, a run takes up to half the logical processors, and never fewer than 8 or more than there are: 16 on 32, 25 on 50. Each block has the others' share as
+  threads, and a small run takes fewer. Up to 17 logical processors nothing changes. No machine with more than 11 cores has been timed, so the gain is calculated ([What a run picks](docs/workers-memory-chunks.md#what-a-run-picks)).
+- **`choicegraph fetch` brings data files only.** Links and files whose name begins with a dot are left out, and to a folder outside the project it writes only files of data, such as `.csv`, `.parquet`, `.omx` and `.geojson`. It names what it
+  leaves out ([fetch](docs/cli.md#fetch)).
+- **The app no longer stops for a moment at a word with many spaces after it** in the box of a formula, and a coefficient's name with many spaces is read at once.
+- **The app checks the name of a page file before it looks for it**, which matters on Windows.
+- **The app says to open only projects that you trust** where you pick a folder, as a project can run code. [SECURITY.md](https://github.com/asiripanich/choicegraph/blob/main/SECURITY.md) says how to report a weakness in private.
+- **The MTC starter's data comes from ActivitySim 1.6.0**, not from its newest version of the day. The files are the same today.
+- **A model step works in chunks of 512 MB, not 256 MB, unless `chunk_mb` says another.** Runs are a little faster and hold a little more memory at their peak. The choices are the same.
+- **The range of a change says what it holds.** It holds the average change of many runs 95 times in 100. `compare`, the app, the AI chat and the docs used to say so of the change in any other run, which falls in it less often, about 86 times in 100 in a test. No range is
+  worked out otherwise. Where no household changed a row, it says `none changed` in place of a range with no width. [How sure is a forecast?](docs/how-sure.md#how-to-read-it) explains the method with a picture and a test of 40 seeds.
+- **The app that `choicegraph ui` opens is called the app, and the one on this site the app, online.** The docs, Help and the messages used to say "the browser app" and "in a browser tab". The first lines of
+  [the app, online](docs/in-your-browser.md) say that everything runs on your own computer. The command, the settings and the addresses of the pages are the same.
+- **The Project tab of the app is grouped by what you came to do.** Its pages stand under Inputs, Model, Runs and Files. The number of households, the memory and the cores are on one page, constants are beside options, and a folder is beside the files that it holds.
+  A setting that stays on this computer has a badge that says so ([Project settings](docs/ui-project.md)).
+- **Who gains no longer names a file that is the same in both runs.** Where the base came from another computer, or from the examples of the app, online, it could say "Windows.py is not in these numbers", though the scenario
+  changed no such file.
+- **The list at the left of Results says what to look at, and a choice model has tabs for how.** **Whole run** has Overview, Roads, Transit, Who gains and Run details, each where a run has it. Roads and Transit say how much more or less is driven, and how many more or fewer
+  get on, over the whole day. Choice models and Summaries stand under it, and each has only the tabs that can show it: Choices, Options, Map and Effect of each change. Network is no longer a tab, and **Who and what to count** stands above the tabs. The addresses of the views are
+  the same ([Results](docs/ui-results.md#results)).
+- **The app, its Help, the docs and the AI chat use the words of activity-based modelling.** Coefficients (were numbers), alternatives (options), choice models (decisions), Individual and Interactions (Each person and Together), Multinomial logit and Nested logit (Plain and
   With nests), Shadow pricing and Zone capacity (Make everyone fit and Places in a zone), Checkpoints (Places to carry on from), Volume / capacity (How full), Effect of each change (What did what), New uncertainty study, Goal seek (Find a value). A calibration has Targets, Coefficients to adjust and
   Method. The switch over a model has Labels, Names and YAML. A run gives simulated choices or probabilities, and Explain names each choice by its model. `asks:` in a `words.yaml` still gives such a name. No setting, command or file is renamed.
-- **A list can be a constant.** `constants.yaml` takes a list of numbers or words, such as `nonmotorized: [WALK, BIKE]`, and a formula asks `trip.mode in c.nonmotorized` or `not in`. A scenario can give it another list, and `choicegraph status` marks the steps
+- **A list can be a constant.** `constants.yaml` takes a list of numbers or words, such as `nonmotorized: [WALK, BIKE]`, and a formula asks `trip.mode in c.nonmotorized` or `not in`. The app's **Add a constant** and a scenario's box take a list with or without its brackets. A scenario can give it another list, and `choicegraph status` marks the steps
   that read it. `choicegraph import activitysim` keeps the names of the lists that its specs and formulas ask about, such as `TRANSIT_MODES` and `HHT_FAMILY`, where it wrote their members out ([Lists](docs/models/inputs.md#lists)).
 - **Who uses it says when there are too few sampled trips to tell.** Where no road has enough at the time shown, the key and the list say so, and offer the whole day if that has enough. In the dark look, such roads are no longer
   nearly black on the map and nearly white in the key ([Who uses it](docs/ui-roads.md#who-uses-it)).
@@ -20,16 +42,16 @@ can change between releases, and no compatibility shims are kept.
 - **A run can keep each pass of a loop, to find why it does not settle.** `save: {passes: all}` (or a list, or `{last: N}`; `--option save.passes=all` for one run) saves each pass in `state/passes/<k>/`, with its tables, choices, trips and road times, and writes
   `outputs/loop_changes.csv`, the share of each model's choices that changed from the pass before, and `loop_trips_moved.csv`. `choicegraph explain RUN MODEL --pass K` explains a choice as that pass made it. It works in blocks too ([Look inside each pass](docs/models/loops.md#look-inside-each-pass)).
 - **An AI chat says who gains, and which change did what.** Ask who is better or worse off, and `choicegraph mcp` answers with dollars and minutes a day for each group. Ask which of a scenario's changes mattered, and it makes the runs that tell them apart and gives each its share. Both come with a chart ([Ask from an AI chat](docs/ai-chat.md#who-gains-and-which-change-did-what)).
-- **One page shows what each way in can do.** [What you can do, and where](docs/features.md) has a row for each thing to do, and says for Python, the command line, the browser app and the AI chat whether it can, cannot yet, or is meant not to.
+- **One page shows what each way in can do.** [What you can do, and where](docs/features.md) has a row for each thing to do, and says for Python, the command line, the app and the AI chat whether it can, cannot yet, or is meant not to.
 - **The numbers under the colours of a zone map no longer run into each other.** From a thousand on the key writes them short, as `+2.5k`, `+10k` or `+1.5M`. The list beside the map and the map's own values are written in full, as before.
-- **Brisbane with all its zones runs in your browser.** On a computer, the page that runs in your browser has **Brisbane, all zones**: 2,121 zones and 20,000 homes, without road traffic. Its 57 MB of data come from [choicegraph-data](https://github.com/asiripanich/choicegraph-data),
+- **Brisbane with all its zones runs in the app, online.** On a computer, the list of examples has **Brisbane, all zones**: 2,121 zones and 20,000 homes, without road traffic. Its 57 MB of data come from [choicegraph-data](https://github.com/asiripanich/choicegraph-data),
   and the browser keeps them for the next visit. A phone gets the small Brisbane ([Brisbane with all its zones](docs/in-your-browser.md#brisbane-all-zones)).
-- **The page that runs in your browser has an example with road traffic.** On a computer, **San Francisco Bay Area, with road traffic** puts the car trips on MTC's 2015 roads with AequilibraE, and gives the slower times back to
+- **The app, online, has an example with road traffic.** On a computer, **San Francisco Bay Area, with road traffic** puts the car trips on MTC's 2015 roads with AequilibraE, and gives the slower times back to
   the models until the trips settle. A phone shows its saved run. Its traffic is made up. The docs site serves AequilibraE 2.0.0 for it, compiled from the source on PyPI with three lines changed
   ([Traffic on the roads](docs/in-your-browser.md#traffic-on-the-roads)).
-- **A map can be of larger zones, when nobody has the shapes of the zones.** `of:` under `map:` in `project.yaml` names the column that says which larger zone each zone is in. The maps of the browser app draw the larger zones, colour
+- **A map can be of larger zones, when nobody has the shapes of the zones.** `of:` under `map:` in `project.yaml` names the column that says which larger zone each zone is in. The maps of the app draw the larger zones, colour
   them by all their zones together, and say so. ActivitySim's Southeast Michigan example has its map this way ([The shapes of the zones](docs/models/inputs.md#the-shapes-of-the-zones)).
-- **ActivitySim's Washington example has a map with the shapes of its zones**, from the District of Columbia's open data, where the browser app had a dot for each ([Where the maps come from](docs/activitysim-models.md#where-the-maps-come-from)).
+- **ActivitySim's Washington example has a map with the shapes of its zones**, from the District of Columbia's open data, where the app had a dot for each ([Where the maps come from](docs/activitysim-models.md#where-the-maps-come-from)).
 
 ## 0.6.0 (2026-12-30)
 
@@ -48,7 +70,7 @@ No starter chooses otherwise than with 0.5.0. This does:
   number of a group ([For one group of people](docs/one-group.md)).
 - **The Scenarios tab of the browser app changes a number for one group of people.** **For everybody**, under the name of a skim or a constant, lists the groups of the project. The one that you pick gets a row of its own,
   which says who has the number of another group and which steps go on with everybody's. Results names the group of a scenario, and **See these people** counts them alone
-  ([For one group of people](docs/one-group.md#in-the-browser-app)).
+  ([For one group of people](docs/one-group.md#in-the-app)).
 - **Who gains, What did what and the AI chat know the groups of a scenario.** `choicegraph compare NAME --benefits` and **Who gains** start with a line for each group and one for everybody else (`--by groups`).
   `--parts` and **What did what** take each number of a group as a change of its own. In an AI chat, a change can be for a group, and the new tool `name_group` adds one to `segments.yaml`
   ([For one group of people](docs/one-group.md#who-gains-and-what-each-change-did)).
@@ -542,7 +564,7 @@ No starter chooses otherwise than with 0.4.0. These do:
 - **The browser app says whether each model chooses what a finished ActivitySim run chose**, as `choicegraph compare activitysim` does. Press **Against ActivitySim** on the Results
   tab and name the run's output folder. A model that differs opens on its first differing choices, with the utilities behind them term by term. The command also writes
   `report.json`, which holds all that it prints, and says on stderr which step it is at
-  ([Check that it chooses the same](docs/import-check.md#in-the-browser-app)).
+  ([Check that it chooses the same](docs/import-check.md#in-the-app)).
 - **ActivitySim's models of six regions as an example**, `examples/activitysim`: MTC, MTC extended, ARC, MWCOG, PSRC, SEMCOG and SANDAG. One command downloads a model and its
   data from the source and makes a project that runs with no edit ([ActivitySim's models](docs/activitysim-models.md), with a page and a scenario to try for each).
   With `--larger`, `build.py` takes the data that ActivitySim publishes for more of the region, for all but SANDAG, and the docs give the time and memory of

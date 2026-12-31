@@ -79,7 +79,7 @@ BLOCKS = {
 CHUNK_MB = {
     "type": ["number", "null"],
     "exclusiveMinimum": 0,
-    "description": "memory budget in MB (256 by default), or null for none",
+    "description": "memory budget in MB (512 by default), or null for none",
     "title": "Memory for one chunk",
 }
 
@@ -413,7 +413,7 @@ PROJECT = obj(
                 }
             ),
             "what a run keeps on disk beside its results",
-            "What a run keeps",
+            "Saved outputs",
         ),
     }
 )
@@ -1474,14 +1474,24 @@ LOCAL = obj(
         "cores": described(
             {"type": ["integer", "null"], "minimum": 1}, "the cores a run may use (every one)", "Processor cores"
         ),
+        "max_workers": described(
+            {"type": ["integer", "null"], "minimum": 1},
+            "the most blocks of households at once, as `choicegraph tune` found it",
+            "Most blocks at once",
+        ),
+        "max_workers_cores": described(
+            {"type": ["integer", "null"], "minimum": 1},
+            "the machine's cores when max_workers: was found; on another number it is not used",
+            "Cores when tuned",
+        ),
         "chunk_mb": {**CHUNK_MB, "title": "Memory for one chunk of a model"},
         "heartbeat": described(
             {"type": ["number", "null"], "minimum": 0},
             "seconds between the lines in which a run in blocks says how far it is (120; 0 for none)",
             "Say how far a run in blocks is every",
         ),
-        "sample": {**PROJECT["properties"]["sample"], "title": "Households, on this machine only"},
-        "options": {**PROJECT["properties"]["options"], "title": "Options, on this machine only"},
+        "sample": {**PROJECT["properties"]["sample"], "title": "Households here"},
+        "options": {**PROJECT["properties"]["options"], "title": "Options here"},
     }
 )
 

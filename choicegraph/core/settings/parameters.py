@@ -46,7 +46,7 @@ MOVE = (-5.0, 5.0)  # of a number, unless the entry says another
 DECIMALS = 6  # of a shift, as it is written
 DIGITS = 10  # of a tie, as it is written: a coefficient of a large variable is far below any fixed number of decimals
 UNAVAILABLE = 999.0  # a cell at or beyond -999 or 999 switches an alternative off: it is never picked up
-_PATTERN = re.compile(r"^\s*([^\[\]\s]+)\s*(?:\[(.*)\])?\s*$")
+_PATTERN = re.compile(r"^\s*([^\[\]\s]+)(?:\s*\[(.*)\])?\s*$")
 
 
 @dataclass(frozen=True)

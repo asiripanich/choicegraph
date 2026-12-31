@@ -1,4 +1,4 @@
-"""A page of a chat app as one text: chat/map.html with the parts of the browser app that it is made of.
+"""A page of a chat app as one text: chat/map.html with the parts of the app that it is made of.
 
 A chat app gets a page as one HTML text and lets it fetch nothing, so the modules that the page imports from ui/static stand in it, each as
 a function that gives back what the module exports. There is no build step: this is done when the server starts.

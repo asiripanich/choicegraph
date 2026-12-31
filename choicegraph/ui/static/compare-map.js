@@ -31,9 +31,6 @@ export function useWhere({ on, page, base, own, runs, run, made, panel, filters,
   return { ...found, ground };
 }
 
-// the decisions that the list on the left has here, each with why it can't be shown (`cannot`)
-export const mapDecide = (panels, view) => panels.map((p) => ({ ...p, cannot: view && view.panels && view.panels[p.name] || "" }));
-
 // ---------------------------------------------------------------------- the numbers
 // The areas of an answer, or its zones that have rows: {name, i (its place on the map, -1 for none)}
 export function placesOf(view, zones) {
@@ -159,7 +156,7 @@ function Card({ view, ground, panel, base, asks, some, go, clear }) {
     <${Places} view=${view} ground=${ground} entries=${entries} words=${words} says=${`Map of ${what}: ${alone ? "how many" : "the change"} in each ${area ? area.said.toLowerCase() : "zone"}. The list beside it says the same.`} />
     ${unclear > moved / 2 ? html`<p class="cwarn sm">In ${whole(unclear)} of the ${whole(moved)} ${area ? "areas" : "zones"} with a change, it could be chance: too few households changed there.${larger(view) ? html` Larger areas tell more: <button class="link" onClick=${() => go({ area: larger(view).column })}>show ${larger(view).said.toLowerCase()} (${larger(view).n})</button>.` : ""}</p>` : null}
     ${nowhere.was || nowhere.now ? html`<p class="mut sm">Not on the map: ${count(alone ? nowhere.was : nowhere.now)} ${rows.toLowerCase()} without such a zone${alone ? "" : `, ${count(nowhere.was)} in ${base}`}.</p>` : null}
-    ${alone ? null : html`<p class="mut csmall">A range holds the change 95 times in 100, ${view.ranged === "seeds" ? "as told by the seeds of the runs" : "as told by how many households changed, and by how much"}. Pale: the range has zero in it, so the change could be chance.</p>`}
+    ${alone ? null : html`<p class="mut csmall">A range holds the average change of many runs 95 times in 100, ${view.ranged === "seeds" ? "as told by the seeds of the runs" : "as told by how many households changed, and by how much"}. Pale: the range has zero in it, so the change could be chance.</p>`}
   </article>`;
 }
 
