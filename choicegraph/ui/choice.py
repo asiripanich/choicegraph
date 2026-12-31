@@ -1,5 +1,5 @@
 """One choice of a household in plain words, as the Explain screen shows it: everything it was chosen from, what speaks for
-each option, and what would have changed it. The model is called again on the rows of this household (core.diary.space).
+each option, and the random draw of each. The model is called again on the rows of this household (core.diary.space).
 """
 
 from __future__ import annotations
@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     from .households import OneRun
 
 DIGITS = 4  # that a number on the page keeps
+PLACES = 6  # the decimals of a utility and of its draw, which the page adds up
 
 
 class ChoiceInWords:
@@ -42,13 +43,12 @@ class ChoiceInWords:
             every = space.read(self.part, c.model, c.key, every_zone=True) if self._draws(c) else None
         except space.CANNOT as exc:
             why = because(c.model, exc, self.r.root)
-            return {**out, "why": why, "notes": [], "turns": None, "neighbours": near, "reach": reach}
+            return {**out, "why": why, "notes": [], "neighbours": near, "reach": reach}
         return {
             **out,
             "options": self._options(c, its),
             "every": None if every is None else self._options(c, every),
             "notes": [sentence(note) for note in its.notes],
-            "turns": self._turns(c, its),
             "neighbours": near,
             "reach": reach,
         }
@@ -78,29 +78,13 @@ class ChoiceInWords:
             if modes
             else None,
             "chance": _shorts(its.chance),
-            "utility": _shorts(its.utility),
-            "draw": None if its.draw is None else _shorts(its.draw),
+            "utility": _added(its.utility),
+            "draw": None if its.draw is None else _added(its.draw),
+            "lost": its.lost,
             "parts": [
                 {"says": self._part(c, label), "adds": _shorts(adds)} for label, adds in its.parts.items() if any(adds)
             ],
         }
-
-    def _turns(self, c: Choice, its: Space) -> dict | None:
-        """What would have changed the choice: each part that does so by itself, how many times as much it counts then, and the place
-        in `options` of what is taken instead. None where the run's random draws can't be made again."""
-        from ..core.diary import space
-
-        try:
-            moved, still = space.turns(self.part, c.model, c.key, its, lambda label: self._part(c, label))
-        except space.CANNOT:
-            return None
-        at = {option: i for i, option in enumerate(its.options)}
-        said = [
-            {"part": turn.part, "times": _short(turn.times), "then": at[turn.option]}
-            for turn in moved
-            if turn.option in at
-        ]
-        return {"moved": said, "still": still}
 
     def _part(self, c: Choice, label: str) -> str:
         step = self.r.options.step(c.model)
@@ -167,6 +151,11 @@ def _finite(value: float | None) -> float | None:
 def _short(value: float | None) -> float | None:
     value = _finite(value)
     return None if value is None else float(f"{value:.{DIGITS}g}")
+
+
+def _added(values: Sequence[float]) -> list[float | None]:
+    """Utilities and draws, to decimals and not digits: the page adds them and takes one total from another."""
+    return [None if (v := _finite(value)) is None else round(v, PLACES) for value in values]
 
 
 def _shorts(values: Sequence[float | None]) -> list[float | None]:

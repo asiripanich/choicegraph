@@ -227,9 +227,30 @@ button.hh-b:hover { filter: brightness(.94); }
 .hh-draw { font-weight: 600; }
 .hh-draw .hh-two i { background: light-dark(#8d8f9d, #747684); border-radius: 3px; }
 
-/* what would have changed it */
-.hh-swing { width: calc(100% + 12px); margin: 0 -6px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 3px 6px; border: 0; border-radius: 6px; background: transparent; text-align: left; }
-.hh-swing:hover { background: var(--soft); }
+/* a list with totals: a bar is the utility and its random draw, and the mark is their total */
+.hh-totals .hh-op, .hh-head { grid-template-columns: minmax(0, 1fr) 32% 56px 46px; gap: 7px; }
+.hh-totals.hh-looks .hh-op, .hh-head.hh-looks { grid-template-columns: 16px minmax(0, 1fr) 32% 56px 46px; }
+.hh-head { display: grid; align-items: end; margin: 0 -6px; padding: 0 6px 2px; font-size: var(--t-small); color: var(--mut); }
+.hh-head > :first-child { grid-column: -4; }
+.hh-head button { padding: 0; border: 0; background: transparent; font: inherit; color: inherit; text-align: right; white-space: nowrap; }
+.hh-head button[aria-pressed="true"] { color: var(--acc); font-weight: 600; }
+.hh-head > span.hh-total, .hh-head > span.hh-chance { text-align: right; }
+.hh-boxed, .hh-box.hh-totals { scrollbar-gutter: stable; }
+.hh-boxed { overflow: hidden; }
+.hh-gap { text-align: right; white-space: nowrap; }
+.hh-taken .hh-gap { font-weight: 600; }
+.hh-sum { position: relative; height: 14px; }
+.hh-sum i { position: absolute; top: 2px; bottom: 2px; left: 0; }
+.hh-det { background: light-dark(#cbb8f3, #5b4690); }
+.hh-taken .hh-sum .hh-det { background: var(--acc); }
+.hh-plus { background: light-dark(#8d8f9d, #747684); }  /* the grey of the random draw below the list */
+.hh-minus { background: repeating-linear-gradient(135deg, light-dark(#6d6f7d, #b4b6c4) 0 2px, transparent 2px 4.5px); box-shadow: inset 0 0 0 1px #8d8f9d; }
+.hh-end { background: light-dark(#17171c, #f2f2f5); }
+.hh-sum .hh-end { top: -1px; bottom: -1px; width: 2px; margin-left: -1px; }
+.hh-cut { position: absolute; top: 0; left: -8px; line-height: 14px; font-weight: 400; color: var(--mut); }
+.hh-keys { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 2px 0 6px; font-size: var(--t-small); color: var(--mut); }
+.hh-keys i { display: inline-block; width: 12px; height: 8px; margin-right: 5px; }
+.hh-keys b { display: inline-block; width: 2px; height: 11px; margin: 0 6px -1px 0; }
 
 /* the small maps */
 .hh-minis { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 9px; }

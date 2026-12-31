@@ -5,7 +5,7 @@ and each trip goes."""
 
 import json
 import shutil
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from pathlib import Path
 
 import numpy as np
@@ -382,35 +382,6 @@ def unlike(part: Project, choice: Choice) -> list[str]:
         out.append(f"the parts add up to the utility and {rest}, which is not the same for each option")
     if its.draw is not None and np.argmax(np.add(its.utility, its.draw)) != its.took:
         out.append("another option has the highest utility and draw together")
-    return [f"{choice.model}:{choice.key} {why}" for why in out]
-
-
-def untrue(part: Project, choice: Choice, says: Callable[[str], str] = str) -> list[str]:
-    """What is not so of all that `space.turns` says would have changed a choice, by the numbers of `space.read`; [] when it tells
-    the truth: at each turn another option gets ahead, and nothing nearer changes the choice. says: the words of a part."""
-    its = space.read(part, choice.model, choice.key)
-    moved, still = space.turns(part, choice.model, choice.key, says=says)
-    assert its.draw is not None
-    total = np.add(its.utility, its.draw)
-
-    def takes(words: str, times: float) -> int:
-        """The option that is ahead when a part counts so many times as much; one that adds nothing is not among the parts."""
-        adds = sum((np.asarray(its.parts[label]) for label in its.parts if says(label) == words), np.zeros(len(total)))
-        return its.options[int(np.argmax(total + (times - 1) * adds))]
-
-    out = []
-    for turn in moved:  # at the point itself the two options are equal: a little past it, and a little before it
-        past, before = (takes(turn.part, 1 + (turn.times - 1) * by) for by in (1.0001, 0.9999))
-        if (past, before) != (turn.option, choice.option) or turn.option == choice.option:
-            out.append(f"{turn.part} x {turn.times} gives {before}, then {past}, and not {turn.option}")
-    for label in {*(turn.part for turn in moved), *still}:
-        at = [turn.times for turn in moved if turn.part == label]
-        low, high = max([t for t in at if t < 1], default=-0.01), min([t for t in at if t > 1], default=3.01)
-        if {takes(label, t) for t in np.linspace(0, 3, 61) if low < t < high} != {choice.option}:
-            out.append(f"{label} changes the choice before {low} or {high}")
-    far = [abs(turn.times - 1) for turn in moved]
-    if far != sorted(far) or len(set(still)) != len(still) or {turn.part for turn in moved} & set(still):
-        out.append(f"{moved} and {still} are not in order, or have a part twice")
     return [f"{choice.model}:{choice.key} {why}" for why in out]
 
 

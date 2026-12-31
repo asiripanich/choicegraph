@@ -245,6 +245,9 @@ def test_every_choice_of_a_household_opens(app, household):
             assert options["says"][options["took"]] == c["took"] and sum(options["chance"]) == pytest.approx(
                 1, abs=1e-3
             )
+            if options["draw"] is not None:  # what the run chose had the highest of utility and draw
+                totals = [u + e for u, e in zip(options["utility"], options["draw"], strict=True)]
+                assert totals[options["took"]] == max(totals) and not options["lost"]
             each = [options[name] for name in ("chance", "utility", "draw", "zone", "hours", "look")]
             assert {len(values) for values in each if values is not None} == {n}
             assert all(len(part["adds"]) == n and any(part["adds"]) for part in options["parts"])
@@ -252,19 +255,17 @@ def test_every_choice_of_a_household_opens(app, household):
                 *(c["kind"] != "where", c["kind"] != "when", c["kind"] != "how"),
             )
         assert (said["every"] is not None) == (said["neighbours"] is not None) == (c["kind"] == "where")
-        assert all(0 <= turn["then"] < len(said["options"]["says"]) for turn in said["turns"]["moved"])
-        assert all(turn["then"] != said["options"]["took"] for turn in said["turns"]["moved"])
 
 
-def test_a_mode_with_its_parts_and_what_would_have_changed_it(app):
+def test_a_mode_with_its_parts_and_its_draws(app):
     said = ask(app, "choice", id=MADE_UP + 3, choice="trip_mode_choice:103101")
     options = said["options"]
     assert options["says"] == ["By car", "By bus", "On foot"] and options["look"] == ["car", "transit", "walk"]
     assert options["says"][options["took"]] == "On foot" and options["draw"] is not None
     # a label of the spec, the words for a coefficient, and its name
     assert [part["says"] for part in options["parts"]] == ["The way", "A car of one's own", "Bus"]
-    [turn] = said["turns"]["moved"]
-    assert (turn["part"], options["says"][turn["then"]]) == ("The way", "By car") and turn["times"] > 1
+    # to six decimals, not digits, as the page adds them up
+    assert all(round(v, 6) == v for v in (*options["utility"], *options["draw"]))
 
 
 def test_a_place_with_every_zone_and_where_the_neighbours_went(app, root):
