@@ -76,6 +76,9 @@ export function ExplainScreen({ place, visit, toRun, signature }) {
   }, [all, list.fresh, run, id]);
   const picked = useRef(null);  // the run that was picked last in the menu, until the address changes or the screen goes
   useEffect(() => () => { picked.current = null; }, [run, id, place.n, place.choice]);
+  const picking = useRef(null);  // a random household is being picked, until the address changes or the screen goes
+  const [unpicked, setUnpicked] = useState(null);  // why there is none
+  useEffect(() => () => { picking.current = null; setUnpicked(null); }, [run, id, place.n, place.choice]);
   useEffect(() => () => clock.stop(), [clock]);
   useEffect(() => {
     if (!h) return;
@@ -97,6 +100,18 @@ export function ExplainScreen({ place, visit, toRun, signature }) {
     if (to.id !== undefined) visit({ run, id: String(to.id) });
     else visit({ run: h.run, id: String(h.id), n: c ? dayOf(c, n) : to.n, choice: c && c.id });  // of the one that is seen, also while the next is on its way
   };
+  // to a random household. A click while one is being picked is the same click, and one that comes too late, after the person went
+  // somewhere else, goes nowhere
+  const random = async () => {
+    if (picking.current || moving) return;
+    const mine = picking.current = {};
+    setUnpicked(null);
+    const its = await api(asks("random", { run, but: id || "" })).catch((e) => ({ wrong: e }));
+    if (picking.current !== mine) return;
+    picking.current = null;
+    if (its.id !== undefined) { setLacks(null); visit({ run: its.run, id: String(its.id) }); }
+    else if (!its.wrong.stopped) setUnpicked(String(its.wrong.message || its.wrong));  // when the app has stopped, the page above says so
+  };
   // the same day or choice in another run, or its first household when it does not have this one
   const rerun = async (name) => {
     picked.current = name;
@@ -115,9 +130,10 @@ export function ExplainScreen({ place, visit, toRun, signature }) {
   const way = !gone || !list.fresh && !list.error ? "" : here ? "Open the first household of this run" : run && run !== newest ? "Open the newest run" : "";
   const out = () => { setFinder({ ...finder, page: 0, find: "" }); visit(here ? { run } : {}); };
   return html`<main class="hh" aria-busy=${!!moving || !ready && !failed}>
-    <${Bar} place=${place} visit=${visit} h=${gone ? null : h} n=${n} list=${list} finder=${finder} setFinder=${setFinder} open=${open} rerun=${rerun} moving=${moving} />
+    <${Bar} place=${place} visit=${visit} h=${gone ? null : h} n=${n} list=${list} finder=${finder} setFinder=${setFinder} open=${open} rerun=${rerun} random=${random} moving=${moving} />
     <div role="status">${lacks && lacks.run === run && !failed ? html`<p class="hh-note"><span class="mono">${run}</span> has no household ${lacks.id}.${" "}
       This is the first of its list. <button class="link" onClick=${() => setLacks(null)}>Close</button></p>` : null}</div>
+    ${unpicked && !failed ? html`<div class="notice" role="alert"><span>${ended(unpicked)}</span></div>` : null}
     ${failed ? html`<div class="notice" role="alert"><span>${ended(failed)}</span>
       ${way ? html`<button class="link" onClick=${out}>${way}</button>` : null}</div>` : null}
     ${gone ? null : html`<${Day} ...${shown.current} clock=${clock} open=${open} again=${again} came=${came} />`}
@@ -128,7 +144,7 @@ export function ExplainScreen({ place, visit, toRun, signature }) {
 const dayOf = (c, n) => c.who.length === 1 ? c.who[0] : c.who.includes(n) ? n : 0;
 
 // ---------------------------------------------------------------------- the bar
-function Bar({ place, visit, h, n, list, finder, setFinder, open, rerun, moving }) {
+function Bar({ place, visit, h, n, list, finder, setFinder, open, rerun, random, moving }) {
   const all = list.answer;
   const chips = useRef(null);
   const over = useRef(0);  // 1 or -1: gone over the end of the page, so the first or last household of the next one is wanted
@@ -164,7 +180,7 @@ function Bar({ place, visit, h, n, list, finder, setFinder, open, rerun, moving 
     <div class="hh-right">
       ${runs.length > 1 ? html`<select class="mono" aria-label="The run" title=${its && its.about} value=${moving || run} onChange=${(e) => rerun(e.target.value)}>
         ${its ? null : html`<option value=${run}>${run} (gone)</option>`}${runs.map((r) => html`<option value=${r.name}>${r.name}</option>`)}</select>` : null}
-      ${all && all.refused ? null : html`<button class="btn" aria-label="Random household" title="Any household of the run, each as likely as the others" onClick=${() => api(asks("random", { run })).then((its) => open({ id: its.id }))}><${Icon} is="dice" /><span class="hh-word">Random</span></button>
+      ${all && all.refused ? null : html`<button class="btn" aria-label="Random household" title="Open a random household of this run" onClick=${random}><${Icon} is="dice" /><span class="hh-word">Random</span></button>
         <${Finder} place=${place} list=${list} finder=${finder} setFinder=${setFinder} open=${open} />`}</div>
   </div>`;
 }

@@ -5106,6 +5106,29 @@ def test_a_household_is_found_by_its_number_and_the_next_is_one_click_away(days,
     arrives(page, address("base", ids[19]))
 
 
+def test_a_random_household_is_one_click_away(days, page):
+    go(page, days, address("base", WORKERS, 1))
+    page.get_by_role("complementary", name="The person").wait_for()
+    button, asked = page.get_by_role("button", name="Random household"), []
+    page.on("request", lambda request: asked.append(request.url) if "/api/random?" in request.url else None)
+    with held_back(page, "/api/random"):
+        button.click()
+        button.click()  # the same click: one household, and one step back from it
+    page.wait_for_function("was => !location.hash.includes(`/${was}`)", arg=WORKERS)
+    assert len(asked) == 1 and f"but={WORKERS}" in asked[0]
+    its = page.evaluate("location.hash").split("/")[2]
+    sees(page, f"household {its}", "aside")  # everyone in it, not one person
+    page.go_back()
+    arrives(page, address("base", WORKERS, 1))
+
+    page.route("**/api/random?*", lambda route: route.fulfill(status=409, json={"error": "the run is gone"}))
+    button.click()
+    page.get_by_role("alert").get_by_text("the run is gone").wait_for()
+    page.unroute("**/api/random?*")
+    button.click()
+    page.get_by_role("alert").wait_for(state="detached")
+
+
 def test_the_box_that_finds_a_household_follows_the_keyboard(days, page):
     go(page, days, address("base", WORKERS))
     button = page.get_by_role("button", name="Find a household")

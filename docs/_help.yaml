@@ -104,6 +104,7 @@
 
 # ---- Explain
 - {at: explain, name: Follow a household through its day, says: ["Pick a household, or find one by its number.", "The map and the timeline show who goes where. Play the day moves them."], video: households, docs: ui-results#explain}
+- {at: explain, name: Look at a random household, says: ["Press Random, the button with a die, and again for another one.", "Every household of the run is as likely as the others. Go back in the browser for the one before."], docs: ui-results#a-random-household}
 - {at: explain, name: Ask why somebody chose something, says: ["Click a choice in the list of a person.", "The bars say which parts of the utility favoured it, and which did not."], video: households, docs: ui-results#one-choice}
 - {at: explain, name: See how each trip was made, says: ["Click a person. The timeline then has a line for each mode, such as walking or transit."], video: households, docs: ui-results#one-person}
 - {at: explain/model, name: Explain a whole model, says: ["Pick an alternative to see who chose it, and what sets them apart from those who did not."], video: explain-a-whole-model, docs: ui-whole-model}

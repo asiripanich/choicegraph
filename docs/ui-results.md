@@ -247,6 +247,10 @@ only trips that take a car of the household for certain, as when someone drives 
 **Find a household** takes a number, or a part of the name of the place they live in. The list has three orders: **Least likely** (the household with the least
 likely choice of each kind first), **Most trips** and **Number**.
 
+(a-random-household)=
+**Random**, the button with a die beside it, opens any household of the run, each as likely as the others. Click again for another one, and go back in the browser for the one before.
+The first of a list are there because they are unusual. A few random ones show what an ordinary day in your run looks like, and some of them stay at home.
+
 <details>
 <summary>What the least likely choices tell you</summary>
 
