@@ -89,10 +89,12 @@ def _yaml(text: str, values: dict[str, list[str]], runs: dict[str, dict]) -> str
         if found := re.match(r"  ([\w-]+):\s*$", line):
             current = found[1]
         elif current in runs:
-            if line.startswith("    kept:"):
+            if line.startswith(("    kept:", "    development:")):
                 continue
             if (found := re.match(r"    (\w+): ", line)) and found[1] in runs[current]:
                 line = f"    {found[1]}: {runs[current][found[1]]}\n"
+                if found[1] == "release" and runs[current][found[1]].endswith('.dev"'):
+                    line += "    development: true\n"  # said as such on the pages, and measured again for the release
             elif found := re.match(r"(      - \{from: ([\w.]+), value: )(?:\[[^\]]*\]|[^,}]+)(.*)", line, flags=re.S):
                 if new := values.get(found[2]):
                     value = f"[{', '.join(new)}]" if len(new) > 1 else new[0]
@@ -122,11 +124,16 @@ def apply(result: dict, root: Path = ROOT) -> list[str]:
     now = {}
     for name, (kind, regions) in measured.items():
         found = result[kind]
-        counted = ", ".join(f"{region} {count} run{'s' if count > 1 else ''}" for region, count in regions.items())
+        limits = {region: found["regions"][region]["memory_limit_gb"] for region in regions}
+        counted = ", ".join(
+            f"{region} with --memory {limits[region]}, {count} run{'s' if count > 1 else ''}"
+            for region, count in regions.items()
+        )
         now[name] = {
-            "version": f'"{result["version"].rsplit(".", 1)[0]}"',
+            "version": f'"{".".join(result["version"].split(".")[:2])}"',
             "release": f'"{result["version"]}"',
             "date": found["date"],
+            "limit": " and ".join(f"{gb} GB" for gb in sorted(set(limits.values()))),
             "machine": _plain(found["machine"]),
             "source": _plain(
                 f"the release benchmark with {found['flags']}, every household, shadow prices on; {counted}"
