@@ -27,8 +27,6 @@ ActivitySim, change it in the app, or ask it questions from an AI chat.
   <a href="https://cg.amarin.dev/dev/videos.html">Videos</a>
 </p>
 
-**Try it without installing at [cg.amarin.dev/app](https://cg.amarin.dev/app/)**: change a coefficient and run a real model in the app, online. Everything runs on your own computer.
-
 > **Early release.** Until 1.0, names and file formats may change between releases, with no upgrade steps.
 > [What works today](https://cg.amarin.dev/dev/status.html).
 
@@ -43,8 +41,8 @@ ActivitySim, change it in the app, or ask it questions from an AI chat.
 
 ## Faster than ActivitySim, in less memory
 
-choicegraph runs the whole MTC region, 2.9 million households, in **4.8 minutes and 12.2 GB** on a laptop. The best
-figures that ActivitySim's developers have published are **110 minutes** and **145 GB**, on other machines.
+choicegraph 0.6 runs the whole MTC region, 2.9 million households, in **4.8 minutes and 12.2 GB** on an Apple M3 Pro laptop.
+The 12.2 GB leaves out about 3 GB of skims, which all its processes share. The best figures that ActivitySim's developers have published are **110 minutes** and **145 GB**, on other machines.
 
 <p align="center">
   <picture>
@@ -56,6 +54,20 @@ figures that ActivitySim's developers have published are **110 minutes** and **1
 [All the numbers and how they were measured](https://cg.amarin.dev/dev/performance.html).
 
 ## Try it in five minutes
+
+Nothing to install. Open **[the app, online](https://cg.amarin.dev/app/)** in a browser tab. It starts with the San Francisco Bay Area example, 5,000 made-up homes, and a saved run, `base`.
+
+1. **Change a coefficient.** Under **Models**, open `tour_mode_choice` and click the value for bikes, to make cycling more attractive.
+2. **Run it.** Under **Run**, press **Start the run**. Every household chooses again, in about half a minute in most examples.
+3. **Read the change.** Under **Results**, the new run stands beside `base`, with each change and its range of chance. A dot with a line is a clear change; a hollow dot could be chance.
+
+Everything runs in the tab, on your own computer, and nothing is uploaded.
+
+<p align="center">
+  <a href="https://cg.amarin.dev/app/"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/in-your-browser.png" alt="The app online on the Results screen: more-bikes beside base, with the saved runs at the left and each change with its range of chance" width="760"></a>
+</p>
+
+### Run it on your computer
 
 <p align="center">
   <a href="https://cg.amarin.dev/dev/quickstart.html"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/video/getting-started.jpg" alt="Watch the getting started video, 4 minutes" width="560"></a><br>
@@ -80,14 +92,17 @@ about a minute, most of it compiling the models' kernels (Numba); they are cache
 
 The run is saved under `runs/base/`: ActivitySim's final tables, its summaries, trip
 matrices, and the time and memory of each step. [Quickstart](https://cg.amarin.dev/dev/quickstart.html)
-says where to find them. To list the saved runs, see the tour mode shares, ask why people walked and draw the model system:
+says where to find them.
+
+**See the results, then change something:**
 
 ```
-choicegraph list
-choicegraph explain runs/base tour_mode_choice --shares
-choicegraph explain runs/base tour_mode_choice --where option=WALK
-choicegraph graph . -o model.html
+choicegraph ui .
 ```
+
+This opens the app. **Results** shows how people travel, such as the share of tours by car. Then make a scenario, for example with driving at twice the cost, run it, and see the change with its range of chance.
+
+Prefer the terminal? `choicegraph explain runs/base tour_mode_choice --shares`
 
 ## What next
 
@@ -100,11 +115,11 @@ choicegraph graph . -o model.html
 | run a demand and supply loop | [Run the MTC loop example](https://cg.amarin.dev/dev/mtc-loop.html) |
 | bring your own ActivitySim configs | [Import](https://cg.amarin.dev/dev/import-activitysim.html): `choicegraph import activitysim` |
 | see what a policy changes | [Scenarios](https://cg.amarin.dev/dev/scenarios.html): `choicegraph compare` |
-| run a whole region on every core, in a fixed amount of memory | [Workers, memory and chunks](https://cg.amarin.dev/dev/workers-memory-chunks.html): nothing to set, or `--memory 16` for a limit |
+| run a whole region on every core, in a fixed amount of memory | [Workers, memory and chunks](https://cg.amarin.dev/dev/workers-memory-chunks.html): nothing to set, or `--memory 16` for a limit; `choicegraph tune` finds the best number of blocks for your computer |
 | change a setting, a coefficient or a model | [Make it yours](https://cg.amarin.dev/dev/quickstart.html#make-it-yours) |
 | write a model | [Writing a model](https://cg.amarin.dev/dev/models/) |
 | make a model match what was observed | [Calibration](https://cg.amarin.dev/dev/calibration.html), [Estimation](https://cg.amarin.dev/dev/estimation.html) (experimental) |
-| read and edit a project in the browser (experimental) | [The app](https://cg.amarin.dev/dev/ui.html): `choicegraph ui` |
+| read and edit a project in the app (experimental) | [The app](https://cg.amarin.dev/dev/ui.html): `choicegraph ui`, or [online](https://cg.amarin.dev/app/) |
 | change choicegraph's own code | [Developer guide](https://cg.amarin.dev/dev/develop/) |
 
 Starters for ActivitySim's MTC and SANDAG examples ship with the package
