@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/d2125efc4e3bb22a8908aa72794670a51e86ca04">d2125ef</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/9207c42986c39d31746c6fd5cd2c462f43d7cbd1">9207c42</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -1359,10 +1359,10 @@
 
 <div class="viewcode-block" id="ModelCall.sets">
 <a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call.ModelCall.sets">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">sets</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">choices</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">lines</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Collection</span><span class="p">[</span><span class="nb">int</span><span class="p">]],</span> <span class="n">least</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""Which lines of options the choosers of these choices of the log (key, option) had, and which had at least this</span>
-<span class="sd">        chance (core.choices.sets)."""</span>
-        <span class="n">some</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">b</span><span class="p">:</span> <span class="n">sets</span><span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="n">choices</span><span class="p">,</span> <span class="n">lines</span><span class="p">,</span> <span class="n">least</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">sets</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">choices</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span> <span class="n">lines</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Collection</span><span class="p">[</span><span class="nb">int</span><span class="p">]],</span> <span class="n">leasts</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Which lines of options the choosers of these choices of the log (key, option) had, and which had at least each of</span>
+<span class="sd">        these chances, in percent (core.choices.sets)."""</span>
+        <span class="n">some</span> <span class="o">=</span> <span class="k">lambda</span> <span class="n">b</span><span class="p">:</span> <span class="n">sets</span><span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="n">choices</span><span class="p">,</span> <span class="n">lines</span><span class="p">,</span> <span class="n">leasts</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">pl</span><span class="o">.</span><span class="n">concat</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_each</span><span class="p">(</span><span class="n">some</span><span class="p">,</span> <span class="n">choices</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]</span><span class="o">.</span><span class="n">implode</span><span class="p">(),</span> <span class="n">chunks</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span></div>
 
 

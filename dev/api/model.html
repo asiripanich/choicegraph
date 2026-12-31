@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/d2125efc4e3bb22a8908aa72794670a51e86ca04">d2125ef</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/9207c42986c39d31746c6fd5cd2c462f43d7cbd1">9207c42</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -740,15 +740,15 @@ bound a part at a time.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.core.steps.call.ModelCall.sets">
-<span class="sig-name descname"><span class="pre">sets</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">choices</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lines</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">least</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/call.html#ModelCall.sets"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.call.ModelCall.sets" title="Link to this definition">¶</a></dt>
-<dd><p>Which lines of options the choosers of these choices of the log (key, option) had, and which had at least this
-chance (core.choices.sets).</p>
+<span class="sig-name descname"><span class="pre">sets</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">choices</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">lines</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">leasts</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/call.html#ModelCall.sets"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.call.ModelCall.sets" title="Link to this definition">¶</a></dt>
+<dd><p>Which lines of options the choosers of these choices of the log (key, option) had, and which had at least each of
+these chances, in percent (core.choices.sets).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>choices</strong> (<em>pl.DataFrame</em>)</p></li>
 <li><p><strong>lines</strong> (<em>Sequence</em><em>[</em><em>Collection</em><em>[</em><em>int</em><em>]</em><em>]</em>)</p></li>
-<li><p><strong>least</strong> (<em>float</em>)</p></li>
+<li><p><strong>leasts</strong> (<em>Sequence</em><em>[</em><em>int</em><em>]</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
