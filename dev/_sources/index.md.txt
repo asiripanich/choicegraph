@@ -164,6 +164,7 @@ develop/kernels
 develop/skims
 develop/workflow
 develop/extensions
+develop/rules/index
 ```
 
 ```{toctree}
