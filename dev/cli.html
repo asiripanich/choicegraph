@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/b2a2ab26b0c28584d7a7e06ecc6fccbb022f71d5">b2a2ab2</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/30c42e8bb7360876e7354ea25cc0b4238b3e84be">30c42e8</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -1701,7 +1701,7 @@ and builds the skim store if it is not there yet.</p>
 <td><p><a class="reference internal" href="workers-memory-chunks.html#cores-cores"><span class="std std-ref">the most cores</span></a>, threads and processes together. Give it in a container with a limit on processor time</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code></p></td>
-<td><p><a class="reference internal" href="workers-memory-chunks.html#workers-workers"><span class="std std-ref">run N blocks of households at once</span></a>, instead of <a class="reference internal" href="workers-memory-chunks.html#what-a-run-picks"><span class="std std-ref">as many as the cores and the memory allow</span></a>. <code class="docutils literal notranslate"><span class="pre">auto</span></code>: as many as a run picks by itself, however small the run. Not with <code class="docutils literal notranslate"><span class="pre">--from</span></code>, <code class="docutils literal notranslate"><span class="pre">--until</span></code> or <code class="docutils literal notranslate"><span class="pre">--checkpoint</span></code></p></td>
+<td><p><a class="reference internal" href="workers-memory-chunks.html#workers-workers"><span class="std std-ref">run N blocks of households at once</span></a>, instead of <a class="reference internal" href="workers-memory-chunks.html#what-a-run-picks"><span class="std std-ref">as many as the cores and the memory allow</span></a>. <code class="docutils literal notranslate"><span class="pre">auto</span></code>: as many as a run picks by itself, however small the run. Not with <code class="docutils literal notranslate"><span class="pre">--until</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--blocks</span> <span class="pre">B</span></code></p></td>
 <td><p><a class="reference internal" href="workers-memory-chunks.html#blocks-blocks"><span class="std std-ref">the number of blocks</span></a>, instead of the one that the run picks</p></td>
@@ -1710,7 +1710,7 @@ and builds the skim store if it is not there yet.</p>
 <td><p>how many runs go at once, with <code class="docutils literal notranslate"><span class="pre">--seeds</span></code> or several scenarios. Default: as many as fit <a class="reference internal" href="scenarios.html#memory-and-time"><span class="std std-ref">the memory</span></a> and the cores</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--no-compile</span></code></p></td>
-<td><p>compile a kernel only when a step first needs it: for tests and quick runs on small data. A run with <code class="docutils literal notranslate"><span class="pre">--from</span></code> always does so</p></td>
+<td><p>compile a kernel only when a step first needs it: for tests and quick runs on small data</p></td>
 </tr>
 </tbody>
 </table>
@@ -1789,6 +1789,7 @@ of its own: the old run is left as it was. Without <code class="docutils literal
 first stale step. It does nothing when no step is stale, and stops when no checkpoint is early enough. It is refused when
 something changed that a step of the checkpoint ran with, and when only a new run can take in what <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> declares
 now (<a class="reference internal" href="models/call.html#carrying-on-from-a-checkpoint"><span class="std std-ref">a new column of the inputs, another <code class="docutils literal notranslate"><span class="pre">draw:</span></code></span></a>).</p>
+<p><code class="docutils literal notranslate"><span class="pre">--workers</span></code>, <code class="docutils literal notranslate"><span class="pre">--blocks</span></code> and <code class="docutils literal notranslate"><span class="pre">--memory</span></code> go with <code class="docutils literal notranslate"><span class="pre">--from</span></code>: <a class="reference internal" href="models/call.html#checkpoints-of-a-run-in-blocks"><span class="std std-ref">in blocks or in one piece</span></a>, however the old run went.</p>
 <p>The app does the same with <a class="reference internal" href="ui-run.html#run-only-what-changed"><span class="std std-ref"><strong>Only what changed</strong></span></a> on its Run tab.</p>
 <section id="the-project-s-own-options">
 <span id="the-projects-own-options"></span><h3>The project's own options<a class="headerlink" href="#the-project-s-own-options" title="Link to this heading">¶</a></h3>

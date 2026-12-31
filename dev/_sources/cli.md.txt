@@ -700,10 +700,10 @@ In a file or a pipe it prints [a row for each step](run-output.md#the-time-and-m
 |---|---|
 | `--memory 16` | the memory the run may use, in GB or as a percent of the machine's (`80%`). Default: `memory:` in [local.yaml](#local-yaml), else [what is free](workers-memory-chunks.md#which-option-when) |
 | `--cores N` | [the most cores](workers-memory-chunks.md#cores-cores), threads and processes together. Give it in a container with a limit on processor time |
-| `--workers N` | [run N blocks of households at once](workers-memory-chunks.md#workers-workers), instead of [as many as the cores and the memory allow](workers-memory-chunks.md#what-a-run-picks). `auto`: as many as a run picks by itself, however small the run. Not with `--from`, `--until` or `--checkpoint` |
+| `--workers N` | [run N blocks of households at once](workers-memory-chunks.md#workers-workers), instead of [as many as the cores and the memory allow](workers-memory-chunks.md#what-a-run-picks). `auto`: as many as a run picks by itself, however small the run. Not with `--until` |
 | `--blocks B` | [the number of blocks](workers-memory-chunks.md#blocks-blocks), instead of the one that the run picks |
 | `--at-once N` | how many runs go at once, with `--seeds` or several scenarios. Default: as many as fit [the memory](scenarios.md#memory-and-time) and the cores |
-| `--no-compile` | compile a kernel only when a step first needs it: for tests and quick runs on small data. A run with `--from` always does so |
+| `--no-compile` | compile a kernel only when a step first needs it: for tests and quick runs on small data |
 
 **Where it is saved**
 
@@ -736,6 +736,8 @@ of its own: the old run is left as it was. Without `--resume-after`, it looks at
 first stale step. It does nothing when no step is stale, and stops when no checkpoint is early enough. It is refused when
 something changed that a step of the checkpoint ran with, and when only a new run can take in what `entities.yaml` declares
 now ([a new column of the inputs, another `draw:`](models/call.md#carrying-on-from-a-checkpoint)).
+
+`--workers`, `--blocks` and `--memory` go with `--from`: [in blocks or in one piece](models/call.md#checkpoints-of-a-run-in-blocks), however the old run went.
 
 The app does the same with [**Only what changed**](ui-run.md#run-only-what-changed) on its Run tab.
 

@@ -31,6 +31,10 @@ Every process adds its steps to `run.log` (`core/reporting/runlog.py`) and sends
 (`core/reporting/failure.py`). `Board` knows how far the run is, and says it in lines or, on a terminal, as the screen of
 `core/reporting/screen.py`, the only module that draws with Rich. `machine/interrupt.py` keeps Ctrl-C, as Polars can lose it.
 
+A checkpoint of a run in blocks (`core/parallel/places.py`) is the share of every process, linked into one folder with the saves of the phases before (`saves/<phase>/<process>`), so none is put together. Each process saves its
+share after the steps that the hub names (`Job.places`, `checkpoints.Writer.share`). A run that carries on links those saves into its own folder (`carry_on`) and starts its first phase from them, whatever their number.
+`Plan.left_from` is where that ends: the first step that leaves something for the combine phase, or that is in a loop. Tests: `tests/test_blocks_checkpoints.py`.
+
 `make_plan` works from the declarations and refuses, before anything runs, what a block cannot do (a step that reads the matrices the combine phase
 adds up, a step that writes skims, a block step after a once-a-pass step in a loop, two loops after the shared
 phase, a step or `then:` hook that writes a whole table or a measure from divided tables or the choice log, a choice among divided rows). `blocks: 1` lets most of them run.
@@ -53,7 +57,7 @@ process, and the refusals); `benchmarks/memory/blocks.py` measures memory over a
 The user does not choose B and K: `memory: 16` in local.yaml or `--memory 16` (GB of own memory, skims not counted; default
 the memory available at start less 10% of the machine's) is the budget (`budget.settle`: never work it out elsewhere), and `core/parallel/budget.py` picks (`core/launch.py` `_split`), one number of blocks for the whole run: as many at once as
 the cores and 85% of the budget allow, in the fewest blocks that fit, counting the shared phase and the combine phase too. A run that fits in one piece stays in one piece when blocks would
-be less than `WORTH` times as fast (few households, few cores) or could change what it does (`Plan.whole_because`: a number the project's own code works out from every row, a row of two households, checkpoints). When
+be less than `WORTH` times as fast (few households, few cores) or could change what it does (`Plan.whole_because`: a number the project's own code works out from every row, a row of two households, a named checkpoint that blocks cannot make). When
 such rows only show once it runs, the process raises `BlocksError`, and `launch.execute` starts again in one piece if nobody asked for blocks. Its estimates are the numbers in
 `budget.FIGURES`, the only place they live: re-fit them from `benchmarks/memory/blocks.py` runs when steps change; `run`
 prints each phase's real peak beside its estimate to show when they have drifted. `--workers N` runs N blocks at once, in blocks even when one piece is as fast (`budget.for_workers`: the fewest blocks, at least N, that fit; `--workers auto`: as many as the cores; `--workers 1`: one at a time), and `--blocks` overrides the count. In

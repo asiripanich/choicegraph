@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/b2a2ab26b0c28584d7a7e06ecc6fccbb022f71d5">b2a2ab2</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/30c42e8bb7360876e7354ea25cc0b4238b3e84be">30c42e8</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -680,7 +680,8 @@ calculated, not measured.</p>
 </li>
 <li><p><strong>One piece, when blocks would save little time</strong>: a run on one core, or one of fewer than about 33,000 households on 4 cores (80,000 on 2).</p></li>
 <li><p><strong>One piece, when blocks could change a result</strong>: where a Python step of your own <a class="reference internal" href="models/write-your-own-step.html#blocks-and-chunks"><span class="std std-ref">works out one number from every
-row</span></a>, where rows of an input link two households, or where project.yaml asks for checkpoints.
+row</span></a>, where rows of an input link two households, or where you ask for a
+<a class="reference internal" href="models/call.html#checkpoints-of-a-run-in-blocks"><span class="std std-ref">checkpoint that blocks can't make</span></a>.
 A run that finds such rows late begins again in one piece, and says so.</p></li>
 <li><p><strong>It takes more memory than one piece</strong>, within the budget: 4.3 GB and not 2.9 GB in the run above. For less, give <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">1</span></code>
 or a smaller <code class="docutils literal notranslate"><span class="pre">--memory</span></code>.</p></li>
@@ -814,7 +815,7 @@ the blocks: each process holds some of the movers, and the household is in one b
 piece, whatever the memory, also one with a step that can't run in blocks.</p>
 <p>A python summary that reads a household table keeps the columns it reads whole in the combine phase. Name the columns it needs
 (<code class="docutils literal notranslate"><span class="pre">reads:</span> <span class="pre">[trips.auto_distance]</span></code>), or have it take other <a class="reference internal" href="models/summaries.html"><span class="std std-doc">summaries</span></a> instead (<code class="docutils literal notranslate"><span class="pre">summaries:</span> <span class="pre">[trips_by_zone]</span></code>).</p>
-<p>Blocks do not go with <code class="docutils literal notranslate"><span class="pre">--from</span></code>, <code class="docutils literal notranslate"><span class="pre">--until</span></code> or <code class="docutils literal notranslate"><span class="pre">--checkpoint</span></code>.</p>
+<p>Blocks do not go with <code class="docutils literal notranslate"><span class="pre">--until</span></code>. They <a class="reference internal" href="models/call.html#checkpoints-of-a-run-in-blocks"><span class="std std-ref">make checkpoints, and carry on from them</span></a>.</p>
 </section>
 <section id="blocks-for-one-step-blocks">
 <h2>Blocks for one step: <code class="docutils literal notranslate"><span class="pre">blocks:</span></code><a class="headerlink" href="#blocks-for-one-step-blocks" title="Link to this heading">¶</a></h2>
