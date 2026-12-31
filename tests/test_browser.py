@@ -248,6 +248,7 @@ def test_the_graph_shows_what_a_step_feeds_and_opens_it(app, page, city):
     panel = page.get_by_role("region", name="What is picked")
     panel.get_by_role("heading", name="tour_mode", exact=True).wait_for()
     assert "accessibility" in panel.inner_text().split("It feeds")[1]
+    panel.get_by_role("region", name="Its times").wait_for()  # when they come, they move what is under them
     panel.get_by_role("button", name="make tours").click()  # from one step to the next
     panel.get_by_role("heading", name="make_tours", exact=True).wait_for()
     page.go_back()
