@@ -27,8 +27,6 @@ ActivitySim, change it in the app, or ask it questions from an AI chat.
   <a href="https://cg.amarin.dev/dev/videos.html">Videos</a>
 </p>
 
-**Try it without installing at [cg.amarin.dev/app](https://cg.amarin.dev/app/)**: change a coefficient and run a real model in the app, online. Everything runs on your own computer.
-
 > **Early release.** Until 1.0, names and file formats may change between releases, with no upgrade steps.
 > [What works today](https://cg.amarin.dev/dev/status.html).
 
@@ -57,6 +55,18 @@ The 12.2 GB leaves out about 3 GB of skims, which all its processes share. The b
 
 ## Try it in five minutes
 
+Nothing to install. Open **[the app, online](https://cg.amarin.dev/app/)** in a browser tab, and:
+
+1. **See the results.** The example opens with a saved run, `base`. **Results** shows how people travel, such as the share of tours by car.
+2. **Change something.** Make a scenario, for example with driving at twice the cost, and run it.
+3. **Read the change.** Each change comes with its range of chance: a dot with a line is a clear change, and a hollow dot could be chance.
+
+Everything runs in the tab, on your own computer, and nothing is uploaded.
+
+<!-- PICTURE OF RESULTS: pending coordinator's choice -->
+
+### Run it on your computer
+
 <p align="center">
   <a href="https://cg.amarin.dev/dev/quickstart.html"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/video/getting-started.jpg" alt="Watch the getting started video, 4 minutes" width="560"></a><br>
   <a href="https://cg.amarin.dev/dev/quickstart.html">Watch it first (4 minutes)</a> or see <a href="https://cg.amarin.dev/dev/videos.html">all the videos</a>
@@ -80,14 +90,15 @@ about a minute, most of it compiling the models' kernels (Numba); they are cache
 
 The run is saved under `runs/base/`: ActivitySim's final tables, its summaries, trip
 matrices, and the time and memory of each step. [Quickstart](https://cg.amarin.dev/dev/quickstart.html)
-says where to find them. To list the saved runs, see the tour mode shares, ask why people walked and draw the model system:
+says where to find them.
 
-```
-choicegraph list
-choicegraph explain runs/base tour_mode_choice --shares
-choicegraph explain runs/base tour_mode_choice --where option=WALK
-choicegraph graph . -o model.html
-```
+> **See the results, then change something:**
+> ```
+> choicegraph ui .
+> ```
+> This opens the app. **Results** shows how people travel, such as the share of tours by car. Then make a scenario, for example with driving at twice the cost, run it, and see the change with its range of chance.
+>
+> Prefer the terminal? `choicegraph explain runs/base tour_mode_choice --shares`
 
 ## What next
 
