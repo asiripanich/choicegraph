@@ -49,6 +49,9 @@ The address holds all you picked, so a reload or a link shows the same map.
 
 A row of the list also takes the map to its road or line.
 
+**The list adds up, the card is one link.** A row of the list holds all the links that join under one name, and a click on it opens the card of one of
+them. So the two can differ, and the card then says what the list has: "The list adds up 4 links that join under this name: 6.0 km. The numbers here are of this link alone."
+
 ## Who uses it
 
 
