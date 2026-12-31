@@ -40,6 +40,7 @@ uv run choicegraph fetch PROJECT                                   # download th
 uv run choicegraph status RUN PROJECT                              # which steps of a saved run an edit made stale; no data is loaded
 uv run choicegraph compile PROJECT                                 # build the kernels the project's models need, so that runs start warm; no data is loaded
 uv run choicegraph run PROJECT                                     # run the project in its run order
+uv run choicegraph tune PROJECT                                    # find how many blocks of households are best run at once on this machine, and save it as max_workers: in local.yaml
 uv run choicegraph study STUDY PROJECT                             # run the project many times with uncertain numbers drawn, and say how far its results can move and why
 uv run choicegraph find WHAT PROJECT                               # find the value of one number at which a result is what you want, by running the model
 uv run choicegraph explain RUN MODEL                               # why choosers chose what they chose, from a saved run

@@ -47,6 +47,18 @@ export function RunForm({ data, form, what, setForm, plan, flows, chosen, reads,
         send=${send} lint=${stopped} open=${open} here=${here} setUp=${setUp} />` : html`<p>Reading…</p>`}`;
 }
 
+// in a tab, whose runs go one after the other and stay in its memory: how long they take, and how much room
+// A phone ends a page much sooner than a computer, and Safari takes more than other browsers: a run of the Bay Area leaves 5 MB.
+// Measured while 12 runs went in Safari's engine: 2.4 GB the way a phone runs them, and 3.4 GB the way a computer does
+const phone = () => matchMedia("(pointer: coarse)").matches;
+const muchMb = () => phone() ? 25 : navigator.vendor.startsWith("Apple") ? 50 : 250;
+function Expected({ seconds, at_most, mb, runs }) {
+  const time = seconds < 90 ? plural(Math.max(5, Math.round(seconds / 5) * 5), "second") :
+    seconds < 5400 ? plural(Math.round(seconds / 60), "minute") : `${(seconds / 3600).toFixed(1)} hours`;
+  return html`<p class="r-hint" role="status">${at_most ? "Less than about" : "About"} ${time}${runs > 1 ? ", one run after another" : ""}. Keep this tab open.</p>
+    ${mb >= muchMb() ? html`<div class="fit bad">The saved runs take about ${mb < 1000 ? `${mb} MB` : `${(mb / 1000).toFixed(1)} GB`} of this tab's memory, and more while they go. ${phone() ? "A phone ends a page that takes too much" : "A browser may end a page that takes too much"}: fewer seeds take less.</div>` : null}`;
+}
+
 const BOXES = ["sample", "seed", "seeds", "memory", "workers", "at_once", "cores", "checkpoint"];
 
 function Runs({ data, form, setForm, flows, chosen, choose, reads, send, toStudy, stopped }) {
@@ -97,7 +109,7 @@ function Runs({ data, form, setForm, flows, chosen, choose, reads, send, toStudy
     <h4>Households and seeds <small>Empty: as the project says</small></h4>
     ${field("sample", "Households", "a number, or a share such as 10%", holds.sample)}
     ${models.length ? field("seed", "Random seed", both ? "a study keeps the project's" : "", holds.seed, { inputmode: "numeric" }) : null}
-    ${models.length && data.several ? field("seeds", "Runs with other seeds", "how many runs of each", "1", { inputmode: "numeric" }) : null}
+    ${models.length ? field("seeds", "Runs with other seeds", "how many runs of each", "1", { inputmode: "numeric" }) : null}
     ${data.several ? html`<button class="r-fold" aria-expanded=${form.more ? "true" : "false"} onClick=${() => setForm({ ...form, more: !form.more })}><i aria-hidden="true">${form.more ? "▾" : "▸"}</i> Memory, cores, checkpoints</button>
       ${form.more ? html`${piece ? null : field("memory", "Memory", "GB, or a share such as 80%", holds.memory)}
         ${piece || !models.length ? null : field("workers", "Blocks at once", "in one run", "automatic")}
@@ -112,6 +124,7 @@ function Runs({ data, form, setForm, flows, chosen, choose, reads, send, toStudy
       <button class="slink" onClick=${() => setAsking(null)}>Keep ${way.length > 1 ? "them all" : "them"}</button></div>` : null}
     <div class="run-tools"><button class="btn strong" disabled=${off} onClick=${press}>${
       !ask ? "Tick what to run" : asks ? way.length > 1 ? `Replace these ${way.length} runs` : `Replace ${run(way[0])}` : !would || would.runs === 1 ? "Start the run" : would.runs ? `Start ${would.runs.toLocaleString("en")} runs` : "All its runs are there"}</button></div>
+    ${would && would.expected && ask && !wrong ? html`<${Expected} ...${would.expected} runs=${would.runs} />` : null}
     ${would && ask && !wrong ? html`<div class="r-cmd">The same as this from a shell: ${would.commands.map((c) => html`<code>${c}</code>`)}
       ${would.commands.length > 1 ? "They go one after the other, while the app is open." : alone ? html`It saves to <span class="mono">${run(would.saves[things[0].id])}</span>${way.length ? html`, <strong>replacing the run saved there</strong>` : ""}.` : null}</div>` : null}`;
 }

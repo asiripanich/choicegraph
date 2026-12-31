@@ -18,14 +18,11 @@ const word = (n) => COUNTED[n] || String(n);
 export const useParts = ({ on, base, run, made, filters, again, status }) =>
   useAsked("dashboard/parts", on && run ? JSON.stringify([base, run, made, filters, again, status]) : null, { base, run, filters: JSON.stringify(filters) });
 
-// the decisions that the list on the left has here, each with why it can't be shown (`cannot`)
-export const partsDecide = (panels, view) => {
-  const has = view && view.view && new Set(panelsOf(view.view).map((p) => p.name));
-  return panels.map((p) => ({ ...p, cannot: !has || has.has(p.name) ? "" : "it has no number that every run has" }));
-};
+// whether this can be told of a panel of the view: it has a number that every run has
+export const canPart = (p) => !p.by_zone && !p.more && p.alternatives.length > 0;
 
 // ---------------------------------------------------------------------- what is counted
-const panelsOf = (view) => [...view.heads, ...view.panels].filter((p) => !p.by_zone && !p.more && p.alternatives.length);
+const panelsOf = (view) => [...view.heads, ...view.panels].filter(canPart);
 const rowsIn = (panel) => [...panel.groups.map((row) => ({ row, id: rowId(row, true), nest: true })), ...panel.alternatives.map((row) => ({ row, id: rowId(row, false) }))]
   .filter(({ row }) => row.changes[ALL] && row.changes[ALL].change !== null);
 const isOne = (panel) => !panel.groups.length && panel.alternatives.length === 1 && !panel.alternatives[0].key.length;
@@ -45,7 +42,7 @@ function picked(view, { open, pick }) {
   return { panels, panel, rows, at: rows.find((r) => r.id === pick) || usual || rows[0] };
 }
 
-// the decision that is shown, for the list on the left
+// the choice model or summary that is shown, for the list on the left
 export const partsOpen = (view, asks) => { const at = view && view.view ? picked(view.view, asks).panel : null; return at ? at.name : asks.open; };
 
 // what a number of the row is called: its trips, or the summary itself

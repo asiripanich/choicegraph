@@ -445,7 +445,7 @@ def test_a_setting_says_its_value_and_whether_the_project_the_starter_or_nobody_
     assert run["options.firms"]["warn"] and not run["options.households"]["warn"]
     assert run["options.households"]["about"].startswith("micro population size")
     assert {k: (r["value"], r["from"]) for k, r in machine.items() if r["value"] is not None} == {
-        "chunk_mb": (256, "standard value"), "heartbeat": (120, "standard value"), "sample": (50, "this computer"),
+        "chunk_mb": (512, "standard value"), "heartbeat": (120, "standard value"), "sample": (50, "this computer"),
         "options.households": (3000, "as the project says"), "options.firms": (10, "this computer"),
     }  # fmt: skip
     assert machine["sample"]["below"] == 1000 and machine["sample"]["control"]["choices"][0][1].endswith("(1000)")

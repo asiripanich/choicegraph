@@ -82,7 +82,7 @@ is the first example with its car trips on real roads. Full roads get slower, th
 
 ![The Results tab in the app online, on a map of downtown San Francisco in the morning peak, when driving costs more: roads with fewer vehicles than in the saved run are orange](_static/in-your-browser-roads.png)
 
-**Try it:** open **Run**, tick `dearer_driving`, where a mile costs 25 cents in place of 18, and press **Start the run**. Then open **Network** under **Results**
+**Try it:** open **Run**, tick `dearer_driving`, where a mile costs 25 cents in place of 18, and press **Start the run**. Then open **Roads** under **Results**
 ([how to read the map](ui-roads.md)).
 
 - **A run takes about 2 minutes on a computer,** and 2.3 GB of memory in Chrome or 3.4 GB in Safari's engine. The page downloads 15 MB for this example, and 18 MB more with its first run.
@@ -203,8 +203,20 @@ worker, which does the run and sends its progress and results back. Stopping the
   <img src="_static/in-your-browser-phone.png" width="520" alt="The Run screen on a phone: while a run goes, the black bar names the step it is at; after it, run-2 is finished, and each step has its time">
 
 - **The choices are the same** as those of an installed choicegraph: a test holds every share of all 45 steps to them.
-- **What is left out:** a run uses one core, so the form has no **Memory, cores, checkpoints**. What makes many runs needs choicegraph on a computer: studies, other
-  seeds, [the value that meets a goal](find-a-value.md), and the effect of each change of a scenario. The project is one of the nine examples; you can't bring your own files yet.
+- **What is left out:** a run uses one core, so the form has no **Memory, cores, checkpoints**. Some things that make many runs need choicegraph on a computer: studies,
+  [the value that meets a goal](find-a-value.md), and the effect of each change of a scenario. The project is one of the nine examples; you can't bring your own files yet.
+
+## Several seeds, for a range
+
+```{raw} html
+:file: _generated/showcase/video-browser-seeds.html
+```
+
+Type a number in **Runs with other seeds** and each thing that you tick is run that many times, one run after the other. **Results** then pairs the seeds and shows the range of each change, also
+for [what one run gives no range](how-sure.md#when-to-run-several-seeds).
+
+The form takes any number. Under the button it says about how long the runs take, and it warns when the runs would take much of the tab's memory, sooner on a phone and in Safari. A run of the Bay Area takes
+about half a minute, so 4 seeds of two scenarios take about 4 minutes. Keep the tab open: a reload forgets the runs.
 
 <details>
 <summary>How it is made</summary>

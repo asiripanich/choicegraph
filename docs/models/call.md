@@ -51,7 +51,7 @@ with the extension's overlay. `m.coefficients(of="logsum.tour_mode_choice")` and
 default) every zone, `"run"` the sample the run draws for it (the same draws, since they
 are keyed by chooser), or a number to draw that many with the spec's sample model. A
 destination model is the case where choosers times zones is large, so a call on every
-zone works in chunks that fit the step's `chunk_mb` (256 MB when neither the step nor
+zone works in chunks that fit the step's `chunk_mb` (512 MB when neither the step nor
 `local.yaml` sets one), whatever the number of choosers:
 
 - `logsums()` and `shares()` stream over the chunks and hold one at a time.
