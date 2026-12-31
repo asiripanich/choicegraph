@@ -1,6 +1,7 @@
 """A new project from each example (core/examples.yaml): its files, made from the repository's examples/ with no data."""
 
 import ast
+import re
 from pathlib import Path
 
 import pytest
@@ -42,11 +43,17 @@ def test_an_example_is_made_into_a_project_of_its_own_that_reads(name, tmp_path)
 
 @pytest.mark.slow
 @pytest.mark.parametrize("name", examples.examples())
-def test_a_project_of_an_example_passes_lint_before_its_data_are_there(name, tmp_path):
+def test_a_project_of_an_example_passes_lint_before_its_data_are_there(name, tmp_path, capsys):
     folder = make(tmp_path / name, name)
     for part in ("", *examples.examples()[name].write):
         part = Path(part).parent
-        assert main(["lint", str(folder / part)]) == 0, f"lint of {part}"
+        if main(["lint", str(folder / part)]):  # but Brisbane's two tables of probabilities, which come with its data
+            printed = capsys.readouterr()
+            found = (printed.out + printed.err).partition(" problems\n")[2].splitlines()
+            said = [line for line in found if line.startswith("  - ")]
+            assert said and all(re.search(r"stop_(purposes|hours)\.csv not found$", line) for line in said), (
+                f"{part}: {said}"
+            )
 
 
 def test_an_example_is_not_extended_and_the_command_says_how_to_bring_its_data(tmp_path, capsys):

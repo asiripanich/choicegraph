@@ -17,6 +17,7 @@ inputs:
   households: ../../project/inputs/households
   persons: ../../project/inputs/persons
   links: {file: ../../project/inputs/road_links}
+map: {zones: ../project/inputs/zones.geojson}   # the parent's, written so that a copy says this with the data there or not
 
 coefficients:
   trip_mode_choice: coefficients/trip_mode_choice.csv

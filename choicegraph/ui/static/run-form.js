@@ -30,7 +30,7 @@ export function RunForm({ data, form, what, setForm, plan, flows, chosen, reads,
   useEffect(() => { if (brings) show(); }, [brings]);  // a new project gets its data: on a phone the panel that says so is closed until asked for
   const before = html`
     ${plan && plan.error ? html`<div class="fit bad">The project does not read, so a run would not start: ${plan.error}</div>` : null}
-    ${problems.length ? html`<div class="fit bad">Lint found ${plural(problems.length, "problem")}${flows.length > 1 ? ` in flow ${chosen}` : ""}, so a run would stop before it starts.
+    ${problems.length && !brings ? html`<div class="fit bad">Lint found ${plural(problems.length, "problem")}${flows.length > 1 ? ` in flow ${chosen}` : ""}, so a run would stop before it starts.
       <${Problems} problems=${problems} open=${open} here=${here} /></div>` : null}
     <${Got} getting=${getting} />
     ${lacks.length ? html`<${ToGet} items=${lacks} getting=${getting} />` : null}`;
