@@ -225,7 +225,13 @@ class Board:
     ) -> dict:
         """These runs beside the base, under the filters (table -> expression). bases: run -> the run that it stands beside instead,
         for those that have one of their own."""
-        return self.look(base, runs, filters, anyway, bases=bases).said
+        seen = self.look(base, runs, filters, anyway, bases=bases)
+        whole = {n: network.in_all(b.pairs) for n, b in seen.beside.items() if b.run.kind != STUDY}
+        return {
+            **seen.said,
+            "tabs": self._tabs(seen.ours[0], [p["name"] for p in seen.said["panels"]]),
+            "network": whole,
+        }
 
     def look(
         self,
@@ -323,8 +329,6 @@ class Board:
             "panels": panels_,
             "left_out": left_out,
             "command": _command(beside, asked, named),
-            "tabs": self._tabs(ours[0], [p["name"] for p in panels_]),
-            "network": {n: network.in_all(b.pairs) for n, b in beside.items() if b.run.kind != STUDY},
         }
         return View(said, first, ours, beside, without, warned, shown, rows)
 
