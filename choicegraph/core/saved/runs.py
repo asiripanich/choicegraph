@@ -66,6 +66,8 @@ from ..world.inputs import SAMPLE_OPTION
 DEFAULT_NAME = "base"
 RUNS = "runs"
 CONFIG = "config"  # a run's copy of what it was made from
+# the line of run.log that says why a scenario's run takes no steps from another one (core.reuse); the app reads it
+EVERY_STEP = "running every step: "
 STUDY = "study.json"
 BATCH = "batch.json"
 PANELS = "panels.parquet"  # in outputs/: the tables of a run that keeps no rows (core.panels.kept)

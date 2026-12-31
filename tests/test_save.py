@@ -32,7 +32,7 @@ def test_a_run_keeps_its_state_and_nothing_more_unless_asked(tmp_path):
         ("save: {table: x}", "save: takes reasons:, state:, checkpoints:, margin:, passes:, not table"),
         ("save: {state: no thanks}", "save: state: is true or false, not 'no thanks'"),
         ("save: {reasons: lots}", "save: reasons:"),
-        ("save: {checkpoints: 3}", "save: checkpoints: is all, none or a list of step names, got 3"),
+        ("save: {checkpoints: 3}", "save: checkpoints: is all, stages, none or a list of step names, got 3"),
         ("save: {state: false, checkpoints: all}", "checkpoints need the tables and the choices, so not state: false"),
         ("log: {reasons: all}", r"log: what a run keeps goes under save: now; write save: \{reasons: 1%\}"),
         ("outputs: {saved_run: false}", r"write save: \{state: false\}"),

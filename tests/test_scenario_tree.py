@@ -239,7 +239,10 @@ def test_a_scenario_waits_for_the_one_it_starts_from(tree, tmp_path, monkeypatch
     assert main(["run", str(loop), *several]) == 0
     assert events[:2] == ["2050 starts", "dear starts"] and events.index("rail starts") > events.index("2050 ends")
     events.clear()
-    assert main(["run", str(tree), *several]) == 0  # nothing to take from one another
+    assert main(["run", str(tree), *several]) == 0  # it takes steps from it
+    assert events.index("rail starts") > events.index("2050 ends")
+    events.clear()
+    assert main(["run", str(tree), *several, "--checkpoint", "all"]) == 0  # nothing to take from one another
     assert events[:3] == ["2050 starts", "dear starts", "rail starts"]
 
 

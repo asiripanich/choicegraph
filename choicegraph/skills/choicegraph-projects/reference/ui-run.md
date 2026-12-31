@@ -23,7 +23,7 @@ To fit a model to a survey, see [Estimate in the app](ui-estimate.md).
 | **a [scenario](scenarios.md)** | one run with its changes, under its own name |
 | **a [study](ui-studies.md#run-it)** | many runs, each with other numbers: the form says how many. It keeps the ones that are there already |
 
-What a scenario [starts from](future-years.md), most often the project as it is, goes first: the scenario [begins with its road times](scenarios.md#starting-from-another-run)
+What a scenario [starts from](future-years.md), most often the project as it is, goes first: the scenario runs [only the steps from its change on](scenario-reuse.md)
 and is compared with it. Several scenarios go [at the same time](scenarios.md#memory-and-time) where memory and cores allow.
 
 **An empty box means as the project says**, which stands in it in grey. What holds for every run is on [the Project tab](ui-project.md).
@@ -51,7 +51,7 @@ finishes, and stays when the new one fails. To keep both, run it alone and give 
 
 | Box | What it does | In a terminal |
 |---|---|---|
-| **Scenarios start from** | another run than `base`, or than that of the scenario [it starts from](future-years.md): its final [road times and shadow prices](scenarios.md#starting-from-the-base-run) are where a scenario begins, and it is what the scenario is compared with. It has to be a run of the same households, seed and options. **nothing: from the start** starts as the base did, which takes longer | `--base`, `--cold` |
+| **Scenarios start from** | another run than `base`, or than that of the scenario [it starts from](future-years.md): a scenario [takes its first steps](scenario-reuse.md) from it, and it is what the scenario is compared with. **nothing: from the start** runs every step | `--base`, `--cold` |
 | **Result** | **probabilities** gives each row the probability of every alternative in place of one simulated choice, for a model of [weighted segments](https://cg.amarin.dev/stable/concepts/micro-fractional.html). When a step needs one simulated choice for each person, as most of the starters' do, the box is grey and names the step | `--mode fractional` |
 | **The project's options** | another value of [an option of your own code](packages.md) for these runs | `--option` |
 
@@ -115,6 +115,7 @@ Runs that you start from a shell show here too, each with a button at the top. O
 The times stay on the graph, and the panel lists the steps that took the longest.
 
 - **Each pass of a [loop](loops.md)** has a button with its time and how much of the demand it moved. The tick marks the pass that settled it.
+- **A scenario** says what it took from its base.
 - **Click a step** for its time, rows and memory in each pass and in each block.
 - **Times of** picks another saved run. The Results tab leads here too, with **See the times on the graph**.
 
@@ -127,9 +128,9 @@ The times stay on the graph, and the panel lists the steps that took the longest
 
 ![Only what changed is picked in the form: 12 steps run again, from stop frequency on, and 33 are taken from base. On the graph those 12 are marked again and the others are grey](https://cg.amarin.dev/stable/_images/ui-run-only-changed.png)
 
-After an edit, take the steps before it from a saved run, and run only the rest:
+After an edit, run only the steps from it on:
 
-1. **Have a run keep checkpoints**, under **Memory, cores, checkpoints** or, for every run, on [the Project tab](ui-project.md#saved-outputs).
+1. **Have a run keep checkpoints**: `base` does by itself, another run under **Memory, cores, checkpoints**.
 2. **Change the model**, choose **Only what changed** and run it. The result is a run of its own, with the choices that a whole run makes.
 3. **Compare with base** puts the two side by side.
 

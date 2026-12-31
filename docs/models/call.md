@@ -331,7 +331,8 @@ $ choicegraph run --from runs/ck --out runs/rest
 ### Checkpoints as the run goes
 
 A run can save a checkpoint after each step it wants, so any of them can be carried on
-from later. They are off by default.
+from later. The project's own run (`runs/base`) saves one after each stage of its package, or after every fifth step where it has no stages, for
+[its scenarios to start from](../scenario-reuse.md). So does a scenario that another one starts from. Any other run saves none unless you ask:
 
 ```console
 $ choicegraph run . --checkpoint all
@@ -341,7 +342,7 @@ $ choicegraph run --from runs/base --resume-after tour_mode_choice --out runs/wh
 
 ```yaml
 # project.yaml
-save: {checkpoints: all}                     # or none, or [cdap, tour_mode_choice]
+save: {checkpoints: all}                     # or stages, none, or [cdap, tour_mode_choice]
 ```
 
 `save: {checkpoints: {steps: all, keep: latest}}` keeps only the newest.

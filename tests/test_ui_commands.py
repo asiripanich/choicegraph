@@ -215,7 +215,7 @@ def test_the_form_lists_what_can_be_ticked_and_what_an_empty_box_means(city):
     assert (study["id"], study["says"], study["draws"]) == ("study/how_sure", "How far could it be off?", 2)
     held = commands.holds(decl)
     assert held["base"] == "base" and held["options"].items() >= {"households": "3000", "firms": "2000"}.items()
-    assert (held["sample"], held["seed"], held["memory"], held["checkpoint"]) == ("all", "42", "automatic", False)
+    assert (held["sample"], held["seed"], held["memory"], held["checkpoint"]) == ("all", "42", "automatic", "auto")
     (city / "local.yaml").write_text("memory: 12GB\ncores: 2\nsample: 10%\n")
     held = commands.holds(ProjectDecl.load(city))
     assert (held["sample"], held["memory"], held["cores"]) == ("10%", "12 GB", "2")
