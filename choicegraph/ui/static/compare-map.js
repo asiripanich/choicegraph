@@ -109,7 +109,7 @@ export function OnMap({ base, runs, run, asks, found, panels, go, some, clear })
     ${wait ? html`<${Working}>Counting zone by zone. The first time, this takes some seconds…<//>` : null}
     ${view && ground.view && !wrong ? html`<div class=${wait ? "cresult cdim" : "cresult"} inert=${wait}>${view.why ? html`<section class="ccard cstate"><h2 class="mono">${soft(view.panel)}</h2>
       <p>This can't be shown on a map: ${view.why}${/[.!?]$/.test(view.why) ? "" : "."}</p>${Object.values(view.panels).some((why) => !why) ? html`<p class="mut">Pick another choice model.</p>` : null}</section>`
-      : html`<${Card} key=${`${view.panel} ${view.by} ${view.at}`} view=${view} ground=${ground.view} panel=${panels.find((p) => p.name === view.panel)} base=${base} asks=${asks} some=${some} go=${go} clear=${clear} />`}</div>` : null}`;
+      : html`<${Card} view=${view} ground=${ground.view} panel=${panels.find((p) => p.name === view.panel)} base=${base} asks=${asks} some=${some} go=${go} clear=${clear} />`}</div>` : null}`;
 }
 
 // what a panel's rows are called here, by the text that the address has for them: its nests first
@@ -188,22 +188,23 @@ function wordsOf({ base, run, unit, alone }) {
 
 // The map and the list beside it. view: {by, of, names} of the answer; ground: the zones; says: what the map is of, for those who don't see it
 export function Places({ view, ground, entries, words, says }) {
-  const [pinned, pin] = useState(-1);  // places on the map: the area that was clicked, and the one whose row the pointer is on
+  const [mark, setMark] = useState({ i: -1 });  // places on the map: the area that was clicked, and the one whose row the pointer is on
   const [over, setOver] = useState(-1);
   const area = useMemo(() => view.by ? inOrder(view.of, ground.ids) : null, [ground, view.by, view.of && view.of.area.join()]);
   const { larger } = ground, coarse = larger && ground.points && !(area && canJoin(ground, area));  // the shapes are too large for what is asked
   const drawn = !!ground.points && !coarse;
   const zones = useMemo(() => area && drawn ? joined(ground, area, view.names) : ground, [ground, view.by, view.of && view.of.area.join(), view.names && view.names.join("|")]);
+  const pinned = mark.on === zones ? mark.i : -1, pin = (i) => setMark({ i, on: zones });  // other areas, other places: the click is let go
   const paint = useMemo(() => colours(entries, words.alone), [entries]);
   const on = useMemo(() => new Map(entries.map((e) => [e.i, e])), [entries]);
   const fill = useMemo(() => zones.ids.map((_, i) => on.has(i) ? paint.of(on.get(i)) : null), [zones, paint]);
   const scene = () => [over !== pinned && over >= 0 && { kind: "ring", zone: over, colour: "#17171c", width: 2, passing: true }, pinned >= 0 && { kind: "ring", zone: pinned, colour: "#17171c", width: 3 }];
   return html`<div class="cmap-both">
-      ${drawn ? html`<div class="cmap-box"><${ZoneMap} zones=${zones} shade=${(i) => fill[i]} shadeKey=${fill} scene=${scene} zoneSays=${(i) => on.has(i) ? words.tip(on.get(i)) : zones.names[i] || (view.by ? "" : `Zone ${zones.ids[i]}: ${words.nobody}`)}
+      ${drawn ? html`<div class="cmap-box"><${ZoneMap} zones=${zones} stays=${ground} shade=${(i) => fill[i]} shadeKey=${fill} scene=${scene} zoneSays=${(i) => on.has(i) ? words.tip(on.get(i)) : zones.names[i] || (view.by ? "" : `Zone ${zones.ids[i]}: ${words.nobody}`)}
           onZone=${(i) => pin(i === pinned ? -1 : i)} says=${says}>
           <${Key} paint=${paint} words=${words} /><//></div>`
         : html`<p class="mut cmap-none">There is no map here. ${coarse ? `The shapes are of larger zones: show ${larger.said} to see the map` : first(ground.why || "nothing says where the zones are")}. The list says the same.</p>`}
-      <${List} entries=${entries} paint=${paint} words=${words} pinned=${pinned} pin=${pin} over=${setOver} on=${on} />
+      <${List} key=${`${view.panel} ${view.by} ${view.at}`} entries=${entries} paint=${paint} words=${words} pinned=${pinned} pin=${pin} over=${setOver} on=${on} />
     </div>`;
 }
 

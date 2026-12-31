@@ -1,11 +1,13 @@
 // A map of zones, and what a screen draws over them: paths, places, people and labels. It knows a zone by its place i in
 // `zones.ids` and nothing of households, so any screen can use it.
 //
-//     <${ZoneMap} zones frame frameKey pad shade shadeKey scene clock onZone zoneSays says>what lies over its top left<//>
+//     <${ZoneMap} zones stays frame frameKey pad shade shadeKey scene clock onZone zoneSays says>what lies over its top left<//>
 //     <${MiniMap} zones shade frame ring width height />
 //
 // `lines` is a network that lies on the ground, {draw(c, v, r), at(v, x, y, slack)} (network-map.js): it is drawn over the zones, which then
 // have no lines between them, and `at` answers what is at a pixel as an item does, {says, go}, or null. Another object is another drawing.
+//
+// A map that somebody moved goes back to all of it when `zones` changes, unless `stays` is the same as before: then only the areas on it have changed.
 //
 // Under them all lies a map of the place, the quiet one until somebody picks another or none: ground.js, by the `globe` of the zones. `grounds`: the kinds there are to pick from,
 // all of them if it is left out. On a dark one the zones and the lines
@@ -1236,8 +1238,9 @@ function start(box) {
     if (was.zones !== props.zones) g = null;
     name();
     if (was.zones !== props.zones) {
-      [free, last, planned] = [false, null, null];
-      if (v.w) land(goal());
+      free = free && !!props.stays && was.stays === props.stays;  // the same ground, its zones put together another way
+      [last, planned] = [null, null];
+      if (v.w && !free) land(goal());
     } else if (was.frameKey !== props.frameKey) all();
     if (was.clock !== props.clock) {
       if (unclock) unclock();

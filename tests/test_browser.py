@@ -5227,6 +5227,29 @@ def test_zones_are_drawn_in_their_shapes_or_else_as_circles(days, shaped, page):
     assert page.get_by_role("heading", name="Why this and not South").count() == 0
 
 
+def test_the_map_of_results_stays_where_it_was_moved_as_other_zones_are_counted(city, page):
+    page.emulate_media(reduced_motion="reduce")
+    zones = dashboard_city.tours(city / "runs" / "base")["home_zone"].unique().sort()
+    (city / "inputs").mkdir(exist_ok=True)
+    shape(city, {zone: (i % 8, i // 8, i % 8 + 1, i // 8 + 1) for i, zone in enumerate(zones)})
+    with (city / "project.yaml").open("a", encoding="utf-8") as project:
+        project.write("map: {zones: inputs/zones.geojson}\n")
+    server = served(city)
+    go(page, next(server), "results?base=base&show=map&area=zones")
+    card = page.get_by_role("article", name="Map")
+    card.locator(".cmap-list li").first.wait_for()
+    drawn = lambda: page.locator(".zm-ground").evaluate("(c) => c.toDataURL()")
+    whole = drawn()
+    page.get_by_role("button", name="Zoom in").click()
+    once(page, drawn, lambda now: now != whole)
+    page.get_by_label("By zone of").select_option("persons.work_zone")
+    card.get_by_text("by zone of work zone").wait_for()
+    moved = drawn()
+    page.get_by_role("button", name="Show it all").click()
+    once(page, drawn, lambda now: now != moved)  # it was not showing all of it
+    server.close()
+
+
 def picture(colour: tuple[int, int, int], mark: tuple[int, int] | None = None) -> bytes:
     """A PNG of 256 by 256 pixels in one colour, with a red square of 40 pixels around the mark."""
     rows = np.full((256, 256, 3), colour, np.uint8)
