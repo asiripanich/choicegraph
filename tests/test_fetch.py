@@ -2,6 +2,7 @@
 
 import hashlib
 import io
+import sys
 import tarfile
 import threading
 import zipfile
@@ -135,6 +136,44 @@ def test_no_file_of_an_archive_leaves_the_folder(tmp_path, site):
     project(root, site, out.getvalue(), "data-1.zip")
     main(["fetch", str(root)])
     assert not list(tmp_path.glob("out.txt")) and not list(tmp_path.parent.glob("out.txt"))
+
+
+def test_only_files_of_data_come_to_a_folder_outside_the_project(tmp_path, site, capsys):
+    body = tar(zones_csv=ZONES, more__notes=b"hello", **{"run.sh": b"x", ".hidden": b"x", ".more__a_csv": b"x"})
+    root = project(tmp_path / "home/p", site, body, more="    to: '{here}/..'\n")
+    assert main(["fetch", str(root), "--only", "the zones"]) == 0
+    assert (
+        "left out, as only data files are brought: .hidden, .more/a.csv, more/notes, run.sh" in capsys.readouterr().out
+    )
+    assert sorted(p.name for p in root.parent.iterdir()) == [".fetched.json", "p", "zones.csv"]
+    project(root, site, body)  # in the project's own folder: all but the hidden ones
+    assert main(["fetch", str(root)]) == 0
+    assert names(root / "inputs") == [".fetched.json", "more/notes", "run.sh", "zones.csv"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a link needs a right that few users of Windows have")
+def test_links_lead_no_file_out_of_the_folder(tmp_path, site):
+    out = io.BytesIO()
+    with tarfile.open(fileobj=out, mode="w:gz") as t:
+        about = tarfile.TarInfo("zones.csv")
+        about.size = len(ZONES)
+        t.addfile(about, io.BytesIO(ZONES))
+        link = tarfile.TarInfo("other.csv")
+        link.type, link.linkname = tarfile.SYMTYPE, "zones.csv"
+        t.addfile(link)
+    body = out.getvalue()
+    root = project(tmp_path / "p", site, body)
+    (root / "inputs").mkdir(exist_ok=True)
+    for name in (".fetched.json", f".{hashlib.sha256(body).hexdigest()[:16]}.part"):
+        (root / "inputs" / name).symlink_to(tmp_path / f"outside{name}")
+    assert main(["fetch", str(root)]) == 0
+    assert names(root / "inputs") == [".fetched.json", "zones.csv"] and not list(tmp_path.glob("outside*"))
+
+
+def test_the_name_in_an_address_leads_nowhere_else(tmp_path, site):
+    root = project(tmp_path / "p", site, ZONES, "..%2F..%2Fzones.csv")
+    main(["fetch", str(root), "--only", "the zones"])
+    assert (root / "inputs/zones.csv").exists() and not list(tmp_path.glob("zones.csv"))
 
 
 def test_files_of_an_older_archive_are_noted_and_replaced_only_when_asked(tmp_path, site, capsys):
