@@ -7,7 +7,7 @@
         <link rel="prefetch" href="../../_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="../../_static/logo/choicegraph-dark.svg" as="image">
 
-    <link rel="shortcut icon" href="../../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
+    <link rel="shortcut icon" href="../../_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
         <title>choicegraph.twozone - choicegraph dev</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3ea628c8419fb0a6ff1455ced892071029646a49">3ea628c</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/92abd1943c41421f6d2c7454c6cf8dbbc83d4ca4">92abd19</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -829,12 +829,15 @@
     <span class="k">def</span><span class="w"> </span><span class="nf">whole</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Skims</span><span class="p">:</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">large</span>
 
+<div class="viewcode-block" id="TwoZoneSkims.unpaired">
+<a class="viewcode-back" href="../../api/skims.html#choicegraph.twozone.TwoZoneSkims.unpaired">[docs]</a>
     <span class="nd">@cached_property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">unpaired</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"TwoZoneSkims"</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""These skims with no pair of small zones listed: 0 where a skim is not between large zones either."""</span>
         <span class="n">none</span> <span class="o">=</span> <span class="n">PairSkim</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">zone_ids</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">int32</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">float32</span><span class="p">))</span>
         <span class="n">only</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">small</span><span class="o">.</span><span class="n">pairs</span><span class="p">)</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">_large_names</span>
-        <span class="k">return</span> <span class="n">TwoZoneSkims</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">large</span><span class="p">,</span> <span class="n">SmallZones</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">zone_ids</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">small</span><span class="o">.</span><span class="n">large_ids</span><span class="p">,</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">only</span><span class="p">,</span> <span class="n">none</span><span class="p">)))</span>
+        <span class="k">return</span> <span class="n">TwoZoneSkims</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">large</span><span class="p">,</span> <span class="n">SmallZones</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">zone_ids</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">small</span><span class="o">.</span><span class="n">large_ids</span><span class="p">,</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">only</span><span class="p">,</span> <span class="n">none</span><span class="p">)))</span></div>
+
 
 <div class="viewcode-block" id="TwoZoneSkims.over">
 <a class="viewcode-back" href="../../api/skims.html#choicegraph.twozone.TwoZoneSkims.over">[docs]</a>

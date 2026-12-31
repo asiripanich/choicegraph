@@ -7,7 +7,7 @@
         <link rel="prefetch" href="../../_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="../../_static/logo/choicegraph-dark.svg" as="image">
 
-    <link rel="shortcut icon" href="../../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
+    <link rel="shortcut icon" href="../../_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
         <title>choicegraph.engine - choicegraph dev</title>
       <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3ea628c8419fb0a6ff1455ced892071029646a49">3ea628c</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/92abd1943c41421f6d2c7454c6cf8dbbc83d4ca4">92abd19</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -891,10 +891,13 @@
         <span class="k">return</span> <span class="n">best</span></div>
 
 
+<div class="viewcode-block" id="CompiledModel.values">
+<a class="viewcode-back" href="../../api/engine.html#choicegraph.engine.CompiledModel.values">[docs]</a>
     <span class="nd">@functools</span><span class="o">.</span><span class="n">cached_property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">values</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Every value a parameter can take: the rows of `coefficients`, then those of the project's `constants`."""</span>
-        <span class="k">return</span> <span class="n">pl</span><span class="o">.</span><span class="n">concat</span><span class="p">([</span><span class="bp">self</span><span class="o">.</span><span class="n">coefficients</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">constants</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">coefficients</span><span class="o">.</span><span class="n">columns</span><span class="p">)])</span>
+        <span class="k">return</span> <span class="n">pl</span><span class="o">.</span><span class="n">concat</span><span class="p">([</span><span class="bp">self</span><span class="o">.</span><span class="n">coefficients</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">constants</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">coefficients</span><span class="o">.</span><span class="n">columns</span><span class="p">)])</span></div>
+
 
 <div class="viewcode-block" id="CompiledModel.value_row">
 <a class="viewcode-back" href="../../api/engine.html#choicegraph.engine.CompiledModel.value_row">[docs]</a>
@@ -2052,6 +2055,8 @@
                 <span class="sa">f</span><span class="s2">"them (terms=False, so that a compiled kernel can compute utilities for it); bind again with terms"</span>
             <span class="p">)</span>
 
+<div class="viewcode-block" id="BoundModel.X">
+<a class="viewcode-back" href="../../api/engine.html#choicegraph.engine.BoundModel.X">[docs]</a>
     <span class="nd">@functools</span><span class="o">.</span><span class="n">cached_property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">X</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""The design array (choosers, alternatives, coefficients), for estimation and</span>
@@ -2062,8 +2067,11 @@
         <span class="k">for</span> <span class="n">cols</span><span class="p">,</span> <span class="n">coef</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">_term_values</span><span class="p">():</span>
             <span class="k">if</span> <span class="n">coef</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
                 <span class="n">X</span><span class="p">[:,</span> <span class="n">cols</span><span class="p">,</span> <span class="n">k_of</span><span class="p">[</span><span class="n">coef</span><span class="p">]]</span> <span class="o">+=</span> <span class="n">value</span>
-        <span class="k">return</span> <span class="n">X</span>
+        <span class="k">return</span> <span class="n">X</span></div>
 
+
+<div class="viewcode-block" id="BoundModel.beta">
+<a class="viewcode-back" href="../../api/engine.html#choicegraph.engine.BoundModel.beta">[docs]</a>
     <span class="nd">@functools</span><span class="o">.</span><span class="n">cached_property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">beta</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Effective coefficients per chooser: one column per key in spec.effective."""</span>
@@ -2071,7 +2079,8 @@
         <span class="n">beta</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">n</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">keys</span><span class="p">)))</span>
         <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">key</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">keys</span><span class="p">):</span>
             <span class="n">beta</span><span class="p">[:,</span> <span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">coef</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">beta</span>
+        <span class="k">return</span> <span class="n">beta</span></div>
+
 
 <div class="viewcode-block" id="BoundModel.contrasts">
 <a class="viewcode-back" href="../../api/engine.html#choicegraph.engine.BoundModel.contrasts">[docs]</a>

@@ -8,7 +8,7 @@
         <link rel="prefetch" href="../_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
 
-    <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
+    <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
         <title>Making a change - choicegraph dev</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3ea628c8419fb0a6ff1455ced892071029646a49">3ea628c</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/92abd1943c41421f6d2c7454c6cf8dbbc83d4ca4">92abd19</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -589,13 +589,14 @@ in the same session; never compare numbers across machines.</p></li>
 </details>
 <details>
 <summary>Docs</summary>
-<p><code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">sync</span> <span class="pre">--group</span> <span class="pre">docs</span></code>, then
+<p><code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">sync</span> <span class="pre">--group</span> <span class="pre">docs</span></code> (Python 3.13 or later: add <code class="docutils literal notranslate"><span class="pre">--python</span> <span class="pre">3.13</span></code> if yours is older), then
 <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">sphinx-build</span> <span class="pre">-W</span> <span class="pre">--keep-going</span> <span class="pre">-b</span> <span class="pre">html</span> <span class="pre">docs</span> <span class="pre">docs/_build/html</span></code>. Pages lead with a
 picture or a two-sentence summary and keep the detail in collapsed blocks like this one.</p>
 <p><strong>A page answers one question.</strong> <code class="docutils literal notranslate"><span class="pre">tests/test_docs_length.py</span></code> fails when a page shows over 2,500 words, not counting code and collapsed
 blocks. Then move what fewer readers need to a page under it, with a hidden <code class="docutils literal notranslate"><span class="pre">toctree</span></code> at the end of the parent. Reference pages, which
 people search and don't read through, are named in the test. <strong>An address never changes</strong>: where a section moves to another page, leave
-<code class="docutils literal notranslate"><span class="pre">(old-heading)=</span></code> above the line that links there, so that old links still land.</p>
+<code class="docutils literal notranslate"><span class="pre">(old-heading)=</span></code> above the line that links there, so that old links still land. Where the other page has that very label, write
+<code class="docutils literal notranslate"><span class="pre">&lt;span</span> <span class="pre">id=&quot;old-heading&quot;&gt;&lt;/span&gt;</span></code> in the line instead: Sphinx refuses a label that two pages have.</p>
 <p><strong>A new feature goes in three places:</strong> its guide, <code class="docutils literal notranslate"><span class="pre">CHANGELOG.md</span></code>, and, when it is one of a release's main features, a section under
 <a class="reference internal" href="../whats-new/index.html"><span class="std std-doc">What's new</span></a> (<code class="docutils literal notranslate"><span class="pre">docs/whats-new/0.3.md</span></code> for 0.3). A section says what the feature lets a user do, plays its video
 (a <code class="docutils literal notranslate"><span class="pre">clips</span></code> block with the video's name in <code class="docutils literal notranslate"><span class="pre">docs/_videos.py</span></code>), and ends with how to try it. The build stops when a video is

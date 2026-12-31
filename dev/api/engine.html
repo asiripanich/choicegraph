@@ -8,7 +8,7 @@
         <link rel="prefetch" href="../_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
 
-    <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
+    <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
         <title>Engine - choicegraph dev</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3ea628c8419fb0a6ff1455ced892071029646a49">3ea628c</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/92abd1943c41421f6d2c7454c6cf8dbbc83d4ca4">92abd19</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -470,7 +470,7 @@ folders: where the files it names are looked up (<cite>named_file</cite>); besid
 
 <dl class="py function">
 <dt class="sig sig-object py" id="choicegraph.spec.parse_spec">
-<span class="sig-prename descclassname"><span class="pre">choicegraph.spec.</span></span><span class="sig-name descname"><span class="pre">parse_spec</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">raw</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">find</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;class</span> <span class="pre">'pathlib.Path'&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">own</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/spec.html#parse_spec"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.spec.parse_spec" title="Link to this definition">¶</a></dt>
+<span class="sig-prename descclassname"><span class="pre">choicegraph.spec.</span></span><span class="sig-name descname"><span class="pre">parse_spec</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">raw</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">find</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;class</span> <span class="pre">'pathlib._local.Path'&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">own</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/spec.html#parse_spec"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.spec.parse_spec" title="Link to this definition">¶</a></dt>
 <dd><p>The spec in raw; find gives the file of a probabilities: table by its name in the spec. own: the numbers that each
 chooser has of its own.</p>
 <dl class="field-list simple">
@@ -527,7 +527,7 @@ chooser has of its own.</p>
 </dl>
 <dl class="py property">
 <dt class="sig sig-object py" id="choicegraph.spec.ChoiceModel.attributes">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">attributes</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#choicegraph.spec.ChoiceModel.attributes" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">attributes</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">dict</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">str</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><a class="reference internal" href="../_modules/choicegraph/spec.html#ChoiceModel.attributes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.spec.ChoiceModel.attributes" title="Link to this definition">¶</a></dt>
 <dd><p>{alternative: expression}}; an alternative with no
 entry reads the attribute as 0. Made when first read, as only <cite>choicegraph spec show</cite> reads it.</p>
 <dl class="field-list simple">
@@ -554,7 +554,7 @@ the spec makes its own table (grid:).</p>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="choicegraph.spec.ChoiceModel.param_reads">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">param_reads</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">ParamRead</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#choicegraph.spec.ChoiceModel.param_reads" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">param_reads</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">tuple</span><span class="p"><span class="pre">[</span></span><span class="pre">ParamRead</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span></span><a class="reference internal" href="../_modules/choicegraph/spec.html#ChoiceModel.param_reads"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.spec.ChoiceModel.param_reads" title="Link to this definition">¶</a></dt>
 <dd><p>in its coefficients, inside the data they multiply
 (a Box-Cox lambda), in the availability, the filter and the supply of a shadow price.</p>
 <dl class="field-list simple">
@@ -695,7 +695,7 @@ sub-models. An error names that file, also when another spec reads this one.</p>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="choicegraph.engine.CompiledModel.values">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">values</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataFrame</span></span><a class="headerlink" href="#choicegraph.engine.CompiledModel.values" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">values</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataFrame</span></span><a class="reference internal" href="../_modules/choicegraph/engine.html#CompiledModel.values"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.CompiledModel.values" title="Link to this definition">¶</a></dt>
 <dd><p>the rows of <cite>coefficients</cite>, then those of the project's <cite>constants</cite>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
@@ -1194,14 +1194,14 @@ coefficient keys): a blank cell filled or emptied changes them, and needs a new 
 
 <dl class="py property">
 <dt class="sig sig-object py" id="choicegraph.engine.BoundModel.X">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">X</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ndarray</span></span><a class="headerlink" href="#choicegraph.engine.BoundModel.X" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">X</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ndarray</span></span><a class="reference internal" href="../_modules/choicegraph/engine.html#BoundModel.X"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.BoundModel.X" title="Link to this definition">¶</a></dt>
 <dd><p>The design array (choosers, alternatives, coefficients), for estimation and
 tests. Simulation never builds it: for a tour mode model it is 95% zeros.</p>
 </dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="choicegraph.engine.BoundModel.beta">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">beta</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ndarray</span></span><a class="headerlink" href="#choicegraph.engine.BoundModel.beta" title="Link to this definition">¶</a></dt>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">beta</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ndarray</span></span><a class="reference internal" href="../_modules/choicegraph/engine.html#BoundModel.beta"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.BoundModel.beta" title="Link to this definition">¶</a></dt>
 <dd><p>one column per key in spec.effective.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
