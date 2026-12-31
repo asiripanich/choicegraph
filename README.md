@@ -29,8 +29,8 @@ ActivitySim, change it in the app, or ask it questions from an AI chat.
 
 **Try it without installing at [cg.amarin.dev/app](https://cg.amarin.dev/app/)**: change a coefficient and run a real model in the app, online. Everything runs on your own computer.
 
-> **Early release.** Until 1.0, names and file formats may change between releases, with no upgrade steps. For a project that
-> must stay the same, pin the version you use: `choicegraph==X.Y.Z`. [What works today](https://cg.amarin.dev/dev/status.html).
+> **Early release.** Until 1.0, names and file formats may change between releases, with no upgrade steps.
+> [What works today](https://cg.amarin.dev/dev/status.html).
 
 > **Written with AI.** Much of the code and documentation was written with Claude, an AI model, and
 > not all of it has been reviewed by a person. Tests and benchmarks were run, but check the results

@@ -830,6 +830,16 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "share-range",
+        "How sure is a road's share?",
+        "1:09",
+        "ui-roads",
+        "A road's card says who drives there, and where each share likely is: many sampled trips give a narrow range, few a wide one.",
+        commit="82e02ad35513e36b603c5da0cf2571d7539908d6",
+        section="#who-uses-it",
+        group="videos-app",
+    ),
+    Video(
         "app-homes",
         "See where the people on a road live",
         "1:05",
@@ -914,6 +924,16 @@ VIDEOS = (
         "in-your-browser",
         "The app, online: change a coefficient, run the 45 steps and compare, with nothing to install.",
         commit=SCREENS,
+        group="videos-app",
+    ),
+    Video(
+        "browser-seeds",
+        "Run several seeds in your browser",
+        "0:38",
+        "in-your-browser",
+        "In the app, online, run the project and a scenario with 4 seeds each, and see the range of each change.",
+        commit="539a12caafa9ed97fbd9ac76d5f8faa230185156",
+        section="#several-seeds-for-a-range",
         group="videos-app",
     ),
     Video(

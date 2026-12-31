@@ -61,11 +61,19 @@ A row of the list also takes the map to its road or line.
 Which roads do people with a low income drive on? Press **Who uses it** and pick the group. A road is as wide as their vehicles, and the darker its violet, the higher
 their share. The list names where it is highest.
 
-![The card of a road in Oakland: 40% of its morning traffic has a low income, where all roads together have 11%](ui-roads-who-link.png)
+```{raw} html
+:file: _generated/showcase/video-share-range.html
+```
 
-A click on a road or a line says who uses it. The mark on each bar is that group's share of the whole network.
+![The card of a road in Oakland: 39% of its morning traffic has a low income, likely 26 to 54%, where all roads together have 11%](ui-roads-who-link.png)
+
+A click on a road or a line says who uses it, and **how sure each share is**. Low income people make up 39% of the drivers on this road, and likely 26 to 54%. The upright
+line is no part of the range: it is their share on **all roads** together, 11%. It lies outside the range, so this road does have more of them.
 
 - **Pale**, or dim in the dark look, means under 30 sampled trips: too few to tell. A larger sample has fewer pale roads, and so has **Whole day**, which adds up its times.
+- **The likely range** holds the share that a run of every household would give, about 95 times in 100. It rests on the sampled trips: the more a road has, the narrower.
+  It is [Wilson's range](https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval#Wilson_score_interval), with three trips counted as two, as trips of one home are
+  alike. The seeds of a run have the same homes, so they don't make it narrower. Like every range of [chance](how-sure.md), it says nothing of whether the model is right.
 - **Residents only.** Traffic that comes from a file, such as trucks and cars from outside, has no group, and the shares leave it out.
 - **Your own groups.** A project says what its trips are split by, with `by:` in the step that sums them
   ([Who uses each road and line](extensions/aequilibrae.md#who-uses-each-road-and-line)). `examples/mtc/loop` has income and purpose.
@@ -93,7 +101,7 @@ The numbers add up to the traffic of residents on the road, or to the boardings 
 ## Chance
 
 A few percent on a small road can be chance, as the trips are those of the sampled households. The large roads and lines tell more. A run of several
-[seeds](scenarios.md#is-the-change-real-or-chance) shows the mean of its seeds.
+[seeds](scenarios.md#is-the-change-real-or-chance) shows the mean of its seeds. For who uses a road or a line, the card gives [a likely range](#who-uses-it).
 
 ## What the map needs
 

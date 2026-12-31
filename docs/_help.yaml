@@ -58,6 +58,7 @@
 
 # ---- Run
 - {at: run, name: Start a run, says: ["Tick the project as it is, and any scenario to compare with it.", "Press the Start button under the form.", "When they are done, press Compare them."], video: run-in-one-go, docs: ui-run#start-a-run}
+- {at: run, name: Get a range from several seeds, says: ["Type a number under Runs with other seeds, such as 4.", "Results then shows the range of each change."], video: browser-seeds, docs: in-your-browser#several-seeds-for-a-range}
 - {at: run, name: See where the time goes, says: ["Each step on the graph has its time.", "Click a step to see its rows and memory, and what feeds it."], video: run-tab, docs: ui-run#while-it-runs}
 - {at: run, name: Run only what changed, says: ["Have a run keep checkpoints.", "After an edit, choose Only what changed."], video: run-only-what-changed, docs: ui-run#run-only-what-changed}
 - {at: run, name: The Start button is grey, says: ["Either a step has a problem, or a file is missing. The form says which.", "Press Get it to bring files that are missing."], video: get-the-data, docs: ui-run#when-the-button-is-grey}
@@ -95,6 +96,7 @@
 - {at: results/parts, name: See the effect of each change, says: ["It splits the effect of a scenario over the changes that it makes."], video: what-did-what, docs: what-did-what}
 - {at: results/roads, name: See what roads and transit lines carry, says: ["Press Roads or Transit under Whole run, and pick a time of day.", "Click a road or a line for its numbers."], video: app-roads, docs: ui-roads}
 - {at: results/roads, name: See who uses a road, says: ["Pick a split, such as income, to see where each group travels."], video: app-who, docs: ui-roads#who-uses-it}
+- {at: results/roads, name: See how sure a share is, says: ["Click a road or a line: each share has a likely range.", "More sampled trips make it narrower."], video: share-range, docs: ui-roads#who-uses-it}
 - {at: results/roads, name: See where they live, says: ["Click a road or a line, and ask where the people on it live."], video: app-homes, docs: ui-roads#where-they-live}
 - {at: results/how, name: See how long each step took, says: ["The table has the time, the rows and the most memory of each step."], docs: ui-results#run-details}
 - {at: against, name: Compare with ActivitySim, says: ["Give the output folder that ActivitySim wrote.", "The page names the first model that differs, and why."], video: find-the-model-that-differs, docs: import-check}
