@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1436b3d3a2ad82503e3c58e5307e13fb6c5c82d8">1436b3d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3e3165957433ec2bab16d6860241762185f7c467">3e31659</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -459,6 +459,74 @@
 <span id="whats-new-in-07"></span><h1>What's new in 0.7<a class="headerlink" href="#what-s-new-in-0-7" title="Link to this heading">¶</a></h1>
 <p><strong>A model with traffic on its roads runs in the app, online, and so does Brisbane with all its zones.</strong> Version 0.7 is not released yet: all of this is on the main branch, and the
 <a class="reference internal" href="../roadmap.html"><span class="std std-doc">roadmap</span></a> says what else comes with it. <a class="reference internal" href="changelog.html"><span class="std std-doc">Every change</span></a> says which results can differ.</p>
+<section id="a-run-that-looks-wrong-says-so">
+<h2>A run that looks wrong says so<a class="headerlink" href="#a-run-that-looks-wrong-says-so" title="Link to this heading">¶</a></h2>
+<p>Long school trips in a run of a sample? choicegraph now says that people are crowded into a few zones, and what to do. It also says when a loop stopped before it settled and when households were left out.</p>
+<div class="cg-figure">
+<svg role="img" aria-label="With the simulation method on a small sample, full zones close and stay closed, and the people moved last all go to the one zone still open. With the expected method every zone has a price, and each stays near its share" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 296" font-family="Inter, system-ui, sans-serif" font-size="13">
+<text class="cg-title" x="10" y="18">simulation: a zone closes for good once it has its share</text>
+<rect x="10" y="32" width="138" height="88" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+<text class="cg-name" x="79" y="52" text-anchor="middle">closed</text>
+<circle cx="40.0" cy="72" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<text x="79" y="114" text-anchor="middle">1 of a share of 2</text>
+<rect x="160" y="32" width="138" height="88" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+<text class="cg-name" x="229" y="52" text-anchor="middle">closed</text>
+<circle cx="190.0" cy="72" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<text x="229" y="114" text-anchor="middle">1 of a share of 2</text>
+<rect x="310" y="32" width="138" height="88" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+<text class="cg-name" x="379" y="52" text-anchor="middle">closed</text>
+<text x="379" y="114" text-anchor="middle">0 of a share of 2</text>
+<rect x="460" y="32" width="138" height="88" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+<text class="cg-name" x="529" y="52" text-anchor="middle">closed</text>
+<circle cx="490.0" cy="72" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<text x="529" y="114" text-anchor="middle">1 of a share of 2</text>
+<rect x="610" y="32" width="138" height="88" rx="8" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+<text class="cg-name" x="679" y="52" text-anchor="middle">last one open</text>
+<circle cx="640.0" cy="72" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="659.5" cy="72" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="679.0" cy="72" r="6" fill="var(--cg-focus, #6d28e8)"/>
+<circle cx="698.5" cy="72" r="6" fill="var(--cg-focus, #6d28e8)"/>
+<circle cx="718.0" cy="72" r="6" fill="var(--cg-focus, #6d28e8)"/>
+<circle cx="640.0" cy="90" r="6" fill="var(--cg-focus, #6d28e8)"/>
+<circle cx="659.5" cy="90" r="6" fill="var(--cg-focus, #6d28e8)"/>
+<text x="679" y="114" text-anchor="middle">7 of a share of 2</text>
+<text class="cg-title" x="10" y="164">expected: every zone has a price, and none closes</text>
+<rect x="10" y="178" width="138" height="88" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+<text class="cg-name" x="79" y="198" text-anchor="middle">price</text>
+<circle cx="40.0" cy="218" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="59.5" cy="218" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<text x="79" y="260" text-anchor="middle">2 of a share of 2</text>
+<rect x="160" y="178" width="138" height="88" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+<text class="cg-name" x="229" y="198" text-anchor="middle">price</text>
+<circle cx="190.0" cy="218" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="209.5" cy="218" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<text x="229" y="260" text-anchor="middle">2 of a share of 2</text>
+<rect x="310" y="178" width="138" height="88" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+<text class="cg-name" x="379" y="198" text-anchor="middle">price</text>
+<circle cx="340.0" cy="218" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="359.5" cy="218" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<text x="379" y="260" text-anchor="middle">2 of a share of 2</text>
+<rect x="460" y="178" width="138" height="88" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+<text class="cg-name" x="529" y="198" text-anchor="middle">price</text>
+<circle cx="490.0" cy="218" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="509.5" cy="218" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<text x="529" y="260" text-anchor="middle">2 of a share of 2</text>
+<rect x="610" y="178" width="138" height="88" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+<text class="cg-name" x="679" y="198" text-anchor="middle">price</text>
+<circle cx="640.0" cy="218" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="659.5" cy="218" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<text x="679" y="260" text-anchor="middle">2 of a share of 2</text>
+<text x="10" y="286">Each dot is a person. Violet: over the zone’s share, however far they had to go.</text>
+</svg>
+</div>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../run-output.html#a-run-that-looks-wrong" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/65f781caf9613f03e4ff1b3e7186cbf05c568bbb/videos/run-warnings.mp4" aria-label="Play the video: A run that looks wrong says so, 1:37">
+<img src="../_static/video/run-warnings.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>A run that looks wrong says so</strong> <span>1:37</span></figcaption></figure>
+</div>
+<p><strong>Try it:</strong> run your project and look under the title of <strong>Results</strong> (<a class="reference internal" href="../run-output.html#id1"><span class="std std-ref">more</span></a>).</p>
+</section>
 <section id="getting-started-is-in-the-app">
 <h2>Getting started is in the app<a class="headerlink" href="#getting-started-is-in-the-app" title="Link to this heading">¶</a></h2>
 <p>Two commands in a terminal, and the rest is in the app: make a project, run it, meet its households and ask what if.</p>
@@ -788,6 +856,7 @@ change. The group that you count stays when you go from one to the next.</p>
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">What's new in 0.7</a><ul>
+<li><a class="reference internal" href="#a-run-that-looks-wrong-says-so">A run that looks wrong says so</a></li>
 <li><a class="reference internal" href="#getting-started-is-in-the-app">Getting started is in the app</a></li>
 <li><a class="reference internal" href="#start-from-any-example">Start from any example</a></li>
 <li><a class="reference internal" href="#check-your-data-before-a-run">Check your data before a run</a></li>

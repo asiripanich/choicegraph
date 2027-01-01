@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1436b3d3a2ad82503e3c58e5307e13fb6c5c82d8">1436b3d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3e3165957433ec2bab16d6860241762185f7c467">3e31659</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -528,6 +528,7 @@
     <span class="s2">"demand_change"</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">Float64</span><span class="p">,</span>  <span class="c1"># sum |trips - previous average| / previous average's trips (null on the first)</span>
     <span class="s2">"trips"</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">Float64</span><span class="p">,</span>  <span class="c1"># the averaged matrices' total after the iteration</span>
     <span class="s2">"skim_change"</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">Float64</span><span class="p">,</span>  <span class="c1"># the largest change in any skim cell a step wrote (null: none written)</span>
+    <span class="s2">"until"</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">Float64</span><span class="p">,</span>  <span class="c1"># the demand_change under which the loop stops (null: it has no until:)</span>
     <span class="s2">"converged"</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">Boolean</span><span class="p">,</span>  <span class="c1"># demand_change fell under until: on this iteration</span>
 <span class="p">}</span>
 <span class="n">LOOP_COLUMNS</span> <span class="o">=</span> <span class="nb">frozenset</span><span class="p">(</span><span class="n">LOOP_SCHEMA</span><span class="p">)</span>

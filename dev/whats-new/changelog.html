@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1436b3d3a2ad82503e3c58e5307e13fb6c5c82d8">1436b3d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3e3165957433ec2bab16d6860241762185f7c467">3e31659</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -462,6 +462,8 @@ can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <ul class="simple">
+<li><p><strong>A run that looks wrong says so.</strong> choicegraph finds people crowded into a few zones by shadow prices on a small sample, a loop that stopped before it settled and households left out, and says what to do. <code class="docutils literal notranslate"><span class="pre">run</span></code> and <code class="docutils literal notranslate"><span class="pre">compare</span></code> print it as a warning, Results shows a line under the title,
+and an AI chat is told it before the numbers. A run that finds nothing says nothing. <code class="docutils literal notranslate"><span class="pre">state/shadow_prices/</span></code> has a column <code class="docutils literal notranslate"><span class="pre">balance</span></code>, and <code class="docutils literal notranslate"><span class="pre">outputs/loop.parquet</span></code> a column <code class="docutils literal notranslate"><span class="pre">until</span></code> (<a class="reference internal" href="../run-output.html#id1"><span class="std std-ref">A run that looks wrong</span></a>).</p></li>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span> <span class="pre">--data</span></code> checks your data before a run.</strong> It loads the input tables and skims as a run does, runs no model, and reports everything at once: rows that break <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>, links to nothing, zones that the skims lack, and NaN, infinite or negative skim values that a run would not look at.
 It also names the columns that models read and nothing declares (<a class="reference internal" href="../cli.html#check-the-data"><span class="std std-ref">Check the data</span></a>).</p></li>
 <li><p><strong>A run stops on an infinite value.</strong> A column with a type that held <code class="docutils literal notranslate"><span class="pre">inf</span></code> or <code class="docutils literal notranslate"><span class="pre">-inf</span></code> passed the input checks unless a <code class="docutils literal notranslate"><span class="pre">min:</span></code> or <code class="docutils literal notranslate"><span class="pre">max:</span></code> caught it. It now fails them.</p></li>

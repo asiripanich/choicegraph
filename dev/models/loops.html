@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1436b3d3a2ad82503e3c58e5307e13fb6c5c82d8">1436b3d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3e3165957433ec2bab16d6860241762185f7c467">3e31659</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -862,7 +862,7 @@ replaces its rows, so each tour keeps one mode. A model that logged nothing in t
 last iteration has no choices in the log. <code class="docutils literal notranslate"><span class="pre">log.skims</span></code> records the skim
 version each model read, with its iteration.</p></li>
 <li><p><strong>log.loops:</strong> one row per iteration: <code class="docutils literal notranslate"><span class="pre">demand_change</span></code> (null on the first),
-<code class="docutils literal notranslate"><span class="pre">trips</span></code> (the average's total), <code class="docutils literal notranslate"><span class="pre">skim_change</span></code> (the largest change in any skim
+<code class="docutils literal notranslate"><span class="pre">until</span></code> (the change under which the loop stops), <code class="docutils literal notranslate"><span class="pre">trips</span></code> (the average's total), <code class="docutils literal notranslate"><span class="pre">skim_change</span></code> (the largest change in any skim
 cell a step wrote), <code class="docutils literal notranslate"><span class="pre">converged</span></code>, and any numbers steps reported with
 <code class="docutils literal notranslate"><span class="pre">step.report</span></code>, such as the assignment's gap and vehicle hours.</p></li>
 <li><p><strong>log.demand:</strong> the final averaged matrices of each <code class="docutils literal notranslate"><span class="pre">od_matrices</span></code> step in the

@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1436b3d3a2ad82503e3c58e5307e13fb6c5c82d8">1436b3d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3e3165957433ec2bab16d6860241762185f7c467">3e31659</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -715,6 +715,80 @@ a person draws again is read from the last round, and only the new ones are work
 0.3 KB for a person: with the MTC region's 4 million workers it peaked at 3.6 GB in place of 2.5 GB, less than the steps after it take.</p>
 </section>
 </section>
+<section id="crowded-zones-on-a-small-sample">
+<h2>Crowded zones on a small sample<a class="headerlink" href="#crowded-zones-on-a-small-sample" title="Link to this heading">¶</a></h2>
+<p>The <code class="docutils literal notranslate"><span class="pre">simulation</span></code> method closes a zone for good once it has its share. With few households a zone's share is only a few people, so most
+zones close early, and the last people who are moved find one or two zones open. All of them go there, however far it is.</p>
+<div class="cg-figure">
+<svg role="img" aria-label="With the simulation method on a small sample, full zones close and stay closed, and the people moved last all go to the one zone still open. With the expected method every zone has a price, and each stays near its share" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 296" font-family="Inter, system-ui, sans-serif" font-size="13">
+<text class="cg-title" x="10" y="18">simulation: a zone closes for good once it has its share</text>
+<rect x="10" y="32" width="138" height="88" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+<text class="cg-name" x="79" y="52" text-anchor="middle">closed</text>
+<circle cx="40.0" cy="72" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<text x="79" y="114" text-anchor="middle">1 of a share of 2</text>
+<rect x="160" y="32" width="138" height="88" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+<text class="cg-name" x="229" y="52" text-anchor="middle">closed</text>
+<circle cx="190.0" cy="72" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<text x="229" y="114" text-anchor="middle">1 of a share of 2</text>
+<rect x="310" y="32" width="138" height="88" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+<text class="cg-name" x="379" y="52" text-anchor="middle">closed</text>
+<text x="379" y="114" text-anchor="middle">0 of a share of 2</text>
+<rect x="460" y="32" width="138" height="88" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+<text class="cg-name" x="529" y="52" text-anchor="middle">closed</text>
+<circle cx="490.0" cy="72" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<text x="529" y="114" text-anchor="middle">1 of a share of 2</text>
+<rect x="610" y="32" width="138" height="88" rx="8" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+<text class="cg-name" x="679" y="52" text-anchor="middle">last one open</text>
+<circle cx="640.0" cy="72" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="659.5" cy="72" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="679.0" cy="72" r="6" fill="var(--cg-focus, #6d28e8)"/>
+<circle cx="698.5" cy="72" r="6" fill="var(--cg-focus, #6d28e8)"/>
+<circle cx="718.0" cy="72" r="6" fill="var(--cg-focus, #6d28e8)"/>
+<circle cx="640.0" cy="90" r="6" fill="var(--cg-focus, #6d28e8)"/>
+<circle cx="659.5" cy="90" r="6" fill="var(--cg-focus, #6d28e8)"/>
+<text x="679" y="114" text-anchor="middle">7 of a share of 2</text>
+<text class="cg-title" x="10" y="164">expected: every zone has a price, and none closes</text>
+<rect x="10" y="178" width="138" height="88" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+<text class="cg-name" x="79" y="198" text-anchor="middle">price</text>
+<circle cx="40.0" cy="218" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="59.5" cy="218" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<text x="79" y="260" text-anchor="middle">2 of a share of 2</text>
+<rect x="160" y="178" width="138" height="88" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+<text class="cg-name" x="229" y="198" text-anchor="middle">price</text>
+<circle cx="190.0" cy="218" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="209.5" cy="218" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<text x="229" y="260" text-anchor="middle">2 of a share of 2</text>
+<rect x="310" y="178" width="138" height="88" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+<text class="cg-name" x="379" y="198" text-anchor="middle">price</text>
+<circle cx="340.0" cy="218" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="359.5" cy="218" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<text x="379" y="260" text-anchor="middle">2 of a share of 2</text>
+<rect x="460" y="178" width="138" height="88" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+<text class="cg-name" x="529" y="198" text-anchor="middle">price</text>
+<circle cx="490.0" cy="218" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="509.5" cy="218" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<text x="529" y="260" text-anchor="middle">2 of a share of 2</text>
+<rect x="610" y="178" width="138" height="88" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+<text class="cg-name" x="679" y="198" text-anchor="middle">price</text>
+<circle cx="640.0" cy="218" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<circle cx="659.5" cy="218" r="6" fill="var(--cg-rest, #9a96a6)"/>
+<text x="679" y="260" text-anchor="middle">2 of a share of 2</text>
+<text x="10" y="286">Each dot is a person. Violet: over the zone’s share, however far they had to go.</text>
+</svg>
+</div>
+<p>It is luck which zone is last, so a study on a sample can jump from draw to draw. A run says so when
+<a class="reference internal" href="../run-output.html#id1"><span class="std std-ref">1% or more of a model's people are in such zones</span></a>. In the MTC starter's model on the Bay Area's
+data, school location with 10,000 households puts one pupil or student in six in them, and with all 2.9 million households none.</p>
+<p>For a study on a sample, use the <code class="docutils literal notranslate"><span class="pre">expected</span></code> method. Setting prices from probabilities, not from drawn choices, is an established way, and it
+keeps each zone near its share however small the sample. It takes longer than <code class="docutils literal notranslate"><span class="pre">simulation</span></code>. ActivitySim's spec sets <code class="docutils literal notranslate"><span class="pre">fail_threshold</span></code>, which
+<code class="docutils literal notranslate"><span class="pre">expected</span></code> does not take, so set it to null:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">steps</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">activitysim.school_location</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">shadow_pricing</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">method</span><span class="p">:</span><span class="w"> </span><span class="nv">expected</span><span class="p p-Indicator">,</span><span class="nt"> max_iterations</span><span class="p">:</span><span class="w"> </span><span class="nv">200</span><span class="p p-Indicator">,</span><span class="nt"> fail_threshold</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">}}</span>
+<span class="w">  </span><span class="nt">activitysim.workplace_location</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">shadow_pricing</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">method</span><span class="p">:</span><span class="w"> </span><span class="nv">expected</span><span class="p p-Indicator">,</span><span class="nt"> max_iterations</span><span class="p">:</span><span class="w"> </span><span class="nv">200</span><span class="p p-Indicator">,</span><span class="nt"> fail_threshold</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">}}</span>
+</pre></div>
+</div>
+<p>Its choices are not those of ActivitySim's method, so keep <code class="docutils literal notranslate"><span class="pre">simulation</span></code> for a run that you compare with ActivitySim.</p>
+</section>
 <section id="results-and-saved-prices">
 <h2>Results and saved prices<a class="headerlink" href="#results-and-saved-prices" title="Link to this heading">¶</a></h2>
 <p>Every method gives the step's result a <code class="docutils literal notranslate"><span class="pre">shadow</span></code> table with one row per segment and zone:
@@ -806,6 +880,7 @@ of the alternatives they can take, as no prices can fit that.</p>
 <li><a class="reference internal" href="#ctramp-daysim-and-simulation">ctramp, daysim and simulation</a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#crowded-zones-on-a-small-sample">Crowded zones on a small sample</a></li>
 <li><a class="reference internal" href="#results-and-saved-prices">Results and saved prices</a></li>
 <li><a class="reference internal" href="#choices-among-other-entities">Choices among other entities</a></li>
 </ul>

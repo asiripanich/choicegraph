@@ -23,6 +23,7 @@ And under it, the chart:
 
 A dot is the change, and its line is [its range](how-sure.md#how-to-read-it), which holds the average change of many runs 95 times in 100. A hollow dot could be chance. The numbers are those
 of [the app](ui.md), from a real run of the MTC starter. The words are the AI's own, so they differ each time.
+It says first [what looks wrong in a run](run-output.md#a-run-that-looks-wrong).
 
 ## Roads and lines on a map
 
