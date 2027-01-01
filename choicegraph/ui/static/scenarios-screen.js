@@ -18,7 +18,7 @@ import { edited, everyone, forGroup, Legend, Lines, underTheirs } from "./scenar
 const MANY = 12;  // the rows of one part, or of one model, that show without being asked for
 const REST = 600;  // milliseconds that the typing rests before the saved runs are asked for: each answer takes about a second
 const DATA = "People, land use and networks";
-const PARTS = { inputs: DATA, "skim files": DATA, skims: "Scaled skims", constants: "Constants", options: "Options", coefficients: "Coefficients" };
+const PARTS = { inputs: DATA, "skim files": DATA, skims: "Scaled skims", constants: "Constants", options: "Options", steps: "Shadow prices", coefficients: "Coefficients" };
 const partOf = (row) => `${row.part === "skim files" ? "inputs" : row.part}/${row.model}`;
 // the changes of the project, so that what an edit did is said until something else changes
 const signOf = (changes) => JSON.stringify(changes.groups.flatMap((g) => g.items.map((c) => [c.id, c.now])));

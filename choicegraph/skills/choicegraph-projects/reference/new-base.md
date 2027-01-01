@@ -65,7 +65,7 @@ made ../bay_area_2050: the project, as 2050 is in bay_area
 
 - **To send it, copy the input files into it** with `--with-inputs`: the files that this project reads, and no others.
 - `--alone` leaves out the scenarios that start from 2050.
-- [In the app, online,](https://cg.amarin.dev/stable/in-your-browser.html) it is downloaded as one zip file, with its input files.
+- [In the no-install version](https://cg.amarin.dev/stable/in-your-browser.html) it is downloaded as one zip file, with its input files.
 
 ## Say what your project is
 

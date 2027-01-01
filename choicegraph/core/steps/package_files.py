@@ -247,8 +247,9 @@ def _step(pkg: PackageDecl, item: step_changes.Item, change: dict | None, at: Se
     if change is None:
         return st
     change = dict(change)
-    solve = change.pop("shadow_pricing", _AS_WRITTEN)
-    where = item.where if item.added else f"{item.where} (with project.yaml steps: {pkg.name}.{item.label})"
+    solve = change.pop(step_changes.PRICES, _AS_WRITTEN)
+    by = Path(at[0].file).name if at else "project.yaml"  # or a scenario's file
+    where = item.where if item.added else f"{item.where} (with {by} steps: {pkg.name}.{item.label})"
     if isinstance(change.get("spec"), str):  # a file name, from the step's own folder as its with: has them
         change["spec"] = item.folder + change["spec"]
     return _read_step(pkg, step_changes.apply(item.raw, change, f"{where}: ", at), where, item.folder, solve)
@@ -454,10 +455,10 @@ def _solve(path: Path, change: object, where: str) -> dict:
         unknown = sorted(set(change) - set(SOLVE_KEYS))
         if unknown:
             raise SpecError(
-                f"{where}: shadow_pricing: project.yaml changes how the prices are found ({', '.join(SOLVE_KEYS)}), "
+                f"{where}: shadow_pricing: steps: changes how the prices are found ({', '.join(SOLVE_KEYS)}), "
                 f"not {', '.join(unknown)}; for that, give the project its own copy of {MODELS}{path.name}"
             )
-        solve = step_changes.merge(solve, change)  # type: ignore[assignment]
+        solve = step_changes.merge({} if step_changes.afresh(change) else solve, change)  # type: ignore[assignment]
     if solve and "method" not in solve and "alternatives_from" in spec:
         raise SpecError(
             f"{where}: shadow_pricing: {', '.join(sorted(solve))} need method: (expected, or with the "

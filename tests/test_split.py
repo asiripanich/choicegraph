@@ -187,7 +187,7 @@ def test_the_app_asks_for_the_runs_that_are_missing(city):
     ):
         with pytest.raises(SpecError, match=why):
             split(run=of)
-    with pytest.raises(SpecError, match="the app, online, has one process"):
+    with pytest.raises(SpecError, match="the no-install version has one process"):
         asked(city, {"split": {"run": "pricing", "base": "base"}}, several=False)
 
 

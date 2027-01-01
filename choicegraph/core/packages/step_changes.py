@@ -20,7 +20,8 @@ into the step's mapping, a list replaces the whole list, and null deletes the ke
 the step must have. `chunk_mb: null` alone is a value: the step takes all its rows at once.
 The step is then read as if its own file had said so, with the same checks, and a file name means what it means
 there. `shadow_pricing:` changes how the spec's shadow prices are found (method:, max_iterations: and the rest);
-nothing else of a spec changes here (copy the file into the project for that).
+nothing else of a spec changes here (copy the file into the project for that). One that names a `method:` starts from that
+method's own defaults, whatever the spec or a parent says of another (`afresh`); one without changes single settings.
 
 Where a step runs: `null` takes it out; `after:` or `before:` another step of the same package puts it
 there, in that step's stage, and `first_in:` puts it first in a stage of the package. A step moves only
@@ -35,7 +36,7 @@ Along `extends:` each project's changes apply after its parent's (`combine`): a 
 the parent's, and a child's change of a step a parent took out brings it back. A change that names no
 step of the package and adds none is an error, which check reports. A saved run's config/ keeps
 project.yaml with its `steps:` and the package files unchanged, so the run reads the same steps when it
-opens.
+opens. A scenario's file has `steps:` too, for shadow_pricing: alone, which goes over the project's (core.settings.extends.over).
 """
 
 from __future__ import annotations
@@ -53,6 +54,7 @@ if TYPE_CHECKING:
     from .decl import StepDecl
 
 KEY = "steps"  # the project.yaml key
+PRICES = "shadow_pricing"  # the setting of a step that says how its spec's shadow prices are found
 FIXED = ("stage", "loop")  # what a change can't set: a stage and a loop are package.yaml's and run:'s
 PLACES = ("after", "before", "first_in")  # where a moved or added step goes
 KINDS = ("use", "python", "model", "od_matrices")  # which step it is: what a change adds a step with
@@ -72,6 +74,16 @@ def merge(target: object, change: object) -> object:
     return out
 
 
+def label_of(step: str) -> str:
+    """A step as `steps:` names it, without its package."""
+    return step.partition(".")[2] or step
+
+
+def afresh(prices: object) -> bool:
+    """Whether a `shadow_pricing:` names its method, and so replaces what is below it: the settings there were for another."""
+    return isinstance(prices, dict) and prices.get("method") is not None
+
+
 def combine(below: dict, above: dict) -> dict:
     """The changes of a parent (`below`) and of the project that extends it (`above`), as one change for each
     step, so that applying it is applying the parent's and then the project's."""
@@ -89,7 +101,9 @@ def _compose(first: object, then: object) -> object:
         return then
     out = dict(first)
     for key, value in then.items():
-        if value is not None and isinstance(out.get(key), dict) and isinstance(value, dict):
+        if key == PRICES and afresh(value):
+            out[key] = value
+        elif value is not None and isinstance(out.get(key), dict) and isinstance(value, dict):
             out[key] = _compose(out[key], value)
         else:
             out[key] = value  # null stays null: it still deletes when the change is applied
@@ -144,7 +158,7 @@ def _wrong(text: str, at: Sequence[Place], keys: Collection[str] = ()) -> SpecEr
     return SpecError(text) if here is None else placed(SpecError(text), here.file, here.line)
 
 
-def full_names(raw: dict, names: Callable[[], dict[str, Names]]) -> dict:
+def full_names(raw: dict, names: Callable[[], dict[str, Names]], where: str = "project.yaml") -> dict:
     """`steps:` with each step written as <package>.<step>. A name alone is the step of the one package that lists
     it, else of the one that has it ready. names(): the names of each package, asked for only when one is needed."""
     if all("." in str(name) for name in raw):
@@ -157,18 +171,18 @@ def full_names(raw: dict, names: Callable[[], dict[str, Names]]) -> dict:
             owners = [p for p, n in have.items() if label in n.listed] or [p for p, n in have.items() if n.ready(label)]
             if len(owners) > 1:
                 raise SpecError(
-                    f"project.yaml: steps: {label}: packages {' and '.join(owners)} both have a step {label!r}; "
+                    f"{where}: steps: {label}: packages {' and '.join(owners)} both have a step {label!r}; "
                     f"write {' or '.join(f'{p}.{label}' for p in owners)}"
                 )
             if not owners and len(have) > 1:
                 raise SpecError(
-                    f"project.yaml: steps: {label}: no package of run: has a step {label!r}"
+                    f"{where}: steps: {label}: no package of run: has a step {label!r}"
                     + closest(label, [s for n in have.values() for s in n.listed])
                     + f"; to add one, write its package too, such as {next(iter(have))}.{label}"
                 )
             label = f"{(owners or list(have))[0]}.{label}"
         if label in out:
-            raise SpecError(f"project.yaml: steps: {label} is there twice; keep one")
+            raise SpecError(f"{where}: steps: {label} is there twice; keep one")
         out[label] = change
     return out
 

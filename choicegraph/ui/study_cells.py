@@ -119,7 +119,7 @@ def cannot(row: str) -> str:
     """Why a study can't vary a row of the sheet; "" for one that it can."""
     part, _, name = row.partition("/")
     if part not in studies.HEADINGS:
-        words = {"inputs": "an input file"}.get(part, part)
+        words = {"inputs": "an input file", "steps": "how shadow prices are found"}.get(part, part)
         return f"a study can't vary {words}; make a scenario of it, and name that under the study's scenarios"
     if part == studies.SKIMS and name in ("store", "omx", "small_zones"):
         return "a study can't vary the skim files; make a scenario of them, and name that under the study's scenarios"

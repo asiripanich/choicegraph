@@ -18,6 +18,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from ..core.packages.step_changes import combine, label_of
 from ..core.settings import extends, groups
 from ..core.settings.coefficient_rows import FILE, Given, Named, each_row, edited, parse
 from ..core.settings.project_decl import ProjectDecl
@@ -27,7 +28,7 @@ from ..engine import KEY_SEP, index_patterns
 from ..errors import SpecError
 from . import scenario_files, scenario_sheet as sheet
 from .files import plain, read
-from .scenario_sheet import COEFFICIENTS, CONSTANTS, FOLDER, INPUTS, OPTIONS, SKIMS, TIMES, Column
+from .scenario_sheet import COEFFICIENTS, CONSTANTS, FOLDER, INPUTS, OPTIONS, SKIMS, STEPS, TIMES, Column
 from .settings import GONE, held, note_at, value_at, with_key, with_note, without_key
 
 if TYPE_CHECKING:
@@ -49,6 +50,7 @@ def with_the_changes_of(ws: "Workspace", gone: Column, child: Column, changes: "
     text = _tables(ws, text, gone, decl)
     text = _skims(text, gone, child, decl)
     text = _groups(text, gone, decl)
+    text = _steps(text, gone, child)
     text, changes = _specs(ws, text, gone, child, changes)
     csvs = {f"{FOLDER}/{f}": sheet._text_there(changes, ws.root / FOLDER / f) for f in child.csvs().values()}
     text = _coefficients(ws, text, gone, child, decl, csvs)
@@ -129,6 +131,16 @@ def _groups(text: str, gone: Column, decl: ProjectDecl) -> str:
     both = groups.written(decl.scenario.groups, _names(decl))
     for name in sheet._mapping(gone.raw, groups.KEY):
         text = with_key(text, (groups.KEY, name), both[name])
+    return text
+
+
+def _steps(text: str, gone: Column, child: Column) -> str:
+    """How shadow prices are found, with what the scenario itself says of it over that."""
+    mine = {label_of(str(step)): step for step in sheet._mapping(child.raw, STEPS)}
+    for step, change in sheet._mapping(gone.raw, STEPS).items():
+        name = mine.get(label_of(str(step)), step)
+        own = {name: child.raw[STEPS][name]} if name in sheet._mapping(child.raw, STEPS) else {}
+        text = with_key(text, (STEPS, name), combine({name: change}, own)[name])
     return text
 
 

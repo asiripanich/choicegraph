@@ -85,6 +85,17 @@ def test_a_way_to_find_shadow_prices_keeps_only_what_it_takes(ws):
     assert text(ws) == TOP
 
 
+def test_another_way_is_one_change_and_goes_back_as_one(ws):
+    put(ws, WORK, "shadow_pricing.method", "daysim")
+    assert "{method: daysim, max_iterations: 10, fail_threshold: 1}" in text(ws)
+    assert [(i["name"], i["now"]) for i in items(ws)] == [("shadow_pricing.method", "daysim")]  # the rest is as it was
+    put(ws, WORK, "shadow_pricing.max_iterations", 20)
+    ws.undo({"items": [next(i["id"] for i in items(ws) if i["now"] == "20")]})
+    assert "{method: daysim, fail_threshold: 1, max_iterations: 10}" in text(ws)
+    ws.undo({"items": [items(ws)[0]["id"]]})
+    assert text(ws) == TOP and items(ws) == []
+
+
 def test_blocks_and_memory_go_to_steps(ws):
     step = "activitysim.auto_ownership"
     put(ws, step, "step.blocks", 1)

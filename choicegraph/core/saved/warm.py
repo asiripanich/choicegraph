@@ -16,7 +16,8 @@ when it starts cold. run.json keeps it under "warm_start", and the run that --ba
 Shadow prices start warm the same way, a loop or not: each model with shadow prices starts from the
 prices the base saved (state/shadow_prices/), for each zone whose target is the same in the scenario; a zone whose
 target changed (a scenario that moves jobs) starts afresh. A model the scenario leaves alone fits in its first round and
-makes the base's choices. The simulation method always starts afresh. run.json keeps the folder under "warm_prices".
+makes the base's choices. The simulation method always starts afresh, and so does a model whose prices the base found by
+another method: the run says so of each. run.json keeps the folder under "warm_prices".
 
 With the option keep_shadow_prices the scenario takes the base's prices as they are and moves none ("kept_prices"): a
 price says how short of jobs or places a zone is, so where it stays, what changes between the two runs is the scenario
@@ -41,12 +42,14 @@ import polars as pl
 from ...errors import SpecError
 from ...machine.files import insist
 from ..choices.expected import by_simulation
+from ..reporting.words import and_
 from ..settings import scenarios
 from ..settings.options import KEEP_PRICES_OPTION
 from ..steps.steps import ModelStep
 from ..tables.stack import link_file
 from ..world.layout import Layout
 from . import runs, seeds
+from .resume import price_method
 
 if TYPE_CHECKING:
     from ..project import Project
@@ -217,11 +220,19 @@ def find(
         if keep and (closed := closed_zones(saved)):
             raise SpecError(
                 f"{KEEP_PRICES_OPTION}: {named} found the shadow prices of {', '.join(closed)} with method: simulation, which closes "
-                "full zones and leaves no price to keep. Give them method: expected in project.yaml "
-                "(steps: MODEL: {shadow_pricing: {method: expected, fail_threshold: null}}) and run the base again"
+                "full zones and leaves no price to keep. Give them another method in project.yaml, such as expected "
+                "(steps: MODEL: {shadow_pricing: {method: expected}}), and run the base again"
             )
-        line = f"start from those of {named}; --cold starts afresh"
-        line = f"start afresh{off}" if off else f"those of {named}, kept as they are" if keep else line
+        methods = {} if off else _methods(project, whole=keep and ran is None)
+        theirs = {model: _method_of(saved / f"{model}.parquet") for model in methods}
+        if keep and (other := [model for model in methods if theirs[model] not in (None, methods[model])]):
+            how = ", ".join(f"{model} by {theirs[model]} there and by {methods[model]} here" for model in other)
+            raise SpecError(
+                f"{KEEP_PRICES_OPTION}: {named} found shadow prices by another method, whose prices mean something else: {how}. "
+                "Keep those of a run with the same method"
+            )
+        line = f"those of {named}, kept as they are" if keep else _said(named, methods, theirs)
+        line = f"start afresh{off}" if off else line
         lines.append(f"shadow prices: {line}")
         if was.prices is not None and (again or prices is None):
             moved.append(lines[-1])
@@ -258,11 +269,46 @@ def _loop_ahead(project: Project) -> bool:
     return bool(loops) and loops[0].first >= _steps_over(project)
 
 
-def _prices_ahead(project: Project, whole: bool = False) -> bool:
-    """Whether a model with shadow prices is still to run. whole: or was among the steps before."""
+def _models_ahead(project: Project, whole: bool) -> list[ModelStep]:
+    """The steps still to run whose specs have a shadow_pricing: block. whole: or that were among the steps before."""
     ahead = project.plan.steps[0 if whole else _steps_over(project) :]
     steps = [project.declarations.packages[p].steps[i] for p, i in ahead]
-    return any(isinstance(s, ModelStep) and getattr(s.load(), "shadow_pricing", None) is not None for s in steps)
+    return [s for s in steps if isinstance(s, ModelStep) and getattr(s.load(), "shadow_pricing", None) is not None]
+
+
+def _prices_ahead(project: Project, whole: bool = False) -> bool:
+    """Whether a model with shadow prices is still to run. whole: or was among the steps before."""
+    return bool(_models_ahead(project, whole))
+
+
+def _methods(project: Project, whole: bool) -> dict[str, str]:
+    """The method of each of these models that finds prices for zones, by its name."""
+    return {s.load().name: method for s in _models_ahead(project, whole) if (method := price_method(s))}
+
+
+def _method_of(prices: Path) -> str | None:
+    """The method that found these saved prices; None where there are none."""
+    return str(pl.read_parquet(prices, columns=["method"])["method"][0]) if prices.is_file() else None
+
+
+def _said(named: str, methods: dict[str, str], theirs: dict[str, str | None]) -> str:
+    """Which models start from the prices of the base run (theirs: the method of each there) and which don't, and why."""
+    why = {}
+    for model, method in methods.items():
+        was = theirs[model]
+        if was is None:
+            why[model] = f"{named} kept none of it"
+        elif was != method:
+            why[model] = f"{named} found them by {was}, and this run does by {method}"
+        elif method == "simulation":
+            why[model] = "simulation always does"
+    if not why:
+        return f"start from those of {named}; --cold starts afresh"
+    by: dict[str, list[str]] = {}
+    for model, reason in why.items():
+        by.setdefault(reason, []).append(model)
+    afresh = "; ".join(f"{and_(models)} {'start' if models[1:] else 'starts'} afresh ({r})" for r, models in by.items())
+    return afresh if len(why) == len(methods) else f"start from those of {named} (--cold starts afresh); but {afresh}"
 
 
 def _steps_over(project: Project) -> int:

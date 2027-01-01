@@ -1373,6 +1373,7 @@ class Workspace:
         """The project's own steps: entry of the step once how its shadow prices are found is set to value, taken out
         (`shadow_pricing: null`, no shadow prices) or put back. It goes there whoever owns the step's file: what the
         prices must fit stays in the spec."""
+        from ..core.packages.step_changes import afresh
         from .step_edits import keeping, merge_patch
 
         own = self._own_changes(loaded).get(f"{package}.{step.label}") or {}
@@ -1382,7 +1383,8 @@ class Workspace:
             if not isinstance(value, dict):
                 raise EditError("shadow_pricing is a mapping, such as {method: simulation, max_iterations: 10}")
             if value != (starter or {}):
-                entry[PRICES] = keeping(own.get(PRICES), merge_patch(below, value), value)
+                patch = keeping(own.get(PRICES), merge_patch(below, value), value)
+                entry[PRICES] = value if afresh(patch) else patch  # one that names its method is all there is
         elif op == "unset_setting" and starter is not None:
             entry[PRICES] = None
         return entry

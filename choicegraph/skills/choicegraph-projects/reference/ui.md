@@ -6,7 +6,7 @@
 
 **Coming from ActivitySim:** a model looks like its spec CSV, but each cell shows the coefficient's value and not its name.
 
-**[Try the app online](https://cg.amarin.dev/stable/in-your-browser.html)**, with nothing to install. The app is experimental and may still change.
+**[Try it in your browser](https://cg.amarin.dev/stable/in-your-browser.html)**, with nothing to install. The app is experimental and may still change.
 
 
 ## Open it
