@@ -5,6 +5,8 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **A run that looks wrong says so.** choicegraph finds people crowded into a few zones by shadow prices on a small sample, a loop that stopped before it settled and households left out, and says what to do. `run` and `compare` print it as a warning, Results shows a line under the title,
+  and an AI chat is told it before the numbers. A run that finds nothing says nothing. `state/shadow_prices/` has a column `balance`, and `outputs/loop.parquet` a column `until` ([A run that looks wrong](docs/run-output.md#a-run-that-looks-wrong)).
 - **`choicegraph check --data` checks your data before a run.** It loads the input tables and skims as a run does, runs no model, and reports everything at once: rows that break `entities.yaml`, links to nothing, zones that the skims lack, and NaN, infinite or negative skim values that a run would not look at.
   It also names the columns that models read and nothing declares ([Check the data](docs/cli.md#check-the-data)).
 - **A run stops on an infinite value.** A column with a type that held `inf` or `-inf` passed the input checks unless a `min:` or `max:` caught it. It now fails them.

@@ -11,6 +11,7 @@ from choicegraph.core.check.graph import describe
 from choicegraph.core.packages.decl import Declarations, PackageDecl, StepDecl
 from choicegraph.core.packages.runplan import make_run_plan, parse_run
 from choicegraph.core.project import load
+from choicegraph.core.saved import review
 from choicegraph.core.steps.package_files import load_package
 from choicegraph.core.tables.matrices import Cells, Msa, OdMatrices, settings, sum_trips
 from choicegraph.errors import DataError, SpecError
@@ -231,6 +232,7 @@ def test_the_loop_repeats_until_demand_settles(tmp_path):
     assert cg.world.measure("travel.logsum") is not None
     saved = load(cg.save(tmp_path / "out"))
     assert saved.log.loops.equals(loops) and saved.log.demand.sort(pl.all()).equals(demand.sort(pl.all()))
+    assert [(f.code, f.step) for f in review.findings(tmp_path / "out")] == [("unsettled", "demand_supply")]
 
 
 def test_skims_that_do_not_move_stop_the_loop_on_the_second_iteration(tmp_path):

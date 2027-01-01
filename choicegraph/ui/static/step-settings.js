@@ -1,7 +1,7 @@
 // The settings of a step: a row for each (setting.js), in groups, as ui/step_settings.py gives them. A setting that maps names to
 // more settings is a table under them, and what the extension sets for its model is listed last.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { Box, first, plural, useDraft } from "./common.js";
+import { Box, first, kept, plural, useDraft } from "./common.js";
 import { Rows } from "./setting.js";
 
 export const countSettings = (s) => s ? [...s.groups, ...s.tables].reduce((n, g) => n + g.rows.filter((r) => !r.rare).length, 0) : 0;
@@ -9,6 +9,14 @@ export const countSettings = (s) => s ? [...s.groups, ...s.tables].reduce((n, g)
 export function StepSettings({ step, edit, undo, changes, open }) {
   const { groups, tables, fixed, add, goes_to: goes } = step.settings;
   const [adding, setAdding] = useState(false);
+  const page = useRef(null);
+  useEffect(() => {  // the group that a link asked for is scrolled to, after the tab is back where it was
+    const want = kept.get(`${step.id}|want`);
+    if (!want) return;
+    kept.delete(`${step.id}|want`);
+    const head = [...page.current.querySelectorAll("h2")].find((h) => h.textContent === want);
+    if (head) head.scrollIntoView({ block: "start" });
+  }, []);
   const before = useRef(new Map());  // the edits of a row on their way to the file: the next one waits
   const set = (row, value) => {
     const at = JSON.stringify(row.at);
@@ -19,7 +27,7 @@ export function StepSettings({ step, edit, undo, changes, open }) {
   const files = [...new Set([...groups.flatMap((g) => g.rows), ...tables].map((x) => x.file.split(": ").pop()))];
   if (!groups.length && !tables.length) return html`<div class="sett"><h2>Settings</h2><p class="mut">This step has no settings.</p></div>`;
   const group = (g) => html`<${Group} key=${`${step.id} ${g.title}`} g=${g} changes=${changes} set=${set} undo=${undo} open=${open} />`;
-  return html`<div class="settings">
+  return html`<div class="settings" ref=${page}>
     ${groups.slice(0, -1).map(group)}
     ${tables.map((g, i) => html`<${Table} key=${g.title + i} g=${g} edit=${edit} />`)}
     ${groups.slice(-1).map(group)}

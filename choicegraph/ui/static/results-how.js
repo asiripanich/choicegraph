@@ -2,7 +2,7 @@
 // since then made out of date, the time of every step, and the summaries as the runs wrote them. One run reads as a page about
 // that run; several have a column each.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { api, labelOf, plural, soft } from "./common.js";
+import { api, kept, labelOf, plural, soft } from "./common.js";
 import { Mark } from "./compare-numbers.js";
 import { chipOf, fmtSeconds, passOf, PEAK, Table } from "./runs.js";
 
@@ -33,6 +33,15 @@ export function Since({ names, views, see }) {
   if (!old.length) return null;
   return html`<p class="rsince" role="note">Edits since then make steps of ${old.map((n, i) => html`${i ? i === old.length - 1 ? " and " : ", " : ""}<span class="mono">${n}</span>`)} out of date.
     ${" "}<button class="link" onClick=${see}>See which</button></p>`;
+}
+
+// what looks wrong in each run that is ticked, under the title: nothing where nothing does
+export function Found({ names, views, open }) {
+  const all = names.flatMap((n) => ((views[n] || {}).found || []).map((f) => ({ n, ...f })));
+  if (!all.length) return null;
+  const prices = (step) => { kept.set(`${step}|want`, "Shadow prices"); open(step); };
+  return html`<div class="cwarned" role="note">${all.map(({ n, says, do: todo, open: step }) => html`<p key=${n + says}>${names.length > 1 ? html`<span class="mono">${n}</span>: ` : null}${says} ${todo}
+    ${step ? html`${" "}<button class="link" onClick=${() => prices(step)} aria-label=${`Change shadow pricing of ${labelOf(step).replaceAll("_", " ")}`}>Change shadow pricing</button>` : null}</p>`)}</div>`;
 }
 
 // again: runs only these steps again, null for a run that kept no checkpoints

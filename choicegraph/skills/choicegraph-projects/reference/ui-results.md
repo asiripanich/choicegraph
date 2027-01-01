@@ -150,7 +150,7 @@ Working them out takes a few seconds a model.
 - **Several runs**: a column for each. The small number beside a step is the difference from the base.
 - **A run of several seeds** has the average of its seeds for each step, and the highest peak.
 
-A line under the title says when an edit has made a run out of date, whatever you look at.
+A line under the title says when an edit has made a run out of date, or [what looks wrong](run-output.md#a-run-that-looks-wrong) in it.
 
 ## The report of a calibration
 

@@ -74,7 +74,7 @@ from .core.project import Project
 from .core.reporting.colour import mark, show
 from .core.reporting.progress import FILE as EVENTS, working
 from .core.reporting.words import few, note, problem, said, signed, ticked, warnings_as_notes
-from .core.saved import passes, runs, seeds, study_runs, why, why_words
+from .core.saved import passes, review, runs, seeds, study_runs, why, why_words
 from .core.saved.against import nearest, read_against
 from .core.settings import calibration, extends, scenarios
 from .core.settings.options import check as check_options
@@ -286,6 +286,9 @@ def cmd_compare(args) -> int:
     models = args.models or args.segment is not None or len(folders) > 1 or any(map(study_runs.is_study, folders))
     board = Board(root, {name: folder for folder, name in names.items()}, models)
     asked, own = [names[f] for f in folders], {names[f]: names[b] for f, b in of.items() if b != base}
+    for folder in dict.fromkeys((base, *of.values(), *folders)):
+        for finding in review.findings(folder):
+            show(note(f"{names[folder]}: {finding.text}", "warning"))
     if args.benefits:
         from .core.compare_benefits import compare_benefits
 
