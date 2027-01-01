@@ -54,7 +54,7 @@ choicegraph 0.6 runs the whole MTC region, 2.9 million households, in **5.1 minu
 
 ## Try it in five minutes
 
-Nothing to install. Open **[the app, online](https://cg.amarin.dev/app/)** in a browser tab. It starts with the San Francisco Bay Area example, 5,000 made-up homes, and a saved run, `base`.
+Nothing to install. **[Try it in your browser](https://cg.amarin.dev/app/)**. It starts with the San Francisco Bay Area example, 5,000 made-up homes, and a saved run, `base`.
 
 1. **Change a coefficient.** Under **Models**, open `tour_mode_choice` and click the value for bikes, to make cycling more attractive.
 2. **Run it.** Under **Run**, press **Start the run**. Every household chooses again, in about half a minute in most examples.
@@ -63,7 +63,7 @@ Nothing to install. Open **[the app, online](https://cg.amarin.dev/app/)** in a 
 Everything runs in the tab, on your own computer, and nothing is uploaded.
 
 <p align="center">
-  <a href="https://cg.amarin.dev/app/"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/in-your-browser.png" alt="The app online on the Results screen: more-bikes beside base, with the saved runs at the left and each change with its range of chance" width="760"></a>
+  <a href="https://cg.amarin.dev/app/"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/in-your-browser.png" alt="The no-install version on the Results screen: more-bikes beside base, with the saved runs at the left and each change with its range of chance" width="760"></a>
 </p>
 
 ### Run it on your computer
@@ -103,7 +103,7 @@ The rest is in the app:
 | change a setting, a coefficient or a model | [Make it yours](https://cg.amarin.dev/dev/quickstart.html#make-it-yours) |
 | write a model | [Writing a model](https://cg.amarin.dev/dev/models/) |
 | make a model match what was observed | [Calibration](https://cg.amarin.dev/dev/calibration.html), [Estimation](https://cg.amarin.dev/dev/estimation.html) (experimental) |
-| read and edit a project in the app (experimental) | [The app](https://cg.amarin.dev/dev/ui.html): `choicegraph ui`, or [online](https://cg.amarin.dev/app/) |
+| read and edit a project in the app (experimental) | [The app](https://cg.amarin.dev/dev/ui.html): `choicegraph ui`, or [in your browser](https://cg.amarin.dev/app/) |
 | change choicegraph's own code | [Developer guide](https://cg.amarin.dev/dev/develop/) |
 
 Starters for ActivitySim's MTC and SANDAG examples ship with the package

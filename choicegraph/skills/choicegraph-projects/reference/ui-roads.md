@@ -19,7 +19,7 @@ This is the [whole Bay Area](https://cg.amarin.dev/stable/bay-area.html) in the 
 
 From an [AI chat](https://cg.amarin.dev/stable/ai-chat.html#straight-to-a-map), ask for a road or a line by its name, and this map opens there.
 
-**No loop of your own yet?** [An example in the app, online,](https://cg.amarin.dev/stable/in-your-browser.html#traffic-on-the-roads) has this map, with nothing to install.
+**No loop of your own yet?** [An example in the no-install version](https://cg.amarin.dev/stable/in-your-browser.html#traffic-on-the-roads) has this map, with nothing to install.
 
 The two ways of a street lie side by side, each on the right of its middle line. **Base map** lays a map of the place under them
 ([A map under the results](https://cg.amarin.dev/stable/ui-base-map.html)).
