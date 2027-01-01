@@ -18,7 +18,7 @@ examples:
   brisbane:
     title: Brisbane, with road traffic
     group: From open data
-    says: "South East Queensland: 2,121 zones, every home, and the cars on the roads until the times settle. A whole run takes about half an hour. With its estimations and calibrations."
+    says: "South East Queensland: 2,121 zones, every home, and the cars on the roads until the times settle. A whole run takes about an hour. With its estimations and calibrations."
     mb: 520
     needs: aequilibrae
     folder: examples/brisbane/calibrated
@@ -33,6 +33,9 @@ examples:
           zones: ../../inputs/zones
           school_times: ../../inputs/school_times
           links: null
+          turns: null
+          transit_segments: null
+          walk_links: null
           tours: tours
           trips: trips
           joint_tour_participants: joint_tour_participants

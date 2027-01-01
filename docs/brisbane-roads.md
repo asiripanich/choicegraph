@@ -93,7 +93,7 @@ Left out are those who drive through without a stop, visitors, taxis on their wa
 | Hours that the cars of a period fill | 1.7 before 6:00, 2.6 of the three to 9:00, 5.6 to 15:00, 3.5 to 19:00, 3.7 after | when the survey's people set out: the busiest hour of a period carries more than its share |
 | How a full road slows down | 15% longer when as many cars come as it can take, and 3.4 times as long with twice as many | the curve of the US Bureau of Public Roads |
 | Where the lights are | 2,561 junctions | OpenStreetMap |
-| How long they take | a round of 60 to 120 seconds, of which a main road has green for 45% | [Planning and Preliminary Engineering Applications Guide to the Highway Capacity Manual](https://doi.org/10.17226/23632); the shortest round is [Queensland's](https://www.tmr.qld.gov.au) |
+| How long they take | a round of 60 to 120 seconds, of which a main road has green for 45% | [a guide for places without signal plans](https://doi.org/10.17226/23632), from the United States. Queensland's department of roads says [60 to 160 seconds for Brisbane](https://www.tmr.qld.gov.au/-/media/busind/techstdpubs/Cycling/Guideline-Options-for-reducing-pedestrian-delays-at-traffic-signals-.pdf?la=en). With the longest usual rounds, driving would take about 2% longer |
 | How a queue at lights grows | 30 to 50 seconds more when as many cars come as the green lets through | the same guide |
 | Tolls | a car's prices of July 2026 at eight places | [Linkt](https://www.linkt.com.au) |
 | Minutes that a toll is worth | an hour for $21.93, 40% of the average wage | [Australian Transport Assessment and Planning](https://www.atap.gov.au) |

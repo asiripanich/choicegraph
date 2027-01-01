@@ -2,7 +2,9 @@
 
 The places are OpenStreetMap's, out of Overture Maps. No list of the region's signal plans is public that we know of, so the waits are those of a
 handbook for places that have none: the Planning and Preliminary Engineering Applications Guide to the Highway Capacity Manual (NCHRP
-report 825, 2016), called the guide below. No time that anybody drove was looked at for any number here."""
+report 825, 2016), called the guide below. It is from the United States. Austroads' Guide to Traffic Management, part 3, has the same wait for
+a car with nobody else there, and its rounds come from counts at each junction, which we don't have. The rounds here are within what Queensland's
+department of roads says of Brisbane. No time that anybody drove was looked at for any number here."""
 
 from __future__ import annotations
 
