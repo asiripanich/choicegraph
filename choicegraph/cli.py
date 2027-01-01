@@ -44,7 +44,7 @@ import polars as pl
 
 from . import __version__, schema
 from ._near import near
-from .core import agent_skills, examples, new, own_files, prune, status
+from .core import agent_skills, examples, new, own_files, prune, status, validate
 from .core.calibration import calibrate, observed
 from .core.calibration.progress import GOES_ON, Progress
 from .core.calibration.solve import reason_text
@@ -908,6 +908,27 @@ def cmd_fetch(args) -> int:
     return 1 if left else 0
 
 
+def add_validate(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "validate",
+        help="compare the saved base run with data that no calibration or estimation used, and write a report",
+        description="Compare the saved base run with the data of validation/validation.yaml: shares and totals of a "
+        "survey or a census, and traffic counts. No model runs and no coefficient moves. It writes report.html, "
+        "measures.csv and rows.csv into the run's validation/ folder. Data that a calibration or an estimation used "
+        "is shown apart and not counted. Only a base run is validated, never a scenario's. `check` finds mistakes in "
+        "files and `compare activitysim` compares choices with ActivitySim's; `validate` compares with the real world.",
+    )
+    p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
+    p.set_defaults(fn=cmd_validate)
+
+
+def cmd_validate(args) -> int:
+    say_local(args.project)
+    out = validate.validate(args.project, say=show)
+    show("\n".join(validate.lines(out)))
+    return 1 if out.cannot else 0
+
+
 def add_status(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser("status", help="which steps of a saved run an edit made stale; no data is loaded")
     p.add_argument("run", nargs="?", default="base", help="a saved run: its folder or its name (default base)")
@@ -1038,12 +1059,22 @@ def add_check(commands: argparse._SubParsersAction) -> None:
         help="check estimations/NAME/estimation.yaml and its survey project instead: that each model can be computed "
         "alone, that the survey's files hold what was observed, and which coefficients would be fitted",
     )
+    p.add_argument(
+        "--validation",
+        action="store_true",
+        help="check validation/validation.yaml instead, from the files alone: its keys, its CSVs, the summaries and "
+        "traffic counts it names. `choicegraph validate` compares a saved run with it",
+    )
     p.set_defaults(fn=cmd_check)
 
 
 def cmd_check(args) -> int:
     say_local(args.project)
     _say_skills(args.project)
+    if args.validation:
+        if args.data or args.estimation or args.calibration or args.scenario:
+            raise SpecError("--validation checks the validation file of the project alone: leave out the other flags")
+        return _check_validation(args)
     if args.estimation:
         if args.data:
             raise SpecError("--data loads the project's own data, not an estimation's: leave out one of the two flags")
@@ -1188,6 +1219,19 @@ def _check_estimation(args) -> int:
     show(
         f"{mark('strong', f'{args.estimation}:')} {mark('good', 'no problems')} {checked}. {how} checks each observed choice"
     )
+    return 0
+
+
+def _check_validation(args) -> int:
+    """`check --validation`: what `validate` would compare, and the problems in the file that would stop it."""
+    decl = ProjectDecl.load(args.project, flow=args.flow)
+    found, compared = validate.problems(decl)
+    if found:
+        return _say_problems("validation", [Problem(p) for p in found])
+    for line in compared:
+        show(f"{mark('quiet', 'validation:')} {said(line)}")
+    checked = mark("quiet", "(the files alone; no data is read and no run)")
+    show(f"{mark('strong', 'validation:')} {mark('good', 'no problems')} {checked}")
     return 0
 
 
@@ -2299,6 +2343,7 @@ def build_parser() -> argparse.ArgumentParser:
         add_trace,
         add_fetch,
         add_status,
+        add_validate,
         add_compile,
         add_run,
         add_tune,
