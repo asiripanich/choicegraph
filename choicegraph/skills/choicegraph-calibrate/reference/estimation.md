@@ -2,8 +2,6 @@
 
 # Estimation
 
-> **Experimental.** The settings and the files may change.
-
 **`choicegraph estimate` finds the coefficients that make what a survey's people chose most likely.** This page takes you
 from a survey to fitted values that your project uses, with tour and trip modes as the example. Nothing of the project
 changes until you accept the values.

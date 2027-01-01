@@ -1,7 +1,7 @@
 # Status
 
 **Every ActivitySim 1.6 model of prototype_mtc runs here and chooses as ActivitySim does**, but for faults of ActivitySim's own that we
-know of. This page lists what works today, what is experimental and what is missing. What comes next is on the [roadmap](roadmap.md).
+know of. This page lists what works today and what is missing. All of choicegraph is an experiment: until 1.0, its settings, files and screens may change. What comes next is on the [roadmap](roadmap.md).
 
 | How fast | Households | Machine | Time |
 | --- | --- | --- | --- |
@@ -52,20 +52,20 @@ The first row is choicegraph 0.7.0 on an Apple M3 Pro laptop, allowed up to 32 G
   vehicle distance and road times not yet.
   From [Python](api/fit.md) or an [AI chat](ai-chat-fit.md), both calibration and estimation go in five steps.
 
-**Where it runs.** Linux, macOS and Windows: every change is tested on Linux and Windows before it is merged and on macOS right after. The
-whole Bay Area, 2.9 million households, was run on Windows with 4 cores and 16 GB (choicegraph 0.3): 25 minutes and 4.4 GB for the models, 93 minutes and
-6.0 GB with the roads, and the same choices as on Linux ([figures](performance.md#windows)).
-
-## Experimental
+**The app and estimation**
 
 - **The app.** [`choicegraph ui`](ui.md), which you can [try in your browser](in-your-browser.md), reads and edits models, settings and the run order, starts and follows
   runs, and puts runs and [studies](studies.md) side by side, for everyone or for one [segment](segments.md). It shows
   [what people could choose](ui-results.md#what-people-could-choose) beside what they chose. It also reads the [report of a calibration](ui-results.md#the-report-of-a-calibration) and follows [one household](ui-results.md#explain) of a run through its
   day on a map, with the reasons for each choice. Tests click through it in Chrome, Edge and Firefox, and in WebKit, the engine of Safari.
-- **Estimation (experimental).** [`choicegraph estimate NAME`](estimation.md) fits plain and nested logit models
+- **Estimation.** [`choicegraph estimate NAME`](estimation.md) fits plain and nested logit models
   to a survey, with their nest scales and size terms, destinations over every zone or a sample, tour scheduling,
   day patterns, joint tour participation, trip destination, vehicle type and vehicle allocation. It is checked on ActivitySim's [example survey](examples.md#mtcestimate), which a model
   run made, and has fitted 28 models to [a real one](brisbane-estimates.md), South East Queensland's. [The app](ui-estimate.md) sets one up, fits it and accepts it.
+
+**Where it runs.** Linux, macOS and Windows: every change is tested on Linux and Windows before it is merged and on macOS right after. The
+whole Bay Area, 2.9 million households, was run on Windows with 4 cores and 16 GB (choicegraph 0.3): 25 minutes and 4.4 GB for the models, 93 minutes and
+6.0 GB with the roads, and the same choices as on Linux ([figures](performance.md#windows)).
 
 ## Limits
 
