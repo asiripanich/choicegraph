@@ -1037,12 +1037,12 @@ VIDEOS = (
     ),
     Video(
         "calibrate-from-a-chat",
-        "Calibrate and estimate from Python and a chat",
-        "1:03",
+        "Calibrate and estimate in five steps",
+        "1:36",
         "ai-chat-fit",
-        "Ask your AI chat to calibrate, or write one line of Python. The new values wait in a scenario until you accept them.",
+        "Look at your survey beside the model, agree on what may move, try it in several ways, and see what makes no sense. With an AI chat or in Python.",
         "Recorded with the development version, January 2027, with the Bay Area example, 5,000 households and a made-up survey",
-        commit="ed455b311066238bf8d420c05301bb90e90836f7",
+        commit="ad8eeef014b0adde96605d6122ae230c1d8f2628",
         group="videos-app",
     ),
     Video(
