@@ -187,6 +187,10 @@ step. The commands of the files are the project's own, under [`fetch:`](models/i
 
 ### Check the data
 
+```{raw} html
+:file: _generated/showcase/video-check-data.html
+```
+
 Before a long run, `choicegraph check --data` loads the input tables and the skims as a run does, and says everything that is wrong with them in one report. It runs no model
 and saves no run. The whole Bay Area, 2.9 million households, takes seconds.
 
