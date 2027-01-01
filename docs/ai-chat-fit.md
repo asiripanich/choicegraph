@@ -2,6 +2,10 @@
 
 Connect your project to [an AI chat](ai-chat.md), ask for a [calibration](calibration.md) or an [estimation](estimation.md) that your project has, and the chat runs it and tells you what it found:
 
+```{raw} html
+:file: _generated/showcase/video-calibrate-from-a-chat.html
+```
+
 > **You:** Calibrate how people go to work. How near do we get?
 >
 > **The chat:** 24 of 27 target rows are met, up from 16. People with a car each still share a ride with one other too often: 18.2%, and the
