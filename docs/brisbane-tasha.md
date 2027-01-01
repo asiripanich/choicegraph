@@ -50,6 +50,22 @@ All 3.78 million people take 4 and a half minutes and 7.7 GB of memory on 4 core
 
 ## Try it
 
+In the app, pick **Brisbane, the TASHA way** under [New project](ui-start.md#a-new-project). Or with three commands:
+
+```console
+$ choicegraph new my_tasha --from brisbane-tasha
+$ choicegraph fetch my_tasha --all --run          # about 540 MB
+$ choicegraph run my_tasha --sample 100000
+```
+
+```text
+pick it  ──►  Create and download  ──►  Start the run  ──►  Results  ──►  Explain one home's day
+```
+
+Explain does not show the choices that the planner's own steps make as it fills a day, such as who takes the car and who gets a lift.
+
+### Beside the survey
+
 After [the build of Brisbane](brisbane-reproduce.md), these lines make the tables that the planner draws from, run 100,000 households in about a minute, and compare
 them with the survey and with the calibrated model:
 

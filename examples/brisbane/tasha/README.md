@@ -8,6 +8,9 @@ It is here to learn from. For a forecast use [../calibrated](../calibrated), who
 
 ## Run it
 
+Without a clone: `choicegraph new my_tasha --from brisbane-tasha`, then `choicegraph fetch my_tasha --all --run` and `choicegraph run my_tasha`. The app's New project
+offers it as **Brisbane, the TASHA way**. Fitting and calibrating it again needs a clone.
+
 From the repository's folder, after `uv run choicegraph fetch examples/brisbane/survey` and then `uv run choicegraph fetch examples/brisbane/calibrated`, for the roads:
 
 ```bash

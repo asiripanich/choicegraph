@@ -7,6 +7,7 @@ can change between releases, and no compatibility shims are kept.
 
 ### The app
 
+- **New project offers Brisbane, the TASHA way.** An example to learn from, where each home plans its day together and shares the car. `choicegraph new --from brisbane-tasha` makes it too ([Brisbane, the TASHA way](docs/brisbane-tasha.md#try-it)).
 - **Check the input data before a run.** **Check the data** on Project › Input tables and Skims does what `choicegraph check --data` does, and lists the problems, warnings and notes. A scenario with other data can be picked, and the Run tab leads there ([Check the data](docs/ui-project.md#check-the-data)).
 
 ### Results that change
