@@ -904,6 +904,17 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "validation-maps",
+        "See on a map where your model is off",
+        "0:52",
+        "validation",
+        "Shares by area and traffic counts on a map: blue where the model is too high, orange where it is too low.",
+        recorded="Recorded with the development version, January 2027",
+        commit="c743fa30784c2df91cc3fb2de63ce5a013eec623",
+        section="#on-a-map",
+        group="videos-app",
+    ),
+    Video(
         "app-results",
         "Read your results in the browser",
         "1:38",

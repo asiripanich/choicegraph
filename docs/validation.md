@@ -69,6 +69,10 @@ writes the same `validation.yaml` and CSVs as above, and keeps your comments in 
 
 ### On a map
 
+```{raw} html
+:file: _generated/showcase/video-validation-maps.html
+```
+
 Open a measure in Results and press **Map**. Blue is where the model is too high and orange where it is too low. The colour is
 strong only outside your limit. The list beside the map has the furthest outside first, and a click marks the place.
 
