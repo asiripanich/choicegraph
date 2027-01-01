@@ -41,7 +41,8 @@ The first row is choicegraph 0.7.0 on an Apple M3 Pro laptop, allowed up to 32 G
 **What you learn from it**
 
 - **[Scenarios](scenarios.md)** beside their base run, for everyone or for one [segment](segments.md). Every change has its range,
-  from one run of each side ([how sure is a forecast?](how-sure.md)).
+  from one run of each side ([how sure is a forecast?](how-sure.md)). [From Python](api/compare.md) too, as tables.
+- **[Validation](validation.md)** of the base run against shares and traffic counts that nothing was fitted to, with maps of where it is off.
 - **[Studies](studies.md)** of how far each result can move and what moves it most. Each input is drawn by itself, and the
   coefficients that an [estimation](estimation.md) fitted are drawn together, by the errors of the fit.
 - **[The value that meets a goal](find-a-value.md)**: the cost per mile at which there are 5% fewer car trips, found by running the model a few times.
@@ -49,6 +50,7 @@ The first row is choicegraph 0.7.0 on an Apple M3 Pro laptop, allowed up to 32 G
   [can't be explained in full](explain.md#what-explain-cannot-say).
 - **[Calibration](calibration.md)** of several models together to targets, with how sure each target is. [Traffic counts](calibration-counts.md) can be targets (tried on made-up counts only so far),
   vehicle distance and road times not yet.
+  From [Python](api/fit.md) or an [AI chat](ai-chat-fit.md), both calibration and estimation go in five steps.
 
 **Where it runs.** Linux, macOS and Windows: every change is tested on Linux and Windows before it is merged and on macOS right after. The
 whole Bay Area, 2.9 million households, was run on Windows with 4 cores and 16 GB (choicegraph 0.3): 25 minutes and 4.4 GB for the models, 93 minutes and
