@@ -1,6 +1,6 @@
 ---
 name: choicegraph-projects
-description: Set up and run a choicegraph project - make one with `choicegraph new`, point it at data with `inputs:`, set constants and options, arrange the run order, run it, read and explain the results, compare scenarios, study uncertainty, calibrate or estimate coefficients, open it in the app, and deal with a run that is slow, runs out of memory or fails. Use when starting a project, wiring in data, running or rerunning one, asking why a result came out as it did, matching targets or a survey, or finding why a run failed.
+description: Set up and run a choicegraph project - make one with `choicegraph new`, point it at data with `inputs:`, set constants and options, arrange the run order, run it, read and explain the results, compare scenarios, study uncertainty, calibrate or estimate coefficients, validate the base run, open it in the app, and deal with a run that is slow, runs out of memory or fails. Use when starting a project, wiring in data, running or rerunning one, asking why a result came out as it did, matching targets or a survey, or finding why a run failed.
 ---
 
 # Set up and run a choicegraph project
@@ -24,6 +24,7 @@ Read a reference page when you need its rules, not all of them first:
   how sure one is, several models, a loop; `reference/calibration-file.md`: every key of `calibration.yaml`, and how it works.
 - `reference/estimation.md`: fit coefficients to a survey's choices with `choicegraph estimate` (experimental);
   `reference/estimation-models.md`: destinations, tour schedules, day patterns, joint tours, stops and vehicles; `reference/compare-specifications.md`: a model written in several ways, which one fits best, and making it the project's.
+- `reference/validation.md`: `choicegraph validate`, the base run beside data that no calibration or estimation used.
 - `reference/explain.md`: ask why choosers chose what they chose, what would change it, and what cannot be explained.
 - `reference/ui.md`: the app, `choicegraph ui` (experimental), and what it writes; `reference/ui-project.md`, `reference/ui-model.md`, `reference/ui-run.md`, `reference/ui-results.md`, `reference/ui-map.md`: its tabs, and a change on a map.
 
@@ -81,10 +82,7 @@ inputs:                         # which file of inputs/ fills which table
 sample: 10%                     # only when not all households: 5000, 10%, a list of ids or a file of them
 ```
 
-Leave out what has its default (`seed: 0`, `method: eet`; the ActivitySim starters set `method: monte_carlo`, to draw as
-ActivitySim does). This machine's settings go in `local.yaml`, which is not in Git, and nowhere else: its folders
-(`inputs_dir:`, `skims_dir:`, `runs_dir:`), `memory:`, `cores:`, `chunk_mb:` and `heartbeat:`. A key that `check` does not know stops it,
-with a message: do what it says.
+Leave out what has its default (`seed: 0`, `method: eet`; the ActivitySim starters set `method: monte_carlo`, to draw as ActivitySim does). This machine's settings go in `local.yaml`, which is not in Git, and nowhere else: its folders (`inputs_dir:`, `skims_dir:`, `runs_dir:`), `memory:`, `cores:`, `chunk_mb:` and `heartbeat:`. A key that `check` does not know stops it, with a message: do what it says.
 
 ### Change a model
 
@@ -112,13 +110,9 @@ Write `PACKAGE.STEP` when two packages have a step of that name. `check` says to
 
 ### The other keys
 
-- **The run order is `run:` in `project.yaml`** (packages, `package.stage`, `loop:`), never in a
-  `package.yaml`. It is the only list of packages: one it does not name does **not run**, and `choicegraph check` says
-  so when its folder is in `packages/`.
-- **Several run orders:** `run:` may be a mapping of names to lists; the first is the default and
-  `--flow NAME` picks another (`reference/loops.md` and `choicegraph run --help`).
-- **A demand and supply loop** is an entry of `run:` (`- loop: {name, max_iterations, until, steps}`);
-  `reference/loops.md` has every key.
+- **The run order is `run:` in `project.yaml`** (packages, `package.stage`, `loop:`), never in a `package.yaml`. It is the only list of packages: one it does not name does **not run**, and `choicegraph check` says so when its folder is in `packages/`.
+- **Several run orders:** `run:` may be a mapping of names to lists; the first is the default and `--flow NAME` picks another (`reference/loops.md` and `choicegraph run --help`).
+- **A demand and supply loop** is an entry of `run:` (`- loop: {name, max_iterations, until, steps}`); `reference/loops.md` has every key.
 - **What a run keeps** is `save:`, such as `save: {reasons: 1%, checkpoints: all}` (default: no reasons, and checkpoints after each stage of a run that scenarios start from). `state: false`
   there keeps the results only (`outputs/`, and shadow prices), which saves most of the disk, but that run can't be explained,
   resumed or loaded again, and no scenario's loop can start from its road times: keep the base run whole. `margin: true`
@@ -182,10 +176,9 @@ vary:
 3. Report the range beside the project's own value, and what moves it most. **Never report `moved most by` for a line with a
    `?`**, and say which numbers were varied: what the study does not vary is not in the range.
 
-Ask the user for the ranges, or say that they are your own guess: they decide the answer. For coefficients that were fitted prefer `estimations:`, which reads the
-`estimations/NAME/covariance.csv` that `choicegraph estimate NAME --accept` writes.
+Ask the user for the ranges, or say that they are your own guess: they decide the answer. For coefficients that were fitted prefer `estimations:`, which reads the `estimations/NAME/covariance.csv` that `choicegraph estimate NAME --accept` writes.
 
-To see it, the Results tab of `choicegraph ui` puts several studies side by side: what each varies, the ranges, and each run behind a number.
+The Results tab of `choicegraph ui` puts several studies side by side, with each run behind a number.
 
 ## A calibration
 
@@ -239,6 +232,11 @@ and for tours "Tours in rounds" and for vehicles "Vehicles" in `reference/estima
 5. Try the new values as the scenario `NAME_estimated` (`choicegraph run . --scenario NAME_estimated`). `choicegraph estimate NAME --accept` makes them the project's own, and leaves their errors for a study: only when the user asks.
 6. To try another term, nest or attribute, `choicegraph estimate NAME --new SPEC` copies the model to `estimations/NAME/specifications/SPEC/`. Edit it there, fit it with `--specification SPEC`, and read `--compare SPEC`: log-likelihood, BIC and a test beside the project's model. Look at the signs too.
    Only when the user asks: `--specification SPEC --accept` puts it in place of the project's model and lists what to fit, calibrate and run again, or `--keep-as SCENARIO` makes it a scenario (compare a policy only with a run of the same model).
+
+## Validating the base
+
+`choicegraph validate` compares the saved base run with data that no calibration or estimation used (`validation/validation.yaml`,
+with limits that the user sets: never pick them yourself). It runs no model. Check the file with `choicegraph check . --validation`; data that was used is shown apart and not counted (`reference/validation.md`).
 
 ## The app
 

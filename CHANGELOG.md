@@ -23,6 +23,12 @@ can change between releases, and no compatibility shims are kept.
 - **Calibrate and estimate from an AI chat.** `choicegraph mcp` has two more tools, `calibrate` and `estimate`. They start a calibration or an estimation that the project has set up, or tell the result that is there: how near the targets are, each coefficient and how sure it is, and how well the model fits. The new values wait in a scenario, and
   only the person can accept them. The chat gets no row of a survey, no target by zone or road, and nothing that fewer than 20 people stand behind ([Calibrate and estimate](docs/ai-chat-fit.md)).
 
+### Commands
+
+- **`choicegraph validate` compares the base run with data that nothing was fitted to.** You write, in `validation/validation.yaml`, shares from a census or a survey and traffic counts, each with your own limit: a tolerance, a share of rows inside it,
+  the RMSE of the counts or a GEH. It runs no model and writes a report that says how many independent measures are inside their limits. Data that a calibration or an estimation used is shown apart and not counted, and a
+  scenario's run is refused. `choicegraph check --validation` finds mistakes in the file, and `choicegraph promote` keeps the file reading the base year ([Validation](docs/validation.md)).
+
 ## 0.7.0 (2027-01-01)
 
 ### Results that change

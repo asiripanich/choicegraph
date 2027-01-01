@@ -13,7 +13,7 @@ from .solve import reason_text
 if TYPE_CHECKING:
     from .calibrate import Result
 
-_STYLE = """
+STYLE = """
 body{font:14px/1.45 system-ui,sans-serif;margin:2rem auto;max-width:980px;padding:0 1rem;color:#1c2733}
 h1{font-size:1.4rem;margin:0 0 .2rem} h2{font-size:1.05rem;margin:1.8rem 0 .5rem}
 p.lead{margin:.2rem 0 1rem;color:#44525f}
@@ -25,7 +25,7 @@ details{margin:.4rem 0} summary{cursor:pointer;color:#44525f}
 """
 
 
-def _number(v) -> str:
+def number(v) -> str:
     if v is None or (isinstance(v, float) and np.isnan(v)):
         return ""
     if isinstance(v, bool):
@@ -37,13 +37,13 @@ def _number(v) -> str:
     return html.escape(str(v))
 
 
-def _table(df: pl.DataFrame, text: tuple[str, ...] = ()) -> str:
+def html_table(df: pl.DataFrame, text: tuple[str, ...] = ()) -> str:
     head = "".join(
         f'<th class="{"t" if c in text else ""}">{html.escape(c.replace("_", " "))}</th>' for c in df.columns
     )
     body = "".join(
         "<tr>"
-        + "".join(f'<td class="{"t" if c in text else ""}">{_number(v)}</td>' for c, v in zip(df.columns, row))
+        + "".join(f'<td class="{"t" if c in text else ""}">{number(v)}</td>' for c, v in zip(df.columns, row))
         + "</tr>"
         for row in df.iter_rows()
     )
@@ -138,7 +138,7 @@ def page(
         else "No coefficient moved, so no scenario was written."
     )
     parts = [
-        f"<!doctype html><meta charset='utf-8'><title>calibration {html.escape(cal.name)}</title><style>{_STYLE}</style>",
+        f"<!doctype html><meta charset='utf-8'><title>calibration {html.escape(cal.name)}</title><style>{STYLE}</style>",
         f"<h1>Calibration {html.escape(cal.name)}</h1>",
         f'<p class="lead">{html.escape(cal.description or "")}</p>',
         f'<p><b class="{"ok" if inside == total else "off"}">{inside} of {total} target rows inside their tolerance</b> '
@@ -165,7 +165,7 @@ def page(
         + "</p>",
         _gaps(targets),
         "<details><summary>the numbers</summary>",
-        _table(targets, ("summary", "row")),
+        html_table(targets, ("summary", "row")),
         "</details>",
         *(
             [
@@ -173,7 +173,7 @@ def page(
                 '<p class="note">Targets with <code>objective: false</code>, as the full runs drew them: before, the '
                 "project as it was; after, the run saved. Also the rows whose file says not to use them, and those "
                 "no choice could give.</p>",
-                _table(only, ("summary", "row")),
+                html_table(only, ("summary", "row")),
             ]
             if only.height
             else []
@@ -184,16 +184,16 @@ def page(
         "between its limits is barely held by them.</p>"
         if result.open is not None
         else "",
-        _table(shifts if result.open is not None else shifts.drop("could_be_off"), ("shift",)),
+        html_table(shifts if result.open is not None else shifts.drop("could_be_off"), ("shift",)),
         f"<details><summary>the {cells.height} cells they move</summary>",
-        _table(cells, ("shift", "model", "file", "name", "index", "alt")),
+        html_table(cells, ("shift", "model", "file", "name", "index", "alt")),
         "</details>",
         "<h2>Passes</h2>",
-        _table(passes, ("note",)),
+        html_table(passes, ("note",)),
     ]
     if result.plan.notes:
         parts.append("<h2>Notes</h2><ul>" + "".join(f"<li>{html.escape(n)}</li>" for n in result.plan.notes) + "</ul>")
     for name, table in watched.items():
         parts.append(f"<h2>Watched: {html.escape(name)}</h2>")
-        parts.append(_table(table.head(60), tuple(c for c in table.columns if not table[c].dtype.is_numeric())))
+        parts.append(html_table(table.head(60), tuple(c for c in table.columns if not table[c].dtype.is_numeric())))
     return "\n".join(parts)

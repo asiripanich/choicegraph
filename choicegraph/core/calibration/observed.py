@@ -66,35 +66,50 @@ def worked_out(project: ProjectDecl, cal: Calibration, say: Callable[[str], None
     if not goals:
         return cal
     assert cal.survey is not None
-    where = f"{cal.label}: survey"
-    decl = _read(project, cal.survey, where)
     folder = project.root / calibration.FOLDER / cal.name / SURVEY
+    made = of_survey(project, goals, cal.survey, folder, cal.label, cal.name, say)
+    return replace(cal, targets=tuple(made.get(g.name, g) for g in cal.targets))
+
+
+def of_survey(
+    project: ProjectDecl,
+    goals: list[Goal],
+    asked_of: calibration.Survey,
+    folder: Path,
+    label: str,
+    run_id: str,
+    say: Callable[[str], None] = show,
+) -> dict[str, Goal]:
+    """Each of these goals with the CSV that the survey gives its target: written to `folder`, and named as its file:.
+    label: the file that asks, for messages. run_id: what the survey's steps are called as they run."""
+    where = f"{label}: survey"
+    decl = read_survey(project, asked_of, where)
     graph = describe(decl.root, decl=decl)
     used = surveys.inputs_used(decl, surveys.own_layers(decl, project), graph)
     lacking = set(decl.inputs) - set(used)
     decl = replace(decl, inputs=used)
     unread = Project(decl, build=False, graph=graph)  # what the files say is checked before a table is read
     asked = [_asked(unread.declarations.packages, g, folder) for g in goals]
-    steps = _steps_needed(unread, asked, cal.survey.weights, lacking)
+    steps = _steps_needed(unread, asked, asked_of.weights, lacking)
     csvs: dict[Path, bytes] = {}
     with TemporaryDirectory(prefix="choicegraph-", ignore_cleanup_errors=True) as scratch:
-        survey = Project(decl, run_id=cal.name, run_dir=scratch, graph=graph)
+        survey = Project(decl, run_id=run_id, run_dir=scratch, graph=graph)
         for k in range(steps):
             survey._walk(survey.plan, k, k + 1, survey._mode, loops=False)
         made = {}
         for a in asked:
             try:
-                made[a.goal.name], csvs[a.target.file] = _made(survey, a, cal.survey, say)
+                made[a.goal.name], csvs[a.target.file] = _made(survey, a, asked_of, say)
             except (SpecError, DataError) as exc:
                 said = str(exc)
-                raise type(exc)(said if said.startswith(cal.label) else f"{a.goal.where}: {said}") from None
+                raise type(exc)(said if said.startswith(label) else f"{a.goal.where}: {said}") from None
     # The app asks again when a file of the project changes. If one were written while another cannot be made, or
     # again as it was, it would work them out without end.
     for file, csv in csvs.items():
         if not file.is_file() or file.read_bytes() != csv:
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_bytes(csv)
-    return replace(cal, targets=tuple(made.get(g.name, g) for g in cal.targets))
+    return made
 
 
 def as_last(project: ProjectDecl, cal: Calibration) -> Calibration | None:
@@ -124,7 +139,7 @@ def _fits(a: _Asked) -> bool:
     return set(columns) == {*groups, "target", *counted, "n"}
 
 
-def _read(project: ProjectDecl, survey: calibration.Survey, where: str) -> ProjectDecl:
+def read_survey(project: ProjectDecl, survey: calibration.Survey, where: str) -> ProjectDecl:
     """The survey project, without what only our runs need."""
     if not (survey.project / "project.yaml").is_file():
         raise SpecError(

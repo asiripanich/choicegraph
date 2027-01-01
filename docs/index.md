@@ -130,6 +130,7 @@ explain
 :caption: Calibration
 
 Match observed targets <calibration>
+Validate the base run <validation>
 ```
 
 ```{toctree}
