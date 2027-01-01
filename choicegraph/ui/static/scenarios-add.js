@@ -6,10 +6,10 @@ const MOST = 60;  // of a long list; the search finds the others
 const row = (part, name, more = {}) => ({ id: `${part}/${more.model ? `${more.model}/` : ""}${name}`, part, model: "", name, says: "", base: "", unit: "", control: { kind: "number" }, there: true, cells: {}, ...more });
 
 // offers: what the server says a row can be of; there: the ids of the rows that are in the sheet; add(row): put one there;
-// ranges: every column is a study, which can't vary a file
-export function SomethingElse({ offers, ranges, there, add, close }) {
+// hidden: the rows that are not shown, as no scenario with a column changes them; ranges: every column is a study, which can't vary a file
+export function SomethingElse({ offers, ranges, there, hidden, add, close }) {
   const kinds = [["constants", "A constant", offers.constants.length], ["coefficients", "A coefficient", offers.coefficients.length], ["skims", "A skim", offers.scales],
-    ["inputs", "A table", offers.inputs.length], ["skim files", "The skim files", offers["skim files"].length], ["steps", "Shadow pricing", offers.steps.length], ["options", "An option", offers.options.length]].filter(([k, , some]) => some && !(ranges && (k === "inputs" || k === "skim files" || k === "steps")));
+    ["inputs", "A table", offers.inputs.length], ["skim files", "The skim files", offers["skim files"].length], ["steps", "Shadow pricing", offers.steps.length], ["options", "An option", offers.options.length]].filter(([k, , some]) => (some || hidden.some((r) => r.part === k)) && !(ranges && (k === "inputs" || k === "skim files" || k === "steps")));
   const [picked, setKind] = useKept("scenarios kind", kinds.length ? kinds[0][0] : "");
   const kind = kinds.some(([k]) => k === picked) ? picked : kinds.length ? kinds[0][0] : "";
   const [model, setModel] = useKept("scenarios model", "");
@@ -37,6 +37,7 @@ export function SomethingElse({ offers, ranges, there, add, close }) {
   if (kind === "coefficients") all = (numbers ? numbers.coefficients : []).filter((c) => fits(c.name)).map((c) => c.rows.length === 1 ? { r: coefficient(c.rows[0]) } : { c });
   else if (kind === "skims") all = offers.skims.filter((n) => fits(n)).map((n) => ({ r: skim(n) }));
   else all = (offers[kind] || []).filter((o) => fits(o.name, o.says)).map((o) => ({ r: { ...o, cells: {} } }));
+  all = [...hidden.filter((r) => r.part === kind && (kind !== "coefficients" || r.model === of) && fits(r.name, r.says)).map((r) => ({ r })), ...all];
   const whole = (c) => `coefficients/${of}/${c.name}`;
   const left = all.filter(({ r, c }) => !there.includes(r ? r.id : whole(c)));
   const several = (c) => api(`scenarios/row?id=${encodeURIComponent(whole(c))}`).then((r) => add({ ...r, cells: {}, below: {} }), (e) => setError(String(e.message || e)));

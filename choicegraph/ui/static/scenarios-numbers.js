@@ -122,13 +122,13 @@ export function Numbers({ r, shown, show, change, tell, latest, ...row }) {
   return html`<${Row} ...${row} r=${{ ...r, unit: by && by !== "option" ? `by ${by}` : r.unit }} head=${head} more=${more} kind=${isOpen ? " opened" : ""}
       cell=${(c, its) => html`<${Whole} key=${c.id} ...${its} r=${r} live=${live} isOpen=${isOpen} open=${open} change=${change} every=${null} />`} />
     ${isOpen ? html`<div class="num-of" ref=${box} role="presentation">${table ? html`<${Table} r=${r} live=${live} columns=${able} on=${able.find((c) => c.id === shown) || able[0] || columns[0]} show=${show} change=${change} each=${each} tell=${tell} />` : html`<div role="presentation" onKeyDownCapture=${next} onPasteCapture=${paste}>
-      ${few.map((k) => html`<${Row} key=${k} columns=${columns} first=${begins} grid=${grid} fresh=${[]} changes=${row.changes} undo=${row.undo} put=${(c, _, v) => each(c, v, k)} r=${alone(r, k)} kind=" single"
+      ${few.map((k) => html`<${Row} key=${k} columns=${columns} all=${row.all} first=${begins} grid=${grid} fresh=${[]} changes=${row.changes} undo=${row.undo} put=${(c, _, v) => each(c, v, k)} r=${alone(r, k)} kind=" single"
         head=${html`<span>${wordsOf(r, k)}</span><span class="mono">${soft(nameOf(r, k).slice(r.name.length))}</span>`} />`)}
       ${few.length < n ? html`<div class="num-rest"><button class="link" onClick=${() => setEvery(true)}>Show the other ${n - few.length} numbers</button></div>` : null}</div>`}</div>` : null}`;
 }
 
 // The cell of the whole coefficient: one value for all of its numbers, or how many of them the scenario changes
-function Whole({ r, live, c, k, columns, first: begins, hot, fresh, at, changes, put, undo, isOpen, open, change }) {
+function Whole({ r, live, c, k, columns, all: everyColumn, first: begins, hot, fresh, at, changes, put, undo, isOpen, open, change }) {
   const { own, theirs, all } = saidBy(r, c.id), study = isStudy(c), n = live.length, cell = r.cells[c.id], from = ownerOf(r, c.id);
   const [asked, setAsked] = useState(false), me = useRef(null);
   useLayoutEffect(() => { if (asked && me.current) { const to = me.current.querySelector("input"); if (to) to.focus(); } }, [asked]);
@@ -147,7 +147,7 @@ function Whole({ r, live, c, k, columns, first: begins, hot, fresh, at, changes,
   const texts = (x) => textOf(own[x] !== undefined ? own[x] : theirs[x][0]);
   const said = its.length === n && live.every((x) => its.includes(x)) ? `all ${n} ${study ? "vary" : "changed"}` : `${its.length} of ${n} ${study ? "vary" : "changed"}`;
   const heal = () => { save(""); focusOn(() => me.current && me.current.querySelector("input")); };
-  const usual = columns.find((x) => !isStudy(x) && x.name === c.extends);
+  const usual = everyColumn.find((x) => !isStudy(x) && x.name === c.extends);
   return html`<div class=${`scn-cell ${bandOf(r, columns, k)}${from && from === hot ? " lit" : ""}${fresh ? " fresh" : ""}${begins ? " first" : ""}`} role="cell" data-from=${from || null} ref=${me} onBlurCapture=${(e) => { if (e.target.tagName === "INPUT") setAsked(false); }}><div class="scn-in">
     ${mixed ? html`<button class="num-mixed" aria-label=${`${said} of ${r.name} in ${c.name}`} onClick=${() => open(c.id, its[0])}><b>${said}</b>${isOpen ? null : html`<small>${its.slice(0, 3).map((x) => `${wordsOf(r, x)}: ${texts(x)}`).join("; ")}${its.length > 3 ? "; …" : ""}${below}</small>`}</button>
         ${isOpen && !study && every ? html`<small class="num-all"><button class="link" onClick=${() => setAsked(true)}>One value for all</button></small>` : null}` :
