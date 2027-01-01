@@ -4956,6 +4956,10 @@ AREAS = {
 }
 
 
+# what the app of another test may be writing in the folder that is copied: a file that has its name only when it is whole
+HALF_MADE = shutil.ignore_patterns("*.new")
+
+
 @pytest.fixture(scope="module")
 def lived(tmp_path_factory):
     """The folder of a project with two runs: base, the newest, and small, which has the first few of the same households."""
@@ -4973,7 +4977,7 @@ def days(lived):
 @pytest.fixture(scope="module")
 def shaped(lived, tmp_path_factory):
     """The same project, which also has the shapes of its zones."""
-    root = shutil.copytree(lived, tmp_path_factory.mktemp("shaped") / "project")
+    root = shutil.copytree(lived, tmp_path_factory.mktemp("shaped") / "project", ignore=HALF_MADE)
     shape(root, AREAS)
     with (root / "project.yaml").open("a", encoding="utf-8") as project:
         project.write(f"map: {{zones: inputs/zones.geojson, credit: '{CREDIT}'}}\n")
@@ -4994,7 +4998,7 @@ def shape(root: Path, areas: dict[int, tuple[float, float, float, float]]) -> No
 @pytest.fixture
 def unshaped(lived, tmp_path):
     """The same project, whose shapes are not there yet, with the command that brings them."""
-    root = shutil.copytree(lived, tmp_path / "project")
+    root = shutil.copytree(lived, tmp_path / "project", ignore=HALF_MADE)
     shape(root, AREAS)
     (root / "inputs" / "zones.geojson").rename(root / "kept.geojson")
     (root / "get.py").write_text("import shutil, sys\nshutil.copy(*sys.argv[1:])\n", encoding="utf-8")
@@ -5993,6 +5997,8 @@ def test_a_phone_shows_all_of_it_one_thing_under_the_other(shaped, page):
         beside.get_by_role("button", name=re.compile(f"^{choice['title']}: {choice['took']}")).first.click()
         in_sight(beside.get_by_role("heading", name=choice["title"]))  # the page goes to what was picked
         beside.get_by_role("heading", name="What was available").wait_for()
+        # the curve is there: it is over the foot
+        page.wait_for_function("() => !document.querySelector('.hh-panel [aria-busy=true]')")
         fits()
         foot.scroll_into_view_if_needed()
         in_sight(foot)
@@ -6068,7 +6074,7 @@ def test_without_a_run_or_with_nobody_in_it_the_way_on_is_the_run_screen(nobody,
 @pytest.fixture
 def aged(lived, tmp_path):
     """The project with an older run beside base: its settings have a key that choicegraph does not know any more."""
-    root = shutil.copytree(lived, tmp_path / "project")
+    root = shutil.copytree(lived, tmp_path / "project", ignore=HALF_MADE)
     shutil.rmtree(root / "runs" / "small")
     older = day_project.another(root / "runs" / "base", "older", entities=("attrs: {income:", "columns: {income:"))
     dashboard_city.edit_meta(older, ended="2020-01-01T00:00:00")
