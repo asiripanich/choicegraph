@@ -46,10 +46,11 @@ first page, which opens and makes projects, has answers of its own (start.py).
     GET dashboard/...   runs, reading, columns, values, rows, spread, could, map, beside: what else that screen asks (dashboard.py)
     GET households?run=&sort=&page=   the households of a saved run, a page of them, for the Explain screen (households.py)
     GET household?run=&id=   one of them: its people, their trips and stays, its cars, and every choice behind them
-    GET choice?run=&id=&choice=   one of these choices: all that it was made from, and what would have changed it
-    GET model?run=&model=&option=&filters=   the models of a saved run, and one of them: its options, and who took each (whole_model.py)
-    GET model/apart     what sets those who took an option apart from those who could have
-    GET model/what-if   who would take another option if a part of the utility counted for more, or for less
+    GET choice?run=&id=&choice=   one of these choices: all that it was made from
+    GET choice/curve?run=&id=&choice=&by=   its probabilities, if only the column `by` were another
+    GET model?run=&model=&option=&filters=   the models of a saved run, and one of them: its options, and who chose each (whole_model.py)
+    GET model/why?by=&group=   from the share of everyone to that of a group: what each part of the utility adds
+    GET model/curve?by=        the shares, if only the column `by` were another
     GET map?run=        where the run's zones are, and what they are called
     GET network?base=&run=&anyway=   what the roads and the transit lines carry in one run, or in two, by period (network.py)
     GET network/at?what=&of=   one of them: a link, the lines at one place, or a line, and who uses it
@@ -74,6 +75,7 @@ first page, which opens and makes projects, has answers of its own (start.py).
     POST against        start `choicegraph compare activitysim` ({output, base_seed, model}); {stop: true} stops it
     POST get            start the project's command for missing files ({name, command}: as the page showed it); {stop: true} stops
                              it; {close: true} forgets the one that ended, and {close: true, remove: true} removes what it left
+    POST folder         open the project's folder in Finder, or what the computer has for it (own_folder.py)
     POST undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true}; open: {step, file}:
                              answers that step again too; {last: true, open}: the last edit of it, again: make that again;
                              {turned: true}: the scenario that was made the project
@@ -111,6 +113,7 @@ from . import (
     find,
     households,
     network,
+    own_folder,
     own_project,
     pages,
     promotion,
@@ -297,6 +300,8 @@ class Answers:
                 return self._with_other_names(lambda: promotion.make(ws, body))
             case "own":
                 return own_project.make(ws.root, body)
+            case "folder":
+                return own_folder.opened(ws.root)
             case "against":
                 return ws.against.stop() if body.get("stop") else ws.against.start(body)
             case "get":

@@ -12,7 +12,7 @@ the congested times go back to the models, until under 1% of the car trips move.
 `examples/mtc/loop-region` is ActivitySim's prototype_mtc_full example (1,454 zones) on choicegraph's models. The run simulates 50,000
 households (131,787 people), a random 1.7% of the region's 2.88 million.
 
-**Without installing anything:** [a small one runs in the app, online](in-your-browser.md#traffic-on-the-roads), with 25 zones, made-up traffic and no transit lines.
+**Without installing anything:** [a small one runs in the no-install version](in-your-browser.md#traffic-on-the-roads), with 25 zones, made-up traffic and no transit lines.
 
 The commands here run from a clone of the repository; without one, [`choicegraph new --from bay-area-roads`](cli.md#new-from-an-example) makes the small one. To run the MTC models alone, from
 `pip install choicegraph`, use the [quickstart](quickstart.md).

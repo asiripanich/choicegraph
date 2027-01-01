@@ -10,7 +10,7 @@ options change places is worked out and not searched for.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 import numpy as np
@@ -49,10 +49,9 @@ def switches(
     stream: StepStream,
     change: dict[str, float] | None = None,
     turns: bool = False,
-    stops: Sequence[float] = TIMES,
 ) -> Switches:
     """The logged choices in asked (key, option, prob, margin) that `b` holds, made again. change: label -> how many times as
-    much it counts, all at once (None: each label by itself, at each of `stops`); turns: also where each choice changes."""
+    much it counts, all at once (None: each label by itself, at each of TIMES); turns: also where each choice changes."""
     ids = b.ids.astype(np.int64)
     logged = pl.DataFrame({"key": ids}).join(asked, on="key", how="left", maintain_order="left")
     U, rows = b.utilities(), np.arange(b.n)
@@ -91,7 +90,7 @@ def switches(
                 for times, cols in turning_points(total, value, at):
                     add(turned, label, times, cols, np.isfinite(times))
                 continue
-            for f in stops:
+            for f in TIMES:
                 cols = (total + (f - 1.0) * value).argmax(axis=1)
                 add(moved, label, f, cols, cols != at)
     keep = logged["option"].is_not_null()

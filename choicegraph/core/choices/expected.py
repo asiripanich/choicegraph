@@ -141,7 +141,7 @@ def solve(ctx, model, compiled, how: Solve, prepared=None) -> ChoiceResult:
     final = prepared.run(compiled, shadow=prices)
     modelled = targets.chosen(final)
     aim = scaled(S, modelled, reach[group]) if balance == "match" else S
-    return dataclasses.replace(final, shadow=targets.table(prices.values, aim, modelled, rounds, converged))
+    return dataclasses.replace(final, shadow=targets.table(prices.values, aim, modelled, rounds, converged, balance))
 
 
 def scaled(supply: np.ndarray, demand: np.ndarray, reach: np.ndarray) -> np.ndarray:

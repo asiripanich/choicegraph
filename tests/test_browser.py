@@ -44,6 +44,7 @@ from choicegraph.core.project import Project
 from choicegraph.core.saved.runs import process
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.machine.files import insist
+from choicegraph.ui import own_folder
 from choicegraph.ui.network import Roads
 from choicegraph.ui.server import App
 from choicegraph.ui.workspace import Workspace
@@ -2621,39 +2622,45 @@ def test_a_limit_added_to_a_filter_leaves_its_other_end_as_it_was(app, page):
     page.get_by_role("button", name="Change the filter income >= 20000 and income < 50000").wait_for()
 
 
-def test_a_whole_model_says_who_took_an_option_and_what_a_part_that_counts_for_more_would_change(app, page, city):
+def test_a_whole_model_says_who_chose_an_alternative_why_and_if_only_one_thing_changed(app, page, city):
     """The numbers are those of tests/test_ui_whole_model.py; here: that each control asks for the right ones, and that the address
     keeps them."""
     tours = dashboard_city.tours(city / "runs" / "base")
-    walked = lambda rows: f"{rows.filter(pl.col('mode') == 'walk').height} tours chose Walk"
     go(page, app, "results?base=base&show=could&open=tour_mode&f.households=income%3E%3D60000")
     page.get_by_role("button", name="Show all").click()
     page.get_by_role("link", name="Walk", exact=True).click()  # from an option of Results, with its filters
-    who = page.get_by_role("region", name="Who chose an alternative, and who did not")
-    sees(page, walked(tours.filter(pl.col("income") >= 60_000)))
+    alternatives = page.get_by_role("group", name="Alternative")
+    chosen = lambda: " ".join(alternatives.locator("[aria-pressed=true]").inner_text().split())
+    page.get_by_role("heading", name="Who chose Walk").wait_for()
+    sees(page, f"{tours.filter(pl.col('income') >= 60_000).height} tours kept", ".wm-of")
     page.get_by_role("button", name="Remove the filter income>=60000").click()
-    sees(page, walked(tours))
-    biked = tours.filter(pl.col("mode") == "bike").height
-    who.get_by_label("Alternative").select_option(label=f"Bike: {biked}")
-    who.get_by_role("heading", name="Who chose Bike, and who did not").wait_for()
+    page.wait_for_function("n => document.querySelector('.wm-of').innerText == `${n} tours`", arg=tours.height)
+    walked = tours.filter(pl.col("mode") == "walk").height
+    assert chosen() == f"Walk {100 * walked / tours.height:.0f}% {walked}"
 
-    what = page.get_by_role("region", name="What if")
-    every = f"of the {tours.height} tours would choose another alternative"
-    what.get_by_text(every).wait_for()  # until then it answers for the filter just removed
-    slider = what.get_by_role("slider")
-    assert slider.get_attribute("aria-valuetext") == "double"
-    slider.press("End")
-    sees(page, "3 times", ".wm-ask")
-    page.wait_for_function("() => location.hash.includes('times=3')")
-    moved = what.get_by_text("would choose another alternative").inner_text()
-    for _ in range(4):
-        slider.press("ArrowLeft")
-    sees(page, "This is the run as it is")
-    slider.press("End")
-    page.wait_for_function("() => location.hash.includes('times=3')")
+    alternatives.get_by_role("button", name="Train").click()
+    page.get_by_role("heading", name="Who chose Train").wait_for()
+    page.locator(".wm-g", has_text="120,000 and over").click()
+    rich = tours.filter(pl.col("income") >= 120_000)
+    share, every = (f"{100 * (rows['mode'] == 'train').mean():.0f}%" for rows in (rich, tours))
+    page.get_by_role("heading", name=f"Why {share}, not {every}").wait_for()
+    page.locator(".wm-steps").wait_for()
+    page.reload()  # the address has it all
+    page.get_by_role("heading", name=f"Why {share}, not {every}").wait_for()
+    steps = page.locator(".wm-step")
+    assert steps.first.inner_text().split() == ["Everyone", every]
+    assert " ".join(steps.last.inner_text().split()) == f"Income: 120,000 and over {share}"
+    page.locator("button.wm-step", has_text="B cost").first.click()
+    sees(page, "b_cost", ".wm-terms")
+
+    page.get_by_role("button", name="Income", exact=True).click()
+    page.get_by_role("heading", name="If only Income changed").wait_for()
+    page.get_by_role("img", name="Train: ").wait_for()
     page.reload()
-    what.get_by_text(moved).wait_for()
-    who.get_by_role("heading", name="Who chose Bike, and who did not").wait_for()
+    page.get_by_role("img", name="Train: ").wait_for()
+    page.locator(".wc-pick", has_text="Bike").click()
+    page.get_by_role("img", name="Bike: ").wait_for()
+    page.get_by_role("heading", name="Who chose Bike").wait_for()
 
     page.get_by_role("button", name="+ Filter").click()
     page.get_by_role("button", name="Tours", exact=True).wait_for()
@@ -2662,6 +2669,31 @@ def test_a_whole_model_says_who_took_an_option_and_what_a_part_that_counts_for_m
     page.get_by_role("textbox", name="Written like").fill("cars == 0")
     page.get_by_role("button", name="Apply filter").click()
     sees(page, f"{tours.filter(pl.col('cars') == 0).height} tours kept")
+
+
+def test_on_a_phone_why_comes_into_view_when_a_group_is_picked(app, page):
+    page.set_viewport_size({"width": 390, "height": 700})
+    go(page, app, "explain/base/model/tour_mode")
+    page.locator(".wm-steps").wait_for()
+    held = []
+    # a large run takes seconds: the place is shown before the answer
+    page.route("**/model/why?*", lambda route: held.append(route))
+    page.locator(".wm-g", has_text="Three cars").click()
+    sees(page, "Working out")
+    page.wait_for_function("() => document.querySelector('.wm-why').getBoundingClientRect().top < 100")
+    held[0].continue_()
+    page.locator(".wm-steps").wait_for()
+    assert page.evaluate("document.querySelector('.wm-why').getBoundingClientRect().top") < 500
+    assert page.evaluate("document.documentElement.scrollWidth") == 390
+
+
+def test_a_choice_of_a_household_has_its_own_curve(app, page):
+    go(page, app, "explain/base/1")
+    page.locator(".hh-panel button", has_text="Tour mode").first.click()
+    page.get_by_role("heading", name="If only ").wait_for()
+    sees(page, "as it is, ")
+    page.get_by_role("link", name="Who else chose ").click()
+    page.get_by_role("heading", name="Who chose ").wait_for()
 
 
 @pytest.fixture
@@ -4030,6 +4062,27 @@ def test_a_project_that_does_not_load_is_mended_on_the_files_page(app, page, cit
     page.get_by_role("button", name="Check and save").click()
     page.get_by_text("No problems found").first.wait_for()
     assert file.read_text(encoding="utf-8") == before
+
+
+def test_the_folder_of_the_project_is_opened_or_its_path_is_given(app, page, city, monkeypatch):
+    opened = []
+    monkeypatch.setattr(own_folder, "_why_not", lambda: "")
+    monkeypatch.setattr(own_folder, "opened", lambda folder: opened.append(folder) or {})
+    go(page, app, "run")
+    page.get_by_role("banner").get_by_role("button", name="Open folder").click()
+    once(page, lambda: opened == [city])
+    go(page, app, "project/files")
+    page.get_by_role("main").get_by_role("button", name="Open folder").click()
+    once(page, lambda: opened == [city, city])
+    page.get_by_role("main").get_by_role("button", name="Opened").wait_for()
+    monkeypatch.setattr(own_folder, "_why_not", lambda: "The app runs on another computer.")
+    page.reload()
+    page.get_by_role("main").get_by_role("button", name="Copy path").wait_for()
+    page.get_by_role("banner").get_by_role("button", name="Open folder").click()
+    sees(page, "The app runs on another computer.", "header .pop")
+    page.keyboard.press("Escape")
+    page.locator("header .pop").wait_for(state="detached")
+    assert len(opened) == 2
 
 
 def test_every_step_and_tab_of_the_mtc_starter_opens(starter, page):
@@ -5681,11 +5734,11 @@ def test_a_click_on_a_zone_compares_it_and_the_map_shows_a_choice_in_three_ways(
     name = {15: "West, zone 15", 13: "South, zone 13", 16: "zone 16"}[zone]
     go(page, shaped, address("base", WORKERS, 1, choice["id"]))
     why, views = panel(page, "The choice"), page.get_by_role("group", name="What is shown of the zones")
-    options, chance = why.get_by_role("option"), f"{percent(every['chance'][at])} probability"
+    options, chance = why.get_by_role("listbox").get_by_role("option"), f"{percent(every['chance'][at])} probability"
     # it opens on the sampled zones, the highest total of utility and draw first: that is the one chosen
     totals = [u + e for u, e in zip(looked["utility"], looked["draw"], strict=True)]
     labels = lambda: options.evaluate_all("all => all.map((e) => e.getAttribute('aria-label'))")
-    why.get_by_role("option").first.wait_for()
+    why.get_by_role("listbox").get_by_role("option").first.wait_for()
     assert "the highest total, the one chosen" in labels()[0] and len(labels()) == len(looked["zone"])
     assert why.get_by_role("button", name="vs chosen").get_attribute("aria-pressed") == "true"
     why.get_by_role("button", name="prob.").click()
@@ -5698,7 +5751,10 @@ def test_a_click_on_a_zone_compares_it_and_the_map_shows_a_choice_in_three_ways(
     page.mouse.click(there["x"], there["y"])
     why.get_by_role("heading", name=f"Why this and not {every['says'][at]}").wait_for()
     assert options.count() == 6
-    assert why.get_by_role("option", selected=True).get_attribute("aria-label") == f"{name}: {chance}"
+    assert (
+        why.get_by_role("listbox").get_by_role("option", selected=True).get_attribute("aria-label")
+        == f"{name}: {chance}"
+    )
 
     sampled = views.get_by_role("button", name=f"The {len(looked['zone'])} sampled")
     told_of = views.get_by_role("tooltip", name=re.compile("drew for this choice"))
@@ -5799,11 +5855,14 @@ def test_the_keyboard_alone_moves_the_clock_and_gets_to_a_choice(days, page):
     page.keyboard.press("Enter")
     why.get_by_role("heading", name="What was available").wait_for()
     page.wait_for_function("document.activeElement.matches('.hh-panel')")  # what was pressed is not there any more
-    tab_to(page, why.get_by_role("option", selected=True))
+    tab_to(page, why.get_by_role("listbox").get_by_role("option", selected=True))
     page.keyboard.press("End")  # of the options, to compare the least likely one
     page.keyboard.press("Enter")
     page.wait_for_function("document.activeElement.getAttribute('aria-selected') === 'true'")
-    assert why.get_by_role("option", selected=True).inner_text() == why.get_by_role("option").last.inner_text()
+    assert (
+        why.get_by_role("listbox").get_by_role("option", selected=True).inner_text()
+        == why.get_by_role("listbox").get_by_role("option").last.inner_text()
+    )
 
 
 def test_the_labels_of_the_map_stay_where_they_are_while_the_day_plays(days, page):

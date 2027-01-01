@@ -25,8 +25,8 @@
   <text class="cg-sub" x="834" y="44" text-anchor="end">1 January 2027</text>
   <text class="cg-name" x="610" y="76">Try more, rerun less</text>
   <text class="cg-label" x="610" y="112">Scenarios rerun only changes</text>
-  <text class="cg-label" x="610" y="138">Road traffic, online</text>
-  <text class="cg-label" x="610" y="164">All of Brisbane, online</text>
+  <text class="cg-label" x="610" y="138">Road traffic in a browser</text>
+  <text class="cg-label" x="610" y="164">All of Brisbane in a browser</text>
   <text class="cg-label" x="610" y="190">Time, tune and prune a run</text>
   <text class="cg-label" x="610" y="216">See each pass of a loop</text>
 </svg>

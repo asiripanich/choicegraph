@@ -108,7 +108,10 @@ def group_said(group: Group, says: Mapping[object, str]) -> dict:
         return {"others": group.others}
     if group.low is not None or group.high is not None:
         return {"low": group.low, "high": group.high, "whole": group.whole}
-    return {"value": group.value, "label": says.get(group.value, str(group.value))}
+    value = group.value
+    if isinstance(value, float) and value.is_integer() and value not in says:
+        value = int(value)
+    return {"value": value, "label": says.get(value, str(value))}
 
 
 def _shares(counted: Sequence[Counted], k: int) -> dict[str, list[float | None]]:

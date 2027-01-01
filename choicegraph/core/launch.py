@@ -35,7 +35,7 @@ from .reporting.progress import FILE as EVENTS, parse_heartbeat, rows_to, workin
 from .reporting.screen import wanted
 from .reporting.words import note, said
 from .reuse import Taken, take
-from .saved import checkpoints, resume, runs, seeds, state, warm
+from .saved import checkpoints, resume, review, runs, seeds, state, warm
 from .settings import calibration, coefficient_rows, extends, fitted, local, scenarios, segments
 from .settings.options import STATE_OPTION, given as given_options
 from .settings.project_decl import ProjectDecl
@@ -439,6 +439,8 @@ def _carry_out(
     try:
         done = body(request, decl, saved, kernels_ready)
         saved.end(done.status, peak=None if done.peak_gb is None else done.peak_gb * 1e9, block=done.block)
+        if done.status == "finished" and saved.folder is not None:
+            _say_findings(saved.folder)
         return RunResult(done.status, saved.folder, saved.seconds(), done.peak_gb)
     except BaseException as exc:  # whatever stopped the run is said, and kept in run.json and run.log
         saved.over(exc)
@@ -567,10 +569,17 @@ def _say_targets(folder: Path) -> None:
         show(f"{mark('quiet', 'targets:')} {text}")
 
 
+def _say_findings(folder: Path) -> None:
+    """What looks wrong in the run, a warning each (core.saved.review). The households left out are said already."""
+    for found in review.findings(folder):
+        if found.code != review.LEFT_OUT:
+            show(note(found.text, "warning"))
+
+
 def _say_skipped(n: dict, saved: Saved) -> None:
     where = f": {Layout(saved.folder).skipped}" if saved.folder else " (--no-save keeps no list of them)"
-    skipped = mark("care", f"skipped {n['households']:,} households")
-    show(f"{skipped} ({n['share']:.4%}) with no available alternative{where}")
+    skipped = f"skipped {n['households']:,} households ({n['share']:.4%}) with no available alternative{where}"
+    show(f"{mark('care', 'warning:')} {skipped}")
 
 
 def _checkpoint(request: RunRequest) -> tuple[RunRequest, Path, SystemGraph] | None:
@@ -1217,5 +1226,7 @@ def say_local(root) -> None:
 
 def say_extends(decl, say: Callable[[str], None] = print) -> None:
     """The first lines of a run or check about extends: the chain, and every file the project replaces or adds."""
-    for line in extends.report(decl.chain, decl.packages, decl.step_changes) + coefficient_rows.said(decl.changed_rows):
+    for line in extends.report(decl.chain, decl.packages, decl.without_scenario().step_changes) + coefficient_rows.said(
+        decl.changed_rows
+    ):
         say(line)

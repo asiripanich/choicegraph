@@ -7,12 +7,15 @@ can change between releases, and no compatibility shims are kept.
 
 ### Results that change
 
-No starter chooses otherwise than with 0.6.0.
+No starter chooses otherwise than with 0.6.0. A `method:` of shadow prices that a project names now starts from its own defaults, not from the settings of the spec's method, so such a project can choose otherwise.
 
 ### Scenarios and large runs
 
 - **A scenario runs only the steps from its change on.** It takes the ones before from the run that it starts from, `runs/base` or that of the scenario it extends, with the same results as a run of every step. The first line says so, such as `taking 33 of 45 steps from runs/base`.
   When the inputs, the skims, the project's Python or choicegraph changed since, every step runs and the line says why. `--cold` runs every step. Studies, goal seek and What did what take steps in the same way ([What a scenario takes from its base](docs/scenario-reuse.md)).
+- **A scenario can find shadow prices by another method.** `steps: {school_location: {shadow_pricing: {method: expected}}}` in a scenario's file, as in project.yaml, so two methods can be compared in one project. Studies, blocks and scenarios that extend it follow. `choicegraph compare`, the app and the AI chat say that
+  two runs used different methods, and Who gains refuses them. A scenario changes nothing else of a step, and the app shows the setting without editing it ([Try another method](docs/models/shadow-pricing.md#try-another-method)).
+- **A `method:` of shadow prices starts from its own defaults.** In `steps:`, a `shadow_pricing:` that names its method used to keep the settings of the spec's own method, so `method: expected` alone was refused in the MTC starter for its `fail_threshold`. **Results can differ** in a project that names the method the spec has and leaves out its other settings: write those too, or leave `method:` out.
 - **The project's own run saves checkpoints after each stage by default**, and so does the run of a scenario that another one extends: `save: {checkpoints: auto}`. It takes some disk space; `none` turns it off. `stages` is new beside `all` and a list of steps ([Checkpoints as the run goes](docs/models/call.md#checkpoints-as-the-run-goes)).
 - **A run in blocks makes checkpoints, and carries on from one.** A run with `--checkpoint`, or `save: {checkpoints: all}`, uses every core as any other. `choicegraph run --from` and **Only what changed** in the app carry on in any number of
   blocks, whatever the number of the run that they start from, with the same choices as a whole run. `--workers`, `--blocks` and `--memory` go with both ([Checkpoints of a run in blocks](docs/models/call.md#checkpoints-of-a-run-in-blocks)).
@@ -29,6 +32,8 @@ No starter chooses otherwise than with 0.6.0.
 
 ### Commands
 
+- **A run that looks wrong says so.** choicegraph finds people crowded into a few zones by shadow prices on a small sample, a loop that stopped before it settled and households left out, and says what to do. `run` and `compare` print it as a warning, Results shows a line under the title,
+  and an AI chat is told it before the numbers. A run that finds nothing says nothing. `state/shadow_prices/` has a column `balance`, and `outputs/loop.parquet` a column `until` ([A run that looks wrong](docs/run-output.md#a-run-that-looks-wrong)).
 - **`choicegraph check --data` checks your data before a run.** It loads the input tables and skims as a run does, runs no model, and reports everything at once: rows that break `entities.yaml`, links to nothing, zones that the skims lack, and NaN, infinite or negative skim values that a run would not look at.
   It also names the columns that models read and nothing declares ([Check the data](docs/cli.md#check-the-data)).
 - **A run stops on an infinite value.** A column with a type that held `inf` or `-inf` passed the input checks unless a `min:` or `max:` caught it. It now fails them.
@@ -44,6 +49,13 @@ No starter chooses otherwise than with 0.6.0.
 
 ### The app and the AI chat
 
+- **Explain shows why a group chose an alternative more than others, for every model.** **A whole model** lists the share of each alternative and the groups that chose it most, by what the model goes by, such as income, cars or the hour. Click a group, and bars go from the share of everyone to its own, part by part of the utility, each with its coefficients.
+  It works for every kind of run, not only with `method: eet`. The slider that made one part count for more or less is gone from the app; `choicegraph explain --what-if` still answers it ([Explain a whole model](docs/ui-whole-model.md)).
+- **Explain draws the shares if only one thing changed.** The curve beside **Income**, or another number that the model goes by, gives everyone the same value, keeps all else as it was, and asks the model again. Rings show what each group chose in the run. One choice of one person has the same curve
+  ([If only one thing changed](docs/ui-whole-model.md#if-only-one-thing-changed)).
+- **A group of one whole number is called by it.** In Results, a first group with nobody but those with 0 said **Under 1**. It now says **0**.
+- **The app opens the folder of your project.** The folder button beside the project's name opens it in Finder, File Explorer or the file manager of Linux, from any screen. **Settings files** has **Open folder** too, beside the path. Where the app runs on another computer, it gives you the path to copy
+  ([Open the project's folder](docs/ui-project.md#open-the-projects-folder)).
 - **The Run tab shows a study as one.** **Times of** lists a study once, with whether it is running, how many of its runs are done and **Stop**. A single run of it could stay picked, which said **finished** beside the study's count while its other runs still ran.
 - **The map of Results stays where you moved it.** Choosing another **By zone of**, **Show** or choice model used to draw the whole region again. It now keeps your zoom and position, on the map of Who gains too.
 - **Explain shows why the likeliest alternative was not chosen.** In a run with `method: eet`, **What was available** draws each alternative's utility as its deterministic part and its random draw, highest total first, with how far each
@@ -63,8 +75,8 @@ No starter chooses otherwise than with 0.6.0.
 - **The app says to open only projects that you trust** where you pick a folder, as a project can run code. [SECURITY.md](https://github.com/asiripanich/choicegraph/blob/main/SECURITY.md) says how to report a weakness in private.
 - **The range of a change says what it holds.** It holds the average change of many runs 95 times in 100. `compare`, the app, the AI chat and the docs used to say so of the change in any other run, which falls in it less often, about 86 times in 100 in a test. No range is
   worked out otherwise. Where no household changed a row, it says `none changed` in place of a range with no width. [How sure is a forecast?](docs/how-sure.md#how-to-read-it) explains the method with a picture and a test of 40 seeds.
-- **The app that `choicegraph ui` opens is called the app, and the one on this site the app, online.** The docs, Help and the messages used to say "the browser app" and "in a browser tab". The first lines of
-  [the app, online](docs/in-your-browser.md) say that everything runs on your own computer. The command, the settings and the addresses of the pages are the same.
+- **The app that `choicegraph ui` opens is called the installed app, and the one on this site the no-install version.** The docs, Help and the messages used to say "the browser app" and "in a browser tab". The first lines of
+  [Try it in your browser](docs/in-your-browser.md) say that everything runs on your own computer. The command, the settings and the addresses of the pages are the same.
 - **The Project tab of the app is grouped by what you came to do.** Its pages stand under Inputs, Model, Runs and Files. The number of households, the memory and the cores are on one page, constants are beside options, and a folder is beside the files that it holds.
   A setting that stays on this computer has a badge that says so ([Project settings](docs/ui-project.md)).
 - **The list at the left of Results says what to look at, and a choice model has tabs for how.** **Whole run** has Overview, Roads, Transit, Who gains and Run details, each where a run has it. Roads and Transit say how much more or less is driven, and how many more or fewer
@@ -82,13 +94,13 @@ No starter chooses otherwise than with 0.6.0.
 - **An AI chat says who gains, and which change did what.** Ask who is better or worse off, and `choicegraph mcp` answers with dollars and minutes a day for each group. Ask which of a scenario's changes mattered, and it makes the runs that tell them apart and gives each its share. Both come with a chart ([Ask from an AI chat](docs/ai-chat.md#who-gains-and-which-change-did-what)).
 - **One page shows what each way in can do.** [What you can do, and where](docs/features.md) has a row for each thing to do, and says for Python, the command line, the app and the AI chat whether it can, cannot yet, or is meant not to.
 
-### The app, online, and the examples
+### Try it in your browser, and the examples
 
-- **The app, online, runs several seeds.** **Runs with other seeds** is in its Run form, with no limit: the runs go one after the other, and Results pairs them and shows their range.
+- **The no-install version runs several seeds.** **Runs with other seeds** is in its Run form, with no limit: the runs go one after the other, and Results pairs them and shows their range.
   Before they start, the form says about how long they take. A saved run there takes about a tenth of the memory that it took ([Several seeds, for a range](docs/in-your-browser.md#several-seeds-for-a-range)).
-- **Brisbane with all its zones runs in the app, online.** On a computer, the list of examples has **Brisbane, all zones**: 2,121 zones and 20,000 homes, without road traffic. Its 57 MB of data come from [choicegraph-data](https://github.com/asiripanich/choicegraph-data),
+- **Brisbane with all its zones runs in the no-install version.** On a computer, the list of examples has **Brisbane, all zones**: 2,121 zones and 20,000 homes, without road traffic. Its 57 MB of data come from [choicegraph-data](https://github.com/asiripanich/choicegraph-data),
   and the browser keeps them for the next visit. A phone gets the small Brisbane ([Brisbane with all its zones](docs/in-your-browser.md#brisbane-all-zones)).
-- **The app, online, has an example with road traffic.** On a computer, **San Francisco Bay Area, with road traffic** puts the car trips on MTC's 2015 roads with AequilibraE, and gives the slower times back to
+- **The no-install version has an example with road traffic.** On a computer, **San Francisco Bay Area, with road traffic** puts the car trips on MTC's 2015 roads with AequilibraE, and gives the slower times back to
   the models until the trips settle. A phone shows its saved run. Its traffic is made up. The docs site serves AequilibraE 2.0.0 for it, compiled from the source on PyPI with three lines changed
   ([Traffic on the roads](docs/in-your-browser.md#traffic-on-the-roads)).
 - **A map can be of larger zones, when nobody has the shapes of the zones.** `of:` under `map:` in `project.yaml` names the column that says which larger zone each zone is in. The maps of the app draw the larger zones, colour
@@ -102,7 +114,7 @@ No starter chooses otherwise than with 0.6.0.
 - **The app no longer stops for a moment at a word with many spaces after it** in the box of a formula, and a coefficient's name with many spaces is read at once.
 - **The app checks the name of a page file before it looks for it**, which matters on Windows.
 - **The app no longer loses a click when an answer comes in the middle of it.** The answer could move the button away before the click ended. It now waits until the button is let go, for a second at most.
-- **Who gains no longer names a file that is the same in both runs.** Where the base came from another computer, or from the examples of the app, online, it could say "Windows.py is not in these numbers", though the scenario
+- **Who gains no longer names a file that is the same in both runs.** Where the base came from another computer, or from the examples of the no-install version, it could say "Windows.py is not in these numbers", though the scenario
   changed no such file.
 - **The numbers under the colours of a zone map no longer run into each other.** From a thousand on the key writes them short, as `+2.5k`, `+10k` or `+1.5M`. The list beside the map and the map's own values are written in full, as before.
 

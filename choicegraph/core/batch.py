@@ -389,7 +389,9 @@ class _Known:
             began = datetime.fromisoformat(str(meta["started"])).timestamp()
             if any(f.stat().st_mtime > began for f in files):  # another file by now
                 return False
-            return not other_people(start, saved) and not told_differently(Results.of(self.base, READER), saved)
+            return not other_people(start, saved) and not told_differently(
+                Results.of(self.base, READER), saved, prices=False
+            )
         except (SpecError, OSError, ValueError, KeyError):
             return False
 
@@ -567,5 +569,6 @@ def _said(scenario: Scenario) -> str:
         scenario.options,
         own,
         *([specs] if specs else []),
+        *([steps] if (steps := [layer.steps for layer in scenario.layers if layer.steps]) else []),
     ]
     return json.dumps([number(p) if isinstance(p, dict) else p for p in parts], sort_keys=True, default=str)

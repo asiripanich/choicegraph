@@ -7,6 +7,8 @@ all worked out again from the saved run as `choicegraph explain` does (core.save
 
 from __future__ import annotations
 
+import ast
+from collections.abc import Collection
 from dataclasses import dataclass
 
 import polars as pl
@@ -73,7 +75,7 @@ def read(part: Project, model: str, key: int, every_zone: bool = False) -> Space
 
 def draws_zones(run: OpenRun, options: Options, model: str) -> bool:
     """Whether the model chooses among a sample of the zones."""
-    spec = _spec(options, model)
+    spec = spec_of(options, model)
     return spec is not None and spec.sample is not None and spec.alternatives_from == run.tables.zones
 
 
@@ -116,18 +118,19 @@ class Known:
     values: list[float | None]  # of every zone, in the order of the table
 
 
-def zones_read(run: OpenRun, part: Project, options: Options, model: str, key: int) -> list[Known]:
-    """The numbers of a zone that this model knows of its chooser: how much there is in reach of home, say. Of a model that chooses
-    a zone they are parts of each option, so there are none here."""
-    zones, spec = run.tables.zones, _spec(options, model)
-    if zones is None or spec is None or spec.alternatives_from == zones:
+def zone_columns(run: OpenRun, spec: object, ends: Collection[str]) -> list[tuple[str, str]]:
+    """(the links that lead to a zone, a column of it) of every one that a model reads at a zone of its choosers, in the order they are
+    met. ends: what the spec calls those zones in its `od:`, such as orig."""
+    zones = run.tables.zones
+    if zones is None or not isinstance(spec, ChoiceModel):
         return []
     table, entity = spec.choosers, run.decl.entities[zones]
     has = {name for name, about in entity.attrs.items() if not about.codes} | run.columns.made(zones)
-    found = dict[tuple[str, str], None]()  # (the links to the zone, a column of it), in the order they are met
+    has |= entity.derived.keys() - entity.of_groups
+    found = dict[tuple[str, str], None]()
     for ref in sorted(spec.requires(), key=str):
-        if ref.ns == ORIGIN and ref.name in has and (at := spec.od.get(ORIGIN)) is not None:
-            found[_path(table, at), ref.name] = None
+        if ref.ns in ends and ref.name in has and (at := spec.od.get(ref.ns)) is not None:
+            found[_path(spec, at), ref.name] = None
     derived = {} if spec.prepare is None else spec.prepare.derived
     for formula in derived.values():
         for name in sorted(cexpr.reads(formula).paths) if isinstance(formula, str) else ():
@@ -135,6 +138,17 @@ def zones_read(run: OpenRun, part: Project, options: Options, model: str, key: i
             links = run.decl.resolve_path(table, name, {zones: {column}}) if column in has else None
             if links is not None and links[0] and links[0][-1].target == zones:
                 found[path, column] = None
+    return list(found)
+
+
+def zones_read(run: OpenRun, part: Project, options: Options, model: str, key: int) -> list[Known]:
+    """The numbers of a zone that this model knows of its chooser: how much there is in reach of home, say. Of a model that chooses
+    a zone they are parts of each option, so there are none here."""
+    zones, spec = run.tables.zones, spec_of(options, model)
+    if zones is None or spec is None or spec.alternatives_from == zones:
+        return []
+    table, entity = spec.choosers, run.decl.entities[zones]
+    found = zone_columns(run, spec, (ORIGIN,))
     out, keys = [], run.columns.stored(zones, entity.key) if found else None
     for path, column in found:
         values, zone = run.columns.stored(zones, column), _reached(part, table, key, path)
@@ -144,7 +158,7 @@ def zones_read(run: OpenRun, part: Project, options: Options, model: str, key: i
     return out
 
 
-def _spec(options: Options, model: str) -> ChoiceModel | None:
+def spec_of(options: Options, model: str) -> ChoiceModel | None:
     """The spec of a model as the run has it; None for one of another kind, or one that can't be read."""
     step = options.step(model)
     try:
@@ -154,10 +168,19 @@ def _spec(options: Options, model: str) -> ChoiceModel | None:
     return spec if isinstance(spec, ChoiceModel) else None
 
 
-def _path(table: str, at: object) -> str:
-    """The links that a spec's `orig:` stands for, from its choosers."""
+def zone_of(spec: object, end: str) -> str | None:
+    """The links that lead from the choosers of a model to one end of its `od:`: orig, where they start, or dest."""
+    at = spec.od.get(end) if isinstance(spec, ChoiceModel) else None
+    return None if at is None or not isinstance(spec, ChoiceModel) else _path(spec, at)
+
+
+def _path(spec: ChoiceModel, at: object) -> str:
+    """The links that an end of a spec's `od:` stands for, from its choosers; what `prepare:` only names again is followed."""
     ns, name = getattr(at, "ns", ""), getattr(at, "name", "")
-    return name if ns in ("", "chooser", table) else f"{ns}.{name}"
+    path = name if ns in ("", "chooser", spec.choosers) else f"{ns}.{name}"
+    formula = None if spec.prepare is None else spec.prepare.derived.get(path)
+    tree = cexpr.parse(formula) if isinstance(formula, str) else None
+    return ast.unparse(tree) if isinstance(tree, ast.Name | ast.Attribute) else path
 
 
 def _reached(part: Project, table: str, key: int, path: str) -> int | None:

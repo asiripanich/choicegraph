@@ -141,8 +141,8 @@ coefficients:
 ```
 
 It may also hold `inputs:`, `skims:` and `options:`, and start from another scenario with `extends: 2050`: write a future year once, with its own `inputs:` and
-`skims:`, and each policy of that year as a scenario that starts from it (`reference/future-years.md`). A policy for some people alone, such as free fares from age 65, goes under `groups:`: the name of a segment of `segments.yaml`, and its own `skims: {times: }` and `constants:` (`reference/one-group.md`). To try other terms in a model, copy its spec and CSV into `scenarios/NAME/PACKAGE/models/`, change the copy, and name the folder with `specs: NAME` (`reference/other-terms.md`); compare a policy only with a run on the same model, so start the policy from that scenario. A scenario cannot change the seed, method, steps or household
-sample: that is another project, which `extends:` the base. `--scenario` also takes the path of a scenario file kept elsewhere, which ends in `.yaml`. When the user works from 2050 from now on, `choicegraph promote 2050 --keep-as today` makes it the project: every scenario keeps its numbers and the saved runs stay good. To give it away, or to change its model alone, `choicegraph new ../bay_2050 --from . --scenario 2050 --with-inputs` saves it as a project of its own (`reference/new-base.md`).
+`skims:`, and each policy of that year as a scenario that starts from it (`reference/future-years.md`). A policy for some people alone, such as free fares from age 65, goes under `groups:`: the name of a segment of `segments.yaml`, and its own `skims: {times: }` and `constants:` (`reference/one-group.md`). To try other terms in a model, copy its spec and CSV into `scenarios/NAME/PACKAGE/models/`, change the copy, and name the folder with `specs: NAME` (`reference/other-terms.md`); compare a policy only with a run on the same model, so start the policy from that scenario. A scenario cannot change the seed, method, steps or household sample: that is another project, which `extends:` the base. `--scenario` also takes the path of a scenario file kept elsewhere, which ends in `.yaml`. When the user works from 2050 from now on, `choicegraph promote 2050 --keep-as today` makes it the project: every scenario keeps its numbers and the saved runs stay good. To give it away, or to change its model alone, `choicegraph new ../bay_2050 --from . --scenario 2050 --with-inputs` saves it as a project of its own (`reference/new-base.md`).
+To compare shadow pricing methods, give a scenario `steps: {school_location: {shadow_pricing: {method: expected}}}`; nothing else of a step can change there. A policy with that method says `extends:` of that scenario, and is compared with its run. For a study, or a run on a sample of the households, prefer `expected`.
 
 1. `choicegraph check . --scenario NAME`.
 2. Run the base and the scenario with the same sample and seed: `choicegraph run .`, then `choicegraph run . --scenario NAME`
@@ -245,8 +245,8 @@ and for tours "Tours in rounds" and for vehicles "Vehicles" in `reference/estima
 `choicegraph ui PROJECT` opens the project in the app, in your browser (experimental; `reference/ui.md`). In a folder without a project, its first page opens
 or makes one. Offer it for seeing or changing things: a model as a table with formulas in plain words, constants and settings, the run order, a run or a
 calibration as it goes, and saved runs side by side. Its Explain tab shows one household's day on a map and why each choice was made: offer it when the
-user asks if the days make sense. **A whole model** there says why many or few took an option, with a slider for a cost or a time that counts for less.
-Its Results tab shows how many could take each option beside how many did: offer it when a share looks wrong. After an edit, its Run tab runs only what
+user asks if the days make sense. **A whole model** there says which groups chose an alternative more, why, part by part of the utility,
+and the shares if only income or another number changed. Its Results tab shows how many could take each option beside how many did: offer it when a share looks wrong. After an edit, its Run tab runs only what
 changed, from a run that kept checkpoints. It works on the project's own files. For yourself, `check`, `spec show`, `compare` and `explain` say the same.
 
 The command serves until it is stopped, so run it in the background, with `--no-open` if the user's browser is not on
@@ -296,5 +296,5 @@ The choices are the same in one piece, in blocks or on several workers. On a com
 
 ## Tell the user
 
-Say what you ran (the command, the sample size, the option values), where the results are, and what is
-not done: a run on 1,000 households is a check, not a result. Say when `check` was clean but no run was made.
+Say what you ran (the command, the sample size, the option values), where the results are, what every `warning:` of it said,
+and what is not done: a run on 1,000 households is a check, not a result. Say when `check` was clean but no run was made.

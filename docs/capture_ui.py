@@ -1,5 +1,5 @@
 """Take the pictures of the app that docs/ui.md, docs/ui-start.md, docs/ui-model.md, docs/ui-scenarios.md, docs/ui-studies.md, docs/ui-run.md, docs/ui-results.md,
-docs/ui-whole-model.md, docs/import-check.md and docs/cli.md show. docs/capture_app.py says which these are, and which script takes the others.
+docs/import-check.md and docs/cli.md show. docs/capture_app.py says which these are, and which script takes the others.
 
     uv run --group browser python docs/capture_ui.py DATA OUT_DIR [CHROMIUM]
 
@@ -28,6 +28,7 @@ from pathlib import Path
 import polars as pl
 from playwright.sync_api import Page, sync_playwright
 
+from choicegraph.ui import own_folder
 from choicegraph.ui.server import App
 from choicegraph.ui.workspace import Workspace
 
@@ -240,6 +241,9 @@ def settings(camera: Camera, project: Path) -> None:
     camera.go("project/files/project.yaml", height=760)
     page.get_by_role("button", name="Next change").click()
     camera.shoot("ui-project-files")
+    page.get_by_role("banner").get_by_role("button", name="Open folder").hover()
+    shown = {"x": 0, "y": 0, "width": 760, "height": 52}
+    page.screenshot(path=camera.out / "ui-open-folder.png", clip=shown)
     page.get_by_role("button", name="Edit as text").click()
     text = page.get_by_label("The text of project.yaml")
     text.fill(text.input_value().replace("method: eet", "method: explicit"))
@@ -552,17 +556,6 @@ def against_activitysim(camera: Camera, folder: Path) -> None:
     why.screenshot(path=camera.out / "ui-against-model.png")
 
 
-def whole_model(camera: Camera, project: Path) -> None:
-    """The Explain tab on a whole model: who drives alone and who does not, and what it takes for more of them to."""
-    page = camera.page
-    command(project, "run", ".").wait()
-    camera.serve(project)
-    camera.go("explain/base/model/tour_mode_choice/0?part=parking&times=0.5", height=700)
-    page.get_by_text("would choose another alternative").wait_for()
-    page.get_by_text("What sets them apart").wait_for()
-    camera.shoot("ui-whole-model")
-
-
 FASTER = """description: trains and buses 20% quicker
 skims:
   times:
@@ -665,6 +658,7 @@ def study(camera: Camera, project: Path) -> None:
 
 def main(data: Path, out: Path, chromium: str | None = None) -> None:
     folder = Path(tempfile.mkdtemp())
+    own_folder._why_not = lambda: ""  # as on a computer with a desktop
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=chromium)
         page = browser.new_context(device_scale_factor=2).new_page()
@@ -693,7 +687,6 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         few_need(camera, folder / "segments", data)
         phone = browser.new_context(device_scale_factor=2, has_touch=True, is_mobile=True).new_page()
         on_a_phone(Camera(phone, out, width=402), project)
-        whole_model(camera, new(folder, "explained", data, "sample: 100%\nmethod: eet\n"))
         scenarios(camera, folder / "bay_area")
         runs(camera, folder / "loop")
         study(camera, project)

@@ -8,6 +8,7 @@ number per zone and segment, the shadow price, added to each zone's utility as t
 term `shadow_price`. A negative price makes a full zone less attractive; the method
 finds the prices that bring each zone's choosers in line with its supply.
 
+
 **Coming from ActivitySim:** ActivitySim's three methods (`ctramp`, `daysim` and `simulation`) are here, set in a
 `shadow_pricing:` block of the location model's own spec in place of `shadow_pricing.yaml`, which the
 [import](https://cg.amarin.dev/stable/import-activitysim.html#shadow-prices) writes for you. A fourth,
@@ -41,6 +42,52 @@ steps:
   activitysim.workplace_location: {shadow_pricing: {max_iterations: 20}}   # the other settings stay
   activitysim.school_location: {shadow_pricing: null}                      # no shadow prices
 ```
+
+A setting alone goes over those that the model has. A `method:` starts from its own defaults, so nothing that was set for another
+method is left.
+
+## Try another method
+
+
+To compare methods in one project, name the other one in a [scenario](https://cg.amarin.dev/stable/scenarios.html), in the same words:
+
+```yaml
+# scenarios/expected_prices.yaml
+steps:
+  school_location: {shadow_pricing: {method: expected}}
+  workplace_location: {shadow_pricing: {method: expected}}
+```
+
+```console
+$ choicegraph run . --scenario expected_prices
+$ choicegraph compare expected_prices
+expected_prices beside base
+note: expected_prices: shadow prices of school_location: base by simulation, expected_prices by expected
+note: expected_prices: shadow prices of workplace_location: base by simulation, expected_prices by expected
+```
+
+- The run takes the steps before the first of these models from the base run, and finds the prices afresh.
+- To test a policy with the new method, write `extends: expected_prices` in the policy's scenario. It is then compared with that run, so
+  the method is the same on both sides. [Who gains](https://cg.amarin.dev/stable/who-gains.html) needs that, and refuses two runs of different methods.
+- `{shadow_pricing: null}` finds no prices, and `{shadow_pricing: {max_iterations: 20}}` keeps the method. A scenario changes nothing else of a step.
+- When a method is to stay, move its `steps:` to project.yaml.
+
+### Which one?
+
+![Students of 10,000 Bay Area households, by method](https://cg.amarin.dev/stable/_images/shadow-methods.svg)
+
+Each bar shows four runs of the Bay Area model that differ only by their seed (choicegraph 0.6.0, all 1,454 zones). The bars on the right are the
+students who would have to move for each of 34 districts to have its share of the school places.
+
+- **For a [study](https://cg.amarin.dev/stable/studies.html), or any run on a sample of the households, use `expected`.** With about three school places to a zone, `simulation`
+  closes zone after zone, and those who choose last go to whatever is left, far away. Where that is depends on luck, so it moves the results more than
+  what the study varies does. `expected` sends a few more students far than `ctramp` and `daysim` do, and keeps closest to the places.
+- **To compare with ActivitySim, keep its method.** The Bay Area and San Diego starters keep `simulation` for that.
+- **It takes longer.** In our test with 200,000 households, the school and work location steps took about five times as long with `expected` as with `simulation`, and
+  six times with `ctramp`.
+
+Balancing probabilities is an established idea: it is how a doubly constrained gravity model is made to fit its trip ends. Here it
+is done person by person.
 
 ## The methods
 
@@ -138,6 +185,29 @@ How many are drawn again depends on how the run draws (workplace location of 500
 The choices are the same as when every logsum is worked out again. The step holds the last round's logsums while it runs, about
 0.3 KB for a person: with the MTC region's 4 million workers it peaked at 3.6 GB in place of 2.5 GB, less than the steps after it take.
 
+## Crowded zones on a small sample
+
+The `simulation` method closes a zone for good once it has its share. With few households a zone's share is only a few people, so most
+zones close early, and the last people who are moved find one or two zones open. All of them go there, however far it is.
+
+![With the simulation method on a small sample, full zones close and stay closed, and the people moved last all go to the one zone still open. With the expected method every zone has a price, and each stays near its share](https://cg.amarin.dev/stable/_images/crowded-zones.svg)
+
+It is luck which zone is last, so a study on a sample can jump from draw to draw. A run says so when
+[1% or more of a model's people are in such zones](https://cg.amarin.dev/stable/run-output.html#a-run-that-looks-wrong). In the MTC starter's model on the Bay Area's
+data, school location with 10,000 households puts one pupil or student in six in them, and with all 2.9 million households none.
+
+For a study on a sample, use the `expected` method. Setting prices from probabilities, not from drawn choices, is an established way, and it
+keeps each zone near its share however small the sample. It takes longer than `simulation`. In project.yaml, or in a
+[scenario](#try-another-method) to compare the two:
+
+```yaml
+steps:
+  activitysim.school_location: {shadow_pricing: {method: expected}}
+  activitysim.workplace_location: {shadow_pricing: {method: expected}}
+```
+
+Its choices are not those of ActivitySim's method, so keep `simulation` for a run that you compare with ActivitySim.
+
 ## Results and saved prices
 
 Every method gives the step's result a `shadow` table with one row per segment and zone:
@@ -154,7 +224,8 @@ The expected, ctramp and daysim methods start from prices already found: inside 
 `choicegraph run . --option shadow_prices=runs/base`, else, in a
 [scenario's run](https://cg.amarin.dev/stable/scenario-reuse.html), from its base run's prices, for each zone whose target
 the scenario leaves the same (`--cold` starts afresh). The simulation method always
-starts afresh, and leaves no prices to keep. With `--option keep_shadow_prices=true` a scenario takes the base run's prices as they
+starts afresh, and leaves no prices to keep. Prices that the base found by another method are not used either: the run
+says of which models, and why. With `--option keep_shadow_prices=true` a scenario takes the base run's prices as they
 are, for every zone, so that only its own changes move people
 ([Who gains](https://cg.amarin.dev/stable/who-gains.html#keep-the-shadow-prices)). A choice among entities in a loop starts from the prices of the iteration
 before.

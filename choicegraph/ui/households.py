@@ -8,6 +8,7 @@ household is there in a tenth of a second. Two pages may ask at once: each run i
     any_of      the number of one of them, at random
     household   one household: its people, trips, stays, cars and choices
     choice      one of these choices: all that it was chosen from, and why this and not another
+    curve       how the probabilities of that choice would be if one thing about the chooser were another
     map_of      where the zones are, and their names
 """
 
@@ -30,6 +31,7 @@ from . import whole_model
 from .choice import ChoiceInWords
 from .dashboard import Dashboard, areas_said
 from .day import DayInWords, asks, id_of, took_in_words
+from .whole_model import WholeModel, column_of
 from .words import Words
 from .workspace import shorter
 
@@ -105,11 +107,14 @@ class Households:
     def choice(self, run: str, key: int, choice: str) -> dict:
         """choice: one of the household's choices, by the id that `household` gives it."""
         with self.opened(run) as r:
-            part, day, chosen = r.household(key)
-            its = next((c for c in chosen if id_of(c) == choice), None)
-            if its is None:
-                raise SpecError(f"household {key} of {run} made no choice {choice!r}")
+            part, day, its = r.choice(key, choice)
             return {"run": run, "household": key, **ChoiceInWords(r, part, day, self.words()).choice(its)}
+
+    def curve(self, run: str, key: int, choice: str, by: str) -> dict:
+        """by: TABLE.COLUMN; "" for the one that says most."""
+        with self.opened(run) as r:
+            part, _, its = r.choice(key, choice)
+            return WholeModel(self, r, run, its.model).curve_of_one(part, its, column_of(by))
 
     def map_of(self, run: str) -> dict:
         """The zones as the map draws them: each at its point, `x` to the east and `y` to the north of the middle, and with its
@@ -218,7 +223,7 @@ class OneRun:
         self.rarity: Rarity = Rarity(self.run.project.log, self.run.project.run_id)
         self.finder: Finder = Finder(self.run, self.rarity)
         self.places: Places = places.of(self.run)
-        self.everyone: Everyone = Everyone(self.run)
+        self.everyone: Everyone = Everyone(self.run, self.options)
         self._days: OrderedDict[int, tuple[Project, Day, list[Choice]]] = OrderedDict()
         self._lock = threading.RLock()
 
@@ -245,6 +250,14 @@ class OneRun:
         while len(self._days) > KEPT:
             self._days.popitem(last=False)
         return found
+
+    def choice(self, key: int, choice: str) -> tuple[Project, Day, Choice]:
+        """One of the choices of a household, by its id."""
+        part, day, chosen = self.household(key)
+        its = next((c for c in chosen if id_of(c) == choice), None)
+        if its is None:
+            raise SpecError(f"household {key} of {self.run.folder.name} made no choice {choice!r}")
+        return part, day, its
 
     @property
     def households(self) -> int:
@@ -279,6 +292,8 @@ def ask(households: Households, route: str, query: Mapping[str, str]) -> dict | 
         return households.household(run, _number(query.get("id", ""), "id"))
     if route == "choice":
         return households.choice(run, _number(query.get("id", ""), "id"), query.get("choice", ""))
+    if route == "choice/curve":
+        return households.curve(run, _number(query.get("id", ""), "id"), query.get("choice", ""), query.get("by", ""))
     if route == "map":
         return households.map_of(run)
     return whole_model.ask(households, route, run, query)

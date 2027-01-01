@@ -77,6 +77,8 @@ class ProjectDecl:
     # steps: of project.yaml, {package: {step label: change}} (None takes the step out), applied to the packages
     # (core.packages.step_changes)
     step_changes: dict[str, dict[str, dict | None]] = field(default_factory=dict)
+    # steps: without the scenario's, as step_changes and step_places are; None: the scenario has none
+    own_steps: tuple[dict[str, dict[str, dict | None]], dict[str, list[Place]]] | None = None
     # "<package>.<step label>" -> where steps: of the project and of those it extends changes it, nearest first
     step_places: dict[str, list[Place]] = field(default_factory=dict)
     # coefficients: of project.yaml and the projects it extends, in the order they apply (core.settings.coefficient_rows)
@@ -179,6 +181,10 @@ class ProjectDecl:
                 constants = scenarios.apply_constants(constants, layer)
             if chosen is not None:
                 chosen = replace(chosen, inputs=change_to(raw.get("inputs") or {}, inputs or {}))
+            steps = extends.over(resolved, chosen.layers if chosen is not None else ())
+            if steps.own:
+                assert chosen is not None
+                chosen = replace(chosen, steps=steps.own)
             stores = parse_catalog(skims, named_by)
             if scaling is not None and not stores:
                 raise SpecError(
@@ -212,8 +218,11 @@ class ProjectDecl:
                 heartbeat=here.heartbeat,
                 constants=constants,
                 scenario=chosen,
-                step_changes=step_changes.parse(raw.get(step_changes.KEY), packages, written=resolved.step_places),
-                step_places=resolved.step_places,
+                step_changes=step_changes.parse(steps.changes, packages, written=steps.places),
+                step_places=steps.places,
+                own_steps=(step_changes.parse(raw.get(step_changes.KEY), packages), resolved.step_places)
+                if steps.own
+                else None,
                 changed_rows=resolved.rows,
                 fetch=parse_fetch(
                     raw.get(FETCH), resolved.origins, {layer.label: layer.folder for layer in resolved.chain}
@@ -224,6 +233,11 @@ class ProjectDecl:
             base = replace(decl, options={k: v for k, v in options.items() if k in declared})
             project_options.check(layer.options, base, f"{layer.label}: options:")
         return decl
+
+    def without_scenario(self) -> ProjectDecl:
+        """The project as it reads its packages without the scenario: their files, coefficient rows and steps."""
+        changes, places = self.own_steps or (self.step_changes, self.step_places)
+        return replace(self, scenario=None, step_changes=changes, step_places=places, own_steps=None)
 
     def load_package(self, name: str) -> PackageDecl:
         """One of the project's packages, its files looked up along the chain and its steps changed as

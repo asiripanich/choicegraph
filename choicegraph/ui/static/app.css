@@ -106,6 +106,10 @@ b, strong { font-weight: 600; }
 .others:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .others + .proj { margin-left: 0; }
 .others + .proj::before { content: "/"; margin-right: 10px; font-weight: 400; color: var(--mut); }
+.ofolder { position: relative; flex: none; margin: 0 -4px 0 -6px; white-space: normal; }
+.ofolder path { fill: none; stroke: currentColor; }
+.ofolder .pop { left: 0; right: auto; width: 320px; font-size: var(--t-body); }
+.ofolder .pop p { margin-bottom: 8px; }
 .ext { flex-shrink: 1000; color: var(--mut); font-size: var(--t-body); }
 .tabs { display: flex; gap: 2px; margin-left: 18px; }
 .tab { border: 0; background: transparent; border-radius: 7px; padding: 6px 13px; color: var(--mut); }
@@ -779,6 +783,7 @@ details.summary summary { cursor: pointer; }
 .cwarned { display: grid; gap: 5px; padding: 9px 14px; border-radius: 9px; background: var(--bad-bg); color: var(--bad); font-size: var(--t-body); }
 .compare .cwarned p { margin: 0; }
 .cwarned .link { color: inherit; white-space: nowrap; }
+.rtop .cwarned { margin-top: 8px; }
 .cwho { display: flex; flex-direction: column; gap: 12px; }
 .cwho-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .cwho-head h2 { font-size: var(--t-head); }
@@ -1177,6 +1182,7 @@ details.summary summary { cursor: pointer; }
 .mono, .txt, .opt, .kc, .kh, .mn, .slink, .diff, .chlist, .console { font-variant-ligatures: none; }
 
 @media (max-width: 1250px) { .ext { display: none; } }  /* else Help is cut off at the right */
+@media (max-width: 1100px) { .ofolder { display: none; } }  /* else nothing is left of a long name; Settings files has the button too */
 @media (max-width: 1050px) { .brand:has(~ .others) { display: none; } }  /* the mark stays; else Help is cut off, or takes a row more */
 @media (max-width: 1100px) {
   .also { margin-left: 0; padding-bottom: 6px; }
@@ -1235,6 +1241,9 @@ details.summary summary { cursor: pointer; }
   .top { height: auto; min-height: 52px; flex-wrap: wrap; padding: 6px 12px; }
 }
 @media (max-width: 500px) {
+  .ceditor { grid-template-columns: minmax(0, 1fr); }  /* the columns above, what one holds below */
+  .ccols { border-right: 0; border-bottom: 1px solid var(--line); }
+  .ccols-list { height: 200px; }
   .look { display: none; }  /* else the header takes a row more: Help has the choice */
   /* two rows, whatever the project is called: its name gives way, and nothing is said when nothing is wrong */
   .brand, .right > .fits, .right > .mut, .nofit .found { display: none; }

@@ -63,6 +63,7 @@ class LoopState:
             "demand_change": change,
             "trips": sum(m.total() for m in self.averages().values()),
             "skim_change": self.skim_change,
+            "until": until,
             "converged": until is not None and change is not None and change < until,
             "reported": self.reported,
         }

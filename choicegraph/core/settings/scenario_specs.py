@@ -24,9 +24,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..._near import closest
-from ..._yaml import model_file
+from ..._yaml import SOLVE_KEYS, model_file
 from ...errors import SpecError
 from ...spec_files import names_in_spec
+from ..packages.step_changes import PRICES
 
 if TYPE_CHECKING:
     from .scenarios import Scenario
@@ -153,9 +154,12 @@ def _check(specs: Specs, package: str, mine: dict[Path, Path], roots: Sequence[P
         for key in dict.fromkeys([*now, *solve, *before, *solved]):
             one, other = ({**s, **t}.get(key) for s, t in ((now, solve), (before, solved)))
             if key != "description" and one != other:
+                how = ""
+                if key in SOLVE_KEYS:
+                    how = f"; how shadow prices are found goes in the scenario's file: steps: {rel.stem}: {{{PRICES}: ...}}"
                 raise SpecError(
                     f"{said}: {key}: is a setting of the step, and {specs.what} runs its base's steps: leave it as the "
-                    f"project has it ({'without it' if other is None else other})"
+                    f"project has it ({'without it' if other is None else other}){how}"
                 )
 
 

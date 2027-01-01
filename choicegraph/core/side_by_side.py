@@ -45,7 +45,8 @@ from .launch import (
 )
 from .parallel import budget
 from .reporting.colour import mark, show
-from .saved import runs, seeds, study_runs, warm
+from .reporting.words import note
+from .saved import review, runs, seeds, study_runs, warm
 from .saved.seeds import Record as SeedsRecord
 from .settings.project_decl import ProjectDecl
 from .settings.scenarios import is_path
@@ -329,6 +330,8 @@ def run_each(args) -> int:
     for run in todo:
         ok = mark("good", "finished") if run.code == 0 else mark("bad", f"failed (exit code {run.code})")
         show(f"  {run.what}: {ok} in {run.seconds:.0f} s, {run.folder or 'not saved'}")
+        for found in review.findings(run.folder) if run.code == 0 and run.folder else ():
+            show(f"    {note(found.text, 'warning')}")
     if args.seeds is not None and args.scenario:
         _say_base_seeds(several, base)
     return 0 if all(run.code == 0 for run in todo) else 1

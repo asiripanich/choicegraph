@@ -24,6 +24,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | You want to | Python | Command line | App | AI chat |
 | --- | --- | --- | --- | --- |
 | See what the project holds | ✅ `Project`, `Project.plan`, `Project.models` | ✅ `config` | ✅ Project, Models | ✅ `about_project` |
+| Open the project's folder | ○ | ○ | ✅ beside the project's name, Project › Settings files | ○ |
 | Read a model's terms and coefficients | ✅ `load_spec`, `load_coefficients` | ✅ `spec show`, `coefficients` | ✅ Models | ✅ `coefficients` |
 | See the tables and their columns | ✅ `Project.view` | ✅ `tables` | ✅ Project › Tables and columns | ○ |
 | See what feeds what | ✅ `Project.graph` | ✅ `graph`, `trace` | ✅ Run, Models | ○ |
@@ -65,6 +66,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | You want to | Python | Command line | App | AI chat |
 | --- | --- | --- | --- | --- |
 | List, save and reopen runs | ✅ `cg.load`, `Project.save` | ✅ `list` | ✅ Results | ✅ `about_project` |
+| Hear when a [finished run looks wrong](run-output.md#a-run-that-looks-wrong) | ○ | ✅ `run`, `compare` | ✅ Results | ✅ `results` |
 | Read totals and shares | ✅ `Project.summaries` | ✅ `compare` | ✅ Results | ✅ `results` |
 | Compare one run with another | ○ | ✅ `compare` | ✅ Results | ✅ `results` |
 | Look at one group of people | ✅ `ChoiceLog` | ✅ `compare --segment` | ✅ Results | ✅ `results` |
@@ -78,7 +80,9 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | Read every choice of a run | ✅ `ChoiceLog`, `LogQuery`, `Project.sample_rate` | ○ | ✅ Explain | ✕ never a household |
 | Follow a household through its day | ○ | ✕ needs a screen | ✅ Explain | ✕ never a household |
 | Ask why somebody chose something | ✅ `Project.explain`, `Explanation` | ✅ `explain` | ✅ Explain | ✕ never a household |
-| Explain a whole model, and ask what if | ✅ `Project.explain` | ✅ `explain --what-if` | ✅ Explain | ○ |
+| Explain a whole model | ✅ `Project.explain` | ✅ `explain` | ✅ Explain | ○ |
+| Ask what if a part of the utility counted more | ✅ `Project.explain` | ✅ `explain --what-if` | ○ | ○ |
+| See the shares if only income changed | ○ | ✕ needs a screen | ✅ Explain | ○ |
 | See what people could choose | ✅ `ModelCall` | ○ | ✅ Results | ○ |
 | Compute one model without a run | ✅ `Project.model`, `ModelCall` | ○ | ○ | ○ |
 | See the time and memory of a run | ○ | ✅ `compare`, `list` | ✅ Results › Run details | ○ |

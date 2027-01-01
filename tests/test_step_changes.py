@@ -354,3 +354,11 @@ def test_a_wrong_change_is_placed_in_the_project_that_makes_it(parent, tmp_path,
         with pytest.raises(SpecError, match="steps: ") as e:
             choicegraph.open(project)
         assert f"{Path(parent.name) / 'project.yaml'}:{line}: " in str(e.value)
+
+
+def test_a_method_replaces_the_settings_below_it_and_a_setting_alone_does_not():
+    below = {"a.b": {"shadow_pricing": {"method": "simulation", "max_iterations": 20}}}
+    named, one = ({"a.b": {"shadow_pricing": its}} for its in ({"method": "expected"}, {"max_iterations": 5}))
+    assert step_changes.combine(below, named) == named
+    both = step_changes.combine(below, one)["a.b"]["shadow_pricing"]
+    assert both == {"method": "simulation", "max_iterations": 5}
