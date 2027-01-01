@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3c722de879147b998d2ddeaade8d57d8db4e6fcd">3c722de</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/89fd05ec7059508c9dfb2a64a732e05b5b8217e4">89fd05e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -527,8 +527,8 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </div>
 </li>
 </ol>
-<p>Then check it, run it and compare it as any other scenario. <code class="docutils literal notranslate"><span class="pre">lint</span></code> checks the copied model as it checks the project's own, and <code class="docutils literal notranslate"><span class="pre">config</span></code> lists each file that the scenario brings:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> . <span class="na">--scenario</span> car_nest
+<p>Then check it, run it and compare it as any other scenario. <code class="docutils literal notranslate"><span class="pre">check</span></code> checks the copied model as it checks the project's own, and <code class="docutils literal notranslate"><span class="pre">config</span></code> lists each file that the scenario brings:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">check</span> . <span class="na">--scenario</span> car_nest
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> . <span class="na">--scenario</span> car_nest
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> car_nest
 </pre></div>
@@ -548,7 +548,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <td><p>it stands for the project's file of the same path, for every step, logsum and sample that reads that file</p></td>
 </tr>
 <tr class="row-odd"><td><p>a CSV of coefficients</p></td>
-<td><p>it is read <strong>as it is</strong>: the rows that <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> changes, those of a calibration too, were for the project's CSV and don't go over this one. <code class="docutils literal notranslate"><span class="pre">lint</span></code> says so</p></td>
+<td><p>it is read <strong>as it is</strong>: the rows that <code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> changes, those of a calibration too, were for the project's CSV and don't go over this one. <code class="docutils literal notranslate"><span class="pre">check</span></code> says so</p></td>
 </tr>
 <tr class="row-even"><td><p>a spec without its CSV</p></td>
 <td><p>it reads the project's coefficients, with the rows that the project changes</p></td>

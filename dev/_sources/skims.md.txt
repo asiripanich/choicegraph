@@ -160,7 +160,7 @@ def roads(step):
   before it), and an older one while it holds a matrix that they do not. It deletes the others.
 - The choice log adds the version, its digest and its iteration to each model's
   record in `log.skims`.
-- `choicegraph lint` checks that a step writes only the skims it names.
+- `choicegraph check` checks that a step writes only the skims it names.
 - Inside a [`loop:`](models/loops.md) of `run:` the loop sets how many versions are kept
   (`keep_versions:`), and `log.loops` records the largest skim change of each
   iteration.

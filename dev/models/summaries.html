@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3c722de879147b998d2ddeaade8d57d8db4e6fcd">3c722de</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/89fd05ec7059508c9dfb2a64a732e05b5b8217e4">89fd05e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -531,7 +531,7 @@ other summaries is worked out from them, so the combine phase loads no household
 <p>Three kinds of summary are worked out in the combine phase from every household's rows instead, which
 loads the columns they read for the whole region: a Python summary with <code class="docutils literal notranslate"><span class="pre">reads:</span></code> of a household table,
 a summary that reads skims (<code class="docutils literal notranslate"><span class="pre">skim(...)</span></code>, in it or in a derived column it reads), and one that reads a
-derived column of a zone that adds up households. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span> <span class="pre">--blocks</span></code> lists them. A summary of a
+derived column of a zone that adds up households. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span> <span class="pre">--blocks</span></code> lists them. A summary of a
 table every block holds whole, such as zones, is worked out once, in the combine phase.</p>
 <p><code class="docutils literal notranslate"><span class="pre">summaries.yaml</span></code> sits in the package's <code class="docutils literal notranslate"><span class="pre">models/</span></code>, with the specs. A project's own file adds to the one of
 the extension package or parent project it overlays, by name: a summary of a name the parent has replaces
@@ -550,10 +550,10 @@ project can give a target to a summary its parent declares.</p>
 </div>
 <p>Write <code class="docutils literal notranslate"><span class="pre">summaries:</span> <span class="pre">{}</span></code> to take none of the parent's summaries (and none of their targets), and
 <code class="docutils literal notranslate"><span class="pre">targets:</span> <span class="pre">{}</span></code> to take none of its targets.</p>
-<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> checks that each table is declared and that some step or declaration makes each column.
-A summary of your own that the run cannot work out stops lint. One of the parent's does not: a project that
+<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span></code> checks that each table is declared and that some step or declaration makes each column.
+A summary of your own that the run cannot work out stops <code class="docutils literal notranslate"><span class="pre">check</span></code>. One of the parent's does not: a project that
 runs fewer steps than its parent (no trips, say) leaves out each parent summary that reads a column no step
-of its run makes, and lint and the run say which, and why. Lint also warns when your file writes again a
+of its run makes, and <code class="docutils literal notranslate"><span class="pre">check</span></code> and the run say which, and why. <code class="docutils literal notranslate"><span class="pre">check</span></code> also warns when your file writes again a
 summary that one of the parent's Python summaries takes, since that summary then gets your table.</p>
 </section>
 <section id="targets">
@@ -612,7 +612,7 @@ TNC_SHARED,<span class="m">0.0004</span>,,<span class="m">5610</span>,no,two tou
 <code class="docutils literal notranslate"><span class="pre">hi</span></code> of a distribution's bins), then <code class="docutils literal notranslate"><span class="pre">target</span></code>. It may have <code class="docutils literal notranslate"><span class="pre">tolerance</span></code> (that row's own, blank for the
 target's), <code class="docutils literal notranslate"><span class="pre">n</span></code> (the observations behind the value: a row is then held <a class="reference internal" href="../calibration-targets.html#how-sure-is-a-target"><span class="std std-ref">no tighter than they can
 say</span></a>), <code class="docutils literal notranslate"><span class="pre">use</span></code> (<code class="docutils literal notranslate"><span class="pre">no</span></code>: shown, and not counted) and <code class="docutils literal notranslate"><span class="pre">note</span></code>. A group with no row has no target, so a target
-can be for a few rows of a summary. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> checks the file against the summary.</p>
+can be for a few rows of a summary. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span></code> checks the file against the summary.</p>
 <p>Every run of a project with targets prints a line for each and writes
 <code class="docutils literal notranslate"><span class="pre">outputs/&lt;package&gt;/targets/&lt;name&gt;.csv</span></code>:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>targets: work_tour_modes: 13 of 20 target rows inside (1 more not used); furthest: DRIVEALONEFREE is 0.472 against 0.378 (tolerance 0.0129)

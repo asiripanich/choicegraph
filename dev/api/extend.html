@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3c722de879147b998d2ddeaade8d57d8db4e6fcd">3c722de</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/89fd05ec7059508c9dfb2a64a732e05b5b8217e4">89fd05e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -474,11 +474,11 @@ that only writes columns (then <cite>chooses</cite> is False).</p>
 everything else in the kind is given what it returns (<cite>run</cite> as <cite>step.options</cite>). <cite>model</cite> is the parsed spec, <cite>given</cite>
 the step's <cite>with:</cite> and, when the step finds shadow prices, how as <cite>shadow_pricing</cite>, and <cite>decl</cite> what the project
 declares (<cite>decl.link(&quot;tours&quot;, &quot;person&quot;)</cite>). It raises SpecError for a setting the kind cannot take, in words that
-start at the setting (&quot;with: takes ...&quot;): lint reports it, and a run stops with it before the step does anything.
+start at the setting (&quot;with: takes ...&quot;): check reports it, and a run stops with it before the step does anything.
 A kind without <cite>options</cite> takes no settings.</p>
 <p><cite>writes(model, options)</cite> and <cite>reads(model, options)</cite> list what the kind touches besides its spec and its choice, as a
-python step's writes: and reads: do (<cite>[&quot;trips&quot;, &quot;tours.stops&quot;]</cite>: <cite>trips</cite> for new rows of it); lint, the graph
-and key numbering use them. Lint reports a column in <cite>reads</cite> that a setting names and no table has. <cite>plain</cite> says the
+python step's writes: and reads: do (<cite>[&quot;trips&quot;, &quot;tours.stops&quot;]</cite>: <cite>trips</cite> for new rows of it); check, the graph
+and key numbering use them. Check reports a column in <cite>reads</cite> that a setting names and no table has. <cite>plain</cite> says the
 kind makes one plain choice per chooser, so <cite>cg.model</cite> may compute utilities for it alone.</p>
 <p><cite>on_survey(step, model, observed)</cite> is for a kind that chooses in rounds only because a choice settles what the next
 row reads (where a stop ends, the next one starts). A survey holds all of that, so each row is one plain choice and
@@ -687,7 +687,7 @@ what a python step lists under reads: and writes:, from those settings.</p>
 run in blocks then runs the step in every block, on that block's households, and the combine phase calls
 <cite>join(options, saves, folder, partitioned, package)</cite> with the blocks' save folders in block order, the run's
 folder, the tables that blocks divide and the name of the package the step is in, so the blocks' files become the run's. <cite>check(options, decl,
-known)</cite> returns what lint reports about the names in the settings (known(table): the columns the table has).
+known)</cite> returns what check reports about the names in the settings (known(table): the columns the table has).
 <cite>skims(options)</cite> names the skims the step reads through <cite>step.skims</cite>, as a python step's skims: does.
 <cite>meets(options)</cite> says why households meet inside the step (&quot;a mean of all vehicles&quot;), or None, as a Kind's does: a
 run in blocks runs any other step once in each block, on that block's households alone. <cite>summed</cite> is a Kind's too.

@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3c722de879147b998d2ddeaade8d57d8db4e6fcd">3c722de</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/89fd05ec7059508c9dfb2a64a732e05b5b8217e4">89fd05e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -635,7 +635,7 @@ like any other. <code class="docutils literal notranslate"><span class="pre">cho
 <ul class="simple">
 <li><p>A pattern is a skim's name without its period: <code class="docutils literal notranslate"><span class="pre">*</span></code> is any text and <code class="docutils literal notranslate"><span class="pre">a|b</span></code> either. The number, 0 or more, goes for every
 period and for everything that reads the skim: models, derived columns and steps.</p></li>
-<li><p>A pattern that fits no skim is an error, and so are two that fit the same skim. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span> <span class="pre">.</span> <span class="pre">--scenario</span> <span class="pre">NAME</span></code>
+<li><p>A pattern that fits no skim is an error, and so are two that fit the same skim. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span> <span class="pre">.</span> <span class="pre">--scenario</span> <span class="pre">NAME</span></code>
 finds both once the skim store is made.</p></li>
 <li><p>A skim that a step of the run writes, such as the car times of a <a class="reference internal" href="models/loops.html"><span class="std std-doc">road assignment</span></a>, cannot be scaled.</p></li>
 <li><p>Every cell is scaled, also one that stands for &quot;no path&quot;, such as 999.</p></li>
@@ -652,14 +652,14 @@ scale takes the scenario's number, and a scenario that names its own skims leave
 </section>
 <section id="run-it">
 <h2>Run it<a class="headerlink" href="#run-it" title="Link to this heading">¶</a></h2>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> . <span class="na">--scenario</span> dearer_driving
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">check</span> . <span class="na">--scenario</span> dearer_driving
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">config</span> . <span class="na">--scenario</span> dearer_driving
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> . <span class="na">--scenario</span> dearer_driving
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">status</span> dearer_driving
 </pre></div>
 </div>
 <p>In <a class="reference internal" href="ui-run.html#start-a-run"><span class="std std-ref">the app</span></a>, tick the project as it is and your scenarios on the Run tab: they go one after the other, and one click compares them.</p>
-<p><code class="docutils literal notranslate"><span class="pre">lint</span></code> checks the changes, the coefficients too. Without <code class="docutils literal notranslate"><span class="pre">--scenario</span></code> it checks only that each scenario's file can be read, and names them. <code class="docutils literal notranslate"><span class="pre">config</span></code> shows every setting with the file
+<p><code class="docutils literal notranslate"><span class="pre">check</span></code> checks the changes, the coefficients too. Without <code class="docutils literal notranslate"><span class="pre">--scenario</span></code> it checks only that each scenario's file can be read, and names them. <code class="docutils literal notranslate"><span class="pre">config</span></code> shows every setting with the file
 it came from. <code class="docutils literal notranslate"><span class="pre">status</span></code> says which steps an edit to the scenario made stale.</p>
 <p>The run is saved to <code class="docutils literal notranslate"><span class="pre">runs/dearer_driving/</span></code>, unless <code class="docutils literal notranslate"><span class="pre">--name</span></code> gives another name. <a class="reference internal" href="run-output.html#the-folder"><span class="std std-ref">Its <code class="docutils literal notranslate"><span class="pre">config/</span></code></span></a> keeps a copy of the
 scenario file, its CSVs and its specs, so you can edit the scenario and still read the old run.</p>
@@ -679,7 +679,7 @@ as the project's are.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">run.json</span></code> has the path under <code class="docutils literal notranslate"><span class="pre">scenario_file</span></code>: from the project's folder for a file inside it, so the project can be moved, else
 the whole path. <code class="docutils literal notranslate"><span class="pre">status</span></code>, and a run carried on from a checkpoint, read the file there. Once it is gone, <code class="docutils literal notranslate"><span class="pre">status</span></code> reads the copy
 in the run's <code class="docutils literal notranslate"><span class="pre">config/</span></code>.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">lint</span></code>, <code class="docutils literal notranslate"><span class="pre">config</span></code>, <code class="docutils literal notranslate"><span class="pre">status</span></code>, <code class="docutils literal notranslate"><span class="pre">--seeds</span></code> and Python take a path too. A list (<code class="docutils literal notranslate"><span class="pre">--scenario</span> <span class="pre">a,b</span></code>) takes names only.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">check</span></code>, <code class="docutils literal notranslate"><span class="pre">config</span></code>, <code class="docutils literal notranslate"><span class="pre">status</span></code>, <code class="docutils literal notranslate"><span class="pre">--seeds</span></code> and Python take a path too. A list (<code class="docutils literal notranslate"><span class="pre">--scenario</span> <span class="pre">a,b</span></code>) takes names only.</p></li>
 </ul>
 </details>
 </section>
@@ -901,7 +901,7 @@ the average change of many runs, with other random numbers and other households 
 <p>Each random draw depends on the seed, the step, the chooser and the alternative, not on the order in which choosers are run. So a
 chooser whose utilities did not change makes the same choice in both runs, and a difference between the runs is the scenario's
 doing.</p>
-<p>So a scenario can't change these keys (<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> names the one it finds):</p>
+<p>So a scenario can't change these keys (<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span></code> names the one it finds):</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">seed:</span></code> and <code class="docutils literal notranslate"><span class="pre">method:</span></code>, which set the draws.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">run:</span></code> and steps, which set what is drawn.</p></li>

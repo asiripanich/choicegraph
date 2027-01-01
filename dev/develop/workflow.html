@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3c722de879147b998d2ddeaade8d57d8db4e6fcd">3c722de</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/89fd05ec7059508c9dfb2a64a732e05b5b8217e4">89fd05e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -586,7 +586,7 @@ the end. A new push to a pull request stops the round of the one before.
 <code class="docutils literal notranslate"><span class="pre">nightly.yml</span></code> fits the estimation example at night. It skips a night when nothing but documentation changed on <code class="docutils literal notranslate"><span class="pre">main</span></code> since the last
 run that passed, so a failed night is run again until it passes. You can also start it by hand (Actions &gt; nightly &gt; Run workflow).
 A pull request that changes only documentation gets the strict docs build, the lint and the tests that read the docs instead.
-Before a release is uploaded to PyPI, its wheel is installed in a new environment and makes and lints a starter project.
+Before a release is uploaded to PyPI, its wheel is installed in a new environment and makes and checks a starter project.
 <code class="docutils literal notranslate"><span class="pre">scripts/container_checks.sh</span></code> runs the same lint and test jobs on your own machine.</p>
 </details>
 <details>

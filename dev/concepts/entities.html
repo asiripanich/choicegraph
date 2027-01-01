@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3c722de879147b998d2ddeaade8d57d8db4e6fcd">3c722de</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/89fd05ec7059508c9dfb2a64a732e05b5b8217e4">89fd05e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -669,7 +669,7 @@ many rows, how links are stored, and values one package publishes for another.</
 <section id="what-a-column-holds">
 <h3>What a column holds<a class="headerlink" href="#what-a-column-holds" title="Link to this heading">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">attrs</span></code> can be a mapping that says what each column holds. A run then checks the inputs
-against it, lint checks the specs, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">tables</span></code> describes the tables:</p>
+against it, <code class="docutils literal notranslate"><span class="pre">check</span></code> checks the specs, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">tables</span></code> describes the tables:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">entities</span><span class="p">:</span>
 <span class="w">  </span><span class="nt">persons</span><span class="p">:</span>
 <span class="w">    </span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">person_id</span>
@@ -692,7 +692,7 @@ against it, lint checks the specs, and <code class="docutils literal notranslate
 <li><p><strong>type</strong> is <code class="docutils literal notranslate"><span class="pre">int</span></code>, <code class="docutils literal notranslate"><span class="pre">float</span></code>, <code class="docutils literal notranslate"><span class="pre">bool</span></code> or <code class="docutils literal notranslate"><span class="pre">str</span></code>. A column with neither a type nor codes is
 not checked, so a project can add types one at a time.</p></li>
 <li><p><strong>min</strong> and <strong>max</strong> are the smallest and largest values allowed.</p></li>
-<li><p><strong>codes</strong> lists every value the column may hold, or maps each one to what it means. Lint
+<li><p><strong>codes</strong> lists every value the column may hold, or maps each one to what it means. <code class="docutils literal notranslate"><span class="pre">check</span></code>
 reports a spec or a formula that compares the column with any other value, such as
 <code class="docutils literal notranslate"><span class="pre">ptype</span> <span class="pre">==</span> <span class="pre">9</span></code>.</p></li>
 <li><p><strong>missing: ok</strong> allows rows with no value. Without it, a missing value is an error.</p></li>
@@ -745,7 +745,7 @@ source and target keys.</p>
 <p>A package can publish a measure for other packages to read, such as accessibility
 by zone and purpose. The travel package declares it publishes <code class="docutils literal notranslate"><span class="pre">logsum</span></code> by zone and
 purpose; land use reads it in a utility as <code class="docutils literal notranslate"><span class="pre">travel.logsum(zone,</span> <span class="pre">purpose=work)</span></code>.
-<code class="docutils literal notranslate"><span class="pre">lint</span></code> reports a measure that a package reads but no loaded package publishes.</p>
+<code class="docutils literal notranslate"><span class="pre">check</span></code> reports a measure that a package reads but no loaded package publishes.</p>
 </section>
 </section>
 </section>

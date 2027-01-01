@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3c722de879147b998d2ddeaade8d57d8db4e6fcd">3c722de</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/89fd05ec7059508c9dfb2a64a732e05b5b8217e4">89fd05e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -677,7 +677,7 @@ no car,shared ride,<span class="m">0.21052</span>,<span class="m">19</span>
 </tbody>
 </table>
 </div>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> . <span class="na">--calibration</span> small_survey
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">check</span> . <span class="na">--calibration</span> small_survey
 <span class="go">...</span>
 <span class="go">calibrations/small_survey/calibration.yaml: target work_modes: 19 rows (n 19 to 286; 17 held to twice their sampling error, wider than the tolerance), ...</span>
 <span class="go">calibrations/small_survey/calibration.yaml: warning: work_modes: 6 of 19 rows have far too few observations: an error over 50% of the target: a car each, walk (2 observations, error 70%); ...</span>
@@ -940,7 +940,7 @@ the same summary that it uses for the run:</p>
 </div>
 <p>The survey is a small project that <a class="reference internal" href="estimation.html#estimate-a-model"><span class="std std-ref">extends yours</span></a> and has the survey's tables. It is the
 one <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span></code> reads, so one survey project serves both.</p>
-<p><code class="docutils literal notranslate"><span class="pre">lint</span></code> and <code class="docutils literal notranslate"><span class="pre">calibrate</span></code> write the targets to a CSV for you to see, with two numbers beside each share that say
+<p><code class="docutils literal notranslate"><span class="pre">check</span></code> and <code class="docutils literal notranslate"><span class="pre">calibrate</span></code> write the targets to a CSV for you to see, with two numbers beside each share that say
 <a class="reference internal" href="#how-sure-is-a-target">how sure the row is</a>:</p>
 <div class="highlight-csv notranslate"><div class="highlight"><pre><span></span><span class="c"># calibrations/work_modes/survey/work_modes.csv</span>
 <span class="c"># count: the tours of the row; n: all the tours its share is of</span>
@@ -1219,7 +1219,7 @@ The warning of <a class="reference internal" href="#does-anything-hold-this-shif
 <li><p><strong>Mind the unit.</strong> A shift is written with six decimals. For a distance in metres that is too coarse: write the spec in
 kilometres or miles.</p></li>
 <li><p><strong>Two nests, one inside the other,</strong> that both move are kept apart: their scales can meet halfway between their starting values,
-and lint says how far each may go. With one entry and <code class="docutils literal notranslate"><span class="pre">group:</span> <span class="pre">one</span></code> they move together.</p></li>
+and <code class="docutils literal notranslate"><span class="pre">check</span></code> says how far each may go. With one entry and <code class="docutils literal notranslate"><span class="pre">group:</span> <span class="pre">one</span></code> they move together.</p></li>
 </ul>
 </section>
 <section id="is-a-gap-real-or-chance">
@@ -1319,7 +1319,7 @@ its gaps before and after, as the full runs drew them. <code class="docutils lit
 </section>
 <section id="a-project-with-a-demand-and-supply-loop">
 <h3>A project with a demand and supply loop<a class="headerlink" href="#a-project-with-a-demand-and-supply-loop" title="Link to this heading">¶</a></h3>
-<p>A model inside a <a class="reference internal" href="models/loops.html"><span class="std std-doc">loop</span></a> cannot be calibrated from its probabilities, and lint says so (a target of
+<p>A model inside a <a class="reference internal" href="models/loops.html"><span class="std std-doc">loop</span></a> cannot be calibrated from its probabilities, and <code class="docutils literal notranslate"><span class="pre">check</span></code> says so (a target of
 <a class="reference internal" href="calibration-counts.html"><span class="std std-doc">traffic counts</span></a> runs the loop whole in each pass). Give <code class="docutils literal notranslate"><span class="pre">run:</span></code> a second <a class="reference internal" href="concepts/packages.html"><span class="std std-doc">flow</span></a>
 that runs the demand once on the project's skims, and name it in the calibration:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># project.yaml</span>

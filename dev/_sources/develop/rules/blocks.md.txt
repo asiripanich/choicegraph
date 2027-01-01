@@ -43,7 +43,7 @@ Every block holds the whole tables, so only block 0's part of what they choose o
 extension's step may say it with `meets(options)`; without it the step runs once per block, on that block's households.
 
 A project's own Python that works out one number from all of a divided table's rows gets its block's: `core/steps/own_block.py` finds such lines in the source
-(`Plan.own_numbers`, a note of `lint` and of the run). It stays silent where the code does not say, so that it is seldom wrong.
+(`Plan.own_numbers`, a note of `check` and of the run). It stays silent where the code does not say, so that it is seldom wrong.
 
 A loop that reaches past the shared phase runs in passes (`passes.run_passes`): the steps before the loop in one child (`phase_work.shared`); each
 pass is a shared phase (`phase_work.SharedPass`, loop steps up to the last meeting step, saved to `passes/k/shared`), the blocks up to the first

@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3c722de879147b998d2ddeaade8d57d8db4e6fcd">3c722de</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/89fd05ec7059508c9dfb2a64a732e05b5b8217e4">89fd05e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -457,7 +457,7 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="command-line">
 <h1>Command line<a class="headerlink" href="#command-line" title="Link to this heading">¶</a></h1>
-<p><strong>Every <code class="docutils literal notranslate"><span class="pre">choicegraph</span></code> command, with its options.</strong> You use <code class="docutils literal notranslate"><span class="pre">lint</span></code>, <code class="docutils literal notranslate"><span class="pre">run</span></code> and <code class="docutils literal notranslate"><span class="pre">explain</span></code> most. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">COMMAND</span> <span class="pre">--help</span></code>
+<p><strong>Every <code class="docutils literal notranslate"><span class="pre">choicegraph</span></code> command, with its options.</strong> You use <code class="docutils literal notranslate"><span class="pre">check</span></code>, <code class="docutils literal notranslate"><span class="pre">run</span></code> and <code class="docutils literal notranslate"><span class="pre">explain</span></code> most. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">COMMAND</span> <span class="pre">--help</span></code>
 prints the same options.</p>
 <p><strong>Coming from ActivitySim:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span></code> takes the place of <code class="docutils literal notranslate"><span class="pre">activitysim</span> <span class="pre">run</span></code>, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span></code> that of
 <code class="docutils literal notranslate"><span class="pre">activitysim</span> <span class="pre">create</span></code>. <a class="reference internal" href="activitysim-users.html#running"><span class="std std-ref">The other names</span></a> are side by side on a page of their own.</p>
@@ -490,7 +490,7 @@ prints the same options.</p>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><a class="reference internal" href="#lint"><code class="docutils literal notranslate"><span class="pre">lint</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#check"><code class="docutils literal notranslate"><span class="pre">check</span></code></a></p></td>
 <td><p>YAML only</p></td>
 <td><p>checks declarations, models, links and measures; loads no data</p></td>
 </tr>
@@ -508,7 +508,7 @@ prints the same options.</p>
 </tr>
 <tr class="row-even"><td><p><a class="reference internal" href="#run"><code class="docutils literal notranslate"><span class="pre">run</span></code></a></p></td>
 <td><p>everything</p></td>
-<td><p>lints, then runs the project in its run order</p></td>
+<td><p>checks, then runs the project in its run order</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#study"><code class="docutils literal notranslate"><span class="pre">study</span></code></a></p></td>
 <td><p>everything</p></td>
@@ -614,7 +614,7 @@ prints the same options.</p>
 </table>
 </div>
 <div class="cg-figure">
-<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 250" role="img" aria-label="A project folder feeds lint, graph and run. Lint gives a verdict, graph gives a diagram, and run reads the input data and writes a saved run, which explain reads.">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 250" role="img" aria-label="A project folder feeds check, graph and run. Check gives a verdict, graph gives a diagram, and run reads the input data and writes a saved run, which explain reads.">
   <defs><marker id="cg-arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 
   <rect class="cg-box" x="10" y="85" width="170" height="80" rx="10"/>
@@ -627,7 +627,7 @@ prints the same options.</p>
   <text class="cg-sub" x="95" y="227" text-anchor="middle">households, zones, skims</text>
 
   <rect class="cg-cmd" x="260" y="10" width="150" height="54" rx="10"/>
-  <text class="cg-mono" x="335" y="33" text-anchor="middle">lint</text>
+  <text class="cg-mono" x="335" y="33" text-anchor="middle">check</text>
   <text class="cg-sub" x="335" y="51" text-anchor="middle">is it consistent?</text>
 
   <rect class="cg-cmd" x="260" y="98" width="150" height="54" rx="10"/>
@@ -681,10 +681,10 @@ your path. A flag is written in full: <code class="docutils literal notranslate"
 <td><p>did what it was asked</p></td>
 </tr>
 <tr class="row-odd"><td><p>1</p></td>
-<td><p>started a run that failed, or found something: a problem (<code class="docutils literal notranslate"><span class="pre">lint</span></code>), a stale step (<code class="docutils literal notranslate"><span class="pre">status</span></code>), a kernel that does not compile (<code class="docutils literal notranslate"><span class="pre">compile</span></code>), a difference to look into (<code class="docutils literal notranslate"><span class="pre">compare</span> <span class="pre">activitysim</span></code>)</p></td>
+<td><p>started a run that failed, or found something: a problem (<code class="docutils literal notranslate"><span class="pre">check</span></code>), a stale step (<code class="docutils literal notranslate"><span class="pre">status</span></code>), a kernel that does not compile (<code class="docutils literal notranslate"><span class="pre">compile</span></code>), a difference to look into (<code class="docutils literal notranslate"><span class="pre">compare</span> <span class="pre">activitysim</span></code>)</p></td>
 </tr>
 <tr class="row-even"><td><p>2</p></td>
-<td><p>was refused, and nothing was done: a misspelt name or flag, options that do not go together, a project with lint problems</p></td>
+<td><p>was refused, and nothing was done: a misspelt name or flag, options that do not go together, a project with problems</p></td>
 </tr>
 <tr class="row-odd"><td><p>130</p></td>
 <td><p>was stopped with Ctrl-C</p></td>
@@ -764,8 +764,8 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <span class="cg-t-strong">tour_mode_choice</span>    a name, or a result to look at first
 <span class="cg-t-quiet">0.17 GB  numpy</span>      what you can skip at first
 </pre></div></div>
-<p><code class="docutils literal notranslate"><span class="pre">lint</span></code> on a project with a misspelt constant:</p>
-<div class="cg-wrap highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span>
+<p><code class="docutils literal notranslate"><span class="pre">check</span></code> on a project with a misspelt constant:</p>
+<div class="cg-wrap highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">check</span>
 <span class=" -Cg -Cg-Quiet">extends activitysim/mtc</span>
 <span class=" -Cg -Cg-Strong">bay_area:</span><span class="go"> runs activitysim</span>
 <span class=" -Cg -Cg-Strong">bay_area:</span><span class="go"> </span><span class=" -Cg -Cg-Care">1 note</span>
@@ -782,10 +782,10 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <p>A file, a pipe and a run's <code class="docutils literal notranslate"><span class="pre">run.log</span></code> get the same words as plain text. Set <code class="docutils literal notranslate"><span class="pre">NO_COLOR=1</span></code> for plain text on a terminal too, or
 <code class="docutils literal notranslate"><span class="pre">FORCE_COLOR=1</span></code> for colour in a file or a pipe, such as a CI log that shows it.</p>
 </section>
-<section id="lint">
-<h2>lint<a class="headerlink" href="#lint" title="Link to this heading">¶</a></h2>
+<section id="check">
+<h2>check<a class="headerlink" href="#check" title="Link to this heading">¶</a></h2>
 <p>Checks a project without its data. It exits with 1 when it finds a problem.</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> WORK/project
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">check</span> WORK/project
 <span class=" -Cg -Cg-Quiet">local.yaml sets inputs_dir=WORK/data, skims_dir=WORK</span>
 <span class=" -Cg -Cg-Quiet">extends examples/mtc/loop -&gt; activitysim/mtc</span>
 <span class=" -Cg -Cg-Strong">mtc_region:</span><span class="go"> scenario dearer_driving is not checked (--scenario NAME checks one)</span>
@@ -829,13 +829,13 @@ a Python step and does not run it.</p></li>
 or a name under <a class="reference internal" href="models/spec.html#labels"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">labels:</span></code></span></a> that no term reads, and, in a project that extends another, a spec or a
 CSV of coefficients that nothing reads and a folder of <code class="docutils literal notranslate"><span class="pre">packages/</span></code> with nearly the name of a package that runs. So is a scheduling model with no
 <a class="reference internal" href="models/group-and-scheduling.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">keep:</span></code></span></a> whose choosers have columns for the times it chooses.</p></li>
-<li><p><strong>The files that are there.</strong> Lint reads the header of each file under <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> and the list of matrices of each
+<li><p><strong>The files that are there.</strong> <code class="docutils literal notranslate"><span class="pre">check</span></code> reads the header of each file under <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> and the list of matrices of each
 <a class="reference internal" href="skims.html"><span class="std std-doc">skim store</span></a>, and names the <a class="reference internal" href="models/inputs.html#what-the-models-need-from-inputs"><span class="std std-ref">columns</span></a>, tables and skims that a step
 needs and they lack.</p></li>
 </ul>
 <p>A problem is one line. It starts with the file and line, so an editor or a terminal can jump there, and names the nearest
 name for a misspelt one:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> my_project
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">check</span> my_project
 <span class="go">my_project: </span><span class=" -Cg -Cg-Bad">3 problems</span>
 <span class="go">  - packages/travel/models/tour_mode.yaml:33: travel.steps[1] tour_mode: reads person.has_transit_pas, which persons does not declare; did you mean '</span><span class=" -Cg -Cg-Next">has_transit_pass</span><span class="go">'?</span>
 <span class="go">  - packages/travel/package.yaml:11: travel.steps[2] accessibility: reads 'zonez', which is not a table, a table.column, a declared measure, od_matrices.NAME or log</span>
@@ -851,7 +851,7 @@ only one alternative has or that an alternative overrides, coefficients of -999 
 <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> adds to each table, and the steps it adds, moves, takes out or changes.</p>
 <p id="what-a-run-needs"><strong>What a run needs that is not on this machine yet</strong> has a list of its own: input files, skims, and Python packages that a step needs,
 each with the command that brings it. <code class="docutils literal notranslate"><span class="pre">examples/mtc/loop</span></code>, just cloned:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> examples/mtc/loop
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">check</span> examples/mtc/loop
 <span class="go">...</span>
 <span class="go">loop: not on this machine yet, and a run needs it:</span>
 <span class="go">  - missing: inputs/land_use, inputs/households, inputs/persons and inputs/skims.omx. To bring the example's data, run:</span>
@@ -939,7 +939,7 @@ project's own project.yaml, a parent, <code class="docutils literal notranslate"
 <p>Makes a project folder with every file of a starter or an example, yours to change (<a class="reference internal" href="quickstart.html#in-a-terminal"><span class="std std-ref">what is in it</span></a>).</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">new</span> my_city <span class="na">--from</span> mtc
 <span class="go">made my_city: a copy of mtc; its models and their coefficients are in my_city/packages</span>
-<span class="go">next: put the input files in my_city/inputs (see its README.md), then cd my_city and run choicegraph lint</span>
+<span class="go">next: put the input files in my_city/inputs (see its README.md), then cd my_city and run choicegraph check</span>
 <span class="go">agent skills (for writing specs and projects): choicegraph skills install my_city copies them to match this version</span>
 </pre></div>
 </div>
@@ -1022,7 +1022,7 @@ project's own project.yaml, a parent, <code class="docutils literal notranslate"
 <h3>Hold only what you change<a class="headerlink" href="#hold-only-what-you-change" title="Link to this heading">¶</a></h3>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">new</span> my_city <span class="na">--extends</span> mtc
 <span class="go">made my_city: extends mtc, and holds only what you change</span>
-<span class="go">next: put the input files in my_city/inputs (see its README.md), then cd my_city and run choicegraph lint</span>
+<span class="go">next: put the input files in my_city/inputs (see its README.md), then cd my_city and run choicegraph check</span>
 <span class="go">agent skills (for writing specs and projects): choicegraph skills install my_city copies them to match this version</span>
 </pre></div>
 </div>
@@ -1229,7 +1229,7 @@ exit code covers, how to find the cause of a difference, and what it does not co
 <h2>estimate<a class="headerlink" href="#estimate" title="Link to this heading">¶</a></h2>
 <p>Experimental. Fits the coefficients that <code class="docutils literal notranslate"><span class="pre">estimations/NAME/estimation.yaml</span></code> names to what a survey's people chose.
 <a class="reference internal" href="estimation.html"><span class="std std-doc">Estimation</span></a> is the guide, and <a class="reference internal" href="ui-estimate.html"><span class="std std-doc">the app</span></a> does the same with buttons.</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> my_project <span class="na">--estimation</span> modes      <span class="c"># check it, with no data loaded</span>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">check</span> my_project <span class="na">--estimation</span> modes      <span class="c"># check it, with no data loaded</span>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">estimate</span> modes my_project
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">estimate</span> modes my_project <span class="na">--accept</span>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">estimate</span> modes my_project <span class="na">--new</span> car_nest               <span class="c"># another way to write the model</span>
@@ -1675,7 +1675,7 @@ and builds the skim store if it is not there yet.</p>
 </section>
 <section id="run">
 <h2>run<a class="headerlink" href="#run" title="Link to this heading">¶</a></h2>
-<p>Lints the project, then runs its steps in order and saves the result to <code class="docutils literal notranslate"><span class="pre">runs/NAME</span></code>. It runs nothing if lint finds a problem.</p>
+<p>Checks the project, then runs its steps in order and saves the result to <code class="docutils literal notranslate"><span class="pre">runs/NAME</span></code>. It runs nothing if <code class="docutils literal notranslate"><span class="pre">check</span></code> finds a problem.</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span>                                  <span class="c"># the project of this folder, saved to runs/base</span>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> <span class="na">--sample</span> 10% <span class="na">--name</span> tenth
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> <span class="na">--scenario</span> dearer_driving <span class="na">--memory</span> <span class="m">16</span>
@@ -1899,7 +1899,7 @@ function. Any other name is an error that gives the closest one, and nothing run
 <h2>calibrate<a class="headerlink" href="#calibrate" title="Link to this heading">¶</a></h2>
 <p>Moves the coefficients that a calibration file names until its <a class="reference internal" href="calibration-file.html#targets"><span class="std std-ref">targets</span></a> are met, and keeps the result as the
 <a class="reference internal" href="scenarios.html"><span class="std std-doc">scenario</span></a> of the calibration's name. <a class="reference internal" href="calibration.html"><span class="std std-doc">Calibration</span></a> is the guide.</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> . <span class="na">--calibration</span> work_modes      <span class="c"># what it will do, with no data loaded</span>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">check</span> . <span class="na">--calibration</span> work_modes      <span class="c"># what it will do, with no data loaded</span>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes                 <span class="c"># calibrations/work_modes/calibration.yaml of the project here</span>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes <span class="na">--accept</span>        <span class="c"># make what it found the project's own</span>
 </pre></div>
@@ -2054,7 +2054,7 @@ choice. <code class="docutils literal notranslate"><span class="pre">memory:</sp
 <li><p><strong>Nothing else is allowed.</strong> A seed, a package or a method changes the results, so it belongs in project.yaml.</p></li>
 <li><p><strong>The later one wins:</strong> project.yaml, then local.yaml, then the command's own flags.</p></li>
 </ul>
-<p><code class="docutils literal notranslate"><span class="pre">lint</span></code> and <code class="docutils literal notranslate"><span class="pre">run</span></code> print what local.yaml sets, and run.json records where each option came from (<code class="docutils literal notranslate"><span class="pre">option_sources</span></code>).</p>
+<p><code class="docutils literal notranslate"><span class="pre">check</span></code> and <code class="docutils literal notranslate"><span class="pre">run</span></code> print what local.yaml sets, and run.json records where each option came from (<code class="docutils literal notranslate"><span class="pre">option_sources</span></code>).</p>
 </section>
 <section id="explain">
 <h2>explain<a class="headerlink" href="#explain" title="Link to this heading">¶</a></h2>
@@ -2221,7 +2221,7 @@ each key means.</p>
 </tbody>
 </table>
 </div>
-<p>Run it again after you upgrade choicegraph. A schema checks the shape of a file; <a class="reference internal" href="#lint"><code class="docutils literal notranslate"><span class="pre">lint</span></code></a> checks the rest, such as expressions
+<p>Run it again after you upgrade choicegraph. A schema checks the shape of a file; <a class="reference internal" href="#check"><code class="docutils literal notranslate"><span class="pre">check</span></code></a> checks the rest, such as expressions
 and names. Any YAML under a <code class="docutils literal notranslate"><span class="pre">models/</span></code> folder is taken for a model spec, but for the few kinds there that are not, such as
 <code class="docutils literal notranslate"><span class="pre">&lt;spec&gt;.parameters.yaml</span></code>.</p>
 </section>
@@ -2254,7 +2254,7 @@ and names. Any YAML under a <code class="docutils literal notranslate"><span cla
 </table>
 </div>
 <p><code class="docutils literal notranslate"><span class="pre">skills</span> <span class="pre">list</span></code> shows which skills the folder holds, and of which version. Installing again replaces the older copies and leaves
-other skills alone; a link of the same name is refused. <code class="docutils literal notranslate"><span class="pre">lint</span></code> and <code class="docutils literal notranslate"><span class="pre">run</span></code> print a warning when a project's skills are another version's:
+other skills alone; a link of the same name is refused. <code class="docutils literal notranslate"><span class="pre">check</span></code> and <code class="docutils literal notranslate"><span class="pre">run</span></code> print a warning when a project's skills are another version's:
 <a class="reference internal" href="agent-skills.html#install-them-again-after-an-upgrade"><span class="std std-ref">install them again after an upgrade</span></a>.</p>
 </section>
 <section id="mcp">
@@ -2323,17 +2323,6 @@ same command by itself and talks to it over standard input and output. Nothing l
 </div>
 <p><a class="reference internal" href="ai-chat.html"><span class="std std-doc">Ask from an AI chat</span></a> shows what to ask, and what the AI gets to see.</p>
 </section>
-<section id="planned-commands">
-<h2>Planned commands<a class="headerlink" href="#planned-commands" title="Link to this heading">¶</a></h2>
-<div class="admonition note">
-<p class="admonition-title">Note</p>
-<p><strong>Planned:</strong></p>
-<ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span></code>: everything <code class="docutils literal notranslate"><span class="pre">lint</span></code> checks, plus input files against
-<code class="docutils literal notranslate"><span class="pre">inputs:</span></code>, constants and scenarios; runs no model.</p></li>
-</ul>
-</div>
-</section>
 </section>
 
         </article>
@@ -2395,7 +2384,7 @@ same command by itself and talks to it over standard input and output. Nothing l
 <li><a class="reference internal" href="#every-command">Every command</a></li>
 <li><a class="reference internal" href="#finding-the-project-and-the-run">Finding the project and the run</a></li>
 <li><a class="reference internal" href="#colours">Colours</a></li>
-<li><a class="reference internal" href="#lint">lint</a></li>
+<li><a class="reference internal" href="#check">check</a></li>
 <li><a class="reference internal" href="#config">config</a></li>
 <li><a class="reference internal" href="#fetch">fetch</a></li>
 <li><a class="reference internal" href="#new">new</a><ul>
@@ -2435,7 +2424,6 @@ same command by itself and talks to it over standard input and output. Nothing l
 <li><a class="reference internal" href="#schema">schema</a></li>
 <li><a class="reference internal" href="#skills">skills</a></li>
 <li><a class="reference internal" href="#mcp">mcp</a></li>
-<li><a class="reference internal" href="#planned-commands">Planned commands</a></li>
 </ul>
 </li>
 </ul>

@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3c722de879147b998d2ddeaade8d57d8db4e6fcd">3c722de</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/89fd05ec7059508c9dfb2a64a732e05b5b8217e4">89fd05e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -494,7 +494,7 @@ phase, a step or <code class="docutils literal notranslate"><span class="pre">th
 <p>Every block holds the whole tables, so only block 0's part of what they choose or ship counts (<code class="docutils literal notranslate"><span class="pre">ChoiceLog._merge</span></code>, <code class="docutils literal notranslate"><span class="pre">MatricesStep.run</span></code>). Every kind says whether households meet in it (<code class="docutils literal notranslate"><span class="pre">Kind.meets</span></code>, <code class="docutils literal notranslate"><span class="pre">never</span></code> when they do not; leaving it out is an error). An
 extension's step may say it with <code class="docutils literal notranslate"><span class="pre">meets(options)</span></code>; without it the step runs once per block, on that block's households.</p>
 <p>A project's own Python that works out one number from all of a divided table's rows gets its block's: <code class="docutils literal notranslate"><span class="pre">core/steps/own_block.py</span></code> finds such lines in the source
-(<code class="docutils literal notranslate"><span class="pre">Plan.own_numbers</span></code>, a note of <code class="docutils literal notranslate"><span class="pre">lint</span></code> and of the run). It stays silent where the code does not say, so that it is seldom wrong.</p>
+(<code class="docutils literal notranslate"><span class="pre">Plan.own_numbers</span></code>, a note of <code class="docutils literal notranslate"><span class="pre">check</span></code> and of the run). It stays silent where the code does not say, so that it is seldom wrong.</p>
 <p>A loop that reaches past the shared phase runs in passes (<code class="docutils literal notranslate"><span class="pre">passes.run_passes</span></code>): the steps before the loop in one child (<code class="docutils literal notranslate"><span class="pre">phase_work.shared</span></code>); each
 pass is a shared phase (<code class="docutils literal notranslate"><span class="pre">phase_work.SharedPass</span></code>, loop steps up to the last meeting step, saved to <code class="docutils literal notranslate"><span class="pre">passes/k/shared</span></code>), the blocks up to the first
 once-step, and a child for the once-steps (<code class="docutils literal notranslate"><span class="pre">phase_work.OncePass</span></code>: adds the blocks' <code class="docutils literal notranslate"><span class="pre">sums/</span></code> shares, Msa average, <code class="docutils literal notranslate"><span class="pre">supply.assign</span></code>, returns the skim

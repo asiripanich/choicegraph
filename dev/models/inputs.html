@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3c722de879147b998d2ddeaade8d57d8db4e6fcd">3c722de</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/89fd05ec7059508c9dfb2a64a732e05b5b8217e4">89fd05e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -560,7 +560,7 @@ gets the same ones. Put them in one <code class="docutils literal notranslate"><
 <p><a class="reference internal" href="../cli.html#fetch"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">fetch</span></code></span></a> downloads what is missing, and so does <strong>Get it</strong> in <a class="reference internal" href="../ui-run.html#when-the-button-is-grey"><span class="std std-ref">the app</span></a>.</p>
 <ul class="simple">
 <li><p><strong>Everybody gets the same files.</strong> A file with another checksum is refused. To print the checksum of yours: <code class="docutils literal notranslate"><span class="pre">shasum</span> <span class="pre">-a</span> <span class="pre">256</span> <span class="pre">FILE</span></code>, or <code class="docutils literal notranslate"><span class="pre">certutil</span> <span class="pre">-hashfile</span> <span class="pre">FILE</span> <span class="pre">SHA256</span></code> on Windows.</p></li>
-<li><p><strong>New data gets a new address and a new checksum.</strong> Whoever has the files of the old ones is told so by <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code>.</p></li>
+<li><p><strong>New data gets a new address and a new checksum.</strong> Whoever has the files of the old ones is told so by <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span></code>.</p></li>
 <li><p><strong>The files go to the inputs folder.</strong> <code class="docutils literal notranslate"><span class="pre">to:</span> <span class="pre">&quot;{here}/data&quot;</span></code> names another one; <code class="docutils literal notranslate"><span class="pre">{here}</span></code> is the folder of this <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>.</p></li>
 <li><p><strong>The address may be of one file</strong> that is no archive, such as <code class="docutils literal notranslate"><span class="pre">https://example.org/skims.omx</span></code>.</p></li>
 </ul>
@@ -573,7 +573,7 @@ gets the same ones. Put them in one <code class="docutils literal notranslate"><
 <span class="w">    </span><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">curl -fsSL --create-dirs --output-dir {inputs} --remote-name-all "https://example.org/{land_use.csv,...}"</span>
 </pre></div>
 </div>
-<p>While one of the files is not there, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code>, a run and the app name it with this
+<p>While one of the files is not there, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span></code>, a run and the app name it with this
 command. The app runs it when you press <strong>Get it</strong>, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">fetch</span></code> shows it and runs it only with
 <a class="reference internal" href="../cli.html#fetch"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">--run</span></code></span></a>, as it is code of the project's own.</p>
 <p>In the command, <code class="docutils literal notranslate"><span class="pre">{inputs}</span></code> is the folder that the run reads its inputs from, <code class="docutils literal notranslate"><span class="pre">{here}</span></code> the folder of this <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>
@@ -595,7 +595,7 @@ only what differs from the entry below. The keys they do not name stay:</p>
 </div>
 <p>A <code class="docutils literal notranslate"><span class="pre">null</span></code> that takes nothing out is refused.</p>
 <p>The other file may have other column names. A <code class="docutils literal notranslate"><span class="pre">rename:</span></code> for a column that it does not have is left out when the file has the
-table's own name for it, or when another <code class="docutils literal notranslate"><span class="pre">rename:</span></code> gives it. Otherwise <code class="docutils literal notranslate"><span class="pre">lint</span></code> says so, with the closest column of the file or
+table's own name for it, or when another <code class="docutils literal notranslate"><span class="pre">rename:</span></code> gives it. Otherwise <code class="docutils literal notranslate"><span class="pre">check</span></code> says so, with the closest column of the file or
 all of them.
 <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">config</span> <span class="pre">PROJECT</span></code> shows each entry as the run reads it, and which file gave which part.</p>
 <p>The page <a class="reference internal" href="../ui-project.html#input-tables"><span class="std std-ref">Input tables</span></a> of the app writes the entry.</p>
@@ -607,7 +607,7 @@ before any step writes it must come from an input. Three places say which:</p>
 <ul>
 <li><p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">tables</span> <span class="pre">PROJECT</span></code> marks each of them in its table, with the step that reads it first,
 next to its type, unit and codes from <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span> <span class="pre">PROJECT</span></code> reads the header of each <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> file that is there (no rows are
+<li><p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span> <span class="pre">PROJECT</span></code> reads the header of each <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> file that is there (no rows are
 loaded) and names every needed column the file lacks once renamed, or a table with no entry,
 with a close name when there is one:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>project.yaml: inputs.households: households.parquet has no 'HHT', which mandatory_tour_frequency reads; did you mean 'HHTX'? Rename it under rename:
@@ -807,7 +807,7 @@ and every sentence is also on screen. <a href="../videos.html">All videos</a></f
 </tbody>
 </table>
 </div>
-<p>For any other kind, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> and the app say which ones they read. GeoPandas writes any of the four, and QGIS the first three.</p>
+<p>For any other kind, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span></code> and the app say which ones they read. GeoPandas writes any of the four, and QGIS the first three.</p>
 <details>
 <summary>When only larger zones have shapes</summary>
 <p>Models with <a class="reference internal" href="../two-zone.html"><span class="std std-doc">small zones inside large ones</span></a> often have no file of the small ones. Name the file of the
@@ -825,10 +825,10 @@ has to be among those of the zones in <a class="reference internal" href="../con
 <ul class="simple">
 <li><p><strong>Any coordinate system will do</strong>: degrees, or a flat map in metres or feet, such as UTM or State Plane. The file says which, and the map has the
 right scale. When it does not, as a shapefile without its <code class="docutils literal notranslate"><span class="pre">.prj</span></code>, the zones still show: with their scale if they are in degrees, without one if
-not. Lint says so.</p></li>
+not. <code class="docutils literal notranslate"><span class="pre">check</span></code> says so.</p></li>
 <li><p><strong>The file may be large.</strong> The app leaves out the points that one would not see, the same ones on both sides of a border.</p></li>
 <li><p><strong>No run reads it.</strong> Add it at any time: the runs that you have show the shapes too, and none becomes stale.</p></li>
-<li><p><strong>Nothing stops without it.</strong> The zones are dots then, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> says which file is missing, with the command under
+<li><p><strong>Nothing stops without it.</strong> The zones are dots then, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span></code> says which file is missing, with the command under
 <a class="reference internal" href="#say-where-the-files-come-from"><code class="docutils literal notranslate"><span class="pre">fetch:</span></code></a> that brings it.</p></li>
 </ul>
 <p>A zone's dot, and one that has no shape in the file, stands where the zones table says: in its columns <code class="docutils literal notranslate"><span class="pre">x</span></code> and <code class="docutils literal notranslate"><span class="pre">y</span></code>, or <code class="docutils literal notranslate"><span class="pre">lon</span></code> and <code class="docutils literal notranslate"><span class="pre">lat</span></code>.</p>
@@ -930,9 +930,9 @@ name of a number to calibrate. A number is read at run time from the same array 
 model with a new value does not compile its kernels again.</p>
 <p>A project that <a class="reference internal" href="../concepts/changing-a-project.html#extending-another-project"><span class="std std-ref">extends</span></a> another uses every <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code> of the chain, and for a name
 given twice the nearest project wins; of a table, for a key. A project that holds only <code class="docutils literal notranslate"><span class="pre">costPerMile:</span> <span class="pre">25</span></code> is a variant of
-its parent. A new key is added to the table, with a note from <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> when it looks misspelt.</p>
+its parent. A new key is added to the table, with a note from <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span></code> when it looks misspelt.</p>
 <p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">config</span></code> lists every constant with the file it came from, and a saved run keeps the resolved
-<code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code> in its <code class="docutils literal notranslate"><span class="pre">config/</span></code>. A Python step reads one as <code class="docutils literal notranslate"><span class="pre">step.declarations.constants.values[&quot;costPerMile&quot;]</span></code>. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> reports a <code class="docutils literal notranslate"><span class="pre">c.name</span></code> that doesn't exist, with the
+<code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code> in its <code class="docutils literal notranslate"><span class="pre">config/</span></code>. A Python step reads one as <code class="docutils literal notranslate"><span class="pre">step.declarations.constants.values[&quot;costPerMile&quot;]</span></code>. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span></code> reports a <code class="docutils literal notranslate"><span class="pre">c.name</span></code> that doesn't exist, with the
 nearest name, and a constant nothing reads. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">status</span></code> marks stale the steps that read
 a constant whose value changed, also in the formula of a derived column, and what depends on them. In Python,
 <code class="docutils literal notranslate"><span class="pre">m.with_constants({&quot;costPerMile&quot;:</span> <span class="pre">25})</span></code> gives the same call with another value, and works out

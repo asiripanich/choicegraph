@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3c722de879147b998d2ddeaade8d57d8db4e6fcd">3c722de</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/89fd05ec7059508c9dfb2a64a732e05b5b8217e4">89fd05e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -481,7 +481,7 @@
 <span class="nd">@contextmanager</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">reuse_loaded_specs</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="kc">None</span><span class="p">]:</span>
 <span class="w">    </span><span class="sd">"""Inside the block, a spec or coefficients file loaded again (`reused`) gives what it gave the first time, rather</span>
-<span class="sd">    than being read again. A project's lint reads the same spec for several steps, logsums and samples; this halves its</span>
+<span class="sd">    than being read again. A project's check reads the same spec for several steps, logsums and samples; this halves its</span>
 <span class="sd">    time. Only for code that reads models and changes none of them. The same block hashes each file once: its digests</span>
 <span class="sd">    are kept with the models."""</span>
     <span class="k">if</span> <span class="n">_loaded</span><span class="o">.</span><span class="n">get</span><span class="p">()</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>

@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3c722de879147b998d2ddeaade8d57d8db4e6fcd">3c722de</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/89fd05ec7059508c9dfb2a64a732e05b5b8217e4">89fd05e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -484,7 +484,7 @@ variant that holds only what differs. This page has each one with an example.</p
 </table>
 </div>
 <p>In a project that has its own copy of the models, you can also <a class="reference internal" href="packages.html#changing-the-models"><span class="std std-ref">change the files themselves</span></a>.
-<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> checks each change, and lists what goes over the files.</p>
+<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span></code> checks each change, and lists what goes over the files.</p>
 <section id="changing-one-step">
 <h2>Changing one step<a class="headerlink" href="#changing-one-step" title="Link to this heading">¶</a></h2>
 <p>Name the step under <code class="docutils literal notranslate"><span class="pre">steps:</span></code>, with what changes:</p>
@@ -501,7 +501,7 @@ variant that holds only what differs. This page has each one with an example.</p
 <li><p><strong>Change a setting:</strong> write only that setting. The step's other settings, which are in <a class="reference internal" href="packages.html#packages"><span class="std std-ref">its file</span></a>, stay. A mapping
 merges key by key, a list or a value replaces, and <code class="docutils literal notranslate"><span class="pre">null</span></code> takes the key out. A <code class="docutils literal notranslate"><span class="pre">null</span></code> for a setting that the step does not have is an
 error. <code class="docutils literal notranslate"><span class="pre">chunk_mb:</span> <span class="pre">null</span></code> is a value: the step then takes all its rows at once.</p></li>
-<li><p><strong>Take a step out:</strong> <code class="docutils literal notranslate"><span class="pre">null</span></code> instead of a mapping. When other steps read a column that it made, <code class="docutils literal notranslate"><span class="pre">lint</span></code> names the column and the
+<li><p><strong>Take a step out:</strong> <code class="docutils literal notranslate"><span class="pre">null</span></code> instead of a mapping. When other steps read a column that it made, <code class="docutils literal notranslate"><span class="pre">check</span></code> names the column and the
 first step that reads it (<a class="reference internal" href="packages.html#a-model-that-your-region-does-not-have"><span class="std std-ref">what to do then</span></a>).</p></li>
 <li><p><strong>Move a step:</strong> <code class="docutils literal notranslate"><span class="pre">after:</span></code> or <code class="docutils literal notranslate"><span class="pre">before:</span></code> another step of the same package, or <code class="docutils literal notranslate"><span class="pre">first_in:</span> <span class="pre">&lt;stage&gt;</span></code>. It then runs in the stage where it
 lands. To order packages and stages, use <a class="reference internal" href="packages.html#the-order-of-the-run"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">run:</span></code></span></a>.</p></li>
@@ -514,7 +514,7 @@ file only.</p>
 <p>When two packages have a step of the same name, write the package too: <code class="docutils literal notranslate"><span class="pre">activitysim.school_location</span></code>. The long name is always
 right, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">config</span></code> and error messages use it.</p>
 <p>Steps are taken out, moved and added in the order that <code class="docutils literal notranslate"><span class="pre">steps:</span></code> has them. A name that is no step and adds none is an error, and
-<code class="docutils literal notranslate"><span class="pre">lint</span></code> gives the closest names.</p>
+<code class="docutils literal notranslate"><span class="pre">check</span></code> gives the closest names.</p>
 </section>
 <section id="changing-a-few-coefficients">
 <h2>Changing a few coefficients<a class="headerlink" href="#changing-a-few-coefficients" title="Link to this heading">¶</a></h2>
@@ -526,7 +526,7 @@ right, and <code class="docutils literal notranslate"><span class="pre">choicegr
 <span class="w">  </span><span class="nt">workplace_location</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">coefficients/work.csv</span><span class="w">     </span><span class="c1"># many: a CSV of only the changed rows, in this project's folder</span>
 </pre></div>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">lint</span></code> says what goes over the CSV beside a model, so that nobody takes that CSV for the last word:</p>
+<p><code class="docutils literal notranslate"><span class="pre">check</span></code> says what goes over the CSV beside a model, so that nobody takes that CSV for the last word:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>project.yaml:31: coefficients.tour_mode_choice: 2 values over tour_mode_choice.csv: coef_ivt[work] -0.0134 -&gt; -0.02,
 walk_light_rail_ASC[*/WALK_LRF] 10 numbers -&gt; 1.2
 project.yaml:33: coefficients: changed rows go over the CSV beside the model: workplace_location (1 row of coefficients/work.csv)
@@ -539,7 +539,7 @@ project.yaml:33: coefficients: changed rows go over the CSV beside the model: wo
 <li><p><code class="docutils literal notranslate"><span class="pre">*</span></code> leaves a -999 as it is, since that switches an alternative off.</p></li>
 <li><p>Between <code class="docutils literal notranslate"><span class="pre">{</span></code> and <code class="docutils literal notranslate"><span class="pre">}</span></code>, a name with brackets needs quotes: <code class="docutils literal notranslate"><span class="pre">{&quot;coef_ivt[work]&quot;:</span> <span class="pre">-0.02}</span></code>.</p></li>
 </ul>
-<p><strong>A CSV of changed rows</strong> is better for more than about ten values (<code class="docutils literal notranslate"><span class="pre">lint</span></code> says so), and it can add a row. Its columns are <code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">index</span></code>
+<p><strong>A CSV of changed rows</strong> is better for more than about ten values (<code class="docutils literal notranslate"><span class="pre">check</span></code> says so), and it can add a row. Its columns are <code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">index</span></code>
 and <code class="docutils literal notranslate"><span class="pre">value</span></code>. <code class="docutils literal notranslate"><span class="pre">index</span></code> is the row's whole index, with the alternative last when the coefficient differs by alternative:</p>
 <div class="highlight-csv notranslate"><div class="highlight"><pre><span></span><span class="nt">name,index,value</span>
 walk_ferry_ASC,eatout/WALK_LRF,<span class="m">1.2</span>
@@ -555,7 +555,7 @@ coef_age010_trn_multiplier,eatout,<span class="m">0.1</span>
 <p><strong>Every step that reads the model's CSV gets the changes</strong>, so tour mode choice and the logsum that work location takes from it stay the
 same model. When the model that draws a location model's sample has a CSV of its own, write <code class="docutils literal notranslate"><span class="pre">sample.&lt;name&gt;</span></code> for its coefficients.</p>
 <p><strong>A misspelt name is an error</strong>, at its line of <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> and with the nearest name. So is a value for a key that no row has
-(<code class="docutils literal notranslate"><span class="pre">lwo</span></code> for <code class="docutils literal notranslate"><span class="pre">low</span></code>). A CSV of changed rows adds such a key as a new row, and <code class="docutils literal notranslate"><span class="pre">lint</span></code> and the run's first lines note it with the nearest key.</p>
+(<code class="docutils literal notranslate"><span class="pre">lwo</span></code> for <code class="docutils literal notranslate"><span class="pre">low</span></code>). A CSV of changed rows adds such a key as a new row, and <code class="docutils literal notranslate"><span class="pre">check</span></code> and the run's first lines note it with the nearest key.</p>
 <p>A saved run's <code class="docutils literal notranslate"><span class="pre">config/</span></code> holds the whole CSV with the changes in.</p>
 </section>
 <section id="extending-another-project">
@@ -664,7 +664,7 @@ columns to the extension's tables without a copy of its file, as the starters do
 <span class="w">      </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">that</span><span class="p">:</span><span class="w"> </span><span class="nv">hhsize == count(members)</span><span class="p p-Indicator">,</span><span class="nt"> level</span><span class="p">:</span><span class="w"> </span><span class="nv">none</span><span class="p p-Indicator">}</span><span class="w">   </span><span class="c1"># a check is known by its formula</span>
 </pre></div>
 </div>
-<p>A formula under <code class="docutils literal notranslate"><span class="pre">derived:</span></code> replaces the one below, and <code class="docutils literal notranslate"><span class="pre">null</span></code> takes it out. A link says its <code class="docutils literal notranslate"><span class="pre">to:</span></code> again beside what it changes. <code class="docutils literal notranslate"><span class="pre">lint</span></code> lists the columns
+<p>A formula under <code class="docutils literal notranslate"><span class="pre">derived:</span></code> replaces the one below, and <code class="docutils literal notranslate"><span class="pre">null</span></code> takes it out. A link says its <code class="docutils literal notranslate"><span class="pre">to:</span></code> again beside what it changes. <code class="docutils literal notranslate"><span class="pre">check</span></code> lists the columns
 that a file adds and changes. The app writes all of this under <a class="reference internal" href="../ui-model.html#tables-and-columns"><span class="std std-ref">Tables and columns</span></a>.</p>
 </section>
 <section id="constants-yaml">
@@ -675,8 +675,8 @@ a table, write only the keys that change: <code class="docutils literal notransl
 <section id="see-what-is-replaced">
 <h3>See what is replaced<a class="headerlink" href="#see-what-is-replaced" title="Link to this heading">¶</a></h3>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">lint</span></code> lists the parents. It says &quot;delete it&quot; of a file that is the same as the one it replaces, and names a file that nothing reads,
-as one with a misspelt name. <code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--verbose</span></code> and the first lines of a run's <code class="docutils literal notranslate"><span class="pre">run.log</span></code> also list the files that your project replaces or
+<li><p><code class="docutils literal notranslate"><span class="pre">check</span></code> lists the parents. It says &quot;delete it&quot; of a file that is the same as the one it replaces, and names a file that nothing reads,
+as one with a misspelt name. <code class="docutils literal notranslate"><span class="pre">check</span> <span class="pre">--verbose</span></code> and the first lines of a run's <code class="docutils literal notranslate"><span class="pre">run.log</span></code> also list the files that your project replaces or
 adds, and the steps it changes.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">config</span> <span class="pre">PROJECT</span></code> prints every value with the file it came from (a project.yaml, local.yaml or <code class="docutils literal notranslate"><span class="pre">--option</span></code>), and runs nothing.</p></li>
 <li><p>A saved run opens without its parents: its <code class="docutils literal notranslate"><span class="pre">config/</span></code> holds the resolved project.yaml (no <code class="docutils literal notranslate"><span class="pre">extends:</span></code>), the resolved constants.yaml and each

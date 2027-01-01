@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3c722de879147b998d2ddeaade8d57d8db4e6fcd">3c722de</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/89fd05ec7059508c9dfb2a64a732e05b5b8217e4">89fd05e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -512,7 +512,7 @@ as Claude Code, reads when your question needs it. choicegraph ships four, and o
   <text x="252" y="353">convert the configs,</text>
   <text x="252" y="371">check the choices</text>
   <path d="M500 346H527" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/><path d="M534 346l-8-4v8z" fill="var(--cg-rest, #9a96a6)"/>
-  <text x="540" y="332.5">A project that lints clean:</text>
+  <text x="540" y="332.5">A project that passes check:</text>
   <text x="540" y="350.5">24 of 25 models choose what</text>
   <text x="540" y="368.5">ActivitySim chose</text>
 </svg>
@@ -537,7 +537,7 @@ chance, so don't report it.</p>
 <span class="nt">constants</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">costPerMile</span><span class="p">:</span><span class="w"> </span><span class="nv">25</span><span class="p p-Indicator">}</span>
 </pre></div>
 </div>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> . <span class="na">--scenario</span> dearer_driving
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">check</span> . <span class="na">--scenario</span> dearer_driving
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> . <span class="na">--seeds</span> <span class="m">5</span>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> . <span class="na">--scenario</span> dearer_driving <span class="na">--seeds</span> <span class="m">5</span>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> dearer_driving
@@ -551,7 +551,7 @@ chance, so don't report it.</p>
 <p>Writes or changes a model: its terms, availability, nests and coefficients.</p>
 <blockquote>
 <div><p><strong>You:</strong> People of 65 and over should hardly cycle. Add that to tour mode choice, with -2 for now.</p>
-<p><strong>Agent:</strong> I added one term and one coefficient, and <code class="docutils literal notranslate"><span class="pre">lint</span></code> is clean. Over all 5,000 households, bike tours of people of 65
+<p><strong>Agent:</strong> I added one term and one coefficient, and <code class="docutils literal notranslate"><span class="pre">check</span></code> passes. Over all 5,000 households, bike tours of people of 65
 and over go from <strong>63 to 7</strong>. Everyone else's stay at 251. Eight other models read this file too, for their logsums. The
 -2 is a placeholder: estimate or calibrate it before you use the results.</p>
 </div></blockquote>
@@ -564,7 +564,7 @@ with models of its own has them. In <code class="docutils literal notranslate"><
 </div>
 <p>and in <code class="docutils literal notranslate"><span class="pre">tour_mode_choice.csv</span></code> a row with <code class="docutils literal notranslate"><span class="pre">-2</span></code> in the column <code class="docutils literal notranslate"><span class="pre">BIKE</span></code> and the rest blank, so that no other mode has the term. Then</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">spec</span> show packages/activitysim/models/tour_mode_choice.yaml
-<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> .
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">check</span> .
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> . <span class="na">--name</span> after
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">explain</span> runs/after tour_mode_choice <span class="na">--shares</span>
 </pre></div>
@@ -604,7 +604,7 @@ copy. Compare a run of a few thousand households next: some models had very few 
 <details>
 <summary>What it ran</summary>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">import</span> activitysim configs myproject
-<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> myproject
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">check</span> myproject
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> activitysim output myproject
 </pre></div>
 </div>
@@ -640,9 +640,9 @@ same</span></a> how the comparison works.</p>
 <section id="install-them-again-after-an-upgrade">
 <h2>Install them again after an upgrade<a class="headerlink" href="#install-them-again-after-an-upgrade" title="Link to this heading">¶</a></h2>
 <p>The skills come with choicegraph itself, not from a website, so they name the commands and files of <strong>the version you have</strong>.
-Each copy carries that version. After an upgrade, <code class="docutils literal notranslate"><span class="pre">lint</span></code> and <code class="docutils literal notranslate"><span class="pre">run</span></code> say so when the copies in the project's <code class="docutils literal notranslate"><span class="pre">.claude/skills</span></code> are from another
+Each copy carries that version. After an upgrade, <code class="docutils literal notranslate"><span class="pre">check</span></code> and <code class="docutils literal notranslate"><span class="pre">run</span></code> say so when the copies in the project's <code class="docutils literal notranslate"><span class="pre">.claude/skills</span></code> are from another
 version:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> .
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">check</span> .
 <span class="go">warning: the agent skills in .claude/skills are from choicegraph 0.5.0, this is 0.6.0:</span>
 <span class="go">         run `choicegraph skills install .`</span>
 </pre></div>
@@ -651,7 +651,7 @@ version:</p>
 </section>
 <section id="what-to-check-yourself">
 <h2>What to check yourself<a class="headerlink" href="#what-to-check-yourself" title="Link to this heading">¶</a></h2>
-<p>An agent can be wrong. The skills tell it to lint every change, to try it on a small run, never to make up a coefficient, and to
+<p>An agent can be wrong. The skills tell it to run <code class="docutils literal notranslate"><span class="pre">check</span></code> after every change, to try it on a small run, never to make up a coefficient, and to
 say what it did not check. Read the files that it changed before you use the results: they are plain YAML and CSV, so
 <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">diff</span></code> shows every edit.</p>
 </section>

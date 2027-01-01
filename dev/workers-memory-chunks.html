@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3c722de879147b998d2ddeaade8d57d8db4e6fcd">3c722de</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/89fd05ec7059508c9dfb2a64a732e05b5b8217e4">89fd05e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -640,7 +640,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
 <p>One number of blocks for the whole run, before it starts. The first lines say what it picked and why, and
-<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span> <span class="pre">PROJECT</span> <span class="pre">--blocks</span></code> says it without running:</p>
+<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span> <span class="pre">PROJECT</span> <span class="pre">--blocks</span></code> says it without running:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>memory: 14.2 GB (15.9 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB);
 500,000 households; one piece would take about 4.2 GB; the run is in 4 blocks of about
 125,000 households, 4 at once, to use the 4 cores
@@ -805,7 +805,7 @@ says <a class="reference internal" href="#blocks-for-one-step-blocks"><code clas
 <li><p><strong>Combine:</strong> merges the blocks' files, adds up trip matrices, runs the steps that run once, such as the matrices
 file and road assignment.</p></li>
 </ul>
-<p>Some steps can't run in blocks, such as one that counts the choices of every household into the zones. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span> <span class="pre">--blocks</span></code>
+<p>Some steps can't run in blocks, such as one that counts the choices of every household into the zones. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span> <span class="pre">--blocks</span></code>
 names each of them, why, and whether <code class="docutils literal notranslate"><span class="pre">blocks:</span> <span class="pre">1</span></code> lets it run (<a class="reference internal" href="models/write-your-own-step.html#blocks-and-chunks"><span class="std std-ref">what a step of your own may do</span></a>).</p>
 <p>A row goes with one household, the one its first link leads to. A row that also links to a person of another household,
 such as a lift with a driver and a rider, may be in one block and what it links to in another. Such a row of an
@@ -889,7 +889,7 @@ MTC region, one step together takes the run from 172 s to 202 s (4 cores). Steps
 <li><p><strong>Its memory.</strong> A step that runs together holds the tables of every household, but computes them in chunks: 1.3 GB in that run, where four blocks
 at once take 3.7 GB. Large blocks run fewer at once when they would not fit the budget.</p></li>
 </ul>
-<p>A step where households meet runs together by itself, so it needs no <code class="docutils literal notranslate"><span class="pre">blocks:</span></code>, and any number but 1 is refused there. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span> <span class="pre">--blocks</span></code>
+<p>A step where households meet runs together by itself, so it needs no <code class="docutils literal notranslate"><span class="pre">blocks:</span></code>, and any number but 1 is refused there. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span> <span class="pre">--blocks</span></code>
 shows the plan:</p>
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>shared: 4 steps (shadow pricing)
 blocks: from activitysim.auto_ownership to activitysim.vehicle_allocation
@@ -945,7 +945,7 @@ households skipped so far. Every pass starts from the tables as they were before
 <li><p>The steps before the loop run once, and those after it run in blocks on the roads of the last pass. The run keeps one pass's blocks on
 disk at a time.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">demand_change</span></code> and the final tables are what one process makes, but for the last digit of sums.</p></li>
-<li><p>Refused, and <code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--blocks</span></code> says so: a step that asks in a block for a result that only the shared phase holds
+<li><p>Refused, and <code class="docutils literal notranslate"><span class="pre">check</span> <span class="pre">--blocks</span></code> says so: a step that asks in a block for a result that only the shared phase holds
 (<code class="docutils literal notranslate"><span class="pre">iteration_before</span></code>), a loop whose household steps come after a step that runs once a pass, and two loops that both run after
 the shared phase.</p></li>
 </ul>
@@ -967,7 +967,7 @@ a tour's time reads each skim from the disk once, not at every chunk (<a class="
 chunk size give the same choices (on 50,000 MTC households, 0 of 3,026,371 differ between one piece and 4 workers).
 Sums such as trip totals can differ in the last digit, from the order blocks are added.</p>
 <p>One thing can change them: a Python step of your own that works out a number from all the households, such as their mean income,
-gets that of its block. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> and the run name such a line in a note, where the code shows it. <a class="reference internal" href="models/write-your-own-step.html#blocks-and-chunks"><span class="std std-ref">Where to work it out instead</span></a>.</p>
+gets that of its block. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span></code> and the run name such a line in a note, where the code shows it. <a class="reference internal" href="models/write-your-own-step.html#blocks-and-chunks"><span class="std std-ref">Where to work it out instead</span></a>.</p>
 </section>
 </section>
 

@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3c722de879147b998d2ddeaade8d57d8db4e6fcd">3c722de</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/89fd05ec7059508c9dfb2a64a732e05b5b8217e4">89fd05e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -462,7 +462,7 @@ making tour rows from frequencies, numbering tours, publishing a measure. Steps
 use Polars. <a class="reference internal" href="write-your-own-step.html"><span class="std std-doc">Write your own step</span></a> walks through a tested example,
 from the <code class="docutils literal notranslate"><span class="pre">.py</span></code> file to the run, and shows what a run in blocks allows.</p>
 <p><strong>Coming from ActivitySim:</strong> a step is like a function with <code class="docutils literal notranslate"><span class="pre">&#64;workflow.step</span></code>, except that it says which tables and
-columns it reads and writes. So <code class="docutils literal notranslate"><span class="pre">lint</span></code> can check the run before it starts, and a run in blocks knows where
+columns it reads and writes. So <code class="docutils literal notranslate"><span class="pre">check</span></code> can check the run before it starts, and a run in blocks knows where
 the step may go. <a class="reference internal" href="write-your-own-step.html#coming-from-activitysim"><span class="std std-ref">This table</span></a> maps each ActivitySim call.</p>
 <p><code class="docutils literal notranslate"><span class="pre">package.yaml</span></code> lists the step by its name, and <code class="docutils literal notranslate"><span class="pre">models/&lt;step&gt;.yaml</span></code> holds its settings: the
 function, and what it touches.</p>
@@ -526,9 +526,9 @@ lasts the run, like <code class="docutils literal notranslate"><span class="pre"
 weight, and the columns a derived one is worked out from. A step on a large table then neither
 works out nor widens to 64 bits the columns it never reads, which is most of the table's memory
 and time. A column the step then uses but did not name fails with the step, the table and the
-column named, and <code class="docutils literal notranslate"><span class="pre">lint</span></code> refuses a column nothing declares or makes. Naming the table, <code class="docutils literal notranslate"><span class="pre">reads:</span> <span class="pre">[persons]</span></code>,
+column named, and <code class="docutils literal notranslate"><span class="pre">check</span></code> refuses a column nothing declares or makes. Naming the table, <code class="docutils literal notranslate"><span class="pre">reads:</span> <span class="pre">[persons]</span></code>,
 gives every column; so does naming both.</p>
-<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> checks the names against the declarations, and reads the step's
+<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span></code> checks the names against the declarations, and reads the step's
 code (with <code class="docutils literal notranslate"><span class="pre">ast</span></code>, not running it) for calls that touch something it does not name,
 such as <code class="docutils literal notranslate"><span class="pre">step.table(&quot;vehicles&quot;)</span></code> with no <code class="docutils literal notranslate"><span class="pre">vehicles</span></code> under <code class="docutils literal notranslate"><span class="pre">reads:</span></code>. While the step runs,
 <code class="docutils literal notranslate"><span class="pre">step.table</span></code>, <code class="docutils literal notranslate"><span class="pre">step.world</span></code>, <code class="docutils literal notranslate"><span class="pre">step.snapshot</span></code>, <code class="docutils literal notranslate"><span class="pre">step.log</span></code>, <code class="docutils literal notranslate"><span class="pre">step.attach</span></code> and
@@ -714,7 +714,7 @@ not in the Python:</p>
 </pre></div>
 </div>
 <p>A step that many projects share belongs in an extension, as one of its <code class="docutils literal notranslate"><span class="pre">STEPS</span></code> (<code class="docutils literal notranslate"><span class="pre">ExtensionStep</span></code>,
-<code class="docutils literal notranslate"><span class="pre">core/packages/extensions.py</span></code>): its settings are checked when the project is linted, it says what it reads and
+<code class="docutils literal notranslate"><span class="pre">core/packages/extensions.py</span></code>): its settings are checked when the project is checked, it says what it reads and
 writes from them, and a package lists it by name, with only its <code class="docutils literal notranslate"><span class="pre">with:</span></code>. The
 activitysim extension's steps between its models (<code class="docutils literal notranslate"><span class="pre">initialize_vehicles</span></code>, the school
 escorting steps, <code class="docutils literal notranslate"><span class="pre">write_trip_matrices</span></code> and the others) are such steps.</p>

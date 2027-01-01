@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3c722de879147b998d2ddeaade8d57d8db4e6fcd">3c722de</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/89fd05ec7059508c9dfb2a64a732e05b5b8217e4">89fd05e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -560,9 +560,9 @@ it yet.</p>
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">link:</span></code> is needed</strong>, as no probability gives a traffic count. <code class="docutils literal notranslate"><span class="pre">direction:</span> <span class="pre">down</span></code> says that more people without a car mean fewer cars.
 A sum that no entry is linked to is only reported.</p></li>
 </ul>
-<p><strong>3. Check it, and run it.</strong> Lint reads the counts and their periods. Before the first solve, <code class="docutils literal notranslate"><span class="pre">calibrate</span></code> stops at a count on a link that the
+<p><strong>3. Check it, and run it.</strong> <code class="docutils literal notranslate"><span class="pre">check</span></code> reads the counts and their periods. Before the first solve, <code class="docutils literal notranslate"><span class="pre">calibrate</span></code> stops at a count on a link that the
 roads do not have.</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> . <span class="na">--calibration</span> roads
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">check</span> . <span class="na">--calibration</span> roads
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> roads
 </pre></div>
 </div>

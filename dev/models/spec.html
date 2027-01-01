@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3c722de879147b998d2ddeaade8d57d8db4e6fcd">3c722de</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/89fd05ec7059508c9dfb2a64a732e05b5b8217e4">89fd05e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -641,12 +641,12 @@ written once even when every alternative reads different data:</p>
 <li><p>A name with an expression is the same for every alternative. A mapping under an
 alternative, or under <code class="docutils literal notranslate"><span class="pre">for</span> <span class="pre">alt</span> <span class="pre">in</span> <span class="pre">&lt;set&gt;</span></code>, gives those alternatives their own.</p></li>
 <li><p>Entries add up. Where two give the same name, an alternative's own entry wins over
-a set's, and a set's over a value given for every alternative. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code>
+a set's, and a set's over a value given for every alternative. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span></code>
 lists each override of a set's value. Two sets giving one alternative the same
 name is an error.</p></li>
 <li><p><strong>An attribute an alternative does not have is 0 for it.</strong> A term that comes to 0
 this way is left out of that alternative, so it needs no coefficient row there.
-<code class="docutils literal notranslate"><span class="pre">lint</span></code> notes an attribute that only one alternative has, as that is often a
+<code class="docutils literal notranslate"><span class="pre">check</span></code> notes an attribute that only one alternative has, as that is often a
 misspelt name, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">spec</span> <span class="pre">show</span> <span class="pre">SPEC</span></code> prints the grid of alternatives by
 attributes, where a blank is such a gap.</p></li>
 <li><p><strong>Give an attribute the data that differs, not a switch.</strong> Where the formulas of several alternatives have one shape, give each its
@@ -766,7 +766,7 @@ expressions, not lists.</p></li>
 <summary>Why availability and not -999</summary>
 <p>A -999 term still computes the alternative's utilities and reads its skims, and a
 chooser whose every alternative has one gets a choice silently, where availability
-stops the run and says why. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> notes each used coefficient at or below
+stops the run and says why. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span></code> notes each used coefficient at or below
 -999 so you can look at it; a calibrated value that low (a target share, say) is fine.</p>
 </details>
 </section>
@@ -888,7 +888,7 @@ one term adds up several things, as a generalised cost adds time, fare and parki
 <code class="docutils literal notranslate"><span class="pre">explain</span></code> can tell parking from time although both share <code class="docutils literal notranslate"><span class="pre">coef_ivt</span></code>. The first label that fits wins, so put the
 special ones first. They are also the names that
 <code class="docutils literal notranslate"><span class="pre">explain</span> <span class="pre">--what-if</span> <span class="pre">parking=2</span></code> takes. Labels are read only by these two: they change no utility and cost a run nothing.
-<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> notes a name that no term reads.</p>
+<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span></code> notes a name that no term reads.</p>
 </section>
 </section>
 <section id="names-in-expressions">
@@ -1030,7 +1030,7 @@ for every alternative of a set (<code class="docutils literal notranslate"><span
 name the prefixes of <code class="docutils literal notranslate"><span class="pre">od_back[alt]</span></code> and <code class="docutils literal notranslate"><span class="pre">do_out[alt]</span></code>. A trip model reads both halves of a
 tour from the trip's origin to its destination, so it gives <code class="docutils literal notranslate"><span class="pre">{od:</span> <span class="pre">DRV_LOC_WLK,</span> <span class="pre">od_back:</span> <span class="pre">WLK_LOC_DRV}</span></code> and picks one with <code class="docutils literal notranslate"><span class="pre">where(chooser.outbound,</span> <span class="pre">od[alt].TOTIVT,</span> <span class="pre">od_back[alt].TOTIVT)</span></code>. A leg with no
 prefix, and an alternative with no skim set, use the alternative's name.
-<a class="reference internal" href="../cli.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code></span></a> checks the names against the skim stores.</p>
+<a class="reference internal" href="../cli.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span></code></span></a> checks the names against the skim stores.</p>
 </section>
 <section id="skims-od-and-do">
 <h2>Skims: <code class="docutils literal notranslate"><span class="pre">od.</span></code> and <code class="docutils literal notranslate"><span class="pre">do.</span></code><a class="headerlink" href="#skims-od-and-do" title="Link to this heading">¶</a></h2>
@@ -1103,7 +1103,7 @@ return period in the <code class="docutils literal notranslate"><span class="pre
 whatever the model's own periods are: <code class="docutils literal notranslate"><span class="pre">od.SOV_TIME__MD</span></code> is the midday time from origin to destination
 for every chooser, and <code class="docutils literal notranslate"><span class="pre">do.SOV_TIME__AM</span></code> the morning time back. Use it for a lookup the model does not
 make at the tour's period (an accessibility, a distance that a period does not change). A model whose
-legs are all fixed needs no <code class="docutils literal notranslate"><span class="pre">period</span></code> in its <code class="docutils literal notranslate"><span class="pre">od</span></code> block, and lint reports a period the store lacks.</p>
+legs are all fixed needs no <code class="docutils literal notranslate"><span class="pre">period</span></code> in its <code class="docutils literal notranslate"><span class="pre">od</span></code> block, and <code class="docutils literal notranslate"><span class="pre">check</span></code> reports a period the store lacks.</p>
 <p><code class="docutils literal notranslate"><span class="pre">od_back</span></code> and <code class="docutils literal notranslate"><span class="pre">do_out</span></code> cover tolls charged in one direction only. <code class="docutils literal notranslate"><span class="pre">dp</span></code> computes utilities for the
 second leg of a detour in stop location choice. The four via legs go through a zone
 on the way, such as a park and ride lot: <code class="docutils literal notranslate"><span class="pre">via:</span></code> in the <code class="docutils literal notranslate"><span class="pre">od</span></code> block is a chooser column
@@ -1130,7 +1130,7 @@ without a period serves every period. See <a class="reference internal" href="..
 scales and <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code>, and nowhere else.</p></li>
 <li><p>So <code class="docutils literal notranslate"><span class="pre">p.b[dest.area_type]</span></code> is refused in a destination model: the zone is what the chooser
 picks. Write a term per value: <code class="docutils literal notranslate"><span class="pre">p.b_cbd</span> <span class="pre">*</span> <span class="pre">(dest.area_type</span> <span class="pre">==</span> <span class="pre">'cbd')</span></code>.</p></li>
-<li><p>With <code class="docutils literal notranslate"><span class="pre">values:</span></code>, the list of every value the data takes, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> checks
+<li><p>With <code class="docutils literal notranslate"><span class="pre">values:</span></code>, the list of every value the data takes, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span></code> checks
 the coefficients file before any data is read: each value needs a matching row,
 with a cell for every alternative that has the term, and no row may name another
 value. A <code class="docutils literal notranslate"><span class="pre">*</span></code> row covers the values it matches.</p></li>
@@ -1150,7 +1150,7 @@ the name of a set; members are alternatives or other nests:</p>
 </pre></div>
 </div>
 <p>A nest's scale is the parameter <code class="docutils literal notranslate"><span class="pre">p.mu[&lt;nest&gt;]</span></code>, one row per nest in the
-coefficients CSV (<code class="docutils literal notranslate"><span class="pre">mu,auto,0.72</span></code>). <code class="docutils literal notranslate"><span class="pre">root:</span></code> changes nothing; when given, lint checks
+coefficients CSV (<code class="docutils literal notranslate"><span class="pre">mu,auto,0.72</span></code>). <code class="docutils literal notranslate"><span class="pre">root:</span></code> changes nothing; when given, <code class="docutils literal notranslate"><span class="pre">check</span></code> checks
 that it lists exactly the alternatives and nests that are in no other nest.</p>
 <p>Scales are absolute, each relative to the root (the Daly form):</p>
 <ul class="simple">
@@ -1171,7 +1171,7 @@ nest's scale (<code class="docutils literal notranslate"><span class="pre">mu</s
 is the product of the coefficients down the path: <code class="docutils literal notranslate"><span class="pre">coef_nest_AUTO</span></code> 0.72 and
 <code class="docutils literal notranslate"><span class="pre">coef_nest_AUTO_DRIVEALONE</span></code> 0.35 make <code class="docutils literal notranslate"><span class="pre">mu,AUTO</span></code> 0.72 and
 <code class="docutils literal notranslate"><span class="pre">mu,DRIVEALONE</span></code> 0.252. The ActivitySim importer does this, and the two
-give the same probabilities. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> refuses a scale outside (0, 1] or above
+give the same probabilities. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span></code> refuses a scale outside (0, 1] or above
 its parent's. A scale has one value; it cannot vary by segment.</p>
 </section>
 <section id="willingness-to-pay-space">
@@ -1183,7 +1183,7 @@ fixed when the model is bound to data.</p>
 </section>
 <section id="what-a-dollar-is-worth">
 <h2>What a dollar is worth<a class="headerlink" href="#what-a-dollar-is-worth" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">benefits:</span></code> says how much utility one dollar and one minute are to a chooser, and names skims that lint checks it with. One
+<p><code class="docutils literal notranslate"><span class="pre">benefits:</span></code> says how much utility one dollar and one minute are to a chooser, and names skims that <code class="docutils literal notranslate"><span class="pre">check</span></code> checks it with. One
 model of a project may have it, the mode choice of trips, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">NAME</span> <span class="pre">--benefits</span></code> then says who gains from a
 scenario (<a class="reference internal" href="../who-gains.html#id2"><span class="std std-ref">how to write it</span></a>).</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">benefits</span><span class="p">:</span>
@@ -1346,7 +1346,7 @@ of its own, the leg to the primary destination (<code class="docutils literal no
 <a class="reference internal" href="../two-zone.html"><span class="std std-doc">two zone levels</span></a>, or fewer than 4,096 pairs.</p></li>
 <li><p>To check: each model step's row in <code class="docutils literal notranslate"><span class="pre">steps.csv</span></code> has <code class="docutils literal notranslate"><span class="pre">engine</span></code> (<code class="docutils literal notranslate"><span class="pre">kernel</span></code>, <code class="docutils literal notranslate"><span class="pre">numpy</span></code> or
 <code class="docutils literal notranslate"><span class="pre">mixed</span></code>) and, when a kernel was refused, <code class="docutils literal notranslate"><span class="pre">kernel_note</span></code> with the reason.
-<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> lists the models with no plan, and <code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">kernels=require</span></code>
+<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span></code> lists the models with no plan, and <code class="docutils literal notranslate"><span class="pre">--option</span> <span class="pre">kernels=require</span></code>
 turns a refusal into an error.</p></li>
 </ul>
 <p><strong>The sample model is a kernel too</strong>, when its utilities read no sub-model's logsum and

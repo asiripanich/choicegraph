@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3c722de879147b998d2ddeaade8d57d8db4e6fcd">3c722de</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/89fd05ec7059508c9dfb2a64a732e05b5b8217e4">89fd05e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -515,7 +515,7 @@ draws a choice for each row and records it, and the next step reads the result.<
 kernels, and whether it runs in one piece or in blocks. <code class="docutils literal notranslate"><span class="pre">core/packages/runplan.py</span></code> turns <code class="docutils literal notranslate"><span class="pre">run:</span></code> into one list of steps and loops.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">core/project.py</span></code> takes the next step from that list. Each type of step is a class in <code class="docutils literal notranslate"><span class="pre">core/steps/steps.py</span></code>, and
 <code class="docutils literal notranslate"><span class="pre">core/steps/step_context.py</span></code> is what a step sees. The class also draws the step for <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">graph</span></code> and checks it for
-<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code>, with what the types share in <code class="docutils literal notranslate"><span class="pre">core/steps/step_checks.py</span></code>, and says which phase
+<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span></code>, with what the types share in <code class="docutils literal notranslate"><span class="pre">core/steps/step_checks.py</span></code>, and says which phase
 of a run in blocks it belongs to (<code class="docutils literal notranslate"><span class="pre">core/packages/phases.py</span></code>).</p></li>
 <li><p>It builds a snapshot of the tables the step reads (<code class="docutils literal notranslate"><span class="pre">core/world/snapshot.py</span></code>): the stored
 frames, plus the derived columns the step needs (<code class="docutils literal notranslate"><span class="pre">core/packages/depends.py</span></code> knows which) and the columns made for this run
@@ -543,7 +543,7 @@ step's time, memory and engine go to the run table (<code class="docutils litera
 </thead>
 <tbody>
 <tr class="row-even"><td><p>YAML is the only way to write a model</p></td>
-<td><p>a reviewer, <code class="docutils literal notranslate"><span class="pre">lint</span></code> or an AI tool can read the whole system from its files</p></td>
+<td><p>a reviewer, <code class="docutils literal notranslate"><span class="pre">check</span></code> or an AI tool can read the whole system from its files</p></td>
 </tr>
 <tr class="row-odd"><td><p>Python runs only where a YAML file names it, with <code class="docutils literal notranslate"><span class="pre">reads:</span></code> and <code class="docutils literal notranslate"><span class="pre">writes:</span></code></p></td>
 <td><p>so every step's inputs and outputs are known before a run</p></td>
@@ -568,7 +568,7 @@ step's time, memory and engine go to the run table (<code class="docutils litera
 <p>The folders of <code class="docutils literal notranslate"><span class="pre">core/</span></code> are layers: each uses only the ones below it, and <code class="docutils literal notranslate"><span class="pre">tests/test_layout.py</span></code> checks that. So most changes
 touch one folder, and a folder can be read without those above it.</p>
 <div class="cg-figure">
-<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 664" role="img" aria-label="Where the code lives, as layers that import only from those below. The command line and the Python API are on top, then the modules of core for each command, runs in blocks, the project, saved runs and lint, settings, steps, choices, the world store, packages and tables. Extensions use core through choicegraph.extend, and every layer may use reporting. Below core is the library of choice models, with the kernels and the machine.">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 664" role="img" aria-label="Where the code lives, as layers that import only from those below. The command line and the Python API are on top, then the modules of core for each command, runs in blocks, the project, saved runs and check, settings, steps, choices, the world store, packages and tables. Extensions use core through choicegraph.extend, and every layer may use reporting. Below core is the library of choice models, with the kernels and the machine.">
   <defs><marker id="cg-codehead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
   <rect class="cg-box" x="40" y="16" width="680" height="48" rx="10"/>
   <text class="cg-name" x="54" y="45">cli.py, choicegraph.run</text>
@@ -584,7 +584,7 @@ touch one folder, and a folder can be read without those above it.</p>
   <text class="cg-name" x="54" y="191">core/project.py</text>
   <text class="cg-sub" x="212" y="191">Project: one run, step by step</text>
   <rect class="cg-box" x="40" y="208" width="500" height="36" rx="10"/>
-  <text class="cg-name" x="54" y="231">core/saved/, core/lint/</text>
+  <text class="cg-name" x="54" y="231">core/saved/, core/check/</text>
   <text class="cg-sub" x="212" y="231">runs on disk; the graph of the system and its problems</text>
   <rect class="cg-box" x="40" y="248" width="500" height="36" rx="10"/>
   <text class="cg-name" x="54" y="271">core/settings/</text>

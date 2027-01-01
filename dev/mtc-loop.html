@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3c722de879147b998d2ddeaade8d57d8db4e6fcd">3c722de</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/89fd05ec7059508c9dfb2a64a732e05b5b8217e4">89fd05e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -535,7 +535,7 @@ higher, because it counts the operating system's file cache.</p>
 </details>
 <p>Four commands take you from the project folder to an answer.</p>
 <div class="cg-figure">
-<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 250" role="img" aria-label="A project folder feeds lint, graph and run. Lint gives a verdict, graph gives a diagram, and run reads the input data and writes a saved run, which explain reads.">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 250" role="img" aria-label="A project folder feeds check, graph and run. Check gives a verdict, graph gives a diagram, and run reads the input data and writes a saved run, which explain reads.">
   <defs><marker id="cg-arrowhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 
   <rect class="cg-box" x="10" y="85" width="170" height="80" rx="10"/>
@@ -548,7 +548,7 @@ higher, because it counts the operating system's file cache.</p>
   <text class="cg-sub" x="95" y="227" text-anchor="middle">households, zones, skims</text>
 
   <rect class="cg-cmd" x="260" y="10" width="150" height="54" rx="10"/>
-  <text class="cg-mono" x="335" y="33" text-anchor="middle">lint</text>
+  <text class="cg-mono" x="335" y="33" text-anchor="middle">check</text>
   <text class="cg-sub" x="335" y="51" text-anchor="middle">is it consistent?</text>
 
   <rect class="cg-cmd" x="260" y="98" width="150" height="54" rx="10"/>
@@ -585,7 +585,7 @@ higher, because it counts the operating system's file cache.</p>
   <path class="cg-arrow" d="M640,213 L698,213" marker-end="url(#cg-arrowhead)"/>
 </svg>
 </div>
-<p><code class="docutils literal notranslate"><span class="pre">lint</span></code> and <code class="docutils literal notranslate"><span class="pre">graph</span></code> read only the YAML, and <code class="docutils literal notranslate"><span class="pre">explain</span></code> only the saved run, so you can ask as many questions as you like without
+<p><code class="docutils literal notranslate"><span class="pre">check</span></code> and <code class="docutils literal notranslate"><span class="pre">graph</span></code> read only the YAML, and <code class="docutils literal notranslate"><span class="pre">explain</span></code> only the saved run, so you can ask as many questions as you like without
 running again.</p>
 <section id="before-you-start">
 <h2>Before you start<a class="headerlink" href="#before-you-start" title="Link to this heading">¶</a></h2>
@@ -798,8 +798,8 @@ writes. The loop sums no other trips, so it stops when the <em>car</em> trips se
 </section>
 <section id="check-it">
 <span id="2-check-it"></span><h2>2. Check it<a class="headerlink" href="#check-it" title="Link to this heading">¶</a></h2>
-<p><code class="docutils literal notranslate"><span class="pre">lint</span></code> checks names, links, models and measures without loading any data:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> WORK/project
+<p><code class="docutils literal notranslate"><span class="pre">check</span></code> checks names, links, models and measures without loading any data:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">check</span> WORK/project
 <span class=" -Cg -Cg-Quiet">local.yaml sets inputs_dir=WORK/data, skims_dir=WORK</span>
 <span class=" -Cg -Cg-Quiet">extends examples/mtc/loop -&gt; activitysim/mtc</span>
 <span class=" -Cg -Cg-Strong">mtc_region:</span><span class="go"> scenario dearer_driving is not checked (--scenario NAME checks one)</span>
@@ -809,8 +809,8 @@ writes. The loop sums no other trips, so it stops when the <em>car</em> trips se
 </div>
 <p>When something is wrong it lists each problem with its file and line. Notes are information, not problems, such as a skim store that
 is not there yet. Input files that are missing come last, each with <a class="reference internal" href="cli.html#what-a-run-needs"><span class="std std-ref">the command that brings it</span></a>.
-<a class="reference internal" href="cli.html#lint"><span class="std std-ref">The command line page</span></a> has the rest.</p>
-<p><code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--verbose</span></code> also says what the compiled kernels are given: <code class="docutils literal notranslate"><span class="pre">its</span> <span class="pre">kernel</span> <span class="pre">is</span> <span class="pre">given</span> <span class="pre">from</span> <span class="pre">NumPy:</span> <span class="pre">logsum.tour_mode_choice</span></code> means that NumPy
+<a class="reference internal" href="cli.html#check"><span class="std std-ref">The command line page</span></a> has the rest.</p>
+<p><code class="docutils literal notranslate"><span class="pre">check</span> <span class="pre">--verbose</span></code> also says what the compiled kernels are given: <code class="docutils literal notranslate"><span class="pre">its</span> <span class="pre">kernel</span> <span class="pre">is</span> <span class="pre">given</span> <span class="pre">from</span> <span class="pre">NumPy:</span> <span class="pre">logsum.tour_mode_choice</span></code> means that NumPy
 computes that one term of the utilities, and the kernel everything around it.</p>
 </section>
 <section id="draw-it">
@@ -915,7 +915,7 @@ roads with the Frank-Wolfe variant <code class="docutils literal notranslate"><s
 <p>This is what a file or a pipe gets, without the middle passes. The households go through the models
 <a class="reference internal" href="workers-memory-chunks.html#a-demand-and-supply-loop-in-blocks"><span class="std std-ref">in four blocks at once</span></a>, one for each core, and <code class="docutils literal notranslate"><span class="pre">assign</span></code> puts the trips of all
 four on the roads. The <a class="reference internal" href="run-output.html#the-time-and-memory-of-each-step"><span class="std std-ref">log</span></a> has a row for each step. On a terminal you see
-<a class="reference internal" href="cli.html#run"><span class="std std-ref">one screen</span></a> instead. <code class="docutils literal notranslate"><span class="pre">run</span></code> lints first and stops if lint finds a problem.</p>
+<a class="reference internal" href="cli.html#run"><span class="std std-ref">one screen</span></a> instead. <code class="docutils literal notranslate"><span class="pre">run</span></code> checks first and stops if <code class="docutils literal notranslate"><span class="pre">check</span></code> finds a problem.</p>
 <p>The <a class="reference internal" href="#run-the-mtc-loop-example">time chart</a> is made from the run's <code class="docutils literal notranslate"><span class="pre">progress.jsonl</span></code> and <code class="docutils literal notranslate"><span class="pre">steps.csv</span></code>. The assignment costs
 the most in the second pass, which works its roads out afresh; the third and fourth go on from the last ones.</p>
 </section>

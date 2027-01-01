@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3c722de879147b998d2ddeaade8d57d8db4e6fcd">3c722de</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/89fd05ec7059508c9dfb2a64a732e05b5b8217e4">89fd05e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -559,7 +559,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">.world.store</span><span class="w"> </span><span class="kn">import</span> <span class="n">World</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">.lint.graph</span><span class="w"> </span><span class="kn">import</span> <span class="n">SystemGraph</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.check.graph</span><span class="w"> </span><span class="kn">import</span> <span class="n">SystemGraph</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">.steps.call</span><span class="w"> </span><span class="kn">import</span> <span class="n">ModelCall</span>
     <span class="kn">from</span><span class="w"> </span><span class="nn">.world.log</span><span class="w"> </span><span class="kn">import</span> <span class="n">Explanation</span>
 
@@ -763,9 +763,9 @@
     <span class="nd">@property</span>
     <span class="k">def</span><span class="w"> </span><span class="nf">graph</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"SystemGraph"</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""What `describe` reads of this project without loading data: the steps in run order</span>
-<span class="sd">        and what each reads and writes. Made once; the CLI hands over the one its lint made."""</span>
+<span class="sd">        and what each reads and writes. Made once; the CLI hands over the one its check made."""</span>
         <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_graph</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="kn">from</span><span class="w"> </span><span class="nn">.lint.graph</span><span class="w"> </span><span class="kn">import</span> <span class="n">describe</span>  <span class="c1"># here to avoid an import cycle</span>
+            <span class="kn">from</span><span class="w"> </span><span class="nn">.check.graph</span><span class="w"> </span><span class="kn">import</span> <span class="n">describe</span>  <span class="c1"># here to avoid an import cycle</span>
 
             <span class="bp">self</span><span class="o">.</span><span class="n">_graph</span> <span class="o">=</span> <span class="n">describe</span><span class="p">(</span>
                 <span class="bp">self</span><span class="o">.</span><span class="n">decl</span><span class="o">.</span><span class="n">root</span><span class="p">,</span>
@@ -785,7 +785,7 @@
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_leave_out</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">graph</span><span class="p">:</span> <span class="s2">"SystemGraph"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""Leave out of the packages the summaries of the projects this one extends that the run cannot work out,</span>
-<span class="sd">        as lint found (core.lint.graph): a project that runs fewer steps than its parent does not stop for them."""</span>
+<span class="sd">        as check found (core.check.graph): a project that runs fewer steps than its parent does not stop for them."""</span>
         <span class="n">dropped</span> <span class="o">=</span> <span class="p">{</span><span class="n">p</span><span class="p">:</span> <span class="n">names</span> <span class="k">for</span> <span class="n">p</span><span class="p">,</span> <span class="n">names</span> <span class="ow">in</span> <span class="n">graph</span><span class="o">.</span><span class="n">dropped</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">p</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">declarations</span><span class="o">.</span><span class="n">packages</span><span class="p">}</span>
         <span class="k">if</span> <span class="ow">not</span> <span class="n">dropped</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">decl</span><span class="o">.</span><span class="n">dropped</span> <span class="o">==</span> <span class="n">dropped</span><span class="p">:</span>
             <span class="k">return</span>

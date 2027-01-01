@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3c722de879147b998d2ddeaade8d57d8db4e6fcd">3c722de</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/89fd05ec7059508c9dfb2a64a732e05b5b8217e4">89fd05e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -469,7 +469,7 @@
 <span class="sd">and every file is looked up in that order, so a project can replace any</span>
 <span class="sd">file of a parent or an extension (a spec, its coefficients, the step list in</span>
 <span class="sd">package.yaml) by putting a file with the same relative path in its own</span>
-<span class="sd">folder. `lint` and a run's first lines list every file a project replaces</span>
+<span class="sd">folder. `check` and a run's first lines list every file a project replaces</span>
 <span class="sd">(core.settings.extends.report). A name with none of them is an error.</span>
 
 <span class="sd">Model kinds</span>
@@ -493,7 +493,7 @@
 
 <span class="sd">A kind that chooses nothing (zone accessibility, say) writes its columns with</span>
 <span class="sd">``step.attach`` and returns None; the step then logs nothing. It is declared with</span>
-<span class="sd">``chooses=False``, and says which columns it writes, for lint and the graph, with</span>
+<span class="sd">``chooses=False``, and says which columns it writes, for check and the graph, with</span>
 <span class="sd">``writes(model, options)``, which returns what a step lists under writes: (``["zones.access"]``).</span>
 
 <span class="sd">Spec types</span>
@@ -611,12 +611,12 @@
 <span class="sd">    everything else in the kind is given what it returns (`run` as `step.options`). `model` is the parsed spec, `given`</span>
 <span class="sd">    the step's `with:` and, when the step finds shadow prices, how as `shadow_pricing`, and `decl` what the project</span>
 <span class="sd">    declares (`decl.link("tours", "person")`). It raises SpecError for a setting the kind cannot take, in words that</span>
-<span class="sd">    start at the setting ("with: takes ..."): lint reports it, and a run stops with it before the step does anything.</span>
+<span class="sd">    start at the setting ("with: takes ..."): check reports it, and a run stops with it before the step does anything.</span>
 <span class="sd">    A kind without `options` takes no settings.</span>
 
 <span class="sd">    `writes(model, options)` and `reads(model, options)` list what the kind touches besides its spec and its choice, as a</span>
-<span class="sd">    python step's writes: and reads: do (`["trips", "tours.stops"]`: `trips` for new rows of it); lint, the graph</span>
-<span class="sd">    and key numbering use them. Lint reports a column in `reads` that a setting names and no table has. `plain` says the</span>
+<span class="sd">    python step's writes: and reads: do (`["trips", "tours.stops"]`: `trips` for new rows of it); check, the graph</span>
+<span class="sd">    and key numbering use them. Check reports a column in `reads` that a setting names and no table has. `plain` says the</span>
 <span class="sd">    kind makes one plain choice per chooser, so `cg.model` may compute utilities for it alone.</span>
 
 <span class="sd">    `on_survey(step, model, observed)` is for a kind that chooses in rounds only because a choice settles what the next</span>
@@ -794,7 +794,7 @@
 <span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 <span class="k">class</span><span class="w"> </span><span class="nc">Library</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""A Python package that a step needs and that does not come with its extension. When a run's step needs one that is</span>
-<span class="sd">    not installed, lint, the run and the app say so before the run, with the command (core.lint.ready)."""</span>
+<span class="sd">    not installed, check, the run and the app say so before the run, with the command (core.check.ready)."""</span>
 
     <span class="n">module</span><span class="p">:</span> <span class="nb">str</span>  <span class="c1"># what the step imports: aequilibrae</span>
     <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>  <span class="c1"># as a message says it: AequilibraE</span>
@@ -815,7 +815,7 @@
 <span class="sd">    run in blocks then runs the step in every block, on that block's households, and the combine phase calls</span>
 <span class="sd">    `join(options, saves, folder, partitioned, package)` with the blocks' save folders in block order, the run's</span>
 <span class="sd">    folder, the tables that blocks divide and the name of the package the step is in, so the blocks' files become the run's. `check(options, decl,</span>
-<span class="sd">    known)` returns what lint reports about the names in the settings (known(table): the columns the table has).</span>
+<span class="sd">    known)` returns what check reports about the names in the settings (known(table): the columns the table has).</span>
 <span class="sd">    `skims(options)` names the skims the step reads through `step.skims`, as a python step's skims: does.</span>
 <span class="sd">    `meets(options)` says why households meet inside the step ("a mean of all vehicles"), or None, as a Kind's does: a</span>
 <span class="sd">    run in blocks runs any other step once in each block, on that block's households alone. `summed` is a Kind's too.</span>

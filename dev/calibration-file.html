@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3c722de879147b998d2ddeaade8d57d8db4e6fcd">3c722de</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/89fd05ec7059508c9dfb2a64a732e05b5b8217e4">89fd05e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -585,7 +585,7 @@ makes VS Code check it as you type.</p>
 </tbody>
 </table>
 </div>
-<p><strong>A row no choice can give is left out</strong>, and the others are calibrated without it. Lint names a value of <code class="docutils literal notranslate"><span class="pre">share_of:</span></code> that no
+<p><strong>A row no choice can give is left out</strong>, and the others are calibrated without it. <code class="docutils literal notranslate"><span class="pre">check</span></code> names a value of <code class="docutils literal notranslate"><span class="pre">share_of:</span></code> that no
 model can choose, with the nearest names (<code class="docutils literal notranslate"><span class="pre">'DRIVEALONE'</span></code>: did you mean <code class="docutils literal notranslate"><span class="pre">'DRIVEALONEPAY'</span></code> or <code class="docutils literal notranslate"><span class="pre">'DRIVEALONEFREE'</span></code>?), and a row of
 <code class="docutils literal notranslate"><span class="pre">bins:</span></code> that is not one of the summary's bins. A row for a group that has nobody in it is found on the first pass. Such a row is
 printed, and kept in <code class="docutils literal notranslate"><span class="pre">targets.csv</span></code> with <code class="docutils literal notranslate"><span class="pre">objective</span></code> false.</p>
@@ -669,7 +669,7 @@ entry under <code class="docutils literal notranslate"><span class="pre">method:
 </div>
 <p>Under <code class="docutils literal notranslate"><span class="pre">log_ratio</span></code>, a shift follows the rows that pass <code class="docutils literal notranslate"><span class="pre">where:</span></code> and hold an alternative of its cells in one of the target's group
 columns. With <code class="docutils literal notranslate"><span class="pre">group:</span> <span class="pre">index</span></code> or <code class="docutils literal notranslate"><span class="pre">group:</span> <span class="pre">name</span></code> the row must hold that key or name too. A shift linked to no row is an error, and
-so is one that would follow every row of a set of shares, which sum to one whatever it does. Lint prints each shift's rows
+so is one that would follow every row of a set of shares, which sum to one whatever it does. <code class="docutils literal notranslate"><span class="pre">check</span></code> prints each shift's rows
 (<code class="docutils literal notranslate"><span class="pre">link:</span> <span class="pre">work_tour_modes:</span> <span class="pre">WALK_COM;</span> <span class="pre">WALK_EXP;</span> <span class="pre">WALK_HVY</span> <span class="pre">and</span> <span class="pre">2</span> <span class="pre">more</span></code>), and <code class="docutils literal notranslate"><span class="pre">parameters.csv</span></code> has them in its <code class="docutils literal notranslate"><span class="pre">link</span></code> column. <code class="docutils literal notranslate"><span class="pre">newton</span></code>
 and <code class="docutils literal notranslate"><span class="pre">spsa</span></code> check these links and do not use them, so one file can switch methods.</p>
 </section>
@@ -710,7 +710,7 @@ coefficient read by alternative. Quote one that has <code class="docutils litera
 <ul class="simple">
 <li><p><strong>A row written for several keys at once</strong> (<code class="docutils literal notranslate"><span class="pre">asc,*</span></code>) is one cell and moves for every chooser it serves.</p></li>
 <li><p><strong>A cell at 999 or beyond, either sign,</strong> switches an alternative off and is never moved.</p></li>
-<li><p><strong>A cell belongs to one shift only.</strong> Lint names a cell that two entries pick.</p></li>
+<li><p><strong>A cell belongs to one shift only.</strong> <code class="docutils literal notranslate"><span class="pre">check</span></code> names a cell that two entries pick.</p></li>
 <li><p><strong>Steps that read the same coefficients file share it.</strong> Name its rows under one of them (<code class="docutils literal notranslate"><span class="pre">tour_mode_choice</span></code>, not also
 <code class="docutils literal notranslate"><span class="pre">atwork_subtour_mode_choice</span></code>).</p></li>
 </ul>
@@ -728,7 +728,7 @@ kept runs on to the end, and that full run is the one saved.</p>
 <section id="when-a-later-step-changes-the-choice">
 <h3>When a later step changes the choice<a class="headerlink" href="#when-a-later-step-changes-the-choice" title="Link to this heading">¶</a></h3>
 <p>School escorting runs after tour mode choice and gives an escorted child the mode of the parent's tour. A
-target of school tour modes is about the modes the run ends with, so a pass runs on past such a step, and lint says so:</p>
+target of school tour modes is about the modes the run ends with, so a pass runs on past such a step, and <code class="docutils literal notranslate"><span class="pre">check</span></code> says so:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class=" -Cg -Cg-Care">note:</span><span class="go"> school_modes: school_escort_tour_modes changes tours.tour_mode after tour_mode_choice. A pass runs past it, what it changed is counted in, and the rows it changed answer no shift</span>
 </pre></div>
 </div>
@@ -870,7 +870,7 @@ row is well inside its tolerance, when no shift moves any more, when the loss ha
 <code class="docutils literal notranslate"><span class="pre">iterations</span></code>, and keeps the best point it saw. A shift whose linked target or model sum is 0 stays.</p>
 <ul class="simple">
 <li><p><strong>A shift sees only its own rows.</strong> It never learns what the other shifts do to them, or what it does to
-rows it is not linked to. A row no shift is linked to is reported and not calibrated. Lint says how many.</p></li>
+rows it is not linked to. A row no shift is linked to is reported and not calibrated. <code class="docutils literal notranslate"><span class="pre">check</span></code> says how many.</p></li>
 <li><p><strong>It suits a constant against a share.</strong> A coefficient that multiplies a distance or a time moves its rows by far more for
 the same step: give its link a small <code class="docutils literal notranslate"><span class="pre">damping:</span></code>, or use <code class="docutils literal notranslate"><span class="pre">newton</span></code>.</p></li>
 </ul>
@@ -997,7 +997,7 @@ from the checkpoint. Before that, one more call for each shift measures
 </tbody>
 </table>
 </div>
-<p><strong>Only the summary of a model's own choosers comes from its probabilities</strong>, such as the modes of <code class="docutils literal notranslate"><span class="pre">tours</span></code>. The ones below are counted from each rerun, and lint
+<p><strong>Only the summary of a model's own choosers comes from its probabilities</strong>, such as the modes of <code class="docutils literal notranslate"><span class="pre">tours</span></code>. The ones below are counted from each rerun, and <code class="docutils literal notranslate"><span class="pre">check</span></code>
 names each one. Give them a <code class="docutils literal notranslate"><span class="pre">link:</span></code>, or only watch them with <code class="docutils literal notranslate"><span class="pre">objective:</span> <span class="pre">false</span></code>:</p>
 <ul class="simple">
 <li><p>a summary of another table, such as trips by the mode of their tour. The tours and stops that a frequency model makes are the exception, see the table below</p></li>
@@ -1030,10 +1030,10 @@ rows, set limits, and read <a class="reference internal" href="calibration-targe
 </thead>
 <tbody>
 <tr class="row-even"><td><p><strong>Two models behind one target.</strong> The hours of drive-alone work tours come from the start hour, then the mode. The same holds for the distance of car tours (destination, then mode), and tour frequency for persons with a mandatory day</p></td>
-<td><p>The last model comes from its probabilities. The first counts as the run drew it, so its shifts have the noise of that draw in them. Lint says which models</p></td>
+<td><p>The last model comes from its probabilities. The first counts as the run drew it, so its shifts have the noise of that draw in them. <code class="docutils literal notranslate"><span class="pre">check</span></code> says which models</p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>A target that looks at other people's choices too</strong>, such as persons whose household all stay home</p></td>
-<td><p>It counts as the run drew it. Lint says so</p></td>
+<td><p>It counts as the run drew it. <code class="docutils literal notranslate"><span class="pre">check</span></code> says so</p></td>
 </tr>
 <tr class="row-even"><td><p><strong>Day pattern</strong></p></td>
 <td><p>Each person's share is worked out from the choice that the household makes together (<code class="docutils literal notranslate"><span class="pre">share_of:</span> <span class="pre">cdap_activity</span></code>, by person type)</p></td>
@@ -1042,7 +1042,7 @@ rows, set limits, and read <a class="reference internal" href="calibration-targe
 <td><p>It is worked out from the model's probabilities, times the tours that each option makes. The summary may read only what the frequency step gives its tours (type, numbers, <code class="docutils literal notranslate"><span class="pre">set:</span></code> and <code class="docutils literal notranslate"><span class="pre">links:</span></code> columns), and columns that no later step fills. So <code class="docutils literal notranslate"><span class="pre">isnull(school_escort_direction)</span></code> leaves out the tours that <a class="reference internal" href="extensions/activitysim/school-escorting.html"><span class="std std-doc">school escorting</span></a> made only for a school. Tours of another category (<code class="docutils literal notranslate"><span class="pre">tour_category</span> <span class="pre">==</span> <span class="pre">'joint'</span></code>) belong to the model that makes them. Tours that a later model adds (at-work subtours) count as the run drew them</p></td>
 </tr>
 <tr class="row-even"><td><p><strong>Stop frequency</strong>: trips per tour, stops by direction</p></td>
-<td><p>The same. A later step may take stops away or renumber them: school escorting puts its own trips in an escorted half tour, and trip destination drops a stop that found no zone. Those people count as the run left them, and no shift moves them. Lint says which steps can do it</p></td>
+<td><p>The same. A later step may take stops away or renumber them: school escorting puts its own trips in an escorted half tour, and trip destination drops a stop that found no zone. Those people count as the run left them, and no shift moves them. <code class="docutils literal notranslate"><span class="pre">check</span></code> says which steps can do it</p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>Time of day</strong> (<code class="docutils literal notranslate"><span class="pre">start</span></code>, <code class="docutils literal notranslate"><span class="pre">end</span></code>), for people with several tours</p></td>
 <td><p>The second tour is fitted round the first as the run drew it. So a shift that moves the first shows in the second only in the next pass</p></td>

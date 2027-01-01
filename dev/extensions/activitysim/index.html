@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3c722de879147b998d2ddeaade8d57d8db4e6fcd">3c722de</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/89fd05ec7059508c9dfb2a64a732e05b5b8217e4">89fd05e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -600,7 +600,7 @@ choices). A project owns only its specs, coefficients, preprocessors (each spec'
 <h2>Steps that need no spec<a class="headerlink" href="#steps-that-need-no-spec" title="Link to this heading">¶</a></h2>
 <p>ActivitySim's code between its models ships whole too, as steps that need no spec, such as <code class="docutils literal notranslate"><span class="pre">initialize_vehicles</span></code>
 above. A package lists one by its name like any other; the step says what it reads and writes. One that has
-settings takes them from its own file, and <code class="docutils literal notranslate"><span class="pre">lint</span></code> checks them:</p>
+settings takes them from its own file, and <code class="docutils literal notranslate"><span class="pre">check</span></code> checks them:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># models/school_escort_tours.yaml</span>
 <span class="nt">with</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">drop_off_order</span><span class="p">:</span><span class="w"> </span><span class="nv">time_home_to_school</span><span class="p p-Indicator">,</span><span class="nt"> pick_up_order</span><span class="p">:</span><span class="w"> </span><span class="nv">time_home_to_school_pm</span><span class="p p-Indicator">}</span>
 </pre></div>

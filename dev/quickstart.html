@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3c722de879147b998d2ddeaade8d57d8db4e6fcd">3c722de</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/89fd05ec7059508c9dfb2a64a732e05b5b8217e4">89fd05e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -570,7 +570,7 @@ or <a class="reference internal" href="import-activitysim.html"><span class="std
 </pre></div>
 </div>
 <p>Without <code class="docutils literal notranslate"><span class="pre">--run</span></code> it shows the commands and starts none (<a class="reference internal" href="cli.html#fetch"><span class="std std-ref">fetch</span></a>).</p>
-<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span> <span class="pre">.</span></code> checks the project without loading data, and says which files and columns are missing. For a file it shows the command that brings it.</p>
+<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span> <span class="pre">.</span></code> checks the project without loading data, and says which files and columns are missing. For a file it shows the command that brings it.</p>
 </section>
 <section id="id3">
 <h3>Run it<a class="headerlink" href="#id3" title="Link to this heading">¶</a></h3>
@@ -605,7 +605,7 @@ writes some: ActivitySim's final tables (<code class="docutils literal notransla
 </section>
 <section id="edit-the-files">
 <h3>Edit the files<a class="headerlink" href="#edit-the-files" title="Link to this heading">¶</a></h3>
-<p>After an edit by hand, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> checks them all in a few seconds, and names the file and the
+<p>After an edit by hand, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span></code> checks them all in a few seconds, and names the file and the
 line of a mistake. Put the project in Git first, and <code class="docutils literal notranslate"><span class="pre">git</span> <span class="pre">diff</span></code> shows what you changed.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
@@ -636,7 +636,7 @@ line of a mistake. Put the project in Git first, and <code class="docutils liter
 <p>To try something and leave the models as they are, write it in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>:
 <a class="reference internal" href="concepts/changing-a-project.html#changing-one-step"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">steps:</span></code></span></a> changes one step, and
 <a class="reference internal" href="concepts/changing-a-project.html#changing-a-few-coefficients"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">coefficients:</span></code></span></a> a few values. The comments at the end of the file show both.
-Take the <code class="docutils literal notranslate"><span class="pre">#</span> </code> off a line to use it, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> says what it goes over.</p>
+Take the <code class="docutils literal notranslate"><span class="pre">#</span> </code> off a line to use it, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span></code> says what it goes over.</p>
 <p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">new</span> <span class="pre">myregion</span> <span class="pre">--extends</span> <span class="pre">mtc</span></code> makes the other kind of project: it holds only what you change and reads the rest from
 the starter each time, with its later fixes (<a class="reference internal" href="cli.html#hold-only-what-you-change"><span class="std std-ref">which one to use</span></a>).</p>
 </section>

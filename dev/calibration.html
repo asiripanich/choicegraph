@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3c722de879147b998d2ddeaade8d57d8db4e6fcd">3c722de</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/89fd05ec7059508c9dfb2a64a732e05b5b8217e4">89fd05e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -507,7 +507,7 @@ coefficient does to every target, and moves them all at once. The adjustment by 
 <a class="reference internal" href="calibration-file.html#the-log-ratio-adjustment"><span class="std std-ref">a method</span></a>.</p>
 <p>Set it up <a class="reference internal" href="ui-run.html#set-one-up"><span class="std std-ref">in the app</span></a> with no file to write, or write one file, <code class="docutils literal notranslate"><span class="pre">calibrations/NAME/calibration.yaml</span></code>, with the target CSVs beside it, or the name of
 <a class="reference internal" href="calibration-targets.html#targets-from-a-survey"><span class="std std-ref">your survey</span></a>. Then four commands:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> . <span class="na">--calibration</span> work_modes    <span class="c"># what will move, and for which targets</span>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">check</span> . <span class="na">--calibration</span> work_modes    <span class="c"># what will move, and for which targets</span>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes               <span class="c"># find the shifts, run them, report</span>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> work_modes                 <span class="c"># what else moved, beside the base run</span>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes <span class="na">--accept</span>      <span class="c"># make the result the project's own</span>
@@ -589,15 +589,15 @@ moves them by one number, a <strong>shift</strong>. <code class="docutils litera
 </section>
 <section id="check-it">
 <span id="2-check-it"></span><h3>2. Check it<a class="headerlink" href="#check-it" title="Link to this heading">¶</a></h3>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> . <span class="na">--calibration</span> work_modes
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">check</span> . <span class="na">--calibration</span> work_modes
 </pre></div>
 </div>
-<p>Lint loads no data. It says how many cells will move, which steps a pass runs, and which models each target is worked
+<p><code class="docutils literal notranslate"><span class="pre">check</span></code> loads no data. It says how many cells will move, which steps a pass runs, and which models each target is worked
 out from. It writes <code class="docutils literal notranslate"><span class="pre">calibrations/work_modes/parameters.csv</span></code>: every cell that may move, with its value, its limits and
 its targets. Read that file before a long calibration.</p>
 <details>
-<summary>What lint prints, and what to read in it</summary>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> . <span class="na">--calibration</span> work_modes
+<summary>What `check` prints, and what to read in it</summary>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">check</span> . <span class="na">--calibration</span> work_modes
 <span class="go">calibrations/work_modes/calibration.yaml: 5 shifts on 41 cells of tour_mode_choice.csv</span>
 <span class="go">calibrations/work_modes/calibration.yaml: a pass reruns from school_location and stops after atwork_subtour_mode_choice; the pass kept runs on to the end and is saved; 9 steps read a changed file: activitysim.school_location, activitysim.workplace_location, activitysim.mandatory_tour_scheduling_work, activitysim.mandatory_tour_scheduling_school and 5 more</span>
 <span class="go">calibrations/work_modes/calibration.yaml: target work_tour_modes: 20 rows, worked out from the probabilities of tour_mode_choice, atwork_subtour_mode_choice</span>
@@ -671,7 +671,7 @@ the picture below, then the shifts, the cells and the passes. This one is of a
 <td><p>each cell: model, the CSV that gives its value, name, index, alternative, value before and after</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">parameters.csv</span></code></p></td>
-<td><p>the table lint writes: each cell with its bounds, group, linked targets and <code class="docutils literal notranslate"><span class="pre">link:</span></code> rows</p></td>
+<td><p>the table <code class="docutils literal notranslate"><span class="pre">check</span></code> writes: each cell with its bounds, group, linked targets and <code class="docutils literal notranslate"><span class="pre">link:</span></code> rows</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">targets.csv</span></code></p></td>
 <td><p>each target row: the target, the tolerance used (<code class="docutils literal notranslate"><span class="pre">tolerance</span></code>) and the one you wrote (<code class="docutils literal notranslate"><span class="pre">asked</span></code>), its <a class="reference internal" href="calibration-targets.html#how-sure-is-a-target"><span class="std std-ref">observations and error</span></a> (<code class="docutils literal notranslate"><span class="pre">count</span></code>, <code class="docutils literal notranslate"><span class="pre">n</span></code>, <code class="docutils literal notranslate"><span class="pre">error</span></code>, <code class="docutils literal notranslate"><span class="pre">use</span></code>), value and gap before and after, inside or not, calibrated or only reported, and the value the saved run drew</p></td>
@@ -889,7 +889,7 @@ move and 5 targets, it only copies noise. Move fewer numbers than you have targe
 <span class="go">              [--sample 10%] [--inputs-dir FOLDER] [--skims-dir PATH] [--option key=value]</span>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> NAME [PROJECT] <span class="na">--resume</span> [--passes N] [--name RUN]
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> NAME [PROJECT] <span class="na">--accept</span> [--name RUN]
-<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">lint</span> [PROJECT] <span class="na">--calibration</span> NAME
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">check</span> [PROJECT] <span class="na">--calibration</span> NAME
 </pre></div>
 </div>
 <p><a class="reference internal" href="cli.html#calibrate"><span class="std std-ref">The command line</span></a> explains each option. The settings of <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> and <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code> hold for a calibration
