@@ -19,11 +19,11 @@ The model you fit is the one you run: its own spec, skims and engine compute wha
 `choicegraph import activitysim` already says which coefficients to fit. Both tools fitted ActivitySim's own example survey:
 [how close they are](#beside-activitysims-own-tool).
 
-You make a small project of the survey. Then set the estimation up [in the browser app](ui-estimate.md), or write one file,
+You make a small project of the survey. Then set the estimation up [in the app](ui-estimate.md), or write one file,
 `estimations/NAME/estimation.yaml`, and use four commands:
 
 ```console
-$ choicegraph lint my_project --estimation modes          # check it
+$ choicegraph check my_project --estimation modes          # check it
 $ choicegraph estimate modes my_project                   # fit, and write a report
 $ choicegraph run my_project --scenario modes_estimated   # try the new values
 $ choicegraph estimate modes my_project --accept          # make them the project's own
@@ -88,7 +88,7 @@ steps:
   accessibility: [accessibility_peak, accessibility_offpeak]
 ```
 
-`lint` (step 4) names the step that makes a missing column.
+`check` (step 4) names the step that makes a missing column.
 
 The survey does not take your project's `sample:`, nor the stages and loops of its `run:`, and it needs no input that the
 models do not read, such as a road network. Keep changed coefficients in your project, not in the survey's. A calibration can
@@ -157,7 +157,7 @@ with a cell per income and mode:
 
 | `group:` | Fits |
 | --- | --- |
-| nothing, or `one` | **one number for all the cells of the entry**. Cells that differ now become equal, and `lint` says so |
+| nothing, or `one` | **one number for all the cells of the entry**. Cells that differ now become equal, and `check` says so |
 | `each` | a number for every cell |
 | `name`, `index`, `alt` or a list of them | a number for each value of these |
 
@@ -171,10 +171,10 @@ with a cell per income and mode:
 
 ### 4. Check it, then fit
 
-`lint --estimation` loads no data. `estimate` checks each observed choice, then fits:
+`check --estimation` loads no data. `estimate` checks each observed choice, then fits:
 
 ```console
-$ choicegraph lint my_project --estimation modes
+$ choicegraph check my_project --estimation modes
 $ choicegraph estimate modes my_project
 modes: 2 models on the tables of /work/survey
   runs first: accessibility_peak, accessibility_offpeak
@@ -268,11 +268,11 @@ models:
     observed: tours.destination
 ```
 
-- In the wrong order, `lint` and `estimate` stop and print the right one.
+- In the wrong order, `check` and `estimate` stop and print the right one.
 - You can also accept the modes first and fit the destination in an estimation of its own.
 - When a fit does not settle, the models that read its logsum are not fitted. The others are. No value is kept.
 - The standard errors take the logsum as known: its own error is not in them.
-- A step that runs before the models, such as disaggregate accessibility, has the project's old values. Lint and the
+- A step that runs before the models, such as disaggregate accessibility, has the project's old values. `check` and the
   report name it.
 
 **Models that share a coefficients file are fitted together**, as ActivitySim's tour mode and at-work subtour mode are. So are
@@ -289,7 +289,7 @@ Plain and nested logit, with each coefficient that multiplies something in the u
   which file was used.
 - **One number for cells that differ now** can fit worse than the values they have. The report warns when it does.
 - **Some names are taken.** A coefficient cannot be called `fixed`, `chosen`, `alternative` or `sample_correction`, nor a weight
-  of a size `base`. `lint` says so.
+  of a size `base`. `check` says so.
 
 ### Nest scales
 
@@ -452,7 +452,7 @@ For a fit to a real survey, see [the estimates of South East Queensland](brisban
   too much in favour of the car. *What to do:* give those tours an empty [weight](#weights-of-the-survey), which leaves them out.
 - **Your own Python in `prepare:` can see too much.** A survey holds the whole day from the start. At work tours, a run has made no shopping tours
   yet, but the survey's table has them. A function that counts a person's other tours finds 3 in the survey and 0 in a run, and the fitted coefficient
-  is wrong. *What to do:* have the function keep only the rows that earlier steps make, such as those of one `tour_category`. Lint names each model
+  is wrong. *What to do:* have the function keep only the rows that earlier steps make, such as those of one `tour_category`. `check` names each model
   that has such a function. The hours that later models choose are empty in both.
 
 ```{toctree}

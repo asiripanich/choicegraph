@@ -2,11 +2,11 @@
 
 **See what a policy would do to a whole region's travel, on one ordinary computer.**
 
-choicegraph simulates the daily choices of every household, several times [faster than ActivitySim](performance.md) and in less memory. So you
+choicegraph simulates the daily choices of every household, [faster than ActivitySim's fastest published runs](performance.md), and in less memory. So you
 can run [many scenarios](scenarios.md) and get [a range](how-sure.md) for each forecast, not a single number. Models are plain YAML and CSV
-files. [Import one](import-activitysim.md) from ActivitySim, change it in the [browser app](ui.md), or ask it questions from [an AI chat](ai-chat.md).
+files. [Import one](import-activitysim.md) from ActivitySim, change it in [the app](ui.md), or ask it questions from [an AI chat](ai-chat.md).
 
-**[Try it in your browser](in-your-browser.md)**: change a number and run a real model, with nothing to install.
+**[Try it in your browser](in-your-browser.md)**: change a coefficient and run a real model, with nothing to install. Everything runs on your own computer.
 
 ```{raw} html
 :file: _generated/showcase/video-promo.html
@@ -25,14 +25,15 @@ been reviewed by a person. Check results against a model you trust before relyin
 | --- | --- |
 | see how ActivitySim's files and ideas map to choicegraph | [Coming from ActivitySim](activitysim-users.md) |
 | run something now | [Quickstart](quickstart.md) |
-| change and run a model without installing it | [Run a model in your browser](in-your-browser.md) |
+| change and run a model without installing it | [Try it in your browser](in-your-browser.md) |
 | let an AI agent do it with you | [Agent skills](agent-skills.md) |
 | ask from an AI chat what a change would do, and see the chart there | [Ask from an AI chat](ai-chat.md) |
 | bring your own ActivitySim configs | [Import your ActivitySim configs](import-activitysim.md) |
 | run an ActivitySim model of another region | [ActivitySim's models](activitysim-models.md) |
 | see a whole region modelled, step by step | [The Bay Area](bay-area.md), or [Brisbane](brisbane.md) from open data only |
 | see what a policy changes, and how sure that is | [Scenarios](scenarios.md), and [How sure is a forecast?](how-sure.md) |
-| know what a toll or a fare must be to reach a goal | [Find a value](find-a-value.md) |
+| know what a toll or a fare must be to reach a goal | [Goal seek](find-a-value.md) |
+| see what Python, the command line, the app and an AI chat can each do | [What you can do, and where](features.md) |
 | know what works today | [Status](status.md) |
 
 The menu has everything else, in the order you need it: build a model, run it, calibrate it, compare scenarios.
@@ -63,12 +64,12 @@ which, and the columns between them). `choicegraph graph PROJECT -o page.html` m
 
 ## Faster than ActivitySim, in less memory
 
-choicegraph runs 3 to 7 times faster than ActivitySim 1.6.0 with sharrow, with a half to a fifth of its peak memory on the smaller
-tests. The whole MTC region, 2.9 million households, takes **6.3 minutes on 8 cores**
-([every figure, and how it was measured](performance.md#v0-1-0-benchmark), and [why it is faster](why-faster.md)).
+The whole MTC region, 2.9 million households, takes **4.6 minutes and 25.3 GB** on a laptop, and San Diego **30.0 minutes and 27.6 GB**, each allowed up to 32 GB. ActivitySim's fastest published times are
+110 minutes (the Bay Area, 24 processes) and 141.1 minutes (San Diego, 40 processes), and its memory about 145 and 540 GB, from other runs ([every figure, and how it was measured](performance.md#against-activitysim), and
+[why choicegraph is faster](why-faster.md)).
 
-```{image} _static/performance/v010-region-vs.svg
-:alt: Whole MTC region on 8 cores. choicegraph 6.3 minutes with shadow pricing on, against ActivitySim's published 160.6 minutes (a pre-release of 1.3, a different machine). With shadow pricing off, choicegraph 6.3 minutes against ActivitySim 1.6 at 2 hours, run in ten slices.
+```{image} _static/performance/region-vs.svg
+:alt: Two whole regions, choicegraph 0.7 on a laptop beside ActivitySim's fastest published runs. Bay Area: 4.6 minutes and 25.3 GB, ActivitySim 110 minutes on 24 processes, and about 145 GB on one process. San Diego: 30.0 minutes and 27.6 GB, ActivitySim 141.1 minutes on 40 processes, and about 540 GB on one process. The machines differ, so read this as a rough guide.
 :width: 100%
 ```
 
@@ -143,6 +144,7 @@ How sure is it? <how-sure>
 :hidden:
 :caption: Reference
 
+features
 cli
 extensions/activitysim/index
 extensions/aequilibrae
@@ -162,6 +164,7 @@ develop/kernels
 develop/skims
 develop/workflow
 develop/extensions
+develop/rules/index
 ```
 
 ```{toctree}

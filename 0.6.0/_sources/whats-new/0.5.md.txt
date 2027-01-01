@@ -1,0 +1,422 @@
+# What's new in 0.5
+
+**A forecast says how sure it is, and the browser app does the whole job: set a project up, change a model, compare scenarios, calibrate, estimate, run it all in one go and
+read the results on charts and maps, for any ActivitySim region. And Brisbane makes its own traffic.** Version 0.5 came out on
+29 December 2026. [Every change](changelog.md) says which results can differ.
+
+## A range on every forecast
+
+Compare a scenario with its base, and every change shows how far chance could move it: in the terminal, in the files and in the browser app. One run of each
+side is enough, so it costs no time. Only traffic, the riders of a transit line and the trips in the matrices need several seeds.
+
+```{clips} range-on-forecasts
+```
+
+![Three doubts of a forecast. Chance is shown by itself, by choicegraph compare. The errors of the coefficients and the inputs take a study, made when you ask. The model itself is in no range: test it on what it has not seen](../_static/how-sure.svg)
+
+For the other doubts, a study draws the coefficients that you estimated, all together, as far from their estimates as the survey allows.
+
+```yaml
+vary:
+  estimations: [modes, destinations]
+```
+
+**Try it:** `choicegraph compare NAME` on any scenario that you have run. [How sure is a forecast?](../how-sure.md) says what each range holds.
+
+## One place for your results
+
+Tick a saved run on the Results tab to see what it gave, or several to see them side by side: the headline
+figures, every decision and the time of each step.
+
+```{clips} app-results
+```
+
+![Three runs side by side: time, memory, disk and the seconds of every step](../ui-results-how.png)
+
+**Try it:** `choicegraph ui`, then **Results**, or [run a model in your browser](../in-your-browser.md) first ([more](../ui-results.md)).
+
+## A change on a map
+
+A scenario adds 2,867 tours by bike. Where do these people live, and where do they go? The Results tab draws the change on your zones, or on suburbs,
+counties or any areas in a column of the zones: blue for more, orange for less, pale where it could be chance.
+
+```{clips} app-map
+```
+
+![The map of the Results tab: tours by bike when bikes are faster, by the suburb of the home](../ui-map.png)
+
+**Try it:** press **On a map** at the top of the Results tab ([more](../ui-map.md)).
+
+## What each change of a scenario did
+
+Driving costs more, transit is free, and it is faster too: 32,417 car trips go. Which of the three did it? Each change gets its share, with the range that chance leaves it. The page
+says how many more runs it takes.
+
+```{clips} what-did-what
+```
+
+![Car trips as steps from the base to the scenario: dearer driving takes 11,378 of them away, free transit 18,101 and faster transit 2,938](../ui-parts.png)
+
+**Try it:** press **What did what** at the top of the Results tab, or type `choicegraph compare NAME --parts` ([more](../what-did-what.md)).
+
+## Who gains, and how much
+
+Driving costs half as much again: a household loses $4.08 a day, or 46 minutes. The rich lose most in dollars, the poorest as a share of income.
+
+```{clips} app-gains
+```
+
+![Who gains, by income](../ui-gains.png)
+
+**Try it:** with `method: eet`, press **Who gains** on the Results tab ([more](../who-gains.md)).
+
+## The roads and the transit lines on a map
+
+Which roads are full in the evening, and which does a scenario empty? The Results tab draws every road as wide as its traffic and as dark as it is full, and every
+transit line as wide as its riders, at any time of day. Click one for its numbers in both runs.
+
+```{clips} app-roads
+```
+
+![The roads of the Bay Area in the evening peak, with the longest full stretches beside the map](../ui-roads.png)
+
+**Try it:** open a run that assigns its trips, and press **Roads and transit** at the top of the Results tab. It needs a file with the places of your
+network's nodes ([more](../ui-roads.md)).
+
+### Who uses each road
+
+Which roads do people with a low income drive on? Press **Who uses it** and pick a group: the map draws where they are more, or less, than their usual share, on every road and
+transit line. A road's card has a bar for each income group and purpose.
+
+```{clips} app-who
+```
+
+![The roads of the Bay Area by the share of low income people on them in the morning peak](../ui-roads-who.png)
+
+**Try it:** [`examples/mtc/loop`](https://github.com/asiripanich/choicegraph/tree/v0.5.0/examples/mtc/loop) splits its trips by income and purpose ([more](../extensions/aequilibrae.md#who-uses-each-road-and-line)).
+
+### Where they live
+
+Whose road is it? Click any road or transit line, then **Show where they live**: the map shades the homes of all who use it, or of one group.
+
+```{clips} app-homes
+```
+
+![Where the people live who drive over the Bay Bridge in the morning](../ui-roads-homes.png)
+
+**Try it:** click a road ([more](../ui-roads.md#where-they-live)).
+
+## The model and its times on one page
+
+The Run tab shows every step of your model with its time as the run goes. The step that runs is yellow, and a longer bar is more
+time. A run in blocks counts them (`2/4`), a loop has a button for each pass, and a step that failed is red, with the
+reason beside it.
+
+```{clips} run-tab
+```
+
+![A finished run: every step has its time](../ui-run-done.png)
+
+**Try it:** `choicegraph ui`, then **Run**, and press **Start the run** ([more](../ui-run.md)).
+
+## Run the project and its scenarios in one go
+
+Tick the project as it is, your scenarios and a study, and press Start. They go one after the other, each with its time and a Stop. Then
+**Compare them** puts them side by side. After an edit, **Only what changed** takes the steps before it from a saved run, and runs the rest.
+
+```{clips} run-in-one-go run-only-what-changed rarely-needed
+```
+
+![Two runs: base is done, and dearer_driving goes](../ui-run-asked.png)
+
+**Try it:** `choicegraph ui`, then **Run**, tick a scenario too, and press **Start 2 runs** ([more](../ui-run.md#start-a-run)).
+
+## Change every number of a model
+
+Click a number and type a new one, in every model. Drag over many to multiply, fill or paste them, as in a spreadsheet. A starter's files stay as they are:
+your project keeps only your changes, so later improvements still reach you.
+
+```{clips} app-edit many-numbers
+```
+
+![The table of the car ownership model, and under it each change, with Undo](../ui-edit.png)
+
+**Try it:** `choicegraph ui`, then open a model ([more](../ui.md#which-file-an-edit-goes-to)).
+
+## Formulas in plain words
+
+Click a formula and type `p.`: the model's numbers show, fewer as you type. Every name is a pill in plain words, coloured by whose data
+it is. Drag, copy or switch off a term.
+
+```{clips} write-a-formula term-lines
+```
+
+**Try it:** `choicegraph ui`, then **Models**, and click a formula ([more](../ui-model.md#write-a-formula)).
+
+## The settings of your project in the app
+
+The cost of a mile, the random seed, how many households run: the Project tab has a row for each. Type your own value, and the row says what it was, with Undo beside it. Each constant names the models that read it.
+
+```{clips} project-settings
+```
+
+![The Constants page: costPerMile is 21, it was 18.29, and the models that read it are beside it](../ui-project.png)
+
+**Try it:** `choicegraph ui`, then **Project** ([more](../ui-project.md)).
+
+**Files**, the last page, shows every file of the project with your lines marked. **Edit as text** changes a whole file, and refuses what would not load, naming the
+line.
+
+```{clips} project-files
+```
+
+![The Files page: project.yaml with its new lines marked](../ui-project-files.png)
+
+## Your own data, whatever its columns are called
+
+Your survey calls it `hh_id`, and the models read `household_id`. Pick your file on the **Data** page of the Project tab, and the app puts the two side by side.
+One button takes all that look right, and the run reads your file as it is.
+
+```{clips} your-own-data
+```
+
+![The Data page: each column that the models need, beside yours](../ui-project-data.png)
+
+**Try it:** `choicegraph ui`, then **Project** and **Data** ([more](../ui-project.md#data)).
+
+## Scenarios side by side
+
+The Scenarios tab is one sheet: a row for each change, and a column for each scenario. Type in a cell and it is saved, or empty it to go back.
+
+```{clips} scenarios-side-by-side
+```
+
+![Four scenarios side by side, a column each](../ui-scenarios.png)
+
+**Try it:** `choicegraph ui`, then **Scenarios** ([more](../ui-scenarios.md)).
+
+## A future year, and what you try in it
+
+2050 is one scenario, with its own people, land use and roads. Each policy of that year starts from it with one line, `extends: 2050`, and is compared with it, not
+with today. The Scenarios tab draws the tree, and each value as a band over all that take it. When 2050 is what you work from, [make it the project](../new-base.md):
+every scenario and saved run keeps its numbers.
+
+```{clips} future-years a-tree-of-scenarios policy-beside-its-year new-base
+```
+
+![The tree over the sheet: the files of 2050 are bands over its two policies](../ui-future-years.png)
+
+```{raw} html
+:file: ../_generated/showcase/compare-years.html
+```
+
+**Try it:** `choicegraph ui`, **Scenarios**, **⋯**, then **New scenario from it** ([more](../future-years.md)).
+
+## Find the value that meets a goal
+
+What must a mile cost, for 5% fewer car trips? Your model runs until it knows, and says how far chance could move the answer.
+
+```{clips} find-a-value
+```
+
+![Four runs on a curve, and the value found](../ui-find.png)
+
+**Try it:** press **Find a value** on the Scenarios tab ([more](../find-a-value.md)).
+
+## Ask from an AI chat
+
+"What if transit cost half as much?" Ask the Claude desktop app or another AI program: it writes the scenario, runs your model on your own computer, and shows the result.
+
+```{clips} ask-from-an-ai-chat
+```
+
+![Vehicle miles fall by 5.9%, and walk to bus gains most](../_static/chat-chart.png)
+
+**Try it:** `pip install "choicegraph[mcp]"`, then `choicegraph mcp` ([more](../ai-chat.md)).
+
+## How sure is your forecast? Ask in the app
+
+Type `-20% to +50%` for next year's price of fuel: the app runs your model many times, and shows how far each result can move.
+
+```{clips} how-sure-is-your-forecast
+```
+
+![The Scenarios tab with a study beside two scenarios: its cells are ranges, and it makes 20 runs](../ui-study-sheet.png)
+
+**Try it:** `choicegraph ui`, then **Scenarios** and **New study** ([more](../ui-studies.md)).
+
+## Set up a calibration with no file to write
+
+Say what your model should match, and see at once how far it is: each row has the model's own share and a box for your target. One button makes the new numbers your model's own.
+
+```{clips} app-calibrate
+```
+
+![A new calibration: each mode with its share now and a box for its target](../ui-calibrate-new.png)
+
+**Try it:** `choicegraph ui`, then **Run**, **Calibrate it** and **+ New calibration** ([more](../ui-run.md#set-one-up)).
+
+## Fit a model to your survey, and see what changed
+
+Pick a survey and a model, and one button finds the numbers that explain best what people chose, with how sure each one is.
+
+```{clips} fit-a-model-to-a-survey
+```
+
+![The result of an estimation: the share of each mode, and each number with a band](../ui-estimate-result.png)
+
+**Try it:** `choicegraph ui`, then **Run**, **Estimate it** and **+ New estimation** ([more](../ui-estimate.md)).
+
+## Ask your own question of a run
+
+Which income group takes the train more? Say which rows to count, and every run that you have made shows the table at once.
+
+```{clips} ask-your-own-question
+```
+
+![A table of the project's own: the change in the share of each mode, within each income group](../ui-summary.png)
+
+**Try it:** `choicegraph ui`, then **Results** and **+ New summary** ([more](../ui-summaries.md)).
+
+## Why so few take an option
+
+Press **A whole model** on the **Explain** tab: how many could have driven alone and did not, what sets them apart, and how many would if parking counted half.
+
+```{clips} explain-a-whole-model
+```
+
+**Try it:** `choicegraph ui`, then **Explain** ([more](../ui-whole-model.md)).
+
+## Every trip's mode
+
+Open one person on the **Explain** tab. **How** has a line for each mode that they use, with its icon and name.
+
+```{clips} households
+```
+
+![A day with 14 trips: a line each for walking, transit, car and taxi, and every trip on the line of its mode](../ui-household-modes.png)
+
+**Try it:** click a person ([more](../ui-results.md#one-person)).
+
+## Start without a terminal
+
+`choicegraph ui`, in a folder without a project, lists your projects, makes new ones, imports ActivitySim's configs, and gets the data.
+
+```{clips} start-without-a-terminal get-the-data
+```
+
+**Try it:** `choicegraph ui` in an empty folder ([more](../ui-start.md)).
+
+## Check an import against ActivitySim
+
+On **Results**, **Against ActivitySim** says which models differ, and why ([more](../import-check.md#in-the-browser-app)).
+
+```{clips} find-the-model-that-differs
+```
+
+## Your region in the app
+
+Import a project from ActivitySim and run it. **Explain** plays each day by the clock, also where the region counts in half hours, with a trip
+as long as it takes and an icon for each mode.
+
+![A student of ARC's example by the hour: public transport at 7:52, then the university, and two outings](../ui-other-region.png)
+
+Name a mode of your own in `packages/activitysim/words.yaml`:
+
+```yaml
+names: {WALK_BRT: Rapid line}
+looks: {WALK_BRT: transit}      # or walk, bike, car, taxi
+```
+
+**Try it:** [Import your ActivitySim configs](../import-activitysim.md), then [see a household's day](../ui-results.md#explain).
+
+## Build a model in the app
+
+No file needs to be opened.
+
+- **Its rules, options and nests** change as terms and numbers do. Drag an option to another nest, or add an e-bike that starts with the numbers of the bike.
+- **Add a step** for a choice that the starter does not have, such as who owns an e-bike.
+- **Arrange** shows what runs when as one list. Drag a stage into a loop or out of it.
+- **What a household does together** can have a new number, such as for a worker who stays home with two children.
+- **Settings** of a step ask in plain words, such as how many zones are sampled for each worker.
+- **Tables and columns**, on the **Project** tab, says what each column holds: its type, limits, codes and unit.
+
+```{clips} app-model app-add-step app-arrange app-household app-step-settings app-tables save-as-a-page
+```
+
+![The stages of a run from top to bottom, with a box around those that the loop repeats](../ui-arrange.png)
+
+**Try it:** `choicegraph ui`, then **Models** ([more](../ui-model.md)).
+
+## Take your model home from the browser
+
+**Download this project** turns what you changed in [the browser tab](../in-your-browser.md#take-your-model-home) into a zip for your own computer.
+
+```{clips} download-this-project
+```
+
+## ActivitySim's models of six regions to try
+
+```{raw} html
+:file: ../_generated/showcase/asim-models.html
+```
+
+**Try it:** `uv run python examples/activitysim/build.py arc WORK`, then `uv run choicegraph run WORK/arc --sample 2000`.
+[Compare them](../activitysim-models.md), also with 100,000 households.
+
+## A car is in one place at a time
+
+The people of a home share its cars: each goes where the home gains most, and whoever finds none chooses again.
+
+```{clips} household-cars brisbane-cars
+```
+
+![Who gets a home's only car](../_static/household-cars.svg)
+
+**Try it:** `with: {cars: ...}` on the tour mode choice ([more](../extensions/activitysim/household-cars.md)). In [Brisbane](../brisbane-cars.md) every car
+comes home.
+
+## Every core, with nothing to set
+
+A run divides the households over every core, and stays within the memory. 500,000 households of the MTC starter take 2 minutes 19 seconds on 4 cores and 4 minutes 54 seconds in one process, with
+the same choices.
+
+```{clips} every-core
+```
+
+```{raw} html
+:file: ../_generated/showcase/every-core.html
+```
+
+**Try it:** `choicegraph lint PROJECT --blocks` says what a run would pick, without running ([more](../workers-memory-chunks.md#what-a-run-picks)).
+
+## Six policies on the whole Bay Area
+
+Close a bridge, charge cars downtown, build a rail line, move jobs and homes: [what each one does](../bay-area-policies.md) to 2.9 million households, beside what
+a planner expected.
+
+```{clips} policies
+```
+
+## Brisbane makes its own traffic
+
+Everybody in [Brisbane](../brisbane.md) chooses, their cars go on the roads, and they choose again with the new travel times, until they agree.
+
+```{clips} own-traffic
+```
+
+![A loop: everybody chooses, the roads fill and get slower, and everybody chooses again](../_static/brisbane/own-roads.svg)
+
+**For all 3.78 million people it takes 32 minutes and 3.7 GB of memory** on 4 cores, and a car trip takes about as long as people
+said.
+
+**Try it:** [Its own traffic](../brisbane-roads.md).
+
+## Brisbane, the TASHA way
+
+A home plans its day together: what they do, who has the car, and who drives whom.
+
+```{clips} brisbane-tasha
+```
+
+**Try it:** [Brisbane, the TASHA way](../brisbane-tasha.md).

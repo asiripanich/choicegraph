@@ -46,7 +46,8 @@ export function Setting({ row, changes, set, undo, open }) {
   const note = (at) => html`<label class="snote"># <${Box} aria-label=${`The note beside ${row.name}`} placeholder=${at} value=${row.note} save=${(text) => set(row, undefined, { note: text })} /></label>`;
   return html`<div class=${`srow${mine.length ? " ch" : ""}${row.first === false ? " under" : ""}`}>
     <div class="sname"><span class=${row.mono ? "mono" : ""}>${row.name}</span>
-      ${row.own && row.first !== false && row.written ? note("what it is, and its unit") : row.about || row.key ? html`<small class=${row.about ? "" : "mono"}>${row.about || row.key}</small>` : null}</div>
+      ${row.own && row.first !== false && row.written ? note("what it is, and its unit") : row.about || row.key ? html`<small class=${row.about ? "" : "mono"}>${row.about || row.key}</small>` : null}
+      ${row.here ? html`<span class="shere">This computer only</span>` : null}</div>
     <div class="sctl"><${Control} control=${row.control} value=${row.value} text=${row.text} written=${row.written} edited=${mine.length && !noted} label=${row.name} save=${put} />
       ${row.written && row.note && !row.own ? note("") : null}</div>
     <div class="ssays">${row.says}${row.used ? html`<${Readers} used=${row.used} open=${open} />` : null}
@@ -189,7 +190,7 @@ export function AddRow({ add, names, page, post, shown }) {
   if (!form) return html`<div class="sadd"><button class="btn" onClick=${() => setForm({ name: "", value: "", note: "" })}>Add ${add.what === "option" ? "an" : "a"} ${add.what}</button></div>`;
   const field = (k, says, cls) => html`<input class=${`sbox ${cls}`} aria-label=${says} placeholder=${says} value=${form[k]} onInput=${(e) => setForm({ ...form, [k]: e.target.value })} />`;
   return html`<div class="srow adding" ref=${box} onKeyDown=${(e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") save(); if (e.key === "Escape") setForm(null); }}>
-    <div class="sname">${field("name", add.name, "left wide mono")}</div><div class="sctl">${field("value", add.value, "")}</div>
+    <div class="sname">${field("name", add.name, "left wide mono")}</div><div class="sctl">${field("value", add.value, add.example ? "left wide" : "")}${add.example ? html`<div class="sexample">${add.example}</div>` : null}</div>
     <div class="ssays">${add.note ? field("note", add.note, "left wide") : null}${bad ? html`<p class="warn">${bad}</p>` : null}</div>
     <div class="sfrom row-gap"><button class="btn strong" disabled=${!ready} onClick=${save}>Add</button><button class="link" onClick=${() => setForm(null)}>Cancel</button></div></div>`;
 }

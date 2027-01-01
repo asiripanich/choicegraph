@@ -74,6 +74,7 @@
 .scn-cell input:hover::placeholder, .scn-cell input:focus::placeholder, .scn-cell.theirs input::placeholder { color: light-dark(#6b6d79, #9a9caa); opacity: 1; }
 .scn-cell small { padding: 0 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scn-cell .scn-from-it { display: none; }
+.scn-read > span { padding-left: 7px; overflow-wrap: anywhere; }  /* said by the file alone: no box to type in */
 .scn-cell.own > .scn-in { border-color: var(--band-edge); border-right-color: transparent; border-radius: 6px 0 0 6px; background: var(--acc-bg); box-shadow: inset 3px 0 0 var(--acc); }
 .scn-cell.own input { font-weight: 500; }
 .scn-cell.theirs > .scn-in { border-top-color: var(--band-edge); border-bottom-color: var(--band-edge); background: var(--band); }

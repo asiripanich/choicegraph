@@ -1,7 +1,7 @@
 # Who gains, and how much
 
-**A scenario makes life easier for some people and harder for others. choicegraph says for whom, and by how much, in dollars and in minutes a day.** Press **Who gains**, at the
-top of the Results tab, or type `choicegraph compare SCENARIO --benefits`.
+**A scenario makes life easier for some people and harder for others. choicegraph says for whom, and by how much, in dollars and in minutes a day.** Press **Who gains**, under
+**Whole run** at the left of the Results tab, or type `choicegraph compare SCENARIO --benefits`.
 
 ```{raw} html
 :file: _generated/showcase/video-app-gains.html
@@ -27,6 +27,10 @@ Everybody counts, also those who stay at home and lose nothing.
 All three are right, and they don't say the same. A model gives a dollar less weight for those who have more of them, so in dollars the wishes of rich people count for more. **A
 minute counts the same for everybody.** Look at the minutes and at the share of income before you call a scenario fair.
 Where some gain and others lose, all of them together can even lose money and gain time, as with cheaper transit and dearer driving at once. The page and the command then say both.
+
+## Ask for it in a chat
+
+Connect your project to an [AI chat](ai-chat.md#who-gains-and-which-change-did-what), and ask *"who gains from that?"* It answers with the same numbers and draws them by group.
 
 ## Pick the groups
 
@@ -147,9 +151,11 @@ The MTC and SANDAG starters find their prices as ActivitySim does, by closing th
 
 ```yaml
 steps:
-  activitysim.workplace_location: {shadow_pricing: {method: expected, fail_threshold: null}}
-  activitysim.school_location: {shadow_pricing: {method: expected, fail_threshold: null}}
+  activitysim.workplace_location: {shadow_pricing: {method: expected}}
+  activitysim.school_location: {shadow_pricing: {method: expected}}
 ```
+
+Both runs must find their prices by the same method, so a scenario that [tries another one](models/shadow-pricing.md#try-another-method) can't be compared here.
 
 To keep the prices in every scenario, put `options: {keep_shadow_prices: true}` there too. Keep them when costs and times change. When jobs or homes move, let the scenario find its own.
 
@@ -172,7 +178,7 @@ benefits:
 `money` and `minutes` are above 0 and may differ from person to person, as a formula of the coefficients and the columns of the chooser. They follow from the utilities: with
 `p.cost * od.TOLL / 100` in a utility, one dollar is `-p.cost`.
 
-**`check:` finds a wrong one.** A benefit that is 100 times too large looks like any other number. So `choicegraph lint` raises each of these skims a little, for made-up people,
+**`check:` finds a wrong one.** A benefit that is 100 times too large looks like any other number. So `choicegraph check` raises each of these skims a little, for made-up people,
 and looks whether the utilities fall by as much as `money` and `minutes` say. It names the option that does not fit.
 
 **A model without costs** has minutes only. To have dollars too, give a published value of time, the same for everybody, and say where it is from:

@@ -5,6 +5,7 @@
 import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 import { first } from "./common.js";
 import { onPage } from "./look.js";
+import { lineOf } from "./zone-map.js";
 
 // ---------------------------------------------------------------------- what every part of the screen shows alike
 // by the number of a person, which always stands beside it; 0 is the household as one, and what a number without a colour of its own gets
@@ -24,7 +25,7 @@ export function hm(t) {
 // a time in a sentence, and from one to another: "0:36 to 8:29 the next day"
 export const timeSays = (t) => Math.floor(t) > 1440 ? `${hm(t)} the next day` : hm(t);
 export const span = (a, b) => `${hm(a)} to ${timeSays(b)}`;
-export const ONLY = 0.9995;  // a chance above this is as good as certain, whatever else was available
+export const ONLY = 0.9995;  // a chance above this is no real alternative, whatever else was available
 export const RARE = 0.99;  // in the least likely 1% of its kind: the share of the run's choices of that kind that were more likely
 export function chanceSays(p) {
   const q = p * 100;
@@ -287,12 +288,19 @@ export function Timeline({ h, n, choice, clock, open, skip }) {
       <${Axis} clock=${clock} still=${!!choice} from=${from} to=${to} at=${at} marks=${marks} near=${36 * (to - from) / wide} /></div>
     <div class="hh-rows">
       ${rows.map((row) => html`<div class=${row.thin ? "hh-row hh-lane" : "hh-row"} key=${row.person ? row.person.n : row.id || row.name}>${label(row)}
-        <div class="hh-track">${grid}${row.line ? html`<i class="hh-line"></i>` : null}${named(row)}${row.blocks.map((b) => block(b, !!row.mode))}${row.person ? frame(row.person) : null}</div></div>`)}
+        <div class="hh-track">${grid}${row.mode ? html`<${Way} look=${row.mode.look} />` : row.line ? html`<i class="hh-line"></i>` : null}${named(row)}${row.blocks.map((b) => block(b, !!row.mode))}${row.person ? frame(row.person) : null}</div></div>`)}
       ${!n && h.cars ? html`<${Cars} cars=${h.cars} at=${at} room=${[(t) => wide * (t - from) / (to - from), (t) => wide * (to - t) / (to - from)]} faded=${!!choice}>${grid}<//>` : null}
       <div class="hh-over" ref=${track}>${n || choice ? null : h.tours.filter((x) => x.who.length > 1).map((x) => html`<${Tie} h=${h} tour=${x} at=${at} />`)}
         ${choice ? null : html`<i class="hh-now" ref=${line}></i>`}</div>
     </div>
   </section>`;
+}
+
+// the line of a mode's row, as the map draws a trip by it: what the map's lines mean can be read off these
+function Way({ look }) {
+  const { width, dash, inner } = lineOf(look);
+  const stroke = (thick, more) => html`<line x1=${width / 2} y1="50%" x2="100%" y2="50%" stroke-width=${thick} ...${more} />`;
+  return html`<svg class="hh-way" aria-hidden="true">${stroke(width, { "stroke-dasharray": dash.join(" ") || null })}${inner ? stroke(inner, { class: "hh-inner-line" }) : null}</svg>`;
 }
 
 // the people of a tour made together, tied where it begins
@@ -311,7 +319,7 @@ function Cars({ cars, at, room: [before, after], faded, children }) {
   const a = Math.min(...cars.out.map(([x]) => x)), b = Math.max(...cars.out.map(([, y]) => y));
   const beside = !over ? null : after(b) > need ? { left: `calc(${at(b)} + 6px)` } : before(a) > need ? { right: `calc(100% - ${at(a)} + 6px)` } : null;
   const piece = ([x, y, k]) => html`<i class=${`hh-car${k > cars.owned ? " hh-more" : ""}${faded ? " hh-later" : ""}`} title=${`${many(k)}, ${span(x, y)}`} style=${{ left: at(x), width: `calc(${at(y)} - ${at(x)})` }}></i>`;
-  return html`<div class="hh-row"><span class=${`hh-lab ${over && !beside ? "hh-bad" : "mut"}`}>${over && !beside ? says : "Cars out"}</span>
+  return html`<div class="hh-row"><span class=${`hh-lab ${over && !beside ? "hh-bad" : "mut"}`}>${over && !beside ? says : "Cars in use"}</span>
     <div class="hh-track">${children}<i class="hh-line"></i><span class="unseen">${most ? `At most ${says}.` : "None."}</span>
       ${cars.out.map(piece)}${beside ? html`<span class="hh-carsay hh-bad" aria-hidden="true" style=${beside}>${says}</span>` : null}</div></div>`;
 }

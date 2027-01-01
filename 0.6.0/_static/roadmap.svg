@@ -1,0 +1,43 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 262" role="img" aria-label="Four releases in order, 0.5, 0.6, 0.7 and 1.0, each with the test it has to pass before it goes out.">
+  <defs><marker id="cg-rmhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-box" x="6" y="10" width="196" height="124" rx="10"/>
+  <text class="cg-title" x="104" y="42" text-anchor="middle">0.5</text>
+  <text class="cg-name" x="104" y="68" text-anchor="middle">Work in the browser</text>
+  <text class="cg-sub" x="104" y="94" text-anchor="middle">Set up, change, compare,</text>
+  <text class="cg-sub" x="104" y="112" text-anchor="middle">a range on forecasts</text>
+  <path class="cg-arrow" d="M204,72 L220.3,72" marker-end="url(#cg-rmhead)"/>
+  <path class="cg-arrow" d="M104,136 L104,158"/>
+  <path d="M104,158 l9,9 l-9,9 l-9,-9 z" fill="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-label" x="104" y="200" text-anchor="middle">Every test passes</text>
+  <text class="cg-label" x="104" y="218" text-anchor="middle">on every system</text>
+  <rect class="cg-box" x="223.3" y="10" width="196" height="124" rx="10"/>
+  <text class="cg-title" x="321.3" y="42" text-anchor="middle">0.6</text>
+  <text class="cg-name" x="321.3" y="68" text-anchor="middle">Finer scenarios, more maps</text>
+  <text class="cg-sub" x="321.3" y="94" text-anchor="middle">One group of people, one</text>
+  <text class="cg-sub" x="321.3" y="112" text-anchor="middle">number, one model at a time</text>
+  <path class="cg-arrow" d="M421.3,72 L437.7,72" marker-end="url(#cg-rmhead)"/>
+  <path class="cg-arrow" d="M321.3,136 L321.3,158"/>
+  <path d="M321.3,158 l9,9 l-9,9 l-9,-9 z" fill="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-label" x="321.3" y="200" text-anchor="middle">Every test passes, and the</text>
+  <text class="cg-label" x="321.3" y="218" text-anchor="middle">docs show no older version</text>
+  <rect class="cg-box" x="440.7" y="10" width="196" height="124" rx="10"/>
+  <text class="cg-title" x="538.7" y="42" text-anchor="middle">0.7</text>
+  <text class="cg-name" x="538.7" y="68" text-anchor="middle">Ready to forecast</text>
+  <text class="cg-sub" x="538.7" y="94" text-anchor="middle">Brisbane: census jobs,</text>
+  <text class="cg-sub" x="538.7" y="112" text-anchor="middle">calibrated to counts</text>
+  <path class="cg-arrow" d="M638.7,72 L655,72" marker-end="url(#cg-rmhead)"/>
+  <path class="cg-arrow" d="M538.7,136 L538.7,158"/>
+  <path d="M538.7,158 l9,9 l-9,9 l-9,-9 z" fill="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-label" x="538.7" y="200" text-anchor="middle">Meets counts it was</text>
+  <text class="cg-label" x="538.7" y="218" text-anchor="middle">not calibrated to</text>
+  <rect class="cg-box" x="658" y="10" width="196" height="124" rx="10"/>
+  <text class="cg-title" x="756" y="42" text-anchor="middle">1.0</text>
+  <text class="cg-name" x="756" y="68" text-anchor="middle">Safe to build on</text>
+  <text class="cg-sub" x="756" y="94" text-anchor="middle">File formats and names</text>
+  <text class="cg-sub" x="756" y="112" text-anchor="middle">stop changing</text>
+  <path class="cg-arrow" d="M756,136 L756,158"/>
+  <path d="M756,158 l9,9 l-9,9 l-9,-9 z" fill="var(--cg-focus, #6d28e8)"/>
+  <text class="cg-label" x="756" y="200" text-anchor="middle">A model is built from</text>
+  <text class="cg-label" x="756" y="218" text-anchor="middle">these docs alone</text>
+  <text class="cg-sub" x="430" y="252" text-anchor="middle">◆ what has to be true before the release goes out</text>
+</svg>

@@ -13,6 +13,7 @@
 .sname small { display: block; font: var(--t-small)/1.4 var(--sans); color: var(--mut); }
 .sname small.mono { font: var(--t-code)/1.4 var(--mono); }
 .sctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.sctl > .sexample { width: 100%; font-size: var(--t-small); color: var(--mut); }
 .ssays { font-size: var(--t-small); color: var(--mut); overflow-wrap: anywhere; }
 .ssays .warn { margin-top: 2px; }
 .sfrom { font-size: var(--t-small); color: var(--mut); display: flex; flex-direction: column; align-items: flex-start; }
@@ -48,6 +49,9 @@
 .sfixed dl div { display: grid; grid-template-columns: minmax(120px, 230px) minmax(0, 1fr); gap: 2px 14px; padding: 4px 0; border-bottom: 1px solid var(--thin); }
 .sfixed dt, .sfixed dd { margin: 0; font-size: var(--t-small); overflow-wrap: anywhere; }
 .sfixed dd { color: var(--mut); }
+.shere { display: inline-block; margin-top: 4px; padding: 0 7px; border-radius: 9px; background: var(--acc-bg); color: var(--acc); font-size: var(--t-small); font-weight: 500; }
+.rgroup { margin: 14px 8px 4px; font-size: var(--t-small); font-weight: 600; color: var(--mut); }
+.rgroup:first-child { margin-top: 4px; }
 .spage b { display: block; font-weight: 500; font-size: var(--t-body); }
 .spage small { display: block; font-size: var(--t-small); font-weight: 400; color: var(--mut); }
 .spage[aria-current="true"] small { color: light-dark(#c9c9d3, #50515c); }
@@ -73,7 +77,7 @@
   .switch[aria-checked="true"] i { left: 20px; }
   .snote input { min-height: 34px; font-size: var(--t-body); }
 }
-/* The Data page (project-data.js): a table opens on its columns, each beside the one of the file that fills it */
+/* Input tables (project-data.js): a table opens on its columns, each beside the one of the file that fills it */
 .settings > .toget, .settings > .got, .settings > .fit { margin: 14px 20px 6px; }
 .stable .fitted { color: var(--good); }
 .stable.open { border-bottom: 0; }
@@ -156,4 +160,20 @@
   .tfind, .tnew, .tused { padding-left: 14px; padding-right: 14px; }
   .tnew label, .tnew .sbox { width: 100%; }
   .scode .sbox.left.wide { flex: 1; width: 100%; min-width: 0; }
+}
+/* Disk space (project-disk.js): a box, what it is, what is lost, what it frees; and the one button, which stays in sight */
+.disk-row { display: grid; grid-template-columns: 18px minmax(170px, 270px) minmax(0, 1fr) 90px; gap: 4px 14px; align-items: start; padding: 10px 20px; border-bottom: 1px solid var(--thin); cursor: pointer; }
+.disk-row > input { margin: 3px 0 0; }
+.disk-row b { font-weight: 500; font-size: var(--t-body); overflow-wrap: anywhere; }
+.disk-says { font-size: var(--t-small); color: var(--mut); overflow-wrap: anywhere; }
+.disk-size { text-align: right; font-size: var(--t-body); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.disk-row.off { cursor: default; color: var(--mut); }
+.disk-done { padding: 14px 20px 0; font-size: var(--t-body); overflow-wrap: anywhere; }
+.disk-go { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 14px; padding: 12px 20px; background: var(--page); border-top: 1px solid var(--line); }
+.disk-list { margin: 8px 0 0; padding-left: 20px; font-size: var(--t-body); overflow-wrap: anywhere; }
+@container settings (max-width: 700px) {
+  .disk-row { grid-template-columns: 18px minmax(0, 1fr) auto; padding: 10px 14px; }
+  .disk-row > b { grid-column: 2; }
+  .disk-row > .disk-size { grid-column: 3; grid-row: 1; }
+  .disk-row > .disk-says { grid-column: 2 / -1; }
 }

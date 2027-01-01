@@ -34,7 +34,7 @@ export function StepPage({ step, open, edit, stepEdit, undo, turn, changes, show
   const valueOf = (cell) => Number(model.rows[Math.floor(cell / width)].values[model.columns[cell % width]]);
   const nests = model && model.tree ? badNests(model.tree, valueOf).map((b) => `The scale of nest ${b.code}: ${b.why[0].toLowerCase()}${b.why.slice(1)}.`) : [];
   const warning = sharesWarning(sheet);
-  const problems = [...step.problems, ...(step.problems.length ? [] : nests), ...(warning ? [warning] : [])];  // lint says the nests' too
+  const problems = [...step.problems, ...(step.problems.length ? [] : nests), ...(warning ? [warning] : [])];  // check says the nests' too
   const reads = step.reads_from.filter((d) => d.step);
   const inputs = step.reads_from.filter((d) => !d.step);
 
@@ -56,6 +56,7 @@ export function StepPage({ step, open, edit, stepEdit, undo, turn, changes, show
     if (f && !f.open) { kept.set(`${step.id}|${f.file}|tab`, "table"); open(step.id, f.file); } else { setFind(""); setTab(k); }
   };
   useEffect(() => { showing(at); }, [at]);
+  useLayoutEffect(() => { if (kept.has(`${step.id}|want`)) setTab("settings"); }, []);  // a link that asks for a group of the settings
   useLayoutEffect(() => {  // the tab is scrolled to where it was when it was last open
     const page = top.current.parentElement;
     const spot = `${here}|${at}|spot`;
@@ -78,7 +79,7 @@ export function StepPage({ step, open, edit, stepEdit, undo, turn, changes, show
   return html`<${Spec.Provider} value=${spec}><div class="head" ref=${top}><h1>${step.label}</h1><p class="mut say">${step.says}</p>
       <div class="menus" ref=${menus}>
         ${!step.checked ? html`<span class="mut sm">Checking…</span>` : problems.length ? html`<button class="nofit" aria-expanded=${pop === "fits" ? "true" : "false"} onClick=${() => menu("fits")}>${plural(problems.length, "problem")}</button>` :
-          step.reads_unfit.length ? html`<button class="nofit" aria-expanded=${pop === "fits" ? "true" : "false"} onClick=${() => menu("fits")}>Reads a step with a problem</button>` : html`<span class="fits" title="Lint finds nothing wrong with this step">✓ No problems</span>`}
+          step.reads_unfit.length ? html`<button class="nofit" aria-expanded=${pop === "fits" ? "true" : "false"} onClick=${() => menu("fits")}>Reads a step with a problem</button>` : html`<span class="fits" title="Check finds nothing wrong with this step">✓ No problems</span>`}
         ${model ? null : html`<span class="mut sm">${step.kind === "own code" ? "Your code" : step.kind === "code" ? "Python step" : "Matrix step"} <span class="mono">${step.uses}</span></span>`}
         ${model ? html`<button class="link" aria-expanded=${pop === "links" ? "true" : "false"} onClick=${() => menu("links")}>${reads.length ? `Reads ${plural(reads.length, "step")}` : "Reads the inputs"}, read by ${step.read_by.length}</button>` : null}
         ${apart ? null : html`<button class="dots" aria-label="More about this step" aria-expanded=${pop === "more" ? "true" : "false"} onClick=${() => menu("more")}>⋯</button>`}

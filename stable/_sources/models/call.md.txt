@@ -51,7 +51,7 @@ with the extension's overlay. `m.coefficients(of="logsum.tour_mode_choice")` and
 default) every zone, `"run"` the sample the run draws for it (the same draws, since they
 are keyed by chooser), or a number to draw that many with the spec's sample model. A
 destination model is the case where choosers times zones is large, so a call on every
-zone works in chunks that fit the step's `chunk_mb` (256 MB when neither the step nor
+zone works in chunks that fit the step's `chunk_mb` (512 MB when neither the step nor
 `local.yaml` sets one), whatever the number of choosers:
 
 - `logsums()` and `shares()` stream over the chunks and hold one at a time.
@@ -331,7 +331,8 @@ $ choicegraph run --from runs/ck --out runs/rest
 ### Checkpoints as the run goes
 
 A run can save a checkpoint after each step it wants, so any of them can be carried on
-from later. They are off by default.
+from later. The project's own run (`runs/base`) saves one after each stage of its package, or after every fifth step where it has no stages, for
+[its scenarios to start from](../scenario-reuse.md). So does a scenario that another one starts from. Any other run saves none unless you ask:
 
 ```console
 $ choicegraph run . --checkpoint all
@@ -341,7 +342,7 @@ $ choicegraph run --from runs/base --resume-after tour_mode_choice --out runs/wh
 
 ```yaml
 # project.yaml
-save: {checkpoints: all}                     # or none, or [cdap, tour_mode_choice]
+save: {checkpoints: all}                     # or stages, none, or [cdap, tour_mode_choice]
 ```
 
 `save: {checkpoints: {steps: all, keep: latest}}` keeps only the newest.
@@ -370,4 +371,28 @@ save: {checkpoints: all}                     # or none, or [cdap, tour_mode_choi
 - No checkpoint is made inside a loop, or after the run's last step, which is the finished run.
 - Checkpoints as the run goes do not go with `save: {state: false}`, and need
   the run's folder to put them in (not `--no-save`). `--until` saves one checkpoint and cannot go with `--checkpoint`.
-- A run that makes checkpoints is in one piece, so it can take longer than one [in blocks](../workers-memory-chunks.md#what-a-run-picks).
+
+### Checkpoints of a run in blocks
+
+```{raw} html
+:file: ../_generated/showcase/video-carry-on-in-blocks.html
+```
+
+A run [in blocks](../workers-memory-chunks.md#what-a-run-picks) makes them too, and `--from` carries on from any checkpoint in any number of
+blocks, or in one piece:
+
+```{raw} html
+:file: ../_generated/showcase/checkpoint-blocks.html
+```
+
+```console
+$ choicegraph run . --checkpoint all --blocks 4
+$ choicegraph run --from runs/base --resume-after tour_mode_choice --name what_if --blocks 3
+```
+
+- **Each block saves its own share**, in `saves/` of the checkpoint's folder. `choicegraph.load` and `choicegraph.resume` read them all in one process.
+- **There is none once a step has left something for the end of the run**, such as an `od_matrices` step, whose trips the last phase adds up.
+  There is none in or after a [loop](loops.md) either. The run says after which step.
+- **Name a later step** (`--checkpoint write_trip_matrices`), and a run that you did not divide goes in one piece, which can make it. With `--workers` or
+  `--blocks` it goes in blocks without that checkpoint.
+- **A checkpoint after such a step** is carried on in one piece, and the run says so.

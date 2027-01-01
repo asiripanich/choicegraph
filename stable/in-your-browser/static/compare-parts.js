@@ -18,14 +18,11 @@ const word = (n) => COUNTED[n] || String(n);
 export const useParts = ({ on, base, run, made, filters, again, status }) =>
   useAsked("dashboard/parts", on && run ? JSON.stringify([base, run, made, filters, again, status]) : null, { base, run, filters: JSON.stringify(filters) });
 
-// the decisions that the list on the left has here, each with why it can't be shown (`cannot`)
-export const partsDecide = (panels, view) => {
-  const has = view && view.view && new Set(panelsOf(view.view).map((p) => p.name));
-  return panels.map((p) => ({ ...p, cannot: !has || has.has(p.name) ? "" : "it has no number that every run has" }));
-};
+// whether this can be told of a panel of the view: it has a number that every run has
+export const canPart = (p) => !p.by_zone && !p.more && p.alternatives.length > 0;
 
 // ---------------------------------------------------------------------- what is counted
-const panelsOf = (view) => [...view.heads, ...view.panels].filter((p) => !p.by_zone && !p.more && p.alternatives.length);
+const panelsOf = (view) => [...view.heads, ...view.panels].filter(canPart);
 const rowsIn = (panel) => [...panel.groups.map((row) => ({ row, id: rowId(row, true), nest: true })), ...panel.alternatives.map((row) => ({ row, id: rowId(row, false) }))]
   .filter(({ row }) => row.changes[ALL] && row.changes[ALL].change !== null);
 const isOne = (panel) => !panel.groups.length && panel.alternatives.length === 1 && !panel.alternatives[0].key.length;
@@ -45,7 +42,7 @@ function picked(view, { open, pick }) {
   return { panels, panel, rows, at: rows.find((r) => r.id === pick) || usual || rows[0] };
 }
 
-// the decision that is shown, for the list on the left
+// the choice model or summary that is shown, for the list on the left
 export const partsOpen = (view, asks) => { const at = view && view.view ? picked(view.view, asks).panel : null; return at ? at.name : asks.open; };
 
 // what a number of the row is called: its trips, or the summary itself
@@ -126,7 +123,7 @@ function Ask({ it, run, going, ended, took, start, toRun }) {
   if (going) return html`<section class="ccard cstate" role="status"><h2>Making the runs that tell the ${word(n)} changes apart</h2>
     <p>${it.there} of ${it.needs} are there.</p><div class="ctrack" role="progressbar" aria-valuemin="0" aria-valuemax=${it.needs} aria-valuenow=${it.there}><i style=${{ width: `${100 * it.there / it.needs}%` }}></i></div>
     <p class="mut">You can leave this page: they go on. <button class="link" onClick=${toRun}>See them on the Run screen</button></p></section>`;
-  return html`<section class="ccard cstate"><h2>Which of the ${word(n)} changes did what?</h2>
+  return html`<section class="ccard cstate"><h2>What did each of the ${word(n)} changes do?</h2>
     <p><span class="mono">${soft(it.scenario)}</span> makes ${word(n)} changes at once: ${and(it.parts)}. To tell them apart, choicegraph runs it with some of the changes and without the others.</p>
     <p>That takes ${it.needs} runs. ${it.needs - left === 1 ? "One of them is" : `${it.needs - left} of them are`} there, so ${left === 1 ? "one is" : `${left} are`} still to be made${took ? html`; <span class="mono">${soft(run)}</span> took ${took}` : ""}.</p>
     ${it.changed ? html`<p class="cwarn">${first(it.changed)}, so they are made again.</p>` : null}
@@ -150,7 +147,7 @@ function Start({ label, make, going, children }) {
 function Card({ view, parts, base, asks, go }) {
   const { panels, panel, rows, at } = picked(view, asks), n = parts.length;
   const [copied, setCopied] = useState(false);
-  if (!panel) return html`<section class="ccard cstate"><h2 class="mono">${soft(asks.open)}</h2><p>This table has no number that every run has. Pick another decision.</p></section>`;
+  if (!panel) return html`<section class="ccard cstate"><h2 class="mono">${soft(asks.open)}</h2><p>This table has no number that every run has. Pick another table.</p></section>`;
   const row = at.row, c = row.changes, all = c[ALL], each = parts.map((p) => ({ name: p, ...c[p] }));
   const steps = c[TOGETHER] && c[TOGETHER].change ? [...each, { name: TOGETHER, ...c[TOGETHER] }] : each;
   const copy = async () => { try { await navigator.clipboard.writeText(view.command); setCopied(true); } catch (e) { setCopied(false); } };
@@ -159,16 +156,16 @@ function Card({ view, parts, base, asks, go }) {
   const value = (p, id) => JSON.stringify([p.name, id]);
   const now = isOne(panel) ? value(panel, "") : value(panel, at.id), nests = isOne(panel) ? [] : rows.filter((r) => r.nest);
   const list = (its) => its.map((r) => html`<option value=${value(panel, r.id)}>${rowName(panel, r.row)}</option>`);
-  return html`<article class="ccard cparts" aria-label="What did what">
+  return html`<article class="ccard cparts" aria-label="Effect of each change">
     <div class="cpanel-head"><div><h2>${headline(each, all)}</h2><p class="mut">${together({ panel, row, n })}</p></div>
       <div class="cask-one"><select aria-label="The result to show" value=${now} onChange=${(e) => choose(e.target.value)}>
         ${isOne(panel) ? null : html`${nests.length ? html`<optgroup label=${`${panel.name}: together`}>${list(nests)}</optgroup>` : null}<optgroup label=${nests.length ? `${panel.name}: one by one` : panel.name}>${list(rows.filter((r) => !r.nest))}</optgroup>`}
         ${heads.length ? html`<optgroup label="Totals">${heads.map((p) => html`<option value=${value(p, "")}>${p.said}</option>`)}</optgroup>` : null}
-        ${others.length ? html`<optgroup label="Another decision or summary">${others.filter((p) => p !== panel).map((p) => html`<option value=${value(p, "")}>${p.name}</option>`)}</optgroup>` : null}</select></div></div>
+        ${others.length ? html`<optgroup label="Another choice model or summary">${others.filter((p) => p !== panel).map((p) => html`<option value=${value(p, "")}>${p.name}</option>`)}</optgroup>` : null}</select></div></div>
     <${Steps} was=${row.values[""]} steps=${steps} all=${all} panel=${panel} base=${base} n=${n} />
     <p class="mut">${eachOther({ panel, row, n })}${steps.length > n ? " The step Together is what three or more of them do only when they are all there, which no change has for itself." : ""}</p>
     <${Alone} parts=${each} c=${c} panel=${panel} n=${n} />
-    <p class="mut csmall">${steps.some((s) => s.low !== null) ? "± is chance: the share lies that close 95 times in 100, with other random numbers and other households like these. " : "There is no range for this number, as the households alone can't tell it. "}A share is what a change does on average, whichever order the changes come in. It is a fair way to split what they do together, and not the only one.</p>
+    <p class="mut csmall">${steps.some((s) => s.low !== null) ? "± is chance: the average share of many runs, with other random numbers and other households like these, lies that close 95 times in 100. " : "There is no range for this number, as the households alone can't tell it. "}A share is what a change does on average, whichever order the changes come in. It is a fair way to split what they do together, and not the only one.</p>
     ${view.command ? html`<p class="mut sm ccommand"><span>The same numbers on the command line: <span class="mono">${view.command}</span></span> <button class="link sm" onClick=${copy}>${copied ? "Copied" : "Copy"}</button></p>` : null}
   </article>`;
 }

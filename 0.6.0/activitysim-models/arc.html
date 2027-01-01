@@ -1,1 +1,898 @@
-<!doctype html><meta charset="utf-8"><title>choicegraph documentation</title><script>location.replace("../../stable/activitysim-models/arc.html" + location.search + location.hash)</script><noscript><meta http-equiv="refresh" content="0; url=../../stable/activitysim-models/arc.html"></noscript><a href="../../stable/activitysim-models/arc.html">Open choicegraph documentation</a>
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="MWCOG: Washington, DC" href="mwcog.html"><link rel="prev" title="MTC extended: San Francisco" href="mtc-extended.html">
+        <link rel="canonical" href="https://cg.amarin.dev/stable/activitysim-models/arc.html">
+        <link rel="prefetch" href="../_static/logo/choicegraph-light.svg" as="image">
+        <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
+
+    <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
+        <title>ARC: Atlanta - choicegraph 0.6.0</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=a5c12d78" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../index.html"><div class="brand">choicegraph 0.6.0</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><div class="sidebar-scroll"><a class="sidebar-brand" href="../index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo only-light" src="../_static/logo/choicegraph-light.svg" alt="Light Logo"/>
+    <img class="sidebar-logo only-dark" src="../_static/logo/choicegraph-dark.svg" alt="Dark Logo"/>
+  </div>
+  
+  
+</a><p class="cg-version">Version 0.6.0</p>
+<div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../quickstart.html">Quickstart</a><input aria-label="Toggle navigation of Quickstart" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../install.html">Install</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../in-your-browser.html">Run a model in your browser</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../activitysim-users.html">Coming from ActivitySim</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../videos.html">Videos</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../agent-skills.html">Agent skills</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-chat.html">Ask from an AI chat</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Examples</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="../examples.html">All examples</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../bay-area.html">The Bay Area</a><input aria-label="Toggle navigation of The Bay Area" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../mtc-loop.html">Run it with the roads</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../bay-area-counts.html">Traffic counts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../bay-area-targets.html">Targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../bay-area-calibration.html">Calibration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../bay-area-policies.html">Policies</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../brisbane.html">Brisbane, from open data</a><input aria-label="Toggle navigation of Brisbane, from open data" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-survey.html">Survey</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-network.html">Network</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-estimates.html">Estimates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-run.html">Run</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-cars.html">Cars</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-lifts.html">School</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-calibration.html">Calibration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-roads.html">Traffic</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-reproduce.html">Reproduce</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-tasha.html">The TASHA way</a></li>
+</ul>
+</li>
+<li class="toctree-l1 current has-children"><a class="reference internal" href="../activitysim-models.html">ActivitySim's models</a><input aria-label="Toggle navigation of ActivitySim's models" checked="" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="mtc.html">MTC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="mtc-extended.html">MTC extended</a></li>
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">ARC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="mwcog.html">MWCOG</a></li>
+<li class="toctree-l2"><a class="reference internal" href="psrc.html">PSRC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="semcog.html">SEMCOG</a></li>
+<li class="toctree-l2"><a class="reference internal" href="sandag.html">SANDAG</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../import-activitysim.html">Import your ActivitySim configs</a><input aria-label="Toggle navigation of Import your ActivitySim configs" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../import-check.html">Check that it chooses the same</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../concepts/packages.html">Projects and packages</a><input aria-label="Toggle navigation of Projects and packages" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/changing-a-project.html">Change a project without editing its models</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../models/spec.html">Choice model specs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/coefficients.html">Coefficients</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/prepare.html">Preparing data for a model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/group-and-scheduling.html">Group choices and scheduling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/shadow-pricing.html">Shadow pricing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/summaries.html">Summaries and targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/write-your-own-step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/steps.html">Python steps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/call.html">Calling one model</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Estimation</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../estimation.html">Fit a model to a survey</a><input aria-label="Toggle navigation of Fit a model to a survey" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../estimation-models.html">Fit destinations, schedules and vehicles</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../compare-specifications.html">Compare specifications</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Run it</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../ui.html">The browser app</a><input aria-label="Toggle navigation of The browser app" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../ui-help.html">Help inside the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-look.html">Light or dark</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-start.html">Open or make a project in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-project.html">Project settings in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-model.html">Build a model in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-scenarios.html">Scenarios side by side</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-studies.html">Studies in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-run.html">Run and calibrate in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-estimate.html">Estimate in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-results.html">Results and Explain</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-whole-model.html">Explain a whole model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-summaries.html">Your own summaries and groups</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-map.html">Where it changes, on a map</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-roads.html">The roads and the transit lines, on a map</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-base-map.html">A map under the results</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../run-output.html">What a run writes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../models/loops.html">Demand and supply loops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../workers-memory-chunks.html">Workers, memory and chunks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../explain.html">Explain a choice</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Calibration</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../calibration.html">Match observed targets</a><input aria-label="Toggle navigation of Match observed targets" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../calibration-targets.html">Targets, and how far to trust them</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../calibration-counts.html">Calibrate to traffic counts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../calibration-file.html">The calibration file</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../scenarios.html">Set up and run a scenario</a><input aria-label="Toggle navigation of Set up and run a scenario" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../future-years.html">A future year</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../one-group.html">One group of people</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../other-terms.html">Other model terms</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../find-a-value.html">A value that meets a goal</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../new-base.html">Make it the project</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../segments.html">Who is affected, and why?</a><input aria-label="Toggle navigation of Who is affected, and why?" class="toctree-checkbox" id="toctree-checkbox-12" name="toctree-checkbox-12" role="switch" type="checkbox"/><label for="toctree-checkbox-12"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../who-gains.html">Who gains</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../what-did-what.html">What did what</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../how-sure.html">How sure is it?</a><input aria-label="Toggle navigation of How sure is it?" class="toctree-checkbox" id="toctree-checkbox-13" name="toctree-checkbox-13" role="switch" type="checkbox"/><label for="toctree-checkbox-13"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../studies.html">Studies</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../cli.html">Command line</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-14" name="toctree-checkbox-14" role="switch" type="checkbox"/><label for="toctree-checkbox-14"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/location-models.html">Location models and accessibility</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/household-cars.html">Cars of a household</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/telework.html">Telework</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/park-and-ride.html">Park and ride</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/school-escorting.html">School escorting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/final-tables.html">Final tables</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/kinds.html">Kinds</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/model.html">Compute one model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/extend.html">Write an extension</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/skims.html">Skim store</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/engine.html">Engine</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-16" name="toctree-checkbox-16" role="switch" type="checkbox"/><label for="toctree-checkbox-16"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/entities.html">Entities and links</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/choice-log.html">The choice log</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/micro-fractional.html">Micro and fractional runs</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../skims.html">The skim store</a><input aria-label="Toggle navigation of The skim store" class="toctree-checkbox" id="toctree-checkbox-17" name="toctree-checkbox-17" role="switch" type="checkbox"/><label for="toctree-checkbox-17"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../two-zone.html">Two zone levels</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../performance.html">Speed and memory</a><input aria-label="Toggle navigation of Speed and memory" class="toctree-checkbox" id="toctree-checkbox-18" name="toctree-checkbox-18" role="switch" type="checkbox"/><label for="toctree-checkbox-18"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../why-faster.html">Why choicegraph is faster</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../parity.html">Match with ActivitySim</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Developer guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../develop/index.html">Developer guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../develop/kernels.html">Kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../develop/skims.html">How skims are stored and read</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../develop/workflow.html">Making a change</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../develop/extensions.html">Writing an extension</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../status.html">Status</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-19" name="toctree-checkbox-19" role="switch" type="checkbox"/><label for="toctree-checkbox-19"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.6.html">0.6</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.5.html">0.5</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.4.html">0.4</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.3.html">0.3</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.2.html">0.2</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.1.html">0.1</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/changelog.html">Every change</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../roadmap.html">Roadmap</a></li>
+</ul>
+
+</div>
+</div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/blob/main/docs/activitysim-models/arc.md?plain=true" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="edit-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/edit/main/docs/activitysim-models/arc.md" rel="edit" title="Edit this page">
+    <svg><use href="#svg-pencil"></use></svg>
+    <span class="visually-hidden">Edit this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section class="tex2jax_ignore mathjax_ignore" id="arc-atlanta">
+<h1>ARC: Atlanta<a class="headerlink" href="#arc-atlanta" title="Link to this heading">¶</a></h1>
+<p><strong>ActivitySim's <code class="docutils literal notranslate"><span class="pre">prototype_arc</span></code>, from the Atlanta Regional Commission's model, on 36 zones: the example to look at for a day in half hours.</strong></p>
+<div class="cg-figure">
+<svg class="cg-chart" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 304" role="img" aria-label="ARC: 36 zones, 24,061 households in the data, 33 steps in a run, 17,729 trips made, 0.7 GB of memory at most. Trips by mode: DRIVEALONEFREE 44.9%, SHARED2FREE 24.1%, SHARED3FREE 16.5%, WALK 8.7%, SCHOOL_BUS 4.3%, BIKE 1.0%.">
+<text class="cg-title" x="10.0" y="20.0" text-anchor="start">ARC, Atlanta: 2,000 households in 10 seconds</text>
+<text class="cg-title" x="10.0" y="56.0" text-anchor="start">36</text>
+<text class="cg-value" x="10.0" y="73.0" text-anchor="start">zones</text>
+<text class="cg-title" x="158.0" y="56.0" text-anchor="start">24,061</text>
+<text class="cg-value" x="158.0" y="73.0" text-anchor="start">households in the data</text>
+<text class="cg-title" x="306.0" y="56.0" text-anchor="start">33</text>
+<text class="cg-value" x="306.0" y="73.0" text-anchor="start">steps in a run</text>
+<text class="cg-title" x="454.0" y="56.0" text-anchor="start">17,729</text>
+<text class="cg-value" x="454.0" y="73.0" text-anchor="start">trips made</text>
+<text class="cg-title" x="602.0" y="56.0" text-anchor="start">0.7 GB</text>
+<text class="cg-value" x="602.0" y="73.0" text-anchor="start">of memory at most</text>
+<line class="cg-grid" x1="10.0" y1="90.0" x2="750.0" y2="90.0"/>
+<text class="cg-title" x="10.0" y="116.0" text-anchor="start">Its trips by mode</text>
+<rect class="cg-f1" x="160" y="105" width="12" height="12" rx="2"/>
+<text class="cg-label" x="178.0" y="116.0" text-anchor="start">by car</text>
+<rect class="cg-f-rest" x="244" y="105" width="12" height="12" rx="2"/>
+<text class="cg-label" x="261.6" y="116.0" text-anchor="start">on foot or by bike</text>
+<rect class="cg-within" x="406" y="105" width="12" height="12" rx="2"/>
+<text class="cg-label" x="424.4" y="116.0" text-anchor="start">taxi, ride hail or school bus</text>
+<text class="cg-label" x="150.0" y="145.0" text-anchor="end">DRIVEALONEFREE</text>
+<rect class="cg-f1" x="160.0" y="132.0" width="530.0" height="16" rx="2"/>
+<text class="cg-value" x="698.0" y="145.0" text-anchor="start">44.9%</text>
+<text class="cg-label" x="150.0" y="169.0" text-anchor="end">SHARED2FREE</text>
+<rect class="cg-f1" x="160.0" y="156.0" width="284.9" height="16" rx="2"/>
+<text class="cg-value" x="452.9" y="169.0" text-anchor="start">24.1%</text>
+<text class="cg-label" x="150.0" y="193.0" text-anchor="end">SHARED3FREE</text>
+<rect class="cg-f1" x="160.0" y="180.0" width="194.8" height="16" rx="2"/>
+<text class="cg-value" x="362.8" y="193.0" text-anchor="start">16.5%</text>
+<text class="cg-label" x="150.0" y="217.0" text-anchor="end">WALK</text>
+<rect class="cg-f-rest" x="160.0" y="204.0" width="103.3" height="16" rx="2"/>
+<text class="cg-value" x="271.3" y="217.0" text-anchor="start">8.7%</text>
+<text class="cg-label" x="150.0" y="241.0" text-anchor="end">SCHOOL_BUS</text>
+<rect class="cg-within" x="160.0" y="228.0" width="50.8" height="16" rx="2"/>
+<text class="cg-value" x="218.8" y="241.0" text-anchor="start">4.3%</text>
+<text class="cg-label" x="150.0" y="265.0" text-anchor="end">BIKE</text>
+<rect class="cg-f-rest" x="160.0" y="252.0" width="11.5" height="16" rx="2"/>
+<text class="cg-value" x="179.5" y="265.0" text-anchor="start">1.0%</text>
+<text class="cg-value" x="160.0" y="288.0" text-anchor="start">6 more modes have 0.5% of the trips</text>
+</svg>
+</div>
+<p><b>Nothing to install:</b> <a class="reference external" href="../in-your-browser/index.html?example=arc">open Atlanta in your browser</a>, with some of its homes.</p>
+<section id="get-it-and-run-it">
+<h2>Get it and run it<a class="headerlink" href="#get-it-and-run-it" title="Link to this heading">¶</a></h2>
+<p>From a clone of the repository, with a folder of your choosing for <code class="docutils literal notranslate"><span class="pre">WORK</span></code>:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/activitysim/build.py arc WORK
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> WORK/arc <span class="na">--sample</span> <span class="m">2000</span>
+</pre></div>
+</div>
+<p>The run takes about 10 seconds and 0.7 GB on 4 cores of a cloud machine. The first run also compiles the kernels, which
+takes about a minute.</p>
+<details>
+<summary>What the run printed</summary>
+<div class="cg-wide highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> WORK/arc <span class="na">--sample</span> <span class="m">2000</span>
+<span class="go">memory: 14.4 GB (16.1 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB); 2,000 households in one piece (about 0.5 GB): with so few, blocks on 4 cores would save little time</span>
+<span class="go">replacing the run in WORK/arc/runs/base from 2026-12-28 11:21 (finished)</span>
+<span class="go">running arc (micro)</span>
+<span class="go">run order: activitysim</span>
+<span class="go">activitysim, 33 steps</span>
+<span class="go">    time      step                                   seconds       rows    memory      peak  engine  chunks</span>
+<span class="go">    11:21:49    1  accessibility                         0.0              0.24 GB   0.24 GB  numpy         </span>
+<span class="go">    11:21:49    2  school_location                       0.5      1,875   0.26 GB   0.26 GB  kernel        </span>
+<span class="go">    11:21:49    3  workplace_location                    0.1      3,033   0.27 GB   0.27 GB  kernel        </span>
+<span class="go">    11:21:52    4  auto_ownership                        2.4      2,000   0.35 GB   0.36 GB  numpy         </span>
+<span class="go">    11:21:52    5  free_parking                          0.0      3,033   0.35 GB   0.36 GB  numpy         </span>
+<span class="go">    11:21:52    6  cdap                                  0.1      5,607   0.36 GB   0.36 GB                </span>
+<span class="go">    11:21:52    7  mandatory_tour_frequency              0.1      2,725   0.36 GB   0.36 GB  numpy         </span>
+<span class="go">    11:21:53    8  mandatory_tour_scheduling_work        0.7      1,558   0.37 GB   0.67 GB  kernel       2</span>
+<span class="go">    11:21:53    9  mandatory_tour_scheduling_school      0.6      1,214   0.34 GB   0.67 GB  kernel       2</span>
+<span class="go">    11:21:53   10  mandatory_tour_scheduling_univ        0.2         72   0.33 GB   0.67 GB  kernel       2</span>
+<span class="go">    11:21:54   11  joint_tour_frequency                  0.1      1,214   0.33 GB   0.67 GB  numpy         </span>
+<span class="go">    11:21:54   12  joint_tour_composition                0.1        355   0.33 GB   0.67 GB  numpy         </span>
+<span class="go">    11:21:54   13  joint_tour_participation              0.1      1,174   0.33 GB   0.67 GB  numpy         </span>
+<span class="go">    11:21:54   14  joint_tour_destination                0.1        355   0.33 GB   0.67 GB  kernel        </span>
+<span class="go">    11:21:54   15  joint_tour_scheduling                 0.3        355   0.32 GB   0.67 GB  kernel       2</span>
+<span class="go">    11:21:54   16  non_mandatory_tour_frequency          0.1      4,255   0.33 GB   0.67 GB  kernel        </span>
+<span class="go">    11:21:54   17  non_mandatory_tour_destination        0.1      2,554   0.33 GB   0.67 GB  kernel        </span>
+<span class="go">    11:21:55   18  non_mandatory_tour_scheduling         0.7      2,554   0.30 GB   0.67 GB  kernel       3</span>
+<span class="go">    11:21:55   19  tour_mode_choice                      0.1      5,753   0.30 GB   0.67 GB  kernel        </span>
+<span class="go">    11:21:55   20  atwork_subtour_frequency              0.0      1,558   0.30 GB   0.67 GB  numpy         </span>
+<span class="go">    11:21:55   21  atwork_subtour_destination            0.1        596   0.30 GB   0.67 GB  kernel        </span>
+<span class="go">    11:21:55   22  atwork_subtour_scheduling             0.1        596   0.31 GB   0.67 GB  kernel       3</span>
+<span class="go">    11:21:55   23  atwork_subtour_mode_choice            0.1        596   0.31 GB   0.67 GB  numpy         </span>
+<span class="go">    11:21:56   24  stop_frequency                        0.2      6,349   0.31 GB   0.67 GB  kernel        </span>
+<span class="go">    11:21:56   25  trip_purpose                          0.0      5,031   0.31 GB   0.67 GB  numpy         </span>
+<span class="go">    11:21:57   26  trip_destination                      1.0      5,030   0.32 GB   0.67 GB  kernel        </span>
+<span class="go">    11:21:57   27  trip_purpose_and_destination          0.4              0.32 GB   0.67 GB  numpy         </span>
+<span class="go">    11:21:58   28  trip_scheduling_choice                0.6      2,998   0.35 GB   0.69 GB  kernel       3</span>
+<span class="go">    11:21:58   29  trip_departure_choice                 0.1     17,729   0.37 GB   0.69 GB  numpy         </span>
+<span class="go">    11:21:58   30  trip_mode_choice                      0.2     17,729   0.37 GB   0.69 GB  kernel        </span>
+<span class="go">    11:21:58   31  od_matrices.trip_matrices             0.0              0.37 GB   0.69 GB                </span>
+<span class="go">    11:21:58   32  write_trip_matrices                   0.0              0.37 GB   0.69 GB                </span>
+<span class="go">    11:21:58   33  write_tables                          0.1              0.38 GB   0.69 GB                </span>
+<span class=" -Cg -Cg-Good">done in 10.2 s</span><span class="go">: 97,904 choice rows, 0.69 GB peak</span>
+<span class="go">slowest: auto_ownership 2.4 s, trip_destination 1.0 s, mandatory_tour_scheduling_work 0.7 s</span>
+<span class="go">saved the world and the choice log and 7 tables, with steps.csv, to WORK/arc/runs/base</span>
+</pre></div>
+</div>
+</details>
+</section>
+<section id="what-is-special-here">
+<h2>What is special here<a class="headerlink" href="#what-is-special-here" title="Link to this heading">¶</a></h2>
+<section id="a-day-in-48-half-hours">
+<h3>A day in 48 half hours<a class="headerlink" href="#a-day-in-48-half-hours" title="Link to this heading">¶</a></h3>
+<p>The day starts at 3:00 and has 48 periods, so a tour can start and end at any of 1,176 pairs of half hours. San Francisco's
+MTC model has whole hours from 5:00 to 23:00.</p>
+<div class="cg-figure">
+<svg role="img" aria-label="Trips of the run by the half hour they leave" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 280" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect x="0.0" y="0.0" width="720.0" height="280.0" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">When the 17,729 trips leave, half hour by half hour</text>
+<text x="16.0" y="46.0" text-anchor="start">In violet, the two halves of one hour: a model with whole hours has one bar for both.</text>
+<rect x="25.0" y="248.6" width="12.0" height="1.4" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="39.0" y="246.6" width="12.0" height="3.4" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="53.0" y="246.4" width="12.0" height="3.6" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="67.0" y="244.7" width="12.0" height="5.3" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="81.0" y="243.1" width="12.0" height="6.9" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="95.0" y="237.3" width="12.0" height="12.7" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="109.0" y="218.0" width="12.0" height="32.0" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<rect x="123.0" y="178.1" width="12.0" height="71.9" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<rect x="137.0" y="92.6" width="12.0" height="157.4" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="151.0" y="70.0" width="12.0" height="180.0" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="165.0" y="120.4" width="12.0" height="129.6" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="179.0" y="172.1" width="12.0" height="77.9" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="193.0" y="191.9" width="12.0" height="58.1" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="207.0" y="203.4" width="12.0" height="46.6" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="221.0" y="209.2" width="12.0" height="40.8" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="235.0" y="206.5" width="12.0" height="43.5" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="249.0" y="196.9" width="12.0" height="53.1" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="263.0" y="182.4" width="12.0" height="67.6" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="277.0" y="173.4" width="12.0" height="76.6" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="291.0" y="171.7" width="12.0" height="78.3" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="305.0" y="181.8" width="12.0" height="68.2" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="319.0" y="177.7" width="12.0" height="72.3" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="333.0" y="173.1" width="12.0" height="76.9" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="347.0" y="126.7" width="12.0" height="123.3" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="361.0" y="133.7" width="12.0" height="116.3" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="375.0" y="126.2" width="12.0" height="123.8" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="389.0" y="103.4" width="12.0" height="146.6" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="403.0" y="116.6" width="12.0" height="133.4" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="417.0" y="108.7" width="12.0" height="141.3" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="431.0" y="103.7" width="12.0" height="146.3" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="445.0" y="124.8" width="12.0" height="125.2" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="459.0" y="127.7" width="12.0" height="122.3" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="473.0" y="148.1" width="12.0" height="101.9" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="487.0" y="170.9" width="12.0" height="79.1" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="501.0" y="174.8" width="12.0" height="75.2" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="515.0" y="195.7" width="12.0" height="54.3" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="529.0" y="207.0" width="12.0" height="43.0" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="543.0" y="221.9" width="12.0" height="28.1" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="557.0" y="230.8" width="12.0" height="19.2" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="571.0" y="237.8" width="12.0" height="12.2" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="585.0" y="237.5" width="12.0" height="12.5" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="599.0" y="241.8" width="12.0" height="8.2" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="613.0" y="242.6" width="12.0" height="7.4" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="627.0" y="241.1" width="12.0" height="8.9" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="641.0" y="239.7" width="12.0" height="10.3" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="655.0" y="240.4" width="12.0" height="9.6" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="669.0" y="236.6" width="12.0" height="13.4" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<rect x="683.0" y="239.2" width="12.0" height="10.8" rx="2" fill="var(--cg-rest, #9a96a6)"/>
+<text x="112.0" y="212.0" text-anchor="end" fill="var(--cg-ink, #17141f)" font-weight="600">187</text>
+<text x="128.0" y="172.1" text-anchor="end" fill="var(--cg-ink, #17141f)" font-weight="600">420</text>
+<path d="M24,250h672" stroke="var(--cg-edge, #c9c4d4)"/>
+<path d="M24.0,250v5" stroke="var(--cg-edge, #c9c4d4)"/>
+<text x="24.0" y="269.0" text-anchor="middle" font-size="11">3:00</text>
+<path d="M108.0,250v5" stroke="var(--cg-edge, #c9c4d4)"/>
+<text x="108.0" y="269.0" text-anchor="middle" font-size="11">6:00</text>
+<path d="M192.0,250v5" stroke="var(--cg-edge, #c9c4d4)"/>
+<text x="192.0" y="269.0" text-anchor="middle" font-size="11">9:00</text>
+<path d="M276.0,250v5" stroke="var(--cg-edge, #c9c4d4)"/>
+<text x="276.0" y="269.0" text-anchor="middle" font-size="11">12:00</text>
+<path d="M360.0,250v5" stroke="var(--cg-edge, #c9c4d4)"/>
+<text x="360.0" y="269.0" text-anchor="middle" font-size="11">15:00</text>
+<path d="M444.0,250v5" stroke="var(--cg-edge, #c9c4d4)"/>
+<text x="444.0" y="269.0" text-anchor="middle" font-size="11">18:00</text>
+<path d="M528.0,250v5" stroke="var(--cg-edge, #c9c4d4)"/>
+<text x="528.0" y="269.0" text-anchor="middle" font-size="11">21:00</text>
+<path d="M612.0,250v5" stroke="var(--cg-edge, #c9c4d4)"/>
+<text x="612.0" y="269.0" text-anchor="middle" font-size="11">0:00</text>
+<path d="M696.0,250v5" stroke="var(--cg-edge, #c9c4d4)"/>
+<text x="696.0" y="269.0" text-anchor="middle" font-size="11">3:00</text>
+</svg>
+</div>
+</section>
+<section id="two-models-give-trips-their-hours">
+<h3>Two models give trips their hours<a class="headerlink" href="#two-models-give-trips-their-hours" title="Link to this heading">¶</a></h3>
+<p>MTC draws a trip's hour from a table of shares. ARC computes utilities, twice:</p>
+<ol class="arabic simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">trip_scheduling_choice</span></code> splits a tour with stops into the part out, the time at the main place and the part back.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">trip_departure_choice</span></code> gives each trip between two others its half hour.</p></li>
+</ol>
+<div class="cg-figure">
+<svg role="img" aria-label="One work tour of the run split into three parts, with the hour of each of its trips" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 300" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect x="0.0" y="0.0" width="720.0" height="300.0" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">One work tour of the run: 6:30 to 15:30, 18 half hours</text>
+<text x="16.0" y="56.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">trip_scheduling_choice splits them into three parts</text>
+<rect x="25.0" y="68.0" width="72.7" height="30.0" rx="3" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="61.3" y="88.0" text-anchor="middle" fill="var(--cg-ink, #17141f)" font-size="12">out: 2</text>
+<rect x="99.7" y="68.0" width="558.0" height="30.0" rx="3" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="378.7" y="88.0" text-anchor="middle" fill="var(--cg-ink, #17141f)" font-size="12">at the main place: 15</text>
+<rect x="659.7" y="68.0" width="35.3" height="30.0" rx="3" fill="var(--cg-focus-soft, #bda6f6)"/>
+<text x="677.3" y="88.0" text-anchor="middle" fill="var(--cg-ink, #17141f)" font-size="12">1</text>
+<text x="24.0" y="116.0" text-anchor="start" font-size="11">6:30</text>
+<text x="98.7" y="116.0" text-anchor="middle" font-size="11">7:30</text>
+<text x="658.7" y="116.0" text-anchor="end" font-size="11">15:00</text>
+<text x="696.0" y="116.0" text-anchor="end" font-size="11">15:30</text>
+<text x="16.0" y="150.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">trip_departure_choice gives the trip between two others its half hour</text>
+<text x="70.0" y="176.0" text-anchor="end">6:30</text>
+<text x="96.0" y="176.0" text-anchor="start">out</text>
+<text x="170.0" y="176.0" text-anchor="start">to eat out</text>
+<text x="360.0" y="176.0" text-anchor="start">the tour&#x27;s start</text>
+<rect x="16.0" y="185.0" width="688.0" height="24.0" rx="4" fill="var(--cg-wash, #f3edfe)"/>
+<text x="70.0" y="202.0" text-anchor="end" fill="var(--cg-ink, #17141f)" font-weight="600">7:30</text>
+<text x="96.0" y="202.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">out</text>
+<text x="170.0" y="202.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">to the shops</text>
+<text x="360.0" y="202.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">chosen by trip_departure_choice</text>
+<text x="70.0" y="228.0" text-anchor="end">7:30</text>
+<text x="96.0" y="228.0" text-anchor="start">out</text>
+<text x="170.0" y="228.0" text-anchor="start">to work</text>
+<text x="360.0" y="228.0" text-anchor="start">the end of the part out</text>
+<text x="70.0" y="254.0" text-anchor="end">15:00</text>
+<text x="96.0" y="254.0" text-anchor="start">back</text>
+<text x="170.0" y="254.0" text-anchor="start">to a work stop</text>
+<text x="360.0" y="254.0" text-anchor="start">the start of the part back</text>
+<text x="70.0" y="280.0" text-anchor="end">15:30</text>
+<text x="96.0" y="280.0" text-anchor="start">back</text>
+<text x="170.0" y="280.0" text-anchor="start">home</text>
+<text x="360.0" y="280.0" text-anchor="start">the tour&#x27;s end</text>
+</svg>
+</div>
+<p>The alternatives of the second are how many half hours to stay at the stop before the trip:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># packages/activitysim/models/trip_departure_choice.yaml, in part</span>
+<span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mnl</span>
+<span class="nt">unit</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">trips</span>
+<span class="nt">filter</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">chooser.trip_num &gt; 1 and chooser.trip_num &lt; chooser.trip_count</span>
+<span class="nt">alternatives_from</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">grid</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">stop_time_duration</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0..47</span>
+<span class="nt">alternatives</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">stop</span><span class="p p-Indicator">]</span>
+<span class="nt">keys</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">direction</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">from</span><span class="p">:</span><span class="w"> </span><span class="nv">chooser.direction</span><span class="p p-Indicator">,</span><span class="nt"> values</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">out</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">in</span><span class="p p-Indicator">]}</span>
+<span class="nt">utilities</span><span class="p">:</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">|-</span>
+<span class="w">  </span><span class="no">p.coef_trip_time_and_duration_interaction_effect[direction] * (alt.stop_time_duration * chooser.tripFFT)</span>
+<span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.coef_stoptimework[direction] * (chooser.is_work * alt.stop_time_duration)</span>
+<span class="c1"># and 33 more terms</span>
+</pre></div>
+</div>
+</section>
+<section id="where-a-trip-parks">
+<h3>Where a trip parks<a class="headerlink" href="#where-a-trip-parks" title="Link to this heading">¶</a></h3>
+<p>ARC's configs have a <code class="docutils literal notranslate"><span class="pre">parking_location</span></code> model, switched off. Switch it on and the import makes it a choice among zones:
+<a class="reference internal" href="../import-activitysim.html#where-a-trip-parks"><span class="std std-ref">where a trip parks</span></a>.</p>
+</section>
+<section id="a-car-city">
+<h3>A car city<a class="headerlink" href="#a-car-city" title="Link to this heading">¶</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p></p></th>
+<th class="head text-right"><p>by car</p></th>
+<th class="head text-right"><p>on foot or by bike</p></th>
+<th class="head text-right"><p>by transit</p></th>
+<th class="head text-right"><p>households with no car</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>ARC, Atlanta</p></td>
+<td class="text-right"><p>86%</p></td>
+<td class="text-right"><p>10%</p></td>
+<td class="text-right"><p>under 1%</p></td>
+<td class="text-right"><p>under 4%</p></td>
+</tr>
+<tr class="row-odd"><td><p>MTC, San Francisco</p></td>
+<td class="text-right"><p>under 5%</p></td>
+<td class="text-right"><p>68%</p></td>
+<td class="text-right"><p>27%</p></td>
+<td class="text-right"><p>64%</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Shares of trips in a run of 2,000 households of each. By car counts taxi and ride hail. The rest of ARC's trips, 4%, are by
+school bus.</p>
+</section>
+</section>
+<section id="try-a-change">
+<h2>Try a change<a class="headerlink" href="#try-a-change" title="Link to this heading">¶</a></h2>
+<p>What if every car trip took a quarter longer? <code class="docutils literal notranslate"><span class="pre">build.py</span></code> put this file in your project:</p>
+<div class="literal-block-wrapper docutils container" id="id1">
+<div class="code-block-caption"><span class="caption-text">scenarios/slower_roads.yaml</span><a class="headerlink" href="#id1" title="Link to this code">¶</a></div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">every car trip takes a quarter longer</span>
+<span class="nt">skims</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">times</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="s">"SOV_*_TIME|HOV*_TIME"</span><span class="p p-Indicator">:</span><span class="w"> </span><span class="nv">1.25</span><span class="p p-Indicator">}</span>
+</pre></div>
+</div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">times:</span></code> scales a skim in every period, so the roads are slower all day.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> WORK/arc <span class="na">--sample</span> <span class="m">2000</span> <span class="na">--scenario</span> slower_roads
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">compare</span> slower_roads WORK/arc <span class="na">--models</span>
+</pre></div>
+</div>
+<p>The first part of what it answers:</p>
+<div class="cg-wide highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">compare</span> slower_roads WORK/arc <span class="na">--models</span>
+<span class="go">slower_roads beside base</span>
+
+<span class="go">                                     base  slower_roads          change              range</span>
+<span class="go">seconds                              13.4          13.3    -0.1 (-0.7%)                  -  </span>
+<span class="go">peak memory (GB)                    0.719         0.716  -0.003 (-0.4%)                  -  </span>
+<span class="go">trips in the matrices             161,345       159,116  -2,229 (-1.4%)                  - *</span>
+<span class="go">tours                               6,349         6,283     -66 (-1.0%)     -2.2% to +0.2% ?</span>
+<span class="go">trips                              17,729        17,433    -296 (-1.7%)     -2.9% to -0.4%  </span>
+<span class="go">person_tours                        6,865         6,780     -85 (-1.2%)    -2.4% to -0.03%  </span>
+<span class="go">person_trips                       19,168        18,795    -373 (-1.9%)     -3.3% to -0.6%  </span>
+
+<span class="go">trip_mode_choice (share): 17,729 trips by trip_mode</span>
+<span class="go">  AUTO                              85.5%         84.2%        -1.3 pts   -1.8 to -0.7 pts  </span>
+<span class="go">    DRIVEALONEFREE                  44.9%         44.5%        -0.4 pts   -1.0 to +0.2 pts ?</span>
+<span class="go">    SHARED3FREE                     16.5%         15.7%        -0.8 pts   -1.4 to -0.2 pts  </span>
+<span class="go">  NONMOTORIZED                       9.7%         10.7%        +1.0 pts   +0.4 to +1.5 pts  </span>
+<span class="go">    BIKE                             1.0%          1.2%        +0.2 pts  -0.02 to +0.4 pts ?</span>
+<span class="go">    WALK                             8.7%          9.5%        +0.8 pts   +0.2 to +1.3 pts  </span>
+<span class="go">  TRANSIT                            0.5%          0.5%       +0.04 pts   -0.1 to +0.2 pts ?</span>
+<span class="go">  SCHOOL                             4.3%          4.6%        +0.3 pts  +0.03 to +0.5 pts  </span>
+<span class="go">  and 7 alternatives that changed less</span>
+
+<span class="go">trip_destination (share): 5,031 trips by distance</span>
+<span class="go">  0 to 1                            39.2%         41.3%        +2.0 pts   +1.2 to +2.9 pts  </span>
+<span class="go">  1 to 2                            26.6%         26.0%        -0.7 pts   -1.6 to +0.3 pts ?</span>
+<span class="go">  2 to 5                            28.8%         27.9%        -0.9 pts   -1.9 to +0.1 pts ?</span>
+<span class="go">  5 to 10                            5.0%          4.6%        -0.4 pts   -1.0 to +0.2 pts ?</span>
+<span class="go">  10 to 20                           0.3%          0.3%        -0.1 pts   -0.2 to +0.1 pts ?</span>
+<span class="go">  20 to 50                           0.0%          0.0%               0                  -  </span>
+<span class="go">  50 and more                        0.0%          0.0%               0                  -  </span>
+</pre></div>
+</div>
+<p>People make fewer trips, fewer of them by car, and more of them short. A <code class="docutils literal notranslate"><span class="pre">?</span></code> marks a change that may be chance. The hours
+move too: in these two runs, trips that leave from 19:00 to 3:00 fall from 2,884 to 2,740, and trips that leave before 6:00
+rise from 194 to 220.</p>
+</section>
+<section id="how-far-it-matches-activitysim">
+<h2>How far it matches ActivitySim<a class="headerlink" href="#how-far-it-matches-activitysim" title="Link to this heading">¶</a></h2>
+<p>25 of 26 models choose the same as ActivitySim 1.6. The one that differs, <code class="docutils literal notranslate"><span class="pre">stop_frequency</span></code>, does so
+<a class="reference internal" href="../import-check.html#what-is-left-in-activitysim-s-examples"><span class="std std-ref">by a fault of ActivitySim's</span></a>.</p>
+</section>
+<section id="with-100-000-households">
+<span id="with-100000-households"></span><h2>With 100,000 households<a class="headerlink" href="#with-100-000-households" title="Link to this heading">¶</a></h2>
+<p>ActivitySim's <code class="docutils literal notranslate"><span class="pre">prototype_arc_fulton</span></code> covers Fulton County, with Atlanta: 415,345 households and 1,296 zones, 600 MB to download. A run of 100,000 households took 2 minutes and 3.9 GB of memory, on <a class="reference internal" href="../activitysim-models.html#with-100-000-households"><span class="std std-ref">this machine</span></a>.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">python</span> examples/activitysim/build.py arc WORK <span class="na">--larger</span>
+<span class="gp">$ </span><span class="k">uv</span> <span class="k">run</span> <span class="k">choicegraph</span> <span class="k">run</span> WORK/arc-larger <span class="na">--sample</span> <span class="m">100000</span>
+</pre></div>
+</div>
+</section>
+<section id="what-it-is-not">
+<h2>What it is not<a class="headerlink" href="#what-it-is-not" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p>The data of this page is 36 zones cut out of the region. Its numbers say nothing about Atlanta.</p></li>
+<li><p>It has no road assignment, and no parking zones.</p></li>
+<li><p>ActivitySim's
+<a class="reference external" href="https://github.com/ActivitySim/activitysim/blob/v1.6.0/activitysim/examples/example_manifest.yaml">list of examples</a>
+also has ARC on all 5,922 zones, which was not tried here.</p></li>
+</ul>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="mwcog.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">MWCOG: Washington, DC</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="mtc-extended.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">MTC extended: San Francisco</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2026, Amarin
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">ARC: Atlanta</a><ul>
+<li><a class="reference internal" href="#get-it-and-run-it">Get it and run it</a></li>
+<li><a class="reference internal" href="#what-is-special-here">What is special here</a><ul>
+<li><a class="reference internal" href="#a-day-in-48-half-hours">A day in 48 half hours</a></li>
+<li><a class="reference internal" href="#two-models-give-trips-their-hours">Two models give trips their hours</a></li>
+<li><a class="reference internal" href="#where-a-trip-parks">Where a trip parks</a></li>
+<li><a class="reference internal" href="#a-car-city">A car city</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#try-a-change">Try a change</a></li>
+<li><a class="reference internal" href="#how-far-it-matches-activitysim">How far it matches ActivitySim</a></li>
+<li><a class="reference internal" href="#with-100-000-households">With 100,000 households</a></li>
+<li><a class="reference internal" href="#what-it-is-not">What it is not</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="../_static/documentation_options.js?v=8fa8b3e9"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=a5fa425f"></script>
+    <script src="../_static/clips.js?v=9508b7da"></script>
+    <script src="../_static/versions.js?v=312e0c1a"></script>
+    </body>
+</html>

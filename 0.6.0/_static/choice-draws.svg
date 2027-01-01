@@ -1,0 +1,59 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 330" role="img" aria-label="Two ways to draw one chooser's choice, before and after a scenario makes the bus better. With explicit error terms the chooser keeps an error per alternative and takes the highest utility plus error: a better bus can only move them to the bus. With one draw against the probabilities the same draw can land on another alternative that did not change: here the chooser moves from car to walk.">
+  <!-- left panel: explicit error terms; 1 utility unit = 50 px from x=110 -->
+  <text class="cg-name" x="10" y="22">Error terms <tspan class="cg-sub">(method: eet, the default)</tspan></text>
+
+  <text class="cg-sub" x="10" y="50">before</text>
+  <text class="cg-sub" x="60" y="74" text-anchor="end">car</text>
+  <rect class="cg-c1" x="110" y="61" width="50" height="18"/><rect class="cg-e1" x="160" y="61" width="40" height="18"/>
+  <text class="cg-strong" x="208" y="75" font-size="12">1.8  chosen</text>
+  <text class="cg-sub" x="60" y="98" text-anchor="end">bus</text>
+  <rect class="cg-c2" x="110" y="85" width="10" height="18"/><rect class="cg-e2" x="120" y="85" width="45" height="18"/>
+  <text class="cg-sub" x="173" y="99">1.1</text>
+  <text class="cg-sub" x="60" y="122" text-anchor="end">walk</text>
+  <rect class="cg-c3" x="110" y="109" width="25" height="18"/><rect class="cg-e3" x="135" y="109" width="20" height="18"/>
+  <text class="cg-sub" x="163" y="123">0.9</text>
+
+  <text class="cg-sub" x="10" y="160">after: the bus is better by 0.9</text>
+  <text class="cg-sub" x="60" y="184" text-anchor="end">car</text>
+  <rect class="cg-c1" x="110" y="171" width="50" height="18"/><rect class="cg-e1" x="160" y="171" width="40" height="18"/>
+  <text class="cg-sub" x="208" y="185">1.8</text>
+  <text class="cg-sub" x="60" y="208" text-anchor="end">bus</text>
+  <rect class="cg-c2" x="110" y="195" width="55" height="18"/><rect class="cg-e2" x="165" y="195" width="45" height="18"/>
+  <text class="cg-strong" x="218" y="209" font-size="12">2.0  chosen</text>
+  <text class="cg-sub" x="60" y="232" text-anchor="end">walk</text>
+  <rect class="cg-c3" x="110" y="219" width="25" height="18"/><rect class="cg-e3" x="135" y="219" width="20" height="18"/>
+  <text class="cg-sub" x="163" y="233">0.9</text>
+
+  <rect class="cg-c1" x="10" y="256" width="14" height="10"/><text class="cg-sub" x="30" y="265">utility</text>
+  <rect class="cg-e1" x="80" y="256" width="14" height="10"/><text class="cg-sub" x="100" y="265">the chooser's own error, the same in every scenario</text>
+  <text class="cg-sub" x="10" y="290">Highest utility plus error wins. A better bus can</text>
+  <text class="cg-sub" x="10" y="306">only move a chooser to the bus, never to walk.</text>
+
+  <line class="cg-zoomline" x1="420" y1="10" x2="420" y2="320"/>
+
+  <!-- right panel: one draw against cumulative probabilities; bar from x=520, 360 px = 1 -->
+  <text class="cg-name" x="440" y="22">One draw <tspan class="cg-sub">(method: monte_carlo, as ActivitySim)</tspan></text>
+
+  <text class="cg-sub" x="440" y="50">before</text>
+  <rect class="cg-c1" x="470" y="61" width="180" height="26"/>
+  <rect class="cg-c3" x="650" y="61" width="108" height="26"/>
+  <rect class="cg-c2" x="758" y="61" width="72" height="26"/>
+  <text x="560" y="78" text-anchor="middle" class="cg-onbar">car 0.50</text>
+  <text x="704" y="78" text-anchor="middle" class="cg-onbar">walk 0.30</text>
+  <text x="794" y="78" text-anchor="middle" class="cg-onbar">bus 0.20</text>
+  <line class="cg-mark" x1="632" y1="55" x2="632" y2="93"/>
+  <text class="cg-strong" x="632" y="110" text-anchor="middle" font-size="12">draw 0.45: car</text>
+
+  <text class="cg-sub" x="440" y="160">after: the bus is better</text>
+  <rect class="cg-c1" x="470" y="171" width="151" height="26"/>
+  <rect class="cg-c3" x="621" y="171" width="90" height="26"/>
+  <rect class="cg-c2" x="711" y="171" width="119" height="26"/>
+  <text x="545" y="188" text-anchor="middle" class="cg-onbar">car 0.42</text>
+  <text x="666" y="188" text-anchor="middle" class="cg-onbar">walk 0.25</text>
+  <text x="770" y="188" text-anchor="middle" class="cg-onbar">bus 0.33</text>
+  <line class="cg-mark" x1="632" y1="165" x2="632" y2="203"/>
+  <text class="cg-strong" x="632" y="220" text-anchor="middle" font-size="12">same draw 0.45: walk</text>
+
+  <text class="cg-sub" x="440" y="290">The shares move, so the same draw can land on an</text>
+  <text class="cg-sub" x="440" y="306">alternative that did not change: car to walk here.</text>
+</svg>

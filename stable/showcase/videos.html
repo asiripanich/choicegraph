@@ -1,12 +1,12 @@
 <div class="cg-video-grid">
 <a class="cg-video-card" href="index.html">
 <img src="_static/video/promo.jpg" alt="" width="1280" height="720" loading="lazy">
-<strong>choicegraph in one minute</strong> <span>1:02</span>
-<p>What it is for: fast runs, reasons for every choice, a range for every forecast, and your ActivitySim model.</p></a>
+<strong>Who wins? choicegraph in 90 seconds</strong> <span>1:32</span>
+<p>Halve the fares and make driving dearer across the Bay Area: how fast it runs, who gains, how sure that is.</p></a>
 <a class="cg-video-card" href="quickstart.html">
 <img src="_static/video/getting-started.jpg" alt="" width="1280" height="720" loading="lazy">
-<strong>Getting started</strong> <span>3:46</span>
-<p>Install it, run a model, tour the browser app, follow a household through its day on a map, and try a change.</p></a>
+<strong>Getting started</strong> <span>1:31</span>
+<p>Install it, open the app, make a project from an example, run it, follow a household through its day, and try a change.</p></a>
 <a class="cg-video-card" href="import-activitysim.html">
 <img src="_static/video/import.jpg" alt="" width="1280" height="720" loading="lazy">
 <strong>Bring your ActivitySim model</strong> <span>2:37</span>
@@ -43,10 +43,34 @@
 <img src="_static/video/whole-region.jpg" alt="" width="1280" height="720" loading="lazy">
 <strong>A whole region, on one machine</strong> <span>2:03</span>
 <p>2.9 million households on 4 cores: say how much memory the run may use, look at the plan, and run.</p></a>
+<a class="cg-video-card" href="workers-memory-chunks.html#find-the-best-number-for-your-computer-tune">
+<img src="_static/video/tune.jpg" alt="" width="1280" height="720" loading="lazy">
+<strong>Find the best setting for your computer</strong> <span>0:52</span>
+<p>choicegraph tune times a few numbers of blocks at once and keeps the fastest for your project.</p></a>
+<a class="cg-video-card" href="cli.html#benchmark">
+<img src="_static/video/benchmark.jpg" alt="" width="1280" height="720" loading="lazy">
+<strong>Measure a run on your computer</strong> <span>1:09</span>
+<p>choicegraph benchmark times whole runs on your computer and says how much memory they need, the same way every time.</p></a>
+<a class="cg-video-card" href="run-output.html#free-disk-space">
+<img src="_static/video/free-disk-space.jpg" alt="" width="1280" height="720" loading="lazy">
+<strong>Free the disk that your runs take</strong> <span>0:58</span>
+<p>What the runs of a project take, what can go and what you lose with it, in the app and with choicegraph prune.</p></a>
+<a class="cg-video-card" href="run-output.html#a-run-that-looks-wrong">
+<img src="_static/video/run-warnings.jpg" alt="" width="1280" height="720" loading="lazy">
+<strong>A run that looks wrong says so</strong> <span>1:37</span>
+<p>Results, the command line and an AI chat say when a finished run looks wrong, and what to do about it.</p></a>
 <a class="cg-video-card" href="workers-memory-chunks.html#what-a-run-picks">
 <img src="_static/video/every-core.jpg" alt="" width="1280" height="720" loading="lazy">
 <strong>Every core, with nothing to set</strong> <span>1:07</span>
 <p>A run looks at the cores, the memory and the households, and picks its blocks. What it saves, and how to overrule it.</p></a>
+<a class="cg-video-card" href="scenario-reuse.html">
+<img src="_static/video/run-only-what-a-scenario-changes.jpg" alt="" width="1280" height="720" loading="lazy">
+<strong>Run only what a scenario changes</strong> <span>1:01</span>
+<p>A scenario takes the steps before its change from the base run, with the same choices. When the data or the code changed, every step runs, and the first line says why.</p></a>
+<a class="cg-video-card" href="models/call.html#checkpoints-of-a-run-in-blocks">
+<img src="_static/video/carry-on-in-blocks.jpg" alt="" width="1280" height="720" loading="lazy">
+<strong>Carry on a large run from the middle</strong> <span>0:59</span>
+<p>The blocks of a run save checkpoints as they go. After an edit, another run takes the steps before it from there, in any number of blocks.</p></a>
 <a class="cg-video-card" href="workers-memory-chunks.html#blocks-for-one-step-blocks">
 <img src="_static/video/blocks-per-step.jpg" alt="" width="1280" height="720" loading="lazy">
 <strong>Choose the blocks for each step</strong> <span>1:13</span>
@@ -55,10 +79,14 @@
 <img src="_static/video/loop.jpg" alt="" width="1280" height="720" loading="lazy">
 <strong>Demand and roads in a loop</strong> <span>1:49</span>
 <p>The models and the roads take turns until they agree.</p></a>
+<a class="cg-video-card" href="concepts/micro-fractional.html#how-a-micro-choice-is-drawn">
+<img src="_static/video/choice-draws.jpg" alt="" width="1280" height="720" loading="lazy">
+<strong>Choose how a choice is drawn</strong> <span>1:40</span>
+<p>Explicit error terms or Monte Carlo draws: what each does to one person, and who moves among 1,000 when the bus gets better.</p></a>
 <a class="cg-video-card" href="models/write-your-own-step.html">
 <img src="_static/video/own-step.jpg" alt="" width="1280" height="720" loading="lazy">
 <strong>Write your own step</strong> <span>1:44</span>
-<p>A few lines of Python become a step of the run, and lint checks them.</p></a>
+<p>A few lines of Python become a step of the run, and check checks them.</p></a>
 <a class="cg-video-card" href="import-check.html">
 <img src="_static/video/switching.jpg" alt="" width="1280" height="720" loading="lazy">
 <strong>Does it choose the same?</strong> <span>2:12</span>
@@ -134,7 +162,7 @@
 <a class="cg-video-card" href="extensions/activitysim/household-cars.html">
 <img src="_static/video/household-cars.jpg" alt="" width="1280" height="720" loading="lazy">
 <strong>Cars of a household</strong> <span>1:29</span>
-<p>One car, two adults: who gets it, what the other one does, and a home from Brisbane in the browser app.</p></a>
+<p>One car, two adults: who gets it, what the other one does, and a home from Brisbane in the app.</p></a>
 <a class="cg-video-card" href="brisbane-cars.html">
 <img src="_static/video/brisbane-cars.jpg" alt="" width="1280" height="720" loading="lazy">
 <strong>Whose car is it?</strong> <span>1:06</span>
@@ -159,7 +187,7 @@
 <img src="_static/video/new-base.jpg" alt="" width="1280" height="720" loading="lazy">
 <strong>Make a scenario the project</strong> <span>1:10</span>
 <p>When 2050 is what you work from: the tree turns, every number and every saved run stays, and one Undo takes it back. Or 2050 goes into a folder of its own.</p></a>
-<a class="cg-video-card" href="future-years.html#in-the-browser-app">
+<a class="cg-video-card" href="future-years.html#in-the-app">
 <img src="_static/video/policy-beside-its-year.jpg" alt="" width="1280" height="720" loading="lazy">
 <strong>Compare a policy with its own year</strong> <span>1:23</span>
 <p>Dearer driving in 2050 seems to bring more traffic, until you put it beside 2050 and not beside today. The Results tab and the command do so by themselves.</p></a>
@@ -175,6 +203,14 @@
 <img src="_static/video/other-terms.jpg" alt="" width="1280" height="720" loading="lazy">
 <strong>A scenario with terms of its own</strong> <span>1:02</span>
 <p>Put a changed copy of a model beside a scenario, run it without touching the project, and compare a policy on one model: faster transit in the Brisbane example.</p></a>
+<a class="cg-video-card" href="models/shadow-pricing.html">
+<img src="_static/video/shadow-pricing.jpg" alt="" width="1280" height="720" loading="lazy">
+<strong>Shadow pricing: four ways to fill a school</strong> <span>5:21</span>
+<p>How ctramp, daysim, simulation and expected find their prices, on a made-up town and on 10,000 Bay Area households, and which to use.</p></a>
+<a class="cg-video-card" href="models/shadow-pricing.html#try-another-method">
+<img src="_static/video/another-shadow-method.jpg" alt="" width="1280" height="720" loading="lazy">
+<strong>Try another shadow pricing method</strong> <span>1:15</span>
+<p>Name the method in a scenario, run it beside the project, and compare. Then start a policy from it, so that both sides use the same method.</p></a>
 <a class="cg-video-card" href="one-group.html#who-gains-and-what-each-change-did">
 <img src="_static/video/who-gains-by-group.jpg" alt="" width="1280" height="720" loading="lazy">
 <strong>Who gains when a policy is for some</strong> <span>0:48</span>
@@ -183,4 +219,16 @@
 <img src="_static/video/project-data.jpg" alt="" width="1280" height="720" loading="lazy">
 <strong>Get a project&#x27;s data with one command</strong> <span>0:49</span>
 <p>Name where a project&#x27;s data files are, and bring them with choicegraph fetch: the download is checked, and another file is refused.</p></a>
+<a class="cg-video-card" href="models/loops.html#look-inside-each-pass">
+<img src="_static/video/loop-passes.jpg" alt="" width="1280" height="720" loading="lazy">
+<strong>Keep each pass of a loop</strong> <span>1:31</span>
+<p>Debug a demand and supply loop: keep every pass, see what still changes, and ask why one person&#x27;s choice moved.</p></a>
+<a class="cg-video-card" href="models/inputs.html#lists">
+<img src="_static/video/list-constants.jpg" alt="" width="1280" height="720" loading="lazy">
+<strong>Give a list of codes a name</strong> <span>0:41</span>
+<p>A list in constants.yaml, asked with in and not in: change it in one place or in a scenario. Imported ActivitySim models keep their lists&#x27; names.</p></a>
+<a class="cg-video-card" href="cli.html#check-the-data">
+<img src="_static/video/check-data.jpg" alt="" width="1280" height="720" loading="lazy">
+<strong>Check your data before a run</strong> <span>1:14</span>
+<p>choicegraph check --data loads the tables and skims, runs no model, and says everything that is wrong with them in one report.</p></a>
 </div>

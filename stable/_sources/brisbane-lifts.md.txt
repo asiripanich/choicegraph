@@ -70,7 +70,7 @@ constants:
 ```
 
 The constants are `walk_to_school_km`, `primary_schools_later` and `high_schools_later`: 0 in the project, and numbers to type on the Scenarios tab of
-[the browser app](ui-scenarios.md). For some schools only, give the minutes of each zone in a file of your own, and name it in the scenario:
+[the app](ui-scenarios.md). For some schools only, give the minutes of each zone in a file of your own, and name it in the scenario:
 
 ```yaml
 inputs:

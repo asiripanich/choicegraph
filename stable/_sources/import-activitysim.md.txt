@@ -9,7 +9,7 @@ $ choicegraph import activitysim configs myproject
 made myproject: 31 steps; 0 rows not converted, 0 models not imported; see myproject/import_report.md
 ```
 
-That line is from prototype_mtc's configs: all 4,046 rows convert. The [browser app](ui-start.md#from-activitysim) imports too.
+That line is from prototype_mtc's configs: all 4,046 rows convert. [The app](ui-start.md#from-activitysim) imports too.
 
 ```{raw} html
 :file: _generated/showcase/video-import.html
@@ -58,7 +58,7 @@ choice are left out without a word, such as names of tables and columns, chunks,
 
 ## 3. Finish what is left
 
-Each row that was not converted is named under `not_imported:`, and `choicegraph lint` and `choicegraph run` fail until you write
+Each row that was not converted is named under `not_imported:`, and `choicegraph check` and `choicegraph run` fail until you write
 the row and delete the key:
 
 - in a step's spec, for a row of its spec or preprocessor: write it as a term or under `prepare:`
@@ -68,16 +68,16 @@ the row and delete the key:
 [What the import can't convert](#what-the-import-cant-convert) lists the usual reasons. Then check the project:
 
 ```console
-$ choicegraph lint OUT_DIR
+$ choicegraph check OUT_DIR
 ```
 
-Lint also names a file that a YAML asks for and no folder has, or that is not a table with the columns it needs. Import again
+`check` also names a file that a YAML asks for and no folder has, or that is not a table with the columns it needs. Import again
 with the folder that has it (`--configs-dir`).
 
 ## 4. Point it at your data
 
 `inputs:` in `project.yaml` names a file for each table. Put the households, persons, land use and `skims.omx` files in
-`OUT_DIR/inputs/`, or leave them where they are and write `inputs_dir: FOLDER` in `OUT_DIR/local.yaml`. `choicegraph lint` then
+`OUT_DIR/inputs/`, or leave them where they are and write `inputs_dir: FOLDER` in `OUT_DIR/local.yaml`. `choicegraph check` then
 lists the columns that the models read and the files lack.
 
 ## 5. Run it small
@@ -324,20 +324,22 @@ The report says which.
 A number in a model YAML's `CONSTANTS` (`costPerMile`) becomes an entry of `OUT_DIR/constants.yaml` and is read as
 `c.costPerMile` in the specs, so a fuel cost is one number to change.
 
-- One entry serves every model that gives the name the same value.
+- One entry serves every model giving the name the same value.
 - Where two models disagree (MTC's `walkThresh` is 1.5 for tour mode choice and 1.0 for trip mode choice), each gets
   `<name>_<model yaml>`.
-- A table of numbers is read as `c.name[column]` when a spec indexes it by a column.
+- A table of numbers is read as `c.name[column]` when a spec indexes it by column.
+- Lists keep names: `mode in c.TRANSIT_MODES`.
 
 <details>
 <summary>What stays a plain value in the specs</summary>
 
-- the configs folder's own `constants.yaml` (`PTYPE_FULL` and other codes),
-- lists, text, and tables of whole numbers named `*_MAP` (a mode name to its code),
+- numbers in the folder's own `constants.yaml` (`PTYPE_FULL`),
+- a list no row asks with `isin` or `in`,
+- text, and tables of whole numbers named `*_MAP` (a mode name to its code),
 - a table indexed by a computed value,
 - a table in a row that gives a value to the keys it lacks (`df.area_type.map(WAIT).fillna(0)`), or asks for them (`.notna()`),
 - a number the accessibility step reads (that step does not read `constants.yaml` yet),
-- a constant a spec only compares with `==`, `!=` or `in` (`ID_SAN_FRANCISCO`).
+- a number a spec only compares with `==`, `!=` or `in` (`ID_SAN_FRANCISCO`).
 
 The report's Constants section lists what was made, renamed and left as plain values.
 

@@ -39,7 +39,7 @@ constants: {costPerMile: 25}
 ```
 
 ```console
-$ choicegraph lint . --scenario dearer_driving
+$ choicegraph check . --scenario dearer_driving
 $ choicegraph run . --seeds 5
 $ choicegraph run . --scenario dearer_driving --seeds 5
 $ choicegraph compare dearer_driving
@@ -55,7 +55,7 @@ Writes or changes a model: its terms, availability, nests and coefficients.
 
 > **You:** People of 65 and over should hardly cycle. Add that to tour mode choice, with -2 for now.
 >
-> **Agent:** I added one term and one coefficient, and `lint` is clean. Over all 5,000 households, bike tours of people of 65
+> **Agent:** I added one term and one coefficient, and `check` passes. Over all 5,000 households, bike tours of people of 65
 > and over go from **63 to 7**. Everyone else's stay at 251. Eight other models read this file too, for their logsums. The
 > -2 is a placeholder: estimate or calibrate it before you use the results.
 
@@ -73,7 +73,7 @@ and in `tour_mode_choice.csv` a row with `-2` in the column `BIKE` and the rest 
 
 ```console
 $ choicegraph spec show packages/activitysim/models/tour_mode_choice.yaml
-$ choicegraph lint .
+$ choicegraph check .
 $ choicegraph run . --name after
 $ choicegraph explain runs/after tour_mode_choice --shares
 ```
@@ -122,7 +122,7 @@ Turns ActivitySim configs into a project, finishes what the import could not con
 
 ```console
 $ choicegraph import activitysim configs myproject
-$ choicegraph lint myproject
+$ choicegraph check myproject
 $ choicegraph compare activitysim output myproject
 ```
 
@@ -144,12 +144,12 @@ same](import-check.md) how the comparison works.
 ## Install them again after an upgrade
 
 The skills come with choicegraph itself, not from a website, so they name the commands and files of **the version you have**.
-Each copy carries that version. After an upgrade, `lint` and `run` say so when the copies in the project's `.claude/skills` are from another
+Each copy carries that version. After an upgrade, `check` and `run` say so when the copies in the project's `.claude/skills` are from another
 version:
 
 ```console
-$ choicegraph lint .
-warning: the agent skills in .claude/skills are from choicegraph 0.5.0, this is 0.6.0:
+$ choicegraph check .
+warning: the agent skills in .claude/skills are from choicegraph 0.6.0, this is 0.7.0:
          run `choicegraph skills install .`
 ```
 
@@ -157,6 +157,6 @@ Installing again replaces the four and leaves your other skills alone.
 
 ## What to check yourself
 
-An agent can be wrong. The skills tell it to lint every change, to try it on a small run, never to make up a coefficient, and to
+An agent can be wrong. The skills tell it to run `check` after every change, to try it on a small run, never to make up a coefficient, and to
 say what it did not check. Read the files that it changed before you use the results: they are plain YAML and CSV, so
 `git diff` shows every edit.

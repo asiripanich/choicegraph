@@ -1,4 +1,4 @@
-# The browser app
+# The app
 
 **`choicegraph ui` opens a project in your browser, where you read its models, change them, run it and compare the results.**
 
@@ -46,7 +46,6 @@ On other pages:
 (results)=
 (the-report-of-a-calibration)=
 (how-sure-the-numbers-are)=
-(what-people-could-choose)=
 (households)=
 (one-person)=
 (one-choice)=
@@ -55,7 +54,7 @@ On other pages:
 (what-a-project-can-tell-the-page)=
 (what-a-run-must-have)=
 
-<span id="compare"></span>**Read the results**: [runs and households](ui-results.md), [where a scenario changes something, on a map](ui-map.md), [who gains, in dollars](who-gains.md),
+<span id="compare"></span><span id="what-people-could-choose"></span>**Read the results**: [runs and households](ui-results.md), [where a scenario changes something, on a map](ui-map.md), [who gains, in dollars](who-gains.md),
 [what the roads and the transit lines carry](ui-roads.md), [your own summaries and groups](ui-summaries.md).
 
 ## Reading a model
@@ -66,18 +65,18 @@ On other pages:
 
 Pick a step on the left. One table is its model:
 
-- **A row** is a term of the utility, **a column** is an option, and **a cell** is the coefficient. Blue makes the option more likely, orange less.
-- **The colour is what the term does**, not the sign of the number. It gets stronger up to the end of the scale below the table. A pale cell
-  multiplies an amount, such as minutes or dollars, so its size does not say how much it matters. A number that makes nothing more or
+- **A row** is a term of the utility, **a column** is an alternative, and **a cell** is the coefficient. Blue makes the alternative more likely, orange less.
+- **The colour is what the term does**, not the sign of the coefficient. It gets stronger up to the end of the scale below the table. A pale cell
+  multiplies an amount, such as minutes or dollars, so its size does not say how much it matters. A coefficient that makes nothing more or
   less likely, such as a divisor, has no colour.
 - **The formula is under the name of its term.** Each name in it is a pill in plain words, with a colour for whose data it is. The switch
-  beside **Term** shows the **Names** of the files instead, or their **Text**.
+  beside **Term** shows the **Names** of the files instead, or the **YAML**.
 - **A dotted name** is worked out by the model. Point at it, or tap it, for its formula. **Find** keeps the rows with a word.
 - **The violet button over the table** is the segment that you see, such as Purpose: Work. Its row has the others.
-- **A nest is one column** until you open it with ▸. **1 of 5** under a number says that only one option of the closed nest has one.
-  A row with one number for every column shows it once, and says so when it is only for some.
-- **No problems** or **2 problems** is what [`choicegraph lint`](cli.md#lint) says about the step. Click it to see why. **No problems found** or **3 problems found**, at the top
-  right, is about the whole project. **Reads a step with a problem** links to the spec to mend.
+- **A nest is one column** until you open it with ▸. **1 of 5** under a coefficient says that only one alternative of the closed nest has one.
+  A row with one coefficient for every column shows it once, and says so when it is only for some.
+- **No problems** or **2 problems** is what [`choicegraph check`](cli.md#check) says about the step. Click it to see why. **No problems found** or **3 problems found**, at the top
+  right, is about the whole project. A phone shows it only when there are problems. **Reads a step with a problem** links to the spec to mend.
 - **Reads 14 steps, read by 7** links to them.
 - **The address is where you are**, so Back, a reload and a bookmark work.
 
@@ -85,19 +84,19 @@ The columns depend on the model:
 
 | Model | Columns |
 |---|---|
-| a choice between a few options (mode, cars owned) | the options |
+| a choice between a few alternatives (mode, cars owned) | the alternatives |
 | a choice of a zone | the groups the coefficients differ by, such as income or purpose |
 | a schedule | the hours or [half hours](ui-results.md#what-a-project-can-tell-the-page), in three parts: when it leaves, when it gets back, how long it is away |
-| a household's joint day pattern | the options, with a tab each for a person alone, the people together, and the sixth person on |
-| a table of shares | the options, after the keys a row is matched by |
+| a household's joint day pattern | the alternatives, with a tab each for a person alone, the people together, and the sixth person on |
+| a table of shares | the alternatives, after the keys a row is matched by |
 
 A step without a table, such as the trip matrices or your own Python, shows the columns it **reads** and **writes**, and its **settings**.
 
 ### Schedules
 
-![A work tour's schedule: a column for each hour, with the chance that the terms for everyone give on their own](ui-hours.png)
+![A work tour's schedule: a column for each hour, with the probability that the terms for everyone give on their own](ui-hours.png)
 
-A term such as *for each hour before 9* has one number, and each hour is coloured by what the term adds there. Point at an hour for the sum.
+A term such as *for each hour before 9* has one coefficient, and each hour is coloured by what the term adds there. Point at an hour for the sum.
 The bars show how likely each hour would be from the terms that hold for everyone alone. Where the hours of a term differ by a key, such as the tour
 type, you see those of the value you pick.
 
@@ -112,14 +111,14 @@ which steps write it, or to take its value from another column. That writes one 
 ### Nests
 
 **Nests** draws the tree, with the scale of each nest in its box. A scale of 0 or less, or above its parent's, says so.
-A nest makes no difference when its scale equals its parent's, or 1 for a nest that is in no other. Options [move between nests](ui-model.md#options-and-nests) here.
+A nest makes no difference when its scale equals its parent's, or 1 for a nest that is in no other. Alternatives [move between nests](ui-model.md#alternatives-and-nests) here.
 
 ![The nests of tour_mode_choice as a tree, a scale in each nest](ui-nests.png)
 
 ### The rest of the spec
 
-**Availability** says when each option can be chosen, **Prepared columns** and **Attributes** list the values made for the terms, and **Alternatives**
-the options and their groups. [All can be changed](ui-model.md) where they stand. A step that takes its logsums from another step's spec links to it at the right of the tabs.
+**Availability** says when each alternative can be chosen, **Prepared columns** and **Attributes** list the values made for the terms, and **Alternatives**
+the alternatives and their groups. [All can be changed](ui-model.md) where they stand. A step that takes its logsums from another step's spec links to it at the right of the tabs.
 
 ### What a name is
 
@@ -180,7 +179,7 @@ whose:
 
 ## On a phone
 
-The list at the left folds into a bar: **Steps** on Models, **Runs and decisions** on Results. Tap it to open the list.
+The list at the left folds into a bar: **Steps** on Models, **Runs and choice models** on Results. Tap it to open the list.
 
 ![Three phone screens: a model, its steps opened, and Results](_static/ui-phone.png)
 
@@ -190,19 +189,19 @@ The list at the left folds into a bar: **Steps** on Models, **Runs and decisions
 :file: _generated/showcase/video-app-edit.html
 ```
 
-- **Change a number**: click it, type, and press Enter to go to the one below. Empty makes a blank cell, and Esc leaves it as it was.
-- **Change many**: [drag over them](ui-model.md#change-many-numbers-at-once) to multiply, fill or paste.
+- **Change a coefficient**: click it, type, and press Enter to go to the one below. Empty makes a blank cell, and Esc leaves it as it was.
+- **Change many**: [drag over them](ui-model.md#change-many-coefficients-at-once) to multiply, fill or paste.
 - **Change a formula**: click it and [type](ui-model.md#write-a-formula), with a list of what fits. **Add a term** is under the table.
 - **Move, copy or switch off a term**: [click its name](ui-model.md#move-copy-and-switch-off-terms), or drag it.
-- **Rules, attributes, options and nests** have [their own page](ui-model.md).
-- A number that several terms or models use says so, because an edit changes them all.
+- **Rules, attributes, alternatives and nests** have [their own page](ui-model.md).
+- A coefficient that several terms or models use says so, because an edit changes them all.
 
-An edit is saved at once, and lint checks the project again when you pause. An edit that the project would not load with, that does not read
+An edit is saved at once, and `check` checks the project again when you pause. An edit that the project would not load with, that does not read
 back as meant, or that is of a read-only file is refused with the reason, and nothing is written.
 
 ### Undo and revert
 
-![Four numbers changed in two models: the changed cells are outlined, and the list at the bottom has the old and new value of each with Undo](ui-edit.png)
+![Four coefficients changed in two models: the changed cells are outlined, and the list at the bottom has the old and new value of each with Undo](ui-edit.png)
 
 The bar at the bottom counts what the project changes. **Show changes** lists each one, the old value and the new:
 
@@ -254,22 +253,22 @@ A starter's files are never written. Each edit changes only its own lines, and e
 
 | You change | In a file of your own | Of a starter that you extend |
 |---|---|---|
-| a number | its row of the CSV | a row of its own in `coefficients/<model>.csv`, which `coefficients:` in project.yaml names |
+| a coefficient | its row of the CSV | a row of its own in `coefficients/<model>.csv`, which `coefficients:` in project.yaml names |
 | a blank cell | its row of the CSV | a copy of the CSV in your package folder |
 | a term, a formula, or **Match by** | the lines of the spec | a copy of the spec in your package folder |
-| an option or a nest | the lines of the spec, and its column or its `mu` row in the CSV | copies of both in your package folder |
+| an alternative or a nest | the lines of the spec, and its column or its `mu` row in the CSV | copies of both in your package folder |
 | a setting of the model, such as its sample | the lines of the spec | a copy of the spec in your package folder |
 | a setting of the step | `models/<step>.yaml`, or the step's entry in `package.yaml` | the smallest change under `steps:` in project.yaml |
 | how shadow prices are found | `steps:` in project.yaml | `steps:` in project.yaml |
 | the place of a step | the list in `package.yaml`, inside its stage | one line of `steps:` in project.yaml: `after:`, `first_in:`, or `null` to take it out |
 | [the order of the run](ui-model.md#the-order-of-the-run), its loops and their [limits](ui-run.md#the-limits-of-a-loop), a flow | `run:` in project.yaml | a copy of `run:` in your project.yaml |
-| [a constant](ui-project.md#constants) | its line in constants.yaml | a line in your constants.yaml |
+| [a constant](ui-project.md#constants-and-options) | its line in constants.yaml | a line in your constants.yaml |
 | [how it runs, or what a run keeps](ui-project.md) | its key in project.yaml | its key in your project.yaml |
-| [this machine](ui-project.md#this-machine) | local.yaml, which Git leaves out | the same |
+| [this computer only](ui-project.md#this-computer-only) | local.yaml, which Git leaves out | the same |
 
-- **The CSV in `coefficients/`** has only the numbers you changed, in rows such as `coef_drivers_2,1,5.2`. The starter's later changes to all others still
+- **The CSV in `coefficients/`** has only the coefficients you changed, in rows such as `coef_drivers_2,1,5.2`. The starter's later changes to all others still
   reach your project.
-- **A number that project.yaml gives already**, as after [`choicegraph calibrate NAME --accept`](calibration.md#5-keep-it), changes where it stands. The
+- **A coefficient that project.yaml gives already**, as after [`choicegraph calibrate NAME --accept`](calibration.md#5-keep-it), changes where it stands. The
   foot of the table names each file.
 - **A copy** is made by the first edit, and the starter's later changes to that file do not reach it. It goes away when a revert leaves it the same as
   the starter's.
@@ -281,7 +280,7 @@ A starter's files are never written. Each edit changes only its own lines, and e
 
 ## The files stay the truth
 
-Every edit is a change to a file that you could make by hand, and one made by hand or by an agent shows in the app within a few seconds. A file that does not read is named with its line, and can be mended on [Files](ui-project.md#files).
+Every edit is a change to a file that you could make by hand, and one made by hand or by an agent shows in the app within a few seconds. A file that does not read is named with its line, and can be mended on [Settings files](ui-project.md#settings-files).
 
 When the app stops, the page says so. Start it again and open the new address. Everything is also on the
 [command line](cli.md), but for the maps, the day of a household and what people could choose.

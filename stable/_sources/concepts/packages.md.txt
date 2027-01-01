@@ -31,7 +31,7 @@ inputs:
 ```
 
 The other keys are there when you need them. `choicegraph new` writes the most common ones into `project.yaml` as comments, and the
-[Project tab](../ui-project.md) of the browser app changes the seed, the method, the sample, `save:` and `options:` for you.
+[Project tab](../ui-project.md) of the app changes the seed, the method, the sample, `save:` and `options:` for you.
 
 | you want | write |
 | --- | --- |
@@ -47,16 +47,14 @@ The other keys are there when you need them. `choicegraph new` writes the most c
 | to go on without a household that has no possible choice | [`skip_failed_households: 0.01%`](../models/spec.md#when-a-chooser-can-t-choose) |
 | to load more data with your own Python, after `inputs:` | `data: load.py:more`, a function `more(world, packages)` in a file of the project |
 | a value that your own Python reads | `options: {limit: 3}`, and `--option limit=5` for one run |
-| the zones with their shapes, on the maps of the browser app | [`map: {zones: inputs/zones.shp, id: TAZ}`](../models/inputs.md#the-shapes-of-the-zones) |
+| the zones with their shapes, on the maps of the app | [`map: {zones: inputs/zones.shp, id: TAZ}`](../models/inputs.md#the-shapes-of-the-zones) |
 | another skim file | `skims:` ([the skims catalog](../skims.md)) |
 | to say where a missing input file comes from | [`fetch:`](../models/inputs.md#say-where-the-files-come-from) |
 | another name for the project than its folder's | `name:` |
 | to say what the project is, over its column of [the Scenarios tab](../ui-scenarios.md) | `description: 2023, as counted` |
 | this machine's folders, memory and cores | [local.yaml](../cli.md#local-yaml), not project.yaml |
 
-(what-a-run-keeps)=
-
-`save:` says what a run keeps beside its results: see [What a run keeps](../run-output.md#what-a-run-keeps).
+<span id="what-a-run-keeps"></span>`save:` says what a run keeps beside its results: see [What a run keeps](../run-output.md#what-a-run-keeps).
 
 ### The order of the run
 
@@ -80,11 +78,11 @@ run:
 
 - Each stage runs at one place in the run.
 - Name a package without steps too (it only declares entities or models), anywhere in the list.
-- `choicegraph lint` and the first lines of a run print the order that this makes.
+- `choicegraph check` and the first lines of a run print the order that this makes.
 - A run has no years: `base:`, `years:` and `each_year:` are refused.
 
 `run:` can also name several flows, as in `run: {full: [...], demand: [activitysim]}`. The first is the default, and
-`--flow demand` runs the other. `lint`, `graph`, `status` and `compile` take `--flow` too; without it, `lint` checks every flow.
+`--flow demand` runs the other. `check`, `graph`, `status` and `compile` take `--flow` too; without it, `check` checks every flow.
 A run of another flow than the first is saved under the flow's name (`runs/demand`), and `--from` and `status` carry on with
 the flow that the run had.
 
@@ -130,7 +128,7 @@ same party.
 
 ### Memory
 
-A model step runs its choosers in chunks, so that its working arrays stay within 256 MB. The choices are the same for any chunk size.
+A model step runs its choosers in chunks, so that its working arrays stay within 512 MB. The choices are the same for any chunk size.
 `chunk_mb: 500` in [local.yaml](../cli.md#local-yaml), or on one model step, sets another limit, and `chunk_mb: null` runs all choosers at once.
 For the memory of the whole run, use `memory:` ([workers, memory and chunks](../workers-memory-chunks.md)).
 
@@ -174,7 +172,7 @@ To leave these files as they are, write the change in `project.yaml`. [Change a 
 Take its name out of `package.yaml`. School escorting, for one, is the stage `school_escorting:` and the three other names
 that start with `school_escort_`. The files in `models/` can stay: a model that no list names does not run.
 
-A step that stays may read a column that the model made. Once your input files are there, `lint` names the column and the first
+A step that stays may read a column that the model made. Once your input files are there, `check` names the column and the first
 step that reads it. Free parking at work is such a model: mode choice reads its column `free_parking_at_work`. Give the column in one
 of these ways:
 
@@ -190,7 +188,7 @@ A package is a part of the model system with its own entities, models and steps:
 packages/travel/
   package.yaml          which steps run, in order
   entities.yaml         entities and links the package uses
-  words.yaml            plain names for the browser app, optional
+  words.yaml            plain names for the app, optional
   models/
     make_tours.yaml     one file for each step: its settings, and a model's spec
     tour_mode.yaml      + tour_mode.csv, its coefficients
@@ -225,7 +223,7 @@ reads: [persons]
 writes: [tours]
 ```
 
-A file name in a step's settings starts from the step's own file: `classes: classes.yaml#classes` is `models/classes.yaml`. `lint`
+A file name in a step's settings starts from the step's own file: `classes: classes.yaml#classes` is `models/classes.yaml`. `check`
 stops at a key that it doesn't know.
 
 | Setting | For | Is |
@@ -295,9 +293,9 @@ use: accessibility                        # the extension's model, under a name 
 
 - The step has the extension's `as:`, `link:`, `kind:` and `with:`. Your project can add `with:` options that the extension leaves
   open, such as a file of its own, but can't change those that it sets.
-- `choicegraph graph` and `lint` show each step's `use:` beside its spec, and `lint` checks that the spec has the choosers that the extension's
+- `choicegraph graph` and `check` show each step's `use:` beside its spec, and `check` checks that the spec has the choosers that the extension's
   model names.
-- Some models work out columns and choose nothing, such as zone accessibility. They log nothing, and `graph` and `lint` show the columns
+- Some models work out columns and choose nothing, such as zone accessibility. They log nothing, and `graph` and `check` show the columns
   they write.
 
 To make your own, see [Writing an extension](../develop/extensions.md), which has every field, and

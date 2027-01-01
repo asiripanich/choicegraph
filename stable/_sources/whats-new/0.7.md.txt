@@ -1,0 +1,321 @@
+# What's new in 0.7
+
+**A model with traffic on its roads runs in the no-install version, and so does Brisbane with all its zones.** Version 0.7 came out on 1 January 2027. [Every change](changelog.md) says which results can differ.
+
+## A run that looks wrong says so
+
+Long school trips in a run of a sample? choicegraph now says that people are crowded into a few zones, and what to do. It also says when a loop stopped before it settled and when households were left out.
+
+![With the simulation method on a small sample, full zones close and stay closed, and the people moved last all go to the one zone still open. With the expected method every zone has a price, and each stays near its share](../_static/crowded-zones.svg)
+
+```{clips} run-warnings
+```
+
+**Try it:** run your project and look under the title of **Results** ([more](../run-output.md#a-run-that-looks-wrong)).
+
+## Getting started is in the app
+
+Two commands in a terminal, and the rest is in the app: make a project, run it, meet its households and ask what if.
+
+```{clips} getting-started
+```
+
+While a first run gets the models ready, the **Run** tab says so. Where the shapes of a project's zones are missing, **Explain** has **Get it** for its map.
+
+**Try it:** the [Quickstart](../quickstart.md).
+
+## Start from any example
+
+Brisbane with traffic on its roads, or Seattle? The first page of the app offers every example, not only the two starters.
+
+```{clips} new-from-example
+```
+
+Pick one and press **Create and download**: the project is made and its data arrives by itself. Brisbane comes with its estimations and calibrations. In a terminal,
+`choicegraph new my_city --from brisbane` does the same, then `choicegraph fetch --all --run`.
+
+**Try it:** `choicegraph ui` in an empty folder ([more](../ui-start.md#a-new-project)).
+
+## Check your data before a run
+
+A wrong zone number or a negative travel time should show up before a long run, not in the middle of one.
+
+```{clips} check-data
+```
+
+`choicegraph check my_project --data` loads the tables and the skims, runs no model, and says everything that is wrong with them at once.
+
+**Try it:** [Check the data](../cli.md#check-the-data).
+
+## Traffic on the roads, in your browser
+
+What happens to the roads when driving costs more? [Try it in your browser](../in-your-browser.md): start a run, and see which roads get quieter. There is nothing to install: everything runs on your own computer.
+
+```{clips} roads-tab
+```
+
+Full roads get slower, the slower times go back to the models, and people choose again until the trips settle. A run takes about 2 minutes on a computer. A phone shows the
+saved run and starts none. The traffic is made up, to learn from, so it says nothing about San Francisco.
+
+[AequilibraE](https://www.aequilibrae.com) puts the cars on the roads, as it does on your computer.
+
+**Try it:** [Traffic on the roads, in your browser](../in-your-browser.md#traffic-on-the-roads).
+
+## Several seeds, in your browser
+
+Is a change more than chance? In the no-install version, ask for several seeds. They run one after another, with no limit on how many.
+
+```{clips} browser-seeds
+```
+
+The form says about how long the runs take before you start, and **Results** shows the range of each change.
+
+**Try it:** [Several seeds, for a range](../in-your-browser.md#several-seeds-for-a-range).
+
+## Brisbane with all its zones, in your browser
+
+Walk to the shop, or take the car? Small zones tell a short walk from a long one. On a computer, pick the Brisbane with all 2,121 zones and 20,000 homes.
+
+```{clips} brisbane-all-zones
+```
+
+A run takes about 2 minutes, and **Who gains** says in 15 seconds who a policy helps. Your browser keeps the 57 MB of data for the next visit. A phone gets the small Brisbane.
+
+**Try it:** [Brisbane with all its zones](../in-your-browser.md#brisbane-all-zones).
+
+## Large regions wait less for the disk
+
+Does your region have more travel times than your computer has memory, as San Diego has on a 36 GB laptop? A step now reads each table of them once and keeps what its own trips need, so scheduling and mode choice wait far less. The choices are the same.
+
+It takes up to `chunk_mb` more memory for each block that runs at once.
+
+**Try it:** nothing to set ([Chunks](../workers-memory-chunks.md#chunks-chunk_mb)).
+
+## Set up a big computer once
+
+Has your computer many cores? `choicegraph tune` tries a few numbers of blocks at once, shows which is fastest for your project, and keeps it.
+
+```
+choicegraph tune my_project
+```
+
+```{clips} tune
+```
+
+**Try it:** [Find the best number for your computer](../workers-memory-chunks.md#find-the-best-number-for-your-computer-tune).
+
+## Know what a run takes
+
+How long does your project run on your computer, and how much memory does it need? `choicegraph benchmark` times whole runs the same way every time.
+
+```
+choicegraph benchmark my_project
+```
+
+```{clips} benchmark
+```
+
+**Try it:** [benchmark](../cli.md#benchmark).
+
+## Scenarios run only what they change
+
+Changed trip mode choice? Then 33 of the MTC starter's 45 steps would do again what they did in the base run. A scenario takes them from there, and runs the other 12. The results are the same.
+
+```console
+$ choicegraph run my_project
+$ choicegraph run my_project --scenario trip_time
+taking 33 of 45 steps from runs/base, starting at stop_frequency
+```
+
+When the data or the code changed since, every step runs, and the first line says why. It works for large runs in blocks, for studies and in the app.
+
+```{clips} run-only-what-a-scenario-changes
+```
+
+**Try it:** [What a scenario takes from its base](../scenario-reuse.md).
+
+## Try another way to fill schools and jobs
+
+Shadow prices send students where there are school places, and workers where there are jobs. A scenario can now find them by another method, so you can compare methods in one project:
+
+```yaml
+# scenarios/expected_prices.yaml
+steps:
+  school_location: {shadow_pricing: {method: expected}}
+```
+
+```{clips} another-shadow-method
+```
+
+`choicegraph compare` and the app say that the two runs used different methods. For a study, or a run on some of the households, we recommend `expected`: the results depend much less on luck.
+
+There are four methods. This video shows how each one finds its prices, and what that does to where people end up.
+
+```{clips} shadow-pricing
+```
+
+**Try it:** [Try another method](../models/shadow-pricing.md#try-another-method).
+
+## Carry on a large run
+
+Changed the last steps of a large model? Save checkpoints while the run uses every core, and start the next run where your change begins.
+
+```
+choicegraph run my_project --checkpoint all
+choicegraph run --from my_project/runs/base --name what_if
+```
+
+```{clips} carry-on-in-blocks
+```
+
+The second run may have another number of blocks than the first.
+
+**Try it:** [Checkpoints of a run in blocks](../models/call.md#checkpoints-of-a-run-in-blocks).
+
+## Ask a chat who gains
+
+Transit costs half as much. Who is better off, and was it that or the dearer driving? Ask in an AI chat.
+
+```{clips} chat-who-gains
+```
+
+The chat answers with dollars and minutes a day for each group, and gives each change its share.
+
+**Try it:** [Who gains, and the effect of each change](../ai-chat.md#who-gains-and-the-effect-of-each-change).
+
+## Choose how a choice is drawn
+
+Make the bus better, and does anybody leave the car to walk? It depends on how each choice is drawn.
+
+```{clips} choice-draws
+```
+
+With explicit error terms, only those who move to the bus move. With Monte Carlo draws, as ActivitySim draws, others shuffle too, and the shares come out about the same.
+
+**Try it:** [How a micro choice is drawn](../concepts/micro-fractional.md#how-a-micro-choice-is-drawn).
+
+## See why the likeliest was not chosen
+
+Zone 9 was likelier, so why zone 16? In a run with `method: eet`, **Explain** draws each alternative's utility as a bar: the deterministic part, then the random draw. The bar that ends furthest right was chosen.
+
+```{clips} total-utility
+```
+
+**prob.** sorts the alternatives by probability, to set it beside the total utility.
+
+**Try it:** **Explain**, then a choice of a person ([more](../ui-results.md#one-choice)).
+
+## Michigan and Washington on a map
+
+ActivitySim's example of Southeast Michigan has a map now: follow a home through its day, or see where people work. In Washington you see the zones themselves, from the District
+of Columbia's open data.
+
+![Where people of the Southeast Michigan example work, by large zone, on a map of Ann Arbor and Ypsilanti](../_static/in-your-browser-michigan.png)
+
+Nobody publishes the shapes of Michigan's 184 small zones, so the map draws the 51 large zones that they are in, and says so in its corner. Your own project can do the same, with
+one line in its settings.
+
+**Try it:** [ActivitySim's examples in your browser](../in-your-browser.md#activitysims-examples), or [give your project a map of larger zones](../models/inputs.md#the-shapes-of-the-zones).
+
+## Give a list of codes a name
+
+Which modes are active? Say it once in `constants.yaml`, and ask it wherever a formula needs it.
+
+```{clips} list-constants
+```
+
+In the app, type `WALK, BIKE` under **Add a constant**. A scenario can give the list other members. An ActivitySim model that you import keeps the names of its lists.
+
+**Try it:** [Lists](../models/inputs.md#lists).
+
+## See every pass of a loop
+
+A loop that will not settle is hard to read from its last pass. Ask a run to keep its passes, then see what still changes and why.
+
+```{clips} loop-passes
+```
+
+One line, `save: {passes: all}`, keeps each pass in a folder of its own. `outputs/loop_changes.csv` gives the share of each model's choices that changed from one pass to the next,
+and `choicegraph explain --pass 2` says why a person chose as they did in that pass. Each pass takes disk space, mostly road times, so it is off unless you ask.
+
+**Try it:** [Look inside each pass](../models/loops.md#look-inside-each-pass).
+
+## How sure is a road's share?
+
+39% of the drivers on a road have a low income. Is that a finding, or chance? Pick the road, and each share has a likely range.
+
+```{clips} share-range
+```
+
+Here it is 26 to 54%, and all roads together have 11%, so this road does have more of them. A busy freeway, with hundreds of sampled trips, has a range of a few points. Transit
+lines have it too.
+
+**Try it:** [Who uses it](../ui-roads.md#who-uses-it).
+
+## Find a setting where you look for it
+
+How many households should a run take, and how much memory may it use? Both are on one page, **Run size and speed**.
+
+```{clips} project-settings
+```
+
+The **Project** tab has four groups: **Inputs**, **Model**, **Runs** and **Files**. What stays on this computer, such as the folder of the skims, stands beside the settings that it belongs with, and has a badge
+that says so.
+
+**Try it:** `choicegraph ui`, then **Project** ([more](../ui-project.md)).
+
+## See what a run gave, one thing at a time
+
+The list at the left of Results says what you look at, and the tabs say how.
+
+```{clips} results-sidebar
+```
+
+**Whole run** has what belongs to no single model: an overview, the roads, the transit lines, who gains, and how long each step took. The rows of the roads and the transit lines already
+say how much they changed. **Choice models** has each model in the order it runs, with only the tabs that can show it: its choices, the options people had, a map, and the effect of each
+change. The group that you count stays when you go from one to the next.
+
+**Try it:** `choicegraph ui`, then **Results** ([more](../ui-results.md#results)).
+
+## Open the folder of your project
+
+Want to copy a table of a run, or edit a file in your own editor? Click the folder beside the project's name, and it opens in Finder, File Explorer or the file manager of Linux.
+
+```{clips} open-folder
+```
+
+**Try it:** `choicegraph ui`, then the folder beside the name ([more](../ui-project.md#open-the-projects-folder)).
+
+## Free the disk that runs take
+
+Has a project grown too big for the disk? **Disk space** shows what each run takes and what can go, with what you lose if it does.
+
+```{clips} free-disk-space
+```
+
+The space it says is the space you get back, and you are asked once more before anything is deleted. Inputs, skims and models are never touched. In a terminal,
+`choicegraph prune my_project` lists the same and deletes nothing until you say what.
+
+**Try it:** `choicegraph ui`, then **Project**, **Disk space** ([more](../ui-project.md#disk-space)).
+
+## See why a group chooses otherwise
+
+Why do so many low-income households own no car? **A whole model**, at the top of **Explain**, shows who chose each alternative. Click a group, and bars go from the share of everyone to its own, one part of the utility at a time.
+
+```{clips} explain-a-whole-model
+```
+
+Press the curve beside **Income** to see the shares if only incomes changed and all else stayed. It works for every model and every run, and a choice of one person has the same curve.
+
+**Try it:** `choicegraph ui`, then **Explain** and **A whole model** ([more](../ui-whole-model.md)).
+
+## Meet a random household
+
+What does an ordinary day look like in your run? Press **Random**, the button with a die, and any household opens on the map.
+
+```{clips} random-household
+```
+
+The list of households begins with unusual choices. Random gives each household the same chance, those who stay at home too. Press it again for another one, and **‹** for the one before.
+
+**Try it:** `choicegraph ui`, then **Explain** ([more](../ui-results.md#find-a-household)).

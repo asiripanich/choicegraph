@@ -1,8 +1,20 @@
 # Project settings in the app
 
-**The Project tab has the settings that hold for every run: the files of your data and what their columns are, the constants of the formulas, how a choice is made, what a
-run keeps, what this computer gives it, and the settings files themselves.** Change one there, and it is saved in the file that has it. This page shows how to read a row, and what is on each page of the tab, in
-[the browser app](ui.md).
+**The Project tab has the settings that hold for every run, grouped by what you came to do.** Change one there, and it is saved in the file that has it. This page shows how to read a row, and what is
+on each page of the tab, in [the app](ui.md).
+
+| Group | Page | What you set there |
+|---|---|---|
+| **Inputs** | [Input tables](#input-tables) | which file fills which table, and which of its columns is which |
+| | [Skims](#skims) | their files, small zones, and skims that are scaled |
+| | [Map layers](#map-layers) | the shapes of the zones, and the network |
+| **Model** | [Constants and options](#constants-and-options) | values that the formulas and your own code read by name |
+| | [Tables and columns](ui-model.md#tables-and-columns) | types, codes, links and checks |
+| | [Choice simulation](#choice-simulation) | the method, the random seed, no available alternative |
+| **Runs** | [Run size and speed](#run-size-and-speed) | households, memory and cores |
+| | [Saved outputs](#saved-outputs) | tables and choices, checkpoints, the folder of the runs |
+| | [Disk space](#disk-space) | what the runs take, and deleting some of it |
+| **Files** | [Settings files](#settings-files) | the files themselves |
 
 **Coming from ActivitySim:** the tab stands for `settings.yaml`, the `CONSTANTS:` of each model's YAML, and options such as `chunk_size`.
 
@@ -10,7 +22,7 @@ run keeps, what this computer gives it, and the settings files themselves.** Cha
 :file: _generated/showcase/video-project-settings.html
 ```
 
-![The Constants page: costPerMile is 21, with "was 18.29" and Undo beside it. The other constants are grey, each with the models that read it](ui-project.png)
+![The page Constants and options: costPerMile is 21, with "was 18.29" and Undo beside it. The other constants are grey, each with the models that read it](ui-project.png)
 
 ## Read a row
 
@@ -20,6 +32,7 @@ run keeps, what this computer gives it, and the settings files themselves.** Cha
 | **a black value** | your project says it, or this machine |
 | **was 18.29**, and **Undo** | you changed it, and Undo brings the old value back |
 | the small name, such as `seed` | the key in the file |
+| **This computer only** | it stays on this computer ([more](#this-computer-only)) |
 
 Type a value and press Enter, or pick one: it is saved at once. **Empty the box**, and the grey value holds again. A value that the file cannot take is refused, with
 the reason.
@@ -34,7 +47,14 @@ The bar at the bottom counts these changes together with [those of the models](u
 
 `choicegraph config` prints every value with the file that it came from.
 
-## Data
+(this-machine)=
+### This computer only
+
+A setting with this badge is saved in [`local.yaml`](cli.md#local-yaml), which Git leaves out, so nobody else gets your folders or your memory limit. It stands beside the settings that it belongs
+with: the folder of the skims is on **Skims**, the memory on **Run size and speed**. All of them together are in `local.yaml` on [Settings files](#settings-files).
+
+(data)=
+## Input tables
 
 **Bring your own files, whatever their columns are called.** Pick the file of a table, and the app puts each column that the models need beside the one of your file that
 looks like it.
@@ -43,7 +63,7 @@ looks like it.
 :file: _generated/showcase/video-your-own-data.html
 ```
 
-![The Data page: households is my_households.csv, and six of the seven columns that the models need are matched with columns of the file, each with some of its values](ui-project-data.png)
+![The page Input tables: households is my_households.csv, and six of the seven columns that the models need are matched with columns of the file, each with some of its values](ui-project-data.png)
 
 1. Put the file in the project's `inputs/` folder, a CSV or a Parquet file.
 2. Pick it beside its table. A file that needs matching opens at once.
@@ -56,65 +76,91 @@ Every column is matched when the row says so in green. The file itself never cha
 |---|---|
 | **Before a run** | the files that are not there yet, each with [the command that brings it](models/inputs.md#say-where-the-files-come-from). [**Get it**](ui-run.md#when-the-button-is-grey) runs it |
 | **More about this file** | Python that reads it, lines to pass over, and numbers for rows that have no ids |
-| **Skims** | the OMX files or the store, other skims over them, and [some read times a number](scenarios.md#scale-skims): `*_FAR` × 1.2 makes every fare a fifth dearer |
-| **Shapes of the zones and the network** | what [the maps](ui-map.md) draw. No run reads them |
+| **Folder** | where the files are on this computer, when they are not in the project. A folder that is not there says so |
 | **Data from Python** | a function that fills tables itself, for data that is in no file |
 | **Commands that bring files** | what the project shows to someone who opens it without its data |
 
-A skim that a step of the run writes, such as the car times of a road assignment, cannot be read times a number, and the row says which step writes it.
+## Skims
 
-## Constants
+Pick the OMX files or the store with the times, costs and distances between zones. You can also:
 
-Numbers that the formulas read by name, such as `c.costPerMile`, saved in [`constants.yaml`](models/inputs.md#constants).
+- lay other skims over them: a skim that both have is read from the later file
+- [scale some skims](scenarios.md#scale-skims): `*_FAR` × 1.2 makes every fare a fifth dearer
+- name the folder of the small zones, for a model with two levels of zones
+- say where the skims are on this computer, such as on a fast disk.
+
+A skim that a step of the run writes, such as the car times of a road assignment, cannot be scaled, and the row says which step writes it.
+
+## Map layers
+
+The shapes of the zones and the points of the network, which [the maps](ui-map.md) draw. No run reads them.
+
+(constants)=
+## Constants and options
+
+**Constants** are numbers and lists that the formulas read by name, such as `c.costPerMile`, saved in [`constants.yaml`](models/inputs.md#constants).
 
 - **Used by** names the models that read it. Click one to open it, and see where.
 - **A table**, such as a fare for each mode, has a row for each of its keys.
-- **Add a constant** asks for its name, its number, and a note: the unit, and what it means. A constant of your own can be deleted while no model reads it.
+- **Add a constant** asks for its name, its number or list, and a note: the unit, and what it means. A list is words or numbers with commas, such as `WALK, BIKE`; square brackets work too. A constant of your own can be deleted while no model reads it.
 
-## How it runs
+**Options** are values that your project's own Python reads, and `{name}` in the file of a table. **Add an option** makes one. The row under each gives it another value on this computer only.
 
-![How it runs: explicit error terms are picked in place of Monte Carlo draws, and the project runs 200 households](ui-project-run.png)
+(how-it-runs)=
+## Choice simulation
+
+![Choice simulation: explicit error terms are picked in place of Monte Carlo draws, and a run stops when someone has no available alternative](ui-project-simulation.png)
 
 | Setting | What it does |
 |---|---|
 | **How a choice is made** | [explicit error terms, or Monte Carlo draws](concepts/packages.md#how-choices-are-drawn). The first settles a loop sooner; the second draws as ActivitySim does |
 | **Random seed** | the same seed makes the same choices again |
+| **A chooser with no available alternative** | stops the run, or leaves the household out, up to a limit ([more](models/spec.md#when-a-chooser-can-t-choose)) |
+
+## Run size and speed
+
+![Run size and speed: the project runs 200 households and this computer 1,000, and a run may use 80% of the memory](ui-project-size.png)
+
+| Setting | What it does |
+|---|---|
 | **Households** | all, a number, a share, or those whose ids you type or list in a CSV ([more](models/inputs.md#run-on-a-sample)) |
-| **Someone with no possible choice** | stops the run, or leaves the household out, up to a limit ([more](models/spec.md#when-a-chooser-can-t-choose)) |
-| **Options of the project's own code** | values that your Python reads, and `{name}` in the file of a table. **Add an option** makes one |
+| **Households here** | another number on this computer, such as 1,000 on a laptop while the server runs them all |
+| **Memory** and **cores** | what a run may use. Leave them empty, and a run uses every core and the memory that is free ([what they do](workers-memory-chunks.md)) |
 
-They are saved in `project.yaml`.
+(what-a-run-keeps)=
+## Saved outputs
 
-## What a run keeps
+![Saved outputs: the tables and choices, whose reasons and how close each choice was, checkpoints set to the latest step, the passes of a loop, and the folder of the runs](ui-project-keep.png)
 
-![What a run keeps: whose reasons, the tables and choices, how close each choice was, and the places to carry on from, set to the latest step](ui-project-keep.png)
-
-A run always writes its results. These say what it keeps beside them, in `project.yaml`:
+A run always writes its results. These say what it saves beside them, and where:
 
 | Setting | What it is for |
 |---|---|
-| **Whose reasons** | `explain`, for the [few models](explain.md#what-explain-cannot-say) that it cannot ask again. Most need none |
 | **Tables and choices** | the Explain tab, `explain`, and to carry the run on. Without them a run takes [a fraction of the disk](run-output.md#keep-the-results-only) |
+| **Whose reasons** | `explain`, for the [few models](explain.md#what-explain-cannot-say) that it cannot ask again. Most need none |
 | **How close each choice was** | how far ahead of the second best the choice came, with explicit error terms ([more](concepts/choice-log.md#how-big-it-is)) |
-| **Places to carry on from** | [a checkpoint](models/call.md#checkpoints-as-the-run-goes) after the steps you pick, so that after an edit [only what changed runs again](ui-run.md#run-only-what-changed). Such a run is [in one piece](workers-memory-chunks.md#what-a-run-picks) |
+| **Checkpoints** | [a checkpoint](models/call.md#checkpoints-as-the-run-goes) to start another run from. **Automatic** saves them after each stage, in the runs that [scenarios start from](scenario-reuse.md). Or pick the steps, so that after an edit [only what changed runs again](ui-run.md#run-only-what-changed) |
+| **Passes of a loop** | keeps [what each pass did](models/loops.md#look-inside-each-pass), to find why a loop does not settle |
+| **Folder of the runs** | where the runs are on this computer, as they can take many GB |
 
-## This machine
+## Disk space
 
-![This machine: a run may use 80% of the memory, the folders are those of the project, and this computer runs 1,000 households](ui-project-machine.png)
+![Disk space: a box for each part that can go, with what you lose and what it frees, then a box for each whole run. Two parts are ticked, and the button says Free 2.5 MB](ui-project-disk.png)
 
-Saved in [`local.yaml`](cli.md#local-yaml), which stays on this computer: Git leaves it out, so nobody else gets your folders.
+The page measures the runs and lists what can go. **By kind** leaves the results of finished runs. **Whole runs** deletes a run with its results. Tick some, and the button says what
+they free together. Press it, and the app asks once more, with what you lose. There is no undo, and nothing goes by itself.
 
-- **Power**: the memory and the cores that a run may use. Leave them empty, and a run uses every core and the memory that is free ([what they do](workers-memory-chunks.md)).
-- **Folders**: where the input files, the skims and the runs are, when they are not in the project. A folder that is not there says so.
-- **To try things here**: other households, or other values of the project's options, on this computer only.
+A run that is going, or that a going run starts from, can't be ticked. Inputs, skims and models are never touched.
+The same from a terminal: [`choicegraph prune`](cli.md#prune).
 
-## Files
+(files)=
+## Settings files
 
 ```{raw} html
 :file: _generated/showcase/video-project-files.html
 ```
 
-![The Files page: project.yaml is open. sample: 200 is crossed out in orange, with sample: 1000 in purple under it, and the new lines after it are purple too](ui-project-files.png)
+![The page Settings files: project.yaml is open. sample: 200 is crossed out in orange, with sample: 1000 in purple under it, and the new lines after it are purple too](ui-project-files.png)
 
 Every setting of the app is a line in one of these files, and this page shows them all. Your data and your runs are not among them.
 
@@ -135,3 +181,18 @@ Every setting of the app is a line in one of these files, and this page shows th
 - A file with a mistake from before does not stop you: mend it here, and the app goes on.
 
 Python files can only be read here.
+
+(open-folder)=
+### Open the project's folder
+
+Your inputs, models and runs are files in one folder. Click the folder beside the project's name, on any screen, to open it in Finder, File Explorer or the file manager of Linux:
+
+```{raw} html
+:file: _generated/showcase/video-open-folder.html
+```
+
+![The top of the app: a folder button beside the project's name](ui-open-folder.png)
+
+**Settings files** has the same button with the path beside it. It opens the project that you are in and nothing else. In a narrow window only **Settings files** has it.
+
+Where the app runs on another computer, it can't open a window on yours, so it shows the path and **Copy path**.

@@ -1,1 +1,30 @@
-<!doctype html><meta charset="utf-8"><title>choicegraph documentation</title><script>location.replace("../../stable/showcase/ui-which-value.html" + location.search + location.hash)</script><noscript><meta http-equiv="refresh" content="0; url=../../stable/showcase/ui-which-value.html"></noscript><a href="../../stable/showcase/ui-which-value.html">Open choicegraph documentation</a>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 190" role="img" aria-label="Which value of a setting holds, with the number of households as the example. The starter says all. Your project, in project.yaml, says 5000. This machine, in local.yaml, says 1000, and that one holds, because the Run tab says nothing for one run: the last that says something holds. On every other computer the run takes 5,000.">
+  <defs><marker id="cg-wvhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+
+  <rect class="cg-box" x="10" y="10" width="180" height="72" rx="10"/>
+  <text class="cg-name" x="100" y="38" text-anchor="middle">The starter</text>
+  <text class="cg-sub" x="100" y="60" text-anchor="middle">that your project extends</text>
+  <rect class="cg-box" x="230" y="10" width="180" height="72" rx="10"/>
+  <text class="cg-name" x="320" y="38" text-anchor="middle">Your project</text>
+  <text class="cg-code" x="320" y="60" text-anchor="middle">project.yaml</text>
+  <rect class="cg-on" x="450" y="10" width="180" height="72" rx="10"/>
+  <text class="cg-name" x="540" y="38" text-anchor="middle">This machine</text>
+  <text class="cg-code" x="540" y="60" text-anchor="middle">local.yaml</text>
+  <rect class="cg-box" x="670" y="10" width="180" height="72" rx="10"/>
+  <text class="cg-name" x="760" y="38" text-anchor="middle">One run</text>
+  <text class="cg-sub" x="760" y="60" text-anchor="middle">on the Run tab</text>
+
+  <path class="cg-arrow" d="M190,46 L228,46" marker-end="url(#cg-wvhead)"/>
+  <path class="cg-arrow" d="M410,46 L448,46" marker-end="url(#cg-wvhead)"/>
+  <path class="cg-arrow" d="M630,46 L668,46" marker-end="url(#cg-wvhead)"/>
+
+  <text class="cg-code" x="100" y="112" text-anchor="middle">all</text>
+  <text class="cg-code" x="320" y="112" text-anchor="middle">5000</text>
+  <text class="cg-code cg-strong" x="540" y="112" text-anchor="middle">1000</text>
+  <text class="cg-sub" x="760" y="112" text-anchor="middle">says nothing</text>
+
+  <text class="cg-label" x="430" y="150" text-anchor="middle">The last one that says something holds: 1,000 households run here,</text>
+  <text class="cg-label" x="430" y="170" text-anchor="middle">and 5,000 on every other computer.</text>
+</svg>
+</div>

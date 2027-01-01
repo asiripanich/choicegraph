@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 288" width="720" height="288" role="img" aria-label="Thousand trips a day between the two sides of the bay" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="288" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">Thousand trips a day between the two sides of the bay</text>
+<rect x="16" y="38" width="11" height="11" rx="2" fill="var(--cg-rest, #9a96a6)"/><text x="33.0" y="48.0" text-anchor="start" fill="var(--cg-mid, #5e596b)">Base run</text>
+<rect x="110" y="38" width="11" height="11" rx="2" fill="var(--cg-focus, #6d28e8)"/><text x="127.0" y="48.0" text-anchor="start" fill="var(--cg-mid, #5e596b)">Bay Bridge closed</text>
+<text x="116.0" y="87.0" text-anchor="end" fill="var(--cg-ink, #17141f)">Car</text>
+<path d="M128.0,70.0h439.0q3.0,0,3.0,3.0v7.0q0,3.0,-3.0,3.0H128.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="577.0" y="81.0" text-anchor="start" fill="var(--cg-mid, #5e596b)">382</text>
+<path d="M128.0,85.0h255.9q3.0,0,3.0,3.0v7.0q0,3.0,-3.0,3.0H128.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="393.9" y="96.0" text-anchor="start" fill="var(--cg-ink, #17141f)">224  (−158)</text>
+<text x="116.0" y="129.0" text-anchor="end" fill="var(--cg-ink, #17141f)">Taxi, ride hail</text>
+<path d="M128.0,112.0h2.4q3.0,0,3.0,3.0v7.0q0,3.0,-3.0,3.0H128.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="140.4" y="123.0" text-anchor="start" fill="var(--cg-mid, #5e596b)">5</text>
+<path d="M128.0,127.0h0.0q1.9,0,1.9,1.9v9.3q0,1.9,-1.9,1.9H128.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="136.9" y="138.0" text-anchor="start" fill="var(--cg-ink, #17141f)">2  (−3)</text>
+<text x="116.0" y="171.0" text-anchor="end" fill="var(--cg-ink, #17141f)">BART</text>
+<path d="M128.0,154.0h214.2q3.0,0,3.0,3.0v7.0q0,3.0,-3.0,3.0H128.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="352.2" y="165.0" text-anchor="start" fill="var(--cg-mid, #5e596b)">188</text>
+<path d="M128.0,169.0h267.9q3.0,0,3.0,3.0v7.0q0,3.0,-3.0,3.0H128.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="405.9" y="180.0" text-anchor="start" fill="var(--cg-ink, #17141f)">234  (+46)</text>
+<text x="116.0" y="213.0" text-anchor="end" fill="var(--cg-ink, #17141f)">Other transit</text>
+<path d="M128.0,196.0h64.7q3.0,0,3.0,3.0v7.0q0,3.0,-3.0,3.0H128.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="202.7" y="207.0" text-anchor="start" fill="var(--cg-mid, #5e596b)">58</text>
+<path d="M128.0,211.0h82.6q3.0,0,3.0,3.0v7.0q0,3.0,-3.0,3.0H128.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="220.6" y="222.0" text-anchor="start" fill="var(--cg-ink, #17141f)">74  (+16)</text>
+<text x="116.0" y="255.0" text-anchor="end" fill="var(--cg-ink, #17141f)">Walk, bike</text>
+<path d="M128.0,238.0h0.0q1.0,0,1.0,1.0v11.0q0,1.0,-1.0,1.0H128.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="136.0" y="249.0" text-anchor="start" fill="var(--cg-mid, #5e596b)">0</text>
+<path d="M128.0,253.0h0.0q1.0,0,1.0,1.0v11.0q0,1.0,-1.0,1.0H128.0Z" fill="var(--cg-focus, #6d28e8)"/>
+<text x="136.0" y="264.0" text-anchor="start" fill="var(--cg-ink, #17141f)">0  (0)</text>
+</svg>

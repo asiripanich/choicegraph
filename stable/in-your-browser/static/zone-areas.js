@@ -52,3 +52,19 @@ export function joined(zones, of, names) {
     shapes: shapes && its.map((list) => { const rings = list.flatMap((i) => shapes[i] || []); return rings.length ? outlineOf(rings) : null; }),
   };
 }
+
+// The zones as a map can draw them: themselves, or, where the shapes are of larger zones (`larger` of /api/map), those, each called
+// "TAZ 12" and with `larger` still there. at: the number of a zone -> its place on that map, of: the other way round, each place's zones
+export function drawnOf(places) {
+  const { larger, ids } = places;
+  if (!larger) return { zones: places, at: new Map(ids.map((id, i) => [id, i])), of: null };
+  const at = new Map(ids.map((id, i) => [id, larger.of[i]]).filter(([, k]) => k >= 0)), of = larger.ids.map(() => []);
+  for (const [id, k] of at) of[k].push(id);
+  return { zones: joined(places, larger.of, larger.ids.map((id) => `${larger.said} ${id}`)), at, of };
+}
+
+// whether areas can be drawn from the shapes there are: not when one cuts through a larger zone. area: as `of` of joined()
+export function canJoin({ larger }, area) {
+  const seen = new Map();
+  return !larger || area.every((a, i) => { const k = larger.of[i]; if (k < 0) return true; if (!seen.has(k)) seen.set(k, a); return seen.get(k) === a; });
+}

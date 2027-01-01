@@ -76,7 +76,7 @@ function Card({ view, ground, go }) {
   const minutes = main === "money" && total.minutes.value !== null;
   return html`<article class="ccard cgain" aria-label="Who gains">
     <div class="cpanel-head"><div><h2>${says}</h2>
-      <p class="mut sm"><span class="mono">${view.run}</span> beside <span class="mono">${view.base}</span>${view.prices && view.in_money ? `, in ${view.prices}` : ""}.${all.low === null ? "" : all.clear ? html` Chance leaves it between ${least} and ${most}${per}.` : html` It could be chance: it lies between ${least} and ${most}${per}.`}</p></div>
+      <p class="mut sm"><span class="mono">${view.run}</span> beside <span class="mono">${view.base}</span>${view.prices && view.in_money ? `, in ${view.prices}` : ""}.${all.low === null ? "" : all.clear ? html` The average of many runs lies between ${least} and ${most}${per}.` : html` It could be chance: it lies between ${least} and ${most}${per}.`}</p></div>
       ${minutes ? html`<p class="cmap-total"><strong>${amount(view, "minutes", total.minutes.value, "+")}</strong><span class="mut sm">minutes a day</span></p>` : null}</div>
     ${view.uncounted ? html`<p class="cwarn sm">${sentence(view.uncounted)}. <a class="link" href=${`${GUIDE}#what-only-another-choice-reads`} target="_blank" rel="noreferrer">Why</a></p>` : null}
     ${view.map ? html`<${OnGround} view=${view} ground=${ground} main=${main} go=${go} />` : view.groups.length ? html`<${Table} view=${view} main=${main} />` : null}
@@ -118,7 +118,7 @@ function OnGround({ view, ground, main, go }) {
     title: "The largest clear changes", none: ["No place has a clear change", "No place has a change"], nobody: "nobody of these lives here",
   };
   const unclear = entries.filter((e) => !e.clear).length;
-  return html`<${Places} key=${where.by} view=${where} ground=${ground} entries=${entries} words=${words} says=${`Map of what a day is worth to ${people(view)}, by where they live. The list beside it says the same.`} />
+  return html`<${Places} view=${where} ground=${ground} entries=${entries} words=${words} says=${`Map of what a day is worth to ${people(view)}, by where they live. The list beside it says the same.`} />
     ${unclear > entries.length / 2 ? html`<p class="cwarn sm">In ${whole(unclear)} of the ${whole(entries.length)} ${area ? "areas" : "zones"} it could be chance: too few ${people(view)} live there.${larger ? html` Larger areas tell more: <button class="link" onClick=${() => go({ area: larger.column })}>show ${larger.said.toLowerCase()} (${larger.n})</button>.` : ""}</p>` : null}`;
 }
 

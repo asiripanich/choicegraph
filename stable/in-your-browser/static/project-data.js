@@ -1,5 +1,5 @@
-// The Data page of the Project screen (ui/data_page.py): a row for each table with its file, and under it which column of the
-// file is which column of the table; what is missing; and the skims. The rows below these are as on the other pages.
+// The pages Input tables, Skims and Map layers of the Project screen (ui/data_page.py): a row for each table with its file, and under it
+// which column of the file is which column of the table; what is missing; and the skims. The rows below these are as on the other pages.
 import { html, useContext, useEffect, useLayoutEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { Box, Stopped, plural, soft } from "./common.js";
 import { Got, ToGet, useGetting } from "./getting.js";
@@ -20,29 +20,30 @@ function From({ from, mine, name, undo, was }) {
 // page: as the server gives it; reads: changes with the project's files; post: sends an edit; shown(page): the page after one; again: reads it once more
 export function DataPage({ page, reads, changes, post, shown, undo, set, open, again }) {
   const send = async (op, args) => {
-    const out = await post({ op, page: "data", ...args });
+    const out = await post({ op, page: page.page, ...args });
     if (out && out.page) shown(out.page);
     return Boolean(out);
   };
-  const [opened, setOpened] = useState(() => (page.tables.find(unfit) || {}).table || null);  // the first that does not fit
+  const [opened, setOpened] = useState(() => ((page.tables || []).find(unfit) || {}).table || null);  // the first that does not fit
   const [added, setAdded] = useState([]);  // tables that no file fills yet, and one is picked for
   useEffect(() => {  // a file put in the folder meanwhile shows when the window is looked at again
     window.addEventListener("focus", again);
     return () => window.removeEventListener("focus", again);
   }, [again]);
   const getting = useGetting(reads, again);
+  const missing = html`<${Got} getting=${getting} />${page.lacks && page.lacks.length ? html`<${ToGet} items=${page.lacks} getting=${getting} />` : null}`;
+  if (page.skims) return html`${missing}<${Skims} key=${JSON.stringify(page.skims.raw)} skims=${page.skims} changes=${changes} send=${send} undo=${undo} />`;
+  if (page.for_maps) return html`<${Got} getting=${getting} />${page.for_maps.length ? html`<${ToGet} items=${page.for_maps} head="For the maps" says="Only the maps of this app read these. A run goes without them." getting=${getting} />` : null}`;
   const others = page.more.filter(([id]) => !added.includes(id));
   const tables = [...page.tables, ...page.more.filter(([id]) => added.includes(id)).map(([id, name]) => ({
     table: id, name, file: "", from: "", path: "", wrong: "", columns: [], has: [], rows: [], matched: 0 }))];
-  return html`<${Got} getting=${getting} />${page.lacks.length ? html`<${ToGet} items=${page.lacks} getting=${getting} />` : null}
+  return html`${missing}
     <section class="stables"><div class="shead"><h2>Tables</h2><span class="mut sm">Their files are in <span class="mono">${page.folder}</span></span></div>
       ${tables.length ? tables.map((t) => html`<${Table} key=${t.table} t=${t} files=${page.files} changes=${changes} send=${send} undo=${undo} set=${set} go=${open}
         open=${opened === t.table} flip=${(on) => setOpened(on ? t.table : null)} />`) : html`<p class="mut sm sfile">No table is read from a file here.</p>`}
       ${others.length ? html`<div class="sadd"><select aria-label="Add a file for another table" value="" onChange=${(e) => { if (e.target.value) setAdded([...added, e.target.value]); }}>
         <option value="">Add a file for another table…</option>${others.map(([id, name]) => html`<option value=${id}>${name}</option>`)}</select></div>` : null}
-    </section>
-    <${Skims} key=${JSON.stringify(page.skims.raw)} skims=${page.skims} changes=${changes} send=${send} undo=${undo} />
-    ${page.for_maps.length ? html`<${ToGet} items=${page.for_maps} head="For the maps" says="Only the maps of this app read these. A run goes without them." getting=${getting} />` : null}`;
+    </section>`;
 }
 
 // the file of an entry of inputs: "households", or {file: households, rename: {...}}
@@ -135,21 +136,21 @@ function Skims({ skims: s, changes, send, undo }) {
       ${store ? null : html`<${Control} control=${{ kind: "file", choices: rest, empty: l.files.length ? "add a file" : "pick a file" }} value="" label=${`Add to ${label}`}
         save=${(f) => !f ? true : s.layers.length ? layer(k, { files: [...l.files, f] }) : save([{ files: [f], small: "" }])} />`}`;
   };
-  return html`<section class="sskims"><div class="shead"><h2>Skims</h2><span class="mut sm">Times, costs and distances between zones</span></div><div class="srows">
+  return html`<section class="sskims"><div class="shead"><h2>Files</h2></div><div class="srows">
     ${layers.map((l, k) => html`<div class=${`srow${mine.length ? " ch" : ""}`} key=${k}><div class="sname">${k ? "Laid over them" : "Skim files"}<small class=${k ? "" : "mono"}>${k ? "what is in both is read from here" : "skims"}</small></div>
       <div class="sctl">${files(l, k)}</div>
       <div class="ssays">${k ? "" : s.none ? html`<span class="warn">${s.none}</span>` : `${s.says}${l.files.length > 1 ? " Several files are read as one." : ""}`}</div>
       ${k ? html`<div class="sfrom"></div>` : html`<${From} from=${s.from} mine=${mine} name="the skims" undo=${undo} />`}</div>
       ${k || !l.files.length ? null : html`<div class="srow under"><div class="sname">Small zones</div><div class="sctl"><${Control} control=${{ kind: "file", choices: s.choices.filter((c) => !c.endsWith(".omx") && !l.files.includes(c)), empty: "none" }} value=${l.small} label="Small zones" save=${(f) => layer(0, { small: f || "" })} /></div>
         <div class="ssays">Two levels of zones: the folder of the small ones, with the skims between pairs of them.</div><div class="sfrom"></div></div>`}`)}
-    ${s.times.map((x, k) => html`<div class="srow stimes" key=${x.pattern}><div class="sname">Read times a number</div>
+    ${s.times.map((x, k) => html`<div class="srow stimes" key=${x.pattern}><div class="sname">Scaled skims</div>
       <div class="sctl"><${Box} class="sbox left mono" aria-label=${`Which skims ${k + 1}`} value=${x.pattern} save=${(p) => put(k, ([, n]) => [p, n])} />
         <span class="mut">×</span><${Box} class="sbox" inputmode="decimal" aria-label=${`Number for ${x.pattern}`} value=${x.number} save=${(n) => put(k, ([p]) => [p, n])} />
         <button class="link" disabled=${locked} aria-label=${`Delete ${x.pattern}`} onClick=${() => save(s.layers, times.filter((_, i) => i !== k))}>Delete</button></div>
       <div class="ssays">${x.warn ? html`<span class="warn">${x.warn}</span>` : `${x.fits === null ? "" : `${plural(x.fits, "skim")}. `}${k ? "" : "* is any text, a|b is either. Every period of them."}`}</div><div class="sfrom"></div></div>`)}
     ${more ? html`<${NewOne} more=${more} choices=${s.choices} taken=${times.map(([p]) => p)} close=${() => setMore(null)}
       add=${(a, n) => more.kind === "layer" ? save([...s.layers, { files: [a], small: "" }]) : save(s.layers, [...times, [a, n]])} />` : s.layers.length ? html`<div class="sadd row-gap">
-      <button class="btn" disabled=${locked} onClick=${() => setMore({ kind: "times" })}>Read some times a number</button>
+      <button class="btn" disabled=${locked} onClick=${() => setMore({ kind: "times" })}>Scale some skims</button>
       <button class="btn" disabled=${locked} onClick=${() => setMore({ kind: "layer" })}>Lay ${many ? "more" : "other"} skims over these</button></div>` : null}</div></section>`;
 }
 
@@ -161,9 +162,9 @@ function NewOne({ more, choices, taken, add, close }) {
   const ready = name.trim() && (!times || number.trim()) && !wrong;
   const save = () => { if (ready) add(name.trim(), number.trim()); };
   return html`<div class="srow adding" onKeyDown=${(e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") save(); if (e.key === "Escape") close(); }}>
-    <div class="sname">${times ? "Read times a number" : "Skims over them"}</div>
+    <div class="sname">${times ? "Scaled skims" : "Skims over them"}</div>
     <div class="sctl"><input ref=${box} class=${`sbox left mono${times ? "" : " wide"}`} list=${times ? null : "skims-to-lay-over"} aria-label=${times ? "Which skims" : "File of the skims"} placeholder=${times ? "*_FAR" : "a file"} value=${name} onInput=${(e) => setName(e.target.value)} />
       ${times ? html`<span class="mut">×</span><input class="sbox" inputmode="decimal" aria-label="Number" placeholder="1.2" value=${number} onInput=${(e) => setNumber(e.target.value)} />` : html`<datalist id="skims-to-lay-over">${choices.map((c) => html`<option value=${c}></option>`)}</datalist>`}</div>
-    <div class="ssays">${wrong ? html`<span class="warn">${wrong}</span>` : times ? "* is any text, a|b is either. 1.2 is 20% more. For one scenario, see the Scenarios tab." : "A skim that both have is read from this one."}</div>
+    <div class="ssays">${wrong ? html`<span class="warn">${wrong}</span>` : times ? "* is any text, a|b is either. They are multiplied by the number: 1.2 is 20% more. For one scenario, see the Scenarios tab." : "A skim that both have is read from this one."}</div>
     <div class="sfrom row-gap"><button class="btn strong" disabled=${!ready} onClick=${save}>Add</button><button class="link" onClick=${close}>Cancel</button></div></div>`;
 }

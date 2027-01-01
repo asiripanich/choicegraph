@@ -54,4 +54,4 @@ such as `persons.friend`, is empty when that household is in another chunk: a `c
 In a run in blocks (`--blocks`, `--workers`) every block writes its own households' files in the blocks phase, and the combine phase puts the files one
 after another; a table of no household (zones) is written once. Rows are in key order within a block, not across blocks.
 
-`choicegraph lint` reports a table that is not declared, a column the table does not have and a link hop that does not follow the links.
+`choicegraph check` reports a table that is not declared, a column the table does not have and a link hop that does not follow the links.

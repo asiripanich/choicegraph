@@ -100,12 +100,17 @@ b, strong { font-weight: 600; }
 .ver ul { list-style: none; margin: 0 0 8px; padding: 0; }
 .ver li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 4px 0; }
 .ver .pop p { font-size: var(--t-small); }
+.proj, .ext { min-width: 0; overflow: hidden; text-overflow: ellipsis; }  /* a long name gives way, else Help is cut off */
 .proj { font-weight: 600; margin-left: 14px; }
 .others { margin-left: 14px; color: var(--mut); text-decoration: none; }
 .others:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .others + .proj { margin-left: 0; }
 .others + .proj::before { content: "/"; margin-right: 10px; font-weight: 400; color: var(--mut); }
-.ext { color: var(--mut); font-size: var(--t-body); }
+.ofolder { position: relative; flex: none; margin: 0 -4px 0 -6px; white-space: normal; }
+.ofolder path { fill: none; stroke: currentColor; }
+.ofolder .pop { left: 0; right: auto; width: 320px; font-size: var(--t-body); }
+.ofolder .pop p { margin-bottom: 8px; }
+.ext { flex-shrink: 1000; color: var(--mut); font-size: var(--t-body); }
 .tabs { display: flex; gap: 2px; margin-left: 18px; }
 .tab { border: 0; background: transparent; border-radius: 7px; padding: 6px 13px; color: var(--mut); }
 .tab[aria-current="page"] { background: var(--hover); color: var(--ink); font-weight: 500; }
@@ -113,6 +118,7 @@ b, strong { font-weight: 600; }
   .tabs { order: 1; flex-wrap: wrap; margin-left: 0; }
   .tab { padding: 6px; font-size: var(--t-body); }
 }
+@media (max-width: 380px) { .tabs { gap: 0; } .tab { padding-inline: 4px; } }  /* else Explain falls to a row of its own */
 .fits { color: var(--good); font-size: var(--t-body); }
 .nofit { color: var(--bad); font-size: var(--t-body); font-weight: 600; border: 0; background: transparent; padding: 0; }
 button.nofit { text-decoration: underline dotted; text-underline-offset: 3px; }
@@ -124,7 +130,7 @@ button.nofit { text-decoration: underline dotted; text-underline-offset: 3px; }
 .stopped { flex: 1; padding: 20px; overflow: auto; }
 .stopped h1 { font-size: var(--t-title); margin-bottom: 6px; }
 
-/* the Run screen (run.css): its drawing has a style sheet of its own (core/lint/graph_page/graph.css) */
+/* the Run screen (run.css): its drawing has a style sheet of its own (core/check/graph_page/graph.css) */
 .graphpage { min-height: 0; }
 .graphbox { flex: 1; }
 
@@ -593,7 +599,8 @@ p.nbar { padding-top: 12px; }
 .run-form label, .pick { display: flex; flex-direction: column; gap: 4px; font-size: var(--t-body); color: var(--mut); }
 .run-form label { max-width: 100%; }
 .run-form input { border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; min-width: 140px; max-width: 100%; color: var(--ink); }
-.run-tools { display: flex; gap: 8px; margin-top: 10px; }
+.run-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.run-tools > .btn { white-space: nowrap; }
 .run-tools + .rfrom { margin-top: 12px; }
 .run-table, table.data { border-collapse: collapse; font-size: var(--t-body); margin-top: 8px; }
 .run-table th, .run-table td, table.data th, table.data td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--thin); }
@@ -756,6 +763,8 @@ details.summary summary { cursor: pointer; }
 .cdecisions .stage { margin: 12px 6px 3px; }
 .cdecisions .step { align-items: center; padding: 4px 6px; gap: 7px; }
 .cdecisions .step .cnum { min-width: 34px; text-align: right; font-size: var(--t-small); }
+.cwhole .csmall { margin-bottom: 5px; }
+.csums + .step { margin-top: 3px; }
 .czones .stage { cursor: pointer; }
 .czones[open] .stage { margin-bottom: 3px; }
 .cstep { flex: 1; min-width: 0; overflow-wrap: break-word; line-height: 1.3; }
@@ -763,7 +772,9 @@ details.summary summary { cursor: pointer; }
 /* its title, and who is counted */
 .ctitle { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px 20px; }
 .ctitle > div { min-width: 0; }
-.ctitle .btn { flex: none; background: var(--page); }
+.ctitle .btn, .ctell .btn { flex: none; background: var(--page); }
+.ctell { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px 20px; }
+.ctell > div { min-width: 0; min-height: 42px; }  /* room for where the tables were saved */
 .compare .ctitle h1 { font-size: var(--t-title); margin: 0 0 3px; overflow-wrap: anywhere; }
 .ctitle h1 span { font-weight: 400; }
 .ccommand { display: flex; align-items: baseline; gap: 12px; overflow-wrap: anywhere; }
@@ -772,6 +783,7 @@ details.summary summary { cursor: pointer; }
 .cwarned { display: grid; gap: 5px; padding: 9px 14px; border-radius: 9px; background: var(--bad-bg); color: var(--bad); font-size: var(--t-body); }
 .compare .cwarned p { margin: 0; }
 .cwarned .link { color: inherit; white-space: nowrap; }
+.rtop .cwarned { margin-top: 8px; }
 .cwho { display: flex; flex-direction: column; gap: 12px; }
 .cwho-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .cwho-head h2 { font-size: var(--t-head); }
@@ -1025,7 +1037,12 @@ details.summary summary { cursor: pointer; }
 .cramp > span { position: relative; width: 42px; }
 .cramp i { display: block; height: 12px; margin-top: 2px; }
 .cramp b { position: absolute; left: 100%; top: 15px; transform: translateX(-50%); font-weight: 400; font-size: var(--t-small); color: var(--mut); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.ckeys > div:has(b) { padding-bottom: 14px; }
+.ckeys > div:not(.csides):has(b) { padding-bottom: 14px; }
+/* the key of a zone map: room for a signed number such as −250k under each edge, and the two sides under each other where they don't fit in one line */
+.ckeys > .csides { flex-wrap: wrap; }
+.csides > span { display: flex; align-items: flex-start; gap: 7px; }
+.csides > span:has(b) { padding-bottom: 14px; }
+.csides .cramp > span { width: 48px; }
 .cmap-list h3 { font-size: var(--t-body); margin-bottom: 6px; }
 .cmap-list ol { list-style: none; margin: 0 0 6px; padding: 0; max-height: 560px; overflow-y: auto; }
 .cmap-list li + li { border-top: 1px solid var(--thin); }
@@ -1076,6 +1093,14 @@ details.summary summary { cursor: pointer; }
 .cnet-card { position: relative; display: flex; flex-direction: column; gap: 6px; }
 .cnet-card .cnet-say { padding-right: 46px; }
 .cnet-card .cnet-close { position: absolute; right: 0; top: 2px; }
+.cnet-within { display: flex; align-items: center; gap: 10px; margin: 4px 0; font-size: var(--t-small); }
+.cnet-within svg { flex: none; width: 64px; height: 52px; fill: none; stroke: var(--band); stroke-width: 2; stroke-linecap: round; }
+.cnet-within svg .piece { stroke: var(--ink); stroke-width: 5; }
+.cnet-within dl { flex: 1; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 8px; }
+.cnet-within dt::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 3px; background: var(--band); }
+.cnet-within dt.piece::before { background: var(--ink); }
+.cnet-within dt.piece { font-weight: 600; }
+.cnet-within dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .cnet-homes { align-self: flex-start; }
 .cnet-table { width: 100%; border-collapse: collapse; font-size: var(--t-small); font-variant-numeric: tabular-nums; }
 .cnet-table th { font-weight: 400; text-align: left; color: var(--mut); padding: 4px 5px; vertical-align: top; }
@@ -1108,11 +1133,17 @@ details.summary summary { cursor: pointer; }
 .cnet-who { width: 100%; border-collapse: collapse; font-size: var(--t-small); font-variant-numeric: tabular-nums; }
 .cnet-who caption { text-align: left; color: var(--mut); font-size: var(--t-small); padding: 2px 0; }
 .cnet-who th { font-weight: 400; text-align: left; width: 38%; padding: 3px 6px 3px 0; overflow-wrap: anywhere; }
-.cnet-who td { text-align: right; padding: 3px 0 3px 6px; width: 38px; }
+.cnet-who td { text-align: right; padding: 3px 0 3px 8px; width: 1px; white-space: nowrap; }
+.cnet-who small { display: block; color: var(--mut); font-size: var(--t-small); }
 .cnet-who .cnet-share { width: auto; }
-.cnet-share > span { position: relative; display: flex; flex-direction: column; gap: 1px; }
-.cnet-share i { height: 6px; min-width: 1px; border-radius: 0 3px 3px 0; }
-.cnet-share b { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--ink); }
+.cnet-share > span { position: relative; display: flex; flex-direction: column; gap: 3px; }
+.cnet-share span span { position: relative; height: 8px; display: flex; align-items: center; }
+.cnet-share i { height: 6px; min-width: 1px; border-radius: 0 3px 3px 0; opacity: .55; }
+.cnet-share u, .cnet-range { height: 2px; border-radius: 1px; background: var(--mut); }
+.cnet-share u { position: absolute; top: 3px; }
+.cnet-share small { position: relative; width: fit-content; margin-top: 3px; }
+.cnet-range { display: inline-block; width: 16px; flex: none; }
+.cnet-share > span > b { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--ink); }
 .cnet-mark { width: 2px; height: 12px; background: var(--ink); }
 
 /* what they could choose, beside what they chose */
@@ -1120,11 +1151,11 @@ details.summary summary { cursor: pointer; }
 .cask { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
 .cask-one { display: flex; flex-wrap: wrap; max-width: 100%; align-items: center; gap: 6px 9px; font-size: var(--t-body); }
 .cask-one select { max-width: min(420px, 100%); }
-.compare .step.cant:not([aria-current="true"]) { color: light-dark(#74767f, #8e909c); }  /* a click says why it can't be shown */
 .ccould { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .ccould > .cpanel-head, .ccould > .ctable { width: 100%; }
 .ccould > .cpanel-head { flex-wrap: wrap; }
-.ccould > .cpanel-head > .ckey { flex: none; display: flex; gap: 16px; font-size: var(--t-small); }
+.ccould > .cpanel-head > div { flex: 1 1 240px; }
+.ccould > .cpanel-head > .ckey { flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--t-small); }
 .ckey > span { display: inline-flex; align-items: center; gap: 6px; }
 .ckey i { width: 16px; height: 9px; border-radius: 2px; }
 .had { background: light-dark(#cbb6f7, #4c3a7a); }
@@ -1151,6 +1182,7 @@ details.summary summary { cursor: pointer; }
 .mono, .txt, .opt, .kc, .kh, .mn, .slink, .diff, .chlist, .console { font-variant-ligatures: none; }
 
 @media (max-width: 1250px) { .ext { display: none; } }  /* else Help is cut off at the right */
+@media (max-width: 1100px) { .ofolder { display: none; } }  /* else nothing is left of a long name; Settings files has the button too */
 @media (max-width: 1050px) { .brand:has(~ .others) { display: none; } }  /* the mark stays; else Help is cut off, or takes a row more */
 @media (max-width: 1100px) {
   .also { margin-left: 0; padding-bottom: 6px; }
@@ -1182,11 +1214,12 @@ details.summary summary { cursor: pointer; }
   .pickby.inner { position: sticky; left: 0; width: 100vw; padding: 10px 20px 2px; }
   .pickby select, select.views { min-height: 36px; }
   select.views { border-radius: 7px; padding: 4px 6px; background: var(--page); font-size: var(--t-small); }
-  .ctitle { flex-direction: column; }
+  .ctitle, .ctell { flex-direction: column; }
   .ccommand { display: block; }
   .ccommand .link { margin-left: 8px; }
   .cwho-head .right { margin-left: 0; }
-  .compare .rlooks { display: grid; grid-template-columns: repeat(2, max-content); justify-items: start; }
+  .compare .rlooks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-items: start; }
+  .rlooks > span { grid-column: 1 / -1; padding: 6px 0; }
 }
 
 @media (pointer: coarse) {
@@ -1208,16 +1241,21 @@ details.summary summary { cursor: pointer; }
   .top { height: auto; min-height: 52px; flex-wrap: wrap; padding: 6px 12px; }
 }
 @media (max-width: 500px) {
+  .ceditor { grid-template-columns: minmax(0, 1fr); }  /* the columns above, what one holds below */
+  .ccols { border-right: 0; border-bottom: 1px solid var(--line); }
+  .ccols-list { height: 200px; }
   .look { display: none; }  /* else the header takes a row more: Help has the choice */
-  .fits .found { display: none; }  /* else a longer name of a project takes the header to a third row */
+  /* two rows, whatever the project is called: its name gives way, and nothing is said when nothing is wrong */
+  .brand, .right > .fits, .right > .mut, .nofit .found { display: none; }
+  .proj { flex: 1 1 0; margin-left: 4px; }
+  .tabs { width: 100%; }
   .ver .sha { display: none; }  /* dev is the link to the commit, or opens the menu that says it */
   .ver > a { color: var(--acc); text-decoration: underline; }
   .top { position: relative; }
-  .ver:has(> button) { position: static; }
-  .ver .pop { left: 12px; right: 12px; top: 44px; width: auto; }
-}
-@media (max-width: 380px) {
-  .brand:has(~ .ver > button) { display: none; }  /* the mark stays; else the header takes a row more */
+  .help-open, .others, button.nofit { position: relative; }
+  .top :is(.help-open, .others, button.nofit)::after { content: ""; position: absolute; inset: -8px -6px; }  /* a finger needs more than is drawn */
+  .ver:has(> button), .top .menus { position: static; }
+  .ver .pop, .top .menus .pop { left: 12px; right: 12px; top: 44px; width: auto; }
 }
 
 /* the Results screen: the runs, and how they went */
@@ -1237,7 +1275,7 @@ details.summary summary { cursor: pointer; }
 .rtop .facts .chip { margin: 0; }
 .rsince { margin: 8px 0 0; font-size: var(--t-body); }
 .compare .rlooks { margin: 0; max-width: none; flex-wrap: wrap; gap: 0 22px; }
-.rlooks .sht:disabled { color: var(--mut); opacity: .75; cursor: default; }
+.rlooks > span { align-self: center; }
 .rhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .compare .rhead .cviews { align-self: auto; }
 .reach th[scope="row"] { font-weight: 500; }

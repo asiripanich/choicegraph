@@ -1,1 +1,990 @@
-<!doctype html><meta charset="utf-8"><title>choicegraph documentation</title><script>location.replace("../../stable/models/inputs.html" + location.search + location.hash)</script><noscript><meta http-equiv="refresh" content="0; url=../../stable/models/inputs.html"></noscript><a href="../../stable/models/inputs.html">Open choicegraph documentation</a>
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Writing a model" href="index.html"><link rel="prev" title="Change a project without editing its models" href="../concepts/changing-a-project.html">
+        <link rel="canonical" href="https://cg.amarin.dev/stable/models/inputs.html">
+        <link rel="prefetch" href="../_static/logo/choicegraph-light.svg" as="image">
+        <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
+
+    <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
+        <title>Inputs and constants - choicegraph 0.6.0</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8e8a900e" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../_static/style.css?v=1bbb0a14" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=a5c12d78" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #ffffff;
+  --color-code-foreground: black;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #ffffff;
+  --color-code-foreground: white;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #ffffff;
+  --color-code-foreground: white;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../index.html"><div class="brand">choicegraph 0.6.0</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><div class="sidebar-scroll"><a class="sidebar-brand" href="../index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo only-light" src="../_static/logo/choicegraph-light.svg" alt="Light Logo"/>
+    <img class="sidebar-logo only-dark" src="../_static/logo/choicegraph-dark.svg" alt="Dark Logo"/>
+  </div>
+  
+  
+</a><p class="cg-version">Version 0.6.0</p>
+<div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../quickstart.html">Quickstart</a><input aria-label="Toggle navigation of Quickstart" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../install.html">Install</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../in-your-browser.html">Run a model in your browser</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../activitysim-users.html">Coming from ActivitySim</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../videos.html">Videos</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../agent-skills.html">Agent skills</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-chat.html">Ask from an AI chat</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Examples</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../examples.html">All examples</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../bay-area.html">The Bay Area</a><input aria-label="Toggle navigation of The Bay Area" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../mtc-loop.html">Run it with the roads</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../bay-area-counts.html">Traffic counts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../bay-area-targets.html">Targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../bay-area-calibration.html">Calibration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../bay-area-policies.html">Policies</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../brisbane.html">Brisbane, from open data</a><input aria-label="Toggle navigation of Brisbane, from open data" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-survey.html">Survey</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-network.html">Network</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-estimates.html">Estimates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-run.html">Run</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-cars.html">Cars</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-lifts.html">School</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-calibration.html">Calibration</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-roads.html">Traffic</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-reproduce.html">Reproduce</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../brisbane-tasha.html">The TASHA way</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../activitysim-models.html">ActivitySim's models</a><input aria-label="Toggle navigation of ActivitySim's models" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../activitysim-models/mtc.html">MTC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../activitysim-models/mtc-extended.html">MTC extended</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../activitysim-models/arc.html">ARC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../activitysim-models/mwcog.html">MWCOG</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../activitysim-models/psrc.html">PSRC</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../activitysim-models/semcog.html">SEMCOG</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../activitysim-models/sandag.html">SANDAG</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
+<ul class="current">
+<li class="toctree-l1 has-children"><a class="reference internal" href="../import-activitysim.html">Import your ActivitySim configs</a><input aria-label="Toggle navigation of Import your ActivitySim configs" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../import-check.html">Check that it chooses the same</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../concepts/packages.html">Projects and packages</a><input aria-label="Toggle navigation of Projects and packages" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/changing-a-project.html">Change a project without editing its models</a></li>
+</ul>
+</li>
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Inputs and constants</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="spec.html">Choice model specs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="coefficients.html">Coefficients</a></li>
+<li class="toctree-l2"><a class="reference internal" href="prepare.html">Preparing data for a model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="group-and-scheduling.html">Group choices and scheduling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="shadow-pricing.html">Shadow pricing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="summaries.html">Summaries and targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="write-your-own-step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="steps.html">Python steps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="call.html">Calling one model</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Estimation</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../estimation.html">Fit a model to a survey</a><input aria-label="Toggle navigation of Fit a model to a survey" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../estimation-models.html">Fit destinations, schedules and vehicles</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../compare-specifications.html">Compare specifications</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Run it</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../ui.html">The browser app</a><input aria-label="Toggle navigation of The browser app" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../ui-help.html">Help inside the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-look.html">Light or dark</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-start.html">Open or make a project in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-project.html">Project settings in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-model.html">Build a model in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-scenarios.html">Scenarios side by side</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-studies.html">Studies in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-run.html">Run and calibrate in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-estimate.html">Estimate in the app</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-results.html">Results and Explain</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-whole-model.html">Explain a whole model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-summaries.html">Your own summaries and groups</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-map.html">Where it changes, on a map</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-roads.html">The roads and the transit lines, on a map</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../ui-base-map.html">A map under the results</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../run-output.html">What a run writes</a></li>
+<li class="toctree-l1"><a class="reference internal" href="loops.html">Demand and supply loops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../workers-memory-chunks.html">Workers, memory and chunks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../explain.html">Explain a choice</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Calibration</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../calibration.html">Match observed targets</a><input aria-label="Toggle navigation of Match observed targets" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../calibration-targets.html">Targets, and how far to trust them</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../calibration-counts.html">Calibrate to traffic counts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../calibration-file.html">The calibration file</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../scenarios.html">Set up and run a scenario</a><input aria-label="Toggle navigation of Set up and run a scenario" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../future-years.html">A future year</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../one-group.html">One group of people</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../other-terms.html">Other model terms</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../find-a-value.html">A value that meets a goal</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../new-base.html">Make it the project</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../segments.html">Who is affected, and why?</a><input aria-label="Toggle navigation of Who is affected, and why?" class="toctree-checkbox" id="toctree-checkbox-12" name="toctree-checkbox-12" role="switch" type="checkbox"/><label for="toctree-checkbox-12"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../who-gains.html">Who gains</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../what-did-what.html">What did what</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../how-sure.html">How sure is it?</a><input aria-label="Toggle navigation of How sure is it?" class="toctree-checkbox" id="toctree-checkbox-13" name="toctree-checkbox-13" role="switch" type="checkbox"/><label for="toctree-checkbox-13"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../studies.html">Studies</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../cli.html">Command line</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-14" name="toctree-checkbox-14" role="switch" type="checkbox"/><label for="toctree-checkbox-14"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/location-models.html">Location models and accessibility</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/household-cars.html">Cars of a household</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/telework.html">Telework</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/park-and-ride.html">Park and ride</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/school-escorting.html">School escorting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/final-tables.html">Final tables</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/kinds.html">Kinds</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/model.html">Compute one model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/extend.html">Write an extension</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/skims.html">Skim store</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/engine.html">Engine</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-16" name="toctree-checkbox-16" role="switch" type="checkbox"/><label for="toctree-checkbox-16"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/entities.html">Entities and links</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/choice-log.html">The choice log</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/micro-fractional.html">Micro and fractional runs</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../skims.html">The skim store</a><input aria-label="Toggle navigation of The skim store" class="toctree-checkbox" id="toctree-checkbox-17" name="toctree-checkbox-17" role="switch" type="checkbox"/><label for="toctree-checkbox-17"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../two-zone.html">Two zone levels</a></li>
+</ul>
+</li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../performance.html">Speed and memory</a><input aria-label="Toggle navigation of Speed and memory" class="toctree-checkbox" id="toctree-checkbox-18" name="toctree-checkbox-18" role="switch" type="checkbox"/><label for="toctree-checkbox-18"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../why-faster.html">Why choicegraph is faster</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../parity.html">Match with ActivitySim</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Developer guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../develop/index.html">Developer guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../develop/kernels.html">Kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../develop/skims.html">How skims are stored and read</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../develop/workflow.html">Making a change</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../develop/extensions.html">Writing an extension</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../status.html">Status</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-19" name="toctree-checkbox-19" role="switch" type="checkbox"/><label for="toctree-checkbox-19"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.6.html">0.6</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.5.html">0.5</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.4.html">0.4</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.3.html">0.3</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.2.html">0.2</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.1.html">0.1</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/changelog.html">Every change</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../roadmap.html">Roadmap</a></li>
+</ul>
+
+</div>
+</div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/blob/main/docs/models/inputs.md?plain=true" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="edit-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/edit/main/docs/models/inputs.md" rel="edit" title="Edit this page">
+    <svg><use href="#svg-pencil"></use></svg>
+    <span class="visually-hidden">Edit this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section class="tex2jax_ignore mathjax_ignore" id="inputs-and-constants">
+<h1>Inputs and constants<a class="headerlink" href="#inputs-and-constants" title="Link to this heading">¶</a></h1>
+<p><strong><code class="docutils literal notranslate"><span class="pre">inputs:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> says which file fills which table, and <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code> holds the numbers the
+specs read by name.</strong> A run checks every input table before the first model runs.</p>
+<p><strong>Coming from ActivitySim:</strong> <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> does the job of <code class="docutils literal notranslate"><span class="pre">input_table_list</span></code>, and <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code> the job of each
+model YAML's <code class="docutils literal notranslate"><span class="pre">CONSTANTS:</span></code>. Each scenario has its own file under <code class="docutils literal notranslate"><span class="pre">scenarios/</span></code> (<a class="reference internal" href="#scenarios">below</a>), and
+options are passed with <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">--option</span> <span class="pre">name=value</span></code>.</p>
+<section id="inputs">
+<h2>Inputs<a class="headerlink" href="#inputs" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">inputs:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> says which file fills which table. Each entry names a table
+that <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> declares. The table's key and its links come from <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>, so
+an entry says only where the rows are and how the file differs from the table:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">inputs</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">zones</span><span class="p">:</span><span class="w">      </span><span class="p p-Indicator">{</span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="nv">land_use</span><span class="p p-Indicator">,</span><span class="nt"> rename</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">TAZ</span><span class="p">:</span><span class="w"> </span><span class="nv">zone_id</span><span class="p p-Indicator">}}</span>
+<span class="w">  </span><span class="nt">households</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="nv">households</span><span class="p p-Indicator">,</span><span class="nt"> rename</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">HHID</span><span class="p">:</span><span class="w"> </span><span class="nv">household_id</span><span class="p p-Indicator">,</span><span class="nt"> TAZ</span><span class="p">:</span><span class="w"> </span><span class="nv">home_zone</span><span class="p p-Indicator">}}</span><span class="w">   </span><span class="c1"># home_zone is a link: this column fills it</span>
+<span class="w">  </span><span class="nt">persons</span><span class="p">:</span><span class="w">    </span><span class="p p-Indicator">{</span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="nv">persons</span><span class="p p-Indicator">,</span><span class="nt"> rename</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">PERID</span><span class="p">:</span><span class="w"> </span><span class="nv">person_id</span><span class="p p-Indicator">}}</span>
+</pre></div>
+</div>
+<p>The files are in the project's <code class="docutils literal notranslate"><span class="pre">inputs/</span></code> folder. Data that lies elsewhere stays there: name its folder once, in
+<a class="reference internal" href="../cli.html#local-yaml"><span class="std std-ref">local.yaml</span></a> (<code class="docutils literal notranslate"><span class="pre">inputs_dir:</span> <span class="pre">~/data/mtc</span></code>) or for one run (<code class="docutils literal notranslate"><span class="pre">--inputs-dir</span> <span class="pre">~/data/mtc</span></code>).</p>
+<p>Most entries need only <code class="docutils literal notranslate"><span class="pre">file</span></code> and <code class="docutils literal notranslate"><span class="pre">rename</span></code>. All the keys:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Key</p></th>
+<th class="head"><p>What it does</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">file</span></code></p></td>
+<td><p>The table's file, in the inputs folder. Without <code class="docutils literal notranslate"><span class="pre">.parquet</span></code> or <code class="docutils literal notranslate"><span class="pre">.csv</span></code>, the Parquet file when there is one, else the CSV</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">rename</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{name</span> <span class="pre">in</span> <span class="pre">the</span> <span class="pre">file:</span> <span class="pre">name</span> <span class="pre">in</span> <span class="pre">the</span> <span class="pre">table}</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">links</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">{link:</span> <span class="pre">column}</span></code>: the column holding the target's key. The default is the column named like the link, or like it with <code class="docutils literal notranslate"><span class="pre">_id</span></code> (<code class="docutils literal notranslate"><span class="pre">household_id</span></code> fills <code class="docutils literal notranslate"><span class="pre">household</span></code>). A null stops the run, unless entities.yaml says <code class="docutils literal notranslate"><span class="pre">missing:</span> <span class="pre">ok</span></code> at the link</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">comment</span></code>, <code class="docutils literal notranslate"><span class="pre">number_rows</span></code></p></td>
+<td><p>For a CSV: lines that start with this are comments; a file with no key column gets its row numbers from 0</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">python</span></code>, <code class="docutils literal notranslate"><span class="pre">args</span></code></p></td>
+<td><p>One function for one table (<a class="reference internal" href="#adapters">below</a>)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Tables load in the order written, so list the tables that others link to first. A table
+that links to the households, or to a table with <code class="docutils literal notranslate"><span class="pre">python:</span></code>, keeps only the rows that point to a kept
+row, and so do the tables that link to it: a <a class="reference internal" href="#run-on-a-sample">sample</a> of households takes along its
+persons, and their tours. Where a row links to several households or persons, as a lift does to its driver and its rider,
+it is in the sample only when all of them are. The <code class="docutils literal notranslate"><span class="pre">persons</span></code> always come with their household: another link of a person
+that leads out of the sample, such as <code class="docutils literal notranslate"><span class="pre">parents</span></code>, is unset, and so is a link from a table to itself, such as a person's
+<code class="docutils literal notranslate"><span class="pre">friend</span></code>. A model that reads through such a link leaves out the persons who have none (<code class="docutils literal notranslate"><span class="pre">filter:</span> <span class="pre">1</span> <span class="pre">-</span> <span class="pre">isnull(parents)</span></code>). A person
+who points to a row that a <code class="docutils literal notranslate"><span class="pre">python:</span></code> function left out goes with it, and one whom a <code class="docutils literal notranslate"><span class="pre">data:</span></code> function makes stops the run. A row
+that points to one the file never had, as a person whose household is missing, stops the run too. A column the file has and
+the table doesn't declare is left out. A declared column the file lacks starts empty (the columns models choose).</p>
+<p>Skims are not inputs here: <code class="docutils literal notranslate"><span class="pre">skims:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> names the run's store
+(see <a class="reference internal" href="../skims.html"><span class="std std-doc">the skims catalog</span></a>).</p>
+<section id="say-where-the-files-come-from">
+<h3>Say where the files come from<a class="headerlink" href="#say-where-the-files-come-from" title="Link to this heading">¶</a></h3>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="../_static/video/project-data.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/beb4da7a1d4ec629ed1e4f7b68185788fdb8b1b4/videos/project-data.mp4" aria-label="Video: Get a project&#x27;s data with one command, 0:49"></video>
+<figcaption><strong>Video, 0:49.</strong> Name where a project&#x27;s data files are, and bring them with choicegraph fetch: the download is checked, and another file is refused. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="../videos.html">All videos</a></figcaption>
+</figure>
+<p>Data files are not kept with a project. <code class="docutils literal notranslate"><span class="pre">fetch:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> says where they come from, so that whoever opens the project next
+gets the same ones. Put them in one <code class="docutils literal notranslate"><span class="pre">.tar.gz</span></code> or <code class="docutils literal notranslate"><span class="pre">.zip</span></code>, and give its address and its checksum:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">fetch</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">the survey</span><span class="p">:</span><span class="w">                                  </span><span class="c1"># what it brings, in your words</span>
+<span class="w">    </span><span class="nt">files</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">households</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">persons</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">skims.omx</span><span class="p p-Indicator">]</span><span class="w">    </span><span class="c1"># as inputs: and skims: name them</span>
+<span class="w">    </span><span class="nt">from</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">https://example.org/survey-1.tar.gz</span>
+<span class="w">    </span><span class="nt">sha256</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08</span>
+</pre></div>
+</div>
+<div class="cg-figure">
+<svg role="img" aria-label="project.yaml names an address and a checksum. The file is downloaded, by choicegraph fetch or by Get it in the app, and its checksum compared. The same: the files go to inputs/ and a run can start. Another: it stops, and no file is changed" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 210" font-family="Inter, system-ui, sans-serif" font-size="12.5" fill="var(--cg-mid, #5e596b)">
+  <defs><marker id="fetch-fetch-tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--cg-mid, #5e596b)"/></marker></defs>
+  <rect width="720" height="210" rx="6" fill="var(--cg-paper, #ffffff)"/>
+  <rect x="12" y="24" width="150" height="62" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="87.0" y="50" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">project.yaml</text>
+  <text x="87.0" y="70" text-anchor="middle">address and checksum</text>
+  <rect x="198" y="24" width="150" height="62" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="273.0" y="50" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Download</text>
+  <text x="273.0" y="70" text-anchor="middle">fetch, or Get it</text>
+  <rect x="384" y="24" width="140" height="62" rx="6" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-rest, #9a96a6)"/>
+  <text x="454.0" y="50" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Same checksum?</text>
+  <text x="454.0" y="70" text-anchor="middle">SHA-256</text>
+  <rect x="570" y="24" width="138" height="62" rx="6" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)"/>
+  <text x="639.0" y="50" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">inputs/</text>
+  <text x="639.0" y="70" text-anchor="middle">a run can start</text>
+  <rect x="384" y="134" width="140" height="62" rx="6" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-second, #e8641b)"/>
+  <text x="454.0" y="160" text-anchor="middle" class="cg-name" font-weight="600" font-size="14" fill="var(--cg-ink, #17141f)">Stop</text>
+  <text x="454.0" y="180" text-anchor="middle">no file is changed</text>
+  <path d="M162 55H196" fill="none" stroke="var(--cg-mid, #5e596b)" marker-end="url(#fetch-fetch-tip)"/>
+  <path d="M348 55H382" fill="none" stroke="var(--cg-mid, #5e596b)" marker-end="url(#fetch-fetch-tip)"/>
+  <path d="M524 55H568" fill="none" stroke="var(--cg-mid, #5e596b)" marker-end="url(#fetch-fetch-tip)"/>
+  <path d="M454 86V132" fill="none" stroke="var(--cg-mid, #5e596b)" marker-end="url(#fetch-fetch-tip)"/>
+  <text x="544" y="47" text-anchor="middle">yes</text><text x="465" y="114">no</text>
+</svg>
+</div>
+<p><a class="reference internal" href="../cli.html#fetch"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">fetch</span></code></span></a> downloads what is missing, and so does <strong>Get it</strong> in <a class="reference internal" href="../ui-run.html#when-the-button-is-grey"><span class="std std-ref">the browser app</span></a>.</p>
+<ul class="simple">
+<li><p><strong>Everybody gets the same files.</strong> A file with another checksum is refused. To print the checksum of yours: <code class="docutils literal notranslate"><span class="pre">shasum</span> <span class="pre">-a</span> <span class="pre">256</span> <span class="pre">FILE</span></code>, or <code class="docutils literal notranslate"><span class="pre">certutil</span> <span class="pre">-hashfile</span> <span class="pre">FILE</span> <span class="pre">SHA256</span></code> on Windows.</p></li>
+<li><p><strong>New data gets a new address and a new checksum.</strong> Whoever has the files of the old ones is told so by <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code>.</p></li>
+<li><p><strong>The files go to the inputs folder.</strong> <code class="docutils literal notranslate"><span class="pre">to:</span> <span class="pre">&quot;{here}/data&quot;</span></code> names another one; <code class="docutils literal notranslate"><span class="pre">{here}</span></code> is the folder of this <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>.</p></li>
+<li><p><strong>The address may be of one file</strong> that is no archive, such as <code class="docutils literal notranslate"><span class="pre">https://example.org/skims.omx</span></code>.</p></li>
+</ul>
+<details>
+<summary>With a command of your own</summary>
+<p>Where the files have to be made, or come from several places, give a command in place of the address:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">fetch</span><span class="p">:</span>
+<span class="w">  </span><span class="l l-Scalar l-Scalar-Plain">the example's data</span><span class="p p-Indicator">:</span><span class="w">                          </span><span class="c1"># what the command brings, in your words</span>
+<span class="w">    </span><span class="nt">files</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">land_use</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">households</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">persons</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">skims.omx</span><span class="p p-Indicator">]</span><span class="w">   </span><span class="c1"># as inputs: and skims: name them</span>
+<span class="w">    </span><span class="nt">command</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">curl -fsSL --create-dirs --output-dir {inputs} --remote-name-all "https://example.org/{land_use.csv,...}"</span>
+</pre></div>
+</div>
+<p>While one of the files is not there, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code>, a run and the browser app name it with this
+command. Only the app runs it, when you press <strong>Get it</strong>: <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">fetch</span></code> shows it, as it is code of the project's own.</p>
+<p>In the command, <code class="docutils literal notranslate"><span class="pre">{inputs}</span></code> is the folder that the run reads its inputs from, <code class="docutils literal notranslate"><span class="pre">{here}</span></code> the folder of this <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>
+and <code class="docutils literal notranslate"><span class="pre">{python}</span></code> the Python that choicegraph runs on. They are filled in as whole paths, so the command works from any folder.
+Every other brace stays as you wrote it. A project that extends another keeps its commands, also for the files that it reads from the
+other's <code class="docutils literal notranslate"><span class="pre">inputs/</span></code>, and <code class="docutils literal notranslate"><span class="pre">NAME:</span> <span class="pre">null</span></code> takes one out.</p>
+</details>
+</section>
+<section id="over-another-project">
+<span id="over-another-project-s-inputs"></span><span id="over-another-projects-inputs"></span><h3>Over another project's inputs<a class="headerlink" href="#over-another-project" title="Link to this heading">¶</a></h3>
+<p>A <a class="reference internal" href="../scenarios.html"><span class="std std-doc">scenario</span></a>, and a project that <a class="reference internal" href="../concepts/changing-a-project.html#extending-another-project"><span class="std std-ref">extends</span></a> another, write
+only what differs from the entry below. The keys they do not name stay:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">inputs</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">land_use</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">land_use_2030</span><span class="w">                  </span><span class="c1"># another file; its rename:, links: and python: stay</span>
+<span class="w">  </span><span class="nt">persons</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">args</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">above</span><span class="p">:</span><span class="w"> </span><span class="nv">21</span><span class="p p-Indicator">}}</span><span class="w">             </span><span class="c1"># one argument of the adapter</span>
+<span class="w">  </span><span class="nt">households</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">python</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">}</span><span class="w">               </span><span class="c1"># null takes a key out: no adapter here</span>
+<span class="w">  </span><span class="nt">links</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">null</span><span class="w">                              </span><span class="c1"># or the whole entry</span>
+</pre></div>
+</div>
+<p>A <code class="docutils literal notranslate"><span class="pre">null</span></code> that takes nothing out is refused.</p>
+<p>The other file may have other column names. A <code class="docutils literal notranslate"><span class="pre">rename:</span></code> for a column that it does not have is left out when the file has the
+table's own name for it, or when another <code class="docutils literal notranslate"><span class="pre">rename:</span></code> gives it. Otherwise <code class="docutils literal notranslate"><span class="pre">lint</span></code> says so, with the closest column of the file or
+all of them.
+<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">config</span> <span class="pre">PROJECT</span></code> shows each entry as the run reads it, and which file gave which part.</p>
+<p>The browser app's <a class="reference internal" href="../ui-project.html#data"><span class="std std-ref">Data page</span></a> writes the entry.</p>
+</section>
+<section id="what-the-models-need-from-inputs">
+<h3>What the models need from inputs<a class="headerlink" href="#what-the-models-need-from-inputs" title="Link to this heading">¶</a></h3>
+<p>The graph knows what every step reads and writes, so a column (or link) that some step reads
+before any step writes it must come from an input. Three places say which:</p>
+<ul>
+<li><p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">tables</span> <span class="pre">PROJECT</span></code> marks each of them in its table, with the step that reads it first,
+next to its type, unit and codes from <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span> <span class="pre">PROJECT</span></code> reads the header of each <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> file that is there (no rows are
+loaded) and names every needed column the file lacks once renamed, or a table with no entry,
+with a close name when there is one:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>project.yaml: inputs.households: households.parquet has no 'HHT', which mandatory_tour_frequency reads; did you mean 'HHTX'? Rename it under rename:
+</pre></div>
+</div>
+</li>
+<li><p>A run checks the loaded tables before any model runs and stops with one report when a needed
+column is missing or no row holds a value in it:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>input checks found 1 problem:
+  persons.work_zone: no row has a value; work_from_home reads it
+</pre></div>
+</div>
+</li>
+</ul>
+<p>A table whose rows a step makes (tours, trips) needs nothing from inputs. A model kind that writes
+a column the spec does not name must say so with its <code class="docutils literal notranslate"><span class="pre">writes()</span></code>, or the column would be reported as
+missing. These checks run for projects that use <code class="docutils literal notranslate"><span class="pre">inputs:</span></code>; a project whose <code class="docutils literal notranslate"><span class="pre">data:</span></code> function loads
+the data is not asked.</p>
+</section>
+<section id="adapters">
+<span id="id1"></span><h3>Adapters<a class="headerlink" href="#adapters" title="Link to this heading">¶</a></h3>
+<p>An input that needs real work to read, such as a population synthesiser's output in an
+unusual shape, names a Python function, <code class="docutils literal notranslate"><span class="pre">file.py:function</span></code> from the project folder:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">inputs</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">persons</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">synthpop.csv</span>
+<span class="w">    </span><span class="nt">python</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">adapters.py:read_synthpop</span>
+<span class="w">    </span><span class="nt">args</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">above</span><span class="p">:</span><span class="w"> </span><span class="s">"{limit}"</span><span class="p p-Indicator">}</span><span class="w">          </span><span class="c1"># keyword arguments; {option} is filled in</span>
+</pre></div>
+</div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">def</span><span class="w"> </span><span class="nf">read_synthpop</span><span class="p">(</span><span class="n">world</span><span class="p">,</span> <span class="n">table</span><span class="p">,</span> <span class="n">above</span><span class="p">):</span>
+    <span class="k">return</span> <span class="n">table</span><span class="o">.</span><span class="n">filter</span><span class="p">(</span><span class="n">table</span><span class="p">[</span><span class="s2">"age"</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">above</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>The function gets the table as read and renamed, and returns the table to
+use, which is checked like any other. A function that reads files of its own takes an argument named <code class="docutils literal notranslate"><span class="pre">inputs_dir</span></code>, <code class="docutils literal notranslate"><span class="pre">skims_dir</span></code>
+or <code class="docutils literal notranslate"><span class="pre">project</span></code>, and gets that folder. With no <code class="docutils literal notranslate"><span class="pre">file:</span></code>, <code class="docutils literal notranslate"><span class="pre">table</span></code> is <code class="docutils literal notranslate"><span class="pre">None</span></code> and the function
+makes the table. The project's <a class="reference internal" href="../concepts/packages.html#projects"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">data:</span></code></span></a> function, if it
+has one, runs after <code class="docutils literal notranslate"><span class="pre">inputs:</span></code>. It may add rows for every household of a file: those of a household that
+the run's <code class="docutils literal notranslate"><span class="pre">sample:</span></code>, or a process of <code class="docutils literal notranslate"><span class="pre">--workers</span></code>, does not hold are left out, as the rows of a file are.</p>
+<details>
+<summary>A <code>data:</code> function with <code>--workers</code></summary>
+<p>Its tables may hold a part of the households, so work out a mean over all of them in the <code class="docutils literal notranslate"><span class="pre">python:</span></code> function of their file, which always
+gets the whole table.</p>
+<p>A row that it makes for some households only, such as the lodger of a household, takes its key from the row it is for, above
+every key of the file: <code class="docutils literal notranslate"><span class="pre">10**9</span> <span class="pre">+</span> <span class="pre">household_id</span></code>. With <code class="docutils literal notranslate"><span class="pre">world.new_keys</span></code>, which counts on from the file's last key, two processes
+of <code class="docutils literal notranslate"><span class="pre">--workers</span></code> that each number the lodgers of their own households would give one key twice, and the run stops.</p>
+</details>
+<p id="random-inputs">Some inputs are random draws, such as ActivitySim's value of time, drawn per
+household around its income group's median. A column says so where it is declared, in <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">households</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">household_id</span>
+<span class="w">  </span><span class="nt">attrs</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">vot_draw</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="nv">float</span><span class="p p-Indicator">,</span><span class="nt"> draw</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">normal</span><span class="p">:</span><span class="w"> </span><span class="nv">vot</span><span class="p p-Indicator">}}</span><span class="w">   </span><span class="c1"># or {uniform: name}, a number between 0 and 1</span>
+</pre></div>
+</div>
+<p>Each draw depends only on the project's <code class="docutils literal notranslate"><span class="pre">seed</span></code>, the name (<code class="docutils literal notranslate"><span class="pre">vot</span></code>) and the household's id. An adapter draws the same way
+with <code class="docutils literal notranslate"><span class="pre">world.draw(name,</span> <span class="pre">keys)</span></code>, uniform numbers, one per key.
+Changing the seed changes them, and dropping or adding rows changes no one else's
+draw.</p>
+</section>
+<section id="run-on-a-sample">
+<h3>Run on a sample<a class="headerlink" href="#run-on-a-sample" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">sample:</span></code> at the top of <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> says how many households a run uses, and <code class="docutils literal notranslate"><span class="pre">--sample</span></code> says it for one run:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p><code class="docutils literal notranslate"><span class="pre">sample:</span></code> or <code class="docutils literal notranslate"><span class="pre">--sample</span></code></p></th>
+<th class="head"><p>the households a run uses</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>left out, or <code class="docutils literal notranslate"><span class="pre">all</span></code></p></td>
+<td><p>every one</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">5000</span></code></p></td>
+<td><p>5,000 at random</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">10%</span></code></p></td>
+<td><p>a random tenth</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">&quot;[12,</span> <span class="pre">15]&quot;</span></code></p></td>
+<td><p>these two</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">mine.csv</span></code></p></td>
+<td><p>the ids that the file lists, in a column named like the households' key (blank rows left out)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The draw depends on the project's <code class="docutils literal notranslate"><span class="pre">seed</span></code> and each household's id, so runs with one
+seed use the same households, whatever the file's order, and a bigger sample holds every
+household of a smaller one. <code class="docutils literal notranslate"><span class="pre">od_matrices</span></code> divides trips by the sampled share, so an
+assignment gets everyone's demand, but not with <a class="reference internal" href="loops.html#od-matrices"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">expand:</span> <span class="pre">false</span></code></span></a> and not for households picked by id.</p>
+<details>
+<summary>In a project whose <code>data:</code> function makes the households</summary>
+<p>A function with an argument named <code class="docutils literal notranslate"><span class="pre">sample</span></code> gets the setting (a list of ids for a file) and draws by itself
+(<code class="docutils literal notranslate"><span class="pre">world.sample(&quot;households&quot;,</span> <span class="pre">hh,</span> <span class="pre">sample)</span></code>, which saves loading the others). For any other the households are drawn once it has run.</p>
+</details>
+</section>
+<section id="the-shapes-of-the-zones">
+<h3>The shapes of the zones<a class="headerlink" href="#the-shapes-of-the-zones" title="Link to this heading">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">map:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> names a file with the shapes of the zones, for the map of a household's day in <a class="reference internal" href="../ui.html"><span class="std std-doc">the browser app</span></a>:</p>
+<div class="cg-figure">
+<svg role="img" aria-label="The day of one person on two maps, from home to work, to a shop and home. On the left each zone is a dot. On the right the zoneshave their shapes, with a river between them and an island" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 232" font-family="Inter, system-ui, sans-serif" font-size="13">
+  <text class="cg-title" x="10" y="20">Without the shapes: a dot for each zone</text>
+  <text class="cg-title" x="380" y="20">With them: the zones as they are</text>
+  <rect x="10" y="36" width="330" height="188" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <rect x="380" y="36" width="330" height="188" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <path d="M42.6 115.1h0M34.7 70h0M37.3 148.4h0M53.6 166.3h0M39.9 190.2h0M72 202.2h0M70.1 176.6h0M71.9 142.1h0M77.1 160.4h0M88 89.8h0M76.3 117.4h0M87.1 186.1h0M89.8 163.5h0M97.6 151.1h0M99.5 136.5h0M105.9 204.8h0M106.9 174.1h0M104 116h0M120.9 61.5h0M120.3 91.6h0M159.7 71.8h0M126.2 195.4h0M119.3 143.8h0M129.3 154.2h0M132.5 119.2h0M132.5 167.2h0M145 199.2h0M151 149.8h0M165.3 137.7h0M162.5 122.2h0M153.9 175.5h0M150.8 59h0M161.5 98.5h0M159.1 208.6h0M175 197.1h0M175 155.6h0M187 168h0M191.9 65.4h0M216.5 81.3h0M185 130.7h0M196.5 138.9h0M200.1 194h0M253.1 193.3h0M213.3 142.1h0M239.2 97.7h0M236 144.1h0M253.1 155.7h0M313.4 116.2h0" stroke="var(--cg-rest, #9a96a6)" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <path d="M406.7 141.3L419.4 141.9L424.9 140.1L426.4 137.8L431.7 136.9L432.5 133.3L431.6 131L434.3 117.8L432.5 109.4L435.1 105.2L435.5 100.6L433.3 95.2L431.3 94L427.8 88.9L421.5 85.2L419.7 86.7L412.8 86.8L407.1 88.8L404.5 88L400.4 89.1L392.2 93.4L395.7 106.9L391.7 119.3L390.2 143.4ZM400.4 89.1L404.5 88L407.1 88.8L412.8 86.8L414.1 77.5L420.4 67.8L423.1 60.8L428.2 54.8L423.7 56.1L414.5 56.1L399.8 52.8L391.8 49.7L392.5 63.9L391 78.4L392.7 87.1L392.2 93.4ZM413.8 150.5L417.2 150.7L423.3 147.2L432.3 151.6L433.9 151.1L427.5 146.6L424.9 140.1L419.4 141.9L406.7 141.3L390.2 143.4L393.7 152.1L394.8 159.6L397.8 160.5L400.5 159.7ZM414.7 174.7L422.8 185.9L424.5 180.4L430.3 175.2L440.8 160.6L438.8 158.1L434.2 156.4L430.9 156.9L424.1 152.7L418.6 156.1L415.4 155.9L407.8 160.9ZM424.6 209L424.5 203.2L426.6 199.2L424.2 192L422.8 185.9L414.7 174.7L407.8 160.9L402.8 164.4L396.4 166.1L400.1 190.3L402 194.1L396.1 210.6L393.8 213.7L411.1 210.2L423.2 210.1ZM462.3 210.4L461 200.4L456.5 197.2L452 196.7L440.4 191.8L438.5 189.7L438.1 188.6L436.4 189.1L435.3 187.9L431.9 188.3L424.2 192L426.6 199.2L424.5 203.2L424.6 209L423.2 210.1L439.2 211.1L459.2 214ZM424.2 192L431.9 188.3L435.3 187.9L436.4 189.1L438.1 188.6L438.5 189.7L455.3 175.6L456.8 172.7L459.5 170.7L459.2 169.5L457.3 167.8L455.4 167.5L454.2 168.8L450.9 164.9L451.4 163.2L444.4 164.5L441.5 162.5L440.8 160.6L430.3 175.2L424.5 180.4L422.8 185.9ZM427.5 146.6L433.9 151.1L440.2 153.1L451.4 151.3L453.9 151.9L457.6 142.2L451.6 134.1L451.6 132.1L441.2 129.8L438.6 132.4L432.5 133.3L431.7 136.9L426.4 137.8L424.9 140.1ZM440.8 160.6L441.5 162.5L444.4 164.5L451.4 163.2L452.3 162.7L453.4 160.6L453.8 157.3L451.6 156.6L442.7 158.1L438.8 158.1ZM433.3 95.2L435.5 100.6L447.8 102.3L457.5 106.3L459.6 108.6L471.4 103L471.7 98.4L475 79.1L473.5 77.4L475.9 73L472.8 71.8L471.3 68.9L469.1 67.9L469.9 65L455.8 77.7L448.7 81.9L445.4 85.9L431.3 94ZM435.1 105.2L432.5 109.4L434.3 117.8L431.6 131L432.5 133.3L438.6 132.4L441.2 129.8L451.6 132.1L454.4 131.7L460.6 127.8L461 124.2L461.8 119.3L460.3 115.2L461.9 112.8L459.6 108.6L457.5 106.3L447.8 102.3L435.5 100.6ZM440.4 191.8L452 196.7L456.5 197.2L461 200.4L464.2 195.8L466 189.7L472.2 188L467.7 175.2L460.7 172.3L459.5 170.7L456.8 172.7L455.3 175.6L438.5 189.7ZM450.9 164.9L454.2 168.8L455.4 167.5L457.3 167.8L459.2 169.5L461.7 167.5L469 164.6L470.9 161.7L464.4 159.8L457.4 159.4L453.8 157.3L453.4 160.6L452.3 162.7L451.4 163.2ZM476.4 151.2L477.1 149.7L476.1 148L477.9 148.1L469.2 145.3L462.7 144.7L457.6 142.2L453.9 151.9L459.1 154.5L471.3 155.8L480.9 159.8L483.7 162.2L484.9 160.9ZM451.6 134.1L457.6 142.2L462.7 144.7L469.2 145.3L477.9 148.1L478.5 146.7L482.7 145.4L485.2 142.6L484.7 133.8L483.7 132.5L467.1 125.3L461 124.2L460.6 127.8L454.4 131.7L451.6 132.1ZM486.2 217.7L496.7 217.7L491.6 211.5L489.7 202.9L477.6 188.5L476.9 187.3L477.8 185.9L475.6 184.7L472.8 185.8L472.2 188L466 189.7L464.2 195.8L461 200.4L462.3 210.4L459.2 214L463.8 216L480.3 218.9ZM459.5 170.7L460.7 172.3L467.7 175.2L472.2 188L472.8 185.8L475.6 184.7L477.8 185.9L476.9 187.3L477.6 188.5L483.2 183.2L483.9 184.8L487 183.8L492.7 177.4L487.9 176.4L488.7 170.3L491.5 165.9L489.5 163.6L485.3 167.9L483.4 168.3L478.7 164.6L470.9 161.7L469 164.6L461.7 167.5L459.2 169.5ZM461.9 112.8L460.3 115.2L461.8 119.3L461 124.2L467.1 125.3L483.7 132.5L485.3 127.3L484.3 124.3L488.1 117L486.2 115.7L485.1 111.3L478.1 103.1L477.6 101.1L471.7 98.4L471.4 103L459.6 108.6ZM463.8 49.3L464.4 52.4L467.9 55.6L469.9 65L469.1 67.9L471.3 68.9L472.8 71.8L475.9 73L492.3 76.5L502.8 82.9L507.5 83.4L511.2 80L510.2 70.2L512.9 60.6L510.9 46.8L492.3 47.2L477.6 45.1L465.2 46.1ZM477.6 101.1L478.1 103.1L485.1 111.3L493.6 106.6L498.3 106.3L503.2 101.2L512.4 99.8L510.1 95.4L509.8 91.4L511.8 87.9L510.2 83.7L507.5 83.4L502.8 82.9L492.3 76.5L475.9 73L473.5 77.4L475 79.1L471.7 98.4ZM507.5 83.4L510.2 83.7L511.8 87.9L512.6 86.9L519 86.8L522.1 84.6L528.7 82.6L540.9 82.6L543.5 62.4L542 57.6L542.7 49.2L537.1 50.3L536.3 54.4L533.4 58.1L520.3 68.6L511.2 80ZM489.7 202.9L491.6 211.5L496.7 217.7L503.4 217.8L505.8 211.9L507.8 196L506 191.6L506.3 186.9L507.3 182.8L509.2 183.1L506 181.2L503.1 176L492.7 177.4L487 183.8L483.9 184.8L483.2 183.2L477.6 188.5ZM484.9 160.9L486.1 155.7L491.3 151.1L493.8 143.2L505.9 137L505.8 135.6L497.2 132.3L484.7 133.8L485.2 142.6L482.7 145.4L478.5 146.7L477.9 148.1L476.1 148L477.1 149.7L476.4 151.2ZM491.5 165.9L498.2 160.5L500.4 161.7L501.1 159.1L507.2 151.8L507.4 147.3L505.8 143.4L497.8 146.8L496.1 153.2L494.4 155.8L490.6 158.6L490.4 162L489.5 163.6ZM497.2 132.3L505.8 135.6L505.9 137L508 135.2L515.3 133.2L516.5 127.8L518.8 126.5L520.6 122.7L518.2 118.8L518.3 113.9L515.1 104.3L510.6 102L510.2 100.4L512.4 99.8L503.2 101.2L498.3 106.3L493.6 106.6L485.1 111.3L486.2 115.7L488.1 117L484.3 124.3L485.3 127.3L483.7 132.5L484.7 133.8ZM488.7 170.3L487.9 176.4L492.7 177.4L503.1 176L506 181.2L507.6 173.9L514.7 167.1L517.6 162.3L515.5 163.1L515.2 160.6L509.1 156.4L508.8 153.4L507.2 151.8L501.1 159.1L500.4 161.7L498.2 160.5L491.5 165.9ZM521.4 208.3L528.2 193.9L528.3 192.1L526.1 190.3L528.4 190.8L528.5 188.2L520.9 187.7L517.1 183.7L513.6 182.2L510.2 184L509.2 183.1L507.3 182.8L506.3 186.9L506 191.6L507.8 196L505.8 211.9L503.4 217.8L511.4 218.2ZM507.4 147.3L507.2 151.8L508.8 153.4L509.1 156.4L515.2 160.6L515.5 163.1L517.6 162.3L522.5 165.2L523.2 163.4L525.5 162.6L529.9 164.1L531.4 162.8L530.3 157.8L533.8 151.2L535.5 144.7L529.6 139.2L520.5 134.1L519.2 137.7L509.8 140.5L505.8 143.4ZM529.6 139.2L535.5 144.7L537.7 145.9L546.6 139.7L545.3 134.6L542 134.9L533.6 131.2L530.2 133.1L525.7 133.3L522.2 131.9L520.5 134.1ZM544.1 121.9L543.3 118L541.5 118.8L542.9 117.7L541.5 115.8L538.8 115.1L537.5 117.6L525.9 117.1L518.3 113.9L518.2 118.8L520.6 122.7L518.8 126.5L521.7 126L526.6 128.1L529.2 127.9L534.1 125.5L543.4 129.7L548.6 129.4ZM513.6 182.2L517.1 183.7L520.9 187.7L528.5 188.2L532.5 186.9L533.3 185L535.8 184.8L535.4 182.3L540 177.7L541.2 174.6L539.6 172.6L539.2 173.3L536.5 172L535.2 169.9L536.9 166.7L531.4 162.8L529.9 164.1L525.5 162.6L523.2 163.4L522.5 165.2L517.6 162.3L514.7 167.1L507.6 173.9L506 181.2L509.2 183.1L510.2 184ZM512.9 60.6L510.2 70.2L511.2 80L520.3 68.6L533.4 58.1L536.3 54.4L537.1 50.3L510.9 46.8ZM509.8 91.4L510.1 95.4L512.4 99.8L510.2 100.4L510.6 102L515.1 104.3L518.3 113.9L525.9 117.1L537.5 117.6L538.8 115.1L550 101.2L550.9 98.1L555.9 93.3L553.8 90.9L554.2 89.8L550.3 86.3L547 84.7L542.5 84.4L540.9 82.6L528.7 82.6L522.1 84.6L519 86.8L512.6 86.9L511.8 87.9ZM540.1 209L535.3 200.8L528.2 193.9L521.4 208.3L511.4 218.2L545.9 213.3ZM535.3 200.8L540.1 209L545.9 213.3L562.9 211.6L561.4 204.7L556.5 199.8L555.7 194.7L546.8 181.7L542.9 178.9L542.8 176.9L540 177.7L535.4 182.3L535.8 184.8L533.3 185L532.5 186.9L528.5 188.2L528.4 190.8L526.1 190.3L528.3 192.1L528.2 193.9ZM536.9 166.7L535.2 169.9L536.5 172L539.2 173.3L539.6 172.6L541 169.8L544.5 167.7L546.9 164.5L551 163L554.3 158.3L560.4 154.9L567 149.1L565.7 148L567.7 144.6L566 146.1L562.1 146.9L559.3 146.8L552.9 150.1L550.4 149.9L547.2 145.3L546.6 139.7L537.7 145.9L535.5 144.7L533.8 151.2L530.3 157.8L531.4 162.8ZM541.2 174.6L540 177.7L542.8 176.9L542.9 178.9L546.8 181.7L550.4 180L562.2 178.2L569.7 175.2L568.2 162.3L571 153.7L569.4 154.7L567.7 151.9L567.8 148.8L567 149.1L560.4 154.9L554.3 158.3L551 163L546.9 164.5L544.5 167.7L541 169.8L539.6 172.6ZM542 57.6L543.5 62.4L540.9 82.6L542.5 84.4L547 84.7L550.3 86.3L554.2 89.8L555.4 90.2L562.1 85.3L585.9 63.2L595.6 50.5L587.3 51.6L551.3 48L542.7 49.2ZM554.2 89.8L553.8 90.9L555.9 93.3L573.8 116.8L578.4 118L600.3 82L614.3 66.8L619.7 57.5L618.3 56.1L618 52.2L619.8 51.7L595.6 50.5L585.9 63.2L562.1 85.3L555.4 90.2ZM548.6 129.4L550.1 131.2L552.1 142.2L555.9 142.8L562.8 132.6L562.6 128.2L560.2 124.5L561.1 122.3L549.3 123L544.1 121.9ZM562.1 146.9L566 146.1L571.8 129.8L568 128.8L567.6 134.8L564 139.2L563.6 141.2L561.7 144.7L559.3 146.8ZM555.7 194.7L556.5 199.8L561.4 204.7L562.9 211.6L573.6 209.8L581.2 207L589.8 208.6L592.9 202.4L587.3 193.4L569.7 175.2L562.2 178.2L550.4 180L546.8 181.7ZM629.1 169.3L618.9 170.1L608.4 167.8L607.1 179.6L600.5 191.7L594.8 198L592.9 202.4L589.8 208.6L597.6 208.4L609.5 212.8L627.3 216.2L645.8 215.7L643.7 208.7L643.5 200.8L645.7 198.2L646.2 195.2L645 192L648.2 178.9L647.1 177L649.8 173.7L648 173.7ZM565.7 148L567 149.1L567.8 148.8L567.7 151.9L569.4 154.7L571 153.7L587.3 158L589.9 157L597.7 158.9L598.1 149.5L594.3 134.6L596.1 126.6L594.6 125.3L590 126.2L583.4 122.4L576.3 129.8L571.8 129.8L566 146.1L567.7 144.6ZM580.6 117.2L583.9 117.1L591.2 120.8L596 119.9L601.4 123.1L602.6 125.4L611.5 127.9L617.6 124.4L621.2 124.7L613.4 121.2L613.8 113.7L615.7 114.4L620.4 113.4L624.7 111L632.6 85.4L634.7 83L633.8 83.7L628.6 82.1L626.6 80.8L626.9 79.7L624.5 78.7L624.3 79.7L623.1 63.1L619.7 57.5L614.3 66.8L600.3 82L578.4 118L579 119.5ZM594.3 134.6L598.1 149.5L597.7 158.9L602.2 157.7L608.3 167.5L612.7 149.6L621.4 130L618.7 129.9L611.4 133.2L599.7 131.4L597.8 127.4L596.1 126.6ZM608.4 167.8L618.9 170.1L629.1 169.3L648 173.7L642.3 168.7L640 168.5L637.3 163.8L634.3 161.4L633.7 156.8L629.4 156.9L628.6 155.7L627.5 152.5L627.8 147.7L629.6 145.1L628.2 142.9L627.9 137.7L626.8 134.1L623.6 130.3L621.4 130L612.7 149.6L608.3 167.5ZM671.8 87.7L674.8 90.9L677.9 90.5L687.2 92.5L693.8 95.7L694.7 102.1L693.7 119.3L694.4 122.3L699.8 127.7L697.6 133.1L690.5 134.6L688.9 138.2L688.5 143.8L685.8 147.7L673.1 132.2L673.5 129.8L670.8 127.7L672.3 124L670.3 109L672.8 94.6Z" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="0.8" stroke-linejoin="round" fill-rule="evenodd"/>
+  <path d="M419.7 86.7L421.5 85.2L427.8 88.9L431.3 94L445.4 85.9L448.7 81.9L455.8 77.7L469.9 65L467.9 55.6L464.4 52.4L463.8 49.3L465.2 46.1L451.5 46.5L445.9 49.6L428.2 54.8L423.1 60.8L420.4 67.8L414.1 77.5L412.8 86.8ZM587.3 193.4L592.9 202.4L594.8 198L600.5 191.7L607.1 179.6L608.4 167.8L608.3 167.5L602.2 157.7L597.7 158.9L589.9 157L587.3 158L571 153.7L568.2 162.3L569.7 175.2ZM561.1 122.3L569.7 121.7L572 124.5L574.3 124.8L579 119.5L578.4 118L573.8 116.8L555.9 93.3L550.9 98.1L550 101.2L538.8 115.1L541.5 115.8L542.9 117.7L541.5 118.8L543.3 118L544.1 121.9L549.3 123Z" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)" stroke-width="1.2" stroke-linejoin="round" fill-rule="evenodd"/>
+  <path d="M71.6 68.5L218.8 173.9L187.5 112.3Z" fill="none" stroke="var(--cg-focus, #6d28e8)" stroke-width="2.2" stroke-linejoin="round"/>
+  <circle cx="71.6" cy="68.5" r="4.5" fill="var(--cg-focus, #6d28e8)"/>
+  <text aria-hidden="true" style="fill: var(--cg-box, #f8f7fa); stroke: var(--cg-box, #f8f7fa); stroke-width: 3px; stroke-linejoin: round" class="cg-name" x="71.6" y="58.5" text-anchor="middle">Home</text><text class="cg-name" x="71.6" y="58.5" text-anchor="middle">Home</text>
+  <circle cx="218.8" cy="173.9" r="4.5" fill="var(--cg-focus, #6d28e8)"/>
+  <text aria-hidden="true" style="fill: var(--cg-box, #f8f7fa); stroke: var(--cg-box, #f8f7fa); stroke-width: 3px; stroke-linejoin: round" class="cg-name" x="218.8" y="192.9" text-anchor="middle">Work</text><text class="cg-name" x="218.8" y="192.9" text-anchor="middle">Work</text>
+  <circle cx="187.5" cy="112.3" r="4.5" fill="var(--cg-focus, #6d28e8)"/>
+  <text aria-hidden="true" style="fill: var(--cg-box, #f8f7fa); stroke: var(--cg-box, #f8f7fa); stroke-width: 3px; stroke-linejoin: round" class="cg-name" x="197.5" y="106.3" text-anchor="start">Shop</text><text class="cg-name" x="197.5" y="106.3" text-anchor="start">Shop</text>
+  <path d="M441.6 68.5L588.8 173.9L557.5 112.3Z" fill="none" stroke="var(--cg-focus, #6d28e8)" stroke-width="2.2" stroke-linejoin="round"/>
+  <circle cx="441.6" cy="68.5" r="4.5" fill="var(--cg-focus, #6d28e8)"/>
+  <text aria-hidden="true" style="fill: var(--cg-paper, #ffffff); stroke: var(--cg-paper, #ffffff); stroke-width: 3px; stroke-linejoin: round" class="cg-name" x="441.6" y="58.5" text-anchor="middle">Home</text><text class="cg-name" x="441.6" y="58.5" text-anchor="middle">Home</text>
+  <circle cx="588.8" cy="173.9" r="4.5" fill="var(--cg-focus, #6d28e8)"/>
+  <text aria-hidden="true" style="fill: var(--cg-paper, #ffffff); stroke: var(--cg-paper, #ffffff); stroke-width: 3px; stroke-linejoin: round" class="cg-name" x="588.8" y="192.9" text-anchor="middle">Work</text><text class="cg-name" x="588.8" y="192.9" text-anchor="middle">Work</text>
+  <circle cx="557.5" cy="112.3" r="4.5" fill="var(--cg-focus, #6d28e8)"/>
+  <text aria-hidden="true" style="fill: var(--cg-paper, #ffffff); stroke: var(--cg-paper, #ffffff); stroke-width: 3px; stroke-linejoin: round" class="cg-name" x="567.5" y="106.3" text-anchor="start">Shop</text><text class="cg-name" x="567.5" y="106.3" text-anchor="start">Shop</text>
+</svg>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">map</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">zones</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">inputs/zones.shp</span><span class="w">          </span><span class="c1"># a file with one shape for each zone</span>
+<span class="w">  </span><span class="nt">id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">TAZ</span><span class="w">                          </span><span class="c1"># the property, or column, that holds the zone's number</span>
+<span class="w">  </span><span class="nt">credit</span><span class="p">:</span><span class="w"> </span><span class="s">"Zones:</span><span class="nv"> </span><span class="s">MTC"</span><span class="w">             </span><span class="c1"># whose shapes they are, for the corner of the map</span>
+</pre></div>
+</div>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="../_static/video/zone-map.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/28b3b51b4431e15ceb25c5117e5f90501fb191ae/videos/zone-map.mp4" aria-label="Video: Bring your own map, 1:01"></video>
+<figcaption><strong>Video, 1:01.</strong> Name the file with your zones, a shapefile, GeoPackage, GeoParquet or GeoJSON, and the browser app has a map. Recorded with the development version, December 2026; the voice is computer-generated,
+and every sentence is also on screen. <a href="../videos.html">All videos</a></figcaption>
+</figure>
+<p>Name the file you have. Choicegraph reads four kinds itself, with nothing more to install, such as GDAL:</p>
+<div class="cg-figure">
+<svg role="img" aria-label="Four files, a GeoJSON file, a shapefile, a GeoPackage and a GeoParquet file, each give the same map of the zones" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 232" font-family="Inter, system-ui, sans-serif" font-size="13">
+ <text class="cg-title" x="10" y="20">Any of these four files</text>
+ <text class="cg-title" x="380" y="20">The same map</text>
+  <rect x="10" y="36" width="262" height="44" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <path d="M24 47h10l6 6v16h-16z" fill="none" stroke="var(--cg-focus, #6d28e8)" stroke-width="1.6" stroke-linejoin="round"/>
+  <text class="cg-name" x="54" y="55">GeoJSON</text>
+  <text class="cg-sub" x="54" y="71">zones.geojson</text>
+  <path d="M276 58C326 58 316 130 364 130" fill="none" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.6"/>
+  <rect x="10" y="84" width="262" height="44" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <path d="M24 95h10l6 6v16h-16z" fill="none" stroke="var(--cg-focus, #6d28e8)" stroke-width="1.6" stroke-linejoin="round"/>
+  <text class="cg-name" x="54" y="103">Shapefile</text>
+  <text class="cg-sub" x="54" y="119">zones.shp, with .dbf and .prj</text>
+  <path d="M276 106C326 106 316 130 364 130" fill="none" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.6"/>
+  <rect x="10" y="132" width="262" height="44" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <path d="M24 143h10l6 6v16h-16z" fill="none" stroke="var(--cg-focus, #6d28e8)" stroke-width="1.6" stroke-linejoin="round"/>
+  <text class="cg-name" x="54" y="151">GeoPackage</text>
+  <text class="cg-sub" x="54" y="167">zones.gpkg</text>
+  <path d="M276 154C326 154 316 130 364 130" fill="none" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.6"/>
+  <rect x="10" y="180" width="262" height="44" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <path d="M24 191h10l6 6v16h-16z" fill="none" stroke="var(--cg-focus, #6d28e8)" stroke-width="1.6" stroke-linejoin="round"/>
+  <text class="cg-name" x="54" y="199">GeoParquet</text>
+  <text class="cg-sub" x="54" y="215">zones.parquet</text>
+  <path d="M276 202C326 202 316 130 364 130" fill="none" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.6"/>
+  <path d="M364 124.500L373 130L364 135.500Z" fill="var(--cg-rest, #9a96a6)"/>
+  <rect x="380" y="36" width="330" height="188" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
+  <path d="M406.7 141.3L419.4 141.9L424.9 140.1L426.4 137.8L431.7 136.9L432.5 133.3L431.6 131L434.3 117.8L432.5 109.4L435.1 105.2L435.5 100.6L433.3 95.2L431.3 94L427.8 88.9L421.5 85.2L419.7 86.7L412.8 86.8L407.1 88.8L404.5 88L400.4 89.1L392.2 93.4L395.7 106.9L391.7 119.3L390.2 143.4ZM400.4 89.1L404.5 88L407.1 88.8L412.8 86.8L414.1 77.5L420.4 67.8L423.1 60.8L428.2 54.8L423.7 56.1L414.5 56.1L399.8 52.8L391.8 49.7L392.5 63.9L391 78.4L392.7 87.1L392.2 93.4ZM413.8 150.5L417.2 150.7L423.3 147.2L432.3 151.6L433.9 151.1L427.5 146.6L424.9 140.1L419.4 141.9L406.7 141.3L390.2 143.4L393.7 152.1L394.8 159.6L397.8 160.5L400.5 159.7ZM414.7 174.7L422.8 185.9L424.5 180.4L430.3 175.2L440.8 160.6L438.8 158.1L434.2 156.4L430.9 156.9L424.1 152.7L418.6 156.1L415.4 155.9L407.8 160.9ZM424.6 209L424.5 203.2L426.6 199.2L424.2 192L422.8 185.9L414.7 174.7L407.8 160.9L402.8 164.4L396.4 166.1L400.1 190.3L402 194.1L396.1 210.6L393.8 213.7L411.1 210.2L423.2 210.1ZM462.3 210.4L461 200.4L456.5 197.2L452 196.7L440.4 191.8L438.5 189.7L438.1 188.6L436.4 189.1L435.3 187.9L431.9 188.3L424.2 192L426.6 199.2L424.5 203.2L424.6 209L423.2 210.1L439.2 211.1L459.2 214ZM424.2 192L431.9 188.3L435.3 187.9L436.4 189.1L438.1 188.6L438.5 189.7L455.3 175.6L456.8 172.7L459.5 170.7L459.2 169.5L457.3 167.8L455.4 167.5L454.2 168.8L450.9 164.9L451.4 163.2L444.4 164.5L441.5 162.5L440.8 160.6L430.3 175.2L424.5 180.4L422.8 185.9ZM427.5 146.6L433.9 151.1L440.2 153.1L451.4 151.3L453.9 151.9L457.6 142.2L451.6 134.1L451.6 132.1L441.2 129.8L438.6 132.4L432.5 133.3L431.7 136.9L426.4 137.8L424.9 140.1ZM440.8 160.6L441.5 162.5L444.4 164.5L451.4 163.2L452.3 162.7L453.4 160.6L453.8 157.3L451.6 156.6L442.7 158.1L438.8 158.1ZM433.3 95.2L435.5 100.6L447.8 102.3L457.5 106.3L459.6 108.6L471.4 103L471.7 98.4L475 79.1L473.5 77.4L475.9 73L472.8 71.8L471.3 68.9L469.1 67.9L469.9 65L455.8 77.7L448.7 81.9L445.4 85.9L431.3 94ZM435.1 105.2L432.5 109.4L434.3 117.8L431.6 131L432.5 133.3L438.6 132.4L441.2 129.8L451.6 132.1L454.4 131.7L460.6 127.8L461 124.2L461.8 119.3L460.3 115.2L461.9 112.8L459.6 108.6L457.5 106.3L447.8 102.3L435.5 100.6ZM440.4 191.8L452 196.7L456.5 197.2L461 200.4L464.2 195.8L466 189.7L472.2 188L467.7 175.2L460.7 172.3L459.5 170.7L456.8 172.7L455.3 175.6L438.5 189.7ZM450.9 164.9L454.2 168.8L455.4 167.5L457.3 167.8L459.2 169.5L461.7 167.5L469 164.6L470.9 161.7L464.4 159.8L457.4 159.4L453.8 157.3L453.4 160.6L452.3 162.7L451.4 163.2ZM476.4 151.2L477.1 149.7L476.1 148L477.9 148.1L469.2 145.3L462.7 144.7L457.6 142.2L453.9 151.9L459.1 154.5L471.3 155.8L480.9 159.8L483.7 162.2L484.9 160.9ZM451.6 134.1L457.6 142.2L462.7 144.7L469.2 145.3L477.9 148.1L478.5 146.7L482.7 145.4L485.2 142.6L484.7 133.8L483.7 132.5L467.1 125.3L461 124.2L460.6 127.8L454.4 131.7L451.6 132.1ZM486.2 217.7L496.7 217.7L491.6 211.5L489.7 202.9L477.6 188.5L476.9 187.3L477.8 185.9L475.6 184.7L472.8 185.8L472.2 188L466 189.7L464.2 195.8L461 200.4L462.3 210.4L459.2 214L463.8 216L480.3 218.9ZM459.5 170.7L460.7 172.3L467.7 175.2L472.2 188L472.8 185.8L475.6 184.7L477.8 185.9L476.9 187.3L477.6 188.5L483.2 183.2L483.9 184.8L487 183.8L492.7 177.4L487.9 176.4L488.7 170.3L491.5 165.9L489.5 163.6L485.3 167.9L483.4 168.3L478.7 164.6L470.9 161.7L469 164.6L461.7 167.5L459.2 169.5ZM461.9 112.8L460.3 115.2L461.8 119.3L461 124.2L467.1 125.3L483.7 132.5L485.3 127.3L484.3 124.3L488.1 117L486.2 115.7L485.1 111.3L478.1 103.1L477.6 101.1L471.7 98.4L471.4 103L459.6 108.6ZM463.8 49.3L464.4 52.4L467.9 55.6L469.9 65L469.1 67.9L471.3 68.9L472.8 71.8L475.9 73L492.3 76.5L502.8 82.9L507.5 83.4L511.2 80L510.2 70.2L512.9 60.6L510.9 46.8L492.3 47.2L477.6 45.1L465.2 46.1ZM477.6 101.1L478.1 103.1L485.1 111.3L493.6 106.6L498.3 106.3L503.2 101.2L512.4 99.8L510.1 95.4L509.8 91.4L511.8 87.9L510.2 83.7L507.5 83.4L502.8 82.9L492.3 76.5L475.9 73L473.5 77.4L475 79.1L471.7 98.4ZM507.5 83.4L510.2 83.7L511.8 87.9L512.6 86.9L519 86.8L522.1 84.6L528.7 82.6L540.9 82.6L543.5 62.4L542 57.6L542.7 49.2L537.1 50.3L536.3 54.4L533.4 58.1L520.3 68.6L511.2 80ZM489.7 202.9L491.6 211.5L496.7 217.7L503.4 217.8L505.8 211.9L507.8 196L506 191.6L506.3 186.9L507.3 182.8L509.2 183.1L506 181.2L503.1 176L492.7 177.4L487 183.8L483.9 184.8L483.2 183.2L477.6 188.5ZM484.9 160.9L486.1 155.7L491.3 151.1L493.8 143.2L505.9 137L505.8 135.6L497.2 132.3L484.7 133.8L485.2 142.6L482.7 145.4L478.5 146.7L477.9 148.1L476.1 148L477.1 149.7L476.4 151.2ZM491.5 165.9L498.2 160.5L500.4 161.7L501.1 159.1L507.2 151.8L507.4 147.3L505.8 143.4L497.8 146.8L496.1 153.2L494.4 155.8L490.6 158.6L490.4 162L489.5 163.6ZM497.2 132.3L505.8 135.6L505.9 137L508 135.2L515.3 133.2L516.5 127.8L518.8 126.5L520.6 122.7L518.2 118.8L518.3 113.9L515.1 104.3L510.6 102L510.2 100.4L512.4 99.8L503.2 101.2L498.3 106.3L493.6 106.6L485.1 111.3L486.2 115.7L488.1 117L484.3 124.3L485.3 127.3L483.7 132.5L484.7 133.8ZM488.7 170.3L487.9 176.4L492.7 177.4L503.1 176L506 181.2L507.6 173.9L514.7 167.1L517.6 162.3L515.5 163.1L515.2 160.6L509.1 156.4L508.8 153.4L507.2 151.8L501.1 159.1L500.4 161.7L498.2 160.5L491.5 165.9ZM521.4 208.3L528.2 193.9L528.3 192.1L526.1 190.3L528.4 190.8L528.5 188.2L520.9 187.7L517.1 183.7L513.6 182.2L510.2 184L509.2 183.1L507.3 182.8L506.3 186.9L506 191.6L507.8 196L505.8 211.9L503.4 217.8L511.4 218.2ZM507.4 147.3L507.2 151.8L508.8 153.4L509.1 156.4L515.2 160.6L515.5 163.1L517.6 162.3L522.5 165.2L523.2 163.4L525.5 162.6L529.9 164.1L531.4 162.8L530.3 157.8L533.8 151.2L535.5 144.7L529.6 139.2L520.5 134.1L519.2 137.7L509.8 140.5L505.8 143.4ZM529.6 139.2L535.5 144.7L537.7 145.9L546.6 139.7L545.3 134.6L542 134.9L533.6 131.2L530.2 133.1L525.7 133.3L522.2 131.9L520.5 134.1ZM544.1 121.9L543.3 118L541.5 118.8L542.9 117.7L541.5 115.8L538.8 115.1L537.5 117.6L525.9 117.1L518.3 113.9L518.2 118.8L520.6 122.7L518.8 126.5L521.7 126L526.6 128.1L529.2 127.9L534.1 125.5L543.4 129.7L548.6 129.4ZM513.6 182.2L517.1 183.7L520.9 187.7L528.5 188.2L532.5 186.9L533.3 185L535.8 184.8L535.4 182.3L540 177.7L541.2 174.6L539.6 172.6L539.2 173.3L536.5 172L535.2 169.9L536.9 166.7L531.4 162.8L529.9 164.1L525.5 162.6L523.2 163.4L522.5 165.2L517.6 162.3L514.7 167.1L507.6 173.9L506 181.2L509.2 183.1L510.2 184ZM512.9 60.6L510.2 70.2L511.2 80L520.3 68.6L533.4 58.1L536.3 54.4L537.1 50.3L510.9 46.8ZM509.8 91.4L510.1 95.4L512.4 99.8L510.2 100.4L510.6 102L515.1 104.3L518.3 113.9L525.9 117.1L537.5 117.6L538.8 115.1L550 101.2L550.9 98.1L555.9 93.3L553.8 90.9L554.2 89.8L550.3 86.3L547 84.7L542.5 84.4L540.9 82.6L528.7 82.6L522.1 84.6L519 86.8L512.6 86.9L511.8 87.9ZM540.1 209L535.3 200.8L528.2 193.9L521.4 208.3L511.4 218.2L545.9 213.3ZM535.3 200.8L540.1 209L545.9 213.3L562.9 211.6L561.4 204.7L556.5 199.8L555.7 194.7L546.8 181.7L542.9 178.9L542.8 176.9L540 177.7L535.4 182.3L535.8 184.8L533.3 185L532.5 186.9L528.5 188.2L528.4 190.8L526.1 190.3L528.3 192.1L528.2 193.9ZM536.9 166.7L535.2 169.9L536.5 172L539.2 173.3L539.6 172.6L541 169.8L544.5 167.7L546.9 164.5L551 163L554.3 158.3L560.4 154.9L567 149.1L565.7 148L567.7 144.6L566 146.1L562.1 146.9L559.3 146.8L552.9 150.1L550.4 149.9L547.2 145.3L546.6 139.7L537.7 145.9L535.5 144.7L533.8 151.2L530.3 157.8L531.4 162.8ZM541.2 174.6L540 177.7L542.8 176.9L542.9 178.9L546.8 181.7L550.4 180L562.2 178.2L569.7 175.2L568.2 162.3L571 153.7L569.4 154.7L567.7 151.9L567.8 148.8L567 149.1L560.4 154.9L554.3 158.3L551 163L546.9 164.5L544.5 167.7L541 169.8L539.6 172.6ZM542 57.6L543.5 62.4L540.9 82.6L542.5 84.4L547 84.7L550.3 86.3L554.2 89.8L555.4 90.2L562.1 85.3L585.9 63.2L595.6 50.5L587.3 51.6L551.3 48L542.7 49.2ZM554.2 89.8L553.8 90.9L555.9 93.3L573.8 116.8L578.4 118L600.3 82L614.3 66.8L619.7 57.5L618.3 56.1L618 52.2L619.8 51.7L595.6 50.5L585.9 63.2L562.1 85.3L555.4 90.2ZM548.6 129.4L550.1 131.2L552.1 142.2L555.9 142.8L562.8 132.6L562.6 128.2L560.2 124.5L561.1 122.3L549.3 123L544.1 121.9ZM562.1 146.9L566 146.1L571.8 129.8L568 128.8L567.6 134.8L564 139.2L563.6 141.2L561.7 144.7L559.3 146.8ZM555.7 194.7L556.5 199.8L561.4 204.7L562.9 211.6L573.6 209.8L581.2 207L589.8 208.6L592.9 202.4L587.3 193.4L569.7 175.2L562.2 178.2L550.4 180L546.8 181.7ZM629.1 169.3L618.9 170.1L608.4 167.8L607.1 179.6L600.5 191.7L594.8 198L592.9 202.4L589.8 208.6L597.6 208.4L609.5 212.8L627.3 216.2L645.8 215.7L643.7 208.7L643.5 200.8L645.7 198.2L646.2 195.2L645 192L648.2 178.9L647.1 177L649.8 173.7L648 173.7ZM565.7 148L567 149.1L567.8 148.8L567.7 151.9L569.4 154.7L571 153.7L587.3 158L589.9 157L597.7 158.9L598.1 149.5L594.3 134.6L596.1 126.6L594.6 125.3L590 126.2L583.4 122.4L576.3 129.8L571.8 129.8L566 146.1L567.7 144.6ZM580.6 117.2L583.9 117.1L591.2 120.8L596 119.9L601.4 123.1L602.6 125.4L611.5 127.9L617.6 124.4L621.2 124.7L613.4 121.2L613.8 113.7L615.7 114.4L620.4 113.4L624.7 111L632.6 85.4L634.7 83L633.8 83.7L628.6 82.1L626.6 80.8L626.9 79.7L624.5 78.7L624.3 79.7L623.1 63.1L619.7 57.5L614.3 66.8L600.3 82L578.4 118L579 119.5ZM594.3 134.6L598.1 149.5L597.7 158.9L602.2 157.7L608.3 167.5L612.7 149.6L621.4 130L618.7 129.9L611.4 133.2L599.7 131.4L597.8 127.4L596.1 126.6ZM608.4 167.8L618.9 170.1L629.1 169.3L648 173.7L642.3 168.7L640 168.5L637.3 163.8L634.3 161.4L633.7 156.8L629.4 156.9L628.6 155.7L627.5 152.5L627.8 147.7L629.6 145.1L628.2 142.9L627.9 137.7L626.8 134.1L623.6 130.3L621.4 130L612.7 149.6L608.3 167.5ZM671.8 87.7L674.8 90.9L677.9 90.5L687.2 92.5L693.8 95.7L694.7 102.1L693.7 119.3L694.4 122.3L699.8 127.7L697.6 133.1L690.5 134.6L688.9 138.2L688.5 143.8L685.8 147.7L673.1 132.2L673.5 129.8L670.8 127.7L672.3 124L670.3 109L672.8 94.6Z" fill="var(--cg-paper, #ffffff)" stroke="var(--cg-edge, #c9c4d4)" stroke-width="0.8" stroke-linejoin="round" fill-rule="evenodd"/>
+  <path d="M419.7 86.7L421.5 85.2L427.8 88.9L431.3 94L445.4 85.9L448.7 81.9L455.8 77.7L469.9 65L467.9 55.6L464.4 52.4L463.8 49.3L465.2 46.1L451.5 46.5L445.9 49.6L428.2 54.8L423.1 60.8L420.4 67.8L414.1 77.5L412.8 86.8ZM587.3 193.4L592.9 202.4L594.8 198L600.5 191.7L607.1 179.6L608.4 167.8L608.3 167.5L602.2 157.7L597.7 158.9L589.9 157L587.3 158L571 153.7L568.2 162.3L569.7 175.2ZM561.1 122.3L569.7 121.7L572 124.5L574.3 124.8L579 119.5L578.4 118L573.8 116.8L555.9 93.3L550.9 98.1L550 101.2L538.8 115.1L541.5 115.8L542.9 117.7L541.5 118.8L543.3 118L544.1 121.9L549.3 123Z" fill="var(--cg-wash, #f3edfe)" stroke="var(--cg-focus, #6d28e8)" stroke-width="1.2" stroke-linejoin="round" fill-rule="evenodd"/>
+</svg>
+</div>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Kind</p></th>
+<th class="head"><p>File</p></th>
+<th class="head"><p>Good to know</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>GeoJSON</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">.geojson</span></code>, <code class="docutils literal notranslate"><span class="pre">.json</span></code></p></td>
+<td><p>in degrees; one in metres or feet shows without a scale</p></td>
+</tr>
+<tr class="row-odd"><td><p>Shapefile</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">.shp</span></code></p></td>
+<td><p>keep <code class="docutils literal notranslate"><span class="pre">.dbf</span></code>, with the zones' numbers, and <code class="docutils literal notranslate"><span class="pre">.prj</span></code>, with the coordinate system, beside it; unpack a <code class="docutils literal notranslate"><span class="pre">.zip</span></code> first</p></td>
+</tr>
+<tr class="row-even"><td><p>GeoPackage</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">.gpkg</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">layer:</span> <span class="pre">NAME</span></code> under <code class="docutils literal notranslate"><span class="pre">map:</span></code> says which layer has the zones, when the file has several</p></td>
+</tr>
+<tr class="row-odd"><td><p>GeoParquet</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">.parquet</span></code>, <code class="docutils literal notranslate"><span class="pre">.geoparquet</span></code></p></td>
+<td><p>shapes as WKB, which GeoPandas and GDAL write unless told otherwise</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>For any other kind, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> and the app say which ones they read. GeoPandas writes any of the four, and QGIS the first three.</p>
+<ul class="simple">
+<li><p><strong>Any coordinate system will do</strong>: degrees, or a flat map in metres or feet, such as UTM or State Plane. The file says which, and the map has the
+right scale. When it does not, as a shapefile without its <code class="docutils literal notranslate"><span class="pre">.prj</span></code>, the zones still show: with their scale if they are in degrees, without one if
+not. Lint says so.</p></li>
+<li><p><strong>The file may be large.</strong> The app leaves out the points that one would not see, the same ones on both sides of a border.</p></li>
+<li><p><strong>No run reads it.</strong> Add it at any time: the runs that you have show the shapes too, and none becomes stale.</p></li>
+<li><p><strong>Nothing stops without it.</strong> The zones are dots then, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> says which file is missing, with the command under
+<a class="reference internal" href="#say-where-the-files-come-from"><code class="docutils literal notranslate"><span class="pre">fetch:</span></code></a> that brings it.</p></li>
+</ul>
+<p>A zone's dot, and one that has no shape in the file, stands where the zones table says: in its columns <code class="docutils literal notranslate"><span class="pre">x</span></code> and <code class="docutils literal notranslate"><span class="pre">y</span></code>, or <code class="docutils literal notranslate"><span class="pre">lon</span></code> and <code class="docutils literal notranslate"><span class="pre">lat</span></code>.</p>
+</section>
+<section id="the-places-of-the-roads">
+<h3>The places of the roads<a class="headerlink" href="#the-places-of-the-roads" title="Link to this heading">¶</a></h3>
+<p>For the <a class="reference internal" href="../ui-roads.html"><span class="std std-doc">map of the roads and the transit lines</span></a>, name a CSV or Parquet file of its nodes:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">map</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">nodes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">inputs/nodes.csv</span><span class="w">          </span><span class="c1"># node, lon, lat</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">node</span></code> is the number that your links use. Its place is in <code class="docutils literal notranslate"><span class="pre">lon</span></code> and <code class="docutils literal notranslate"><span class="pre">lat</span></code>, in degrees, or in <code class="docutils literal notranslate"><span class="pre">x</span></code> and <code class="docutils literal notranslate"><span class="pre">y</span></code>, in the coordinates of the
+zones' own file. No run reads it either.</p>
+<details>
+<summary>Where the path starts, and when <code>id:</code> can be left out</summary>
+<p>The path starts at the project folder. <code class="docutils literal notranslate"><span class="pre">id:</span></code> can be left out when the property has the name of the zones table's key, or when the number is the
+shape's own <code class="docutils literal notranslate"><span class="pre">id</span></code> in a GeoJSON file (not where these only count the shapes from 0, as <code class="docutils literal notranslate"><span class="pre">to_json</span></code> of GeoPandas writes them). A project that extends another writes only the keys that change, and shows the shapes of the other while it
+has no file of its own at that path. The <a class="reference internal" href="../quickstart.html"><span class="std std-doc">MTC starter</span></a> has a <code class="docutils literal notranslate"><span class="pre">map:</span></code> for MTC's zones.</p>
+</details>
+</section>
+<section id="streets-under-the-map">
+<span id="a-map-under-the-zones"></span><h3>A map under the zones<a class="headerlink" href="#streets-under-the-map" title="Link to this heading">¶</a></h3>
+<p><strong>Base map</strong>, a button on every map of the app, lays a map of the place under the zones: a quiet one, light or dark, OpenStreetMap, or one from an
+address of your own (<a class="reference internal" href="../ui-base-map.html"><span class="std std-doc">A map under the results</span></a>). For that the app needs to know where on the earth the zones are. A file in degrees, or in the
+coordinates of web maps, says it by itself. For other flat maps, such as UTM or State Plane, install pyproj beside choicegraph: <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">pyproj</span></code>.</p>
+</section>
+</section>
+<section id="input-checks">
+<h2>Input checks<a class="headerlink" href="#input-checks" title="Link to this heading">¶</a></h2>
+<p>A run checks its tables once they are loaded, before any model runs, against
+<a class="reference internal" href="../concepts/entities.html#what-a-column-holds"><span class="std std-ref">what <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> says each column holds</span></a>.
+One report lists every problem:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">input checks found </span><span class=" -Cg -Cg-Bad">3 problems</span><span class="go">:</span>
+<span class="go">  persons.age: 2 rows above 120, e.g. person_id 4, 88</span>
+<span class="go">  persons.ptype: 1 row with a value that is not one of its codes (9), e.g. person_id 17</span>
+<span class="go">  persons.household: 1 row points to households that don't exist (70001), e.g. person_id 5</span>
+</pre></div>
+</div>
+<p>It covers types, ranges, codes, missing values and the <code class="docutils literal notranslate"><span class="pre">checks:</span></code> formulas. Links need no
+declaration: each row must have a value for each of its links, unless the link says <a class="reference internal" href="../concepts/entities.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">missing:</span> <span class="pre">ok</span></code></span></a>, and it must
+lead to a row that exists. An error stops the run. Problems
+found only by <code class="docutils literal notranslate"><span class="pre">level:</span> <span class="pre">warn</span></code> checks are printed, and the run goes on.</p>
+<p>The checks don't change the data. They cover the tables that <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> fills, not the rows and columns that models make later.</p>
+</section>
+<section id="constants">
+<h2>Constants<a class="headerlink" href="#constants" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code>, at the project root beside <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, holds named numbers that aren't estimated
+(<a class="reference internal" href="../ui-project.html#constants"><span class="std std-ref">in the browser app</span></a>). A spec or a formula reads one as <code class="docutils literal notranslate"><span class="pre">c.name</span></code>:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">costPerMile</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">18.29</span><span class="w">                                                   </span><span class="c1"># cents per mile</span>
+<span class="nt">Taxi_waitTime_mean</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">1</span><span class="p">:</span><span class="w"> </span><span class="nv">5.5</span><span class="p p-Indicator">,</span><span class="nt"> 2</span><span class="p">:</span><span class="w"> </span><span class="nv">9.5</span><span class="p p-Indicator">,</span><span class="nt"> 3</span><span class="p">:</span><span class="w"> </span><span class="nv">13.3</span><span class="p p-Indicator">,</span><span class="nt"> 4</span><span class="p">:</span><span class="w"> </span><span class="nv">17.3</span><span class="p p-Indicator">,</span><span class="nt"> 5</span><span class="p">:</span><span class="w"> </span><span class="nv">26.5</span><span class="p p-Indicator">}</span><span class="w">      </span><span class="c1"># by area type</span>
+<span class="nt">fare_factor</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">WALK_LOC</span><span class="p">:</span><span class="w"> </span><span class="nv">1.0</span><span class="p p-Indicator">,</span><span class="nt"> WALK_HVY</span><span class="p">:</span><span class="w"> </span><span class="nv">1.0</span><span class="p p-Indicator">}</span><span class="w">                          </span><span class="c1"># by alternative</span>
+</pre></div>
+</div>
+<p>A value is a number, or a table of numbers keyed by a code (a whole number or a word). There is no
+text, no list and no nesting; a note is a YAML comment, and a list of modes or a purpose name stays
+in the spec. A table is read with an index, as a parameter is:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">utilities</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.b_cost * od.DIST * c.costPerMile / 100</span><span class="w">       </span><span class="c1"># one number</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.b_wait * c.Taxi_waitTime_mean[chooser.area]</span><span class="w">  </span><span class="c1"># a table, by the data</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">p.b_fare * c.fare_factor[alt] * od.FARE</span><span class="w">        </span><span class="c1"># a table, by the alternative</span>
+</pre></div>
+</div>
+<p>Where <code class="docutils literal notranslate"><span class="pre">c.name</span></code> can be read: spec utilities, attributes, availability, filters, the <code class="docutils literal notranslate"><span class="pre">supply:</span></code> of
+<code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> and <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> formulas, and the derived columns and <code class="docutils literal notranslate"><span class="pre">checks:</span></code> of <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>. A table needs
+a value for each key the data or the alternatives take; one with no value is an error that names the key.</p>
+<p>A constant is not an estimate. Calibration changes coefficients, never a constant, and <code class="docutils literal notranslate"><span class="pre">p.</span></code> is the
+name of a number to calibrate. A constant is read at run time from the same array as the coefficients, so a
+model with a new value does not compile its kernels again.</p>
+<p>A project that <a class="reference internal" href="../concepts/changing-a-project.html#extending-another-project"><span class="std std-ref">extends</span></a> another uses every <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code> of the chain, and for a name
+given twice the nearest project wins; of a table, for a key. A project that holds only <code class="docutils literal notranslate"><span class="pre">costPerMile:</span> <span class="pre">25</span></code> is a variant of
+its parent. A new key is added to the table, with a note from <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> when it looks misspelt.</p>
+<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">config</span></code> lists every constant with the file it came from, and a saved run keeps the resolved
+<code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code> in its <code class="docutils literal notranslate"><span class="pre">config/</span></code>. A Python step reads one as <code class="docutils literal notranslate"><span class="pre">step.declarations.constants.values[&quot;costPerMile&quot;]</span></code>. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> reports a <code class="docutils literal notranslate"><span class="pre">c.name</span></code> that doesn't exist, with the
+nearest name, and a constant nothing reads. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">status</span></code> marks stale the steps that read
+a constant whose value changed, also in the formula of a derived column, and what depends on them. In Python,
+<code class="docutils literal notranslate"><span class="pre">m.with_constants({&quot;costPerMile&quot;:</span> <span class="pre">25})</span></code> gives the same call with another value, and works out
+again only what reads it.</p>
+</section>
+<section id="scenarios">
+<h2>Scenarios<a class="headerlink" href="#scenarios" title="Link to this heading">¶</a></h2>
+<p>A scenario is <code class="docutils literal notranslate"><span class="pre">scenarios/&lt;name&gt;.yaml</span></code>: only what differs from the base.</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># scenarios/free_bus.yaml</span>
+<span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">Bus fares removed</span>
+<span class="nt">constants</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">fare_factor</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">bus</span><span class="p">:</span><span class="w"> </span><span class="nv">0.0</span><span class="p p-Indicator">}</span><span class="w">   </span><span class="c1"># a table may give only the keys it changes</span>
+<span class="c1"># also: coefficients (a CSV of the changed rows), inputs (another file, or the keys that change), skims, options</span>
+</pre></div>
+</div>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">run</span> . <span class="na">--scenario</span> free_bus
+</pre></div>
+</div>
+<p>writes <code class="docutils literal notranslate"><span class="pre">runs/free_bus/</span></code> with the base's seed. Because random draws are keyed to each chooser, a
+chooser whose options didn't change makes the same choice in every scenario. A scenario key that
+names no constant, model or coefficient is an error, because it would change nothing, and so is a
+key that would change the seed, the steps or the household sample. <a class="reference internal" href="../scenarios.html"><span class="std std-doc">Scenarios</span></a>
+has the whole page.</p>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="index.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Writing a model</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="../concepts/changing-a-project.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Change a project without editing its models</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2026, Amarin
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Inputs and constants</a><ul>
+<li><a class="reference internal" href="#inputs">Inputs</a><ul>
+<li><a class="reference internal" href="#say-where-the-files-come-from">Say where the files come from</a></li>
+<li><a class="reference internal" href="#over-another-project">Over another project's inputs</a></li>
+<li><a class="reference internal" href="#what-the-models-need-from-inputs">What the models need from inputs</a></li>
+<li><a class="reference internal" href="#adapters">Adapters</a></li>
+<li><a class="reference internal" href="#run-on-a-sample">Run on a sample</a></li>
+<li><a class="reference internal" href="#the-shapes-of-the-zones">The shapes of the zones</a></li>
+<li><a class="reference internal" href="#the-places-of-the-roads">The places of the roads</a></li>
+<li><a class="reference internal" href="#streets-under-the-map">A map under the zones</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#input-checks">Input checks</a></li>
+<li><a class="reference internal" href="#constants">Constants</a></li>
+<li><a class="reference internal" href="#scenarios">Scenarios</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="../_static/documentation_options.js?v=8fa8b3e9"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=a5fa425f"></script>
+    <script src="../_static/clips.js?v=9508b7da"></script>
+    <script src="../_static/versions.js?v=312e0c1a"></script>
+    </body>
+</html>

@@ -1,6 +1,6 @@
 # Scenarios side by side
 
-**The Scenarios tab of [the browser app](ui.md) is one sheet: a row for each thing that some scenario changes, and a column for each scenario. The tree over the
+**The Scenarios tab of [the app](ui.md) is one sheet: a row for each thing that some scenario changes, and a column for each scenario. The tree over the
 columns shows which scenario starts from which.** So you see at a glance how your scenarios differ, and you type in a cell to change one.
 
 ![Four scenarios under a tree. faster_and_dearer and work_on_the_train start from faster_transit: the number that it reads the transit times by is a violet band over all three. It was just changed, and the bar at the bottom says that the other two follow](ui-scenarios.png)
@@ -78,6 +78,9 @@ skim files or an option. Pick one, and type its new value in the new row.
 
 For skims you can type a pattern, as `*_FAR` for every fare.
 
+A scenario's file can also find [shadow prices by another method](models/shadow-pricing.md#try-another-method). The sheet shows that in rows
+of its own, under **Shadow prices**, and only the file changes it.
+
 ## Change it for one group of people
 
 Click **For everybody** under the name of a skim or a constant, and pick a [group](one-group.md), such as people from age 65. It gets a row of its own under everybody's, and the number that you type there is
@@ -87,17 +90,18 @@ for these people alone.
 
 An empty cell in such a row means that the group has everybody's number.
 
-## Find a value for a goal
+(find-a-value-for-a-goal)=
+## Goal seek
 
-**Find a value** asks for a number, a result and what that is to be, such as 5% fewer car trips. The model then runs until it is there, and the answer can be kept as a
-scenario here. The button shows once the project has a finished run to start from. [Find a value](find-a-value.md) shows the page.
+**Goal seek** asks for a value to change, a result and what that is to be, such as 5% fewer car trips. The model then runs until it is there, and the answer can be kept as a
+scenario here. The button shows once the project has a finished run to start from. [Goal seek](find-a-value.md) shows the page.
 
 ## Make, copy, rename and delete
 
 **New scenario** asks for a name, and for two things that you can leave as they are:
 
 - **It starts from** the project, or another scenario whose values it then follows.
-- **Its data** is that of the one it starts from, or [the files of a folder](future-years.md#in-the-browser-app), such as those of another year.
+- **Its data** is that of the one it starts from, or [the files of a folder](future-years.md#in-the-app), such as those of another year.
 
 The others are in the **⋯** menu of a column:
 

@@ -250,7 +250,7 @@ function Editor({ run, made, table, at, filters, wrong, set, close }) {
       ${writing ? html`<label class="cwrite"><span class="mut sm">Written like the <span class="mono">where:</span> of a summary. A column on the left adds its name.</span>
           <textarea ref=${typed} class="txt" rows="3" value=${text} placeholder="income < 50000 or hhsize > 4" onInput=${(e) => setText(e.target.value)}></textarea></label>`
         : column ? html`<${Choices} key=${column} run=${run} made=${made} table=${table} column=${column} unit=${about ? about.unit : ""} others=${others} was=${was && was.column === column ? was : null} write=${setText} />`
-        : html`<p class="mut">Pick a column on the left to see what it holds.</p>`}
+        : html`<p class="mut">Pick a column to see what it holds.</p>`}
       ${text.trim() && count && count.error ? html`<p class="error sm" role="alert">${count.error}</p>` : null}
       ${text.trim() && count ? (count.notes || []).map((n) => html`<p class="sm cwarn" role="status">${n}</p>`) : null}
       <div class="cfoot"><span class="mono cexpr">${text}</span>

@@ -1,0 +1,164 @@
+/* The Run screen: what stands around the graph (graph/graph.css has the graph itself, with the times on its rows) */
+.graphpage .g-panel { width: 340px; }
+.graphbox[data-home=form] .g-panel { width: 380px; }
+.graphbox[data-home=wide] .g-panel { width: 480px; }
+@media (min-width: 801px) {
+  .graphpage .g-cards { column-gap: 40px; }
+  .graphpage .g-draw { padding-top: 10px; }
+  .graphpage .g-loop { margin-bottom: 8px; }
+  .graphpage .g-bar { padding-top: 7px; padding-bottom: 7px; }
+  .graphpage .graph:not(:has(.g-picked)) .g-bar .g-far { display: none; }
+}
+.graph .btn.strong { color: var(--page); }
+.chip.live { background: var(--g-now); color: light-dark(#7a4b00, #f0c06a); }
+.r-phone { display: none; }
+
+/* the bar */
+.r-end { margin-left: auto; }
+div.r-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-height: 48px; padding: 8px 20px; border-bottom: 1px solid var(--line); }
+.r-bar .chip { margin: 0; font-size: var(--t-small); padding: 2px 9px; }
+.r-clock { font-size: var(--t-head); font-variant-numeric: tabular-nums; }
+.r-more { color: var(--mut); font-size: var(--t-body); font-variant-numeric: tabular-nums; }
+.r-more:empty { display: none; }
+.r-of { font-family: var(--sans); font-weight: 400; color: var(--mut); }
+.r-who { display: flex; align-items: center; gap: 7px; font-size: var(--t-body); color: var(--mut); }
+.r-who select { font-family: var(--mono); color: var(--ink); max-width: 240px; }
+.r-right { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.r-runs { display: flex; flex-wrap: wrap; gap: 4px; }
+.graph .r-runs button { border: 1px solid var(--edge); background: var(--page); border-radius: 7px; padding: 4px 10px; font: var(--t-body) var(--mono); }
+.graph .r-runs button[aria-pressed=true] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.r-runs i { font-style: normal; color: light-dark(#b45309, #f0a05a); }
+
+/* the passes: they stay in sight as the graph scrolls */
+.r-under { position: sticky; top: -10px; z-index: 3; background: var(--g-page); margin: 0 -8px; padding: 4px 0 0 8px; }
+.r-under:empty { display: none; }
+.r-passes { display: flex; gap: 6px; padding: 1px 1px 10px; overflow-x: auto; }
+.graph .r-passes button { flex: none; border: 1px solid var(--edge); background: var(--page); border-radius: 8px; padding: 4px 11px 5px; text-align: left; font-size: var(--t-body); line-height: 1.3; }
+.graph .r-passes button:hover { border-color: var(--edge-strong); }
+.graph .r-passes button[aria-pressed=true] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.r-passes b, .r-passes span { display: block; }
+.r-passes span { color: var(--mut); font-size: var(--t-small); font-variant-numeric: tabular-nums; }
+
+/* the panel */
+.graph .g-panel .vtabs { margin-bottom: 12px; }
+.r-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.r-field small { display: block; color: var(--mut); font-size: var(--t-small); }
+.r-field input, .r-field select { flex: none; width: 136px; border: 1px solid var(--edge); border-radius: 7px; padding: 5px 8px; background: var(--page); font-size: var(--t-body); color: var(--ink); }
+.r-field select { width: 190px; }
+.r-rare .r-field select { width: 150px; }
+.r-rare .r-field > span { min-width: 0; overflow-wrap: anywhere; }
+.g-panel h4 small { margin-left: 6px; font-weight: 400; font-size: var(--t-small); color: var(--mut); }
+.r-field input::placeholder { color: var(--mut); opacity: .85; }
+.g-panel .r-ticks { margin: 4px 0 2px; }
+.g-panel .r-ticks li { padding: 3px 0; }
+.r-ticks label { display: flex; align-items: baseline; gap: 9px; cursor: pointer; }
+.r-ticks label:has(input:disabled) { cursor: default; }
+.r-ticks input { flex: none; margin: 0; transform: translateY(2px); }
+.g-panel .r-ticks label > span { min-width: 0; font-size: var(--t-body); color: var(--ink); }
+.g-panel .r-ticks small span { display: inline; font-size: inherit; color: inherit; }
+.r-ticks b { font-weight: 500; }
+.r-ticks small { display: block; font-size: var(--t-small); line-height: 1.4; color: var(--mut); }
+.r-ticks small.warn { margin: 0; color: var(--bad); }
+.g-panel .r-hint { border-left: 3px solid var(--acc); padding: 1px 0 1px 9px; margin: 8px 0; }
+.g-panel .r-carry { margin: 10px 0 2px; border-left: 3px solid var(--acc); padding: 1px 0 1px 9px; }
+.g-panel .r-carry p { margin: 2px 0; color: var(--ink); }
+.r-changed small { display: block; font-size: var(--t-small); color: var(--mut); }
+.graph .r-fold { display: block; border: 0; background: transparent; padding: 7px 0 5px; font-size: var(--t-body); color: var(--acc); }
+.r-fold i { display: inline-block; width: 12px; font-style: normal; }
+.r-again { display: flex; align-items: baseline; gap: 7px; margin-top: 6px; font-weight: 600; }
+
+/* the runs that were asked for */
+.r-asked { border-bottom: 1px solid var(--line); margin-bottom: 14px; padding-bottom: 12px; }
+.r-asked ol { list-style: none; margin: 0; padding: 0; }
+.r-asked li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto auto; align-items: baseline; gap: 0 8px; padding: 3px 0; }
+.r-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--edge-strong); }
+.r-is-running .r-dot { background: light-dark(#e5ac1c, #d9a531); }
+.r-is-finished .r-dot { background: light-dark(#15803d, #3fae68); }
+.r-is-failed .r-dot, .r-is-stopped .r-dot { background: var(--bad); }
+.r-is-waiting .r-dot, .r-is-left .r-dot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--edge-strong); }
+.g-panel .r-asked li > span { font-size: var(--t-body); color: var(--mut); }
+.graph .r-asked .g-link { font: var(--t-body) var(--mono); }
+.graph .r-asked .g-link[aria-pressed=true] { font-weight: 600; color: var(--ink); }
+.r-asked li:not(:has(.slink)) em { grid-column: 3 / -1; }
+.r-is-failed em, .r-is-stopped em { color: var(--bad); }
+.graph .r-asked .slink { font: var(--t-body) var(--sans); color: var(--acc); }
+.r-asked small { grid-column: 2 / -1; color: var(--mut); font-size: var(--t-small); font-variant-numeric: tabular-nums; }
+.r-asked small > i { display: block; height: 5px; border-radius: 3px; background: var(--soft); margin: 2px 0 3px; overflow: hidden; }
+.r-asked small > i > i { display: block; height: 100%; border-radius: 3px; background: light-dark(#b9a3ee, #7a5fc4); }
+div.r-cmd { margin-top: 12px; }
+/* a study, which is many runs (study-run.js) */
+.rs-varies { border-collapse: collapse; width: 100%; margin: 4px 0 8px; font-size: var(--t-small); }
+.rs-varies th { text-align: left; font-weight: 500; color: var(--mut); padding: 2px 10px 3px 0; }
+.rs-varies td { border-top: 1px solid var(--thin); padding: 4px 10px 4px 0; vertical-align: top; overflow-wrap: anywhere; }
+.rs-count { margin-bottom: 4px; }
+.rs-count b.bad { color: var(--bad); }
+.rs-bar { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--thin); margin: 0 0 8px; }
+.rs-bar i { background: var(--acc); }
+.rs-bar .bad { background: var(--bad); }
+.rs-bar .now { background: light-dark(#c9adf7, #7a5fc4); }
+.graph .rs .slink { color: var(--acc); }
+.r-cmd code { display: block; font: var(--t-code)/1.5 var(--mono); color: var(--ink); background: var(--soft); border-radius: 6px; padding: 6px 9px; margin: 4px 0; overflow-wrap: anywhere; }
+.g-panel li em, .r-cost em { font-style: normal; color: var(--mut); font-variant-numeric: tabular-nums; }
+.r-cost li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; }
+.r-cost li::after { content: ""; flex-basis: 100%; order: 1; }
+.r-cost em { margin-left: auto; }
+.r-cost i { order: 2; height: 5px; border-radius: 3px; background: light-dark(#b9a3ee, #7a5fc4); margin-top: 3px; }
+.g-panel summary { cursor: pointer; }
+.g-panel .fit details { margin-top: 6px; }
+.g-panel .fit p { color: inherit; }
+.g-panel .fit .slink { color: inherit; text-decoration: underline; }
+.r-times table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.r-times th { font-weight: 400; color: var(--mut); text-align: right; font-size: var(--t-small); }
+.r-times td { padding: 3px 0 3px 8px; white-space: nowrap; }
+.r-times td:first-child { padding-left: 0; }
+.r-times .r { text-align: right; }
+.r-times .r-bar { width: 60px; }
+.r-times .r-bar i { display: block; height: 7px; border-radius: 3px; background: light-dark(#b9a3ee, #7a5fc4); }
+.r-times .r-running .r-bar i { background: light-dark(#e5ac1c, #d9a531); }
+.r-times .r-failed, .r-times .r-stopped { color: var(--bad); font-weight: 600; }
+.r-times .r-sum td { border-top: 1px solid var(--line); font-weight: 600; }
+.g-panel .r-blocks { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.g-panel .r-blocks li { border: 1px solid var(--line); border-radius: 6px; padding: 3px 9px; color: var(--mut); }
+.g-panel .r-blocks .r-done { background: light-dark(#efe8fc, #2f2548); color: var(--ink); }
+.g-panel .r-blocks .r-running { background: var(--g-now); color: var(--ink); }
+
+/* how near each pass of a calibration came: its words under its bar */
+.g-panel .cgoing li { grid-template-columns: 58px minmax(0, 1fr); }
+.g-panel .cgoing li > :nth-child(n+3) { grid-column: 2; }
+.g-panel .cgoing li > :empty:not(.cpass) { display: none; }
+
+/* what it prints */
+.r-foot { flex: none; border-top: 1px solid var(--line); background: var(--soft); }
+.r-foot:empty { display: none; }
+.graph .r-log { display: flex; align-items: baseline; gap: 14px; width: 100%; border: 0; background: transparent; padding: 7px 20px; text-align: left; font-size: var(--t-small); }
+.r-log b { flex: none; }
+.r-log span { flex: 1; min-width: 0; font: var(--t-code) var(--mono); color: var(--mut); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r-log em { flex: none; font-style: normal; color: var(--acc); }
+.r-foot .console { height: 34vh; max-height: 300px; border-width: 1px 0 0; border-radius: 0; padding: 10px 20px; }
+
+@media (max-width: 1150px) { .r-wide { display: none; } }
+@media (max-width: 960px) { .graphpage .g-panel { width: 300px; } .graphbox[data-home=wide] .g-panel { width: 380px; } }
+@media (max-width: 800px) {
+  div.r-bar { padding: 8px 12px; gap: 6px 10px; }
+  .r-phone { display: inline-block; }
+  p.r-phone { display: block; flex-basis: 100%; margin: 0; font-size: var(--t-body); color: var(--bad); }
+  .r-metric, .graphpage .g-loop, .graphpage .g-bar .g-far, .graph[data-state=running] .g-bar { display: none; }
+  .graphpage .g-key { flex-basis: 100%; margin: 0 -6px; }
+  .r-under { top: -12px; }
+  .graphpage .g-find { order: -2; }
+  .r-end { order: -1; }  /* beside the search box, not on a line of its own */
+  .g-time { min-width: 36px; font-size: var(--t-small); }
+  .graphpage .g-body { position: relative; }
+  .graphpage .graph .g-panel { width: auto; }
+  .graph[data-form=open] .g-bar { display: none; }
+  .graph[data-form=open] .g-panel.g-empty { display: block; position: absolute; inset: 0; max-height: none; z-index: 5; background: var(--page); border: 0; }
+  .graph[data-home=calibration] .g-panel.g-empty, .graph[data-home=asked] .g-panel.g-empty { display: block; }
+  .r-field input, .r-field select { width: 160px; }
+  .g-panel .btn { padding: 9px 14px; }
+  .graph .r-log { padding: 9px 12px; }
+  /* what it prints takes the place of the graph and the panel, which keep how far they are scrolled */
+  .graph:has(.r-log[aria-expanded=true]) .g-bar { display: none; }
+  .graph:has(.r-log[aria-expanded=true]) .g-body { flex: 0 0 0; overflow: hidden; visibility: hidden; }
+  .r-foot:has(.r-log[aria-expanded=true]) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .r-foot .console { flex: 1; height: auto; max-height: none; min-height: 0; padding: 10px 12px; }
+}

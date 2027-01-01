@@ -1,11 +1,13 @@
 // A map of zones, and what a screen draws over them: paths, places, people and labels. It knows a zone by its place i in
 // `zones.ids` and nothing of households, so any screen can use it.
 //
-//     <${ZoneMap} zones frame frameKey pad shade shadeKey scene clock onZone zoneSays says>what lies over its top left<//>
+//     <${ZoneMap} zones stays frame frameKey pad shade shadeKey scene clock onZone zoneSays says>what lies over its top left<//>
 //     <${MiniMap} zones shade frame ring width height />
 //
 // `lines` is a network that lies on the ground, {draw(c, v, r), at(v, x, y, slack)} (network-map.js): it is drawn over the zones, which then
 // have no lines between them, and `at` answers what is at a pixel as an item does, {says, go}, or null. Another object is another drawing.
+//
+// A map that somebody moved goes back to all of it when `zones` changes, unless `stays` is the same as before: then only the areas on it have changed.
 //
 // Under them all lies a map of the place, the quiet one until somebody picks another or none: ground.js, by the `globe` of the zones. `grounds`: the kinds there are to pick from,
 // all of them if it is left out. On a dark one the zones and the lines
@@ -763,18 +765,27 @@ function trace(c, way) {
   for (let i = 2; i < way.length; i += 2) c.lineTo(way[i], way[i + 1]);
 }
 
-const thick = ({ look, width = 4 }) => look === "transit" ? width + 1.2 : look === "walk" || look === "bike" ? width * 0.8 : width;
+// How the line of a mode is drawn, on the map and on the timeline's line of How, which so says what the map's lines mean: walk is dots,
+// bike dashes, transit a double line and anything else a solid one. width: that of a car's line. inner: the white inside a double line
+export function lineOf(look, width = 4) {
+  if (look === "walk") return { width: width * 0.8, dash: [0.01, width * 1.45], inner: 0 };
+  if (look === "bike") return { width: width * 0.8, dash: [width * 1.8, width * 1.5], inner: 0 };
+  if (look === "transit") return { width: width + 1.2, dash: [], inner: Math.max(1, width * 0.3) };
+  return { width, dash: [], inner: 0 };
+}
+
+const thick = ({ look, width }) => lineOf(look, width).width;
 
 function drawPath(c, way, item, tone) {
-  const { look, width = 4 } = item;
+  const line = lineOf(item.look, item.width);
   trace(c, way);
-  c.setLineDash(look === "walk" ? [0.01, width * 1.45] : look === "bike" ? [width * 1.8, width * 1.5] : []);
-  c.lineWidth = thick(item);
+  c.setLineDash(line.dash);
+  c.lineWidth = line.width;
   c.strokeStyle = tone.of(item.colour) || tone.ink;
   c.stroke();
   c.setLineDash([]);
-  if (look !== "transit") return;
-  c.lineWidth = Math.max(1, width * 0.3);  // white inside: a double line
+  if (!line.inner) return;
+  c.lineWidth = line.inner;
   c.strokeStyle = tone.paper;
   c.stroke();
 }
@@ -1236,8 +1247,9 @@ function start(box) {
     if (was.zones !== props.zones) g = null;
     name();
     if (was.zones !== props.zones) {
-      [free, last, planned] = [false, null, null];
-      if (v.w) land(goal());
+      free = free && !!props.stays && was.stays === props.stays;  // the same ground, its zones put together another way
+      [last, planned] = [null, null];
+      if (v.w && !free) land(goal());
     } else if (was.frameKey !== props.frameKey) all();
     if (was.clock !== props.clock) {
       if (unclock) unclock();
@@ -1269,7 +1281,7 @@ function keyOf(i) {
 const icon = (d) => html`<svg viewBox="0 0 16 16" aria-hidden="true"><path d=${d} /></svg>`;
 
 export function ZoneMap(props) {
-  const box = useRef(null), map = useRef(null), { credit, unit, why, globe, unplaced } = props.zones;
+  const box = useRef(null), map = useRef(null), { credit, unit, why, globe, unplaced, larger } = props.zones;
   const [chosen, choose] = useGround(), choice = { ...chosen, kind: kindOf(chosen, globe, props.grounds) }, [lost, setLost] = useState(false);  // lost: the last picture of a map did not come
   const app = useDark(), { kind } = choice;
   const own = useMemo(() => wrong(choice.address) ? null : ownMap(choice), [choice.address, choice.credit, choice.pale]);
@@ -1279,7 +1291,7 @@ export function ZoneMap(props) {
   const without = kind === NONE ? "" : !globe ? `No map under the zones: ${unplaced || "they do not say where on the earth they are"}` :
     lost ? `No map under the zones: ${kind === STREETS ? "OpenStreetMap" : kind === OWN ? "its address" : "OpenFreeMap"} does not answer. Is there a connection to the internet?` : "";
   // whose shapes they are, which are missing, and whose map lies under them. That a map does not come is said here to somebody who picked it, else in the menu
-  const foot = [credit, why && why[0].toUpperCase() + why.slice(1), chosen.kind && without].filter(Boolean);
+  const foot = [credit, larger && `Shapes and colours are of a whole ${larger.said}, with all its zones at its middle`, why && why[0].toUpperCase() + why.slice(1), chosen.kind && without].filter(Boolean);
   if (ground && globe && ground.credits.length) foot.unshift(html`Map: ${ground.credits.map(({ text, href }, i) => html`${i ? " " : ""}${href ? html`<a href=${href} target="_blank" rel="noreferrer">${text}</a>` : text}`)}`);
   useLayoutEffect(() => {
     map.current = start(box.current);

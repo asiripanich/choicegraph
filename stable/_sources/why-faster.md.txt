@@ -11,17 +11,17 @@ two things, time and memory, and a model system that wastes either one stops fit
 ordinary machine, let alone several scenarios on one. choicegraph is built around those
 two costs. The figures below are all from runs at that scale.
 
-```{image} _static/performance/v010-time.svg
-:alt: Run time. MTC 100,000 households on 1 core: choicegraph 65 s, ActivitySim 437 s. On 4 cores: 32 s and 222 s. SANDAG 50,000 on 1 core: 122 s and 375 s.
+```{image} _static/performance/region-vs.svg
+:alt: Two whole regions, choicegraph 0.7 on a laptop beside ActivitySim's fastest published runs. Bay Area: 4.6 minutes and 25.3 GB, ActivitySim 110 minutes on 24 processes, and about 145 GB on one process. San Diego: 30.0 minutes and 27.6 GB, ActivitySim 141.1 minutes on 40 processes, and about 540 GB on one process. The machines differ, so read this as a rough guide.
 :width: 100%
 ```
 
-Against ActivitySim 1.6.0 with sharrow, choicegraph is 3 to 7 times faster on these tests with a half to a fifth of the memory, and
-about 19 times faster on the whole MTC region. [Performance](performance.md#v0-1-0-benchmark) has every run and how it was measured.
+choicegraph runs the whole MTC region in 4.6 minutes and 25.3 GB, and San Diego in 30.0 minutes and 27.6 GB, each allowed up to 32 GB of memory. ActivitySim's fastest published
+times are 110 minutes (the Bay Area, 24 processes) and 141.1 minutes (San Diego, 40 processes), and its memory about 145 and 540 GB, from other runs. [Performance](performance.md#against-activitysim) says where each comes from.
 
 choicegraph is not faster because it does less. Fed ActivitySim's own random draws, it makes the same choices in 20 of 24 steps on
 10,000 households, and the few that differ in the other 4 are due to ActivitySim
-([parity](parity.md)). ActivitySim's memory limit (its "chunking") was off, so it could be made to use less.
+([parity](parity.md)).
 
 ## The nine choices, in one picture
 
@@ -119,7 +119,7 @@ trip matrices of a scenario went from 1.74 GB to 3.6 MB. A test (`tests/test_mem
 fails if a later change makes a run hold more than its ceiling.
 
 What is held between steps is not the peak. The peak is set by what a step makes while it
-works. Inside a process a step computes utilities for a chunk of choosers at a time (256 MB
+works. Inside a process a step computes utilities for a chunk of choosers at a time (512 MB
 of working arrays by default), and the next choice bounds what a whole run holds.
 
 </details>
@@ -132,7 +132,7 @@ reads every matrix of the file into memory before the model starts and keeps all
 the whole run. In a measurement on synthetic skims for 5,000 zones (4.9 GB of OMX, 12 December
 2026), the load took 51 s, and about 85% of it was unpacking the compression on one core. ActivitySim
 shares those matrices between its own worker processes. A script or a second run that opens
-the file itself makes a private copy: two processes took 12.2 GB.
+the file itself makes a private copy in each process.
 
 **choicegraph.** The skims are converted once into a **skim store**: one file of raw
 matrices. A run *memory-maps* it, which means the operating system reads a part of the file
@@ -167,9 +167,9 @@ Then it splits the households into blocks, runs as many at a time as the cores a
 memory allow, and puts the results together at the end. So every core has work, and the
 peak depends on the size of a block and not on the size of the region.
 
-**What it was worth.** The whole MTC region (2,875,192 households) took 15.6 GB in one piece and 8.9 GB in 16 blocks, four at
-once, in half the time and with the same choices ([every row](performance.md#less-memory-say-how-much-you-have)). On a 4-core
-16 GB cloud machine `--memory 10` chose 24 blocks and ran in 22.4 min with a 9.64 GB peak, set by the final step that puts the
+**What it was worth.** The whole MTC region (2,875,192 households) took 15.7 GB in one piece and 7.2 GB in 16 blocks, four at
+once, in less than half the time and with the same households, tours and trips ([every row](performance.md#less-memory-say-how-much-you-have)). On a 4-core
+cloud machine a whole region is cut into blocks to fit the memory it is given, and its peak is then set by the final step that puts the
 blocks together.
 
 Blocks do not help below about 6 GB: one stage has to hold every household at once. Details
@@ -232,7 +232,7 @@ from the order blocks are added.
 
 A saved run records a hash of the files each step read. `choicegraph status` says which steps
 an edit made stale, and `choicegraph run --from` carries on from the latest checkpoint before
-the first stale step, when the run saved checkpoints (`--checkpoint`). Changing a
+the first stale step. A [scenario](scenario-reuse.md) does so by itself, from the run that it starts from. Changing a
 coefficient in a late model then does not mean running every model before it again.
 ActivitySim can also resume from a named checkpoint; choicegraph adds the check of which steps
 an edit made stale. This has not been timed.
@@ -256,6 +256,6 @@ settle. Nothing is held for earlier states. This has not been measured on its ow
   skims, and it takes ActivitySim's specs unchanged, which is its strength. choicegraph
   designed its specs and kernels together, which is why it can compile faster, and it pays for
   that by being a new format. `choicegraph import activitysim` converts a spec folder.
-- **Not measured yet:** ActivitySim on the whole region with shadow pricing on (we only have its published figure), or with a road
+- **Not measured yet:** ActivitySim and choicegraph on the whole region on the same machine, run alike, or with a road
   assignment loop, and how much of each gain belongs to which choice (the rows above measure one change against the
   version before it, and the totals come from all of them together).

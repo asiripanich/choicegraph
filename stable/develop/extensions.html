@@ -3,13 +3,13 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Status" href="../status.html"><link rel="prev" title="Making a change" href="workflow.html">
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Rules for agents and contributors" href="rules/index.html"><link rel="prev" title="Making a change" href="workflow.html">
         <link rel="canonical" href="https://cg.amarin.dev/stable/develop/extensions.html">
         <link rel="prefetch" href="../_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
 
-    <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
-        <title>Writing an extension - choicegraph 0.6.0</title>
+    <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+        <title>Writing an extension - choicegraph 0.7.0</title>
       <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8e8a900e" />
     <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
     <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
@@ -167,7 +167,7 @@
       </label>
     </div>
     <div class="header-center">
-      <a href="../index.html"><div class="brand">choicegraph 0.6.0</div></a>
+      <a href="../index.html"><div class="brand">choicegraph 0.7.0</div></a>
     </div>
     <div class="header-right">
       <div class="theme-toggle-container theme-toggle-header">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">Version 0.6.0</p>
+</a><p class="cg-version">Version 0.7.0</p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -206,7 +206,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../install.html">Install</a></li>
 </ul>
 </li>
-<li class="toctree-l1"><a class="reference internal" href="../in-your-browser.html">Run a model in your browser</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../in-your-browser.html">Try it in your browser</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../activitysim-users.html">Coming from ActivitySim</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../agent-skills.html">Agent skills</a></li>
@@ -281,7 +281,7 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Run it</span></p>
 <ul>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../ui.html">The browser app</a><input aria-label="Toggle navigation of The browser app" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../ui.html">The app</a><input aria-label="Toggle navigation of The app" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="../ui-help.html">Help inside the app</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-look.html">Light or dark</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../ui-start.html">Open or make a project in the app</a></li>
@@ -317,6 +317,7 @@
 <ul>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../scenarios.html">Set up and run a scenario</a><input aria-label="Toggle navigation of Set up and run a scenario" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="../future-years.html">A future year</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../scenario-reuse.html">What it takes from its base</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../one-group.html">One group of people</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../other-terms.html">Other model terms</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../find-a-value.html">A value that meets a goal</a></li>
@@ -325,7 +326,7 @@
 </li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../segments.html">Who is affected, and why?</a><input aria-label="Toggle navigation of Who is affected, and why?" class="toctree-checkbox" id="toctree-checkbox-12" name="toctree-checkbox-12" role="switch" type="checkbox"/><label for="toctree-checkbox-12"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="../who-gains.html">Who gains</a></li>
-<li class="toctree-l2"><a class="reference internal" href="../what-did-what.html">What did what</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../what-did-what.html">Effect of each change</a></li>
 </ul>
 </li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../how-sure.html">How sure is it?</a><input aria-label="Toggle navigation of How sure is it?" class="toctree-checkbox" id="toctree-checkbox-13" name="toctree-checkbox-13" role="switch" type="checkbox"/><label for="toctree-checkbox-13"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
@@ -335,6 +336,7 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Reference</span></p>
 <ul>
+<li class="toctree-l1"><a class="reference internal" href="../features.html">What you can do, and where</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../cli.html">Command line</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-14" name="toctree-checkbox-14" role="switch" type="checkbox"/><label for="toctree-checkbox-14"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
@@ -383,11 +385,25 @@
 <li class="toctree-l1"><a class="reference internal" href="skims.html">How skims are stored and read</a></li>
 <li class="toctree-l1"><a class="reference internal" href="workflow.html">Making a change</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Writing an extension</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="rules/index.html">Rules for agents and contributors</a><input aria-label="Toggle navigation of Rules for agents and contributors" class="toctree-checkbox" id="toctree-checkbox-19" name="toctree-checkbox-19" role="switch" type="checkbox"/><label for="toctree-checkbox-19"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="rules/commands-and-map.html">Commands and folders</a></li>
+<li class="toctree-l2"><a class="reference internal" href="rules/checks.html">Checks, CI and setup</a></li>
+<li class="toctree-l2"><a class="reference internal" href="rules/tests.html">Writing tests</a></li>
+<li class="toctree-l2"><a class="reference internal" href="rules/features.html">What a new feature updates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="rules/projects.html">Projects, packages and steps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="rules/fitting.html">Calibration, estimation and constants</a></li>
+<li class="toctree-l2"><a class="reference internal" href="rules/code.html">Where code goes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="rules/blocks.html">Runs in blocks</a></li>
+<li class="toctree-l2"><a class="reference internal" href="rules/activitysim.html">ActivitySim</a></li>
+<li class="toctree-l2"><a class="reference internal" href="rules/measuring.html">Measuring speed and memory</a></li>
+</ul>
+</li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">About</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../status.html">Status</a></li>
-<li class="toctree-l1 has-children"><a class="reference internal" href="../whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-19" name="toctree-checkbox-19" role="switch" type="checkbox"/><label for="toctree-checkbox-19"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-20" name="toctree-checkbox-20" role="switch" type="checkbox"/><label for="toctree-checkbox-20"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.7.html">0.7</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../whats-new/0.6.html">0.6</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../whats-new/0.5.html">0.5</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../whats-new/0.4.html">0.4</a></li>
@@ -515,10 +531,10 @@ extension ships, with its own <code class="docutils literal notranslate"><span c
 <td><p>the step's settings, checked and with the defaults filled in, from <code class="docutils literal notranslate"><span class="pre">given</span></code>: what the step has under <code class="docutils literal notranslate"><span class="pre">with:</span></code> and, when the step finds shadow prices, <code class="docutils literal notranslate"><span class="pre">shadow_pricing</span></code>, the block's <code class="docutils literal notranslate"><span class="pre">method:</span></code> and its settings. <code class="docutils literal notranslate"><span class="pre">decl</span></code> is what the project declares (<code class="docutils literal notranslate"><span class="pre">decl.entities</span></code>, <code class="docutils literal notranslate"><span class="pre">decl.link(&quot;tours&quot;,</span> <span class="pre">&quot;person&quot;)</span></code>). It raises <code class="docutils literal notranslate"><span class="pre">SpecError</span></code> for a setting the kind cannot take. A kind without <code class="docutils literal notranslate"><span class="pre">options</span></code> takes no settings</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">writes(model,</span> <span class="pre">options)</span></code></p></td>
-<td><p>what the kind writes besides its choice, as a python step lists it under <code class="docutils literal notranslate"><span class="pre">writes:</span></code> (<code class="docutils literal notranslate"><span class="pre">[&quot;trips&quot;,</span> <span class="pre">&quot;tours.stops&quot;]</span></code>: new rows of trips, and one column of tours); lint checks the names, and the graph shows them</p></td>
+<td><p>what the kind writes besides its choice, as a python step lists it under <code class="docutils literal notranslate"><span class="pre">writes:</span></code> (<code class="docutils literal notranslate"><span class="pre">[&quot;trips&quot;,</span> <span class="pre">&quot;tours.stops&quot;]</span></code>: new rows of trips, and one column of tours); <code class="docutils literal notranslate"><span class="pre">check</span></code> checks the names, and the graph shows them</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">reads(model,</span> <span class="pre">options)</span></code></p></td>
-<td><p>the same, for what the kind reads that the spec does not name; lint reports a column here that a setting names and no table has</p></td>
+<td><p>the same, for what the kind reads that the spec does not name; <code class="docutils literal notranslate"><span class="pre">check</span></code> reports a column here that a setting names and no table has</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">chooses</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">False</span></code> for a kind that works out columns and chooses nothing (default <code class="docutils literal notranslate"><span class="pre">True</span></code>)</p></td>
@@ -606,7 +622,7 @@ shadow prices in the run log with <code class="docutils literal notranslate"><sp
 <code class="docutils literal notranslate"><span class="pre">step.iteration_before(model)</span></code> is what the model chose in the pass before, or <code class="docutils literal notranslate"><span class="pre">None</span></code>, for prices to start from; anything else
 the next pass can start from goes through <a class="reference internal" href="../models/loops.html#a-python-step-in-a-loop"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">step.keep</span></code> and <code class="docutils literal notranslate"><span class="pre">step.kept</span></code></span></a>.</p></li>
 <li><p><strong>Say what meets.</strong> A kind that adds up over all households (<code class="docutils literal notranslate"><span class="pre">step.team.sum</span></code>, a share, capacity) gives a <code class="docutils literal notranslate"><span class="pre">meets</span></code> that returns the reason, and <code class="docutils literal notranslate"><span class="pre">summed=True</span></code> when <code class="docutils literal notranslate"><span class="pre">step.team</span></code> does all the adding up. Leaving <code class="docutils literal notranslate"><span class="pre">meets</span></code> out is an error, because a run in blocks would choose wrongly.</p></li>
-<li><p><strong>Refuse a bad setting in <code class="docutils literal notranslate"><span class="pre">options</span></code></strong>, with a <code class="docutils literal notranslate"><span class="pre">SpecError</span></code> that starts at the setting (<code class="docutils literal notranslate"><span class="pre">target:</span> <span class="pre">is</span> <span class="pre">a</span> <span class="pre">share</span> <span class="pre">from</span> <span class="pre">0</span> <span class="pre">to</span> <span class="pre">1,</span> <span class="pre">not</span> <span class="pre">10</span></code>): lint reports it, and a run stops with it before the step does anything. choicegraph puts the model and the kind in front.</p></li>
+<li><p><strong>Refuse a bad setting in <code class="docutils literal notranslate"><span class="pre">options</span></code></strong>, with a <code class="docutils literal notranslate"><span class="pre">SpecError</span></code> that starts at the setting (<code class="docutils literal notranslate"><span class="pre">target:</span> <span class="pre">is</span> <span class="pre">a</span> <span class="pre">share</span> <span class="pre">from</span> <span class="pre">0</span> <span class="pre">to</span> <span class="pre">1,</span> <span class="pre">not</span> <span class="pre">10</span></code>): check reports it, and a run stops with it before the step does anything. choicegraph puts the model and the kind in front.</p></li>
 </ul>
 <p><a class="reference internal" href="index.html"><span class="std std-doc">Developer guide: kinds</span></a> has every call on <code class="docutils literal notranslate"><span class="pre">step</span></code> that binds a model.</p>
 </section>
@@ -635,13 +651,13 @@ road assignment. It runs as a Python step:</p>
 <td><p>what it lists under <code class="docutils literal notranslate"><span class="pre">writes:</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">description</span></code></p></td>
-<td><p>one line for lint and the graph</p></td>
+<td><p>one line for <code class="docutils literal notranslate"><span class="pre">check</span></code> and the graph</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">join</span></code></p></td>
 <td><p>for a step that writes files (to <code class="docutils literal notranslate"><span class="pre">step.outputs</span></code>) for the households it runs on: a run in blocks runs the step in every block and calls <code class="docutils literal notranslate"><span class="pre">join(options,</span> <span class="pre">saves,</span> <span class="pre">folder,</span> <span class="pre">partitioned,</span> <span class="pre">package)</span></code> in the combine phase to make the blocks' files the run's. A step that runs in the blocks and has no <code class="docutils literal notranslate"><span class="pre">join</span></code> is stopped when it asks for <code class="docutils literal notranslate"><span class="pre">step.outputs</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">check(options,</span> <span class="pre">decl,</span> <span class="pre">known)</span></code></p></td>
-<td><p>what lint reports about the names in the settings; <code class="docutils literal notranslate"><span class="pre">known(table)</span></code> is the columns the table has</p></td>
+<td><p>what <code class="docutils literal notranslate"><span class="pre">check</span></code> reports about the names in the settings; <code class="docutils literal notranslate"><span class="pre">known(table)</span></code> is the columns the table has</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">skims(options)</span></code></p></td>
 <td><p>what it lists under <code class="docutils literal notranslate"><span class="pre">skims:</span></code>, the skims it reads through <code class="docutils literal notranslate"><span class="pre">step.skims</span></code></p></td>
@@ -650,7 +666,7 @@ road assignment. It runs as a Python step:</p>
 <td><p>the reason households meet inside the step (<code class="docutils literal notranslate"><span class="pre">&quot;a</span> <span class="pre">mean</span> <span class="pre">of</span> <span class="pre">all</span> <span class="pre">vehicles&quot;</span></code>), or <code class="docutils literal notranslate"><span class="pre">None</span></code>, as a kind's <code class="docutils literal notranslate"><span class="pre">meets</span></code> does. Give it when the step works out a mean, a share or a total over households, persons, tours or trips: without it a run in blocks works each out on one block's households, and nothing says so (unless the project gives the step <code class="docutils literal notranslate"><span class="pre">blocks:</span> <span class="pre">1</span></code>)</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">libraries</span></code></p></td>
-<td><p>the Python packages the step needs that choicegraph does not install, each a <code class="docutils literal notranslate"><span class="pre">Library(module,</span> <span class="pre">name,</span> <span class="pre">requirement)</span></code>, such as <code class="docutils literal notranslate"><span class="pre">Library(&quot;aequilibrae&quot;,</span> <span class="pre">&quot;AequilibraE&quot;,</span> <span class="pre">&quot;choicegraph[aequilibrae]&quot;)</span></code>: the module, its name in a message, and what <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span></code> takes. When one is missing, lint, a run and the app say so <a class="reference internal" href="../cli.html#what-a-run-needs"><span class="std std-ref">before the first step</span></a></p></td>
+<td><p>the Python packages the step needs that choicegraph does not install, each a <code class="docutils literal notranslate"><span class="pre">Library(module,</span> <span class="pre">name,</span> <span class="pre">requirement)</span></code>, such as <code class="docutils literal notranslate"><span class="pre">Library(&quot;aequilibrae&quot;,</span> <span class="pre">&quot;AequilibraE&quot;,</span> <span class="pre">&quot;choicegraph[aequilibrae]&quot;)</span></code>: the module, its name in a message, and what <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span></code> takes. When one is missing, <code class="docutils literal notranslate"><span class="pre">check</span></code>, a run and the app say so <a class="reference internal" href="../cli.html#what-a-run-needs"><span class="std std-ref">before the first step</span></a></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">follows</span></code></p></td>
 <td><p>for a step that assigns trips to a network: the table whose rows it loads (<code class="docutils literal notranslate"><span class="pre">links</span></code>, <code class="docutils literal notranslate"><span class="pre">transit_segments</span></code>), and the output it needs to follow trips again after the run. The app's <a class="reference internal" href="../ui-roads.html#where-they-live"><span class="std std-ref">Where they live</span></a> needs it</p></td>
@@ -733,7 +749,7 @@ road assignment. It runs as a Python step:</p>
 <p>A model that a spec cannot list alternatives for, a household's whole day, is a class of
 <code class="docutils literal notranslate"><span class="pre">choicegraph.extend.ExtensionModel</span></code>. The module lists them in <code class="docutils literal notranslate"><span class="pre">SPEC_TYPES</span></code>, a spec names one with
 <code class="docutils literal notranslate"><span class="pre">type:</span> <span class="pre">&lt;extension&gt;.&lt;type&gt;</span></code>, and a kind runs it (so <code class="docutils literal notranslate"><span class="pre">kind:</span></code> is required). The class loads and compiles the
-spec and tells lint and the graph what it reads. Its <code class="docutils literal notranslate"><span class="pre">load(path,</span> <span class="pre">folders)</span></code> gets the folders of the spec's package,
+spec and tells <code class="docutils literal notranslate"><span class="pre">check</span></code> and the graph what it reads. Its <code class="docutils literal notranslate"><span class="pre">load(path,</span> <span class="pre">folders)</span></code> gets the folders of the spec's package,
 nearest first: find each file the spec names with <code class="docutils literal notranslate"><span class="pre">named_file(path,</span> <span class="pre">name,</span> <span class="pre">folders)</span></code>, so that a project can hold its own
 copy of one of them. The activitysim extension's <code class="docutils literal notranslate"><span class="pre">type:</span> <span class="pre">activitysim.joint</span></code> is the
 example, in <code class="docutils literal notranslate"><span class="pre">choicegraph/extensions/activitysim/joint.py</span></code>.</p>
@@ -760,12 +776,12 @@ development dependency (a path source in <code class="docutils literal notransla
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="../status.html">
+          <a class="next-page" href="rules/index.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Status</div>
+                <div class="title">Rules for agents and contributors</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
@@ -828,7 +844,7 @@ development dependency (a path source in <code class="docutils literal notransla
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=8fa8b3e9"></script>
+</div><script src="../_static/documentation_options.js?v=fe7df9b0"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

@@ -1,7 +1,10 @@
 # Examples
 
-Every folder under `examples/` is a project you can run, and its `README.md` has the details. They run from a clone of the
-repository (`git clone`, then `uv sync`), because the example folders are not in the pip package.
+Every folder under `examples/` is a project you can run, and its `README.md` has the details. The commands on this page run from a clone of the
+repository (`git clone`, then `uv sync`).
+
+**Without a clone**, the [first page of the app](ui-start.md#a-new-project) and [`choicegraph new --from`](cli.md#new-from-an-example) make a project of your own from
+Brisbane, the MTC loop or one of ActivitySim's examples, and download its data.
 
 | example | what it is | goes deeper |
 |---|---|---|
@@ -13,9 +16,8 @@ repository (`git clone`, then `uv sync`), because the example folders are not in
 | [`activitysim`](#activitysim) | ActivitySim's own examples, from San Francisco to Washington, each from its source to a run | [ActivitySim's models](activitysim-models.md) |
 | [`own_code`](#own_code) | the MTC models plus a Python step, a summary and an extension kind of the project's own | [Write your own step](models/write-your-own-step.md), [Writing an extension](develop/extensions.md) |
 
-To start a project of your own, not run an example, use a starter:
-`choicegraph new NAME --from mtc` (or `sandag`) makes one with every file of the starter, yours to change
-([`new`](cli.md#new)). A starter is a starting point; an example is a finished project that shows one idea.
+A starter (`choicegraph new NAME --from mtc`, or `sandag`) is a starting point for a project of your own
+([`new`](cli.md#new)). An example is a finished project that shows one idea.
 
 ## mtc/loop
 
@@ -37,7 +39,7 @@ $ uv run choicegraph run examples/mtc/loop --name loop
 pass 2 and 0.29% after pass 3, which stops the loop. The traffic is scaled up by 120 to load the sample's roads, so the run shows
 that the parts fit and says nothing about San Francisco.
 
-**See a household's day.** `uv run choicegraph ui examples/mtc/loop` opens [the browser app](ui.md), whose **Explain** tab draws
+**See a household's day.** `uv run choicegraph ui examples/mtc/loop` opens [the app](ui.md), whose **Explain** tab draws
 where each person goes:
 
 ![A household of two men in the app: a map of the 25 zones with a line for each of their trips, from home in zone 19 to work and to shops; the

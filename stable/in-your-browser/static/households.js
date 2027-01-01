@@ -3,8 +3,8 @@
 // trip and place to the choice behind it (household-choice.js). What is picked stands in the address:
 //
 // #explain/RUN/HOUSEHOLD/N/CHOICE      N: the number of a person, 0 for everyone; CHOICE: the id of a choice, model:key
-import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
-import { api, first, plural, useAway, useKept } from "./common.js";
+import { html, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
+import { api, first, OTHERS, plural, useAway, useKept } from "./common.js";
 import { asks, useAnswer } from "./answer.js";
 import { count } from "./choice-space.js";
 import {
@@ -12,6 +12,7 @@ import {
   timeSays, useClock, whereIs, whoseSays,
 } from "./day-timeline.js";
 import { HouseholdChoice, Legend, useChoice, Views } from "./household-choice.js";
+import { Got, ToGet, useGetting } from "./getting.js";
 import { Halves } from "./whole-model.js";
 import { ZoneMap } from "./zone-map.js";
 
@@ -25,7 +26,7 @@ const carsSay = (n) => n ? plural(n, "car") : "no car";
 // signature: changes with the project's files
 export function ExplainScreen({ place, visit, toRun, signature }) {
   const [finder, setFinder] = useKept("households.finder", { sort: "rare", page: 0, find: "" });
-  const [back, setBack] = useState(0);
+  const [back, setBack] = useState(0), came = useCallback(() => setBack((k) => k + 1), []);
   const [moving, setMoving] = useState(null);  // the run that is gone to
   const [lacks, setLacks] = useState(null);  // {run, id}: the household that was looked for in this run, and is not in it
   const again = `${back}|${signature}`;
@@ -75,6 +76,12 @@ export function ExplainScreen({ place, visit, toRun, signature }) {
   }, [all, list.fresh, run, id]);
   const picked = useRef(null);  // the run that was picked last in the menu, until the address changes or the screen goes
   useEffect(() => () => { picked.current = null; }, [run, id, place.n, place.choice]);
+  const picking = useRef(null);  // a random household is being picked, until the address changes or the screen goes
+  const [trail, setTrail] = useKept("households.trail", {});  // household -> the place that Random led to it from, for the button ‹
+  const from = trail[`${run}/${id}`];
+  const retrace = from && (() => { const { [`${run}/${id}`]: _, ...rest } = trail; setTrail(rest); visit(from); });
+  const [unpicked, setUnpicked] = useState(null);  // why there is none
+  useEffect(() => () => { picking.current = null; setUnpicked(null); }, [run, id, place.n, place.choice]);
   useEffect(() => () => clock.stop(), [clock]);
   useEffect(() => {
     if (!h) return;
@@ -92,9 +99,25 @@ export function ExplainScreen({ place, visit, toRun, signature }) {
   // goes to a household, a person or a choice of the one that is shown; what stands after it in the address goes
   const open = (to) => {
     const c = to.choice && h.choice(to.choice);
-    if (to.id !== undefined) setLacks(null);
+    if (to.id !== undefined) { setLacks(null); setTrail({}); }
     if (to.id !== undefined) visit({ run, id: String(to.id) });
     else visit({ run: h.run, id: String(h.id), n: c ? dayOf(c, n) : to.n, choice: c && c.id });  // of the one that is seen, also while the next is on its way
+  };
+  // to a random household. A click while one is being picked is the same click, and one that comes too late, after the person went
+  // somewhere else, goes nowhere
+  const random = async () => {
+    if (picking.current || moving) return;
+    const mine = picking.current = {};
+    setUnpicked(null);
+    const its = await api(asks("random", { run, but: id || "" })).catch((e) => ({ wrong: e }));
+    if (picking.current !== mine) return;
+    picking.current = null;
+    if (its.id !== undefined) {
+      setLacks(null);
+      if (id) setTrail({ ...trail, [`${its.run}/${its.id}`]: place });
+      visit({ run: its.run, id: String(its.id) });
+    }
+    else if (!its.wrong.stopped) setUnpicked(String(its.wrong.message || its.wrong));  // when the app has stopped, the page above says so
   };
   // the same day or choice in another run, or its first household when it does not have this one
   const rerun = async (name) => {
@@ -114,12 +137,13 @@ export function ExplainScreen({ place, visit, toRun, signature }) {
   const way = !gone || !list.fresh && !list.error ? "" : here ? "Open the first household of this run" : run && run !== newest ? "Open the newest run" : "";
   const out = () => { setFinder({ ...finder, page: 0, find: "" }); visit(here ? { run } : {}); };
   return html`<main class="hh" aria-busy=${!!moving || !ready && !failed}>
-    <${Bar} place=${place} visit=${visit} h=${gone ? null : h} n=${n} list=${list} finder=${finder} setFinder=${setFinder} open=${open} rerun=${rerun} moving=${moving} />
+    <${Bar} place=${place} visit=${visit} h=${gone ? null : h} n=${n} list=${list} finder=${finder} setFinder=${setFinder} open=${open} rerun=${rerun} random=${random} retrace=${retrace} moving=${moving} />
     <div role="status">${lacks && lacks.run === run && !failed ? html`<p class="hh-note"><span class="mono">${run}</span> has no household ${lacks.id}.${" "}
       This is the first of its list. <button class="link" onClick=${() => setLacks(null)}>Close</button></p>` : null}</div>
+    ${unpicked && !failed ? html`<div class="notice" role="alert"><span>${ended(unpicked)}</span></div>` : null}
     ${failed ? html`<div class="notice" role="alert"><span>${ended(failed)}</span>
       ${way ? html`<button class="link" onClick=${out}>${way}</button>` : null}</div>` : null}
-    ${gone ? null : html`<${Day} ...${shown.current} clock=${clock} open=${open} again=${again} />`}
+    ${gone ? null : html`<${Day} ...${shown.current} clock=${clock} open=${open} again=${again} came=${came} />`}
   </main>`;
 }
 
@@ -127,14 +151,15 @@ export function ExplainScreen({ place, visit, toRun, signature }) {
 const dayOf = (c, n) => c.who.length === 1 ? c.who[0] : c.who.includes(n) ? n : 0;
 
 // ---------------------------------------------------------------------- the bar
-function Bar({ place, visit, h, n, list, finder, setFinder, open, rerun, moving }) {
+function Bar({ place, visit, h, n, list, finder, setFinder, open, rerun, random, retrace, moving }) {
   const all = list.answer;
   const chips = useRef(null);
   const over = useRef(0);  // 1 or -1: gone over the end of the page, so the first or last household of the next one is wanted
   const rows = all ? all.rows : [], at = rows.findIndex((r) => String(r.id) === place.id);
-  const more = (by) => all && (at < 0 ? by > 0 && rows.length > 0 : !!rows[at + by] || all.page + by >= 0 && all.page + by < all.pages);
+  const more = (by) => by < 0 && retrace || all && (at < 0 ? by > 0 && rows.length > 0 : !!rows[at + by] || all.page + by >= 0 && all.page + by < all.pages);
   const step = (by) => {
-    if (!list.fresh) return;
+    if (by < 0 && retrace) { retrace(); return; }
+    if (!list.fresh || !more(by)) return;
     if (rows[at + by]) { open({ id: rows[at + by].id }); return; }
     over.current = by;
     setFinder({ ...finder, page: all.page + by });
@@ -151,7 +176,8 @@ function Bar({ place, visit, h, n, list, finder, setFinder, open, rerun, moving 
     const a = on.offsetLeft - row.offsetLeft - 14, b = a + on.offsetWidth + 28;
     if (a < row.scrollLeft) row.scrollLeft = a; else if (b > row.scrollLeft + row.clientWidth) row.scrollLeft = b - row.clientWidth;
   }, [h, n]);
-  const stepper = (by, sign, says) => html`<button aria-label=${says} title=${`${says} in the list`} disabled=${!more(by)} onClick=${() => step(by)}>${sign}</button>`;
+  // one that leads nowhere is still a place for the keyboard, which may have just pressed it
+  const stepper = (by, sign, says) => html`<button aria-label=${says} title=${by < 0 && retrace ? says : at < 0 && by > 0 ? "The first household in the list" : `${says} in the list`} aria-disabled=${!more(by)} onClick=${() => step(by)}>${sign}</button>`;
   const chip = (k, body) => html`<button class="hh-chip" aria-pressed=${n === k} onClick=${() => open({ n: k })}>${body}</button>`;
   const runs = all ? all.runs : [], run = place.run || all && all.run, its = runs.find((r) => r.name === run);
   return html`<div class="hh-bar">
@@ -163,7 +189,8 @@ function Bar({ place, visit, h, n, list, finder, setFinder, open, rerun, moving 
     <div class="hh-right">
       ${runs.length > 1 ? html`<select class="mono" aria-label="The run" title=${its && its.about} value=${moving || run} onChange=${(e) => rerun(e.target.value)}>
         ${its ? null : html`<option value=${run}>${run} (gone)</option>`}${runs.map((r) => html`<option value=${r.name}>${r.name}</option>`)}</select>` : null}
-      ${all && all.refused ? null : html`<${Finder} place=${place} list=${list} finder=${finder} setFinder=${setFinder} open=${open} />`}</div>
+      ${all && all.refused ? null : html`<button class="btn" aria-label="Random household" title="Open a random household of this run" onClick=${random}><${Icon} is="dice" /><span class="hh-word">Random</span></button>
+        <${Finder} place=${place} list=${list} finder=${finder} setFinder=${setFinder} open=${open} />`}</div>
   </div>`;
 }
 
@@ -235,7 +262,21 @@ function Homes({ place, list, finder, setFinder, pick }) {
 const rareSays = ({ title, took, chance }) => `${title}: ${took}, ${chanceSays(chance)}`;
 
 // ---------------------------------------------------------------------- the map, the timeline and the panel
-function Day({ h, n, choice, zones, clock, open, again }) {
+// why there is no map, and the button that brings the shapes when the project knows where they are. came(): once they are there
+function NoMap({ why, again, came }) {
+  const [files, setFiles] = useState([]), getting = useGetting(again, came);
+  useEffect(() => {
+    if (!OTHERS) return;  // in a browser tab nothing can bring them
+    let stop = false;
+    api("settings?page=maps").then((page) => { if (!stop) setFiles(page.for_maps); }, () => {});  // without them the reason stands alone
+    return () => { stop = true; };
+  }, [again]);
+  return html`<div class="hh-nomap"><${Got} getting=${getting} />${files.length
+    ? html`<${ToGet} items=${files} head="There is no map yet" says="It needs the shapes of the zones, which are not on this machine." getting=${getting} />`
+    : html`<p class="hh-why mut">There is no map. ${sentence(why || "the run does not say where its zones are")}</p>`}</div>`;
+}
+
+function Day({ h, n, choice, zones, clock, open, again, came }) {
   const panel = useRef(null), go = useRef(open);
   go.current = open;
   const house = `${h.run}|${h.id}`, key = `${house}|${n}|${choice ? choice.id : ""}`;
@@ -261,9 +302,9 @@ function Day({ h, n, choice, zones, clock, open, again }) {
   const got = useAnswer("choice", choice ? asks("choice", { run: h.run, id: h.id, choice: choice.id }) : null, again);
   const seen = useChoice({ h, choice, got, places: there, drawing }), its = { h, n, choice, clock, open, seen };
   const map = () => {
-    if (there && !there.points) return html`<p class="hh-why mut">There is no map. ${sentence(there.why || "the run does not say where its zones are")}</p>${none ? html`<p class="hh-why">${none}</p>` : null}`;
+    if (there && !there.points) return html`<${NoMap} why=${there.why} again=${again} came=${came} />${none ? html`<p class="hh-why">${none}</p>` : null}`;
     if (!there && zones.error) return html`<p class="hh-why error">${ended(zones.error)}</p>`;
-    return html`<div class="hh-map">${there ? html`<${DayMap} ...${its} drawing=${drawing} zones=${there} none=${none} />` : null}</div>`;
+    return html`<div class="hh-map">${there ? html`<${DayMap} ...${its} drawing=${drawing} zones=${seen.zones} none=${none} />` : null}</div>`;
   };
   return html`<div class="hh-body">
     <div class="hh-left">${map()}${h.timed && h.trips.length ? html`<${Timeline} key=${house} ...${its} skip=${() => panel.current.focus()} />` : null}</div>
@@ -418,7 +459,7 @@ function Everyone({ h, clock, open }) {
     ${h.timed ? null : html`<${Trips} h=${h} trips=${h.trips} open=${open} />`}
     ${unlikely.length ? html`<section><h2>The least likely choices of the day</h2>${unlikely.map((c) => html`<${Choice} key=${c.id} h=${h} c=${c} who=${true} open=${open} />`)}
       ${unlikely[0].below < RARE ? html`<p class="mut">None is in the least likely 1% of its kind in this run.</p>` : null}</section>` : null}
-    <${Choices} h=${h} name="Chosen together" list=${h.choices.filter((c) => c.who.length !== 1)} open=${open} />
+    <${Choices} h=${h} name="Chosen together" says=${true} list=${h.choices.filter((c) => c.who.length !== 1)} open=${open} />
     <p class="hh-foot">These people are simulated.${!h.trips.length ? "" : h.timed ? " The run knows the zone and the hour of each trip: the minute inside the hour and the straight lines are drawn here." :
       " The run knows the zones of each trip: the straight lines are drawn here."}</p>`;
 }
@@ -428,9 +469,9 @@ function OnePerson({ h, person: p, clock, open }) {
   return html`<div class="hh-one"><${Disc} n=${p.n} /><div><h2>${p.name}</h2><p class="mut">${p.about}</p>${h.timed && h.trips.length ? html`<p><${Now} h=${h} person=${p} clock=${clock} /></p>` : null}</div></div>
     <${Facts} list=${p.facts} />
     ${h.timed ? null : html`<${Trips} h=${h} trips=${p.trips.map(h.trip)} open=${open} />`}
-    <p class="mut">${plural(mine.length, "choice")}, in the order they were made:</p>
+    <p class="mut">${plural(mine.length, "choice")}, in the order they were made.${mine.some(isSure) ? ` ${GREYED}` : ""}</p>
     ${stages.map((stage) => html`<${Choices} key=${stage} h=${h} name=${stage || "Choices"} list=${mine.filter((c) => c.stage === stage)} open=${open} />`)}
-    <p class="hh-foot"><i class="hh-rare"></i> marks a choice in the least likely 1% of its kind in this run. The chances come from the choice log.</p>`;
+    <p class="hh-foot"><i class="hh-rare"></i> marks a choice in the least likely 1% of its kind in this run. The probabilities come from the choice log.</p>`;
 }
 
 // what the run has of a person or a household besides their choices, folded
@@ -439,13 +480,12 @@ function Facts({ list }) {
   return list.length ? html`<details class="hh-facts"><summary>What the run knows about them</summary><dl>${list.map(fact)}</dl></details>` : null;
 }
 
-// a group of choices; those with a chance near 100% are in one folded line at its end
-function Choices({ h, name, list, open }) {
-  const some = list.filter((c) => c.chance <= ONLY), only = list.filter((c) => c.chance > ONLY);
-  const line = (c) => html`<${Choice} key=${c.id} h=${h} c=${c} open=${open} />`;
-  if (!list.length) return null;
-  return html`<section><h2>${name}</h2>${some.map(line)}
-    ${only.length ? html`<details class="hh-only"><summary>${only.length} that were as good as certain</summary>${only.map(line)}</details>` : null}</section>`;
+// a group of choices, each where it was made. One with a chance near 100% is grey, and the list says once what that means
+const isSure = (c) => c.chance > ONLY;
+const GREYED = "Grey: no real alternative, mostly because of earlier choices.";
+function Choices({ h, name, list, says, open }) {
+  return list.length ? html`<section><h2>${name}</h2>${says && list.some(isSure) ? html`<p class="hh-greyed mut">${GREYED}</p>` : null}
+    ${list.map((c) => html`<${Choice} key=${c.id} h=${h} c=${c} open=${open} />`)}</section>` : null;
 }
 
 const KINDS = { where: "where", when: "when", how: "bus" };
@@ -456,9 +496,9 @@ const Whose = ({ who }) => html`<span class="hh-whose">${who.slice(0, 3).map((k)
 function Choice({ h, c, who, open }) {
   const trip = c.trip === null ? null : h.trip(c.trip), rare = c.below >= RARE && c.chance <= 0.5 && c.chance > 0;
   const when = trip && h.timed && c.kind !== "when" ? `, the trip at ${timeSays(trip.leave)}` : "";
-  const chance = c.chance ? `Chance ${chanceSays(c.chance)}${rare ? ", in the least likely 1% of its kind" : ""}` : notDrawn(c);
-  const says = `${c.title}: ${c.took}${c.now ? `, which a later step changed to ${c.now.says}` : ""}. ${whoseSays(h, c)}${when}. ${chance}`;
-  return html`<button class="hh-ch" title=${says} aria-label=${says} onClick=${() => open({ choice: c.id })}><${Icon} is=${kindIcon(c)} />
+  const chance = c.chance ? `Probability ${chanceSays(c.chance)}${rare ? ", in the least likely 1% of its kind" : ""}` : notDrawn(c);
+  const says = `${c.title}: ${c.took}${c.now ? `, which a later step changed to ${c.now.says}` : ""}. ${whoseSays(h, c)}${when}. ${chance}${isSure(c) ? ", no real alternative" : ""}`;
+  return html`<button class=${`hh-ch${isSure(c) ? " hh-sure" : ""}`} title=${says} aria-label=${says} onClick=${() => open({ choice: c.id })}><${Icon} is=${kindIcon(c)} />
     <span class="hh-took"><b>${c.took}</b> <span class="mut">${c.now ? `then ${c.now.says}, ` : ""}${lower(c.title)}</span></span>${who && c.who.length ? html`<${Whose} who=${c.who} />` : null}
     ${c.chance ? html`<span class="hh-meter"><i style=${{ width: `${Math.max(2, c.chance * 100)}%` }}></i></span>` : null}
     <span class="hh-chance">${rare ? html`<i class="hh-rare"></i>` : null}${c.chance ? chanceSays(c.chance) : html`<span class="mut">not drawn</span>`}</span></button>`;

@@ -114,7 +114,7 @@ no car,shared ride,0.21052,19
 | **warns of the rows it is least sure of** | from an error of 25%, and more strongly over 50% |
 
 ```console
-$ choicegraph lint . --calibration small_survey
+$ choicegraph check . --calibration small_survey
 ...
 calibrations/small_survey/calibration.yaml: target work_modes: 19 rows (n 19 to 286; 17 held to twice their sampling error, wider than the tolerance), ...
 calibrations/small_survey/calibration.yaml: warning: work_modes: 6 of 19 rows have far too few observations: an error over 50% of the target: a car each, walk (2 observations, error 70%); ...
@@ -230,7 +230,7 @@ targets:
 The survey is a small project that [extends yours](estimation.md#estimate-a-model) and has the survey's tables. It is the
 one `choicegraph estimate` reads, so one survey project serves both.
 
-`lint` and `calibrate` write the targets to a CSV for you to see, with two numbers beside each share that say
+`check` and `calibrate` write the targets to a CSV for you to see, with two numbers beside each share that say
 [how sure the row is](#how-sure-is-a-target):
 
 ```csv
@@ -394,7 +394,7 @@ move both by one ratio in a scenario, or keep time within a small `move:` and co
 - **Mind the unit.** A shift is written with six decimals. For a distance in metres that is too coarse: write the spec in
   kilometres or miles.
 - **Two nests, one inside the other,** that both move are kept apart: their scales can meet halfway between their starting values,
-  and lint says how far each may go. With one entry and `group: one` they move together.
+  and `check` says how far each may go. With one entry and `group: one` they move together.
 
 ## Is a gap real, or chance?
 
@@ -505,7 +505,7 @@ its gaps before and after, as the full runs drew them. `watch:` is the same with
 
 ### A project with a demand and supply loop
 
-A model inside a [loop](models/loops.md) cannot be calibrated from its probabilities, and lint says so (a target of
+A model inside a [loop](models/loops.md) cannot be calibrated from its probabilities, and `check` says so (a target of
 [traffic counts](calibration-counts.md) runs the loop whole in each pass). Give `run:` a second [flow](concepts/packages.md)
 that runs the demand once on the project's skims, and name it in the calibration:
 
