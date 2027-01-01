@@ -99,13 +99,14 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | See how sure a forecast is | ○ | ✅ `study`, `run --seeds` | ✅ Scenarios | ✅ `run_scenario`, with several seeds |
 | Find the value that meets a goal | ○ | ✅ `find` | ✅ Scenarios › Find | ○ |
 
-## Calibrate and estimate
+## Calibrate, estimate and validate
 
 | You want to | Python | Command line | App | AI chat |
 | --- | --- | --- | --- | --- |
 | Calibrate to targets | ○ | ✅ `calibrate` | ✅ Run › Calibrate | ○ |
 | Estimate from a survey | ○ | ✅ `estimate` | ✅ Run › Estimate | ○ |
 | Compare specifications | ○ | ✅ `estimate --compare` | ✅ Estimate | ○ |
+| Validate the base run against data that the calibration did not use | ○ | ✅ `validate` | ○ | ○ |
 
 ## Tools around it
 

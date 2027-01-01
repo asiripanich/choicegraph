@@ -1,0 +1,123 @@
+<!-- Copied from docs/validation.md by scripts/update_skills.py. Edit that page, not this copy. -->
+
+# Validation
+
+**`choicegraph validate` says how close the saved base run is to data that neither
+[calibration](calibration.md) nor [estimation](estimation.md) used.** You say what to compare and how far off it may be. It
+runs no model and moves no coefficient.
+
+
+![Data A sets the coefficients by estimation and calibration. Then the base is run, and choicegraph validate compares it with data B, which was not used, against your limits](https://cg.amarin.dev/stable/_images/validation.svg)
+
+Only the base model is validated. A scenario is a forecast that no observed data describe, so its run is refused.
+
+```console
+$ choicegraph check . --validation    # mistakes in the file, before anything else
+$ choicegraph run                     # the base, if it is not saved already
+$ choicegraph validate                # compare, and write the report
+```
+
+## Write the file
+
+One file, `validation/validation.yaml`, with its CSVs beside it. Each entry under `measures:` is written as a
+[calibration target](calibration-file.md) is, with a limit of your own.
+
+```yaml
+# validation/validation.yaml
+description: the base, against data that no calibration saw
+measures:
+  cars:                       # a summary written here, beside its CSV
+    summary: {from: households, share_of: cars}
+    file: cars.csv
+    tolerance: 0.02
+    source: census
+  work_modes:                 # the survey that the calibration also used
+    summary: {from: tours, where: purpose == 'work', share_of: tour_mode}
+    file: work_modes.csv
+    tolerance: 0.02
+    source: household travel survey
+  screenlines:                # traffic counts, added up along two lines
+    counts: counts.csv
+    by: [screenline, period]
+    tolerance: 10%
+    source: traffic counts
+  sites:                      # the same counts, one by one
+    counts: counts.csv
+    by: [link_id, period]
+    rmse: 10%
+    source: traffic counts
+  hourly:
+    counts: counts.csv
+    by: [link_id, period]
+    tolerance: geh 5
+    at_least: 85%
+    source: traffic counts
+```
+
+| A measure compares | Write | Its limit |
+| --- | --- | --- |
+| shares or totals from a census or another source | `summary:` and `file:` | `tolerance:` |
+| shares worked out from a [survey project](estimation.md) | `summary:` and `survey:` | `tolerance:` |
+| a summary that a package already has | the name of the summary, and `file:` | `tolerance:` |
+| [traffic counts](calibration-counts.md) | `counts:` and `by:` | `tolerance:`, `tolerance: geh 5` or `rmse:` |
+
+Every measure that is not from a survey needs `source:`, so that the report says where its numbers are from. There is no
+default limit.
+
+## The limits
+
+| Limit | A measure is inside when |
+| --- | --- |
+| `tolerance: 0.02` or `5%` | every row is that close |
+| `at_least: 85%`, with a tolerance | that share of the rows is |
+| `rmse: 40%` | the root mean square error of the rows is at most 40% of the mean count (counts only) |
+| `tolerance: geh 5` | the GEH of the hourly vehicles is at most 5 (counts only; every count needs a period of the assignment) |
+
+## Read the report
+
+The command prints a line for each measure:
+
+```console
+$ choicegraph validate
+validation: 3 of 4 independent measures inside their limits
+  outside  cars         1.52 of its limit
+  inside   screenlines  0.51 of its limit
+  inside   sites        0.99 of its limit
+  inside   hourly       0.10 of its limit
+used in calibration or estimation, not counted above:
+  inside   work_modes   0.02 of its limit
+report: runs/base/validation/report.html
+```
+
+It writes four files to `runs/base/validation/`: `report.html`, a row for each measure (`measures.csv`), every row of every
+measure (`rows.csv`) and what was read (`about.json`). The report starts with how many independent measures are inside
+their limits, then one bar for each, then its rows. Counts also get a plot of model against observed, by period and by road
+kind (a column `road_kind` in the file of counts).
+
+![The top of a report: 3 of 4 independent measures inside their limits, a bar for each measure showing how far it is from its limit, one measure under "Used in calibration or estimation", and a plot of model against observed traffic counts](https://cg.amarin.dev/stable/_images/validation.png)
+
+The numbers of this page are made up from a run of the test city, a few per cent off, so that one measure falls outside.
+
+## Data that were used
+
+A measure that a calibration or an estimation used is shown apart and **not counted**, as the model was moved towards it.
+choicegraph reads every `calibrations/*/calibration.yaml` and `estimations/*/estimation.yaml` of the project and of those it
+extends, whether or not it was ever run. A measure counts as used when:
+
+- its CSV is a target file of a calibration, or holds the same rows;
+- its survey project is one that a calibration or an estimation reads; or
+- one of its counts is on a link and period that a calibration counted too.
+
+A target with `objective: false` is only reported, so it uses nothing. choicegraph can't see the same data in another file
+with other rows, or a model fitted elsewhere. Write `used: true` on such a measure.
+
+## What else to know
+
+| | |
+| --- | --- |
+| Which run | `runs/base`, or the one that `run:` names. [`promote`](scenarios.md) writes `run:` for you when a scenario of another year becomes the project, so that the base year is still read |
+| A sample of households | Shares scale. Counts are refused unless the assignment was expanded to everyone (`expand:` under `od_matrices`) |
+| Several seeds | The model's value is their mean |
+| An old run | A warning says so; `choicegraph status` says which steps changed |
+| Exit code | 0 when every measure was compared, inside or not; 1 when one could not be |
+| Every option | [Command line](https://cg.amarin.dev/stable/cli.html#validate) |

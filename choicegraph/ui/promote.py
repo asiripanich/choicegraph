@@ -23,10 +23,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .._yaml import load_yaml
 from ..core.reporting.colour import mark
 from ..core.reporting.words import few, note, rows_of
 from ..core.saved import runs
-from ..core.settings import calibration, extends, local, scenarios
+from ..core.settings import calibration, extends, local, scenarios, validation
 from ..core.settings.project_decl import ProjectDecl
 from ..errors import SpecError
 from ..machine import interrupt
@@ -34,6 +35,7 @@ from . import scenario_sheet as sheet
 from .edits import EditError
 from .same_numbers import Read, every, settle
 from .scenario_sheet import DESCRIPTION, OPTIONS, Column
+from .step_edits import set_value
 from .swapped import Files, columns_of, files_of, outside, swap
 
 if TYPE_CHECKING:
@@ -77,6 +79,7 @@ class Promoted:
     others: list[str]  # those with other numbers, as they go on from the project (`Turn.follow`), or from one that does
     studies: list[str]  # the studies that run what the project was in the place of the promoted one
     observed: list[str]  # the calibrations and estimations, where the project has more than other coefficients now
+    validates: str = ""  # the saved run that validation.yaml reads from now on, where this changed it
 
     @property
     def name(self) -> str:
@@ -103,7 +106,9 @@ def promote(root: Path, name: str, keep: str, follow: Collection[str] = ()) -> P
         studies, now = _studies(files, turn), columns_of(root)
         observed = matched(root) if was[name].values != was[""].values else []
         on_top, kept = ([c.name for c in now if c.extends == below] for below in ("", keep))
-        out = Promoted(turn, files, promote_runs.move(root, turn, were), on_top, kept, others, studies, observed)
+        validates = keep if _validation_run(files, turn) else ""
+        moved = promote_runs.move(root, turn, were)
+        out = Promoted(turn, files, moved, on_top, kept, others, studies, observed, validates)
     except SpecError as exc:
         files.back()
         raise EditError(f"{name} can't be made the project: {exc}") from None
@@ -129,6 +134,21 @@ def turned(files: Files, root: Path, turn: Turn, was: Mapping[str, Read]) -> lis
     settle(files, root, {now.get(name, name): its for name, its in was.items() if name not in (*others, *gone)})
     every(root, files.folder, others)
     return others
+
+
+def _validation_run(files: Files, turn: Turn) -> bool:
+    """The validation reads the base year, which another scenario is about to take the place of: run: says which saved run
+    holds it from now on, and no longer where it is the project's own again. True when it was `keep` that it wrote."""
+    text = files.text(validation.REL)
+    if not text or not turn.keep:
+        return False
+    run = (load_yaml(text) or {}).get("run", runs.DEFAULT_NAME)
+    if run == runs.DEFAULT_NAME:
+        files.put(validation.REL, set_value(text, ("run",), turn.keep))
+        return True
+    if run == turn.path[-1]:
+        files.put(validation.REL, set_value(text, ("run",), None))
+    return False
 
 
 def default_name(root: Path) -> str:
@@ -175,6 +195,8 @@ def lines(out: Promoted) -> list[str]:
                 f"{few(out.observed)}: what was observed is of {keep}, while they run the project, which is {name} now"
             )
         )
+    if out.validates:
+        said.append(f"{validation.REL} reads the run of {out.validates} from now on, which is the year of its data")
     if moved.compared:
         said.append(
             note(
