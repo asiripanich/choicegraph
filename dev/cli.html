@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/cf0c86e8011656db3d9a29c0bf2ad65e9dce96b9">cf0c86e</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/d2358a3b5012a422b20077d97fa9bd8f6922b05c">d2358a3</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -312,6 +312,7 @@
 <li class="toctree-l2"><a class="reference internal" href="calibration-file.html">The calibration file</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="validation.html">Validate the base run</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
 <ul>
@@ -551,63 +552,67 @@ prints the same options.</p>
 <td><p>a saved run and the YAML</p></td>
 <td><p>says which steps of a saved run an edit made stale</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#compare"><code class="docutils literal notranslate"><span class="pre">compare</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#validate"><code class="docutils literal notranslate"><span class="pre">validate</span></code></a></p></td>
+<td><p>the saved base run</p></td>
+<td><p>compares it with data that no calibration or estimation used</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#compare"><code class="docutils literal notranslate"><span class="pre">compare</span></code></a></p></td>
 <td><p>saved runs</p></td>
 <td><p>puts the results of scenarios beside their base run's</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#compare-activitysim"><code class="docutils literal notranslate"><span class="pre">compare</span> <span class="pre">activitysim</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#compare-activitysim"><code class="docutils literal notranslate"><span class="pre">compare</span> <span class="pre">activitysim</span></code></a></p></td>
 <td><p>a finished ActivitySim run</p></td>
 <td><p>lists the choices that differ from ActivitySim's, model by model</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#calibrate"><code class="docutils literal notranslate"><span class="pre">calibrate</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#calibrate"><code class="docutils literal notranslate"><span class="pre">calibrate</span></code></a></p></td>
 <td><p>everything</p></td>
 <td><p>moves coefficients until the summaries you name meet their targets</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#estimate"><code class="docutils literal notranslate"><span class="pre">estimate</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#estimate"><code class="docutils literal notranslate"><span class="pre">estimate</span></code></a></p></td>
 <td><p>a survey project</p></td>
 <td><p>experimental: fits the models' coefficients to what its people chose</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#trace"><code class="docutils literal notranslate"><span class="pre">trace</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#trace"><code class="docutils literal notranslate"><span class="pre">trace</span></code></a></p></td>
 <td><p>YAML only</p></td>
 <td><p>says where a column comes from and which steps use it</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#compile"><code class="docutils literal notranslate"><span class="pre">compile</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#compile"><code class="docutils literal notranslate"><span class="pre">compile</span></code></a></p></td>
 <td><p>YAML and the skims</p></td>
 <td><p>builds the kernels the project's models need, so that runs start warm</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#tune"><code class="docutils literal notranslate"><span class="pre">tune</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#tune"><code class="docutils literal notranslate"><span class="pre">tune</span></code></a></p></td>
 <td><p>the project's data</p></td>
 <td><p>finds how many blocks of households to run at once on this computer, and saves it in local.yaml</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#benchmark"><code class="docutils literal notranslate"><span class="pre">benchmark</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#benchmark"><code class="docutils literal notranslate"><span class="pre">benchmark</span></code></a></p></td>
 <td><p>the project's data</p></td>
 <td><p>times whole runs on this computer: the time and the memory a run takes</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#explain"><code class="docutils literal notranslate"><span class="pre">explain</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#explain"><code class="docutils literal notranslate"><span class="pre">explain</span></code></a></p></td>
 <td><p>a saved run</p></td>
 <td><p>says why choosers chose what they chose</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#coefficients"><code class="docutils literal notranslate"><span class="pre">coefficients</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#coefficients"><code class="docutils literal notranslate"><span class="pre">coefficients</span></code></a></p></td>
 <td><p>one spec and its CSV</p></td>
 <td><p>prints coefficients by key and alternative</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#spec-show"><code class="docutils literal notranslate"><span class="pre">spec</span> <span class="pre">show</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#spec-show"><code class="docutils literal notranslate"><span class="pre">spec</span> <span class="pre">show</span></code></a></p></td>
 <td><p>one spec</p></td>
 <td><p>prints the joined terms and attributes</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#tables"><code class="docutils literal notranslate"><span class="pre">tables</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#tables"><code class="docutils literal notranslate"><span class="pre">tables</span></code></a></p></td>
 <td><p>YAML only</p></td>
 <td><p>describes every table: its columns, units, ranges, codes and links</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#schema"><code class="docutils literal notranslate"><span class="pre">schema</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#schema"><code class="docutils literal notranslate"><span class="pre">schema</span></code></a></p></td>
 <td><p>nothing</p></td>
 <td><p>writes JSON Schemas so editors check and complete the YAML</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#skills"><code class="docutils literal notranslate"><span class="pre">skills</span></code></a></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#skills"><code class="docutils literal notranslate"><span class="pre">skills</span></code></a></p></td>
 <td><p>nothing</p></td>
 <td><p>puts the agent skills choicegraph ships into a folder an AI agent reads</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#mcp"><code class="docutils literal notranslate"><span class="pre">mcp</span></code></a></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#mcp"><code class="docutils literal notranslate"><span class="pre">mcp</span></code></a></p></td>
 <td><p>everything</p></td>
 <td><p>lets an AI program on this computer read totals, write scenarios and run them</p></td>
 </tr>
@@ -817,7 +822,10 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--estimation</span> <span class="pre">NAME</span></code></p></td>
 <td><p>check <a class="reference internal" href="estimation.html"><span class="std std-doc">an estimation</span></a> and its survey project instead</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--packages</span></code>, <code class="docutils literal notranslate"><span class="pre">--flow</span></code>, <code class="docutils literal notranslate"><span class="pre">--scenario</span></code>, <code class="docutils literal notranslate"><span class="pre">--option</span></code>, <code class="docutils literal notranslate"><span class="pre">--sample</span></code>, <code class="docutils literal notranslate"><span class="pre">--inputs-dir</span></code>, <code class="docutils literal notranslate"><span class="pre">--skims-dir</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--validation</span></code></p></td>
+<td><p>check <a class="reference internal" href="validation.html"><span class="std std-doc">the validation file</span></a> and its CSVs instead, with no run</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--packages</span></code>, <code class="docutils literal notranslate"><span class="pre">--flow</span></code>, <code class="docutils literal notranslate"><span class="pre">--scenario</span></code>, <code class="docutils literal notranslate"><span class="pre">--option</span></code>, <code class="docutils literal notranslate"><span class="pre">--sample</span></code>, <code class="docutils literal notranslate"><span class="pre">--inputs-dir</span></code>, <code class="docutils literal notranslate"><span class="pre">--skims-dir</span></code></p></td>
 <td><p>check what a run with them would read (<a class="reference internal" href="#every-command">shared flags</a>). Without <code class="docutils literal notranslate"><span class="pre">--scenario</span></code>, each scenario's file is only read, and a line names them</p></td>
 </tr>
 </tbody>
@@ -1479,6 +1487,16 @@ writes something.</p></li>
 stale too. When the code does not name the model outright, as with <code class="docutils literal notranslate"><span class="pre">f&quot;{purpose}_location&quot;</span></code>, an edit to any model does.</p></li>
 </ul>
 </details>
+</section>
+<section id="validate">
+<h2>validate<a class="headerlink" href="#validate" title="Link to this heading">¶</a></h2>
+<p>Compares the saved base run with the data of <code class="docutils literal notranslate"><span class="pre">validation/validation.yaml</span></code>, and writes a report into the run's
+<code class="docutils literal notranslate"><span class="pre">validation/</span></code> folder. It runs no model. <a class="reference internal" href="validation.html"><span class="std std-doc">Validation</span></a> is the guide.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">validate</span>
+</pre></div>
+</div>
+<p>It takes a project folder (default: the one here) and no option. It exits with 1 when a measure could not be compared, and
+with 0 when every one was, whether inside its limit or not.</p>
 </section>
 <section id="trace">
 <h2>trace<a class="headerlink" href="#trace" title="Link to this heading">¶</a></h2>
@@ -2479,6 +2497,7 @@ same command by itself and talks to it over standard input and output. Nothing l
 <li><a class="reference internal" href="#list">list</a></li>
 <li><a class="reference internal" href="#prune">prune</a></li>
 <li><a class="reference internal" href="#status">status</a></li>
+<li><a class="reference internal" href="#validate">validate</a></li>
 <li><a class="reference internal" href="#trace">trace</a></li>
 <li><a class="reference internal" href="#graph">graph</a><ul>
 <li><a class="reference internal" href="#the-interactive-page">The interactive page</a></li>

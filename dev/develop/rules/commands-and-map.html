@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/cf0c86e8011656db3d9a29c0bf2ad65e9dce96b9">cf0c86e</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/d2358a3b5012a422b20077d97fa9bd8f6922b05c">d2358a3</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -312,6 +312,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../../calibration-file.html">The calibration file</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="../../validation.html">Validate the base run</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
 <ul>
@@ -492,6 +493,7 @@
 <span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="n">trace</span> <span class="n">COLUMN</span> <span class="n">PROJECT</span>                            <span class="c1"># where a column comes from and which steps use it: trace tours.cars</span>
 <span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="n">fetch</span> <span class="n">PROJECT</span>                                   <span class="c1"># download the data files that the project lacks, from the addresses in its project.yaml</span>
 <span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="n">status</span> <span class="n">RUN</span> <span class="n">PROJECT</span>                              <span class="c1"># which steps of a saved run an edit made stale; no data is loaded</span>
+<span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="n">validate</span> <span class="n">PROJECT</span>                                <span class="c1"># compare the saved base run with data that no calibration or estimation used, and write a report</span>
 <span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="nb">compile</span> <span class="n">PROJECT</span>                                 <span class="c1"># build the kernels the project's models need, so that runs start warm; no data is loaded</span>
 <span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="n">run</span> <span class="n">PROJECT</span>                                     <span class="c1"># run the project in its run order</span>
 <span class="n">uv</span> <span class="n">run</span> <span class="n">choicegraph</span> <span class="n">tune</span> <span class="n">PROJECT</span>                                    <span class="c1"># find how many blocks of households are best run at once on this machine, and save it as max_workers: in local.yaml</span>
@@ -532,6 +534,7 @@
 <span class="n">choicegraph</span><span class="o">/</span><span class="n">core</span><span class="o">/</span><span class="n">settings</span><span class="o">/</span>                           <span class="c1"># What a project's own files set: project.yaml along `extends:`, local.yaml, scenarios, studies, calibrations and the</span>
 <span class="n">choicegraph</span><span class="o">/</span><span class="n">core</span><span class="o">/</span><span class="n">steps</span><span class="o">/</span>                              <span class="c1"># The types of step, a package's files read into them, what a step sees (`StepContext`), and a model called alone.</span>
 <span class="n">choicegraph</span><span class="o">/</span><span class="n">core</span><span class="o">/</span><span class="n">tables</span><span class="o">/</span>                             <span class="c1"># What is worked out from tables alone, with no knowledge of a project: formulas, named numbers, summaries and</span>
+<span class="n">choicegraph</span><span class="o">/</span><span class="n">core</span><span class="o">/</span><span class="n">validation</span><span class="o">/</span>                         <span class="c1"># `choicegraph validate`: a saved base run beside data that no calibration or estimation used, in one report.</span>
 <span class="n">choicegraph</span><span class="o">/</span><span class="n">core</span><span class="o">/</span><span class="n">world</span><span class="o">/</span>                              <span class="c1"># What a run holds: its tables, its skims and its choice log, how the inputs fill them, and where each lies on disk.</span>
 <span class="n">choicegraph</span><span class="o">/</span><span class="n">extensions</span><span class="o">/</span>                              <span class="c1"># extensions that ship with choicegraph, one folder each</span>
 <span class="n">choicegraph</span><span class="o">/</span><span class="n">extensions</span><span class="o">/</span><span class="n">activitysim</span><span class="o">/</span>                  <span class="c1"># the activitysim extension: models.yaml (every ActivitySim model) and its kinds</span>

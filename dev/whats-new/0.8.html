@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/cf0c86e8011656db3d9a29c0bf2ad65e9dce96b9">cf0c86e</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/d2358a3b5012a422b20077d97fa9bd8f6922b05c">d2358a3</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -312,6 +312,7 @@
 <li class="toctree-l2"><a class="reference internal" href="../calibration-file.html">The calibration file</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="../validation.html">Validate the base run</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Compare scenarios</span></p>
 <ul>
@@ -472,6 +473,18 @@ differ.</p>
 <p>A table of your project has a row for each such turn, and the wait may differ by time of day. The travel times that people choose by have it too.</p>
 <p><strong>Try it:</strong> <a class="reference internal" href="../extensions/aequilibrae.html#turns"><span class="std std-ref">Turns</span></a>.</p>
 </section>
+<section id="validate-your-base-model">
+<h2>Validate your base model<a class="headerlink" href="#validate-your-base-model" title="Link to this heading">¶</a></h2>
+<p>Calibration moves a model until it matches some numbers, so matching them again proves little. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">validate</span></code> compares the saved base run with shares from a census or a survey and with traffic counts
+that were not used, each with a limit that you set, and writes a report. It runs no model.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../validation.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/f6803b106e77f7cc97155e0435cc3b8c2cf8fc3c/videos/validate.mp4" aria-label="Play the video: Validate your base model, 1:32">
+<img src="../_static/video/validate.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Validate your base model</strong> <span>1:32</span></figcaption></figure>
+</div>
+<p><strong>Try it:</strong> write <a class="reference internal" href="../validation.html#write-the-file"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">validation/validation.yaml</span></code></span></a> and run <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">validate</span></code>.</p>
+</section>
 </section>
 
         </article>
@@ -531,6 +544,7 @@ differ.</p>
             <ul>
 <li><a class="reference internal" href="#">What's new in 0.8</a><ul>
 <li><a class="reference internal" href="#turns-that-take-time">Turns that take time</a></li>
+<li><a class="reference internal" href="#validate-your-base-model">Validate your base model</a></li>
 </ul>
 </li>
 </ul>
