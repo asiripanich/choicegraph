@@ -69,6 +69,7 @@ note: expected_prices: shadow prices of workplace_location: base by simulation, 
 In [the app](https://cg.amarin.dev/stable/ui-scenarios.html#change-something-else), pick it without writing the file: **Scenarios**, **Change something else**, **Shadow pricing**,
 then the method in the scenario's column.
 
+
 - The run takes the steps before the first of these models from the base run, and finds the prices afresh.
 - To test a policy with the new method, write `extends: expected_prices` in the policy's scenario. It is then compared with that run, so
   the method is the same on both sides. [Who gains](https://cg.amarin.dev/stable/who-gains.html) needs that, and refuses two runs of different methods.
