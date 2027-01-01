@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/5ffa5e59d52e791f1844f8d4464d809057fcaaf6">5ffa5e5</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/efaf8347143636b96801900be49ae1dbcc842821">efaf834</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -483,6 +483,7 @@ stops move, and vehicle miles fall by 0.2%. A full copy of the starter needs the
 <section id="scenarios">
 <h3>Scenarios<a class="headerlink" href="#scenarios" title="Link to this heading">¶</a></h3>
 <ul class="simple">
+<li><p><strong>Another shadow pricing method on a model's page starts from its own defaults.</strong> It kept the settings before that both methods take, so MTC's 10 iterations of Simulation held Expected demand to 10 instead of 200. Values that you set yourself stay.</p></li>
 <li><p><strong>The app picks a scenario's shadow pricing method.</strong> On Scenarios, press Change something else, then Shadow pricing, and pick the method in the scenario's column, with no file to edit (<a class="reference internal" href="../models/shadow-pricing.html#try-another-method"><span class="std std-ref">Try another method</span></a>).</p></li>
 <li><p><strong>The app offers every shadow pricing method of the extension in a project that extends no starter.</strong> Its step settings had Expected demand alone there.</p></li>
 </ul>
@@ -531,6 +532,7 @@ The chat gets no row of a survey, nothing by zone, road or id, and nothing that 
 the RMSE of the counts or a GEH. It runs no model and writes a report that says how many independent measures are inside their limits. Data that a calibration or an estimation used is shown apart and not counted, and a
 scenario's run is refused. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span> <span class="pre">--validation</span></code> finds mistakes in the file, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">promote</span></code> keeps the file reading the base year (<a class="reference internal" href="../validation.html"><span class="std std-doc">Validation</span></a>).</p></li>
 <li><p><strong>The app sets up and shows a validation.</strong> <strong>Validate it</strong> on the Run tab: add shares, totals, traffic counts or a survey project, by area too, set each limit, compare, and read <strong>Validation</strong> in Results. The page that sets it up shows no number of the model.
+A measure with shares by area or traffic counts has a <strong>Map</strong>: blue where the model is too high, orange where it is too low, strong only outside the limit, with a list of the furthest outside.
 The tabs of the Run form are in the order of the work: Run the model, Estimate it, Calibrate it, Validate it.</p></li>
 </ul>
 </section>
