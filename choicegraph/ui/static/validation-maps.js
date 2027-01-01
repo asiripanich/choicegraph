@@ -1,16 +1,18 @@
 // The maps of a validation's measures on the Results screen: shares by area of a zone, and traffic counts on the roads. Blue is
 // where the model is too high, orange where it is too low, strong only outside the limit. The numbers are the rows of the
 // measure (ui/validation_setup.py); the places are those of the map of the zones and of the roads.
-import { html, useMemo, useState } from "./vendor/preact-htm.js";
+import { html, useEffect, useMemo, useState } from "./vendor/preact-htm.js";
 import { first } from "./common.js";
 import { useAsked, Working } from "./compare-asked.js";
 import { CHANCE, List, Places } from "./compare-map.js";
+import { onPage } from "./look.js";
 import { LESS, MORE, strip } from "./network-look.js";
 import { drawing, network } from "./network-map.js";
 import { ZoneMap } from "./zone-map.js";
 
 const FAINT = "#d3d4dd", INSIDE = "#9fa1ae";  // a road without a count, and one whose count is inside
 const MINUS = "\u2212";
+const left = new Map();  // the period of a measure's map that was left for Roads, to come back to it
 
 const group = (x) => x.toLocaleString("en-US", { maximumFractionDigits: Math.abs(x) >= 100 ? 0 : Math.abs(x) >= 10 ? 1 : 2 });
 const signed = (x, digits) => {
@@ -24,7 +26,7 @@ const pad = () => window.matchMedia("(max-width: 600px)").matches ? { top: 24, r
 // how far off a row is in the unit of the measure's limit: {x: signed, lim: the limit of it, suffix, digits}
 function judge(m) {
   const { geh, tolerance, rmse_limit } = m.limits;
-  if (geh !== null) return { x: (r) => r.geh === null ? null : Math.sign(r.gap) * r.geh, lim: () => geh, suffix: "", digits: 1, said: `GEH ${geh}` };
+  if (geh !== null) return { x: (r) => r.geh === null ? null : Math.sign(r.gap) * r.geh, lim: () => geh, suffix: "", digits: 1, said: `GEH at most ${geh}` };
   if (typeof tolerance === "string" && tolerance.trim().endsWith("%"))
     return { x: (r) => r.observed ? 100 * r.gap / r.observed : null, lim: () => parseFloat(tolerance), suffix: "%", digits: 1, said: `within ${tolerance.trim()}` };
   if (m.kind === "shares") return { x: (r) => 100 * r.gap, lim: (r) => 100 * r.tolerance, suffix: "", digits: 1 };
@@ -32,7 +34,7 @@ function judge(m) {
   // an RMSE has no limit for one row: a row is quiet while it is at most that share of the mean count
   const counted = m.rows.filter((r) => r.use && r.observed !== null);
   const limit = rmse_limit * counted.reduce((sum, r) => sum + r.observed, 0) / (counted.length || 1);
-  return { x: (r) => r.gap, lim: () => limit, suffix: "", said: `within ${percent(rmse_limit)} of the mean count` };
+  return { x: (r) => r.gap, lim: () => limit, suffix: "", said: `within ${percent(rmse_limit)} of the mean count`, together: true };
 }
 
 // the rows of a measure that a map can colour, each with its x, its limit and whether it is outside
@@ -89,7 +91,7 @@ export function CountsMap({ m, run, made, go }) {
   const periodOf = (r) => at < 0 ? "day" : r.key[at];
   const all = useMemo(() => judged(m, m.rows.filter((r) => r.links)), [m]);
   const periods = useMemo(() => [...new Map(all.rows.map((e) => [periodOf(e.r), at < 0 ? "The whole day" : e.r.said[at]]))], [all]);
-  const [picked, pick] = useState(null);
+  const [picked, pick] = useState(left.get(m.name) ?? null);
   const worst = useMemo(() => [...all.rows].sort(worse)[0], [all]);
   const period = picked ?? (worst ? periodOf(worst.r) : "day");
   const wrong = ground.error || roads.error;
@@ -100,14 +102,17 @@ export function CountsMap({ m, run, made, go }) {
   return html`<div class="va-map">
     <div class="va-ask">
       ${periods.length > 1 ? html`<div class="cviews" role="group" aria-label="Period">${periods.map(([name, said]) => html`<button key=${name} aria-pressed=${name === period} onClick=${() => pick(name)}>${first(said)}</button>`)}</div>` : null}
-      <span class="mut sm">${inside} of ${inPeriod.length} ${noun} inside${all.said ? `, each ${all.said}` : ""}</span></div>
+      <span class="mut sm">${all.together ? `${inside} of ${inPeriod.length} ${noun} ${all.said}. Your limit is for all of them together.` : `${inside} of ${inPeriod.length} ${noun} inside${all.said ? `, each ${all.said}` : ""}`}</span></div>
     ${wrong ? html`<p class="error">${wrong}</p>` : !ground.fresh || !roads.fresh ? html`<${Working}>Reading where the roads are…<//>`
       : view.why || !view.roads ? html`<p class="mut">There is no map of the roads: ${view.why || "the run put no vehicles on them"}.</p>`
-      : html`<${Roads} key=${period} m=${m} view=${view} ground=${ground.view} entries=${inPeriod} suffix=${all.suffix} digits=${all.digits} period=${at < 0 ? "" : period} go=${go} />`}
+      : html`<${Roads} key=${period} m=${m} view=${view} ground=${ground.view} entries=${inPeriod} suffix=${all.suffix} digits=${all.digits} together=${all.together} period=${at < 0 ? "" : period} go=${go} />`}
   </div>`;
 }
 
-function Roads({ m, view, ground, entries, suffix, digits, period, go }) {
+function Roads({ m, view, ground, entries, suffix, digits, together, period, go }) {
+  useEffect(() => {  // back from Roads: where the reader was
+    if (left.delete(m.name)) document.getElementById(`va-${m.name}`)?.scrollIntoView({ block: "start" });
+  }, []);
   const its = useMemo(() => network(view.nodes, view.roads.from, view.roads.to), [view]);
   const where = useMemo(() => new Map(view.roads.id.map((id, i) => [id, i])), [view]);
   const named = (id) => {
@@ -139,13 +144,14 @@ function Roads({ m, view, ground, entries, suffix, digits, period, go }) {
   const zones = useMemo(() => view.own ? { ids: [], names: [], points: { x: [], y: [] }, shapes: null, credit: "", why: "", unplaced: "", ...view.own, box: its.box } : ground, [view, ground]);
   const on = useMemo(() => new Map(rows.map((r) => [r.i, r])), [rows]);
   const words = {
-    alone: false, all: true, value: (e) => `${signed(e.x, digits)}${suffix}`, range: said, unclear: "inside", tip: (e) => `${e.name}\n${said(e)}`,
-    own: (e) => html`${said(e)}${e.links.length === 1 ? html`<br /><button class="link sm va-see" onClick=${() => go({ look: "roads", of: "", pick: `link:${e.id}`, time: period })}>See it under Roads</button>` : null}`,
-    title: "Furthest outside", none: ["All inside", "All inside"],
+    alone: false, all: true, value: (e) => `${signed(e.x, digits)}${suffix}`, range: said, unclear: together ? "close" : "inside", tip: (e) => `${e.name}\n${said(e)}`,
+    own: (e) => html`${said(e)}${e.links.length === 1 ? html`<br /><button class="link sm va-see" onClick=${() => { left.set(m.name, period || "day"); go({ look: "roads", of: "", pick: `link:${e.id}`, time: period }); }}>See it under Roads</button>` : null}`,
+    title: together ? "Furthest off" : "Furthest outside", none: together ? ["Furthest off", "Furthest off"] : ["All inside", "All inside"],
   };
   const paint = { of: colour };
   const short = (x) => `${Number(x.toPrecision(2)).toLocaleString("en-US")}${suffix}`;
   const key = html`<div class="ckeys"><div><span>Too low</span>${strip([LESS[2], LESS[1], INSIDE, MORE[1], MORE[2]], [`${MINUS}${short(2 * lim)}`, `${MINUS}${short(lim)}`, `+${short(lim)}`, `+${short(2 * lim)}`])}<span>Too high</span></div>
+    <div><span class="cramp"><span><i style=${{ background: onPage(INSIDE) }}></i></span></span><span>${together ? `Within ${short(lim)} vehicles` : "Inside your limit"}</span></div>
     <div class="cnet-wide"><svg width="42" height="12" viewBox="0 0 42 12" aria-hidden="true"><path d="M0 5.5 42 1V11Z" /></svg><span>Up to ${group(Math.round(top))} counted</span></div></div>`;
   const lost = rows.filter((r) => r.lost).length;
   return html`<div class="cmap-both"><div>

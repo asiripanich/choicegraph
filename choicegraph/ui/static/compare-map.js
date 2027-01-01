@@ -199,7 +199,7 @@ export function Places({ view, ground, entries, words, says, colouring, pad, key
   const pinned = mark.on === zones ? mark.i : -1, pin = (i) => setMark({ i, on: zones });  // other areas, other places: the click is let go
   const paint = useMemo(() => colouring || colours(entries, words.alone), [entries, colouring]);
   const on = useMemo(() => new Map(entries.map((e) => [e.i, e])), [entries]);
-  const fill = useMemo(() => zones.ids.map((_, i) => on.has(i) ? paint.of(on.get(i)) : null), [zones, paint]);
+  const fill = useMemo(() => zones.ids.map((_, i) => on.has(i) ? paint.of(on.get(i)) : null), [zones, paint, on]);
   const scene = () => [over !== pinned && over >= 0 && { kind: "ring", zone: over, colour: "#17171c", width: 2, passing: true }, pinned >= 0 && { kind: "ring", zone: pinned, colour: "#17171c", width: 3 }];
   return html`<div class="cmap-both">
       ${drawn ? html`<div>${keyAbove ? html`<div class="cmap-key"><${Key} paint=${paint} words=${words} /></div>` : null}<div class="cmap-box"><${ZoneMap} zones=${zones} stays=${ground} shade=${(i) => fill[i]} shadeKey=${fill} scene=${scene} pad=${pad}
