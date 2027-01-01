@@ -58,7 +58,7 @@ memory: 14.2 GB (15.9 GB available at start, less a 10% margin of 1.7 GB on 16.9
   A run that finds such rows late begins again in one piece, and says so.
 - **It takes more memory than one piece**, within the budget: 4.3 GB and not 2.9 GB in the run above. For less, give `--workers 1`
   or a smaller `--memory`.
-- **Several runs at once** (`--seeds`, `--scenario a,b`, `study`) [share the cores and the memory](scenarios.md#memory-and-time), and each picks
+- **Several runs at once** (`--seeds`, `--scenario a,b`, `study`) [share the cores and the memory](https://cg.amarin.dev/stable/scenarios.html#memory-and-time), and each picks
   its blocks for its share.
 
 ## Memory: `--memory`
@@ -82,7 +82,7 @@ its shadow prices. The run then says that the shared phase alone is over the bud
 - The estimates are lines through measured runs of the MTC region (`FIGURES` in `core/parallel/budget.py`), and every phase is counted. They are higher
   on macOS, where a process keeps the large blocks of memory that it frees.
 - Another project's steps can be bigger or smaller. A run in blocks prints each phase's real peak beside its estimate.
-- The estimate of a first run leaves out the [skim values that a step keeps](#chunks-chunk_mb) when the skims do not fit in the free memory. Give `--memory` about 0.5 GB less for each block at once.
+- When the skims do not fit in the free memory, each process also [keeps the skim values of its trips](#chunks-chunk_mb). The estimate counts them, and the run says how much that is. Skim stores that the run makes itself, on its first start, are not there to be counted yet.
 - The households are counted from the file that `inputs:` names for `households`, and `sample:`. When they come from a python adapter
   or a `data:` function they can't be counted and the run is in one piece, so give `--workers` or `--blocks`.
 - When a loop has tour or trip rows before it, or a step that makes them can't run in blocks, one process holds them all and blocks would not

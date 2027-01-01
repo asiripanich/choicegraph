@@ -21,7 +21,7 @@ From an [AI chat](https://cg.amarin.dev/stable/ai-chat.html#straight-to-a-map), 
 
 **No loop of your own yet?** [An example in the no-install version](https://cg.amarin.dev/stable/in-your-browser.html#traffic-on-the-roads) has this map, with nothing to install.
 
-The two ways of a street lie side by side, each on the right of its middle line. **Base map** lays a map of the place under them
+The two ways of a street lie side by side, each on the right of its middle line. **Base map**, in the layers button, lays a map of the place under them
 ([A map under the results](https://cg.amarin.dev/stable/ui-base-map.html)).
 
 ## Pick what it shows
@@ -70,7 +70,7 @@ line is no part of the range: it is their share on **all roads** together, 11%. 
 - **Pale**, or dim in the dark look, means under 30 sampled trips: too few to tell. A larger sample has fewer pale roads, and so has **Whole day**, which adds up its times.
 - **The likely range** holds the share that a run of every household would give, about 95 times in 100. It rests on the sampled trips: the more a road has, the narrower.
   It is [Wilson's range](https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval#Wilson_score_interval), with three trips counted as two, as trips of one home are
-  alike. The seeds of a run have the same homes, so they don't make it narrower. Like every range of [chance](how-sure.md), it says nothing of whether the model is right.
+  alike. The seeds of a run have the same homes, so they don't make it narrower. Like every range of [chance](https://cg.amarin.dev/stable/how-sure.html), it says nothing of whether the model is right.
 - **Residents only.** Traffic that comes from a file, such as trucks and cars from outside, has no group, and the shares leave it out.
 - **Your own groups.** A project says what its trips are split by, with `by:` in the step that sums them
   ([Who uses each road and line](https://cg.amarin.dev/stable/extensions/aequilibrae.html#who-uses-each-road-and-line)). `examples/mtc/loop` has income and purpose.
@@ -95,10 +95,10 @@ The numbers add up to the traffic of residents on the road, or to the boardings 
 ## One household's car trips
 
 
-![The day of two women in San Francisco, with Car trips on roads pressed: their car trips follow the streets from home to the shops and to friends, and one walk is a straight dotted line](https://cg.amarin.dev/stable/_images/ui-household-roads.png)
+![The day of two women in San Francisco, with Car trips on roads ticked: their car trips follow the streets from home to the shops and to friends, and one walk is a straight dotted line](https://cg.amarin.dev/stable/_images/ui-household-roads.png)
 
-In the **Explain** tab, press **Car trips on roads**. The car trips of the [household](ui-results.md#explain) then follow the roads of the run, and its people move along them when
-you play the day. Press it again for straight lines.
+In the **Explain** tab, press the layers button at the top right of the map and tick **Car trips on roads**. The car trips of the [household](ui-results.md#explain) then follow the roads of the run, and its people move along them when
+you play the day. Untick it for straight lines.
 
 **These are the most used roads, not the trip's own.** An assignment shares out all the drivers between two zones over several ways, and does not say who took which. The map draws the way
 that had the most drivers at that time of day. Click a trip on the map to see the others:
@@ -110,7 +110,7 @@ Trips on foot, by bike, by transit and by taxi stay straight lines, and so does 
 ## Chance
 
 A few percent on a small road can be chance, as the trips are those of the sampled households. The large roads and lines tell more. A run of several
-[seeds](scenarios.md#is-the-change-real-or-chance) shows the mean of its seeds. For who uses a road or a line, the card gives [a likely range](#who-uses-it).
+[seeds](https://cg.amarin.dev/stable/scenarios.html#is-the-change-real-or-chance) shows the mean of its seeds. For who uses a road or a line, the card gives [a likely range](#who-uses-it).
 
 ## What the map needs
 

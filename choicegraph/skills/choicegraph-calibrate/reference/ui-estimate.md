@@ -11,7 +11,7 @@ found, and makes the new coefficients your model's own. No file to write, but fo
 | You have | Use |
 | --- | --- |
 | a survey: who chose what, one row for each choice | an estimation, on this page |
-| totals: how many should drive, or work in each county | [a calibration](ui-run.md#a-calibration) |
+| totals: how many should drive, or work in each county | [a calibration](https://cg.amarin.dev/stable/ui-run.html#a-calibration) |
 
 **No survey at hand?** [Brisbane in the no-install version](https://cg.amarin.dev/stable/in-your-browser.html#two-examples) has one, and two estimations to press **Start the fit** on.
 
@@ -54,7 +54,7 @@ model:
 
 The box at the top of a table ticks all of it. Long tables have **Find a coefficient**.
 
-**A name like `size_shops` and no words?** Nobody has written any yet. Say them in [a `words.yaml`](ui.md#plain-names): `terms:` names a coefficient, and `codes:` the
+**A name like `size_shops` and no words?** Nobody has written any yet. Say them in [a `words.yaml`](https://cg.amarin.dev/stable/ui.html#plain-names): `terms:` names a coefficient, and `codes:` the
 values of a segment.
 
 **A model that came from ActivitySim** has coefficients without a tick from the start: the coefficients with `constrain` T in ActivitySim's file.
@@ -90,10 +90,10 @@ chose, and one of them can become your project's model: [Compare specifications]
 ## Accept it
 
 Your project does not change until you press **Accept these coefficients**. To see first what they do, **Run with them**, in the violet box, opens the Run tab with them as a
-[scenario](scenarios.md), to [compare](ui-results.md#compare) with your last run.
+[scenario](https://cg.amarin.dev/stable/scenarios.html), to [compare](https://cg.amarin.dev/stable/ui-results.html#compare) with your last run.
 
 Accepted coefficients are in the changes list of the Models tab, each with **Undo**. The errors of the fit are kept too, so that
-[a study](studies.md#coefficients-that-you-estimated) can say how sure a forecast is.
+[a study](https://cg.amarin.dev/stable/studies.html#coefficients-that-you-estimated) can say how sure a forecast is.
 
 Each button does what a command does: `choicegraph estimate NAME` fits, and `choicegraph estimate NAME --accept` accepts. The files are in
 `estimations/NAME/`, and [you can write them by hand](estimation.md#2-name-the-models).

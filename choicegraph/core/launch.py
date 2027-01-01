@@ -697,10 +697,25 @@ def _split(
     try:
         decl = request.decl()
         households = budget.count_households(decl, request.options)
+        kept = budget.kept_skims_gb(decl, request.options)
     except (SpecError, DataError, OSError, KeyError, ValueError) as exc:
         if request.memory is None and request.blocks is None and workers is None:
             return None  # the run reports it
         raise NotRun(str(exc)) from None
+    with budget.keeping(kept):
+        return _split_in(request, decl, households, memory, workers, graph, checkpoint)
+
+
+def _split_in(
+    request: RunRequest,
+    decl: ProjectDecl,
+    households: int | None,
+    memory: float | None,
+    workers: int | str | None,
+    graph: SystemGraph,
+    checkpoint: Path | None,
+) -> _Split | None:
+    """`_split`, with the figures holding what each process keeps of the skims."""
     limit = budget.settle(memory, decl)
     if request.until:  # it runs in one piece; still say the memory the run has
         if limit is not None:

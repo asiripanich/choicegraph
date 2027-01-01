@@ -38,7 +38,7 @@ def main(project: Path, out: Path, chromium: str | None = None) -> None:
         page.set_content(FRAME)
         page.evaluate(PROGRAM, [whole_page("map.html", ("zone-map.css",)), told.map])
         chart = page.frame_locator("iframe")
-        chart.get_by_role("button", name="Base map").click()
+        chart.get_by_role("button", name="Map layers").click()
         chart.get_by_role("radio", name="OpenStreetMap").check()
         page.keyboard.press("Escape")
         chart.locator(":focus").evaluate("e => e.blur()")

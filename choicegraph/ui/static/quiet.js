@@ -207,9 +207,9 @@ function work() {
 }
 
 const CREDITS = [
-  { text: "OpenFreeMap", href: "https://openfreemap.org" },
+  { text: "OpenFreeMap", href: "https://openfreemap.org", thanks: true },  // thanks: they thank for it and do not ask for it, so it may be behind the button of the credits
   { text: "© OpenMapTiles", href: "https://www.openmaptiles.org/" },
-  { text: "Data from OpenStreetMap", href: "https://www.openstreetmap.org/copyright" },
+  { text: "© OpenStreetMap", href: "https://www.openstreetmap.org/copyright" },
 ];
 
 function groundOf(kind) {

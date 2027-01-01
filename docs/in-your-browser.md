@@ -2,7 +2,7 @@
 
 **Everything runs on your own computer or phone, and nothing is uploaded.** Open one page, change a coefficient and run a real model, without installing anything.
 
-The page only downloads: the app itself, Python and the data of an example. A map also asks openfreemap.org for the streets of the place you look at, unless you pick **None** under **Base map**, and **? Help** gets its pictures and videos from this site and GitHub.
+The page only downloads: the app itself, Python and the data of an example. A map also asks openfreemap.org for the streets of the place you look at, unless you press the layers button of the map and pick **None** under **Base map**, and **? Help** gets its pictures and videos from this site and GitHub.
 
 <p><a class="reference external" href="in-your-browser/index.html"><b>Try it in your browser</b></a>, or go
 <a class="reference external" href="in-your-browser/index.html?example=brisbane"><b>straight to Brisbane</b></a> (it downloads about 40 MB and starts in some

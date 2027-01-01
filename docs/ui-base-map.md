@@ -1,13 +1,13 @@
 # A map under the results
 
-**A quiet map of the place lies under every map of [the app](ui.md), so you see where the zones and the roads are.** Press **Base map** to pick another, or none. The choice holds for every map: [where a scenario changes something](ui-map.md),
+**A quiet map of the place lies under every map of [the app](ui.md), so you see where the zones and the roads are.** Press the layers button, at the top right of the map, and pick another under **Base map**, or none. The choice holds for every map: [where a scenario changes something](ui-map.md),
 [the roads and the transit lines](ui-roads.md) and [the day of a household](ui-results.md).
 
 ```{raw} html
 :file: _generated/showcase/video-base-map.html
 ```
 
-![The Results tab on its map of Brisbane with the quiet map under it: pale water, parks and roads, the names of places over the blue suburbs, and the menu Base map with its five choices](ui-base-map.png)
+![The Results tab on its map of Brisbane with the quiet map under it: pale water, parks and roads, the names of places over the blue suburbs, and the open layers menu with its five base maps](ui-base-map.png)
 
 | Pick | What it is | Who is asked for it |
 |---|---|---|
@@ -35,12 +35,12 @@ Many offices have a map server, and many providers sell one. Pick **Your own add
 https://maps.example.com/light/{z}/{x}/{y}.png?key=YOUR_KEY
 ```
 
-Say whose map it is, as most owners ask for a credit; it stands in the corner. A map with strong colours changes how yours look: leave **Make it pale** ticked then.
+Say whose map it is, as most owners ask for a credit; it stands in the corner, where the button **ⓘ** shows every credit. A map with strong colours changes how yours look: leave **Make it pale** ticked then.
 The address stays in this browser, with any key in it, and is in no file of the project.
 
 ## When there is no map
 
-The corner of the map says why once you have picked one. Before that, the zones are there without a map, and the menu **Base map** says why.
+The corner of the map says why once you have picked one. Before that, the zones are there without a map, and the layers menu says why.
 
 - **It has to know where on the earth the zones are.** A file in degrees, or in the coordinates of web maps, says that by itself. For other flat maps, such as UTM or
   State Plane, install pyproj beside choicegraph: `pip install pyproj`.

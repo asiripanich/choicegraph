@@ -5,6 +5,10 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+### Running
+
+- **The memory estimate counts the skim values that a run keeps.** When the skims do not fit in memory, each process keeps the values of its trips, which the estimate left out: for the whole of San Diego it said 21.8 GB and the run used 28.2 GB. Such a run now says how much each process keeps, and may pick more blocks or fewer at once. **Choices do not change**.
+
 ### The app
 
 - **Check the input data before a run.** **Check the data** on Project › Input tables and Skims does what `choicegraph check --data` does, and lists the problems, warnings and notes. A scenario with other data can be picked, and the Run tab leads there ([Check the data](docs/ui-project.md#check-the-data)).
@@ -25,14 +29,17 @@ can change between releases, and no compatibility shims are kept.
 
 ### The app and the AI chat
 
+- **The maps have less on them.** One layers button, at the top right, holds the base maps and **Car trips on roads**. The button that shows all of the map comes once you have moved it, and the credits take one line, with the rest behind **ⓘ**. Explain's map has no clock or hint any more, as the timeline under it says the time. On a phone, pinch or tap twice to come nearer.
 - **An AI chat runs several seeds.** Ask how sure a forecast is, and `run_scenario` runs the model several times on each side with other random numbers, in `runs/base_seeds` and `runs/NAME_seeds`, and gives each change the range of those runs ([How sure is it?](docs/ai-chat.md#how-sure-is-it)).
 - **An AI chat keeps the runs of several seeds that you made.** When `runs/base` held several seeds, asking the chat for a scenario replaced it with one run. Now the scenario is run with the same seeds, and `about_project` says how many households such a run holds.
 - **You can let an AI chat see records of a survey.** `choicegraph mcp PROJECT --share-survey NAME` gives it at most 50 records of that survey to a question, without ids or zones, and its shares of any group; it is off unless you say so, and on for the open survey of the Brisbane example ([Records of a survey](docs/ai-chat-fit.md#records-of-a-survey)).
 - **An AI chat is not told of single households, persons or places, and says why.** A group that goes by an id or a zone, a group of fewer than 20, a row, road or line with fewer than 20 behind it, a smallest or largest value and the folders of your computer stay on your computer. The answer says what was left out and why, the chart in the chat says it too, and the app shows all of it. Before, some of these reached the chat ([What the AI sees](docs/ai-chat.md#what-the-ai-sees)).
 
+- **The agent skills are six, and say how to treat people's records.** `choicegraph-projects` is now three: `choicegraph-projects` to set up and run, `choicegraph-scenarios` for what-if questions and studies, and `choicegraph-calibrate` to calibrate, estimate and validate. A small job loads far less, and "When a run fails" comes early. An agent is asked to read only the columns it needs of a survey, to show no rows, and to agree on targets and ranges with you before it calibrates or estimates. Run `choicegraph skills install` again to get them ([Agent skills](docs/agent-skills.md)).
+
 ### Roads and transit
 
-- **Explain can draw car trips on the roads.** In a run that assigns its trips, **Car trips on roads** puts a household's car trips on the most used roads between their zones, and a click on a trip shows the other ways with their shares of the drivers. It works in the no-install version and without AequilibraE too ([One household's car trips](docs/ui-roads.md#one-households-car-trips)).
+- **Explain can draw car trips on the roads.** In a run that assigns its trips, **Car trips on roads**, in the layers button of the map, puts a household's car trips on the most used roads between their zones, and a click on a trip shows the other ways with their shares of the drivers. It works in the no-install version and without AequilibraE too ([One household's car trips](docs/ui-roads.md#one-households-car-trips)).
 - **Turns can take time or be banned.** `turns: {minutes: ..., banned: ...}` in `aequilibrae.assign` and `aequilibrae.free_flow` names columns of a new table, `turns`, such as the wait to turn across the traffic. Drivers choose their paths by it, and the time skims have it ([Turns](docs/extensions/aequilibrae.md#turns)).
 - **A line can take other minutes in each period.** With a column `minutes_<period>` in `transit_segments`, the transit skims and the transit assignment use it in place of `minutes`.
 - **Brisbane's roads have traffic lights.** Cars wait at 2,561 junctions that OpenStreetMap says have lights, longer by day than in the evening, and 2,908 right turns wait for an arrow of their own. The waits come from a handbook. Buses take the minutes of their time of day, and a run now says who rides each line. **Results change** in this example ([Who waits at the lights](docs/brisbane-roads.md#who-waits-at-the-lights)).
@@ -109,6 +116,7 @@ No starter chooses otherwise than with 0.6.0. A `method:` of shadow prices that 
 
 ### The app and the AI chat
 
+- **The maps have less on them.** One layers button, at the top right, holds the base maps and **Car trips on roads**. The button that shows all of the map comes once you have moved it, and the credits take one line, with the rest behind **ⓘ**. Explain's map has no clock or hint any more, as the timeline under it says the time. On a phone, pinch or tap twice to come nearer.
 - **Explain shows why a group chose an alternative more than others, for every model.** **A whole model** lists the share of each alternative and the groups that chose it most, by what the model goes by, such as income, cars or the hour. Click a group, and bars go from the share of everyone to its own, part by part of the utility, each with its coefficients.
   It works for every kind of run, not only with `method: eet`. The slider that made one part count for more or less is gone from the app; `choicegraph explain --what-if` still answers it ([Explain a whole model](docs/ui-whole-model.md)).
 - **Explain draws the shares if only one thing changed.** The curve beside **Income**, or another number that the model goes by, gives everyone the same value, keeps all else as it was, and asks the model again. Rings show what each group chose in the run. One choice of one person has the same curve

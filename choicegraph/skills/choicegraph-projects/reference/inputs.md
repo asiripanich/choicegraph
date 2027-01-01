@@ -97,7 +97,7 @@ other's `inputs/`, and `NAME: null` takes one out.
 
 ### Over another project's inputs
 
-A [scenario](scenarios.md), and a project that [extends](changing-a-project.md#extending-another-project) another, write
+A [scenario](https://cg.amarin.dev/stable/scenarios.html), and a project that [extends](changing-a-project.md#extending-another-project) another, write
 only what differs from the entry below. The keys they do not name stay:
 
 ```yaml
@@ -303,7 +303,7 @@ has no file of its own at that path. The [MTC starter](quickstart.md) has a `map
 
 ### A map under the zones
 
-**Base map**, a button on every map of the app, lays a map of the place under the zones: a quiet one, light or dark, OpenStreetMap, or one from an
+**Base map**, in the layers button of every map of the app, lays a map of the place under the zones: a quiet one, light or dark, OpenStreetMap, or one from an
 address of your own ([A map under the results](https://cg.amarin.dev/stable/ui-base-map.html)). For that the app needs to know where on the earth the zones are. A file in degrees, or in the
 coordinates of web maps, says it by itself. For other flat maps, such as UTM or State Plane, install pyproj beside choicegraph: `pip install pyproj`.
 
@@ -421,5 +421,5 @@ $ choicegraph run . --scenario free_bus
 writes `runs/free_bus/` with the base's seed. Because random draws are keyed to each chooser, a
 chooser whose options didn't change makes the same choice in every scenario. A scenario key that
 names no constant, model or coefficient is an error, because it would change nothing, and so is a
-key that would change the seed, the steps or the household sample. [Scenarios](scenarios.md)
+key that would change the seed, the steps or the household sample. [Scenarios](https://cg.amarin.dev/stable/scenarios.html)
 has the whole page.

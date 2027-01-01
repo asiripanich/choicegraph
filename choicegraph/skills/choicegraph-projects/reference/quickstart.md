@@ -49,7 +49,7 @@ What if driving cost twice as much? Keep the change in a [scenario](https://cg.a
 3. Press **Run it** under the scenario's name, then **Start the run**.
 4. Press **See the results** and tick `base`. The two runs stand side by side.
 
-People drive about 4% fewer miles. A full dot is a clear change, and a hollow one could be chance ([How sure is a forecast?](how-sure.md)).
+People drive about 4% fewer miles. A full dot is a clear change, and a hollow one could be chance ([How sure is a forecast?](https://cg.amarin.dev/stable/how-sure.html)).
 
 
 ## 6. Make it yours
@@ -159,7 +159,7 @@ the starter each time, with its later fixes ([which one to use](https://cg.amari
 
 ### Run a scenario
 
-To see what a change does, keep it in a [scenario](scenarios.md): a small file with only what differs from the base. This one, `scenarios/slower_walking.yaml`,
+To see what a change does, keep it in a [scenario](https://cg.amarin.dev/stable/scenarios.html): a small file with only what differs from the base. This one, `scenarios/slower_walking.yaml`,
 makes people walk more slowly:
 
 ```yaml

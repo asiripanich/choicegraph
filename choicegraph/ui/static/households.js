@@ -323,43 +323,30 @@ function Day({ h, n, choice, zones, roads, clock, open, again, came }) {
 // what is seen of a choice (useChoice) lies over the day: its shade, its rings and its labels
 function DayMap({ h, n, choice, zones, clock, none, drawing, seen, roads }) {
   const small = matchMedia("(max-width: 560px)").matches, { frame, fills, pointer } = seen;
-  const along = !!roads && !!roads.trips && Object.keys(roads.trips).length > 0;
-  const more = (choice && choice.kind === "where" ? 34 : 0) + (roads ? 40 : 0);  // what lies over the map, one under the other
-  const pad = small ? { left: 40, top: 76 + more, right: 62, bottom: along ? 88 : 40 } : { left: 80, top: 84 + more, right: 80, bottom: along ? 62 : 46 };
+  const along = !!roads && !!roads.trips && Object.keys(roads.trips).length > 0, offers = roads && (!none || choice);
+  const wrong = offers && roadsSay(roads, along), over = (choice ? 36 : 0) + (choice && choice.kind === "where" ? 34 : 0) + (wrong ? 40 : 0);  // pixels: what lies over the map, one under the other
+  const pad = small ? { left: 40, top: 40 + over, right: 62, bottom: 44 } : { left: 80, top: 48 + over, right: 80, bottom: 46 };
   const what = choice ? `the choice "${choice.title}"` : n ? `the day of ${lower(h.people[n - 1].name)}` : "the day of the household";
   const passing = () => choice && pointer.zone >= 0 && { kind: "ring", zone: pointer.zone, colour: "#6420d8", width: 3.4, passing: true };
   const scene = () => [...drawing.items(clock), ...seen.items, passing()];
-  return html`<${ZoneMap} zones=${zones} note=${along && "Car trips: the roads most used between their zones. Others: straight lines"} frame=${frame.points} frameKey=${frame.key} pad=${pad} scene=${scene} clock=${choice ? pointer : h.timed ? clock : undefined}
+  return html`<${ZoneMap} zones=${zones} layers=${offers ? html`<${OnRoads} roads=${roads} />` : null} frame=${frame.points} frameKey=${frame.key} pad=${pad} scene=${scene} clock=${choice ? pointer : h.timed ? clock : undefined}
     shade=${fills && ((i) => fills[i])} shadeKey=${fills} zoneSays=${seen.says} onZone=${seen.go}
     says=${`Map of ${what}: ${along ? "car trips along the roads, the others" : "trips"} as straight lines between zones. The timeline and the panel lead to the same.`}>
-    ${choice ? html`<${Views} seen=${seen} /><${Legend} seen=${seen} />` : none ? html`<div class="hh-card">${none}</div>` :
-      html`<${Card} clock=${clock} timed=${h.timed} n=${n} />`}
-    ${none && !choice ? null : html`<${OnRoads} roads=${roads} along=${along} />`}<//>`;
+    ${choice ? html`<${Views} seen=${seen} /><${Legend} seen=${seen} />` : none ? html`<div class="hh-card">${none}</div>` : h.timed ? html`<${WholeDay} clock=${clock} />` : null}
+    <div role="status">${wrong ? html`<p class=${`hh-card${roads.error ? " error" : ""}`}>${wrong}</p>` : null}</div><//>`;
 }
 
-// the clock over the map; its digits follow without a render
-function Card({ clock, timed, n }) {
-  const digits = useRef(null);
-  const some = useClock(clock, (c) => c.upto && !c.playing);
-  useLayoutEffect(() => {
-    if (!timed) return;
-    const show = () => { digits.current.textContent = hm(clock.t); };
-    show();
-    return clock.on(show);
-  }, [clock, timed]);
-  return html`<div class="hh-card">${timed ? html`<span class="hh-clock" ref=${digits} aria-hidden="true"></span>` : null}<span class="mut">${n || !timed ? "Click a place or a trip to see why" : "Click a person, a place or a trip"}</span>
-    ${some ? html`<button class="btn" onClick=${() => clock.whole()}>Whole day</button>` : null}</div>`;
+// back from the minute that the timeline was moved to, where the trips are drawn as far as that, to all the trips of the day
+function WholeDay({ clock }) {
+  return useClock(clock, (c) => c.upto && !c.playing) ? html`<button class="btn hh-whole" onClick=${() => clock.whole()}>Whole day</button>` : null;
 }
 
 // the switch: car trips as straight lines, or along the roads
-function OnRoads({ roads, along }) {
-  if (!roads) return null;
-  const { on, set, trips, error } = roads;
-  const says = error ? ended(error) : trips && !along ? "No car trip here leaves its zone, so there are no roads to draw." : "";
-  return html`<button class="btn hh-onroads" aria-pressed=${on} aria-busy=${on && !trips && !error} title="Draw car trips along the roads, or as straight lines"
-      onClick=${() => set(!on)}><${Icon} is="car" />Car trips on roads</button>
-    <div role="status">${says ? html`<p class=${`hh-card${error ? " error" : ""}`}>${says}</p>` : null}</div>`;
+function OnRoads({ roads: { on, set, trips, error } }) {
+  return html`<label aria-busy=${on && !trips && !error}><input type="checkbox" checked=${on} onChange=${() => set(!on)} />Car trips on roads</label>
+    ${on && !error ? html`<p>They follow the roads most used between their zones. Other trips stay straight.</p>` : null}`;
 }
+const roadsSay = ({ trips, error }, along) => error ? ended(error) : trips && !along ? "No car trip here leaves its zone, so there are no roads to draw." : "";
 
 // ---------------------------------------------------------------------- what the map draws
 const WIDE = 4, APART = 5.5;  // pixels: how wide a trip is drawn, and from the middle of one to the middle of the one beside it

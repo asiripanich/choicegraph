@@ -74,7 +74,7 @@ With no change named, it tries each part by itself:
 - **The parts are amounts:** a time, a cost, a count. A yes or no, such as owning no car, can't count for more, so it is not
   listed.
 - **Only this model is made again.** Destinations, tours and road times stay as they were. To see the whole effect, run a
-  [scenario](scenarios.md).
+  [scenario](https://cg.amarin.dev/stable/scenarios.html).
 - **[Choices that hang together](#choices-that-hang-together)** are each made again with the others as they were: a person's day with the
   days of the rest of the household, a tour's hours with those of the person's other tours, a workplace with the shadow prices of the run.
   When a part changes for everyone, a run gives other numbers, and the answer says so.

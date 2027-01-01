@@ -3,7 +3,7 @@
 # Studies in the app
 
 **A forecast rests on numbers nobody knows exactly, such as the price of fuel. A study says how far off they may be, runs your model many times, and tells you how
-far each result can move.** On the Scenarios tab a study is a column whose cells are ranges. You make it, run it and read it in [the app](ui.md), with no file
+far each result can move.** On the Scenarios tab a study is a column whose cells are ranges. You make it, run it and read it in [the app](https://cg.amarin.dev/stable/ui.html), with no file
 to write.
 
 
@@ -42,7 +42,7 @@ and let the study run that too. What does not make sense is refused with the rea
 **Change**, beside the number of runs, opens the rest:
 
 - **Scenarios** are run with the same draws too. So you see the range of what each one *changes*, which is often much narrower than the range of the forecast.
-- **Estimated coefficients**, once you have [accepted an estimation](ui-estimate.md): all its coefficients are drawn together, by how sure the survey makes them.
+- **Estimated coefficients**, once you have [accepted an estimation](https://cg.amarin.dev/stable/ui-estimate.html): all its coefficients are drawn together, by how sure the survey makes them.
 - **What to keep** of each run: the results, or every table.
 
 ## Run it
@@ -62,12 +62,12 @@ The project as it is goes first. Then as many runs go side by side as fit your m
 
 ## Read it
 
-**See the results**, on the Run tab or under the study's name on the Scenarios tab, opens the study on the [Results tab](ui-results.md):
+**See the results**, on the Run tab or under the study's name on the Scenarios tab, opens the study on the [Results tab](https://cg.amarin.dev/stable/ui-results.html):
 
 ![The results of a study: how far each input was drawn, and under each result its range over the draws, for the project and for the change of dearer_driving](https://cg.amarin.dev/stable/_images/ui-study-results.png)
 
 Every result has its range, 9 in 10 of the runs. Click a row of a table to see each run as a dot, and
-[which number moves it most](ui-results.md#how-sure-the-numbers-are).
+[which number moves it most](https://cg.amarin.dev/stable/ui-results.html#how-sure-the-numbers-are).
 
 ## What it writes
 

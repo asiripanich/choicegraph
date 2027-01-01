@@ -91,7 +91,7 @@ while the app is open, and says so when a file of the project changed since. Dat
 Pick the OMX files or the store with the times, costs and distances between zones. You can also:
 
 - lay other skims over them: a skim that both have is read from the later file
-- [scale some skims](scenarios.md#scale-skims): `*_FAR` × 1.2 makes every fare a fifth dearer
+- [scale some skims](https://cg.amarin.dev/stable/scenarios.html#scale-skims): `*_FAR` × 1.2 makes every fare a fifth dearer
 - name the folder of the small zones, for a model with two levels of zones
 - say where the skims are on this computer, such as on a fast disk.
 
@@ -142,7 +142,7 @@ A run always writes its results. These say what it saves beside them, and where:
 | **Tables and choices** | the Explain tab, `explain`, and to carry the run on. Without them a run takes [a fraction of the disk](run-output.md#keep-the-results-only) |
 | **Whose reasons** | `explain`, for the [few models](explain.md#what-explain-cannot-say) that it cannot ask again. Most need none |
 | **How close each choice was** | how far ahead of the second best the choice came, with explicit error terms ([more](https://cg.amarin.dev/stable/concepts/choice-log.html#how-big-it-is)) |
-| **Checkpoints** | [a checkpoint](https://cg.amarin.dev/stable/models/call.html#checkpoints-as-the-run-goes) to start another run from. **Automatic** saves them after each stage, in the runs that [scenarios start from](scenario-reuse.md). Or pick the steps, so that after an edit [only what changed runs again](ui-run.md#run-only-what-changed) |
+| **Checkpoints** | [a checkpoint](https://cg.amarin.dev/stable/models/call.html#checkpoints-as-the-run-goes) to start another run from. **Automatic** saves them after each stage, in the runs that [scenarios start from](https://cg.amarin.dev/stable/scenario-reuse.html). Or pick the steps, so that after an edit [only what changed runs again](ui-run.md#run-only-what-changed) |
 | **Passes of a loop** | keeps [what each pass did](loops.md#look-inside-each-pass), to find why a loop does not settle |
 | **Folder of the runs** | where the runs are on this computer, as they can take many GB |
 

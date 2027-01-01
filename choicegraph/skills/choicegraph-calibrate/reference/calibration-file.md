@@ -41,14 +41,14 @@ A target is a summary with the CSV of what it should be. Each of the two can be 
 | `NAME: {file: X.csv, tolerance: 0.01}` | the summary `NAME` of `summaries.yaml` | beside `calibration.yaml` |
 | `NAME: {summary: {...}, tolerance: 0.01}`, or without `summary:` | as in the two rows above | worked out from the [survey](calibration-targets.md#targets-from-a-survey) named under `survey:` |
 | `NAME: {counts: X.csv, tolerance: 10%}` | the vehicles that the road assignment puts there | [traffic counts](calibration-counts.md) beside `calibration.yaml` |
-| `NAME:` (nothing more, or only `weight:`, `loss:`, `objective:`) | the summary `NAME` of `summaries.yaml` | the one `summaries.yaml` gives it under [`targets:`](https://cg.amarin.dev/stable/models/summaries.html#targets) |
+| `NAME:` (nothing more, or only `weight:`, `loss:`, `objective:`) | the summary `NAME` of `summaries.yaml` | the one `summaries.yaml` gives it under [`targets:`](summaries.md#targets) |
 
 `targets: [work_tour_modes, work_distance]` is short for the last form. Every run of the project reports a target of
 `summaries.yaml`. One written here is reported by this calibration's runs only.
 
 | key | what it says |
 | --- | --- |
-| `summary:` | the summary: `from:`, `where:`, and `share_of:`, `bins:` or `stat:`, as in [summaries](https://cg.amarin.dev/stable/models/summaries.html) |
+| `summary:` | the summary: `from:`, `where:`, and `share_of:`, `bins:` or `stat:`, as in [summaries](summaries.md) |
 | `file:` | the target CSV: the summary's group columns, then `target`, and optionally `tolerance`, [`n`, `count`, `use`](calibration-targets.md#how-sure-is-a-target) and `note` |
 | `counts:`, `by:` | a CSV of [traffic counts](calibration-counts.md#write-it), and the columns whose rows are added up |
 | `tolerance:` | how far the model may be from the target: a number in the value's unit, or a share of the target (`5%`) |
@@ -57,7 +57,7 @@ A target is a summary with the CSV of what it should be. Each of the two can be 
 | `loss:` | `squared` unless given: a row far from its target pulls much harder than a near one. `absolute` lets a row that cannot be met stay far without dragging the others off their targets |
 | `objective:` | `true` unless given. `false`: [only reported](calibration-targets.md#a-target-that-is-reported-and-not-calibrated) against its target, before and after |
 | `weight:` | how much its rows count [beside the other targets' rows](calibration-targets.md#several-targets-several-models), 1 unless given |
-| `value:`, `source:` | as for a target of [summaries.yaml](https://cg.amarin.dev/stable/models/summaries.html#targets) |
+| `value:`, `source:` | as for a target of [summaries.yaml](summaries.md#targets) |
 
 **A row no choice can give is left out**, and the others are calibrated without it. `check` names a value of `share_of:` that no
 model can choose, with the nearest names (`'DRIVEALONE'`: did you mean `'DRIVEALONEPAY'` or `'DRIVEALONEFREE'`?), and a row of
@@ -290,13 +290,13 @@ names each one. Give them a `link:`, or only watch them with `objective: false`:
   or use a target that is [counted from each rerun](calibration-targets.md#any-number-a-run-gives), which runs the loop in each pass.
 - **Road times, distances driven and matrices.** Road times stay as they are, unless [traffic counts](calibration-counts.md) are a target: then each pass
   runs the roads too.
-- **[Constants](inputs.md) (`c.name`)**, choices of whole [entities](https://cg.amarin.dev/stable/concepts/entities.html), and rows that an extension reads from its own files.
+- **[Constants](https://cg.amarin.dev/stable/models/inputs.html) (`c.name`)**, choices of whole [entities](https://cg.amarin.dev/stable/concepts/entities.html), and rows that an extension reads from its own files.
   Write the number as a coefficient, and it can move.
 
 **It is not estimation.** A shift has no standard error. With many shifts and few target rows it follows noise: keep fewer shifts than target
 rows, set limits, and read [how far each could be off](calibration-targets.md#does-anything-hold-this-shift).
 
-**It runs in one process**, without [blocks](workers-memory-chunks.md) or workers. If the memory is too small, calibrate on a sample.
+**It runs in one process**, without [blocks](https://cg.amarin.dev/stable/workers-memory-chunks.html) or workers. If the memory is too small, calibrate on a sample.
 
 **Some models need more passes, or count in another way:**
 

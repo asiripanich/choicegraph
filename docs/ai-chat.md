@@ -41,7 +41,7 @@ Ask about traffic or riders, and the map comes into the chat: *Which roads are f
 | Click a road | read what it carries, and its volume / capacity |
 | Click a transit line | see which lines run there, then pick one to follow it |
 | Press **Roads**, **Change** or a time of day | see another map, without a new question |
-| Press **Base map** | lay the map of OpenStreetMap under it in place of the [quiet map](ui-base-map.md), which is there at first, or none |
+| Press the layers button and pick a **Base map** | lay the map of OpenStreetMap under it in place of the [quiet map](ui-base-map.md), which is there at first, or none |
 | Press **Larger** | fill the window |
 | Press **Open in the app** | go to the same place in [the app](ui-roads.md), with who uses it and where they live |
 
