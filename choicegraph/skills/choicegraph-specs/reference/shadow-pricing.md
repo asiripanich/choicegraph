@@ -47,6 +47,7 @@ method is left.
 
 ## Try another method
 
+
 To compare methods in one project, name the other one in a [scenario](https://cg.amarin.dev/stable/scenarios.html), in the same words:
 
 ```yaml

@@ -658,6 +658,16 @@ VIDEOS = (
         commit="8976c068f08cbcaa1c38a56a658fbfd82aea5642",
     ),
     Video(
+        "another-shadow-method",
+        "Try another shadow pricing method",
+        "1:15",
+        "models/shadow-pricing",
+        "Name the method in a scenario, run it beside the project, and compare. Then start a policy from it, so that both sides use the same method.",
+        "Recorded with the development version, January 2027, with ActivitySim's example data",
+        section="#try-another-method",
+        commit="440600db40d19b68fa085bd1fff1c752ccdf70ba",
+    ),
+    Video(
         "pick-a-group",
         "Choose who a change is for",
         "0:53",

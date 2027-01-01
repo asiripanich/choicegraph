@@ -45,6 +45,10 @@ method is left.
 
 ## Try another method
 
+```{raw} html
+:file: ../_generated/showcase/video-another-shadow-method.html
+```
+
 To compare methods in one project, name the other one in a [scenario](../scenarios.md), in the same words:
 
 ```yaml
