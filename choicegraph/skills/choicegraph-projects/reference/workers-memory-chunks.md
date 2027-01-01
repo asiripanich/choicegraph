@@ -58,7 +58,7 @@ memory: 14.2 GB (15.9 GB available at start, less a 10% margin of 1.7 GB on 16.9
   A run that finds such rows late begins again in one piece, and says so.
 - **It takes more memory than one piece**, within the budget: 4.3 GB and not 2.9 GB in the run above. For less, give `--workers 1`
   or a smaller `--memory`.
-- **Several runs at once** (`--seeds`, `--scenario a,b`, `study`) [share the cores and the memory](scenarios.md#memory-and-time), and each picks
+- **Several runs at once** (`--seeds`, `--scenario a,b`, `study`) [share the cores and the memory](https://cg.amarin.dev/stable/scenarios.html#memory-and-time), and each picks
   its blocks for its share.
 
 ## Memory: `--memory`

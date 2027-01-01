@@ -1,10 +1,10 @@
-"""Work the four examples of docs/agent-skills.md again and print their numbers, which the page and its figure
+"""Work the six examples of docs/agent-skills.md again and print their numbers, which the page and its figure
 (docs/_static/agent-skills.svg) have in their words.
 
     uv run python docs/capture_agent_skills.py DATA
 
 DATA is the folder with the inputs of examples/mtc/loop (its README fetches them): 5,000 households in 25 zones. An agent wrote the answers; what it
-changed is written here again, file by file, and run, so the numbers of a new version are found without an agent. It takes about 5 minutes on 4 cores.
+changed is written here again, file by file, and run, so the numbers of a new version are found without an agent. It takes about 6 minutes on 4 cores.
 """
 
 import re
@@ -69,11 +69,37 @@ def main(data: Path) -> None:
         command(first, "run", ".", "--scenario", "dearer_driving", "--seeds", "5")
         said = command(first, "compare", "dearer_driving").splitlines()
         print(
-            "choicegraph-projects:",
+            "choicegraph-scenarios:",
             *(line for line in said if re.search(r"^tours|vmt|BIKE", line)),
             sep="\n",
             flush=True,
         )
+
+        bad = work / "bad"
+        shutil.copytree(data, bad)
+        for file, column, value in (("persons.csv", "age", -3), ("households.csv", "TAZ", 99)):
+            row = pl.int_range(pl.len()) == (40 if column == "age" else 17)
+            table = pl.read_csv(bad / file)
+            table.with_columns(pl.when(row).then(value).otherwise(column).alias(column)).write_csv(bad / file)
+        checked = subprocess.run(
+            [sys.executable, "-m", "choicegraph", "check", ".", "--data"],
+            cwd=project(work / "checked", bad, {}),
+            capture_output=True,
+            encoding="utf-8",
+        )
+        print("choicegraph-projects:", *re.findall(r"  - (.* row .*)", checked.stdout), sep="\n", flush=True)
+
+        text = (ROOT / "choicegraph/skills/choicegraph-calibrate/SKILL.md").read_text(encoding="utf-8")
+        yaml, table = (re.search(rf"```{kind}\n(.*?)```", text, re.S)[1] for kind in ("yaml", "csv"))
+        fit = project(
+            work / "fit", data, {"calibrations/cars/calibration.yaml": yaml, "calibrations/cars/cars.csv": table}
+        )
+        command(fit, "run", ".")
+        command(fit, "calibrate", "cars", ".")
+        rows = pl.read_csv(fit / "runs/cars/calibration/targets.csv").select(
+            "row", "target", "before", "after", "count"
+        )
+        print("choicegraph-calibrate:", *rows.iter_rows(named=True), sep="\n", flush=True)
 
         second = project(work / "specs", data, {})
         command(second, "run", ".")

@@ -10,7 +10,7 @@
 | what a scenario changes, and for whom | [Overview](#compare) |
 | where it changes something | [Map](ui-map.md) |
 | the effect of each change | [Effect of each change](https://cg.amarin.dev/stable/what-did-what.html) |
-| who gains, in dollars and minutes | [Who gains](who-gains.md) |
+| who gains, in dollars and minutes | [Who gains](https://cg.amarin.dev/stable/who-gains.html) |
 | which roads are full | [Roads and transit](ui-roads.md) |
 | why few people take the bus | [What people could choose](#what-people-could-choose) |
 | how long each step took, and what an edit makes out of date | [Run details](#run-details) |
@@ -37,7 +37,7 @@ A choice model has the tabs that can show it: **Choices**, [**Options**](#what-p
 **Tick the runs that you want to see**: one for its own results, or two and more for what each changes, in its own colour.
 
 - **Click the name of a run** to see that run and no other.
-- **Each scenario stands beside the one it starts from**, if that is ticked too: [a policy of 2050](future-years.md#in-the-app) beside 2050. The others stand
+- **Each scenario stands beside the one it starts from**, if that is ticked too: [a policy of 2050](https://cg.amarin.dev/stable/future-years.html#in-the-app) beside 2050. The others stand
   beside the project. **Compared with** puts them all beside one.
 - **A run that failed or was stopped has no box to tick.** Click its name to see its message and the steps it got through.
 - **A run of several seeds** is one run in the list. Click its name to have its seeds under it.
@@ -65,32 +65,32 @@ uses its own.
 
 A filter keeps the rows on its own level and what belongs to them on the levels after it. A filter on trips leaves the households whole.
 
-**Save as segment** gives the filters a [name](segments.md) for the command line too, and [**Change**](ui-summaries.md#save-a-group) renames or deletes it.
+**Save as segment** gives the filters a [name](https://cg.amarin.dev/stable/segments.html) for the command line too, and [**Change**](https://cg.amarin.dev/stable/ui-summaries.html#save-a-group) renames or deletes it.
 A study can show everyone, and the segments saved before its runs.
 
-Where a scenario changes something [for one group of people](one-group.md), a line names the group, and **See these people** counts them alone.
+Where a scenario changes something [for one group of people](https://cg.amarin.dev/stable/one-group.html), a line names the group, and **See these people** counts them alone.
 
 ### The panels
 
 ![the choice models with the biggest clear changes first, each by its nests: a dot for each run beside a line at zero, with its range](https://cg.amarin.dev/stable/_images/ui-compare-panels.png)
 
 - **Change** draws a dot for each run: how far a share moved, in percentage points, or a count, in percent. The line is its
-  [range](how-sure.md#chance-shown-by-itself). One run alone has no change to show.
+  [range](https://cg.amarin.dev/stable/how-sure.html#chance-shown-by-itself). One run alone has no change to show.
 - **A filled dot** is a change whose range leaves out zero. **A hollow dot** could be chance.
   About 1 change in 20 looks clear by chance.
 - **Faded** changes are of fewer than 500 rows.
 - **Values** draws the base and each run as bars, and **Table** gives the numbers.
 - **Open** shows one choice model with all its alternatives, as a click on its name at the left does.
-- **+ New summary**, under **Summaries** at the left, [adds a table of your own](ui-summaries.md).
+- **+ New summary**, under **Summaries** at the left, [adds a table of your own](https://cg.amarin.dev/stable/ui-summaries.html).
 
 At the foot of the overview are the totals of the roads, transit and the matrices, and the summary tables with every column. They are for
-everyone: no filter reaches them. Only [several seeds](how-sure.md#when-to-run-several-seeds) give the first three a range. A run of another sample or another seed than the
+everyone: no filter reaches them. Only [several seeds](https://cg.amarin.dev/stable/how-sure.html#when-to-run-several-seeds) give the first three a range. A run of another sample or another seed than the
 base is shown only after you press **Compare anyway**.
 
 ### How sure the numbers are
 
 
-For how far the coefficients and the inputs could move a result, tick a [study](studies.md), or several. Read **What is uncertain** before the ranges: it says what each study takes as unsure, and how far its runs went from the
+For how far the coefficients and the inputs could move a result, tick a [study](https://cg.amarin.dev/stable/studies.html), or several. Read **What is uncertain** before the ranges: it says what each study takes as unsure, and how far its runs went from the
 project's own value. A study that varies less has narrower ranges, and is no surer for it.
 
 ![two studies side by side: one varies the cost of driving, the fares and the weight of travel time, the other only the cost of driving](https://cg.amarin.dev/stable/_images/ui-compare-uncertain.png)
@@ -156,14 +156,14 @@ A line under the title says when an edit has made a run out of date, or [what lo
 
 ![the report of a calibration: 24 of 27 target rows met, 16 before, the three that are still off, a button that accepts the new numbers, and every row before and after beside its target](https://cg.amarin.dev/stable/_images/ui-calibration.png)
 
-A run made by a [calibration](calibration.md) opens on its report. The targets shown are made up.
+A run made by a [calibration](https://cg.amarin.dev/stable/calibration.html) opens on its report. The targets shown are made up.
 
 - **The answer first**: how many target rows are met, which are still off, by how much, and why the calibration ended.
 - **What to do next**: where the new numbers are, a link that compares them with the base, and a button that makes them your project's own. Your
   project does not change until then.
 - **Before and after**: a line for each row, from where it was (hollow) to where it is (filled). The green band is the tolerance.
 - **Sample**: how many observations the row itself has, such as the 7 tours by taxi of the 2,124 in a survey. Yellow marks a target that
-  [few observations](calibration-targets.md#how-sure-is-a-target) make unsure, and a frame one that rests on far too few.
+  [few observations](https://cg.amarin.dev/stable/calibration-targets.html#how-sure-is-a-target) make unsure, and a frame one that rests on far too few.
 
 **Click a row** to see what moved it, by about how much, and what its sample did to its tolerance. It also says when nothing that the calibration may
 change moves a row that is still off:
@@ -174,7 +174,7 @@ change moves a row that is still off:
 <summary>What it changed: each shift, and how sure it is</summary>
 
 **What it changed** lists each shift, a number added to a group of coefficients. Click one for its coefficients before and after.
-**could be off** says [how far the shift could go](calibration-targets.md#does-anything-hold-this-shift) before the targets showed it. A shift that hardly any target holds, or
+**could be off** says [how far the shift could go](https://cg.amarin.dev/stable/calibration-targets.html#does-anything-hold-this-shift) before the targets showed it. A shift that hardly any target holds, or
 that rests on few observations, is named under the table:
 
 ![the shifts of the calibration as bars, one opened to its two coefficients, before and after](https://cg.amarin.dev/stable/_images/ui-calibration-changed.png)
@@ -187,7 +187,7 @@ Below it are the targets that were only reported, the watched summaries and the 
 
 ### Accept its coefficients
 
-**Accept these coefficients** writes them in your project, as [`--accept`](calibration.md#5-keep-it) does. Each one is then in the changes list of the **Models** tab, with **Undo**, and can still
+**Accept these coefficients** writes them in your project, as [`--accept`](https://cg.amarin.dev/stable/calibration.html#5-keep-it) does. Each one is then in the changes list of the **Models** tab, with **Undo**, and can still
 be changed there:
 
 ![the changes list after a calibration was accepted: each coefficient before and after, with Undo, and Revert all](https://cg.amarin.dev/stable/_images/ui-calibrate-accepted.png)

@@ -44,7 +44,7 @@ fits 24 models in about a minute and a half.
 
 ### 1. Make a project of the survey
 
-It [extends](changing-a-project.md#extending-another-project) yours and has the survey's own tables, with the
+It [extends](https://cg.amarin.dev/stable/concepts/changing-a-project.html#extending-another-project) yours and has the survey's own tables, with the
 choices as columns:
 
 ```yaml
@@ -57,7 +57,7 @@ inputs:
   persons: survey_persons    # a file that has another name than your project's
 ```
 
-The files go in the survey's own `inputs/` folder. `inputs:` holds [only what differs](inputs.md#over-another-project):
+The files go in the survey's own `inputs/` folder. `inputs:` holds [only what differs](https://cg.amarin.dev/stable/models/inputs.html#over-another-project):
 households and zones are read as your project reads them, from files of the same names.
 
 | The survey has | Do this |
@@ -207,7 +207,7 @@ percentage point of the survey's, and every purpose's 95% range has the 1.4 in i
 
 ### 6. Try the new values, then keep them
 
-They are a [scenario](scenarios.md), so your project has not changed yet:
+They are a [scenario](https://cg.amarin.dev/stable/scenarios.html), so your project has not changed yet:
 
 ```console
 $ choicegraph run my_project --scenario modes_estimated
@@ -218,7 +218,7 @@ $ choicegraph estimate modes my_project --accept
 was. When you changed a value in the scenario's CSV by hand, that one is written, and `--accept` says so.
 
 It also puts `covariance.csv` into `estimations/modes/`: how far each number may be from its estimate, and which of them go together. A
-[study](studies.md#coefficients-that-you-estimated) reads it, and gives a forecast [the range that the survey's errors leave](how-sure.md).
+[study](https://cg.amarin.dev/stable/studies.html#coefficients-that-you-estimated) reads it, and gives a forecast [the range that the survey's errors leave](https://cg.amarin.dev/stable/how-sure.html).
 
 <details>
 <summary>Which file it writes to, and when it refuses</summary>
@@ -226,7 +226,7 @@ It also puts `covariance.csv` into `estimations/modes/`: how far each number may
 | the value stands in | what `--accept` does |
 | --- | --- |
 | a CSV of your project, as in one made with `choicegraph new` or by the import | writes it there |
-| a CSV of the project that yours `extends:`, or of an extension | writes a row to `coefficients/<model>.csv`, and names that file under [`coefficients:`](changing-a-project.md#extending-another-project) in project.yaml |
+| a CSV of the project that yours `extends:`, or of an extension | writes a row to `coefficients/<model>.csv`, and names that file under [`coefficients:`](https://cg.amarin.dev/stable/concepts/changing-a-project.html#extending-another-project) in project.yaml |
 | `coefficients:` in project.yaml, or a CSV of changed rows that it names already | writes it there |
 
 It refuses, and writes nothing, when:
@@ -370,7 +370,7 @@ entities:
 | `warnings.csv` | warning | what may make no sense, and the coefficients that it is of |
 | `cells.csv` | cell of a coefficients file | the value before and after |
 | `shares.csv` | alternative of a model | how many chose it, and its share as observed, by the present values and by the fitted ones |
-| `covariance.csv` | number with a standard error | how it goes with the others of its fit, for a [study](studies.md#coefficients-that-you-estimated) |
+| `covariance.csv` | number with a standard error | how it goes with the others of its fit, for a [study](https://cg.amarin.dev/stable/studies.html#coefficients-that-you-estimated) |
 | `fit.json` | | log-likelihoods, steps, whether each fit settled, and what the models were, for `--accept` |
 | `<model>/` | | the bundle it was fitted to, and `likelihood.parquet`: how likely each choice is by the fit |
 

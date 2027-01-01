@@ -57,11 +57,11 @@ off stays as it is. A plain number would undo what the scenario changes, so the 
 
 | Under | Write |
 | --- | --- |
-| `constants:` | a [constant](inputs.md#constants), `costPerMile`; all numbers of a table, `fare_factor`, or one, `fare_factor[bus]` |
+| `constants:` | a [constant](https://cg.amarin.dev/stable/models/inputs.html#constants), `costPerMile`; all numbers of a table, `fare_factor`, or one, `fare_factor[bus]` |
 | `skims:` | skims by name without the period, `*` for any text and `a\|b` for either. Always a percent; the skim store stays shared, as when a scenario [scales skims](scenarios.md#scale-skims) |
-| `coefficients:` | by model: a coefficient with all its rows, `coef_ivt`, or some, `coef_ivt[work]` and `asc[*/walk]` (the last key is the alternative), as [`coefficients:` of a project](changing-a-project.md#changing-a-few-coefficients) names them |
+| `coefficients:` | by model: a coefficient with all its rows, `coef_ivt`, or some, `coef_ivt[work]` and `asc[*/walk]` (the last key is the alternative), as [`coefficients:` of a project](https://cg.amarin.dev/stable/concepts/changing-a-project.html#changing-a-few-coefficients) names them |
 | `options:` | an option of the project, with `values:` |
-| `estimations:` | the names of [estimations](estimation.md): every coefficient that they fitted, by the [errors of the fit](#coefficients-that-you-estimated) |
+| `estimations:` | the names of [estimations](https://cg.amarin.dev/stable/estimation.html): every coefficient that they fitted, by the [errors of the fit](#coefficients-that-you-estimated) |
 
 Every cell of a skim is scaled, also one that stands for "no path", such as 999: with a rule such as `ivt < 999`, a draw
 below 0% would open those pairs.
@@ -84,12 +84,12 @@ vary:
   estimations: [modes, destinations]
 ```
 
-[`choicegraph estimate NAME --accept`](estimation.md#6-try-the-new-values-then-keep-them) leaves them in the project, in `estimations/NAME/covariance.csv`.
+[`choicegraph estimate NAME --accept`](https://cg.amarin.dev/stable/estimation.html#6-try-the-new-values-then-keep-them) leaves them in the project, in `estimations/NAME/covariance.csv`.
 
 - **All coefficients of a fit are drawn together.** Where time counts a little less than estimated, the constants count a little more, and the survey is matched
   as well as before. Drawn one by one, they would give results that the survey rules out: in [Brisbane](how-sure.md#brisbane-a-forecast-with-its-range) the
   ranges would be 2 to 10 times too wide.
-- **A draw is a change from the estimate**, added to the project's own value. So a constant that was [calibrated](calibration.md) since keeps what the calibration
+- **A draw is a change from the estimate**, added to the project's own value. So a constant that was [calibrated](https://cg.amarin.dev/stable/calibration.html) since keeps what the calibration
   gave it. The bounds of the estimation hold, and so does 0 to 1 for the scale of a nest.
 - **What was held or fixed counts as certain**, as the fit has no error for it.
 - **The results have them as one input**, *estimated coefficients*. There are hundreds, so their share is what the other inputs do not explain.
@@ -102,7 +102,7 @@ $ choicegraph study fares_and_fuel --plan
 $ choicegraph study fares_and_fuel
 ```
 
-In [the app](ui-run.md#start-a-run), tick it on the Run tab.
+In [the app](https://cg.amarin.dev/stable/ui-run.html#start-a-run), tick it on the Run tab.
 
 `--plan` checks the study and says what it would run. Without it, the project runs once as it is, and then with every
 draw, as many runs at once as fit [the memory and the cores](scenarios.md#memory-and-time):
@@ -224,9 +224,9 @@ commuters:
   tours: tour_type == 'work'
 ```
 
-As each run of the study ends, it works out its tables for everyone and for every segment. The [Results screen](ui-results.md#compare)
+As each run of the study ends, it works out its tables for everyone and for every segment. The [Results screen](https://cg.amarin.dev/stable/ui-results.html#compare)
 then shows the study as one entry: the project's own value in every table, its range, and what moves it most. It also puts
-[several studies side by side](ui-results.md#how-sure-the-numbers-are), and draws every run behind a number.
+[several studies side by side](https://cg.amarin.dev/stable/ui-results.html#how-sure-the-numbers-are), and draws every run behind a number.
 `choicegraph compare NAME --segment low_income` prints it.
 
 - **Saved or changed a segment since?** The study goes on, and says how many of its runs have no tables for it.
@@ -259,7 +259,7 @@ input which does nothing would stay under in 19 of 20 studies.
 ## What the range is, and is not
 
 - **Every draw has the same households and the same random numbers**, so the draws differ only by the inputs. (A
-  [loop](loops.md) stops when it is close enough, which leaves small differences of its own.) A study doesn't
+  [loop](https://cg.amarin.dev/stable/models/loops.html) stops when it is close enough, which leaves small differences of its own.) A study doesn't
   measure chance: [`choicegraph compare`](how-sure.md#chance-shown-by-itself) does, from one run of each side.
 - **It is the range of your inputs' doubt.** What the study doesn't vary counts as certain, also [the model itself](how-sure.md#the-model-itself-in-no-range).
 - The draws are spread evenly over each range ([randomised Halton

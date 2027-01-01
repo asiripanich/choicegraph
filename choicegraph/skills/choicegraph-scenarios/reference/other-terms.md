@@ -9,7 +9,7 @@
 
 Use it to see what another specification does to the results before you put it into the project, or to keep two of them side by side.
 
-A model that you fitted to a survey in another way is written here by the app: [Compare specifications](compare-specifications.md#two-ways-to-write-it).
+A model that you fitted to a survey in another way is written here by the app: [Compare specifications](https://cg.amarin.dev/stable/compare-specifications.html#two-ways-to-write-it).
 
 ## Write it
 
@@ -88,4 +88,4 @@ skims: {times: {TRANSIT_RIDE: 0.8, TRANSIT_WAIT: 0.8}}
 | both with the model of `car_nest` | 15,536 | 18,993 | **+22.3%** |
 | the project's model before, that of `car_nest` after | 15,977 | 18,993 | +18.9%, wrong |
 
-Fit the models that read the changed one's logsum again too, and calibrate again, before you trust its totals ([estimation](estimation.md), [calibration](calibration.md)).
+Fit the models that read the changed one's logsum again too, and calibrate again, before you trust its totals ([estimation](https://cg.amarin.dev/stable/estimation.html), [calibration](https://cg.amarin.dev/stable/calibration.html)).

@@ -25,9 +25,9 @@ In a folder without a project, it opens on [a page that opens or makes one](ui-s
 |---|---|
 | **Project** | [the settings that hold for every run](ui-project.md): your data files, the constants, how it runs, what a run keeps, this computer, and the files themselves |
 | **Models** | [read](#reading-a-model) and [change](#editing-a-model) a model, its [settings and the run order](#settings-and-run-order) |
-| **Scenarios** | [every scenario side by side](https://cg.amarin.dev/stable/ui-scenarios.html): what each changes, in a sheet that you type in, your [studies](ui-studies.md), and [finding a value](find-a-value.md) |
-| **Run** | the whole model as [a graph](ui-run.md#the-graph): [start runs or a calibration](ui-run.md), [fit a model to a survey](ui-estimate.md), and see the time of each step on it |
-| **Results** | [one saved run, or several side by side](ui-results.md#results), [where they differ](ui-map.md), [what people could choose](ui-results.md#what-people-could-choose), [summaries of your own](ui-summaries.md), and the [report of a calibration](ui-results.md#the-report-of-a-calibration) |
+| **Scenarios** | [every scenario side by side](https://cg.amarin.dev/stable/ui-scenarios.html): what each changes, in a sheet that you type in, your [studies](https://cg.amarin.dev/stable/ui-studies.html), and [finding a value](https://cg.amarin.dev/stable/find-a-value.html) |
+| **Run** | the whole model as [a graph](ui-run.md#the-graph): [start runs or a calibration](ui-run.md), [fit a model to a survey](https://cg.amarin.dev/stable/ui-estimate.html), and see the time of each step on it |
+| **Results** | [one saved run, or several side by side](ui-results.md#results), [where they differ](ui-map.md), [what people could choose](ui-results.md#what-people-could-choose), [summaries of your own](https://cg.amarin.dev/stable/ui-summaries.html), and the [report of a calibration](ui-results.md#the-report-of-a-calibration) |
 | **Explain** | [the day of one household](ui-results.md#explain), and [a whole model](ui-whole-model.md): why people chose what they did |
 
 **Not sure what to press?** Click [**? Help**](https://cg.amarin.dev/stable/ui-help.html), or press `?`. Dark at night? [Pick a look](https://cg.amarin.dev/stable/ui-look.html).
@@ -35,11 +35,11 @@ In a folder without a project, it opens on [a page that opens or makes one](ui-s
 On other pages:
 
 
-**Set up and run**: [project settings](ui-project.md), [scenarios side by side](https://cg.amarin.dev/stable/ui-scenarios.html), [studies](ui-studies.md), [a run or a calibration](ui-run.md), [an estimation](ui-estimate.md).
+**Set up and run**: [project settings](ui-project.md), [scenarios side by side](https://cg.amarin.dev/stable/ui-scenarios.html), [studies](https://cg.amarin.dev/stable/ui-studies.html), [a run or a calibration](ui-run.md), [an estimation](https://cg.amarin.dev/stable/ui-estimate.html).
 
 
-<span id="compare"></span><span id="what-people-could-choose"></span>**Read the results**: [runs and households](ui-results.md), [where a scenario changes something, on a map](ui-map.md), [who gains, in dollars](who-gains.md),
-[what the roads and the transit lines carry](ui-roads.md), [your own summaries and groups](ui-summaries.md).
+<span id="compare"></span><span id="what-people-could-choose"></span>**Read the results**: [runs and households](ui-results.md), [where a scenario changes something, on a map](ui-map.md), [who gains, in dollars](https://cg.amarin.dev/stable/who-gains.html),
+[what the roads and the transit lines carry](ui-roads.md), [your own summaries and groups](https://cg.amarin.dev/stable/ui-summaries.html).
 
 ## Reading a model
 
@@ -243,7 +243,7 @@ A starter's files are never written. Each edit changes only its own lines, and e
 
 - **The CSV in `coefficients/`** has only the coefficients you changed, in rows such as `coef_drivers_2,1,5.2`. The starter's later changes to all others still
   reach your project.
-- **A coefficient that project.yaml gives already**, as after [`choicegraph calibrate NAME --accept`](calibration.md#5-keep-it), changes where it stands. The
+- **A coefficient that project.yaml gives already**, as after [`choicegraph calibrate NAME --accept`](https://cg.amarin.dev/stable/calibration.html#5-keep-it), changes where it stands. The
   foot of the table names each file.
 - **A copy** is made by the first edit, and the starter's later changes to that file do not reach it. It goes away when a revert leaves it the same as
   the starter's.

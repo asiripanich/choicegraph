@@ -20,7 +20,7 @@ Or save 2050 as a project of its own, in a folder beside this one.
 
 ## Make it the project
 
-On the Scenarios tab of [the app](ui.md), open the **⋯** menu of 2050 and pick **Make it the project…**. You see the tree as it is and as it will be, before anything changes:
+On the Scenarios tab of [the app](https://cg.amarin.dev/stable/ui.html), open the **⋯** menu of 2050 and pick **Make it the project…**. You see the tree as it is and as it will be, before anything changes:
 
 ![Make 2050 the project? Two trees side by side: now, 2050 with its two policies and dearer_driving start from the project; then, 2050 is the project, its policies and the scenario today start from it, and dearer_driving starts from today. Under them, the name of the project as it is now, and the choice for dearer_driving to keep its numbers](https://cg.amarin.dev/stable/_images/ui-new-base.png)
 
@@ -76,4 +76,4 @@ also the name that the project is offered when a scenario takes its place.
 
 - [Future years](future-years.md): one project with today, 2050 and the policies of both.
 - [Scenarios side by side](https://cg.amarin.dev/stable/ui-scenarios.html): the sheet, and its other menu items.
-- [Changing a project](changing-a-project.md): what a project may take from another one.
+- [Changing a project](https://cg.amarin.dev/stable/concepts/changing-a-project.html): what a project may take from another one.

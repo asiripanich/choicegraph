@@ -97,7 +97,7 @@ other's `inputs/`, and `NAME: null` takes one out.
 
 ### Over another project's inputs
 
-A [scenario](scenarios.md), and a project that [extends](changing-a-project.md#extending-another-project) another, write
+A [scenario](https://cg.amarin.dev/stable/scenarios.html), and a project that [extends](changing-a-project.md#extending-another-project) another, write
 only what differs from the entry below. The keys they do not name stay:
 
 ```yaml
@@ -421,5 +421,5 @@ $ choicegraph run . --scenario free_bus
 writes `runs/free_bus/` with the base's seed. Because random draws are keyed to each chooser, a
 chooser whose options didn't change makes the same choice in every scenario. A scenario key that
 names no constant, model or coefficient is an error, because it would change nothing, and so is a
-key that would change the seed, the steps or the household sample. [Scenarios](scenarios.md)
+key that would change the seed, the steps or the household sample. [Scenarios](https://cg.amarin.dev/stable/scenarios.html)
 has the whole page.

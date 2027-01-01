@@ -1,21 +1,17 @@
-"""Keep the reference pages of the agent skills in step with the docs and the command line.
+"""Keep the reference pages of the agent skills in step with the docs.
 
 Each skill in ``choicegraph/skills/<name>/`` is a ``SKILL.md`` written by hand and a ``reference/``
-folder that this script writes:
-
-- pages copied from ``docs/`` (the model reference), turned into plain Markdown: Sphinx's
+folder that this script writes: pages copied from ``docs/`` (the model reference), turned into plain Markdown: Sphinx's
   ``csv-table`` and ``note`` blocks are rewritten, a ``toctree`` is left out, a link to a page that is copied too points at the
   copy, and any other link points at the docs site (https://cg.amarin.dev). A ``literalinclude``
   is replaced by the code it quotes, a ``raw`` html block (a picture) is dropped, and a label
   line such as ``(adapters)=`` is dropped. A page that uses another Sphinx directive or role
   stops the script, so the copy never holds syntax a skill's reader (an agent, with no Sphinx)
   can't read. A section that opens with a "**Planned" note (a feature not built yet) is left out.
-- ``commands.md``: the help of every ``choicegraph`` command, from the parser in ``choicegraph.cli``.
-  argparse lays out its help a little differently on each Python version, so this page is written
-  only on Python 3.11 (the floor, which CI's 3.11 job checks); on a newer Python the script keeps
-  the page it finds and checks the rest.
 
-Edit the docs page or the parser, then run this script; never edit a reference page by hand. Run
+The options of a command are not copied: an agent reads them with ``choicegraph COMMAND --help``.
+
+Edit the docs page, then run this script; never edit a reference page by hand. Run
 from anywhere:
 
     python scripts/update_skills.py          # rewrite the reference pages
@@ -26,14 +22,11 @@ from __future__ import annotations
 
 import argparse
 import ast
-import contextlib
 import csv
 import io
-import os
 import posixpath
 import re
 import sys
-from collections.abc import Iterator
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -62,41 +55,46 @@ PAGES: dict[str, dict[str, str]] = {
         "packages.md": "concepts/packages.md",
         "changing-a-project.md": "concepts/changing-a-project.md",
         "inputs.md": "models/inputs.md",
-        "scenarios.md": "scenarios.md",
-        "future-years.md": "future-years.md",
-        "scenario-reuse.md": "scenario-reuse.md",
-        "one-group.md": "one-group.md",
-        "other-terms.md": "other-terms.md",
-        "new-base.md": "new-base.md",
-        "segments.md": "segments.md",
-        "how-sure.md": "how-sure.md",
-        "find-a-value.md": "find-a-value.md",
-        "studies.md": "studies.md",
         "loops.md": "models/loops.md",
         "workers-memory-chunks.md": "workers-memory-chunks.md",
         "run-output.md": "run-output.md",
-        "calibration.md": "calibration.md",
-        "validation.md": "validation.md",
-        "calibration-targets.md": "calibration-targets.md",
-        "calibration-counts.md": "calibration-counts.md",
-        "calibration-file.md": "calibration-file.md",
-        "estimation.md": "estimation.md",
-        "estimation-models.md": "estimation-models.md",
-        "compare-specifications.md": "compare-specifications.md",
         "explain.md": "explain.md",
         "ui.md": "ui.md",
         "ui-start.md": "ui-start.md",
         "ui-project.md": "ui-project.md",
         "ui-model.md": "ui-model.md",
         "ui-run.md": "ui-run.md",
-        "ui-estimate.md": "ui-estimate.md",
-        "ui-studies.md": "ui-studies.md",
         "ui-results.md": "ui-results.md",
         "ui-whole-model.md": "ui-whole-model.md",
-        "ui-summaries.md": "ui-summaries.md",
         "ui-map.md": "ui-map.md",
-        "who-gains.md": "who-gains.md",
         "ui-roads.md": "ui-roads.md",
+    },
+    "choicegraph-scenarios": {
+        "scenarios.md": "scenarios.md",
+        "scenario-reuse.md": "scenario-reuse.md",
+        "one-group.md": "one-group.md",
+        "segments.md": "segments.md",
+        "future-years.md": "future-years.md",
+        "new-base.md": "new-base.md",
+        "other-terms.md": "other-terms.md",
+        "who-gains.md": "who-gains.md",
+        "how-sure.md": "how-sure.md",
+        "studies.md": "studies.md",
+        "ui-studies.md": "ui-studies.md",
+        "find-a-value.md": "find-a-value.md",
+    },
+    "choicegraph-calibrate": {
+        "calibration.md": "calibration.md",
+        "calibration-targets.md": "calibration-targets.md",
+        "calibration-counts.md": "calibration-counts.md",
+        "calibration-file.md": "calibration-file.md",
+        "estimation.md": "estimation.md",
+        "estimation-models.md": "estimation-models.md",
+        "compare-specifications.md": "compare-specifications.md",
+        "ui-estimate.md": "ui-estimate.md",
+        "validation.md": "validation.md",
+        "summaries.md": "models/summaries.md",
+        "ui-summaries.md": "ui-summaries.md",
     },
     "choicegraph-own-step": {
         "write-your-own-step.md": "models/write-your-own-step.md",
@@ -106,10 +104,6 @@ PAGES: dict[str, dict[str, str]] = {
         "kinds.md": "develop/index.md",
     },
 }
-# skills that hold commands.md, the help of every command
-COMMANDS = ("choicegraph-specs", "choicegraph-import-activitysim", "choicegraph-projects")
-# the Python version whose argparse writes commands.md (Python 3.13 and 3.14 changed how help lays out options and usage)
-HELP_PYTHON = (3, 11)
 LANGUAGES = {".py": "python", ".yaml": "yaml", ".yml": "yaml", ".toml": "toml", ".csv": "csv", ".txt": "text"}
 
 ESCAPES = re.compile(r"\x1b\[[0-9;]*m")  # the colours of a captured output
@@ -303,44 +297,6 @@ def copied_page(name: str, docs_path: str, copies: dict[str, str]) -> str:
     return f"{note}\n\n{body}"
 
 
-@contextlib.contextmanager
-def _columns(width: int) -> Iterator[None]:
-    """argparse wraps its help at $COLUMNS: pin it, so the pages do not depend on the terminal."""
-    saved = os.environ.get("COLUMNS")
-    os.environ["COLUMNS"] = str(width)
-    try:
-        yield
-    finally:
-        if saved is None:
-            del os.environ["COLUMNS"]
-        else:
-            os.environ["COLUMNS"] = saved
-
-
-def commands_page() -> str:
-    """The help of every command, each under a heading of its full name."""
-    sys.path.insert(0, str(ROOT))
-    from choicegraph.cli import build_parser
-
-    sections: list[str] = []
-
-    def walk(parser: argparse.ArgumentParser, depth: int) -> None:
-        sections.append(f"{'#' * depth} {parser.prog}\n\n```text\n{parser.format_help().rstrip()}\n```\n")
-        for action in parser._actions:
-            if isinstance(action, argparse._SubParsersAction):
-                for child in action.choices.values():
-                    walk(child, depth + 1)
-
-    with _columns(100):
-        walk(build_parser(), 2)
-    head = (
-        "<!-- Generated from the parser in choicegraph/cli.py by scripts/update_skills.py. Do not edit. -->\n\n"
-        "# choicegraph commands\n\n"
-        "Each command with its options, as `choicegraph COMMAND --help` prints them.\n\n"
-    )
-    return head + "\n".join(sections)
-
-
 def expected() -> dict[Path, str]:
     """Every reference page the skills should hold, by path."""
     pages: dict[Path, str] = {}
@@ -348,13 +304,6 @@ def expected() -> dict[Path, str]:
         copies = {docs_path: name for name, docs_path in copied.items()}
         for name, docs_path in copied.items():
             pages[SKILLS / skill / "reference" / name] = copied_page(name, docs_path, copies)
-    if sys.version_info[:2] == HELP_PYTHON:
-        commands = commands_page()
-    else:  # keep the page written on HELP_PYTHON; the copies must still match it
-        first = SKILLS / COMMANDS[0] / "reference" / "commands.md"
-        commands = first.read_text(encoding="utf-8") if first.is_file() else commands_page()
-    for skill in COMMANDS:
-        pages[SKILLS / skill / "reference" / "commands.md"] = commands
     return pages
 
 

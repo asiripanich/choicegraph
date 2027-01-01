@@ -39,9 +39,11 @@ def _front_matter(skill: Path) -> dict:
 
 def test_there_are_skills():
     assert [p.name for p in FOLDERS] == [
+        "choicegraph-calibrate",
         "choicegraph-import-activitysim",
         "choicegraph-own-step",
         "choicegraph-projects",
+        "choicegraph-scenarios",
         "choicegraph-specs",
     ]
 
@@ -53,7 +55,21 @@ def test_front_matter_and_size(skill):
     assert re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", skill.name) and len(skill.name) <= 64
     assert 0 < len(meta["description"]) <= 1024
     assert "<" not in meta["description"] and ">" not in meta["description"]
-    assert len((skill / "SKILL.md").read_text(encoding="utf-8").splitlines()) <= 300
+    # about 5,000 tokens: what an agent keeps of a skill when its conversation is shortened
+    assert len((skill / "SKILL.md").read_bytes()) <= 20_000
+
+
+@pytest.mark.parametrize("skill", FOLDERS, ids=lambda p: p.name)
+def test_a_skill_names_each_of_its_pages(skill):
+    """An agent opens only the pages that SKILL.md names, and each name is a file."""
+    named = set(re.findall(r"reference/([\w-]+\.md)", (skill / "SKILL.md").read_text(encoding="utf-8")))
+    assert named == {p.name for p in (skill / "reference").iterdir()}
+
+
+@pytest.mark.parametrize("name", ["choicegraph-projects", "choicegraph-calibrate"])
+def test_the_skills_that_open_data_say_how_to_treat_people(name):
+    text = (SKILLS / name / "SKILL.md").read_text(encoding="utf-8")
+    assert "Survey and household files can hold real people" in text[:5000]
 
 
 def test_the_wheel_holds_every_skill_file():
@@ -191,12 +207,20 @@ def test_the_projects_skill_commands_make_and_check_a_project(tmp_path, monkeypa
 
 
 @pytest.mark.slow  # reads the starter's 33 specs, twice
-def test_the_projects_skill_settings_check_on_the_starter(tmp_path):
-    """The `steps:` and scenario blocks of the projects skill are ones the MTC starter takes."""
-    text = (SKILLS / "choicegraph-projects" / "SKILL.md").read_text(encoding="utf-8")
-    blocks = [yaml.safe_load(body) for info, body in BLOCK.findall(text) if info == "yaml"]
-    steps = next(b["steps"] for b in blocks if "steps" in b)
-    scenario = next(b for b in blocks if "constants" in b)
+def test_the_settings_of_the_skills_check_on_the_starter(tmp_path):
+    """The `steps:` of the projects skill, the scenario of the scenarios skill and the calibration of its own are ones the MTC starter takes."""
+
+    from choicegraph.cli import main
+
+    def blocks(skill):
+        text = (SKILLS / skill / "SKILL.md").read_text(encoding="utf-8")
+        return [yaml.safe_load(body) for info, body in BLOCK.findall(text) if info == "yaml"]
+
+    steps = next(b["steps"] for b in blocks("choicegraph-projects") if "steps" in b)
+    scenario = next(b for b in blocks("choicegraph-scenarios") if "constants" in b)
+    text = (SKILLS / "choicegraph-calibrate" / "SKILL.md").read_text(encoding="utf-8")
+    targets = next(body for info, body in BLOCK.findall(text) if info == "csv")
+    calibration = next(b for b in blocks("choicegraph-calibrate") if "targets" in b)
     assert steps.pop("my_step") == {"after": "auto_ownership"}  # it has no file here
     assert None in steps.values()  # one that is taken out
     (tmp_path / "project.yaml").write_text(yaml.safe_dump({"extends": "activitysim/mtc", "steps": steps}))
@@ -205,6 +229,11 @@ def test_the_projects_skill_settings_check_on_the_starter(tmp_path):
     (tmp_path / "scenarios" / "dearer.csv").write_text("name,index,value\ncoef_ivt,work,-0.03\n")
     assert describe(tmp_path).problems == []
     assert describe(tmp_path, scenario="dearer").problems == []
+    folder = tmp_path / "calibrations" / "cars"
+    folder.mkdir(parents=True)
+    (folder / "calibration.yaml").write_text(yaml.safe_dump(calibration))
+    (folder / "cars.csv").write_text(targets)
+    assert main(["check", str(tmp_path), "--calibration", "cars"]) == 0
 
 
 def test_every_command_is_in_a_skill():
