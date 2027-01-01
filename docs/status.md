@@ -56,7 +56,7 @@ whole Bay Area, 2.9 million households, was run on Windows with 4 cores and 16 G
 
 ## Experimental
 
-- **The app.** [`choicegraph ui`](ui.md), which you can [try online](in-your-browser.md), reads and edits models, settings and the run order, starts and follows
+- **The app.** [`choicegraph ui`](ui.md), which you can [try in your browser](in-your-browser.md), reads and edits models, settings and the run order, starts and follows
   runs, and puts runs and [studies](studies.md) side by side, for everyone or for one [segment](segments.md). It shows
   [what people could choose](ui-results.md#what-people-could-choose) beside what they chose. It also reads the [report of a calibration](ui-results.md#the-report-of-a-calibration) and follows [one household](ui-results.md#explain) of a run through its
   day on a map, with the reasons for each choice. Tests click through it in Chrome, Edge and Firefox, and in WebKit, the engine of Safari.

@@ -16,7 +16,7 @@ found, and makes the new coefficients your model's own. No file to write, but fo
 | a survey: who chose what, one row for each choice | an estimation, on this page |
 | totals: how many should drive, or work in each county | [a calibration](ui-run.md#a-calibration) |
 
-**No survey at hand?** [Brisbane in the app, online,](in-your-browser.md#two-examples) has one, and two estimations to press **Start the fit** on.
+**No survey at hand?** [Brisbane in the browser version](in-your-browser.md#two-examples) has one, and two estimations to press **Start the fit** on.
 
 You need [a project of the survey](estimation.md#1-make-a-project-of-the-survey) beside yours: a folder with the survey's tables and a short `project.yaml` that
 `extends:` your project. The app finds it.

@@ -19,7 +19,7 @@
   <text class="cg-sub" x="321.3" y="112" text-anchor="middle">what it changes</text>
   <path class="cg-arrow" d="M239.3,130 L403.3,130"/>
   <text class="cg-sub" x="321.3" y="150" text-anchor="middle">Road traffic and all of</text>
-  <text class="cg-sub" x="321.3" y="168" text-anchor="middle">Brisbane, online</text>
+  <text class="cg-sub" x="321.3" y="168" text-anchor="middle">Brisbane in a browser</text>
   <path class="cg-arrow" d="M421.3,72 L437.6,72" marker-end="url(#cg-rmhead)"/>
   <path class="cg-arrow" d="M321.3,188 L321.3,210"/>
   <path d="M321.3,210 l9,9 l-9,9 l-9,-9 z" fill="var(--cg-focus, #6d28e8)"/>

@@ -1,4 +1,4 @@
-"""Make the page that runs the app online, in a tab with no server: Python, choicegraph and nine example projects.
+"""Make the page that runs the browser version, in a tab with no server: Python, choicegraph and nine example projects.
 
     python scripts/ui_tab/build.py                       into docs/_generated/in-your-browser, served at in-your-browser/ of the docs
     python scripts/ui_tab/build.py OUT --inputs FOLDER   with the input files that this folder has, and the others fetched

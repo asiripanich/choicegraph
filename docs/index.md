@@ -6,7 +6,7 @@ choicegraph simulates the daily choices of every household, [faster than Activit
 can run [many scenarios](scenarios.md) and get [a range](how-sure.md) for each forecast, not a single number. Models are plain YAML and CSV
 files. [Import one](import-activitysim.md) from ActivitySim, change it in [the app](ui.md), or ask it questions from [an AI chat](ai-chat.md).
 
-**[Try it without installing](in-your-browser.md)**: change a coefficient and run a real model in the app, online. Everything runs on your own computer.
+**[Try it in your browser](in-your-browser.md)**: change a coefficient and run a real model, with nothing to install. Everything runs on your own computer.
 
 ```{raw} html
 :file: _generated/showcase/video-promo.html
@@ -25,7 +25,7 @@ been reviewed by a person. Check results against a model you trust before relyin
 | --- | --- |
 | see how ActivitySim's files and ideas map to choicegraph | [Coming from ActivitySim](activitysim-users.md) |
 | run something now | [Quickstart](quickstart.md) |
-| change and run a model without installing it | [The app, online](in-your-browser.md) |
+| change and run a model without installing it | [Try it in your browser](in-your-browser.md) |
 | let an AI agent do it with you | [Agent skills](agent-skills.md) |
 | ask from an AI chat what a change would do, and see the chart there | [Ask from an AI chat](ai-chat.md) |
 | bring your own ActivitySim configs | [Import your ActivitySim configs](import-activitysim.md) |

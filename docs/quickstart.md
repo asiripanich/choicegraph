@@ -20,7 +20,7 @@ $ pip install choicegraph
 $ choicegraph ui
 ```
 
-The app opens in your browser, and runs on your own computer. To look before you install, **[try the app online](in-your-browser.md)**.
+The app opens in your browser, and runs on your own computer. To look before you install, **[try it in your browser](in-your-browser.md)**.
 
 ## 2. Make a project
 

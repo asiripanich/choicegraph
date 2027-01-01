@@ -13,7 +13,7 @@ your region, or see how another agency solved what you are about to model.
 The seconds are for a run of 2,000 households on 4 cores of a cloud machine, in less than 1 GB of memory. The first run of a model also compiles its
 kernels, which takes about a minute.
 
-**Without installing anything:** [five of them run in the app, online](in-your-browser.md#activitysims-examples), with some of their homes.
+**Without installing anything:** [five of them run in your browser](in-your-browser.md#activitysims-examples), with some of their homes.
 
 ## Get one and run it
 
