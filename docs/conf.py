@@ -71,7 +71,11 @@ html_sidebars = {  # furo's own list, with the version under the logo
     ]
 }
 html_js_files = ["versions.js"]  # the version picker
-html_css_files = ["style.css", "showcase.css"]  # the letters and colours, and the parts of a figure that use them
+html_css_files = [
+    "style.css",
+    "showcase.css",
+    "model-pages.css",
+]  # the letters and colours, the parts of a figure that use them, and those of the models' help pages
 html_favicon = "_static/logo/mark-light.svg"
 html_theme_options = {
     "light_logo": "logo/choicegraph-light.svg",

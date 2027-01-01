@@ -21,6 +21,7 @@ The MTC starter runs them in stages, from long-term choices down to single trips
 | page | holds |
 | --- | --- |
 | [Coverage](coverage.md) | every model ActivitySim 1.6.0 registers, how choicegraph runs it, how it was checked, and the gaps |
+| [Each model, explained](models/index.md) | a page for each model: what goes in, what uses it, what regions put in it, and an example |
 | [Location models and accessibility](location-models.md) | workplace, school and destination choice with sampling, shadow pricing, and disaggregate accessibility |
 | [Vehicles](vehicles.md) | vehicle type choice and vehicle allocation |
 | [Cars of a household](household-cars.md) | who has the car when, so that none is in two places at once |
@@ -127,6 +128,7 @@ the tour frequency alternatives. Specs choose among a table with
 ```{toctree}
 :hidden:
 
+models/index
 coverage
 location-models
 vehicles

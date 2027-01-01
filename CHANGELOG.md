@@ -3,6 +3,13 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
+## Unreleased
+
+### Documentation
+
+- **A help page for a model.** Workplace location, auto ownership and tour mode choice each have a page that says what the model decides, what goes in, what uses it, what seven regions put in it, how to check it, and an example with real coefficients. Help in the app opens them
+  ([Each model, explained](docs/extensions/activitysim/models/index.md)).
+
 ## 0.7.0 (2027-01-01)
 
 ### Results that change

@@ -20,6 +20,7 @@ The MTC starter runs them in stages, from long-term choices down to single trips
 | page | holds |
 | --- | --- |
 | [Coverage](coverage.md) | every model ActivitySim 1.6.0 registers, how choicegraph runs it, how it was checked, and the gaps |
+| [Each model, explained](https://cg.amarin.dev/stable/extensions/activitysim/models/) | a page for each model: what goes in, what uses it, what regions put in it, and an example |
 | [Location models and accessibility](https://cg.amarin.dev/stable/extensions/activitysim/location-models.html) | workplace, school and destination choice with sampling, shadow pricing, and disaggregate accessibility |
 | [Vehicles](https://cg.amarin.dev/stable/extensions/activitysim/vehicles.html) | vehicle type choice and vehicle allocation |
 | [Cars of a household](https://cg.amarin.dev/stable/extensions/activitysim/household-cars.html) | who has the car when, so that none is in two places at once |
