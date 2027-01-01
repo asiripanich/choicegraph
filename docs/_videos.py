@@ -270,6 +270,16 @@ VIDEOS = (
         section="#in-a-loop",
     ),
     Video(
+        "turns-that-take-time",
+        "Turns that take time",
+        "0:51",
+        "extensions/aequilibrae",
+        "Give a turn at traffic lights the minutes that drivers wait for it, or ban it, and they choose their way by that.",
+        "Recorded with the development version, January 2027",
+        commit="2bbb9c0b353dc4186dfe4df94791ce00995ea34b",
+        section="#turns",
+    ),
+    Video(
         "bay-area",
         "Calibrate a region to its surveys",
         "1:43",

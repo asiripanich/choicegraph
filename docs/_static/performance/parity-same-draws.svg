@@ -36,7 +36,7 @@
 <text x="208" y="197" fill="var(--cg-ink, #1f1a2e)">joint tour frequency</text>
 <text x="208" y="215">2 of 6,505 differ</text>
 <rect x="376" y="178" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<text x="388" y="197" fill="var(--cg-ink, #1f1a2e)">joint tour composition</text>
+<text x="388" y="197" fill="var(--cg-ink, #1f1a2e)">joint tour</text>
 <text x="388" y="215">585 the same</text>
 <rect x="556" y="178" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
 <text x="568" y="197" fill="var(--cg-ink, #1f1a2e)">joint tour participation</text>

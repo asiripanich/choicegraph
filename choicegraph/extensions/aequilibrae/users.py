@@ -32,7 +32,7 @@ import polars as pl
 
 from choicegraph.extend import DataError, OdMatrices, SpecError, StepContext
 
-from .roads import MODES, RoadClass, Roads, _Links
+from .roads import MODES, RoadClass, Roads, _Links, links_of
 from .start import PATHS, cheapest
 from .transit import needs_aequilibrae, skim_zones
 
@@ -44,17 +44,17 @@ def road_users(step: StepContext) -> None:
     where = f"{step.package.name}.{step.step.label}"
     opts = step.options
     needs_aequilibrae(where)
-    links = _Links(step.table("links").sort("link_id"), opts, where)
+    links = links_of(step, where)
     demand = step.matrices(opts["matrices"])
     if demand.groups is None:
         raise SpecError(f"{where}: od_matrices.{opts['matrices']} has no by:, which says how to split the trips")
     paths, volumes = _left(step.outputs, links.table["link_id"].to_numpy(), where)
     zones = skim_zones(step, where)
-    roads = links.roads(zones)
     out = []
     for period in opts["periods"]:
         if f"time {period}" not in paths:
             continue
+        roads = links.roads(zones, period)
         times, shares = paths[f"time {period}"], paths[f"share {period}"]
         whole = volumes.filter(pl.col("period") == period).sort("link_id")
         found: dict[tuple[str, str], np.ndarray] = {}

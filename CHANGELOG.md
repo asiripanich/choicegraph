@@ -11,6 +11,11 @@ can change between releases, and no compatibility shims are kept.
   stops move, and vehicle miles fall by 0.2%. A full copy of the starter needs the same change in its own `trip_mode_choice.yaml`: `chooser.trip_period` in `od:`, and that column under `prepare: derived:`. The MTC starter was right.
 - **People who work outside the SANDAG region no longer count as working downtown.** Their workplace is a station at the edge of the region, whose area type of 0 passed for downtown's. **Results change** in SANDAG projects, very little: of 54,000 work tours in the same test, 33 to 41 get another set of trips out from work.
 
+### Roads and transit
+
+- **Turns can take time or be banned.** `turns: {minutes: ..., banned: ...}` in `aequilibrae.assign` and `aequilibrae.free_flow` names columns of a new table, `turns`, such as the wait to turn across the traffic. Drivers choose their paths by it, and the time skims have it ([Turns](docs/extensions/aequilibrae.md#turns)).
+- **An empty road can take another time in each period.** `{period}` works in the column names of `links:` and `bpr:` too, such as `time: "time_{period}"`.
+
 ### Commands
 
 - **`choicegraph validate` compares the base run with data that nothing was fitted to.** You write, in `validation/validation.yaml`, shares from a census or a survey and traffic counts, each with your own limit: a tolerance, a share of rows inside it,

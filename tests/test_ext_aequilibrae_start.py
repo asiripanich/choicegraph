@@ -3,6 +3,7 @@ trips of the pass and no others, and the assignment ends where one from empty ro
 
 import importlib.util
 import sys
+from dataclasses import replace
 from types import SimpleNamespace
 
 import numpy as np
@@ -19,10 +20,12 @@ from choicegraph.extensions.aequilibrae.roads import (
     Loaded,
     RoadClass,
     Roads,
+    Turns,
     _cheapest,
     _Last,
     _Links,
     equilibrium,
+    skim,
     start_from,
 )
 from choicegraph.extensions.aequilibrae.start import LOADS, Load, greatest, spread, still_there
@@ -122,7 +125,7 @@ def test_the_volumes_are_the_mean_that_the_loads_say(algorithm):
     assert done.iterations == LOADS and sum(load.share for load in done.loads) == pytest.approx(1)
     each = list(_cheapest(roads, classes, [c.demand for c in classes], done.loads, 1))
     for i, c in enumerate(classes):
-        mean = sum(load.share * volumes[i] for load, volumes in zip(done.loads, each, strict=True))
+        mean = sum(load.share * volumes[i][0] for load, volumes in zip(done.loads, each, strict=True))
         assert mean == pytest.approx(done.volumes[c.name], rel=1e-5, abs=1e-3)
 
 
@@ -164,6 +167,67 @@ def test_a_chain_of_passes_ends_where_a_fresh_start_does():
             fresh.time, weights=volume
         )
     assert warm < 0.8 * cold
+
+
+def with_turns(roads: Roads, seed: int) -> Roads:
+    """The roads with a wait at many turns, and some that are banned; zones are no way through."""
+    r = np.random.default_rng(seed)
+    links = pl.DataFrame({"a": roads.from_node, "b": roads.to_node}).unique(maintain_order=True)
+    ways = links.join(links.rename({"a": "b", "b": "c"}), on="b", maintain_order="left").filter(
+        pl.col("a") != pl.col("c")
+    )
+    ways = ways.filter(~pl.col("b").is_in(roads.zones.tolist()) & pl.Series(r.random(ways.height) < 0.5))
+    minutes = np.where(r.random(ways.height) < 0.05, np.nan, r.uniform(0, 3, ways.height))
+    return replace(roads, turns=Turns(*(ways[c].to_numpy() for c in "abc"), minutes))
+
+
+def quickest(roads: Roads, c: RoadClass, time: np.ndarray) -> np.ndarray:
+    """Minutes between zones, turns too, by a graph whose nodes are the links."""
+    n, t = len(time), roads.turns
+    wait = dict(zip(zip(t.from_node, t.via_node, t.to_node, strict=True), t.minutes, strict=True))
+    a, b = roads.from_node, roads.to_node
+    cost = np.full((n, n), np.inf)
+    for i in range(n):
+        for j in np.flatnonzero((a == b[i]) & (b != a[i])):
+            if not (c.closed[i] or c.closed[j] or b[i] in roads.zones):
+                cost[i, j] = time[j] + np.nan_to_num(wait.get((a[i], b[i], b[j]), 0.0), nan=np.inf)
+    some = np.argwhere(np.isfinite(cost))
+    far = shortest_path(sp.csr_array((cost[tuple(some.T)], tuple(some.T)), (n, n)))
+    first = np.where(c.closed, np.inf, time)[:, None] + far
+    return np.array([[first[np.ix_(a == o, b == d)].min() for d in roads.zones] for o in roads.zones])
+
+
+@needs_aequilibrae
+@pytest.mark.slow
+def test_minutes_at_turns_count_in_the_paths_the_skims_and_the_start():
+    roads, classes = random_city(4)
+    roads = with_turns(roads, 4)
+    away = ~np.eye(len(roads.zones), dtype=bool)
+    for c in classes:
+        best = quickest(roads, c, roads.time)
+        c.demand = np.where(np.isfinite(best), c.demand, 0.0)
+        if np.isfinite(best[away]).all() and not c.cost.any():
+            got = skim(roads, c, roads.time, {"time": roads.time}, 1)["time"]
+            assert got[away] == pytest.approx(best[away], rel=1e-9)
+    done = equilibrium(roads, classes, gap=1e-4, **RUN)
+    for c in classes:  # the turns are those of the loads, as the volumes are
+        each = _cheapest(roads, [c], [c.demand], done.loads, 1)
+        whole = sum(load.share for load in done.loads)
+        mean = sum(load.share / whole * minutes for load, ((_, minutes),) in zip(done.loads, each, strict=True))
+        assert done.turning[c.name] == pytest.approx(mean, rel=0.05) and mean > 0
+    was = {c.name: c.demand for c in classes}
+    r = np.random.default_rng(5)
+    for c in classes:
+        c.demand = c.demand * r.uniform(0.9, 1.1, c.demand.shape)
+    start = start_from(roads, classes, done, was.__getitem__, 1)
+    assert start is not None
+    began = equilibrium(roads, classes, gap=1.0, start=start, **RUN | {"max_iterations": 1})
+    assert list(began.turning.values()) == pytest.approx(start.turning)
+    near, fresh = (equilibrium(roads, classes, gap=1e-5, start=at, **RUN) for at in (start, None))
+    assert near.iterations < fresh.iterations
+    for c in classes:
+        assert near.turning[c.name] == pytest.approx(fresh.turning[c.name], rel=0.02)
+    assert near.time == pytest.approx(fresh.time, rel=1e-2)
 
 
 def test_a_pass_on_other_roads_or_with_other_trips_from_a_file_starts_afresh(monkeypatch):

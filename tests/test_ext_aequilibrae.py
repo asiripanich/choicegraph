@@ -4,6 +4,7 @@ assignment tests run in scripts/container_checks.sh."""
 
 import re
 import shutil
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -19,7 +20,16 @@ from choicegraph.core.steps.steps import ShippedStep
 from choicegraph.errors import DataError, SpecError
 from choicegraph.extend import StepContext
 from choicegraph.extensions.aequilibrae import read_links, roads as roads_module
-from choicegraph.extensions.aequilibrae.roads import RoadClass, Roads, _refuse_stranded, check, equilibrium, skim
+from choicegraph.extensions.aequilibrae.roads import (
+    RoadClass,
+    Roads,
+    Turns,
+    _Links,
+    _refuse_stranded,
+    check,
+    equilibrium,
+    skim,
+)
 from choicegraph.skimstore import SkimStoreWriter
 from roads_city import LOOP, WITH, needs_aequilibrae, project
 
@@ -112,6 +122,98 @@ def test_no_trips_and_no_way_through():
     assert skim(roads(), cars(0), jammed, {"time": jammed}, cores=1)["time"][1, 0] == pytest.approx(1e7)
 
 
+def turns(*rows) -> Turns:
+    """Turns as (from, by, to, minutes), None where nobody may turn."""
+    a, via, b, minutes = zip(*rows, strict=True)
+    return Turns(*(np.array(x) for x in (a, via, b)), np.array(minutes, float))
+
+
+@needs_aequilibrae
+@pytest.mark.slow
+def test_a_turn_takes_time_or_is_banned():
+    # 2 minutes to turn onto node 3's road: 12 + x / 100 = 15 + (1500 - x) / 100, so 900 take it, and 21 minutes
+    r, c = replace(roads(), turns=turns((10, 3, 5, 2), (3, 5, 20, 0))), cars(1500)
+    done = equilibrium(r, [c], **RUN)
+    slack = forced_step(done, 1500)
+    assert done.volumes["car"][[1, 4]] == pytest.approx([900, 600], abs=slack)
+    assert done.turning["car"] == pytest.approx(1800, abs=2 * slack)
+    assert done.time == pytest.approx(
+        r.time * (1 + r.alpha * done.volumes["car"] / r.capacity)
+    )  # not in the links' times
+    length = np.array([0.1, 3, 0.1, 0.1, 2, 7])
+    empty = skim(r, cars(0, cost=[0, 1, 0, 0, 0, 0]), r.time, {"time": r.time, "length": length}, cores=1)
+    assert empty["time"][1, 0] == pytest.approx(12)  # the turn and no cost
+    assert empty["length"][1, 0] == pytest.approx(3.2) and empty["time"][0, 1] == pytest.approx(4)
+    # a banned turn sends everybody by node 4, as does one for a class that has no other way
+    r = replace(roads(), turns=turns((10, 3, 5, None)))
+    assert equilibrium(r, [c], **RUN).volumes["car"][[1, 4]].tolist() == [0, 1500]
+    shut = [0, 0, 0, 0, 1, 0]
+    with pytest.raises(DataError, match="no open path"):
+        _refuse_stranded(r, cars(10, closed=shut), r.time, 1)
+    # a turn off a road that trucks can't use is not theirs, and cars still pay it
+    r = replace(roads(), turns=turns((10, 3, 5, 2)))
+    done = equilibrium(r, [cars(1000), cars(1, "truck", closed=[0, 1, 0, 0, 0, 0])], **RUN)
+    assert done.turning["truck"] == 0 < done.turning["car"]
+    assert equilibrium(replace(roads(), turns=turns((10, 3, 5, 0))), [c], **RUN).volumes["car"][1] == pytest.approx(
+        1000, abs=slack
+    )
+
+
+@needs_aequilibrae
+def test_nobody_turns_back_save_where_a_turn_says_so():
+    # from 1 to 2, and the turn onto the last road is banned: the way round leads through node 5 and back
+    a, b = np.array([(1, 3), (3, 4), (4, 2), (3, 5), (5, 3)]).T
+    way = Roads(a, b, np.ones(5), np.ones(5), np.zeros(5), np.ones(5), np.array([1, 2]))
+    here = {"closed": np.zeros(5, bool), "cost": np.zeros(5)}
+    c = RoadClass("car", np.array([[0.0, 1.0], [0.0, 0.0]]), **here)
+    with pytest.raises(DataError, match="no open path"):
+        _refuse_stranded(replace(way, turns=turns((1, 3, 4, None))), c, way.time, 1)
+    back = replace(way, turns=turns((1, 3, 4, None), (3, 5, 3, 1.5)))
+    _refuse_stranded(back, c, way.time, 1)
+    assert equilibrium(back, [c], **RUN).turning["car"] == 1.5
+
+
+def test_the_turns_of_a_table():
+    links = pl.DataFrame(
+        {
+            "link_id": [1, 2, 3],
+            "from_node": [1, 2, 3],
+            "to_node": [2, 3, 1],
+            "early": [1.0, 2, 3],
+            "late": 4.0,
+            "room": 1,
+        }
+    )
+    opts = {"links": {"time": "time_{period}", "capacity": "room"}, "bpr": {"alpha": 0, "beta": 1}}
+    opts["turns"] = {"minutes": "wait_{period}", "banned": "never"}
+    table = pl.DataFrame({"turn_id": [1, 2], "from_node": [1, 2], "via_node": [2, 3], "to_node": [3, 1]})
+    table = table.with_columns(wait_early=pl.Series([0.5, 1.0]), wait_late=pl.lit(0.0), never=pl.Series([False, True]))
+
+    def made(period="early", turns=table) -> Roads:
+        named = links.rename({"early": "time_early", "late": "time_late"})
+        return _Links(named, opts, "assign", turns).roads(np.array([1, 2]), period)
+
+    got = made()
+    assert got.time.tolist() == [1, 2, 3] and made("late").time.tolist() == [4, 4, 4]
+    assert got.turns is not None and got.turns.via_node.tolist() == [2, 3]
+    assert got.turns.minutes.tolist() == pytest.approx([0.5, np.nan], nan_ok=True)
+    assert made(period="late").turns.minutes[0] == 0
+    refused = [
+        ({"turns": table.with_columns(wait_early=-1.0)}, "less than 0 minutes"),
+        ({"turns": pl.concat([table, table[:1]])}, "two rows are from 1 by 2 to 3"),
+        (
+            {"turns": table.with_columns(to_node=pl.lit(9))},
+            "2 rows name two nodes that no link joins, such as from 1 by 2 to 9",
+        ),
+        ({"turns": table.drop("never")}, "turns banned: turns has no column 'never'"),
+    ]
+    for changes, message in refused:
+        with pytest.raises(DataError, match=message):
+            made(**changes)
+    marks = {_Links(links, opts, "assign", t).mark() for t in (None, table, table.with_columns(wait_late=1.0))}
+    assert len(marks) == 3
+
+
 # ------------------------------------------------------------------ the settings
 
 
@@ -132,6 +234,8 @@ def test_bad_settings_are_refused():
         ({"periods": []}, "periods: is a mapping"),
         ({"periods": {"AM": 0}}, "periods: AM: is how many hours the period lasts"),
         ({"periods": {"AM": "one"}}, "periods: AM: is how many hours the period lasts"),
+        ({"turns": {}}, "turns: is a mapping of minutes, banned or both"),
+        ({"turns": {"time": "t"}}, "turns: is a mapping of minutes, banned or both"),
         ({"scale": 0}, "scale: is a number above 0"),
         ({"gap": "small"}, "gap: is the relative gap to stop at"),
         ({"gap": -0.1}, "gap: is the relative gap to stop at"),
@@ -350,12 +454,41 @@ USERS = f"""
 """
 
 
+def with_turns(proj: Path) -> None:
+    """Wait to leave a zone for one way round the ring, longer in the morning, and never leave one zone for the other way."""
+    package = proj / "packages" / "aequilibrae" / "package.yaml"
+    named = "turns: {minutes: 'wait_{period}', banned: never}\n            bpr:"
+    package.write_text(package.read_text().replace("bpr:", named))
+    with (proj / "packages" / "roads" / "entities.yaml").open("a") as f:
+        f.write("  turns: {key: turn_id, attrs: [wait_AM, wait_IP, never]}\n")
+    links = pl.read_csv(proj / "links.csv").filter(pl.col("from_node") < 999_999, pl.col("to_node") < 999_999)
+    out = links.filter(pl.col("from_node") < 1000).select("from_node", via_node="to_node")
+    ring = links.filter(pl.min_horizontal("from_node", "to_node") >= 1000).sort("link_id")
+    ways = out.join(ring.select(via_node="from_node", to_node="to_node"), on="via_node", maintain_order="left_right")
+    clockwise = ways["to_node"] - ways["via_node"]
+    ways.with_row_index("turn_id", 1).with_columns(
+        wait_AM=pl.when(clockwise == 1).then(1.0).otherwise(0.0),
+        wait_IP=0.25,
+        never=pl.Series(clockwise == -1) & (pl.col("via_node") == 1002),
+    ).write_csv(proj / "turns.csv")
+    data = proj / "data.py"
+    data.write_text(
+        data.read_text()
+        + f"""
+    world.add("turns", pl.read_csv(Path({str(proj)!r}) / "turns.csv"))
+"""
+    )
+
+
 @needs_aequilibrae
 @pytest.mark.slow
-def test_each_group_has_its_part_of_every_road_and_line(tmp_path, monkeypatch):
+@pytest.mark.parametrize("turning", [False, True])
+def test_each_group_has_its_part_of_every_road_and_line(tmp_path, monkeypatch, turning):
     proj, _ = bus_ring(tmp_path)
     package = proj / "packages" / "aequilibrae" / "package.yaml"
     package.write_text(package.read_text() + USERS)
+    if turning:
+        with_turns(proj)
     order = proj / "project.yaml"
     order.write_text(order.read_text().replace("aequilibrae.assign]\n", "aequilibrae.assign]\n  - aequilibrae.users\n"))
     assert not describe(proj).problems
@@ -363,6 +496,10 @@ def test_each_group_has_its_part_of_every_road_and_line(tmp_path, monkeypatch):
     cg.simulate()
     out = tmp_path / "run" / "outputs" / "aequilibrae"
     links, users = pl.read_parquet(out / "links.parquet"), pl.read_parquet(out / "road_users.parquet")
+    if turning:  # the third zone's way to the second leads round the ring, and all wait a quarter of a minute to leave
+        time = np.asarray(cg.world.current_skims().matrix("car_time", "IP"))
+        assert time[2, 1] > 3 * (len(time) - 1) and time[1, 2] == pytest.approx(1 + 0.25 + 3 + 1, abs=0.1)
+        assert cg.log.loops["vehicle_hours"][-1] > (links["volume"] * links["time"]).sum() / 60
     # on every road the groups of a split add up to all vehicles
     used = links.filter(pl.col("volume") > 1e-6).select("link_id", "period", "from_node", "volume")
     for by in ("income", "cars"):

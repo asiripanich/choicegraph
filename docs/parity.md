@@ -1,7 +1,7 @@
 # Match with ActivitySim
 
 **With the Bay Area's model, the [MTC starter project](extensions/activitysim/index.md), choicegraph 0.7.0 makes the same choices as ActivitySim 1.6.0, but for faults of ActivitySim's own that we know of.** Three
-checks show it, from the closest to the widest. To check a project of your
+checks show it, from the closest to the widest. [San Diego's model](#san-diegos-model) had two of them. To check a project of your
 own, see [Check that it chooses the same](import-check.md#check-that-it-chooses-the-same).
 
 | Check | What it can find | Result for 0.7.0 |
@@ -87,6 +87,62 @@ The widest gaps in trip mode (the whole day, all trips) are the escort ones: wal
 11.05%, single ride-hail 3.70% against 4.07%, two-person car 18.51% against 18.86%.
 
 </details>
+
+## San Diego's model
+
+The [SANDAG starter project](https://github.com/asiripanich/choicegraph/tree/main/choicegraph/extensions/activitysim/projects/sandag)
+(ABM3, 41 models with a choice to compare) had two of the checks, against ActivitySim 1.6.0 on the small sample of SANDAG's example:
+55,269 households in 874 zones, repeated up to 100,000. They ran on 1 January 2027, with the development version after 0.7.0.
+Workplace shadow pricing was off in choicegraph, as it [moves nobody](https://github.com/asiripanich/choicegraph/tree/main/choicegraph/extensions/activitysim/projects/sandag#workplace-shadow-pricing) in ActivitySim's run of the example.
+
+### Same random draws, 1,500 households
+
+```{image} _static/performance/parity-same-draws-sandag.svg
+:alt: The 41 models of the SANDAG starter. In 37 every choice is ActivitySim's. Four differ - school escorting in 3 of 1,178 choices, and workplace location, joint tour frequency and at-work subtour destination in 1 choice each.
+:width: 100%
+```
+
+81,470 of 81,476 choices are the same. The other six:
+
+| Model | What differs | Why |
+| --- | --- | --- |
+| School escorting | 3 of 1,178 tours | ActivitySim ends a pick-up of several children at the last school, choicegraph at the first |
+| At-work subtour destination | 1 of 251 choices | ABM3 reads the terminal time and the densities at the start of a subtour from the home, not the workplace |
+| Joint tour frequency | 1 of 127 choices | ActivitySim rounds some utilities to half precision |
+| Workplace location | 1 of 1,367 choices | A worker with no income: choicegraph leaves out ABM3's terms for incomes of $2 or less |
+
+For this check, trip destination reads what ActivitySim reads: the walk to transit, the parking and the density of a stop come from
+where the trip starts and where the half tour ends, not from the stop. In a run of its own, choicegraph reads them at the stop, and 28% of
+the stops then go elsewhere. That shows in the next check.
+
+### 100,000 households, two seeds a side
+
+| | ActivitySim | choicegraph |
+| --- | --- | --- |
+| Tours per household | 2.27 | 2.26 |
+| Trips per household | 6.16 | 6.14 |
+| Miles to work | 1.72 | 1.75 |
+| People with a work or school tour | 34.2% | 34.2% |
+| Trips on foot | 59.1% | 59.3% |
+| Trips by driving alone | 28.6% | 28.5% |
+| Trips by transit | 0.70% | 0.73% |
+
+Of about 950 figures compared, 11 are over 3 standard errors apart. Four come from ActivitySim or ABM3:
+
+| What differs | ActivitySim | choicegraph | Why |
+| --- | --- | --- | --- |
+| Miles on foot per household | 1.90 | 1.96 | The stops above. On tours without a stop the two are within 1% |
+| Trips by two in a car | 5.0% | 4.8% | ActivitySim gives a parent who drives a child the mode of the child |
+| Tours marked as leaving the region | 2,761 | 3,093 | ActivitySim loses the mark of the joint ones in a later step |
+| Miles by train, walking to it | 14,000 | 16,700 | ABM3 leaves out the correction for how often a station at the region's edge was drawn, so small stations get 3% of the tours that leave the region, not 10% |
+
+The other seven are luck, or close to it:
+
+- **Miles and time to school (3).** The shadow pricing of ABM3 closes full zones one after another, and the last one left takes
+  hundreds of preschool children. Which zone that is changes with the seed, on both sides: the fullest zone had 185 to 683 of them in four runs of
+  ActivitySim, and 186 to 954 in eight of choicegraph.
+- **Tours that start at two of the half hours, and a rare pair of trips out from work (3).** With four more seeds of choicegraph each gap shrinks to under 3 standard errors.
+- **One accessibility (1).** It is 0.02% apart. All households share its random draws, which the standard error does not know.
 
 ## A bug in ActivitySim's stop frequency
 
