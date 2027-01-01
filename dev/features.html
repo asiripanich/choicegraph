@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/bf5ff3cfd19746216c775ca7e331871e48e3b911">bf5ff3c</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/c91826d3ad2eb554a7c2a074b64b173e50d17187">c91826d</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -546,8 +546,8 @@
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">about_project</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>Open the project's folder</p></td>
-<td><p>○</p></td>
-<td><p>○</p></td>
+<td><p>✕ you gave its path</p></td>
+<td><p>✕ you are in it</p></td>
 <td><p>✅ beside the project's name, Project › Settings files</p></td>
 <td><p>○</p></td>
 </tr>
@@ -682,7 +682,7 @@
 <td><p>○</p></td>
 </tr>
 <tr class="row-odd"><td><p>Follow a run, and stop it</p></td>
-<td><p>○</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">cg.run</span></code> prints each step, and Ctrl-C</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">run</span></code>, and Ctrl-C</p></td>
 <td><p>✅ Run</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">run_status</span></code>, <code class="docutils literal notranslate"><span class="pre">stop_run</span></code></p></td>
@@ -851,29 +851,35 @@
 <tr class="row-even"><td><p>Ask what if a part of the utility counted more</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">Project.explain</span></code></p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">explain</span> <span class="pre">--what-if</span></code></p></td>
-<td><p>○</p></td>
+<td><p>✕ too rarely needed for a screen</p></td>
 <td><p>○</p></td>
 </tr>
-<tr class="row-odd"><td><p>See the shares if only income changed</p></td>
+<tr class="row-odd"><td><p>See why one group chose differently from everyone</p></td>
+<td><p>○</p></td>
+<td><p>○</p></td>
+<td><p>✅ Explain</p></td>
+<td><p>○</p></td>
+</tr>
+<tr class="row-even"><td><p>See the shares if only income changed</p></td>
 <td><p>○</p></td>
 <td><p>✕ needs a screen</p></td>
 <td><p>✅ Explain</p></td>
 <td><p>○</p></td>
 </tr>
-<tr class="row-even"><td><p>See what people could choose</p></td>
+<tr class="row-odd"><td><p>See what people could choose</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">ModelCall</span></code></p></td>
 <td><p>○</p></td>
 <td><p>✅ Results</p></td>
 <td><p>○</p></td>
 </tr>
-<tr class="row-odd"><td><p>Compute one model without a run</p></td>
+<tr class="row-even"><td><p>Compute one model without a run</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">Project.model</span></code>, <code class="docutils literal notranslate"><span class="pre">ModelCall</span></code></p></td>
 <td><p>○</p></td>
 <td><p>○</p></td>
 <td><p>○</p></td>
 </tr>
-<tr class="row-even"><td><p>See the time and memory of a run</p></td>
-<td><p>○</p></td>
+<tr class="row-odd"><td><p>See the time and memory of a run</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">RunResult</span></code>, of a run just made</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">compare</span></code>, <code class="docutils literal notranslate"><span class="pre">list</span></code></p></td>
 <td><p>✅ Results › Run details</p></td>
 <td><p>○</p></td>
@@ -907,19 +913,25 @@
 <td><p>✅ Run</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">run_scenario</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>Turn a scenario into a project</p></td>
+<tr class="row-even"><td><p>Choose how a scenario finds shadow prices</p></td>
+<td><p>✕ edit the files</p></td>
+<td><p>✕ edit the files</p></td>
+<td><p>○</p></td>
+<td><p>✕ the person's choice</p></td>
+</tr>
+<tr class="row-odd"><td><p>Turn a scenario into a project</p></td>
 <td><p>○</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">promote</span></code>, <code class="docutils literal notranslate"><span class="pre">new</span></code></p></td>
 <td><p>✅ Scenarios</p></td>
 <td><p>✕ it never changes the project</p></td>
 </tr>
-<tr class="row-odd"><td><p>See how sure a forecast is</p></td>
+<tr class="row-even"><td><p>See how sure a forecast is</p></td>
 <td><p>○</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">study</span></code>, <code class="docutils literal notranslate"><span class="pre">run</span> <span class="pre">--seeds</span></code></p></td>
 <td><p>✅ Scenarios</p></td>
 <td><p>○</p></td>
 </tr>
-<tr class="row-even"><td><p>Find the value that meets a goal</p></td>
+<tr class="row-odd"><td><p>Find the value that meets a goal</p></td>
 <td><p>○</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">find</span></code></p></td>
 <td><p>✅ Scenarios › Find</p></td>
