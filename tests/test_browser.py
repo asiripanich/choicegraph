@@ -5030,7 +5030,7 @@ def test_car_trips_go_along_the_roads_when_asked(lived, page, tmp_path, monkeypa
         switch.wait_for()
         assert switch.get_attribute("aria-pressed") == "false" and "roads" not in map_.get_attribute("aria-label")
         switch.click()
-        sees(page, "Car trips: the most used roads", ".zm-foot")
+        sees(page, "Car trips: the roads most used between their zones", ".zm-foot")
         assert f"car trips along the roads, the others {straight}" in map_.get_attribute("aria-label")
         go(page, app, address("base", day_project.FAMILY, 0, "trip_mode_choice:7101"))  # kept: the switch stays on
         sees(

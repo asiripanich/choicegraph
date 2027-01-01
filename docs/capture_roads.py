@@ -94,7 +94,7 @@ def main(project: Path, out: Path, chromium: str | None = None) -> None:
             page = browser.new_page(viewport={"width": 1280, "height": 800}, device_scale_factor=1.5)
             page.goto(f"http://127.0.0.1:{server.port}/?token=pictures#explain/base/{place}")
             page.get_by_role("button", name="Car trips on roads").click(timeout=120_000)
-            page.get_by_text("Car trips: the most used roads").wait_for()
+            page.get_by_text("Car trips: the roads most used").wait_for()
             page.wait_for_load_state("networkidle")
             page.mouse.move(0, 0)
             page.wait_for_timeout(8000)  # the map is painted, and the curves of a choice are there

@@ -283,7 +283,7 @@ export function HouseholdChoice({ h, choice: c, n, open, seen, ways }) {
 
 // how the drivers between the two zones of a trip were split: the map draws the ways (households.js)
 function waysSay({ ways, rest }) {
-  if (ways.length < 2) return "The map draws the roads that all drivers between the two zones took at this time of the day.";
+  if (ways.length < 2) return "On the map: the roads that all drivers between the two zones took at this time of the day.";
   const more = rest >= 0.005 ? ` ${Math.round(100 * rest)}% took ways that are not drawn.` : "";
   return `On the map: ${Math.round(100 * ways[0].share)}% of the drivers between the two zones took the way in colour, and ${rest < 0.005 && ways.length === 2 ? "the others the grey one" : "others the grey ones"}.${more} The run does not say which way this trip went.`;
 }

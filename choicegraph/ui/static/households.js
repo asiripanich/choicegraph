@@ -325,11 +325,11 @@ function DayMap({ h, n, choice, zones, clock, none, drawing, seen, roads }) {
   const small = matchMedia("(max-width: 560px)").matches, { frame, fills, pointer } = seen;
   const along = !!roads && !!roads.trips && Object.keys(roads.trips).length > 0;
   const more = (choice && choice.kind === "where" ? 34 : 0) + (roads ? 40 : 0);  // what lies over the map, one under the other
-  const pad = small ? { left: 40, top: 76 + more, right: 62, bottom: along ? 66 : 40 } : { left: 80, top: 84 + more, right: 80, bottom: along ? 62 : 46 };
+  const pad = small ? { left: 40, top: 76 + more, right: 62, bottom: along ? 88 : 40 } : { left: 80, top: 84 + more, right: 80, bottom: along ? 62 : 46 };
   const what = choice ? `the choice "${choice.title}"` : n ? `the day of ${lower(h.people[n - 1].name)}` : "the day of the household";
   const passing = () => choice && pointer.zone >= 0 && { kind: "ring", zone: pointer.zone, colour: "#6420d8", width: 3.4, passing: true };
   const scene = () => [...drawing.items(clock), ...seen.items, passing()];
-  return html`<${ZoneMap} zones=${zones} note=${along && "Car trips: the most used roads"} frame=${frame.points} frameKey=${frame.key} pad=${pad} scene=${scene} clock=${choice ? pointer : h.timed ? clock : undefined}
+  return html`<${ZoneMap} zones=${zones} note=${along && "Car trips: the roads most used between their zones. Others: straight lines"} frame=${frame.points} frameKey=${frame.key} pad=${pad} scene=${scene} clock=${choice ? pointer : h.timed ? clock : undefined}
     shade=${fills && ((i) => fills[i])} shadeKey=${fills} zoneSays=${seen.says} onZone=${seen.go}
     says=${`Map of ${what}: ${along ? "car trips along the roads, the others" : "trips"} as straight lines between zones. The timeline and the panel lead to the same.`}>
     ${choice ? html`<${Views} seen=${seen} /><${Legend} seen=${seen} />` : none ? html`<div class="hh-card">${none}</div>` :
@@ -400,14 +400,14 @@ function isAbout(choice, trip) {
 }
 
 // The other ways of the drivers between the zones of a trip, thin and grey, and the share of each way, also of the one that is drawn in colour: where it
-// is furthest from the others, or nowhere if it is beside another all along
+// is furthest from the others; a grey one that is beside another all along has none
 function othersOf({ ways }, trip, at) {
   const ends = [trip.from, trip.to].map(at), of = ({ share }) => share < 0.01 ? "<1%" : `${Math.round(100 * share)}%`;
   const near = 0.03 * Math.hypot(ends[0][0] - ends[1][0], ends[0][1] - ends[1][1]);
   const label = (way) => {
     const rest = [...ends, ...ways.filter((other) => other !== way).flatMap((other) => other.points)];
     const far = ([x, y]) => Math.min(...rest.map((p) => Math.hypot(p[0] - x, p[1] - y)));
-    const best = way.points.map((p) => [far(p), p]).reduce((a, b) => b[0] > a[0] ? b : a, [near, null])[1];
+    const best = way.points.map((p) => [far(p), p]).reduce((a, b) => b[0] > a[0] ? b : a, [way === ways[0] ? -1 : near, null])[1];
     return best && { kind: "label", text: of(way), gap: 8, main: way === ways[0], at: best };
   };
   return {
