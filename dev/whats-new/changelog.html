@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/f96b83d20f09177a411c098aa8dcc5d10ebd7ba1">f96b83d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/13e06dd9a9a1727a0ffd6da2ee8d5537f28fde16">13e06dd</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -466,6 +466,12 @@
 can change between releases, and no compatibility shims are kept.</p>
 <section id="unreleased">
 <h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
+<section id="running">
+<h3>Running<a class="headerlink" href="#running" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>The memory estimate counts the skim values that a run keeps.</strong> When the skims do not fit in memory, each process keeps the values of its trips, which the estimate left out: for the whole of San Diego it said 21.8 GB and the run used 28.2 GB. Such a run now says how much each process keeps, and may pick more blocks or fewer at once. <strong>Choices do not change</strong>.</p></li>
+</ul>
+</section>
 <section id="the-app">
 <h3>The app<a class="headerlink" href="#the-app" title="Link to this heading">¶</a></h3>
 <ul class="simple">
@@ -2553,6 +2559,7 @@ the steps depend on each other and what an edit made stale.</p></li>
             <ul>
 <li><a class="reference internal" href="#">Changelog</a><ul>
 <li><a class="reference internal" href="#unreleased">Unreleased</a><ul>
+<li><a class="reference internal" href="#running">Running</a></li>
 <li><a class="reference internal" href="#the-app">The app</a></li>
 <li><a class="reference internal" href="#results-that-change">Results that change</a></li>
 <li><a class="reference internal" href="#scenarios">Scenarios</a></li>

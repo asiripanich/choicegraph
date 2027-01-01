@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/f96b83d20f09177a411c098aa8dcc5d10ebd7ba1">f96b83d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/13e06dd9a9a1727a0ffd6da2ee8d5537f28fde16">13e06dd</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -513,7 +513,7 @@ the memory available at start less 10% of the machine's) is the budget (<code cl
 the cores and 85% of the budget allow, in the fewest blocks that fit, counting the shared phase and the combine phase too. A run that fits in one piece stays in one piece when blocks would
 be less than <code class="docutils literal notranslate"><span class="pre">WORTH</span></code> times as fast (few households, few cores) or could change what it does (<code class="docutils literal notranslate"><span class="pre">Plan.whole_because</span></code>: a number the project's own code works out from every row, a row of two households, a named checkpoint that blocks cannot make). When
 such rows only show once it runs, the process raises <code class="docutils literal notranslate"><span class="pre">BlocksError</span></code>, and <code class="docutils literal notranslate"><span class="pre">launch.execute</span></code> starts again in one piece if nobody asked for blocks. Its estimates are the numbers in
-<code class="docutils literal notranslate"><span class="pre">budget.FIGURES</span></code>, the only place they live: re-fit them from <code class="docutils literal notranslate"><span class="pre">benchmarks/memory/blocks.py</span></code> runs when steps change; <code class="docutils literal notranslate"><span class="pre">run</span></code>
+<code class="docutils literal notranslate"><span class="pre">budget.FIGURES</span></code>, the only place they live (<code class="docutils literal notranslate"><span class="pre">budget.keeping</span></code> adds the skim values that a process keeps when the skims do not fit in memory): re-fit them from <code class="docutils literal notranslate"><span class="pre">benchmarks/memory/blocks.py</span></code> runs when steps change; <code class="docutils literal notranslate"><span class="pre">run</span></code>
 prints each phase's real peak beside its estimate to show when they have drifted. <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> runs N blocks at once, in blocks even when one piece is as fast (<code class="docutils literal notranslate"><span class="pre">budget.for_workers</span></code>: the fewest blocks, at least N, that fit; <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">auto</span></code>: as many as the cores; <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">1</span></code>: one at a time), and <code class="docutils literal notranslate"><span class="pre">--blocks</span></code> overrides the count. In
 everything a user reads, the three phases of a run in blocks are &quot;shared&quot;, &quot;blocks&quot; and &quot;combine&quot; (<code class="docutils literal notranslate"><span class="pre">stage</span></code> is the name of a group of steps in
 project.yaml; never call a phase a stage or a part).</p>

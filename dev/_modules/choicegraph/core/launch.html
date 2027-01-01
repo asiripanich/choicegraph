@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/f96b83d20f09177a411c098aa8dcc5d10ebd7ba1">f96b83d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/13e06dd9a9a1727a0ffd6da2ee8d5537f28fde16">13e06dd</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -1158,10 +1158,25 @@
     <span class="k">try</span><span class="p">:</span>
         <span class="n">decl</span> <span class="o">=</span> <span class="n">request</span><span class="o">.</span><span class="n">decl</span><span class="p">()</span>
         <span class="n">households</span> <span class="o">=</span> <span class="n">budget</span><span class="o">.</span><span class="n">count_households</span><span class="p">(</span><span class="n">decl</span><span class="p">,</span> <span class="n">request</span><span class="o">.</span><span class="n">options</span><span class="p">)</span>
+        <span class="n">kept</span> <span class="o">=</span> <span class="n">budget</span><span class="o">.</span><span class="n">kept_skims_gb</span><span class="p">(</span><span class="n">decl</span><span class="p">,</span> <span class="n">request</span><span class="o">.</span><span class="n">options</span><span class="p">)</span>
     <span class="k">except</span> <span class="p">(</span><span class="n">SpecError</span><span class="p">,</span> <span class="n">DataError</span><span class="p">,</span> <span class="ne">OSError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">)</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
         <span class="k">if</span> <span class="n">request</span><span class="o">.</span><span class="n">memory</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">request</span><span class="o">.</span><span class="n">blocks</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">workers</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">return</span> <span class="kc">None</span>  <span class="c1"># the run reports it</span>
         <span class="k">raise</span> <span class="n">NotRun</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">))</span> <span class="kn">from</span><span class="w"> </span><span class="kc">None</span>
+    <span class="k">with</span> <span class="n">budget</span><span class="o">.</span><span class="n">keeping</span><span class="p">(</span><span class="n">kept</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">_split_in</span><span class="p">(</span><span class="n">request</span><span class="p">,</span> <span class="n">decl</span><span class="p">,</span> <span class="n">households</span><span class="p">,</span> <span class="n">memory</span><span class="p">,</span> <span class="n">workers</span><span class="p">,</span> <span class="n">graph</span><span class="p">,</span> <span class="n">checkpoint</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_split_in</span><span class="p">(</span>
+    <span class="n">request</span><span class="p">:</span> <span class="n">RunRequest</span><span class="p">,</span>
+    <span class="n">decl</span><span class="p">:</span> <span class="n">ProjectDecl</span><span class="p">,</span>
+    <span class="n">households</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">memory</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">workers</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">graph</span><span class="p">:</span> <span class="n">SystemGraph</span><span class="p">,</span>
+    <span class="n">checkpoint</span><span class="p">:</span> <span class="n">Path</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_Split</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""`_split`, with the figures holding what each process keeps of the skims."""</span>
     <span class="n">limit</span> <span class="o">=</span> <span class="n">budget</span><span class="o">.</span><span class="n">settle</span><span class="p">(</span><span class="n">memory</span><span class="p">,</span> <span class="n">decl</span><span class="p">)</span>
     <span class="k">if</span> <span class="n">request</span><span class="o">.</span><span class="n">until</span><span class="p">:</span>  <span class="c1"># it runs in one piece; still say the memory the run has</span>
         <span class="k">if</span> <span class="n">limit</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
