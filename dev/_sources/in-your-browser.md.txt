@@ -86,7 +86,7 @@ is the first example with its car trips on real roads. Full roads get slower, th
 ([how to read the map](ui-roads.md)).
 
 - **A run takes about 2 minutes on a computer,** and 2.3 GB of memory in Chrome or 3.4 GB in Safari's engine. The page downloads 15 MB for this example, and 18 MB more with its first run.
-- **A phone shows the saved run and starts none**, as it has too little memory.
+- **A phone shows the saved run and starts none**, as it has too little memory. [Car trips on the roads](ui-roads.md#one-households-car-trips) work there too.
 - **The traffic is made up.** The 5,000 homes would leave the roads empty, so each car trip counts as 1,170. It says nothing about San Francisco.
 - **Transit lines are left out:** they need more memory than a tab has. [The same example on a computer](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc/loop) has them, and
   [the loop with the roads](mtc-loop.md) shows the whole region.
