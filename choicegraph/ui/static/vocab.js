@@ -46,8 +46,11 @@ export class Names {
     this.each = by(got && got.each);
     this.rows = by(prepare && got && got.prepared.rows);
     // what a setting takes in place of a formula
-    this.given = by(section === "end" ? [{ name: "alt", word: "each alternative", whose: "zones", says: "Each of the zones to choose from" }] :
-      section === "period" && got ? got.periods.map((name) => ({ name, word: name, whose: "skims", says: "This time of day for all of them" })) : []);
+    // and the fixed values that the spec has, which show before the list is there, and where this machine has no skims
+    const fixed = (end) => Object.values(model.names).filter((m) => m.kind === "fixed" && (m.whose === "zones") === end)
+      .map((m) => ({ name: m.label, word: m.word, whose: m.whose, says: m.says }));
+    this.given = by(section === "end" ? [...fixed(true), { name: "alt", word: "each alternative", whose: "zones", says: "Each of the zones to choose from" }] :
+      section === "period" ? [...(got ? got.periods : []), ...fixed(false)].map((p) => ({ ...p, whose: "fixed", says: p.says || "This time of day for all of them" })) : []);
     // the model's own names, as a formula here writes them. The attributes are worked out later than the prepared columns
     const own = (got ? got.own : []).filter((x) => !prepare || x.name.startsWith("chooser."));
     this.own = by(prepare ? own.map((x) => ({ ...x, name: last(x.name) })) : own);

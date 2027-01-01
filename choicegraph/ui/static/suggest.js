@@ -139,6 +139,10 @@ function values(names, x, minus, size) {
 function after(names, left, right, add) {
   const i = left.length - 1, x = left[i].k === "name" ? names.piece(left, i) : null, test = comparedWith(left, i) >= 0, next = right[0];
   const shut = !next || [")", ",", "]"].includes(next.t);
+  if (names.section === "period" || names.section === "end") {  // one value: nothing is worked out from it
+    const others = names.section === "period" && left.length === 1 && !right.length ? [...names.given.keys()].filter((n) => n !== left[0].t) : [];
+    return add("Or instead", others.map((n) => ({ ...named(names, names.at(n)), whole: true })));
+  }
   if (!shut) return add("Go on with", []);
   const inList = next?.t === "]" && test;
   if (inList) return add("Go on with", [sign([",", "one more"])], { small: true });

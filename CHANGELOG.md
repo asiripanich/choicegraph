@@ -11,6 +11,7 @@ can change between releases, and no compatibility shims are kept.
 
 ### The app
 
+- **A time of day that a model sets itself reads as a word.** Where level of service is read, MD is now **Midday** with a clock, grey as it is the same for everyone, and shows the same while you edit it. After it, the box offers the other times of day, not × + − /.
 - **Check the input data before a run.** **Check the data** on Project › Input tables and Skims does what `choicegraph check --data` does, and lists the problems, warnings and notes. A scenario with other data can be picked, and the Run tab leads there ([Check the data](docs/ui-project.md#check-the-data)).
 
 ### Results that change

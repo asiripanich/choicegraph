@@ -212,3 +212,14 @@ def test_a_model_whose_alternatives_are_a_grid_of_numbers_opens_and_has_its_name
     ws = Workspace(leg_departures_project.make(tmp_path))
     assert ws.step("travel.tdc")["model"]
     assert by(names_of(ws, "travel.tdc", None)["places"])["chooser"]["table"] == "trips"
+
+
+def test_a_time_of_day_that_the_spec_says_itself_is_a_word_with_a_clock(cars):
+    ws = cars["ws"]
+    model = ws.step("activitysim.school_location")["model"]
+    period = next(p for p in model["parts"] if p["name"] == "od.period")
+    said = model["names"][period["tokens"][0]["ref"]]
+    assert (said["kind"], said["label"], said["word"]) == ("fixed", "MD", "Midday")
+    assert model["whose"][said["whose"]]["icon"] == "clock"
+    names = names_of(ws, "activitysim.school_location", None)
+    assert names["whose"]["fixed"]["icon"] == "clock"
