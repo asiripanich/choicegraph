@@ -585,8 +585,8 @@ def _imp(c, W, H, phone, dark):
     return "".join(o)
 
 
-def small(name, said, draw, ppct, phone_said=None, pct=17):
-    @tile(name, pct, 92, ppct, 86)
+def small(name, said, draw, ppct):
+    @tile(name, 20, 92, ppct, 86)
     def _s(c, W, H, phone, dark):
         o = [
             rect(0, 0, W, H, c["tile"]),
@@ -596,8 +596,8 @@ def small(name, said, draw, ppct, phone_said=None, pct=17):
             title(
                 W / 2,
                 H - 17,
-                (phone_said or said) if phone else said,
-                14.8 if not phone else 15,
+                said,
+                16 if not phone else 15,
                 c["ink"],
                 anchor="middle",
             )
@@ -628,7 +628,6 @@ small(
         f'<path stroke="{c["rest"]}" stroke-dasharray="1 5" d="M-22 1H22"/><path d="M-20-12C-8-9 4-1 20 12"/><circle cx="1.5" cy="1" r="5" fill="{c["tile"]}"/>'
     ),
     33,
-    pct=16,
 )
 small(
     "one-group",
@@ -636,8 +635,7 @@ small(
     lambda c: (
         f'<g stroke="{c["rest"]}"><circle cx="-15" cy="-5" r="4"/><path d="M-22 11a7 7 0 0 1 14 0"/><circle cx="15" cy="-5" r="4"/><path d="M8 11a7 7 0 0 1 14 0"/></g><g fill="{c["focus"]}"><circle cx="0" cy="-7" r="4.6"/><path d="M-8 12a8 8 0 0 1 16 0Z"/></g>'
     ),
-    33,
-    pct=16,
+    50,
 )
 small(
     "roads",
@@ -645,16 +643,7 @@ small(
     lambda c: (
         f'<path stroke="{c["rest"]}" d="M-24 9C-10 9-10-9 4-9H24"/><path d="M-24-9H-12C2-9 2 9 14 9H24"/><g fill="{c["tile"]}"><circle cx="-16" cy="-9" r="3.4"/><circle cx="15" cy="9" r="3.4"/></g>'
     ),
-    34,
-    "Roads, transit",
-)
-small(
-    "future-years",
-    "Future years",
-    lambda c: (
-        f'<path stroke="{c["rest"]}" d="M-20 0H-8M-8 0C0 0 0-10 9-10H14M-8 0C0 0 0 10 9 10H14"/><path d="M-8 0C0 0 0-10 9-10H15"/><g fill="{c["tile"]}"><circle cx="-18" cy="0" r="4" stroke="{c["rest"]}"/><circle cx="18" cy="-10" r="4"/><circle cx="18" cy="10" r="4" stroke="{c["rest"]}"/></g>'
-    ),
-    33,
+    50,
 )
 
 
@@ -709,7 +698,6 @@ LINKS = [
     ("goal-seek", "find-a-value.html", "Goal seek."),
     ("one-group", "one-group.html", "A policy for one group of people."),
     ("roads", "extensions/aequilibrae.html", "Roads and transit."),
-    ("future-years", "future-years.html", "Future years."),
 ]
 
 MOVES = ("why", "ai-chat")
