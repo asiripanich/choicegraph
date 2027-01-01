@@ -44,7 +44,7 @@ prints the same options.
 | [`tables`](#tables) | YAML only | describes every table: its columns, units, ranges, codes and links |
 | [`schema`](#schema) | nothing | writes JSON Schemas so editors check and complete the YAML |
 | [`skills`](#skills) | nothing | puts the agent skills choicegraph ships into a folder an AI agent reads |
-| [`mcp`](#mcp) | everything | lets an AI program on this computer read totals, write scenarios and run them |
+| [`mcp`](#mcp) | everything | lets an AI assistant on this computer read totals, write scenarios and run them |
 
 ```{raw} html
 :file: _generated/showcase/workflow.html
@@ -1082,7 +1082,7 @@ other skills alone; a link of the same name is refused. `check` and `run` print 
 
 ## mcp
 
-Lets an AI program on the same computer use a project, over the [Model Context Protocol](https://modelcontextprotocol.io). It needs
+Lets an AI assistant on the same computer use a project, over the [Model Context Protocol](https://modelcontextprotocol.io). It needs
 `pip install "choicegraph[mcp]"`.
 
 ```console
