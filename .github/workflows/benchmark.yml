@@ -1,0 +1,122 @@
+name: benchmark
+
+# Times choicegraph on a whole region on GitHub's Linux runner (4 cores, 16 GB): the release benchmark's 4-core settings
+# (benchmarks/release/run.py --four-cores). Started by hand only (Actions > benchmark > Run workflow), never by a pull
+# request or a push. The figures are in each job's summary, its log and its artifact; no page changes.
+on:
+  push:  # TRIAL ONLY, removed before the pull request
+    branches: [claude/project-thread-m999n4]
+    paths: [.github/workflows/benchmark.yml]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: The commit or tag of choicegraph to measure, such as v0.7.0
+        required: true
+      region:
+        description: The region
+        type: choice
+        options: [bay_area, san_diego]
+        default: bay_area
+      machines:
+        description: How many runners measure the Bay Area, each on its own (about an hour on each)
+        type: choice
+        options: ["1", "3"]
+        default: "3"
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  REF: ${{ inputs.ref || 'v0.7.0' }}
+  REGION: ${{ inputs.region || 'bay_area' }}
+
+jobs:
+  measure:
+    name: ${{ inputs.region }}, machine ${{ matrix.machine }}
+    runs-on: ubuntu-24.04  # not -latest, so that figures of different months are of one system
+    timeout-minutes: 360  # GitHub stops a job there anyway
+    strategy:
+      fail-fast: false
+      max-parallel: 2  # leaves runners for the tests
+      matrix:
+        machine: ${{ fromJSON(inputs.region != 'san_diego' && inputs.machines != '1' && '[1,2,3]' || '[1]') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0  # run.py checks out the measured commit from this history
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.14"  # as the figures of the Mac
+          enable-cache: false
+
+      - name: The machine
+        run: |
+          lscpu | grep -E "^(Model name|CPU\(s\)|Thread|Core|L3)"
+          free -h
+          swapon --show
+          df -h / /mnt "$RUNNER_TEMP"
+
+      - name: Free disk space
+        if: inputs.region == 'san_diego'
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /usr/share/swift /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/powershell /usr/local/share/chromium /usr/lib/jvm
+          sudo docker image prune --all --force > /dev/null
+          df -h / /mnt
+
+      - name: The data
+        run: |
+          work=$RUNNER_TEMP/bench
+          git worktree add --detach "$work/data-src" "$(git rev-parse --verify "$REF^{commit}")"
+          cd "$work/data-src"
+          ( while true; do df --output=used -B1 / | tail -1; sleep 20; done ) > "$work/disk-used.txt" &
+          watch=$!
+          trap 'kill $watch; echo "most of the disk in use: $(($(sort -n "$work/disk-used.txt" | tail -1) / 1000000000)) GB"; df -h / /mnt' EXIT
+          if [ "$REGION" = bay_area ]; then
+            CHOICEGRAPH_DATA_PACK=$work/pack scripts/data_pack.sh build "$work/build"
+            CHOICEGRAPH_DATA_PACK=$work/pack scripts/data_pack.sh use "$work/data" skims region-full
+            rm -rf "$work/pack" "$work/build"
+          else
+            uv run --with h5py --with hdf5plugin python benchmarks/release/sandag_data.py "$work/sandag/work"
+            rm -f "$work"/sandag/work/full/*.omx "$work"/sandag/work/full/maz_maz_*.csv
+          fi
+
+      - name: Measure
+        run: |
+          python3 benchmarks/release/run.py "$REF" --four-cores --trial --regions "$REGION" --work "$RUNNER_TEMP/bench"
+
+      - name: The figures
+        if: always()
+        run: |
+          python3 - <<'EOF' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, os, sys
+          from pathlib import Path
+
+          sys.path.insert(0, "benchmarks/release")
+          from run import REGIONS
+
+          cpu = next(line.split(":")[1].strip() for line in open("/proc/cpuinfo") if line.startswith("model name"))
+          print(f"CPU: {cpu}")
+          found = sorted(Path(os.environ["RUNNER_TEMP"], "bench", "results").glob("*/release.json"))
+          if not found:
+              sys.exit("no result")
+          text = found[0].read_text(encoding="utf-8")
+          region = os.environ["REGION"]
+          households = json.loads(text)["four_cores"]["regions"][region]["households"]
+          print(f"\n```json\n{text}```")
+          if households != REGIONS[region]["households"]:
+              sys.exit(f"{households:,} households, not the region's {REGIONS[region]['households']:,}")
+          EOF
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: benchmark-${{ inputs.region }}-${{ matrix.machine }}
+          path: ${{ runner.temp }}/bench/results
+          retention-days: 90
