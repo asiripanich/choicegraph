@@ -132,7 +132,7 @@ The run is saved to `runs/dearer_driving/`, unless `--name` gives another name. 
 scenario file, its CSVs and its specs, so you can edit the scenario and still read the old run.
 
 In Python, `choicegraph.run(folder, scenario="dearer_driving")` runs it the same way, and
-`choicegraph.open(folder, scenario="dearer_driving")` opens the project with the scenario applied, whose `save()` writes to the same folder.
+`choicegraph.open(folder, scenario="dearer_driving")` opens the project with the scenario applied, whose `save()` writes to the same folder. `choicegraph.compare(folder, ["dearer_driving"])` gives [the comparison as tables](api/compare.md).
 
 (a-file-that-is-not-in-scenarios)=
 

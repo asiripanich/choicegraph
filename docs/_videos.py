@@ -253,6 +253,15 @@ VIDEOS = (
         section="#colours",
     ),
     Video(
+        "tables-in-python",
+        "Results as tables in your notebook",
+        "1:01",
+        "api/compare",
+        "Compare runs, or run a study, from Python: each change comes back in a table, with its range.",
+        "Recorded with the development version, January 2027",
+        commit="cae7df12902b6808583e70b1c372843787316201",
+    ),
+    Video(
         "choice-log",
         "The choice log",
         "1:55",

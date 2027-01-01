@@ -80,6 +80,8 @@ others, so its range is a rough one. Run more households to be surer.
 
 ### When to run several seeds
 
+In an [AI chat](https://cg.amarin.dev/stable/ai-chat.html#how-sure-is-it), ask how sure it is.
+
 `compare` marks a number with `*` when the households alone can't tell its range: traffic on the roads, riders of a transit line, and the trips in the matrices. Run
 both sides with several seeds, and these get a range too:
 

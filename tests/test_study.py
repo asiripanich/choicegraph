@@ -160,6 +160,39 @@ def test_a_study_makes_its_runs_and_says_what_moves_them(city, capsys):
     assert every.select("scenario", "draw").unique().height == 20
 
 
+def test_a_study_from_python_gives_its_tables(city, capsys):
+    import choicegraph as cg
+
+    done = cg.study(city.root, "limits", sample=30, at_once=2, options={"save.reasons": False})
+    assert "--option sample=30" in " ".join(city.started[0]) and "--option save.reasons=False" in " ".join(
+        city.started[0]
+    )
+    assert done.folder == city.folder and done.report.is_file()
+    assert set(done.runs["status"]) == {"finished"} and done.runs.height == 20
+    count = done.ranges["tour_count"].filter(scenario="base").row(0, named=True)
+    assert count["project"] == done.values.filter(scenario="base", draw=0, table="tour_count")["number"][0]
+    assert count["moved_by"] == "walk_limit" and "tour_count" in done.totals["row"].to_list()
+    assert done.inputs.height == 10 and set(done.effects["input"]) == {"walk_limit", "bikes"}
+    city.started.clear()
+    city.fails |= {"base_010"}
+    more = cg.study(city.root, "limits", runs=10, sample=30, at_once=2, options={"save.reasons": False})
+    assert city.names() == ["base_010", "short_010"]  # the others are there
+    assert more.runs.filter(status="failed").select("run", "message").rows() == [("base_010", "no luck")]
+    assert cg.load_study(city.folder).runs.equals(more.runs)
+
+
+def test_a_study_from_python_that_stops_or_is_refused(city, tmp_path):
+    import choicegraph as cg
+
+    city.fails |= {"base_000"}
+    with pytest.raises(cg.ChoicegraphError, match="base_000, the project as it is, failed"):
+        cg.study(city.root, "limits", sample=30)
+    with pytest.raises(cg.SpecError, match="sample: .*a study takes text"):
+        cg.study(city.root, "limits", sample=[1, 2])
+    with pytest.raises(cg.SpecError, match="holds no study"):
+        cg.load_study(tmp_path)
+
+
 def test_a_scenario_is_beside_the_one_of_the_study_that_it_starts_from(city, capsys):
     """Draw by draw; and one line says when the other has other households."""
     for name, text in (

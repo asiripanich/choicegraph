@@ -125,6 +125,7 @@ draw, as many runs at once as fit [the memory and the cores](scenarios.md#memory
   changed and stops, also when it is the version of choicegraph. `--again` makes them all again. An edit while the study runs stops it too: undo the edit to carry
   on. (A change to the input data itself is not noticed.)
 - **`choicegraph study`** alone lists the project's studies.
+- **In Python**, `choicegraph.study(folder, "fares_and_fuel")` does the same and gives [the results as tables](api/compare.md#run-a-study).
 
 ## Read the results
 

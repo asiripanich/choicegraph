@@ -25,7 +25,6 @@ from typing import TypedDict
 
 import numpy as np
 import polars as pl
-from rich.cells import cell_len
 
 from ..machine.files import insist
 from . import study_page as page
@@ -346,6 +345,8 @@ def called(scenario: str | None) -> str:
 def _in_columns(cells: Sequence[tuple[str, ...]]) -> list[str]:
     """Rows of text as lines, each column as wide on the screen as its widest text; the numbers (the second) to the
     right, and a column with nothing in it left out."""
+    from rich.cells import cell_len  # here, so that `import choicegraph` doesn't load rich
+
     wide = [max(cell_len(bare(c[i])) for c in cells) for i in range(len(cells[0]))]
     out = []
     for c in cells:
