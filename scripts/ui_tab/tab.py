@@ -40,7 +40,8 @@ import packed
 from choicegraph.errors import SpecError
 from choicegraph.ui import commands
 from choicegraph.ui.answers import Answers
-from choicegraph.ui.child import refuse_beside
+from choicegraph.ui.checking import Checking
+from choicegraph.ui.child import Child, refuse_beside
 from choicegraph.ui.estimating import Estimating
 from choicegraph.ui.left_out import NOTE
 from choicegraph.ui.runner import Job, Runner
@@ -213,7 +214,7 @@ class TabRunner(Runner):
         self.post = post
         self.mirror = Mirror(root)
         self.number = 0  # of the run: what one that was stopped still says is not of the next
-        self.estimation: TabEstimating | None = None  # the one that has the worker, in place of a run
+        self.other: InWorker | None = None  # the command that has the worker, in place of a run
         # (what ran, households) -> the seconds that each run of the last such command took here
         self.took: dict[tuple[str, int], float] = {}
 
@@ -267,7 +268,7 @@ class TabRunner(Runner):
 
     def _begin(self, job: Job, out: IO[bytes]) -> Going:  # type: ignore[override]
         (name,) = job.command.makes
-        self.estimation = None
+        self.other = None
         saved = Path(str(self.root), RUNS)  # a try of a specification runs a scenario that its fit left in a saved run
         given = [Path(a).relative_to(saved).parts[0] for a in job.command.argv if Path(a).is_relative_to(saved)]
         self.hand(job.command.argv, name, *(names[0] for names in job.command.bases.values()), *given)
@@ -277,9 +278,9 @@ class TabRunner(Runner):
         """The page hears when it ends (`heard`)."""
 
     def heard(self, number: int, said: Mapping[str, Any]) -> None:
-        """What the run, or the estimation, says: {files, gone, text, code}, each when there is one."""
-        if number == self.number and self.estimation is not None:
-            return self.estimation.heard(said)
+        """What the run, or the command in its place, says: {files, gone, text, code}, each when there is one."""
+        if number == self.number and self.other is not None:
+            return self.other.heard(said)
         job = self.job
         if number != self.number or job is None or not job.going():
             return
@@ -321,8 +322,8 @@ class TabRunner(Runner):
         """Nobody else can start a run here."""
 
 
-class TabEstimating(Estimating):
-    """Starts, watches and stops `choicegraph estimate` in the worker that a run would have."""
+class InWorker(Child):
+    """A command that is no run, started, watched and stopped in the worker that a run would have."""
 
     runner: TabRunner
 
@@ -335,7 +336,7 @@ class TabEstimating(Estimating):
         self.proc = cast(Any, Going())
         self.name, self.command = name, command
         self.started, self.ended, self.told_to_stop = time.time(), None, False
-        self.runner.estimation = self
+        self.runner.other = self
         self.runner.hand(args, name)
         return self.status()
 
@@ -351,11 +352,19 @@ class TabEstimating(Estimating):
 
     def stop(self) -> dict:
         if not self.running():
-            raise SpecError("no estimation is going")
+            raise SpecError(f"no {self.what.removeprefix('the ')} is going")
         self.told_to_stop = True
         self.runner.post(stop=self.runner.number)
         cast(Any, self.proc).returncode = STOPPED
         return self.status()
+
+
+class TabEstimating(InWorker, Estimating):
+    """`choicegraph estimate` there."""
+
+
+class TabChecking(InWorker, Checking):
+    """`choicegraph check --data` there."""
 
 
 class App:
@@ -364,6 +373,8 @@ class App:
         self.runner = workspace.runner = TabRunner(workspace.root, post)
         workspace.beside.remove(workspace.estimating)
         workspace.estimating = TabEstimating(workspace.root, self.runner, workspace.beside)
+        workspace.beside.remove(workspace.checking)
+        workspace.checking = TabChecking(workspace.root, self.runner, workspace.beside)
         for child in workspace.beside:
             child.runner = self.runner  # which says that nothing starts a process here
         self.answers = Answers(workspace)

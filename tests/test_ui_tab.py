@@ -230,6 +230,18 @@ def test_a_run_from_the_tab_ends_as_one_of_the_app_does(two_sides):
     assert values and all(v["again"] == v[""] for v in values)
 
 
+def test_the_data_check_goes_in_the_worker_of_a_run(two_sides):
+    app, asked, _ = two_sides
+    ask(app, "data/check", {})
+    order = asked[-1]
+    assert order["argv"][0] == "check" and ask(app, "data/check")["going"]["status"] == "running"
+    other = app.runner.root.parent / "worker"
+    argv = [str(other) if a == str(app.runner.root) else a for a in order["argv"]]
+    tab.run(str(other), argv, order["gone"], lambda **said: app.runner.heard(order["run"], said), order["files"])
+    now = ask(app, "data/check")
+    assert now["going"]["status"] == "finished" and now["report"]["errors"] == [] == now["report"]["problems"]
+
+
 def test_a_command_that_needs_a_process_says_that_a_tab_has_none(two_sides):
     app, _, _ = two_sides
     against = app.answers.workspace.against

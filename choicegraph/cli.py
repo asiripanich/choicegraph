@@ -52,7 +52,7 @@ from .core.check import render, tables_page, trace
 from .core.check.graph import describe
 from .core.check.problems import Problem
 from .core.choices.models import overlay_coefficients, overlay_constants
-from .core.data_check import check_data
+from .core.data_check import REPORT, check_data
 from .core.estimation import estimate, estimation
 from .core.launch import (
     NotRun,
@@ -1038,6 +1038,7 @@ def add_check(commands: argparse._SubParsersAction) -> None:
         "household, whatever sample: says, unless --sample is given. No model runs, but loading runs the project's "
         "python: and data: functions",
     )
+    p.add_argument("--report-line", action="store_true", help=argparse.SUPPRESS)  # what --data found, for the app
     _data_flags(p)
     p.add_argument(
         "--blocks",
@@ -1150,6 +1151,7 @@ def cmd_check(args) -> int:
     failed = _say_problems(g.name, g.problems)
     if args.data:
         show(mark("care", "the data is not loaded: fix these first"))
+        _report_line(args, problems=[str(p) for p in g.problems])
     return failed
 
 
@@ -1162,14 +1164,15 @@ def _check_data(args, decl: ProjectDecl, g) -> int:
     model could not use a value; warnings and notes alone are 0."""
     found, project = check_data(decl, package_list(args.packages), option_pairs(args.option, "--option"), g)
     name = mark("strong", f"{g.name}:")
+    loaded = {}
     if project is not None:
-        tables = [
-            f"{rows.height:,} {table}"
+        loaded = {
+            table: rows.height
             for table in decl.inputs
             if table in project.declarations.entities and (rows := project.world.snapshot().raw(table)) is not None
-        ]
-        if tables:
-            show(f"{name} " + mark("quiet", f"loaded {', '.join(tables)}"))
+        }
+        if loaded:
+            show(f"{name} " + mark("quiet", f"loaded {', '.join(f'{n:,} {table}' for table, n in loaded.items())}"))
     for lines, what, colour in (
         (found.errors, "problem in the data", "bad"),
         (found.warnings, "warning", "care"),
@@ -1184,7 +1187,17 @@ def _check_data(args, decl: ProjectDecl, g) -> int:
     if not found.errors:
         after = ", but read the warnings" if found.warnings else ""
         show(f"{name} {mark('good', 'no problems in the data')}{after}")
+    files = {table: str(decl.inputs[table].file) for table in loaded if decl.inputs[table].file}
+    _report_line(args, loaded=loaded, files=files, errors=found.errors, warnings=found.warnings, notes=found.notes)
     return 1 if found.errors else 0
+
+
+def _report_line(args, **found) -> None:
+    """With --report-line, what `check --data` found as one line of JSON. problems: those of the plain check, with which the
+    data is not loaded."""
+    if args.report_line:
+        said = {"problems": [], "loaded": {}, "files": {}, "errors": [], "warnings": [], "notes": [], **found}
+        print(REPORT + json.dumps(said), flush=True)
 
 
 def _check_estimation(args) -> int:
