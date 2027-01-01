@@ -69,7 +69,8 @@ export function Curve({ got, lines, picked, pick }) {
     ${rings.map((g) => html`<circle key=${g.says} class="wc-ring" cx=${X(g.x)} cy=${Y(g.y)} r="5"><title>${g.says}: ${percent(g.y)} chose it</title></circle>`)}
     ${atNow === null ? null : html`<circle class="wc-now" cx=${X(x[atNow])} cy=${Y(shares[atNow][picked])} r="6" />`}
     ${here ? html`<circle class="wc-dot" cx=${X(x[at])} cy=${Y(here[picked])} r="4" />` : null}
-    ${lines.map((l, i) => html`<text key=${`n${i}`} class=${`${i === picked ? "on" : ""}${pick ? " wc-pick" : ""}`} x=${W - right + 8} y=${names[i] + 4} onClick=${pick ? () => pick(i) : null}>${here ? `${percent(here[i])} ` : ""}${short(l.says, letters - (here ? 6 : 0))}<title>${l.says}</title></text>`)}
+    ${lines.map((l, i) => html`<g key=${`n${i}`} class=${pick ? "wc-pick" : ""} onClick=${pick ? () => pick(i) : null}><title>${l.says}</title>
+      <rect x=${W - right + 3} y=${names[i] - APART / 2} width=${right - 3} height=${APART} fill="transparent" /><text class=${i === picked ? "on" : ""} x=${W - right + 8} y=${names[i] + 4}>${here ? `${percent(here[i])} ` : ""}${short(l.says, letters - (here ? 6 : 0))}</text></g>`)}
   </svg>`}
     <p class="wc-read" aria-live="polite">${here ? html`<b>${amount(x[at], got.sign)}</b>: ${percent(here[picked])} ${lines[picked].says}` : "\u00a0"}</p></div>`;
 }
