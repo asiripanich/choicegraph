@@ -4,6 +4,8 @@ import json
 import os
 import subprocess
 import sys
+import threading
+import time
 
 import pytest
 
@@ -63,6 +65,33 @@ def test_how_much_of_a_file_is_in_memory(tmp_path):
     only.path.read_bytes()
     assert only.resident() == only.size == 100_000
     only.drop()  # whether the pages leave is the system's to say
+
+
+def test_a_long_look_at_the_skims_does_not_stop_the_looks_at_memory():
+    counting, release, done = threading.Event(), threading.Event(), threading.Event()
+
+    class Skims:
+        def resident(self):
+            counting.set()
+            release.wait(10)  # seconds, as for skims larger than memory
+            return 7
+
+    seen = benchmark._Seen()
+    watch = threading.Thread(
+        target=benchmark._watch, args=(os.getpid(), time.perf_counter(), [Skims()], done, seen, True)
+    )
+    watch.start()
+    try:
+        assert counting.wait(5)
+        before, until = len(seen.series), time.monotonic() + 5
+        while len(seen.series) < before + 3 and time.monotonic() < until:
+            time.sleep(0.01)
+        assert len(seen.series) >= before + 3
+    finally:
+        done.set()
+        release.set()
+        watch.join(5)
+    assert seen.skims == 7 and seen.own > 0
 
 
 def test_a_refused_benchmark_leaves_nothing_behind(tmp_path, monkeypatch):

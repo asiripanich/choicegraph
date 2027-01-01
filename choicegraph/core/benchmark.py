@@ -63,36 +63,45 @@ class _Seen:
     stop: str | None = None  # why the run was stopped
 
 
+def _watch_own(pid: int, began: float, done: threading.Event, seen: _Seen) -> None:
+    """The own memory of the run, often. A thread of its own: a look at the skims can take seconds, and a peak that
+    comes and goes meanwhile would not be seen."""
+    while not done.is_set():
+        now = time.perf_counter() - began
+        own = sum(own_bytes(p) or 0 for p in outside.family(pid))
+        seen.own = max(seen.own, own)
+        seen.series.append((round(now, 2), round(own / 1e9, 3)))
+        done.wait(EVERY)
+
+
 def _watch(pid: int, began: float, files: list | None, done: threading.Event, seen: _Seen, anyway: bool) -> None:
-    others, slow_at = outside.Others(), 0.0
+    """Looks at the run until it is done: at its own memory in another thread, and at everything else here, less often."""
+    own = threading.Thread(target=_watch_own, args=(pid, began, done, seen), daemon=True)
+    own.start()
+    others = outside.Others()
     swapped = outside.swap_gb()
     others.busy(outside.family(pid))
     while not done.is_set():
-        family = outside.family(pid)
         now = time.perf_counter() - began
-        own = sum(own_bytes(p) or 0 for p in family)
-        seen.own = max(seen.own, own)
-        seen.series.append((round(now, 2), round(own / 1e9, 3)))
-        if now >= slow_at:
-            slow_at = now + min(SLOWLY, max(0.2, now / 10))  # more often at the start, for a short run
-            if files is not None:
-                held = sum(f.resident() for f in files)
-                seen.skims = max(seen.skims, held)
-                seen.total = max(seen.total, held + sum(own_bytes(p) or 0 for p in outside.family(pid)))
-            if sys.platform != "win32":  # where the whole machine is counted, the run's own work too
-                busy, name = others.busy(family)
-                seen.others.append(busy)
-                if busy > 0.5 and name:
-                    seen.busiest[name] = seen.busiest.get(name, 0) + 1
-            grown = None if swapped is None else (outside.swap_gb() or swapped) - swapped
-            if not anyway and seen.stop is None:
-                if outside.on_battery():
-                    seen.stop = "the computer went on battery"
-                elif grown is not None and grown > SWAP:
-                    seen.stop = f"the computer swapped over {SWAP:.0f} GB"
-                if seen.stop:
-                    interrupt.stop(pid, outside.family(pid)[1:], at_once=True)
-        done.wait(EVERY)
+        if files is not None:
+            held = sum(f.resident() for f in files)
+            seen.skims = max(seen.skims, held)
+            seen.total = max(seen.total, held + sum(own_bytes(p) or 0 for p in outside.family(pid)))
+        if sys.platform != "win32":  # where the whole machine is counted, the run's own work too
+            busy, name = others.busy(outside.family(pid))
+            seen.others.append(busy)
+            if busy > 0.5 and name:
+                seen.busiest[name] = seen.busiest.get(name, 0) + 1
+        grown = None if swapped is None else (outside.swap_gb() or swapped) - swapped
+        if not anyway and seen.stop is None:
+            if outside.on_battery():
+                seen.stop = "the computer went on battery"
+            elif grown is not None and grown > SWAP:
+                seen.stop = f"the computer swapped over {SWAP:.0f} GB"
+            if seen.stop:
+                interrupt.stop(pid, outside.family(pid)[1:], at_once=True)
+        done.wait(min(SLOWLY, max(0.2, now / 10)))  # more often at the start, for a short run
+    own.join()
 
 
 def unfit(others: outside.Others) -> list[str]:
