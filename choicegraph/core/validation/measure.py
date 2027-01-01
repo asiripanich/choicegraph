@@ -128,7 +128,7 @@ def compare(
     summary, home = _summary(m, file, decl, saved)
     target = _target(m, summary, file)
     # counted before the file is read as this summary's, so that a column the run has not is what is said
-    tables = [_table(m, summary, home, board, run) for run in saved]
+    tables = [table_of(m, summary, home, board, run) for run in saved]
     asked = target.rows(summary)
     groups = target.groups(summary, asked.columns)
     models, noises = [], []
@@ -255,7 +255,7 @@ def _target(m: Measure, summary: Summary, file: Path) -> Target:
     return one_target(m.name, body, file, goal.where)
 
 
-def _table(m: Measure, summary: Summary, home: str, board: Board, run: Saved) -> pl.DataFrame:
+def table_of(m: Measure, summary: Summary, home: str, board: Board, run: Saved) -> pl.DataFrame:
     """The measure's summary of one saved run."""
     if summary.counts is not None:
         return road_counts.modelled(summary.counts, summary.by, run.volumes, m.where)

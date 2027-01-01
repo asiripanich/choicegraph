@@ -38,6 +38,7 @@ class Listed:
     folder: Path  # of its results
     same_choices: bool = True  # as the first that is listed with a fit
     error: str | None = None  # why it can't be read
+    before: float | None = None  # the log-likelihood of the same choices with the values that it started from
 
     @property
     def specification(self) -> str | None:
@@ -96,7 +97,8 @@ def _one(name: str, said: str | None, state: str, folder: Path, here: bool, erro
         bics = [s.bic for s in sides if s.bic is not None]
         bic = sum(bics) if len(bics) == len(sides) else None
         side = Side(end, sum(s.fitted for s in sides), bic, 1 - end / equal if equal else 0.0)
-    return Listed(name, said, state, side, held, choices, here, folder, error=error)
+    before = sum(f["log_likelihood"]["now"] for f in done) if side else None
+    return Listed(name, said, state, side, held, choices, here, folder, error=error, before=before)
 
 
 def of(listed: Sequence[Listed], name: str) -> Listed:

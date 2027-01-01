@@ -35,7 +35,7 @@ from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..errors import SpecError
+from ..errors import ChoicegraphError, SpecError
 from ..machine.memory import no_garbage_collection
 from .choices.models import Models
 from .packages.decl import StepDecl
@@ -258,6 +258,22 @@ def _diff(saved: dict[str, str], now: dict[str, str]) -> str:
         return f"{'file gone' if what == resume.GONE else 'new file read'}: {Path(f).name}" if what else ""
     kind = "spec" if f.endswith((".yaml", ".yml")) else "coefficients" if f.endswith(".csv") else "code"
     return f"{kind} changed: {Path(f).name}"
+
+
+def outdated(root: str | Path, run: str | None) -> str | None:
+    """What to say of a saved run that is from before the project changed: it is not the model as it is now. None of one that is
+    not, or of which it can't be told."""
+    if run is None:
+        return None
+    try:
+        found = status(runs.run_folder(root, run), root)
+    except (ChoicegraphError, OSError, KeyError, ValueError):
+        return None
+    if not found.stale and not found.gone:
+        return None
+    why = [*dict.fromkeys(s.reason for s in found.stale if s.own)]
+    which = f" ({why[0]}{f', and {len(why) - 1} more' if len(why) > 1 else ''})" if why else ""
+    return f"the run {run} is from before the project changed{which}, so it does not say what the model does now: run it again first"
 
 
 def format_text(s: Status) -> str:

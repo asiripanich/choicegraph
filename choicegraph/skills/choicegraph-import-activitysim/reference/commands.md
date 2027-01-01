@@ -187,7 +187,8 @@ options:
 ```text
 usage: choicegraph estimate [-h]
                             [--bundle-only | --accept | --keep-as SCENARIO | --new SPECIFICATION | --compare [SPECIFICATION ...]]
-                            [--specification SPECIFICATION] [--model MODEL]
+                            [--specification SPECIFICATION] [--model MODEL] [--look [COLUMN]]
+                            [--coefficients]
                             name [project]
 
 positional arguments:
@@ -216,6 +217,11 @@ options:
                         kept as a specification
   --model MODEL         with --new: a model of the estimation to write another way; give it again
                         for more (default: the first)
+  --look [COLUMN]       run nothing: by which columns the saved base run is furthest from the
+                        survey; with a column, what its groups chose in the survey and in the run
+                        (distance is one)
+  --coefficients        run nothing: the coefficients of the models, what each is of and worth in
+                        minutes of travel
 ```
 
 ### choicegraph config
@@ -362,7 +368,7 @@ options:
 ```text
 usage: choicegraph calibrate [-h] [--option OPTION] [--sample N|PERCENT|IDS] [--inputs-dir FOLDER]
                              [--skims-dir FOLDER] [--passes N] [--resume] [--name NAME] [--accept]
-                             [--cores N]
+                             [--look [COLUMN]] [--moves] [--compare [TRY ...]] [--cores N]
                              NAME [project]
 
 positional arguments:
@@ -384,9 +390,19 @@ options:
   --resume              carry on from the last pass of this calibration, when it was stopped,
                         failed or used up its passes; --passes counts the ones done too, and the
                         run's options (--sample) are the ones it had
-  --name NAME           the run's name: saved to runs/NAME (default: the calibration's name)
+  --name NAME           the run's name: saved to runs/NAME (default: the calibration's name). With
+                        --look, the saved run to look at
   --accept              run nothing: make the coefficients the calibration found the project's
                         own, cell by cell, and take its scenario away
+  --look [COLUMN]       run nothing: the targets beside the saved base run (beside its own run,
+                        for a try that has one) and, where the calibration has a survey, by which
+                        columns the model is furthest from it; with a column, what its groups
+                        chose in the survey and in the run (distance is one)
+  --moves               run nothing: what may move and how far, and what that is worth in minutes
+                        of travel
+  --compare [TRY ...]   run nothing: list the tries of the calibration with what each found, and
+                        two that are named row by row (a try is calibrations/NAME/tries/TRY.yaml,
+                        and is run as NAME.TRY)
   --cores N             the cores the run may use in all: every thread pool (Numba, BLAS, OpenMP,
                         Polars) and every process (--workers, blocks at once, the shared phase,
                         kernel compiling) is held to N; --cores 1 is one process on one thread, on

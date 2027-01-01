@@ -1078,6 +1078,16 @@ VIDEOS = (
         section="#who-gains-and-which-change-did-what",
     ),
     Video(
+        "calibrate-from-a-chat",
+        "Calibrate and estimate in five steps",
+        "1:36",
+        "ai-chat-fit",
+        "Look at your survey beside the model, agree on what may move, try it in several ways, and see what makes no sense. With an AI chat or in Python.",
+        "Recorded with the development version, January 2027, with the Bay Area example, 5,000 households and a made-up survey",
+        commit="5a3768f5e4f9ffc46ad6f15eb871d66c73f134b0",
+        group="videos-app",
+    ),
+    Video(
         "in-your-browser",
         "Run a model in your browser",
         "1:14",
