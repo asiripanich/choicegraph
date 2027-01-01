@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import polars as pl
@@ -11,6 +11,7 @@ from ..choices.weigh import Weighed
 from ..reporting.colour import mark
 from ..reporting.words import count, percent, rows_of, signed, table
 from ..world.log import Names
+from .asked import SAME
 
 SMALL = 0.1  # a difference in utility below this is not worth a word
 CLOSE = 0.5  # an option with less than this share of the favourite's chance was taken against the odds
@@ -71,6 +72,11 @@ class Case:
     utility: list[float]
     draws: list[float] | None
     became: tuple[str, str] | None = None  # what the run ended with where a later step changed it, and that step
+
+    def as_run(self, logged: float) -> Case:
+        """With only the chance that the run used, where the saved tables give another: a later step changed what the model
+        read, so neither the rivals' chances nor the options nor the reasons are the run's."""
+        return self if abs(self.prob - logged) <= SAME else replace(self, prob=logged, rivals=[], options=0)
 
     @classmethod
     def of(cls, names: Names, found: Weighed, row: dict, became: tuple[str, str] | None = None) -> Case:

@@ -47,8 +47,13 @@ def read(part: Project, model: str, key: int, every_zone: bool = False) -> Space
     asked, choice = _asked(part, model, key, "all" if every_zone else "run")
     found, notes = asked.weigh(choice, rivals=None, draws=not every_zone)
     places = found.places.sort("place")  # place 0 is the one that was taken
-    if not places.height or found.choosers["taken"].null_count():
+    lost = not places.height or found.choosers["taken"].null_count() > 0
+    # another chance than the run's says that the utilities are not the run's either: then only the run's is shown
+    moved = not lost and not every_zone and abs(found.choosers["taken"][0] - choice["prob"][0]) > SAME
+    if lost or moved:
         why = "this choice cannot be made again from what the run saved"
+        if moved:
+            why = "a later step changed what this model read, so only the probability that the run used is shown"
         if by_simulation(saved_prices(part, model)):
             why = "the run keeps only its last shadow prices, which close zones that were available earlier"
         raise DataError(f"{model}: {why}")
@@ -58,9 +63,7 @@ def read(part: Project, model: str, key: int, every_zone: bool = False) -> Space
     parts = found.parts.pivot(on="label", index="place", values="value", aggregate_function="first")
     parts = rows.select("place").join(parts, on="place", how="left", maintain_order="left").fill_null(0.0)
     each = not every_zone and not rows["draw"].null_count()  # a random draw for each option
-    # theirs are the run's when the choice wins again, and the utilities are the run's when it has the logged chance again
-    again = bool(found.choosers["drawn"].all()) and abs(found.choosers["taken"][0] - choice["prob"][0]) <= SAME
-    drawn = each and again
+    drawn = each and bool(found.choosers["drawn"].all())  # the draws are the run's when the choice wins again
     return Space(
         int(rows["place"].arg_min() or 0),
         rows["option"].to_list(),

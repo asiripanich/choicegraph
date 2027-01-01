@@ -146,7 +146,7 @@ entities:
       num_joint_tours: count(joint_tours)
       has_mandatory_tour: (num_mand > 0) * 1
       has_joint_tour: (num_joint_tours > 0) * 1
-      first_work_zone: sum(tours, where(tour_type == 'work' and tour_num == 1, destination, 0))
+      first_work_zone: sum(tours, where(tour_type == 'work' and tour_type_num == 1, destination, 0))   # renumber_tours changes tour_num later
       work_zone_today: where(first_work_zone > 0, first_work_zone, None)   # none too where the survey doesn't know the place
     links:
       younger: {to: persons, missing: ok}   # the next younger child of the home who goes to school today

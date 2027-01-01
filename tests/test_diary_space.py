@@ -235,16 +235,13 @@ def test_shadow_prices_that_the_run_did_not_keep_are_the_reason(folder):
         space.read(lent(run, MADE_UP + 3), "workplace_location", 1031)
 
 
-def test_other_coefficients_give_another_chance_and_a_note(folder):
+def test_a_chance_that_is_not_the_runs_is_not_shown(folder):
     path = another(folder, "slower") / "config" / "packages" / "travel" / "models" / "trip_mode_choice.csv"
     path.write_text(path.read_text(encoding="utf-8").replace("walk,*,-0.06", "walk,*,-0.09"), encoding="utf-8")
     run = OpenRun(path.parents[4])
     part = lent(run, MADE_UP + 3)
-    its = space.read(part, "trip_mode_choice", 103101)
-    logged = next(c.chance for c in chosen_by(run, MADE_UP + 3)[1] if c.key == 103101)
-    assert abs(its.chance[its.took] - logged) > 0.01 and its.draw is None
-    assert len(its.notes) == 1 and "not the chance here" in its.notes[0]
-    assert its.lost  # there were draws, and the utilities that they were added to are not the run's
+    with pytest.raises(DataError, match="a later step changed what this model read"):
+        space.read(part, "trip_mode_choice", 103101)
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="Windows does not let go of the skims while they are open")
