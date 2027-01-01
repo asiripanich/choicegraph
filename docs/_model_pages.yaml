@@ -1,0 +1,98 @@
+# The words of the help pages of the models, which docs/_model_pages.py draws. What holds for every region only: what is true of
+# one region is in the example at the end of a page. A dot in a table of regions comes from that region's own spec.
+
+# what a reader calls the steps that use a choice. docs/capture_model_pages.py looks up which of them do, in each region
+steps:
+  Auto ownership: [auto_ownership]
+  Daily activity pattern: [cdap]
+  Work and school tours: [mandatory_tour_frequency, mandatory_tour_scheduling_work, mandatory_tour_scheduling_school, mandatory_tour_scheduling_univ]
+  Joint tours: [joint_tour_frequency, joint_tour_composition, joint_tour_participation, joint_tour_destination, joint_tour_scheduling, joint_tour_frequency_composition]
+  Other tours: [non_mandatory_tour_frequency, non_mandatory_tour_destination, non_mandatory_tour_scheduling, non_mandatory_tour_scheduling_escort, non_mandatory_tour_scheduling_shopping, non_mandatory_tour_scheduling_othmaint]
+  Tour mode choice: [tour_mode_choice]
+  At-work subtours: [atwork_subtour_frequency, atwork_subtour_destination, atwork_subtour_scheduling, atwork_subtour_mode_choice]
+  Stops and trips: [stop_frequency, trip_purpose, trip_destination, trip_purpose_and_destination, trip_scheduling, trip_scheduling_choice, trip_departure_choice]
+  Trip mode choice: [trip_mode_choice]
+  Workplaces and schools: [workplace_location, school_location]
+  Free parking: [free_parking]
+  Telecommuting: [telecommute_frequency, telecommute_status, work_from_home]
+  Transit passes: [transit_pass_subsidy, transit_pass_ownership]
+  Vehicle types: [vehicle_type_choice]
+  School escorting: [school_escorting_outbound, school_escorting_inbound, school_escorting_outbound_cond, school_escort_tour_modes, school_ride_there, school_ride_back]
+
+models:
+  auto_ownership:
+    column: households.auto_ownership
+    facts: {Who chooses: Every household, Among: "0, 1, 2, … cars, usually up to 4+", Kind of model: Logit, When: "Early, before the day is planned"}
+    what: cars of each household
+    reads:   # a name, what it is, and `some` where not every region has it
+      - [The household, "people who can drive, workers, ages, income"]
+      - [Where it lives, "density, and what is within reach by car, by transit and on foot", some]
+      - [The commute, "time a car would save, where workplaces are chosen first", some]
+    # a row: what it is, what it usually means, and what the spec of a region that has it names
+    usually: cars
+    rows:
+      - [People who can drive, more, num_drivers]
+      - [Workers, more, num_workers]
+      - [Young adults, fewer, "num_young_adults|num_college_age"]
+      - [Children, varies, children]
+      - [Income, more, "income|hincp"]
+      - [Shops and places within reach, "fewer, by transit", "Retail|_accessibility_|reach_by|reach_on"]
+      - [Density of the neighbourhood, fewer, "density_index|popden|empden"]
+      - [Commute time a car saves, more, auto_savings]
+      - [Retired or very old people, varies, retire]
+
+  tour_mode_choice:
+    column: tours.tour_mode
+    facts: {Who chooses: Every tour, Among: "The modes of the region, 11 to 23 here", Kind of model: Nested logit, When: "After the tour has a destination and its hours"}
+    what: main mode of each tour
+    reads:
+      - [Skims, "time, waiting, walking and distance, out and back"]
+      - [Costs, "fares, tolls, parking, a mile of driving", some]
+      - [The traveller, "age, cars of the household, household size"]
+      - [The tour, "purpose, and who travels together"]
+    logsum: [Workplaces and schools, Destinations of tours, Hours of work and school tours]
+    usually: likely
+    rows:
+      - [Minutes on board, less, "TIME|IVT|RIDE"]
+      - [Minutes of waiting and walking, less, "WAIT|WALK"]
+      - [Transfers, less, "XFER|BOARDS|XPEN"]
+      - ["Fares, tolls and running cost", less, "FARE?\\b"]
+      - [Parking cost, less, "PRKCST|PARKRATE|parking_hourly|exp_hourly"]
+      - [Cars the household owns, "more, by car", "auto_ownership|no_cars"]
+      - [Age, varies, "chooser\\.(is_)?age"]
+      - [Household size, varies, hhsize]
+      - [Gender, varies, "chooser\\.(is_)?female"]
+      - [Travelling together, "more, by car", "chooser\\.(is_)?joint"]
+      - [A dense or downtown destination, "less, by car", "CBD|dest\\.area_type|dest_density_index|dest\\.empden|dest\\.AREATYPE|in_city"]
+    modes:   # which of a region's alternatives are this mode
+      - [Drive alone, "^(DRIVEALONE|SOV)"]
+      - ["Shared ride, 2 or 3+ people", "^SHARED"]
+      - [Toll roads as modes of their own, "PAY$"]
+      - [Walk, "^WALK$"]
+      - [Bike, "^BIKE$"]
+      - [Walk to transit, "^WALK_"]
+      - [Drive to transit, "^(DRIVE_|PNR_|KNR_|PARK_RIDE|KISS_RIDE)"]
+      - [Taxi or ride-hail, "^(TAXI|TNC_SINGLE|RIDEHAIL)"]
+      - [School bus, "^SCH"]
+      - [E-bike and e-scooter, "^E(BIKE|SCOOTER)"]
+
+  workplace_location:
+    column: persons.workplace_zone_id
+    facts: {Who chooses: Every worker, Among: "Zones with jobs, 30 drawn for each worker", Kind of model: Logit on a sample, When: "Early, before the day is planned"}
+    what: work zone of each worker
+    reads:
+      - [Jobs in each zone, "by kind of job"]
+      - [Distance, "from home to each zone"]
+      - [Mode choice logsum, "how easy the zone is to reach by every mode"]
+      - [The worker, "income or occupation, full or part time, gender", some]
+    usually: likely
+    rows:
+      - [Distance from home, less, "DIST"]
+      - [Jobs in the zone, more, "log\\(1 \\+"]
+      - [Mode choice logsum, more, "logsum\\.tour_mode_choice"]
+      - [Jobs that fit income or occupation, more, "\\[(work_segment|income_segment|occupation)\\]"]
+      - [Distance counts otherwise by income, varies, "(income|HIGH_SEGMENT)[^*]*?\\)* \\* (min\\(|max\\()?\\(?od\\.\\w*DIST"]
+      - [Part-time work, closer to home, "part_?time|is_fulltime_worker\\) \\*"]
+      - [Gender, closer to home for women, "female"]
+      - [Home and work in the same zone or district, varies, "same_zone|home_zone_id\\)|home_county"]
+      - [Shadow prices, zones fill to their jobs, "shadow_pricing"]

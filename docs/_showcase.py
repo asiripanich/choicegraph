@@ -14,7 +14,8 @@ that a page shows, so the two agree: explain from the answers kept there (docs/_
 segments from docs/compare_output/ (docs/_compare_figures.py), studies from docs/study_output/ (docs/_study_figures.py), the
 fractional run from docs/fractional_output/ (docs/_fractional_figures.py), small surveys from
 docs/calibration_output/ (docs/_calibration_figures.py), ActivitySim's models from
-docs/activitysim_models_output/ (docs/_activitysim_models.py). The fit that docs/estimation.md
+docs/activitysim_models_output/ (docs/_activitysim_models.py), the help pages of the models from the specs and
+docs/model_pages_output/ (docs/_model_pages.py). The fit that docs/estimation.md
 shows is in docs/estimation_output/, made with docs/capture_estimation.py and docs/capture_estimation_example.py.
 
 A diagram takes its colours from CSS variables set in docs/_static/style.css, so it
@@ -35,6 +36,7 @@ import _calibration_figures
 import _compare_figures
 import _explain_figures
 import _fractional_figures
+import _model_pages
 import _study_figures
 import _videos
 from _coloured import coloured
@@ -73,6 +75,7 @@ def build(docs: Path, root: Path) -> None:
     _fractional_figures.draw(docs / "fractional_output", out)
     _calibration_figures.draw(docs / "calibration_output", out)
     _activitysim_models.draw(docs, out)
+    _model_pages.draw(docs, out)
     _videos.build(out)
     _videos.check(docs)
     for diagram in (
