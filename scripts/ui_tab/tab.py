@@ -1,4 +1,4 @@
-"""choicegraph's browser version, with no server: Python runs in the tab that shows it.
+"""choicegraph's no-install version, with no server: Python runs in the tab that shows it.
 
 The tab has two workers, each with a Python and a file system of its own, as the installed app has two processes:
 

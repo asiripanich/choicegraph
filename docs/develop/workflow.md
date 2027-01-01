@@ -98,7 +98,7 @@ people search and don't read through, are named in the test. **An address never 
 (a `clips` block with the video's name in `docs/_videos.py`), and ends with how to try it. The build stops when a video is
 in that table and on no page of What's new. A new release's page goes first in the menu list at the end of `docs/whats-new/index.md`.
 
-The page of [the browser version](../in-your-browser.md) is made by `uv run python scripts/ui_tab/build.py` in `docs/_generated/in-your-browser`,
+The page of [the no-install version](../in-your-browser.md) is made by `uv run python scripts/ui_tab/build.py` in `docs/_generated/in-your-browser`,
 and the site serves it at `in-your-browser/`. `docs.yml` does that before it builds the site; a build without it is complete but for that page, whose links
 then lead nowhere. It downloads ActivitySim's example data (18 MB) and the shapes of its zones (7 MB).
 

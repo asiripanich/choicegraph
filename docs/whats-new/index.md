@@ -12,7 +12,7 @@ maps in the app and in a chat](../_static/whats-new.svg)
 
 | Release | In one line |
 | --- | --- |
-| [**0.7**](0.7.md), not released yet | An example with traffic on its roads, and Brisbane with all its zones, run [in your browser](../in-your-browser.md). ActivitySim's Michigan example has a map. |
+| [**0.7**](0.7.md), not released yet | An example with traffic on its roads, and Brisbane with all its zones, run [in the no-install version](../in-your-browser.md). ActivitySim's Michigan example has a map. |
 | [**0.6**](0.6.md), 30 December 2026 | A change can be for one group of people, one number of a coefficient or one model alone. Compare several ways to write a model, and calibrate to counted traffic. In the Brisbane example a parent really drives the child to school, and the day counts in half hours. Seven examples in your browser. A dark look and quiet maps in the app, and your roads and lines on a map in an AI chat. |
 | [**0.5**](0.5.md), 29 December 2026 | Change the whole model in the app, see who gains from a scenario, and get a range on every forecast. Ask it from an AI chat. |
 | [**0.4**](0.4.md), 28 December 2026 | A map from the zone file that you have, with the streets under it, a model that runs inside a browser tab, blocks for each step, and repairs. |

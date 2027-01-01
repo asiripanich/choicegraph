@@ -63,7 +63,7 @@ Nothing to install. **[Try it in your browser](https://cg.amarin.dev/app/)**. It
 Everything runs in the tab, on your own computer, and nothing is uploaded.
 
 <p align="center">
-  <a href="https://cg.amarin.dev/app/"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/in-your-browser.png" alt="The browser version on the Results screen: more-bikes beside base, with the saved runs at the left and each change with its range of chance" width="760"></a>
+  <a href="https://cg.amarin.dev/app/"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/in-your-browser.png" alt="The no-install version on the Results screen: more-bikes beside base, with the saved runs at the left and each change with its range of chance" width="760"></a>
 </p>
 
 ### Run it on your computer

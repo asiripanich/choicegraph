@@ -320,7 +320,7 @@ The box begins with what it became and why. What was chosen first is below the l
 
 The tab lists the runs that kept their tables, as every run does without `save: {state: false}`. Without the [skims](models/inputs.md) it shows the day, but not why. A
 run with `--mode fractional` has no single day to show. The bars of utility need the random draw of each alternative, which a run keeps with `method: eet`, as the project of
-[the browser version](in-your-browser.md) does. With `method: monte_carlo`, as in the MTC and SANDAG starters, the list is of probabilities.
+[the no-install version](in-your-browser.md) does. With `method: monte_carlo`, as in the MTC and SANDAG starters, the list is of probabilities.
 
 </details>
 

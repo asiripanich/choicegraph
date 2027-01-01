@@ -55,7 +55,7 @@ from .settings import text_of
 
 BASE = "base"  # the project as it is
 COLD = ":cold"  # of `start`: afresh, as the project's own run did
-ONE_PROCESS = "the browser version has one process: {}. Once installed, choicegraph does all of these"
+ONE_PROCESS = "the no-install version has one process: {}. Once installed, choicegraph does all of these"
 NAME_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-")
 
 
@@ -326,7 +326,7 @@ def _carried_on(root: Path, args: dict, several: bool) -> Command:
         raise SpecError(f"The run that it carries on from stays as it is: give the new one another name than {source}")
     machine = _machine(args)
     if any(machine.values()) and not several:
-        raise SpecError("the browser version has one process, so there is nothing to say of the machine")
+        raise SpecError("the no-install version has one process, so there is nothing to say of the machine")
     flags = {"--name": name, **machine, "--checkpoint": "all" if _text(args, "checkpoint") == "all" else ""}
     short = folder.relative_to(root).as_posix() if folder.is_relative_to(root) else str(folder)
     return Command(

@@ -23,7 +23,7 @@ Your browser remembers what you pick, **None** too. OpenStreetMap and your own a
 
 It covers the whole world, shows more as you zoom in, down to the smallest streets, and needs no key. Its shapes are OpenStreetMap's, which
 [OpenFreeMap](https://openfreemap.org) gives away as map tiles, and choicegraph paints them in colours that leave yours alone. It works in the app that you install,
-in [the browser version](in-your-browser.md), on a phone and [in an AI chat](ai-chat.md#roads-and-lines-on-a-map).
+in [the no-install version](in-your-browser.md), on a phone and [in an AI chat](ai-chat.md#roads-and-lines-on-a-map).
 
 ![The same map at night: suburbs with a larger change shine in a lighter blue on a dark city, and so does the key](ui-base-map-dark.png)
 
