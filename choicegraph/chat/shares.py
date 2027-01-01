@@ -11,7 +11,7 @@ from collections.abc import Mapping, Sequence
 from ..core.settings.parts import TOGETHER, WHOLE
 from ..core.split import CONVENTION
 from ..errors import SpecError
-from . import results
+from . import limits, results
 
 HEADS = 3  # totals of the chart
 MOST = 8  # rows beyond the totals, of those that all together changed most
@@ -21,7 +21,7 @@ DRAWN = 2  # of them in the chart
 def told(answer: Mapping, table: str = "") -> results.Told:
     """The view of ui.did_what as the chat reads it, and as chart.html draws it."""
     view, run, base = answer["view"], answer["run"], answer["base"]
-    panels = [p for p in (*view["heads"], *view["panels"]) if not results._private(p)]
+    panels = [p for p in (*view["heads"], *view["panels"]) if not results._private(p) and not results._unknown(p)]
     columns = [WHOLE, *answer["parts"], TOGETHER]
     out = [f"Effect of each change: {run} beside {base}."]
     parts = {name: [x["says"] for x in answer["lines"] if x["part"] == name] for name in answer["parts"]}
@@ -36,11 +36,15 @@ def told(answer: Mapping, table: str = "") -> results.Told:
             raise SpecError(f"no table {table!r}: {', '.join(p['name'] for p in panels)}")
         picked = [(shown, r) for r in shown["alternatives"] if not results._few(shown, r, WHOLE)][: results.ROWS]
         totals: list = []
+        left = any(results._few(shown, r, WHOLE) for r in shown["alternatives"])
     else:
         totals = [
             (p, r) for p in view["heads"] if p in panels for r in p["alternatives"] if not results._few(p, r, WHOLE)
         ]
         picked = results._most(panels, WHOLE)[:MOST]
+        left = results._hidden_change(panels, WHOLE) or any(
+            results._few(p, r, WHOLE) for p in view["heads"] if p in panels for r in p["alternatives"]
+        )
     drawn = []
     for title, rows in (("", picked),) if table else (("Totals", totals), ("What changed most", picked)):
         if title:
@@ -52,6 +56,8 @@ def told(answer: Mapping, table: str = "") -> results.Told:
             ]
     if not table:
         out += ["", f"Tables: {', '.join(p['name'] for p in view['panels'] if p in panels)}"]
+    if left:
+        out.append(f"{limits.LEFT_OUT} Tell the person.")
     out.append(f"About the shares: {CONVENTION}.")
     for panel, row in picked[:DRAWN] if table else [*_clear(totals), *_models(picked)]:
         if row["values"].get(WHOLE) == row["values"].get(""):
@@ -74,6 +80,8 @@ def told(answer: Mapping, table: str = "") -> results.Told:
         )
     about = "What the changes did all together, and the share of each in that"
     chart = {"title": f"Effect of each change: {run} beside {base}", "about": about, "parts": drawn}
+    if left:
+        chart["note"] = limits.LEFT_OUT
     return results.Told("\n".join(out), chart)
 
 

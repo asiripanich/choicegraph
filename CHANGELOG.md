@@ -19,6 +19,7 @@ can change between releases, and no compatibility shims are kept.
 
 - **An AI chat runs several seeds.** Ask how sure a forecast is, and `run_scenario` runs the model several times on each side with other random numbers, in `runs/base_seeds` and `runs/NAME_seeds`, and gives each change the range of those runs ([How sure is it?](docs/ai-chat.md#how-sure-is-it)).
 - **An AI chat keeps the runs of several seeds that you made.** When `runs/base` held several seeds, asking the chat for a scenario replaced it with one run. Now the scenario is run with the same seeds, and `about_project` says how many households such a run holds.
+- **An AI chat is not told of single households, persons or places, and says why.** A group that goes by an id or a zone, a group of fewer than 20, a row, road or line with fewer than 20 behind it, a smallest or largest value and the folders of your computer stay on your computer. The answer says what was left out and why, the chart in the chat says it too, and the app shows all of it. Before, some of these reached the chat ([What the AI sees](docs/ai-chat.md#what-the-ai-sees)).
 
 ### Roads and transit
 

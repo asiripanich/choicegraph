@@ -2,7 +2,7 @@
 
 The numbers are those of the part Network of the Results screen (ui.network). An answer of a tool has little room (a chat app puts
 one that is too long into a file, and the page gets nothing), so the map has the roads that carry or change the most, packed as below, and
-the page asks again for another time of day. Left out: a road that fewer than FEW use in each run.
+the page asks again for another time of day. Left out: a road that fewer than FEW use in any run that is shown (chat.limits).
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ if TYPE_CHECKING:
 MOST = 6000  # roads, or pieces of lines, on the map
 ROOM = 90_000  # letters of the map; a chat app that gets some 150,000 in one answer gives the page nothing
 TOLD = 10  # roads or lines in the words
+HIDDEN = "Roads and lines that fewer than {few} vehicles or riders use{either} are not shown, to protect privacy."
 PLACES = 40  # names on the ground
 
 
@@ -81,6 +82,9 @@ def drawn(roads: "Roads", run: str, base: str, asked: maps.Asked) -> Drawn:
         most = int(0.97 * most * ROOM / letters)
     out |= links
     lines = _words(view, its, asked, now, was, at, shown, base)
+    if (~_many(now, was) & (_larger(now, was) > 0)).any():
+        out["note"] = HIDDEN.format(few=FEW, either=" in either run" if beside else "")
+        lines.append(f"{out['note']} Tell the person.")
     head = f"The map of the {'roads' if onto == ROADS else 'transit lines'} of {shown}{f' beside {base}' if beside else ''}, {said}."
     return Drawn("\n".join([head, *lines]), out)
 
@@ -101,7 +105,7 @@ def lines_at(roads: "Roads", run: str, base: str, piece: int, time: str) -> dict
         }
         for r in found
     ]
-    lines = [r for r in lines if max(r["now"], r["was"]) >= FEW]
+    lines = [r for r in lines if _told(r["now"], r["was"])]
     return {"lines": sorted(lines, key=lambda r: -r["now"])}
 
 
@@ -112,7 +116,7 @@ def line_at(roads: "Roads", run: str, base: str, line: str, time: str) -> dict:
     found = roads.at(base, "" if run == base else run, False, "line", line)
     own = set(found["pieces"])
     now, was = (_in(found["boardings"].get(r), times) for r in (run, base))
-    enough = max(now, was) >= FEW
+    enough = _told(now, was)
     return {
         "line": line,
         "name": found["name"],
@@ -121,6 +125,24 @@ def line_at(roads: "Roads", run: str, base: str, line: str, time: str) -> dict:
         "now": now if enough else None,
         "was": was if enough else None,
     }
+
+
+def _told(now: float, was: float) -> bool:
+    """Whether what two runs carry can be told: some of it, and no handful in either."""
+    return max(now, was) >= FEW and not any(0 < x < FEW for x in (now, was))
+
+
+def _larger(now: np.ndarray, was: np.ndarray | None) -> np.ndarray:
+    return now if was is None else np.maximum(now, was)
+
+
+def _many(now: np.ndarray, was: np.ndarray | None) -> np.ndarray:
+    """`_told` of each road or piece; was: None for one run alone."""
+    out = _larger(now, was) >= FEW
+    for side in (now, was):
+        if side is not None:
+            out &= (side <= 0) | (side >= FEW)
+    return out
 
 
 def _times(view: Mapping, time: str) -> list[str]:
@@ -150,8 +172,8 @@ def _each(runs: Mapping | None, measure: str, at: Sequence[int], n: int) -> np.n
 def _keep(now: np.ndarray, was: np.ndarray | None, many: int, always: np.ndarray) -> np.ndarray:
     """The places of those on the map: the busiest, and beside another run half of them those that change most. always: what was asked for,
     whatever it carries, so that a line has no gap."""
-    most = now if was is None else np.maximum(now, was)
-    there = np.flatnonzero(most >= FEW)
+    most = _larger(now, was)
+    there = np.flatnonzero(_many(now, was))
     first = [always]
     if was is not None:
         first.append(there[np.argsort(-np.abs(now - was)[there], kind="stable")][: many // 2])
@@ -196,7 +218,7 @@ def _links(
     types: Sequence[str],
 ) -> dict:
     """The links from node to node, with the points of the nodes in the order in which the links use them. What fewer than FEW use has 0."""
-    many = (now if was is None else np.maximum(now, was)) >= FEW
+    many = _many(now, was)
     ends = np.stack([np.array(its["from"])[keep], np.array(its["to"])[keep]], axis=1).ravel()
     used, first, there = np.unique(ends, return_index=True, return_inverse=True)
     order = np.argsort(first)
@@ -284,7 +306,7 @@ def _words(view, its, asked, now, was, at, run, base) -> list[str]:
     best: dict[int, int] = {}
     for k in np.argsort(-size, kind="stable").tolist():
         name = called[k]
-        if name >= 0 and name not in best and max(a[k], 0 if b is None else b[k]) >= FEW:
+        if name >= 0 and name not in best and _told(a[k], 0 if b is None else b[k]):
             best[name] = k
         if len(best) == TOLD:
             break

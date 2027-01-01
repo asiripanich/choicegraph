@@ -1,7 +1,7 @@
 # Ask from an AI chat
 
-**Ask your AI program what a change would do, and it runs your model and shows you the result.** `choicegraph mcp` connects a project on
-your computer to the Claude desktop app, Claude Code, an editor or any other program that speaks the
+**Ask your AI assistant what a change would do, and it runs your model and shows you the result.** `choicegraph mcp` connects a project on
+your computer to the Claude desktop app, Claude Code, an editor or any other AI assistant that speaks the
 [Model Context Protocol](https://modelcontextprotocol.io). There is no key to get and no website to sign in to.
 
 ```{raw} html
@@ -95,6 +95,9 @@ The average hides people. Those with the lowest incomes gain 26 cents a day, and
 
 ![The chart of the effect of each change. Vehicle miles fall by 97,505 in all, 49,299 of them by the dearer driving and 48,206 by the half fares. Tours that drive to commuter rail rise by 192, of which the fares did 176](_static/chat-parts.png)
 
+<details>
+<summary>What each takes and needs</summary>
+
 | | Who gains | Effect of each change |
 | --- | --- | --- |
 | It takes | a run of the scenario and of what it is beside | a scenario that changes [two things or more](what-did-what.md) |
@@ -102,7 +105,9 @@ The average hides people. Those with the lowest incomes gain 26 cents a day, and
 | It needs | `method: eet` and a [model that says what a dollar is worth](who-gains.md#what-a-run-needs) | nothing more |
 | Ask for more | by age, cars or another column, or a segment | one table in full, or a segment |
 
-The numbers are those of [Who gains](who-gains.md) and [Effect of each change](what-did-what.md), which say how they are worked out and what they leave out. A group under 20 is not shown, and the chat gets no map of who gains.
+</details>
+
+The numbers are those of [Who gains](who-gains.md) and [Effect of each change](what-did-what.md), which say how they are worked out and what they leave out. A group under 20 is [not shown](#what-the-ai-sees), and the chat gets no map of who gains.
 
 ## Connect it
 
@@ -113,15 +118,15 @@ $ pip install "choicegraph[mcp]"
 $ choicegraph mcp myregion
 ```
 
-It prints what to paste into your program, with the paths of your computer filled in:
+It prints what to paste into your AI assistant, with the paths of your computer filled in:
 
-| Your program | What to do |
+| Your AI assistant | What to do |
 | --- | --- |
 | Claude desktop app | Settings > Developer > Edit Config, paste the block, then quit the app and open it again |
 | Claude Code | type the `claude mcp add` line that it printed |
 | Another one, such as an editor | add a local (stdio) server with the command that it printed |
 
-From then on the program starts the command by itself. Your project needs its [inputs](models/inputs.md) in place, as for any run.
+From then on the AI assistant starts the command by itself. Your project needs its [inputs](models/inputs.md) in place, as for any run.
 
 ## Several projects
 
@@ -187,7 +192,7 @@ The chat is quick for a question. [The app](ui.md) shows what the chat never get
 ![The app on the results of half_fares beside base: vehicle miles fall by 5.9%, and the runs and the choice models are listed on the left](_static/chat-open-app.png)
 
 - **It opens on the run that you talk about**, beside the one it is read against. A run that has no results opens on its progress.
-- **One app per project.** If `choicegraph ui` already runs on the project, the chat opens that one. An app that the chat started ends when you quit your AI program.
+- **One app per project.** If `choicegraph ui` already runs on the project, the chat opens that one. An app that the chat started ends when you quit your AI assistant.
 - **The AI can't see the app or press anything in it.** It is yours, and it can change the project itself.
 
 ### Straight to a map
@@ -211,7 +216,11 @@ Ask for a road, a transit line or a place in the app, and it opens on the map of
 
 ## Where the chart shows
 
-The chart needs a program that supports [MCP Apps](https://github.com/modelcontextprotocol/ext-apps), a newer part of the protocol.
+The chart needs an AI assistant that supports [MCP Apps](https://github.com/modelcontextprotocol/ext-apps), a newer part of the protocol.
+Others get the same numbers as text.
+
+<details>
+<summary>Which assistants show it</summary>
 
 | | What you see |
 | --- | --- |
@@ -222,6 +231,8 @@ The chart needs a program that supports [MCP Apps](https://github.com/modelconte
 Which programs support it changes often, and choicegraph's chart has not been tried in each of them. Where there is no chart, ask the AI to draw one: choicegraph's answer tells
 it how, with a dot and a range for each change, so it means the same everywhere. In place of a map, it can open the app.
 
+</details>
+
 ## What it can't do
 
 - **It never changes your project.** Every change, a coefficient's too, goes into a new file of `scenarios/`. To make one the project's own,
@@ -230,17 +241,47 @@ it how, with a dot and a range for each change, so it means the same everywhere.
 - **It can't open the app on another computer.** The app opens where the project is.
 - **It can't change what belongs to one zone, road or person**, such as a parking price, or a model's formulas.
 
+(what-the-ai-sees)=
 ## What the AI sees
 
-The answers go to the company behind your AI program, like all that you type there. They hold totals, shares, and the names and
-values of the settings. A [map](#roads-and-lines-on-a-map) holds roads and lines with their names, places and what they carry in all. They never hold:
+The answers go to the company behind your AI assistant, like all that you type there. So choicegraph answers in totals: shares, counts,
+averages and money for groups, and the names and values of the settings. A [map](#roads-and-lines-on-a-map) holds roads and lines with
+their names and what they carry. Before an answer leaves your computer, choicegraph checks it:
 
-- a household, a person or a zone, or a table by zone
-- a map of who gains
-- a count under 20, or a road that fewer than 20 vehicles use
-- the name of the project's folder or a path on your computer. The AI knows a project only by the `--name` that you gave it. When a run fails, the chat only learns at which step, as the message could quote your data
+![You ask in the chat. choicegraph checks on your computer whether 20 or more are behind the answer and no zone or id picks who is in it. If yes, the numbers go to your AI assistant. If no, it says Not shown and why, the AI is asked to tell you, and your app still shows it](_static/chat-not-shown.svg)
 
-It does send the descriptions that you wrote for constants, scenarios and segments. Ask your organisation first if those are confidential.
+### When the chat says no
+
+| You ask for | The chat gets | What you can do |
+| --- | --- | --- |
+| one household or person, one zone, or a group picked by an id or a zone | "Not shown", and why | see it in the app |
+| a group of fewer than 20 households or persons, or all but fewer than 20 | "Not shown", and why | ask for a larger group |
+| a row of a table, or a road or a line, with fewer than 20 behind it in either run | the rest, and that some are not shown | see it in the app |
+| a smallest or largest value, or a table that does not say how many are behind each row | "Not shown", and why | see it in the app |
+| who gains, on a map | no map | see it in the app |
+| why a run failed | the step that it failed at | read `runs/NAME/run.log` |
+| a folder of your computer | the name of the file alone | |
+
+**Say "open it in the app"** to see what the chat does not: [the app](#open-it-in-the-app) runs on your computer and has none of these limits.
+Where your AI assistant shows charts and maps, they say so themselves. Elsewhere it is the AI that tells you: choicegraph asks it to, and
+can't make it.
+
+<details>
+<summary>What else goes along, and what the limits don't do</summary>
+
+**What goes along.** The AI also reads what you wrote or named in your project: the descriptions of constants, scenarios, segments and summaries, the comments
+beside constants, the words of coefficients and steps, the labels and codes of your input columns, the formulas of segments, and the names
+of places on a map. Ask your organisation first if any of this is confidential. The AI knows a project only by the `--name` that you gave it.
+
+**What the limits don't do.** They keep answers to totals. They are **not a guarantee of privacy**:
+
+- Two groups that differ by a few people can be taken from each other, and a row that is not shown can sometimes be worked out from the others and the total.
+- One number that your own Python summary works out is sent as it is, as choicegraph can't know what is behind it.
+- Where a row of your data stands for several households or persons (a weight), the 20 counts those that it stands for.
+
+If nobody may learn anything of one record from totals, don't connect an AI chat to that project.
+
+</details>
 
 ## Check what it says
 
