@@ -22,7 +22,7 @@ From an [AI chat](ai-chat.md#straight-to-a-map), ask for a road or a line by its
 
 **No loop of your own yet?** [An example in the no-install version](in-your-browser.md#traffic-on-the-roads) has this map, with nothing to install.
 
-The two ways of a street lie side by side, each on the right of its middle line. **Base map** lays a map of the place under them
+The two ways of a street lie side by side, each on the right of its middle line. **Base map**, in the layers button, lays a map of the place under them
 ([A map under the results](ui-base-map.md)).
 
 ## Pick what it shows
@@ -108,10 +108,10 @@ The numbers add up to the traffic of residents on the road, or to the boardings 
 :file: _generated/showcase/video-car-trips-on-roads.html
 ```
 
-![The day of two women in San Francisco, with Car trips on roads pressed: their car trips follow the streets from home to the shops and to friends, and one walk is a straight dotted line](ui-household-roads.png)
+![The day of two women in San Francisco, with Car trips on roads ticked: their car trips follow the streets from home to the shops and to friends, and one walk is a straight dotted line](ui-household-roads.png)
 
-In the **Explain** tab, press **Car trips on roads**. The car trips of the [household](ui-results.md#explain) then follow the roads of the run, and its people move along them when
-you play the day. Press it again for straight lines.
+In the **Explain** tab, press the layers button at the top right of the map and tick **Car trips on roads**. The car trips of the [household](ui-results.md#explain) then follow the roads of the run, and its people move along them when
+you play the day. Untick it for straight lines.
 
 **These are the most used roads, not the trip's own.** An assignment shares out all the drivers between two zones over several ways, and does not say who took which. The map draws the way
 that had the most drivers at that time of day. Click a trip on the map to see the others:

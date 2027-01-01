@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/13e06dd9a9a1727a0ffd6da2ee8d5537f28fde16">13e06dd</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/f2b032eb7a378b1d8b9fcf16fec04a58e8f036c7">f2b032e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -462,7 +462,7 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="a-map-under-the-results">
 <h1>A map under the results<a class="headerlink" href="#a-map-under-the-results" title="Link to this heading">¶</a></h1>
-<p><strong>A quiet map of the place lies under every map of <a class="reference internal" href="ui.html"><span class="std std-doc">the app</span></a>, so you see where the zones and the roads are.</strong> Press <strong>Base map</strong> to pick another, or none. The choice holds for every map: <a class="reference internal" href="ui-map.html"><span class="std std-doc">where a scenario changes something</span></a>,
+<p><strong>A quiet map of the place lies under every map of <a class="reference internal" href="ui.html"><span class="std std-doc">the app</span></a>, so you see where the zones and the roads are.</strong> Press the layers button, at the top right of the map, and pick another under <strong>Base map</strong>, or none. The choice holds for every map: <a class="reference internal" href="ui-map.html"><span class="std std-doc">where a scenario changes something</span></a>,
 <a class="reference internal" href="ui-roads.html"><span class="std std-doc">the roads and the transit lines</span></a> and <a class="reference internal" href="ui-results.html"><span class="std std-doc">the day of a household</span></a>.</p>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/base-map.jpg"
@@ -470,7 +470,7 @@
 <figcaption><strong>Video, 0:59.</strong> Lay a map of the place under a result, light or dark. Recorded with the development version, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
-<p><img alt="The Results tab on its map of Brisbane with the quiet map under it: pale water, parks and roads, the names of places over the blue suburbs, and the menu Base map with its five choices" src="_images/ui-base-map.png" /></p>
+<p><img alt="The Results tab on its map of Brisbane with the quiet map under it: pale water, parks and roads, the names of places over the blue suburbs, and the open layers menu with its five base maps" src="_images/ui-base-map.png" /></p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -517,12 +517,12 @@ in <a class="reference internal" href="in-your-browser.html"><span class="std st
 <div class="highlight-text notranslate"><div class="highlight"><pre><span></span>https://maps.example.com/light/{z}/{x}/{y}.png?key=YOUR_KEY
 </pre></div>
 </div>
-<p>Say whose map it is, as most owners ask for a credit; it stands in the corner. A map with strong colours changes how yours look: leave <strong>Make it pale</strong> ticked then.
+<p>Say whose map it is, as most owners ask for a credit; it stands in the corner, where the button <strong>ⓘ</strong> shows every credit. A map with strong colours changes how yours look: leave <strong>Make it pale</strong> ticked then.
 The address stays in this browser, with any key in it, and is in no file of the project.</p>
 </section>
 <section id="when-there-is-no-map">
 <h2>When there is no map<a class="headerlink" href="#when-there-is-no-map" title="Link to this heading">¶</a></h2>
-<p>The corner of the map says why once you have picked one. Before that, the zones are there without a map, and the menu <strong>Base map</strong> says why.</p>
+<p>The corner of the map says why once you have picked one. Before that, the zones are there without a map, and the layers menu says why.</p>
 <ul class="simple">
 <li><p><strong>It has to know where on the earth the zones are.</strong> A file in degrees, or in the coordinates of web maps, says that by itself. For other flat maps, such as UTM or
 State Plane, install pyproj beside choicegraph: <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">pyproj</span></code>.</p></li>
