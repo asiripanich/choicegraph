@@ -75,6 +75,7 @@ first page, which opens and makes projects, has answers of its own (start.py).
     POST against        start `choicegraph compare activitysim` ({output, base_seed, model}); {stop: true} stops it
     POST get            start the project's command for missing files ({name, command}: as the page showed it); {stop: true} stops
                              it; {close: true} forgets the one that ended, and {close: true, remove: true} removes what it left
+    POST folder         open the project's folder in Finder, or what the computer has for it (own_folder.py)
     POST undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true}; open: {step, file}:
                              answers that step again too; {last: true, open}: the last edit of it, again: make that again;
                              {turned: true}: the scenario that was made the project
@@ -112,6 +113,7 @@ from . import (
     find,
     households,
     network,
+    own_folder,
     own_project,
     pages,
     promotion,
@@ -298,6 +300,8 @@ class Answers:
                 return self._with_other_names(lambda: promotion.make(ws, body))
             case "own":
                 return own_project.make(ws.root, body)
+            case "folder":
+                return own_folder.opened(ws.root)
             case "against":
                 return ws.against.stop() if body.get("stop") else ws.against.start(body)
             case "get":

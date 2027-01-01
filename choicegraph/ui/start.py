@@ -29,6 +29,7 @@ from pathlib import Path
 from .. import built
 from .._yaml import load_yaml
 from ..errors import SpecError
+from .own_folder import shown
 
 PROJECT, CONFIGS = "project.yaml", "settings.yaml"  # the file that a project has, and a folder of ActivitySim's configs
 PIPELINE, TABLES = "pipeline.parquetpipeline", "checkpoints.parquet"  # what a finished ActivitySim run keeps
@@ -92,7 +93,7 @@ class Start:
     def ask(self, route: str, query: Mapping[str, str]) -> object:
         match route:
             case "start":
-                return {"here": _shown(self.here), "recent": self._recent(), "starters": _starters(), **built.said()}
+                return {"here": shown(self.here), "recent": self._recent(), "starters": _starters(), **built.said()}
             case "start/folder":
                 return _folder(self._path(query.get("path", "")))
         return None
@@ -148,7 +149,7 @@ class Start:
     def _recent(self) -> list[dict]:
         """Those that are still there."""
         there = [one for one in self.recent.all() if (Path(one["path"]) / PROJECT).is_file()]
-        return [{**one, "name": _name(Path(one["path"])), "shown": _shown(Path(one["path"]))} for one in there]
+        return [{**one, "name": _name(Path(one["path"])), "shown": shown(Path(one["path"]))} for one in there]
 
     def _import(self, body: Mapping) -> dict:
         from ..extensions.activitysim.importer.project import import_project
@@ -177,13 +178,6 @@ def _name(folder: Path) -> str:
     with suppress(Exception):  # a file with a mistake in it can be opened all the same, and mended in the app
         return str((load_yaml((folder / PROJECT).read_text(encoding="utf-8")) or {}).get("name") or folder.name)
     return folder.name
-
-
-def _shown(folder: Path) -> str:
-    """A folder as people write it, from their own."""
-    with suppress(ValueError, RuntimeError):
-        return str(Path("~") / folder.relative_to(Path.home()))
-    return str(folder)
 
 
 def _starters() -> list[dict]:
@@ -236,7 +230,7 @@ def _folder(folder: Path) -> dict:
         raise SpecError(f"{folder} can't be read ({exc.strerror})") from None
     return {
         "path": str(folder),
-        "shown": _shown(folder),
+        "shown": shown(folder),
         "up": str(folder.parent) if folder.parent != folder else None,
         "folders": [{"name": name, "path": str(folder / name), **_holds(folder / name)} for name in inside[:SHOWN]],
         "more": max(0, len(inside) - SHOWN),
