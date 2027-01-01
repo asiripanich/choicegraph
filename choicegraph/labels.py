@@ -10,7 +10,7 @@ A label takes the terms that read one of its names, and the first label that fit
 a generalised time adds minutes, a fare and parking, so a term is first taken apart where its data adds up, and each
 part finds its own label. A term with no label goes by its coefficient. The utilities do not change: labels are only
 read when a choice is explained. So a name that no term reads stops nothing, as when a term is switched off:
-`choicegraph lint` tells of it (core.lint.unread).
+`choicegraph check` tells of it (core.check.unread).
 """
 
 from __future__ import annotations

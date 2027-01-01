@@ -26,7 +26,7 @@ from .child import Child, refuse_beside
 from .runner import Runner
 
 if TYPE_CHECKING:
-    from ..core.lint.ready import ToGet
+    from ..core.check.ready import ToGet
     from .workspace import Workspace
 
 
@@ -46,7 +46,7 @@ class Getting(Child):
 
     def start(self, ws: "Workspace", asked: Mapping) -> dict:
         """asked: name, of an entry of fetch:, and command, as the page showed it."""
-        from ..core.lint.ready import map_says
+        from ..core.check.ready import map_says
         from ..core.world.catalog import inputs_folder
 
         name, state = str(asked.get("name") or ""), ws.state()

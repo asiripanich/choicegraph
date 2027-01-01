@@ -41,7 +41,7 @@ ALTERNATIVE = "alt"  # the coefficient table's column that names the alternative
 
 
 def options(model: Any, given: dict[str, Any], decl: Any) -> dict[str, Any]:
-    """The step's `with:` checked, the tolerance filled in. choicegraph calls it when it lints the project and before
+    """The step's `with:` checked, the tolerance filled in. choicegraph calls it when it checks the project and before
     the step runs, and gives `target_share` what it returns as `step.options`."""
     unknown = sorted(set(given) - set(WITH))
     if unknown:

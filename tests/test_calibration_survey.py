@@ -167,14 +167,14 @@ def test_a_step_of_the_survey_makes_what_its_files_lack(city):
 
 
 def test_the_project_is_calibrated_to_the_survey(city, capsys):
-    """Lint says what the targets are from and which rows few people are behind; the calibration then meets them, and
+    """Check says what the targets are from and which rows few people are behind; the calibration then meets them, and
     a copy of the CSV takes the survey's place."""
     file = city.parent / "survey" / "inputs" / "tours.parquet"
     before = pl.read_parquet(file)
     others = pl.when((pl.col("tour_mode") == "shared_ride") & (pl.col("person") % 2 == 0)).then(pl.lit("bike"))
     before.with_columns(tour_mode=others.otherwise("tour_mode")).write_parquet(file)
     ask(city, MODES)
-    assert main(["lint", str(city), "--calibration", "modes"]) == 0
+    assert main(["check", str(city), "--calibration", "modes"]) == 0
     out = capsys.readouterr().out
     assert "modes: its target is from 195 tours of the survey project survey; left out 5 with no tour_mode" in out
     assert "target modes: " in out and "(n 195;" in out
@@ -190,10 +190,10 @@ def test_the_project_is_calibrated_to_the_survey(city, capsys):
     assert "# count: the tours of the row; n: all the tours its share is of\n" in made.read_text()
     (made.parent.parent / "mine.csv").write_text(made.read_text())
     mine = MODES.replace("tolerance", "file: mine.csv, tolerance")
-    assert main(["lint", str(city), "--calibration", "modes"]) == 0
+    assert main(["check", str(city), "--calibration", "modes"]) == 0
     capsys.readouterr()
     ask(city, mine, "")
-    assert main(["lint", str(city), "--calibration", "modes"]) == 0
+    assert main(["check", str(city), "--calibration", "modes"]) == 0
     assert "its target is from" not in capsys.readouterr().out
 
 

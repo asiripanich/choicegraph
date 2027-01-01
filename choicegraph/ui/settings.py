@@ -665,7 +665,7 @@ def _scenario(ws: "Workspace", path: Path) -> None:
 
 
 def _sample(_ws: "Workspace", path: Path) -> None:
-    """Read `sample:`, which is a problem of lint's and no error of the load; a file of ids is read when a run starts."""
+    """Read `sample:`, which is a problem of check's and no error of the load; a file of ids is read when a run starts."""
     from ..core.world.store import parse_sample
 
     which = held(plain(read(path))).get("sample")

@@ -7,7 +7,7 @@ transit skims of MTC's 2015 transit lines, whose buses slow down with the traffi
 transit trips are assigned to the lines, to count each line's riders. It is the MTC
 starter project (`choicegraph/extensions/activitysim/projects/mtc`) with the loop added,
 so the models, specs and coefficients are the starter's: the project `extends: activitysim/mtc` and holds only the
-files below that differ (`choicegraph lint --verbose examples/mtc/loop` lists them, `choicegraph config examples/mtc/loop` says which file each setting comes from).
+files below that differ (`choicegraph check --verbose examples/mtc/loop` lists them, `choicegraph config examples/mtc/loop` says which file each setting comes from).
 
 ```bash
 uv sync --extra aequilibrae

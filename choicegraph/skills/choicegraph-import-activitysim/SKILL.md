@@ -36,10 +36,10 @@ To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
 2. **Read `OUT/import_report.md`.** It can be tens of KB, mostly the -999 table at its end: read its first line
    (rows converted, models not imported) and the Models, Rows not converted and Notes sections, and skim the rest.
    The step count it prints ("31 steps") counts the steps that write the outputs too, so it can exceed the "27 models"
-   that `lint` counts.
+   that `check` counts.
    - *Models*: a note `no choicegraph step` or `not imported` means the model is still to do.
    - *Rows not converted*: each row with the reason. `not_imported:` names them in the step's spec, or on the table
-     in the package's `entities.yaml` for a row of an annotate file, and `choicegraph lint` fails until you write them
+     in the package's `entities.yaml` for a row of an annotate file, and `choicegraph check` fails until you write them
      (as terms, or under `derived:`) and delete the key.
    - *Notes*: settings the import changed (`households_sample_size` is left out: `--sample N` says it for a run;
      `recode_columns` is not applied, so zone ids stay as in the file), and settings it does not read
@@ -54,22 +54,22 @@ To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
      -999 was a calibrated value (then put the term back as a coefficient).
    - *Constants*: names made into `c.name` in `constants.yaml`.
 3. **Finish what is left.** For each row: read the reason, edit the spec or `entities.yaml` with the
-   `choicegraph-specs` skill, delete `not_imported:` when its list is done, and run `choicegraph lint OUT`. Known cases:
+   `choicegraph-specs` skill, delete `not_imported:` when its list is done, and run `choicegraph check OUT`. Known cases:
    - A model from a region's own Python in `extensions/` (SEMCOG's university models) is not imported,
      and the importer reads ActivitySim 1.6 and the two telework models of its newer versions
      (`reference/telework.md`). Tell the user; do not write those models.
    - A `rename_columns` entry whose column the input file lacks: ActivitySim skips it, choicegraph
      stops the run unless the file has the new name already. The import leaves the entry out if the file is in the `data`
      folder beside the configs. Else delete that line under `inputs.TABLE.rename`.
-   - `choicegraph lint` notes "read by nothing" (a constant the import kept that no spec reads) and "no term
+   - `choicegraph check` notes "read by nothing" (a constant the import kept that no spec reads) and "no term
      reads" (a coefficient row) are not errors; delete them if you like.
-   - A lint note "coefficients X and Y are at or below -999 in N rows" names coefficients that still act as "unavailable".
+   - A `check` note "coefficients X and Y are at or below -999 in N rows" names coefficients that still act as "unavailable".
      It is not an error: leave it unless the user wants availability written as a rule (then add an
      `availability:` line for those alternatives and delete the row), and mention it.
 4. **Point the inputs at the data.** `inputs:` in project.yaml names a file for each table. Put `households`, `persons`,
    `land_use` (any of `.csv` or `.parquet`) and `skims.omx` in `OUT/inputs/`, or leave them where they are and
    write `inputs_dir: FOLDER` in `OUT/local.yaml` (`--inputs-dir FOLDER` for one run).
-   `choicegraph lint OUT` lists the columns the steps read that the input files lack (without data files
+   `choicegraph check OUT` lists the columns the steps read that the input files lack (without data files
    it prints only the general note that N columns must come from the inputs). The page on `inputs:` is
    https://cg.amarin.dev/stable/models/inputs.html (renames, links, draws).
 5. **Run it small.** `choicegraph run OUT --sample 5000` (`--no-compile` skips
@@ -91,8 +91,8 @@ every choice that differs. It runs each model of the project from the tables of 
 stood just before ActivitySim ran that model, with the random numbers ActivitySim drew. So no difference is chance, and
 one in an early model does not spread to the models after it.
 
-1. **Report and lint clean** (steps 2 and 3): 0 rows not converted, 0 models not imported (or each one
-   explained to the user), `choicegraph lint OUT` with no problems.
+1. **Report and passes `check`** (steps 2 and 3): 0 rows not converted, 0 models not imported (or each one
+   explained to the user), `choicegraph check OUT` with no problems.
 2. **One ActivitySim 1.6 run with its tables kept**, on the input files the project reads. Ask the user for one, or run it
    where ActivitySim is installed. It needs these lines in the `settings.yaml` of the first configs folder; put them
    in a copy, not in the user's own file:
@@ -145,4 +145,4 @@ Say what was imported (steps, rows converted), what is left (the models with no 
 converted, with the reason), and the first lines of the comparison: how many models choose the same, for how many
 households, and how many were not compared. Then name each model or column that still differs with its cause, or say that
 you did not find it, what was not compared, and the models with too few choices to be sure of. Say so when you could not compare for lack of data or of an ActivitySim run: a project
-that lints clean has not been compared.
+that passes `check` has not been compared.

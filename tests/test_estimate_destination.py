@@ -577,7 +577,7 @@ def test_a_sample_of_zones(city, capsys):
     alone += "  - {rows: {tour_destination: [size_jobs, size_homes]}, group: each}\n"
     alone = alone.replace("tours.went}", "tours.went, sample: 6}")
     ask(city, alone)
-    assert main(["lint", str(city), "--estimation", "modes"]) == 1
+    assert main(["check", str(city), "--estimation", "modes"]) == 1
     assert "needs the spec's sample: model to draw from" in capsys.readouterr().out
     sampled(city, ", correction: false")
     assert main(["estimate", "modes", str(city)]) == 0, capsys.readouterr()
@@ -640,7 +640,7 @@ def test_a_coefficient_with_the_name_of_a_column_of_the_bundle_is_refused(city, 
     }.items():
         (models / "tour_destination.yaml").write_text(DEST.replace("utilities:\n", f"utilities:\n  - {term}\n"))
         (models / "tour_destination.csv").write_text(f"{csv}{name},,0.5\n")
-        assert main(["lint", str(city), "--estimation", "modes"]) == 1
+        assert main(["check", str(city), "--estimation", "modes"]) == 1
         assert f"tour_destination: a bundle has a column {name} of its own" in capsys.readouterr().out
 
 
@@ -729,7 +729,7 @@ def test_a_size_that_reads_the_choosers_own_destination_is_not_the_alternatives(
 
 def test_the_order_is_the_files_and_a_wrong_one_is_refused(city, capsys):
     ask(city, body("tour_destination", "tour_mode"))
-    assert main(["lint", str(city), "--estimation", "modes"]) == 1
+    assert main(["check", str(city), "--estimation", "modes"]) == 1
     assert "list them as tour_mode, tour_destination" in capsys.readouterr().out
     assert main(["estimate", "modes", str(city)]) == 2
     said = capsys.readouterr().err

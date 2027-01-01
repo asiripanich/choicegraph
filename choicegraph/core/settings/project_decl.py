@@ -86,7 +86,7 @@ class ProjectDecl:
     # a survey project read for an estimation (core.estimation): package -> the steps whose models it reads, which are
     # there whether its package.yaml lists them or not, and choose nothing. None: a project as any other
     estimated: dict[str, tuple[str, ...]] | None = None
-    # a parent's summaries this run cannot work out, left out of the packages: {package: {summary: why}} (core.lint.graph)
+    # a parent's summaries this run cannot work out, left out of the packages: {package: {summary: why}} (core.check.graph)
     dropped: dict[str, dict[str, str]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:

@@ -25,7 +25,7 @@ tour mode people reported. It does not matter whether the survey's package.yaml 
 Without --bundle-only the models are fitted too (core.estimation.estimate), one after the other: the bundle of a model that reads the
 logsum of one fitted before is made with the new values.
 
-`choicegraph lint --estimation mode_2023` finds what would stop it from the files alone.
+`choicegraph check --estimation mode_2023` finds what would stop it from the files alone.
 """
 
 from __future__ import annotations
@@ -47,11 +47,11 @@ from ...machine.files import discard, insist
 from ...spec import ChoiceModel
 from ...spec_tree import CONSTANT_PREFIX
 from ...yaml_lines import at_file, key_lines, shown
+from ..check import surveys
+from ..check.graph import SystemGraph, describe
+from ..check.problems import Problem
+from ..check.ready import files_to_get, missing_skims
 from ..choices.rounds import alternatives
-from ..lint import surveys
-from ..lint.graph import SystemGraph, describe
-from ..lint.problems import Problem
-from ..lint.ready import files_to_get, missing_skims
 from ..packages.depends import ALL, Need, node_id, stored
 from ..packages.extensions import Kind, find_kind, package_roots
 from ..packages.step_changes import Names
@@ -777,7 +777,7 @@ def _columns_there(found: Survey, m: Listed, made: set[tuple[str, str]], project
         if column is None or (table, column) in made:
             continue
         e = project.declarations.entities[table]
-        by_data = bool(decl.data) and table not in decl.inputs  # a data: function makes what lint cannot see
+        by_data = bool(decl.data) and table not in decl.inputs  # a data: function makes what check cannot see
         link = project.declarations.link(table, column)
         at = est.at("models", m.model, key) if key in _keys(est, m) else est.at("models", m.model)
         if not _declared(project, table, column):

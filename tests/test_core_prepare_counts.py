@@ -6,7 +6,7 @@ from polars.testing import assert_frame_equal
 
 import choicegraph
 from blockdata import plan_of
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.steps.step_context import StepContext
 from choicegraph.core.world.snapshot import Snapshot
 from choicegraph.errors import SpecError
@@ -136,7 +136,7 @@ def drivers(step):
         ("count(members, n_people > 1)", "members rows read 'n_people', which persons does not declare"),
     ],
 )
-def test_lint_names_rows_and_columns_that_are_not_there(tmp_path, wrong, told):
+def test_check_names_rows_and_columns_that_are_not_there(tmp_path, wrong, told):
     root = make(tmp_path, {**COUNTS, "n_adults": wrong})
     assert any(told in p for p in describe(root).problems), describe(root).problems
 

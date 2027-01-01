@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 import choicegraph
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.steps.steps import ModelStep
 
 MTC = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
@@ -153,8 +153,8 @@ def test_disaggregate_accessibility_is_ready_to_list_and_fits_the_projects_table
     )
 
 
-@pytest.mark.slow  # lints every MTC model, about 3 s
-def test_the_models_that_are_ready_to_swap_in_lint_clean(tmp_path):
+@pytest.mark.slow  # checks every MTC model, about 3 s
+def test_the_models_that_are_ready_to_swap_in_pass_check(tmp_path):
     root = shutil.copytree(MTC, tmp_path / "mtc", ignore=shutil.ignore_patterns("__pycache__")) / "packages/activitysim"
     steps, cdap = root / "package.yaml", root / "models/cdap.yaml"
     text = steps.read_text()

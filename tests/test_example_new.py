@@ -43,11 +43,11 @@ def test_an_example_is_made_into_a_project_of_its_own_that_reads(name, tmp_path)
 
 @pytest.mark.slow
 @pytest.mark.parametrize("name", examples.examples())
-def test_a_project_of_an_example_passes_lint_before_its_data_are_there(name, tmp_path, capsys):
+def test_a_project_of_an_example_passes_check_before_its_data_are_there(name, tmp_path, capsys):
     folder = make(tmp_path / name, name)
     for part in ("", *examples.examples()[name].write):
         part = Path(part).parent
-        if main(["lint", str(folder / part)]):  # but Brisbane's two tables of probabilities, which come with its data
+        if main(["check", str(folder / part)]):  # but Brisbane's two tables of probabilities, which come with its data
             printed = capsys.readouterr()
             found = (printed.out + printed.err).partition(" problems\n")[2].splitlines()
             said = [line for line in found if line.startswith("  - ")]

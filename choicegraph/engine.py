@@ -285,7 +285,7 @@ def _covers(general: tuple, specific: tuple) -> bool:
 
 def _ties(name: str, rows: list[tuple[tuple, str]], where: str) -> list[str]:
     """Pairs of rows of one parameter that match the same key equally well, with no
-    more specific row to settle it: each is a lint error."""
+    more specific row to settle it: each is an error."""
     out = []
     wild = [(p, idx) for p, idx in rows if ANY in p]
     for i, (a, ia) in enumerate(wild):

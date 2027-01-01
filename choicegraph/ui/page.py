@@ -2,7 +2,7 @@
 and which steps write or read it, and its settings as rows with a value each.
 
 A step without a model (an extension's Python step, a project's own code, trip matrices) is these and nothing more.
-Column by column, the reads and writes are what the step declares; who writes and who reads them is lint's.
+Column by column, the reads and writes are what the step declares; who writes and who reads them is check's.
 """
 
 from __future__ import annotations

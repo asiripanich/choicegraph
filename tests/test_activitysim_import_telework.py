@@ -64,7 +64,7 @@ def test_a_worker_draws_the_hours_of_a_range_from_the_table_of_shares(tmp_path):
     pl.DataFrame({"zone_id": [1], "TOTHH": [n]}).write_csv(data / "land_use.csv")
     settings = out / "project.yaml"
     settings.write_text("".join(x for x in settings.read_text().splitlines(True) if not x.startswith("skims")))
-    assert cli(["lint", str(out)]) == 0
+    assert cli(["check", str(out)]) == 0
     assert not cli(["run", str(out), "--inputs-dir", str(data), "--no-compile"])
     got = cg.load(out / "runs/base").world.snapshot().table("persons")
     seen = got.group_by("ptype", "has_in_home_work_activity", "telework_duration_category", "telework_duration_hours")

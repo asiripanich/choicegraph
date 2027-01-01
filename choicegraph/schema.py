@@ -1,4 +1,4 @@
-"""JSON Schemas for choicegraph's YAML files, and the checks of a file that lint and the loaders run with them.
+"""JSON Schemas for choicegraph's YAML files, and the checks of a file that check and the loaders run with them.
 
 Fourteen kinds of file have a schema: ``project.yaml``, ``local.yaml``, ``package.yaml``, ``entities.yaml``,
 ``summaries.yaml``, ``constants.yaml``, ``segments.yaml``, a scenario (``scenarios/*.yaml``), a study (``studies/*.yaml``),
@@ -8,7 +8,7 @@ that read JSON Schema check and complete these files as you type; ``choicegraph 
 points VS Code at them.
 
 The schemas name every key the loaders read, so a key they don't know (a typo such as
-``nestz:``) is a lint problem with its file and line (:func:`check`). A value of the wrong
+``nestz:``) is a problem with its file and line (:func:`check`). A value of the wrong
 type stops the load of its file too (:func:`expect`). Values that need more than a
 shape (expressions, alternatives, file names) are still checked by the loaders.
 
@@ -485,7 +485,7 @@ CHECK = obj(
 NOT_IMPORTED = {
     "type": "array",
     "items": STR,
-    "description": "rows the ActivitySim importer could not convert (import_report.md); lint fails until you write them and delete this key",
+    "description": "rows the ActivitySim importer could not convert (import_report.md); check fails until you write them and delete this key",
 }
 
 ENTITY = obj(
@@ -792,7 +792,7 @@ CHOICE_SPEC = obj(
                     ),
                     "check": described(
                         obj({k: {"type": "object", "additionalProperties": NUM} for k in UNITS}),
-                        "skims that lint raises a little to see that money and minutes are right, and how much one of each is: "
+                        "skims that check raises a little to see that money and minutes are right, and how much one of each is: "
                         "{money: {TOLL: 0.01}} for a toll in cents",
                         "Skims to check them with",
                     ),
@@ -1684,7 +1684,7 @@ def problems(data, kind: str) -> list[str]:
 
 @functools.lru_cache(maxsize=512)
 def _of_file(path: Path, text: str, kind: str) -> list[Slip]:
-    """How a file with this text breaks its schema, worked out once: what reads the file asks first, then lint."""
+    """How a file with this text breaks its schema, worked out once: what reads the file asks first, then check."""
     if kind == "step":  # a file with something else than a spec below the step's settings (write_tables' tables)
         return [s for s in _of_file(path, text, "model") if s.path and s.path[0] in STEP_KEYS]
     return _slips(parsed(path, text), kind)

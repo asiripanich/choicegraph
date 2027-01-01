@@ -8,7 +8,7 @@ import polars as pl
 import pytest
 import yaml
 
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.steps.package_files import load_package
 from choicegraph.extensions.activitysim.importer.project import import_project
 from mtcdata import asim_configs, copy_slice
@@ -50,7 +50,7 @@ def _derived(imported, table: str) -> dict:
     ]
 
 
-def test_every_row_and_every_model_is_imported_and_lints_clean(imported):
+def test_every_row_and_every_model_is_imported_and_passes_check(imported):
     out, report = imported
     assert sum(m.unconverted for m in report.models) == 0
     assert not [m for m in report.models if m.note.startswith(("not imported", "no choicegraph step"))]
@@ -126,7 +126,7 @@ def test_accessibilities_that_the_step_cannot_make_are_a_line_of_the_report(tmp_
     report = import_project([more, extended, asim_configs("prototype_mtc")], tmp_path / "out")
     line = next(m for m in report.models if m.model == "compute_disaggregate_accessibility")
     assert line.note.startswith("not imported: disaggregate_accessibility.yaml: the zones are drawn by weight")
-    (problem,) = describe(tmp_path / "out").problems  # lint fails for the model, and the rest of the project is whole
+    (problem,) = describe(tmp_path / "out").problems  # check fails for the model, and the rest of the project is whole
     assert problem.startswith("entities.yaml: households: ") and "compute_disaggregate_accessibility: " in problem
 
 

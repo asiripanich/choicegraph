@@ -237,7 +237,7 @@ function App() {
         const next = o.steps.find((s) => s.package === (step && step.package) && s.index >= (args.index || 0)) || o.steps[0];
         if (next) visit(stepAddress(next.id), true);
       }
-      if (out.step && !out.step.checked) later.current = setTimeout(loadAll, 600);  // lint looks again once the typing rests
+      if (out.step && !out.step.checked) later.current = setTimeout(loadAll, 600);  // check looks again once the typing rests
       else loadAll();  // the run order's marks and the problem count
       return true;
     } catch (e) {
@@ -256,7 +256,7 @@ function App() {
       const out = await api("edit", args);
       written(out.changes);
       setNotice(null);
-      await loadAll();  // the run order and lint's problems, and the open step again
+      await loadAll();  // the run order and check's problems, and the open step again
       return out;
     } catch (e) {
       failed(e);
@@ -275,8 +275,8 @@ function App() {
       const out = await api(to, body);
       written(out.changes);
       setNotice(null);
-      setProject((p) => p && { ...p, looking: true });  // what lint found was found before this edit
-      later.current = setTimeout(loadAll, 600);  // lint looks once the typing rests
+      setProject((p) => p && { ...p, looking: true });  // what check found was found before this edit
+      later.current = setTimeout(loadAll, 600);  // check looks once the typing rests
       return out;
     } catch (e) {
       (e.stopped ? failed : refused)(e);
@@ -305,7 +305,7 @@ function App() {
       written(out.changes);
       if (what.turned) renamed();
       if (out.step && here.current === from) {
-        if (!out.step.error) edited(out.step);  // not only once lint has looked
+        if (!out.step.error) edited(out.step);  // not only once check has looked
         else if (!out.step.unread && isStep(from.id)) location.hash = ADD;  // a step that was added is out of the run again
       }
       setNotice(null);

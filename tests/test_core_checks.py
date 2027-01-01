@@ -7,7 +7,7 @@ import yaml
 import choicegraph
 from choicegraph import DataError, SpecError
 from choicegraph.cli import main as cli
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.packages.columns import ColumnDecl, parse_attrs, parse_checks
 from choicegraph.core.world.checks import column_problems
 from projects import write_project
@@ -121,7 +121,7 @@ def test_a_formula_that_cannot_be_worked_out_is_reported(tmp_path):
     assert "could not be worked out" in lines[2]
 
 
-def test_lint_reports_codes_that_do_not_exist(tmp_path):
+def test_check_reports_codes_that_do_not_exist(tmp_path):
     bad = ENTITIES.replace("ptype == 2}", "ptype == 3, alone: household.size == 1 and plan == 'Z'}")
     bad = bad.replace("size == count(members)", "\"size >= count(members, ptype == '1')\"")
     problems = describe(project(tmp_path, entities=bad)).problems
@@ -131,7 +131,7 @@ def test_lint_reports_codes_that_do_not_exist(tmp_path):
     assert any("households.checks[0]: compares ptype with '1'" in p for p in problems)
 
 
-def test_lint_reports_codes_in_a_spec(tmp_path):
+def test_check_reports_codes_in_a_spec(tmp_path):
     proj = project(tmp_path)
     pkg = proj / "packages" / "p"
     (pkg / "package.yaml").write_text("package: p\nsteps:\n  - {model: m.yaml, as: choice}\n")
@@ -151,7 +151,7 @@ def test_lint_reports_codes_in_a_spec(tmp_path):
 
 
 @pytest.mark.parametrize("wrong, right", [("a", "b"), ("b", "a")])
-def test_lint_reports_codes_in_an_attribute_of_any_alternative(tmp_path, wrong, right):
+def test_check_reports_codes_in_an_attribute_of_any_alternative(tmp_path, wrong, right):
     """Every alternative's utility has the same text; the attribute it names differs."""
     proj = project(tmp_path)
     pkg = proj / "packages" / "p"

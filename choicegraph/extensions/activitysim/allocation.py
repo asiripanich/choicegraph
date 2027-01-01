@@ -110,7 +110,7 @@ def logged(model, options) -> dict[str, dict[str, float]]:
 
 
 def writes(model, options) -> list[str]:
-    """The chosen vehicle's type and kept columns for each occupancy level, for lint and the graph."""
+    """The chosen vehicle's type and kept columns for each occupancy level, for check and the graph."""
     names = [f"{options['prefix']}_{_suffix(level)}" for level in options["levels"]]
     names += [f"{n}_{c}" for n in names for c in options["keep"]]
     return [f"{model.choosers}.{n}" for n in names]

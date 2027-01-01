@@ -32,7 +32,7 @@ from typing import Any
 import numpy as np
 import polars as pl
 
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.project import Project
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.machine.memory import memory
@@ -250,7 +250,7 @@ def held(project: Project) -> dict[str, int]:
 
 
 def make_project(project_dir: str | Path, run_dir: str | Path, options: dict[str, Any]) -> Project:
-    """The project as `choicegraph run` builds it, with no choice reasons logged. The run's lint
+    """The project as `choicegraph run` builds it, with no choice reasons logged. The run's check
     (describe) is made here, outside any step's time, as the command does before it runs."""
     project = Project(
         ProjectDecl.load(project_dir),

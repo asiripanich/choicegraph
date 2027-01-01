@@ -1,5 +1,5 @@
 """What a project holds and nothing uses: a package no flow runs, a spec no step reads, a coefficient row or a name under
-`labels:` that no term reads. `choicegraph lint` says so (core.lint.graph), since each of them looks fine and quietly
+`labels:` that no term reads. `choicegraph check` says so (core.check.graph), since each of them looks fine and quietly
 does nothing."""
 
 from __future__ import annotations

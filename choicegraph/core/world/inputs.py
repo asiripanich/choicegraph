@@ -529,7 +529,7 @@ def link_column(d: InputDecl, link: str, columns: Collection[str]) -> str:
 def input_problems(
     entries: dict[str, InputDecl], decl, folders: Sequence[Path], options: dict, places: Mapping[str, str]
 ) -> list[str]:
-    """What lint can say of inputs: without reading any file, the names that cannot be right. places: as in
+    """What check can say of inputs: without reading any file, the names that cannot be right. places: as in
     `parse_inputs`."""
     out = []
     for table, d in entries.items():
@@ -583,11 +583,11 @@ def file_columns(path: Path, comment: str | None) -> list[str] | None:
             return list(pl.read_parquet_schema(path))
         return pl.read_csv(path, n_rows=0, comment_prefix=comment).columns
     except (OSError, pl.exceptions.PolarsError):
-        return None  # a file lint cannot read is for the run to report
+        return None  # a file check cannot read is for the run to report
 
 
 def _there(d: InputDecl | None, root: Path, options: dict) -> tuple[Path, list[str]] | None:
-    """An entry's file and its columns, None when lint cannot see them."""
+    """An entry's file and its columns, None when check cannot see them."""
     if d is None or d.file is None:
         return None
     try:
@@ -634,7 +634,7 @@ def need_problems(
                 f"project.yaml: inputs: no entry fills {table}, whose {names} are read first by {found[0].first}"
             )
             continue
-        there = _there(d, root, options) if d.python is None else None  # an adapter makes columns lint cannot see
+        there = _there(d, root, options) if d.python is None else None  # an adapter makes columns check cannot see
         if there is None:
             continue
         path, columns = there

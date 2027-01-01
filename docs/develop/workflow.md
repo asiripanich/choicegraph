@@ -62,7 +62,7 @@ the end. A new push to a pull request stops the round of the one before.
 `nightly.yml` fits the estimation example at night. It skips a night when nothing but documentation changed on `main` since the last
 run that passed, so a failed night is run again until it passes. You can also start it by hand (Actions > nightly > Run workflow).
 A pull request that changes only documentation gets the strict docs build, the lint and the tests that read the docs instead.
-Before a release is uploaded to PyPI, its wheel is installed in a new environment and makes and lints a starter project.
+Before a release is uploaded to PyPI, its wheel is installed in a new environment and makes and checks a starter project.
 `scripts/container_checks.sh` runs the same lint and test jobs on your own machine.
 
 </details>

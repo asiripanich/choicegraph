@@ -159,7 +159,7 @@ def _read_back(before: str, after: str, spec: Path, find: Callable[[str], Path],
 
     now, was = load(after), load(before)
     if isinstance(was, str):
-        return after  # a fault that stood there before, or a spec of an extension's own kind: lint says so
+        return after  # a fault that stood there before, or a spec of an extension's own kind: check says so
     if isinstance(now, str):
         raise EditError(f"nothing was written: {now}")
     gone = names_to_label(was) - names_to_label(now) if less and now.labels else set()

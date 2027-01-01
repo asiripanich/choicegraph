@@ -15,9 +15,9 @@ import pytest
 
 import choicegraph
 from choicegraph.cli import main
+from choicegraph.core.check.graph import describe
 from choicegraph.core.diary import places, shapes
 from choicegraph.core.diary.places import Places
-from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.settings.zone_map import ZoneMap
 from choicegraph.core.status import status
@@ -389,7 +389,7 @@ def test_the_file_may_be_where_local_yaml_has_the_inputs(tmp_path):
     assert ProjectDecl.load(root).zone_map.file.resolve() == file and not notes(root)
 
 
-def test_lint_says_what_is_wrong_with_the_file_and_passes(tmp_path):
+def test_check_says_what_is_wrong_with_the_file_and_passes(tmp_path):
     fetch = "fetch: {the shapes: {files: [zones.geojson], command: get-them}}\n"
     root = project(tmp_path / "region", MAP + fetch)
     (note,) = notes(root)
@@ -405,7 +405,7 @@ def test_lint_says_what_is_wrong_with_the_file_and_passes(tmp_path):
     assert note.startswith("map: of: names district, which is not among the columns of zones in entities.yaml")
 
 
-def test_lint_says_when_no_property_is_called_as_the_key_and_the_block_names_none(tmp_path):
+def test_check_says_when_no_property_is_called_as_the_key_and_the_block_names_none(tmp_path):
     root = project(tmp_path / "region", "map: {zones: inputs/zones.geojson}\n")
     file = shapes_of(root)
     (note,) = notes(root)

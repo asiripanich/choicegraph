@@ -986,7 +986,7 @@ def _walk_all(body: ast.AST) -> list[ast.AST]:
 def _walk_own(body: ast.AST) -> list[ast.AST]:
     """The nodes of ast.walk, in a depth-first order, without descending into shared local trees (checked when
     defined) and without the Load/Store contexts, which hold nothing. Written out rather than with
-    ast.iter_child_nodes: big specs walk millions of nodes, and the generators were most of a lint's time."""
+    ast.iter_child_nodes: big specs walk millions of nodes, and the generators were most of a check's time."""
     out = []
     stack = [body]
     while stack:

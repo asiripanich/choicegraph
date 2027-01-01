@@ -15,7 +15,7 @@ Read a spec with `_yaml.read_spec_yaml`, which drops those keys. How shadow pric
 step as `options["shadow_pricing"]`. A step written out in package.yaml still loads (the test city uses it), but starters, examples and docs use names.
 
 An extension ships whole steps that need no spec in `STEPS` (`ExtensionStep`, `core/packages/extensions.py`); a package named after the extension lists one by
-name, another says `use: <extension>.<step>` in its file, with settings under `with:`. Its reads, writes and skims come from its settings, which lint checks.
+name, another says `use: <extension>.<step>` in its file, with settings under `with:`. Its reads, writes and skims come from its settings, which `check` checks.
 
 ActivitySim's code between its models (vehicles, school escorting, trip retries, trip matrices, ...) is such steps (`extensions/activitysim/steps.py`):
 a starter lists the step's name, never `python:` with hand-written reads:/writes: for the extension's own code.
@@ -39,4 +39,4 @@ package only to carry columns. A project that extends another changes one step's
 `choicegraph new` (`core/new.py`) copies every file of a starter, and of a project that extends another makes one project with the files of both;
 with `--extends` the project.yaml holds only `extends:`. At its end either lists the settings that people change most, as comments: a few that any
 project may have, and those of the starter's `new.yaml`, which is YAML as a project that extends the starter would write it. `tests/test_new.py`
-lints every starter with the comments taken off, so what they show must work as it stands.
+checks every starter with the comments taken off, so what they show must work as it stands.

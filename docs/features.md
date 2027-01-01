@@ -27,7 +27,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | Read a model's terms and coefficients | ✅ `load_spec`, `load_coefficients` | ✅ `spec show`, `coefficients` | ✅ Models | ✅ `coefficients` |
 | See the tables and their columns | ✅ `Project.view` | ✅ `tables` | ✅ Project › Tables and columns | ○ |
 | See what feeds what | ✅ `Project.graph` | ✅ `graph`, `trace` | ✅ Run, Models | ○ |
-| Check for mistakes before a run | ○ | ✅ `lint` | ✅ Models, Run | ○ |
+| Check for mistakes before a run | ○ | ✅ `check` | ✅ Models, Run | ○ |
 
 ## Change the model
 

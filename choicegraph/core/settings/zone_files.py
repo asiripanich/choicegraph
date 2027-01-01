@@ -5,7 +5,7 @@
     GeoPackage   .gpkg, one layer of it
     GeoParquet   .parquet, .geoparquet
 
-`read` gives all that such a file says of its shapes, and `look` what lint wants to know, from the first part of a file. No GIS
+`read` gives all that such a file says of its shapes, and `look` what check wants to know, from the first part of a file. No GIS
 library is needed: a GeoPackage is an SQLite file, a GeoParquet file one that Polars reads, and both keep a shape in the same few bytes (WKB).
 
 Shapes stay in the coordinates that the file has, as a map is flat: what counts of a coordinate system is whether it is in

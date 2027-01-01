@@ -9,7 +9,7 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.packages.contract import Contract
 from choicegraph.core.packages.depends import lacking
 from choicegraph.core.steps.step_context import StepContext
@@ -188,7 +188,7 @@ def test_a_table_step_is_given_only_the_columns_its_reads_name(tmp_path):
     assert sorted(_got(tmp_path)["table_step"]) == ["age", "person_id", "weight"]
 
 
-def test_lint_names_a_column_read_that_nothing_declares(tmp_path):
+def test_check_names_a_column_read_that_nothing_declares(tmp_path):
     project(tmp_path, ["python:some:persons.nobody"])
     problems = describe(tmp_path).problems
     assert any("persons.nobody" in p and "does not declare" in p for p in problems), problems

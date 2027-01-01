@@ -70,19 +70,19 @@ def unfitted(tmp_path_factory):
 
 @pytest.mark.parametrize("name", ESTIMATIONS)
 def test_an_estimation_has_no_problems(name, unfitted, capsys):
-    assert main(["lint", str(unfitted), "--estimation", name]) == 0
+    assert main(["check", str(unfitted), "--estimation", name]) == 0
     assert f"{name}: no problems" in capsys.readouterr().out
 
 
 def test_the_home_that_plans_together_has_no_problems(unfitted, capsys):
     """tasha/: its own models, and the steps in Python that call them."""
-    assert main(["lint", str(unfitted.parent / "tasha")]) == 0
+    assert main(["check", str(unfitted.parent / "tasha")]) == 0
     assert "tasha: no problems" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("name", TOGETHER)
 def test_an_estimation_of_the_home_that_plans_together_has_no_problems(name, unfitted, capsys):
-    assert main(["lint", str(unfitted.parent / "tasha"), "--estimation", name]) == 0
+    assert main(["check", str(unfitted.parent / "tasha"), "--estimation", name]) == 0
     assert f"{name}: no problems" in capsys.readouterr().out
 
 
@@ -103,7 +103,7 @@ def test_the_small_one_of_the_browser_tab_has_no_problems(tmp_path, monkeypatch,
     made = tmp_path / "brisbane"
     page.make_brisbane(made, tmp_path / "data.tar.gz")
     assert (made / "inputs/README.md").is_file() and (made / "survey/inputs/trips.csv").is_file()
-    assert main(["lint", str(made)]) == 0
+    assert main(["check", str(made)]) == 0
     assert "brisbane: no problems" in capsys.readouterr().out
     for name, says in page.ESTIMATIONS.items():
         its = estimation.read(ProjectDecl.load(made).chain, name)
@@ -143,8 +143,8 @@ def test_an_activity_goes_where_the_day_has_room_or_is_left_out(planner):
 
 @pytest.mark.slow
 def test_the_fitted_and_the_calibrated_values_belong_to_the_models_of_a_run(tmp_path, capsys):
-    """Of project/ and of calibrated/, which extends it: lint checks the rows of both."""
-    assert main(["lint", str(_copy(tmp_path).parent / "calibrated")]) == 0
+    """Of project/ and of calibrated/, which extends it: check checks the rows of both."""
+    assert main(["check", str(_copy(tmp_path).parent / "calibrated")]) == 0
     assert "no problems" in capsys.readouterr().out
 
 

@@ -94,7 +94,7 @@ def test_the_keys_must_agree(tmp_path):
         ProjectDecl.load(child).declarations()
 
 
-def test_lint_lists_the_columns_a_project_adds_and_does_not_call_it_a_replacement(tmp_path):
+def test_check_lists_the_columns_a_project_adds_and_does_not_call_it_a_replacement(tmp_path):
     parent = copy_city(tmp_path / "parent")
     child = child_of(parent, tmp_path / "child")
     add_entities(child, ADDS)

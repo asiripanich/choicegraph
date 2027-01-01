@@ -21,7 +21,7 @@ uv run pytest -q --runslow --cov                                   # tests with 
 uv run choicegraph graph PROJECT                                   # draw the model system: entities, links, models, inputs and run order
 uv run choicegraph ui PROJECT                                      # open the project in the app, in your browser: the run order, each model's utilities and coefficients
 uv run choicegraph mcp PROJECT                                     # let an AI program on this computer, such as the Claude desktop app, read a project's totals, write scenarios and run them (Model Context Protocol; needs choicegraph[mcp])
-uv run choicegraph lint PROJECT                                    # check declarations, models, links and measures without loading data
+uv run choicegraph check PROJECT                                   # check declarations, models, links and measures without loading data
 uv run choicegraph estimate NAME PROJECT                           # experimental: fit a model's coefficients to what a survey's people chose
 uv run choicegraph config PROJECT                                  # print what project.yaml resolves to, each value with the file it came from (no run)
 uv run choicegraph list PROJECT                                    # list the project's saved runs: name, status, time, memory, households, disk
@@ -62,12 +62,12 @@ choicegraph/                                         # package root: spec compil
 choicegraph/chat/                                    # `choicegraph mcp`: a project for an AI chat over the Model Context Protocol. server.py has the tools and is the only file that imports the SDK (an extra); chart.html and map.html are what a chat app shows, and page.py puts the parts of the app that draw a map into the second
 choicegraph/core/                                    # A project and its run: what its files declare, the tables, the steps, and what a run leaves.
 choicegraph/core/calibration/                        # A calibration: passes of a run from a checkpoint, the solve that moves the shifts, and its report.
+choicegraph/core/check/                              # The model system as a graph, without its data: its problems (`choicegraph check`), its drawings and its traces.
+choicegraph/core/check/graph_page/                   # the drawing of the model system: the page of `choicegraph graph -o page.html` and the Run screen of `choicegraph ui`
 choicegraph/core/choices/                            # Running a choice model on rows of choosers: in chunks, in rounds, among entities, with shadow prices.
 choicegraph/core/dashboard/                          # The scenario dashboard: many saved runs beside a base, for everyone or for one part of the population.
 choicegraph/core/diary/                              # One household of a saved run: its people, their day, and every choice behind it.
 choicegraph/core/estimation/                         # Fitting the coefficients of a project's models to what the people of a survey chose.
-choicegraph/core/lint/                               # The model system as a graph, without its data: its problems (`choicegraph lint`), its drawings and its traces.
-choicegraph/core/lint/graph_page/                    # the drawing of the model system: the page of `choicegraph graph -o page.html` and the Run screen of `choicegraph ui`
 choicegraph/core/packages/                           # What a package of a project declares, and the checks of it: tables, links, steps, extensions and the run order.
 choicegraph/core/panels/                             # What each model and each summary of a run shows as a table, for everyone or under any filter.
 choicegraph/core/parallel/                           # One run in blocks of households, on several processes: the plan, the phases, the processes and the memory budget.

@@ -7,7 +7,7 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.packages import extensions
 from choicegraph.errors import SpecError
 from citydata import copy_city
@@ -103,7 +103,7 @@ def test_kind_runs_the_projects_spec(project):
     assert cg.log.frame.filter(pl.col("model") == "tour_mode").height > 0
 
 
-def test_graph_shows_the_kind_and_lints_unknown_ones(project):
+def test_graph_shows_the_kind_and_checks_unknown_ones(project):
     proj, pkg = project
     g = describe(proj)
     assert not g.problems, g.problems
@@ -144,7 +144,7 @@ def test_kind_can_write_columns_instead_of_choosing(project):
     assert tours["even"].to_list() == (tours["tour_id"] % 2 == 0).to_list()
 
 
-def test_a_kind_that_fails_is_a_lint_problem_not_silence(project):
+def test_a_kind_that_fails_is_a_check_problem_not_silence(project):
     proj, pkg = project
     pkg.write_text(pkg.read_text().replace("fakeext.plain", "fakeext.broken"))
     problems = describe(proj).problems
@@ -178,7 +178,7 @@ def test_every_function_of_a_kind_gets_the_settings_its_options_returns(project)
         ("forgets", "{sample: 30}", "options() of kind 'plain' returned None; it returns the settings, a dict"),
     ],
 )
-def test_a_bad_setting_is_a_lint_problem_and_stops_the_run(project, kind, given, says):
+def test_a_bad_setting_is_a_check_problem_and_stops_the_run(project, kind, given, says):
     proj, pkg = project
     pkg.write_text(pkg.read_text().replace("fakeext.plain", f"fakeext.{kind}").replace("{sample: 30}", given))
     says = f"tour_mode (kind fakeext.{kind}): {says}"

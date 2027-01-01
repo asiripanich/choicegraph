@@ -5,8 +5,8 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core.lint.graph import describe
-from choicegraph.core.lint.render import to_html, to_svg
+from choicegraph.core.check.graph import describe
+from choicegraph.core.check.render import to_html, to_svg
 from choicegraph.core.tables import expr as cexpr
 from choicegraph.errors import SpecError
 from citydata import add_step, copy_city

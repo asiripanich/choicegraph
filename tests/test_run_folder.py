@@ -488,10 +488,10 @@ def test_list_shows_the_projects_runs_and_names_stand_for_their_folders(city, ra
     rows = [line.split() for line in capsys.readouterr().out.splitlines()]
     assert rows[0][:2] == ["name", "status"]
     assert {r[0]: r[1] for r in rows[1:]} == {"base": "finished", "half": "stopped", "second": "finished"}
-    # a name stands for runs/NAME; a path that exists wins; lint and status need no project argument
+    # a name stands for runs/NAME; a path that exists wins; check and status need no project argument
     assert main(["status", "second"]) in (0, 1)
     capsys.readouterr()
-    assert main(["lint"]) == 0
+    assert main(["check"]) == 0
     assert main(["explain", "nope", "m"]) == 2
     err = capsys.readouterr().err
     assert "no run named nope" in err and "base" in err and "second" in err

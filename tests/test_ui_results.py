@@ -5,7 +5,7 @@ import json
 import pytest
 
 from choicegraph.cli import main
-from choicegraph.core.lint import graph
+from choicegraph.core.check import graph
 from choicegraph.core.status import status
 from choicegraph.errors import SpecError
 from choicegraph.ui.results import read_csv

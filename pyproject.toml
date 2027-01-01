@@ -78,7 +78,7 @@ include = ["choicegraph*"]
 
 [tool.setuptools.package-data]
 choicegraph = ["py.typed"]   # type checkers read the package's own hints
-"choicegraph.core.lint" = ["graph_page/*", "tables_page/*"]   # what `choicegraph graph -o page.html` and `tables -o page.html` are made of
+"choicegraph.core.check" = ["graph_page/*", "tables_page/*"]   # what `choicegraph graph -o page.html` and `tables -o page.html` are made of
 "choicegraph.skills" = ["*/SKILL.md", "*/reference/*.md"]   # the agent skills (scripts/update_skills.py writes reference/)
 "choicegraph.chat" = ["*.html"]   # what a chat app shows with an answer (`choicegraph mcp`)
 "choicegraph.core" = ["examples.yaml"]   # what a new project can be made from, beside the starters

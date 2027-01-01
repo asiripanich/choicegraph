@@ -84,7 +84,7 @@ These were decided by the project owner. Don't change them without being asked.
   all ported models together, before the coverage table.
 - **Alpha:** no backward compatibility, no aliases, no shims. Rename and delete freely.
 - **Specs are YAML only; coefficients are CSV.** The Python spec builder is retired. Only the few values that a project or
-  a scenario changes over a model's CSV may stand in YAML (`coefficients:`), and lint says what each goes over.
+  a scenario changes over a model's CSV may stand in YAML (`coefficients:`), and `check` says what each goes over.
 - **Python only in four places a YAML file names:** steps with `reads`/`writes`,
   `prepare` functions, input adapters, summary functions.
 - **Inputs are named in YAML.** `inputs:` in project.yaml says which file fills which table

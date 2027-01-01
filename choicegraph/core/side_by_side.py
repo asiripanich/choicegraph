@@ -32,6 +32,7 @@ from ..machine import cores as _cores, interrupt
 from ..machine.locks import lock_file
 from ..machine.memory import parse_memory
 from ..machine.spawn import python
+from .check.graph import describe
 from .launch import (
     NotRun,
     base_folder,
@@ -42,7 +43,6 @@ from .launch import (
     refuse_unready,
     starts_warm,
 )
-from .lint.graph import describe
 from .parallel import budget
 from .reporting.colour import mark, show
 from .saved import runs, seeds, study_runs, warm
@@ -413,12 +413,12 @@ def _in_turn(several: list[_Scenario], todo: list[Run], takes_steps: bool) -> No
 
 
 def _set_aside(args, several: list[_Scenario]) -> None:
-    """Make room for the runs of the seeds, once lint has found no problem in any scenario."""
+    """Make room for the runs of the seeds, once check has found no problem in any scenario."""
     for s in several:
         options = option_pairs(args.option, "--option")
         graph = describe(args.project, package_list(args.packages), options, flow=args.flow, scenario=s.name)
         if graph.problems:
-            raise NotRun("lint found problems, so nothing was run:", graph.problems)
+            raise NotRun("check found problems, so nothing was run:", graph.problems)
         refuse_unready(graph)
     for s, replaced in zip(several, runs.prepare_each([s.folder for s in several])):
         s.replaced = replaced

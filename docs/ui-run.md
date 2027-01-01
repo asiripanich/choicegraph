@@ -79,7 +79,7 @@ the project's options.
 
 Start the run waits for two things:
 
-- **No problems found.** The app makes the check of [`choicegraph lint`](cli.md#lint), and lists each problem with a link to its step.
+- **No problems found.** The app makes the check of [`choicegraph check`](cli.md#check), and lists each problem with a link to its step.
 - **Everything the run needs is on this machine.** When a data file or a Python package is missing, the tab shows the command that brings it:
 
 ![the Run tab of a new project: its data files are missing, with the command that downloads them, and the buttons Get it and Copy under it](ui-to-get.png)

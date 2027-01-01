@@ -1,7 +1,7 @@
-"""`choicegraph lint` points at a coefficient of -999 or lower that a spec uses: such a term computes
+"""`choicegraph check` points at a coefficient of -999 or lower that a spec uses: such a term computes
 utilities for an alternative that can never win, where `availability:` skips it."""
 
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from citydata import copy_with_destination
 
 
@@ -9,7 +9,7 @@ def _notes(g) -> list[str]:
     return [n for n in g.notes if "at or below -999" in n]
 
 
-def test_lint_notes_a_used_coefficient_at_minus_999(tmp_path):
+def test_check_notes_a_used_coefficient_at_minus_999(tmp_path):
     proj = copy_with_destination(tmp_path / "proj")
     assert not _notes(describe(proj))
     csv = proj / "packages" / "travel" / "models" / "tour_destination.csv"

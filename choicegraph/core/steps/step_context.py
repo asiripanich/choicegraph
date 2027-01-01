@@ -939,7 +939,7 @@ class SkimVersionWriter:
             self._ctx.contract.write_skim(name)
         scaling = self._ctx.project.decl.scaling
         if scaling is not None and (problems := scaling.written([name], self._ctx.step.label)):
-            raise SpecError(problems[0])  # lint says so before a run; a project opened in Python is not linted
+            raise SpecError(problems[0])  # check says so before a run; a project opened in Python is not checked
         state = self._ctx.project._loop
         if state is not None and period is not None:  # how far this skim moved, for the loop's summary
             skims = self._ctx.project.world.current_skims()
@@ -964,7 +964,7 @@ class SkimVersionWriter:
 
 class DeclaredSkims:
     """A python step's window on the skims: only the matrices it declared, so
-    lint, the graph and prefetching see every skim a step reads."""
+    check, the graph and prefetching see every skim a step reads."""
 
     def __init__(self, skims, declared: list[str], where: str):
         self._s, self._declared, self._where = skims, list(declared), where

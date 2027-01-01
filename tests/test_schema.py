@@ -1,4 +1,4 @@
-"""JSON Schemas for the YAML files: editors read them, lint checks them."""
+"""JSON Schemas for the YAML files: editors read them, check checks them."""
 
 import functools
 import json
@@ -14,10 +14,10 @@ import yaml
 
 from choicegraph._yaml import SOLVE_KEYS, read_yaml
 from choicegraph.cli import main as cli
+from choicegraph.core.check.graph import describe
 from choicegraph.core.choices.capacity import EntityShadowPrice, Solve
 from choicegraph.core.choices.models import load_model
 from choicegraph.core.estimation import estimate, estimation
-from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings import calibration, local, parameters
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.steps.package_files import load_package
@@ -253,7 +253,7 @@ def test_every_form_of_step_takes_a_stage():
         assert problems({"steps": [{**step, "stage": 3}]}, "package") != []
 
 
-def test_lint_reports_an_unknown_key_by_file_and_line(tmp_path, monkeypatch):
+def test_check_reports_an_unknown_key_by_file_and_line(tmp_path, monkeypatch):
     root = tmp_path / "city"
     shutil.copytree(CITY, root, ignore=shutil.ignore_patterns("output*", "__pycache__"))
     monkeypatch.chdir(root)
@@ -265,7 +265,7 @@ def test_lint_reports_an_unknown_key_by_file_and_line(tmp_path, monkeypatch):
     assert any(p.startswith(f"packages/travel/models/tour_mode.yaml:{line}: nestz: unknown key") for p in found), found
 
 
-def test_lint_checks_the_specs_a_spec_names(tmp_path):
+def test_check_checks_the_specs_a_spec_names(tmp_path):
     root = copy_city(tmp_path / "city")
     models = root / "packages" / "travel" / "models"
     spec = (models / "tour_mode.yaml").read_text()
@@ -371,12 +371,12 @@ def test_a_wrong_type_at_any_place_is_refused_by_its_file(tmp_path):
         ("packages/travel/models/tour_mode.yaml", "unit: tours", "unit: 3", "unit: expected a string, got an integer"),
     ],
 )
-def test_lint_says_where_a_type_is_wrong(tmp_path, capsys, file, old, new, said):
+def test_check_says_where_a_type_is_wrong(tmp_path, capsys, file, old, new, said):
     root = copy_city(tmp_path / "city")
     text = (root / file).read_text()
     assert old in text
     (root / file).write_text(text.replace(old, new, 1))
-    assert cli(["lint", str(root)]) != 0
+    assert cli(["check", str(root)]) != 0
     out = capsys.readouterr()
     assert said in out.out + out.err
 

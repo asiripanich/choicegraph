@@ -45,7 +45,7 @@ class Meanings:
         for step in (s for name in self.packages for s in decl.packages[name].steps if isinstance(s, ModelStep)):
             try:
                 model = step.load()
-            except ChoicegraphError:  # lint and the run say what is wrong with it: the others have their texts
+            except ChoicegraphError:  # check and the run say what is wrong with it: the others have their texts
                 continue
             table = getattr(model, "alternatives_from", None)
             for named, path in (getattr(model, "files", None) or {}).items():

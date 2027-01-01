@@ -121,7 +121,7 @@ many rows, how links are stored, and values one package publishes for another.
 ### What a column holds
 
 `attrs` can be a mapping that says what each column holds. A run then checks the inputs
-against it, lint checks the specs, and `choicegraph tables` describes the tables:
+against it, `check` checks the specs, and `choicegraph tables` describes the tables:
 
 ```yaml
 entities:
@@ -145,7 +145,7 @@ entities:
 - **type** is `int`, `float`, `bool` or `str`. A column with neither a type nor codes is
   not checked, so a project can add types one at a time.
 - **min** and **max** are the smallest and largest values allowed.
-- **codes** lists every value the column may hold, or maps each one to what it means. Lint
+- **codes** lists every value the column may hold, or maps each one to what it means. `check`
   reports a spec or a formula that compares the column with any other value, such as
   `ptype == 9`.
 - **missing: ok** allows rows with no value. Without it, a missing value is an error.
@@ -201,4 +201,4 @@ source and target keys.
 A package can publish a measure for other packages to read, such as accessibility
 by zone and purpose. The travel package declares it publishes `logsum` by zone and
 purpose; land use reads it in a utility as `travel.logsum(zone, purpose=work)`.
-`lint` reports a measure that a package reads but no loaded package publishes.
+`check` reports a measure that a package reads but no loaded package publishes.

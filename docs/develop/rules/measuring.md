@@ -8,6 +8,6 @@ rather than writing a harness; it makes the worktrees, runs cold and interleaved
 A change that stores, copies or keeps data runs `benchmarks/memory/` (README: what holds a run's memory) and
 `uv run pytest --runbenchmark tests/test_memory_held.py`, whose ceilings it lowers, and records the figures in its PR.
 
-Try the CLI on `examples/mtc/loop` (`lint` and `graph` need no data; `run` needs the data its README sets up).
+Try the CLI on `examples/mtc/loop` (`check` and `graph` need no data; `run` needs the data its README sets up).
 
 To get the MTC region's data (skim store, households, network, ActivitySim env lock) from a prebuilt data pack, run `CHOICEGRAPH_DATA_PACK=<pack folder> scripts/data_pack.sh use ~/data`; its header says how and how to build a pack.

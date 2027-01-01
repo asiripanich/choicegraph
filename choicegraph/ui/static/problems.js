@@ -1,4 +1,4 @@
-// What lint found: each problem once, with links to the steps to mend it in.
+// What check found: each problem once, with links to the steps to mend it in.
 import { html, useRef, useState } from "./vendor/preact-htm.js";
 import { focusOn, labelOf, plural, useAway } from "./common.js";
 

@@ -209,7 +209,7 @@ def _parties(bound, rows: pl.DataFrame, yes: int):
 
 
 def writes(model, options) -> list[str]:
-    """The participants and what it sets on their tours, for lint and the graph."""
+    """The participants and what it sets on their tours, for check and the graph."""
     return [TABLE, "tours.number_of_participants", "tours.person", "tours.participants"]
 
 

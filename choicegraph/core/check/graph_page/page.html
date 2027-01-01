@@ -23,12 +23,12 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
 <div class="first">
 <header>
 <h1>{{name}}</h1>
-<div class="muted">{{counts}}. <span class="order">Run order {{run_order}}. </span><a href="#lint">{{lint_count}}</a></div>
+<div class="muted">{{counts}}. <span class="order">Run order {{run_order}}. </span><a href="#check">{{check_count}}</a></div>
 </header>
 <main id="graph"></main>
 </div>
 <footer>
-<h2 id="lint">Lint</h2>
+<h2 id="check">Check</h2>
 <ul>{{problems}}</ul>
 <details><summary>Mermaid text</summary><pre>{{mermaid}}</pre></details>
 </footer>

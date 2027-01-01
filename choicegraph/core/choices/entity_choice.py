@@ -75,7 +75,7 @@ class EntityChoice:
         return self.spec.name
 
     def reads(self) -> dict[str, set[str]]:
-        """What the model reads, for lint and the graph: chooser and alternative
+        """What the model reads, for check and the graph: chooser and alternative
         attributes, namespaces and measures."""
         alt, chooser, other = set(), set(), set()
         for r in self.spec.requires():

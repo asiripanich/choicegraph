@@ -37,9 +37,9 @@ from choicegraph.chat.chat import Chat
 from choicegraph.chat.page import page as bundled
 from choicegraph.cli import main
 from choicegraph.core.calibration import calibrate
+from choicegraph.core.check.graph import describe
+from choicegraph.core.check.render import to_html
 from choicegraph.core.dashboard.board import Board
-from choicegraph.core.lint.graph import describe
-from choicegraph.core.lint.render import to_html
 from choicegraph.core.project import Project
 from choicegraph.core.saved.runs import process
 from choicegraph.core.settings.project_decl import ProjectDecl
@@ -3332,7 +3332,7 @@ def test_a_household_file_with_other_column_names_is_matched_and_run_with_no_fil
     assert page.get_by_label("Column for home_zone").input_value() == "home_taz"
     said = "households: {file: my_households.csv, rename: {hhno: hh_id, hh_income: income, autos: cars}"
     assert said in (root / "project.yaml").read_text(encoding="utf-8")
-    page.wait_for_selector(".fits")  # lint has looked: no problems found
+    page.wait_for_selector(".fits")  # check has looked: no problems found
 
     page.get_by_role("navigation", name="Screens").get_by_role("button", name="Run").click()
     page.get_by_label("Save it as").fill("first")

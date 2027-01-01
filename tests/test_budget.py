@@ -489,13 +489,13 @@ def test_workers_is_a_number_or_auto(tmp_path, capsys):
     assert "a number or auto" in capsys.readouterr().err
 
 
-def test_lint_blocks_says_what_the_budget_would_pick(tmp_path, monkeypatch, capsys):
+def test_check_blocks_says_what_the_budget_would_pick(tmp_path, monkeypatch, capsys):
     from choicegraph.cli import main
 
     project = shadow_with_tours(tmp_path / "project", "ctramp")
     (project / "local.yaml").write_text("memory: 16\n")
     monkeypatch.setattr(budget, "count_households", lambda decl, options: 2_875_192)
-    assert main(["lint", str(project), "--blocks"]) == 0
+    assert main(["check", str(project), "--blocks"]) == 0
     said = capsys.readouterr().out
     assert "memory: 16.0 GB (asked for); 2,875,192 households" in said and "blocks of about" in said
 

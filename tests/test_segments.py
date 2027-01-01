@@ -9,8 +9,8 @@ import polars as pl
 import pytest
 
 from choicegraph.cli import main
-from choicegraph.core.launch import NotRun, RunRequest, _lint, execute
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
+from choicegraph.core.launch import NotRun, RunRequest, _check, execute
 from choicegraph.core.settings import extends, segments
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.settings.segments import Segment
@@ -82,10 +82,10 @@ def test_a_name_is_a_folder_and_none_that_compare_has(name):
         segments.parse(name, {"households": "income < 1"})
 
 
-# --------------------------------------------------------------------------- lint
-def test_lint_says_what_is_wrong_and_on_which_line(city, capsys):
+# --------------------------------------------------------------------------- check
+def test_check_says_what_is_wrong_and_on_which_line(city, capsys):
     capsys.readouterr()
-    assert main(["lint", str(city)]) == 0
+    assert main(["check", str(city)]) == 0
     write(
         city,
         """\
@@ -113,7 +113,7 @@ summaries:
 """,
     )
     capsys.readouterr()
-    assert main(["lint", str(city)]) == 1
+    assert main(["check", str(city)]) == 1
     said = capsys.readouterr()
     lines = [line for line in (said.out + said.err).splitlines() if "segments.yaml" in line]
     expected = {
@@ -136,7 +136,7 @@ summaries:
 
 
 def test_a_column_that_a_step_makes_is_one_to_filter_by(city):
-    """`mode` is the as: of tour mode. A run and the screen ask without lint, which has gone through the steps."""
+    """`mode` is the as: of tour mode. A run and the screen ask without check, which has gone through the steps."""
     declared = ProjectDecl.load(city).declarations(None)
 
     def said(text: str, **made) -> list[str]:
@@ -186,9 +186,9 @@ def test_a_text_is_checked_where_only_models_and_formulas_give_it(city):
 
 
 @pytest.mark.slow  # it reads every model of the MTC starter, which takes a slow machine 3 s
-def test_the_steps_say_the_columns_that_lint_finds(monkeypatch):
+def test_the_steps_say_the_columns_that_check_finds(monkeypatch):
     found = []
-    monkeypatch.setattr(segments, "lint", lambda chain, decl, made: found.append((decl, made)) or [])
+    monkeypatch.setattr(segments, "check", lambda chain, decl, made: found.append((decl, made)) or [])
     describe(Path(__file__).parent.parent / "examples" / "own_code")
     decl, made = found[0]
     mine = segments.made_by_steps(decl)
@@ -206,7 +206,7 @@ def test_a_file_that_is_no_file_of_segments_is_told_by_its_schema(city, capsys):
     ):
         write(city, text)
         capsys.readouterr()
-        assert main(["lint", str(city)]) == 1
+        assert main(["check", str(city)]) == 1
         said = capsys.readouterr()
         assert says in said.out + said.err
 
@@ -215,15 +215,15 @@ def test_a_file_that_is_no_file_of_segments_is_told_by_its_schema(city, capsys):
 def test_only_a_run_that_leaves_its_tables_is_refused_for_a_mistake_in_segments(city, capsys, text):
     """Such a run works out every segment as it ends. Another does not read the file, which can be mended at any time."""
     write(city, text)
-    _lint(RunRequest(project=city))
+    _check(RunRequest(project=city))
     assert "segments.yaml" in capsys.readouterr().out
     with pytest.raises(NotRun, match="so nothing was run"):
-        _lint(RunRequest(project=city, options={"save.state": False}))
-    _lint(RunRequest(project=city, options={"save.state": False}, save=False))
+        _check(RunRequest(project=city, options={"save.state": False}))
+    _check(RunRequest(project=city, options={"save.state": False}, save=False))
 
 
 def test_a_package_that_does_not_load_is_told_with_all_that_is_wrong(city):
-    """Lint comes first, so that every mistake is named and not only the first that stops the packages from loading."""
+    """Check comes first, so that every mistake is named and not only the first that stops the packages from loading."""
     (city / "packages" / "travel" / "models" / "tour_mode.yaml").unlink()
     summaries = city / "packages" / "travel" / "models" / "summaries.yaml"
     summaries.write_text(summaries.read_text() + "wrong_one: {fro: tours}\n")

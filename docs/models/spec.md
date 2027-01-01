@@ -98,12 +98,12 @@ utilities:
 - A name with an expression is the same for every alternative. A mapping under an
   alternative, or under `for alt in <set>`, gives those alternatives their own.
 - Entries add up. Where two give the same name, an alternative's own entry wins over
-  a set's, and a set's over a value given for every alternative. `choicegraph lint`
+  a set's, and a set's over a value given for every alternative. `choicegraph check`
   lists each override of a set's value. Two sets giving one alternative the same
   name is an error.
 - **An attribute an alternative does not have is 0 for it.** A term that comes to 0
   this way is left out of that alternative, so it needs no coefficient row there.
-  `lint` notes an attribute that only one alternative has, as that is often a
+  `check` notes an attribute that only one alternative has, as that is often a
   misspelt name, and `choicegraph spec show SPEC` prints the grid of alternatives by
   attributes, where a blank is such a gap.
 - **Give an attribute the data that differs, not a switch.** Where the formulas of several alternatives have one shape, give each its
@@ -182,7 +182,7 @@ this (`choicegraph spec show SPEC` prints this grid for any spec):
 
 A -999 term still computes the alternative's utilities and reads its skims, and a
 chooser whose every alternative has one gets a choice silently, where availability
-stops the run and says why. `choicegraph lint` notes each used coefficient at or below
+stops the run and says why. `choicegraph check` notes each used coefficient at or below
 -999 so you can look at it; a calibrated value that low (a target share, say) is fine.
 
 </details>
@@ -289,7 +289,7 @@ one term adds up several things, as a generalised cost adds time, fare and parki
 `explain` can tell parking from time although both share `coef_ivt`. The first label that fits wins, so put the
 special ones first. They are also the names that
 `explain --what-if parking=2` takes. Labels are read only by these two: they change no utility and cost a run nothing.
-`choicegraph lint` notes a name that no term reads.
+`choicegraph check` notes a name that no term reads.
 
 ## Names in expressions
 
@@ -384,7 +384,7 @@ name the prefixes of `od_back[alt]` and `do_out[alt]`. A trip model reads both h
 tour from the trip's origin to its destination, so it gives `{od: DRV_LOC_WLK, od_back:
 WLK_LOC_DRV}` and picks one with `where(chooser.outbound, od[alt].TOTIVT, od_back[alt].TOTIVT)`. A leg with no
 prefix, and an alternative with no skim set, use the alternative's name.
-[`choicegraph lint`](../cli.md) checks the names against the skim stores.
+[`choicegraph check`](../cli.md) checks the names against the skim stores.
 
 ## Skims: `od.` and `do.`
 
@@ -413,7 +413,7 @@ od: {orig: chooser.origin, dest: chooser.destination,
 whatever the model's own periods are: `od.SOV_TIME__MD` is the midday time from origin to destination
 for every chooser, and `do.SOV_TIME__AM` the morning time back. Use it for a lookup the model does not
 make at the tour's period (an accessibility, a distance that a period does not change). A model whose
-legs are all fixed needs no `period` in its `od` block, and lint reports a period the store lacks.
+legs are all fixed needs no `period` in its `od` block, and `check` reports a period the store lacks.
 
 `od_back` and `do_out` cover tolls charged in one direction only. `dp` computes utilities for the
 second leg of a detour in stop location choice. The four via legs go through a zone
@@ -442,7 +442,7 @@ utilities:
   scales and `shadow_pricing:`, and nowhere else.
 - So `p.b[dest.area_type]` is refused in a destination model: the zone is what the chooser
   picks. Write a term per value: `p.b_cbd * (dest.area_type == 'cbd')`.
-- With `values:`, the list of every value the data takes, `choicegraph lint` checks
+- With `values:`, the list of every value the data takes, `choicegraph check` checks
   the coefficients file before any data is read: each value needs a matching row,
   with a cell for every alternative that has the term, and no row may name another
   value. A `*` row covers the values it matches.
@@ -463,7 +463,7 @@ nests:
 ```
 
 A nest's scale is the parameter `p.mu[<nest>]`, one row per nest in the
-coefficients CSV (`mu,auto,0.72`). `root:` changes nothing; when given, lint checks
+coefficients CSV (`mu,auto,0.72`). `root:` changes nothing; when given, `check` checks
 that it lists exactly the alternatives and nests that are in no other nest.
 
 Scales are absolute, each relative to the root (the Daly form):
@@ -487,7 +487,7 @@ ActivitySim writes each nest's coefficient relative to its parent, so its scale 
 is the product of the coefficients down the path: `coef_nest_AUTO` 0.72 and
 `coef_nest_AUTO_DRIVEALONE` 0.35 make `mu,AUTO` 0.72 and
 `mu,DRIVEALONE` 0.252. The ActivitySim importer does this, and the two
-give the same probabilities. `choicegraph lint` refuses a scale outside (0, 1] or above
+give the same probabilities. `choicegraph check` refuses a scale outside (0, 1] or above
 its parent's. A scale has one value; it cannot vary by segment.
 
 ## Willingness-to-pay space
@@ -500,7 +500,7 @@ fixed when the model is bound to data.
 
 ## What a dollar is worth
 
-`benefits:` says how much utility one dollar and one minute are to a chooser, and names skims that lint checks it with. One
+`benefits:` says how much utility one dollar and one minute are to a chooser, and names skims that `check` checks it with. One
 model of a project may have it, the mode choice of trips, and `choicegraph compare NAME --benefits` then says who gains from a
 scenario ([how to write it](../who-gains.md#say-what-a-dollar-is-worth)).
 
@@ -588,7 +588,7 @@ match.
   [two zone levels](../two-zone.md), or fewer than 4,096 pairs.
 - To check: each model step's row in `steps.csv` has `engine` (`kernel`, `numpy` or
   `mixed`) and, when a kernel was refused, `kernel_note` with the reason.
-  `choicegraph lint` lists the models with no plan, and `--option kernels=require`
+  `choicegraph check` lists the models with no plan, and `--option kernels=require`
   turns a refusal into an error.
 
 **The sample model is a kernel too**, when its utilities read no sub-model's logsum and

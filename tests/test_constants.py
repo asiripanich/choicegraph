@@ -12,7 +12,7 @@ import yaml
 import choicegraph
 from choicegraph import cli
 from choicegraph.core import compile_kernels
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.settings import extends
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.status import status
@@ -256,7 +256,7 @@ def test_a_constant_the_project_lacks_is_an_error_naming_the_nearest(tmp_path):
         stopped(proj)
 
 
-def test_lint_names_the_nearest_constant_and_notes_one_nothing_reads(tmp_path):
+def test_check_names_the_nearest_constant_and_notes_one_nothing_reads(tmp_path):
     proj = named_city(tmp_path / "city")
     (proj / "constants.yaml").write_text((proj / "constants.yaml").read_text() + "spare: 1\n")
     g = describe(proj)
@@ -267,7 +267,7 @@ def test_lint_names_the_nearest_constant_and_notes_one_nothing_reads(tmp_path):
     assert any(
         "reads c.bike_limt, which constants.yaml does not have; did you mean c.bike_limit" in p for p in g.problems
     )
-    assert cli.main(["lint", str(proj)]) == 1
+    assert cli.main(["check", str(proj)]) == 1
 
 
 def test_a_constant_that_only_the_specs_of_logsums_read_counts_as_read(tmp_path):
@@ -450,7 +450,7 @@ def test_two_projects_open_at_once_each_read_their_own_constants(tmp_path):
     assert not columns(older).equals(alone)
 
 
-def test_a_derived_column_of_entities_yaml_reads_constants_and_lint_checks_the_names(tmp_path):
+def test_a_derived_column_of_entities_yaml_reads_constants_and_check_checks_the_names(tmp_path):
     proj = named_city(tmp_path / "city")
     cg = choicegraph.open(proj, options={"households": 60})
     persons = cg.view("persons")

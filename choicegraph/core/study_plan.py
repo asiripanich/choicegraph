@@ -1,5 +1,5 @@
 """The runs of a study, before any is made: the study file read in its project, every number drawn, and the scenario file
-of each run. `Plan.of` stops at what can't be drawn, `Plan.lint` at what can't run; neither writes to the study's folder.
+of each run. `Plan.of` stops at what can't be drawn, `Plan.check` at what can't run; neither writes to the study's folder.
 
     scenario      draw 0                     draw 1       draw 2       ...
     the project   base_000, the first run    base_001     base_002
@@ -21,8 +21,8 @@ from pathlib import Path
 import numpy as np
 
 from ..errors import SpecError
+from .check.graph import describe
 from .launch import NotRun, refuse_unready, starts_warm
-from .lint.graph import describe
 from .panels.kept import checked
 from .reporting.colour import mark
 from .reporting.words import note
@@ -163,8 +163,8 @@ class Plan:
             out.append("seed")
         return [*out, *(["the summaries"] if read["summaries"] != said["summaries"] else [])]
 
-    def lint(self) -> list[str]:
-        """Refuse the study when lint finds a problem in the project, in its segments, or in a scenario with the first
+    def check(self) -> list[str]:
+        """Refuse the study when check finds a problem in the project, in its segments, or in a scenario with the first
         draw. Returns what its author may not have meant: the entries that nothing in the run reads."""
         notes: list[str] = []
         try:
@@ -179,7 +179,7 @@ class Plan:
                 if graph.problems:
                     which = f"{run.scenario} with the first draw" if run.draw else "the project"
                     problems = [p.replace(f"{scratch}/", "") for p in graph.problems]
-                    raise NotRun(f"lint found problems in {which}, so nothing was run:", problems)
+                    raise NotRun(f"check found problems in {which}, so nothing was run:", problems)
                 refuse_unready(graph)
                 if not run.draw:
                     notes = self.changes[BASE].against(graph)

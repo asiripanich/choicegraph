@@ -1,9 +1,9 @@
-"""The `benefits:` block of a spec (choicegraph/worth.py): lint asks made-up choosers what one more dollar and one more minute take from
+"""The `benefits:` block of a spec (choicegraph/worth.py): check asks made-up choosers what one more dollar and one more minute take from
 their utility, and says where the block says another amount."""
 
 import pytest
 
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 
 MODEL = "packages/travel/models/tour_mode.yaml"
 BLOCK = """
@@ -15,7 +15,7 @@ benefits:
 
 
 def with_block(city, *swaps: tuple[str, str]) -> list[str]:
-    """What lint says of the city once its model has the block, with these changes to the model."""
+    """What check says of the city once its model has the block, with these changes to the model."""
     path = city / MODEL
     text = path.read_text(encoding="utf-8").replace("\nnests:", f"{BLOCK}\nnests:")
     for old, new in swaps:

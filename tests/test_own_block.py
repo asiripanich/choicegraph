@@ -1,5 +1,5 @@
 """A project's own Python that works out one number from all the rows of a table gets its block's number in a run in blocks:
-lint and the run name the line (core.steps.own_block, Plan.own_numbers)."""
+check and the run name the line (core.steps.own_block, Plan.own_numbers)."""
 
 import pytest
 
@@ -118,11 +118,11 @@ def test_a_step_a_hook_and_a_prepare_function_are_read(tmp_path):
     assert plan.whole_because.endswith("mean() over households")  # so a run that nobody divides stays in one piece
 
 
-def test_lint_says_it_in_a_note_and_finds_no_problem(tmp_path, capsys, monkeypatch):
+def test_check_says_it_in_a_note_and_finds_no_problem(tmp_path, capsys, monkeypatch):
     project = with_own_mean(tmp_path)
     monkeypatch.chdir(project)
     line = (project / "packages/travel/steps.py").read_text().splitlines().index("def rel_income(households):") + 2
-    assert main(["lint", "."]) == 0
+    assert main(["check", "."]) == 0
     said = capsys.readouterr().out
     assert (
         f"gets the number of its block's rows, not of all rows: packages/travel/steps.py:{line} (travel.rel_income)"

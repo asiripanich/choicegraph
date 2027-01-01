@@ -143,7 +143,7 @@ class Report:
                 "## Rows not converted",
                 "",
                 "Each is named under `not_imported:`: in the step's spec, or on the table in `entities.yaml` for a row of an",
-                "annotate file. `choicegraph lint` and a run fail until you write them (as terms, or as derived columns) and",
+                "annotate file. `choicegraph check` and a run fail until you write them (as terms, or as derived columns) and",
                 "delete the key.",
                 "",
                 "| model | file | label | expression | reason |",

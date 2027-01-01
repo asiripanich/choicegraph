@@ -10,7 +10,7 @@ package, its target, its settings, and the file and line that hold them) and lis
 
     files, constants                      what it is made of, for a resume and `choicegraph status` to compare
     contract, adds                        the tables, columns, links, measures and skims it names
-    before, describe, check_settings      its box, its edges and its problems in the graph (core.lint.graph)
+    before, describe, check_settings      its box, its edges and its problems in the graph (core.check.graph)
     meets, in_blocks, alone,              its part in a run in blocks (core.parallel.blocks)
     joins, sum_blocks, join_blocks
     run                                   do it

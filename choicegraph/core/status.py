@@ -48,7 +48,7 @@ from .saved.checkpoints import checkpoints_of
 from .steps.step_checks import these
 
 if TYPE_CHECKING:
-    from .lint.graph import SystemGraph
+    from .check.graph import SystemGraph
 
 
 @dataclass
@@ -80,7 +80,7 @@ class Status:
         return out
 
 
-@no_garbage_collection()  # it keeps nearly all it makes: the models of the lint and its own
+@no_garbage_collection()  # it keeps nearly all it makes: the models of the check and its own
 def status(
     run: str | Path,
     project: str | Path | None = None,
@@ -95,7 +95,7 @@ def status(
     copy once it is gone). graph: what `describe` gives for the project as it is now, without a scenario, from who has it
     already; it takes the most time here, and is made again when the run is of another flow or packages, or of a scenario.
     of_scenario: it is of the project with this scenario."""
-    from .lint.graph import describe
+    from .check.graph import describe
     from .settings.project_decl import ProjectDecl
 
     folder = Path(run)

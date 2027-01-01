@@ -5,7 +5,7 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.errors import SpecError
 from citydata import DESTINATION, copy_with_destination
 
@@ -36,7 +36,7 @@ def test_destination_reads_the_mode_logsum_of_each_zone(tmp_path, fixed):
     assert not describe(tmp_path / "proj").problems
 
 
-def test_lint_and_errors(tmp_path):
+def test_check_and_errors(tmp_path):
     no_entry = DESTINATION.replace("logsums: {tour_mode: tour_mode.yaml}\n", "")
     assert any(
         "name its spec under logsums:" in p for p in describe(copy_with_destination(tmp_path / "a", no_entry)).problems

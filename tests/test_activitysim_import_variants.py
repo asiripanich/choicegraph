@@ -8,7 +8,7 @@ import polars as pl
 import pytest
 import yaml
 
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
 from choicegraph.extensions.activitysim.importer.project import import_project
@@ -55,7 +55,7 @@ def test_who_escorts_whom_to_school_is_as_the_yaml_says(tmp_path):
     assert "school_escorting: the import does not read `NUM_CHAPERONES: 1`, `AGE_COLUMN: years`" in report.notes
 
 
-def test_lint_names_the_rows_left_in_every_kind_of_file(tmp_path):
+def test_check_names_the_rows_left_in_every_kind_of_file(tmp_path):
     bad = ",{0},persons.age.rank()\n"
     names = {
         "annotate_persons.csv": "prototype_mtc",
@@ -270,7 +270,7 @@ def test_a_sample_keeps_its_own_coefficients(tmp_path):
 )
 def test_a_sample_with_the_models_terms_and_values_is_no_file_of_its_own(tmp_path, less, more, sample):
     """The rows that it lacks are named under leave_out:, but for the logsum's. A row that could not be converted keeps
-    the file, whose lint names it."""
+    the file, whose check names it."""
     rows = theirs("prototype_mtc", "school_location_sample.csv").rstrip("\n").splitlines()
     text = "\n".join([*(row for row in rows if not less or not row.startswith(less)), *([more] if more else [])])
     report = variant(tmp_path, MTC, ["school_location"], {"school_location_sample.csv": text})

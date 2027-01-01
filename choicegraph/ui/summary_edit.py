@@ -9,7 +9,7 @@
 
 A summary is given and answered as the file writes it. One that a project this one extends has is changed by an entry of
 its name in the project's own file. Python summaries are shown and not written: their code is a file of its own. Nothing
-is written that does not load, that lint has something against, or that a calibration can no longer use.
+is written that does not load, that check has something against, or that a calibration can no longer use.
 """
 
 from __future__ import annotations
@@ -191,7 +191,7 @@ def edit(ws: "Workspace", body: Mapping[str, Any]) -> dict:
 
         def write(changes: list[Change]) -> None:
             ws.session.write(changes)
-            ws._state = None  # lint looks at it before it stays
+            ws._state = None  # check looks at it before it stays
             now = ws._current().loaded
             if now is not None:
                 why = [text for text in _against(ws, now) if text not in before]
@@ -203,7 +203,7 @@ def edit(ws: "Workspace", body: Mapping[str, Any]) -> dict:
 
 
 def _against(ws: "Workspace", loaded: "_Loaded") -> list[str]:
-    """What lint says of the project, and which of its calibrations do not read."""
+    """What check says of the project, and which of its calibrations do not read."""
     kind = calibration_edit.KIND
     read = {name: kind.reads(ws, loaded, name) for name in kind.names(loaded)}
     said = [f"the calibration {name} needs it as it was: {why}" for name, why in read.items() if why is not None]

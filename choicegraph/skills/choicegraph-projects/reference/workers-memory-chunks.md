@@ -33,7 +33,7 @@ The peak follows the size of a block, not of the region. A small run is in one p
 
 
 One number of blocks for the whole run, before it starts. The first lines say what it picked and why, and
-`choicegraph lint PROJECT --blocks` says it without running:
+`choicegraph check PROJECT --blocks` says it without running:
 
 ```text
 memory: 14.2 GB (15.9 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB);
@@ -182,7 +182,7 @@ What runs where:
 - **Combine:** merges the blocks' files, adds up trip matrices, runs the steps that run once, such as the matrices
   file and road assignment.
 
-Some steps can't run in blocks, such as one that counts the choices of every household into the zones. `choicegraph lint --blocks`
+Some steps can't run in blocks, such as one that counts the choices of every household into the zones. `choicegraph check --blocks`
 names each of them, why, and whether `blocks: 1` lets it run ([what a step of your own may do](https://cg.amarin.dev/stable/models/write-your-own-step.html#5-blocks-and-chunks)).
 
 A row goes with one household, the one its first link leads to. A row that also links to a person of another household,
@@ -221,7 +221,7 @@ steps:
 - **Its memory.** A step that runs together holds the tables of every household, but computes them in chunks: 1.3 GB in that run, where four blocks
   at once take 3.7 GB. Large blocks run fewer at once when they would not fit the budget.
 
-A step where households meet runs together by itself, so it needs no `blocks:`, and any number but 1 is refused there. `choicegraph lint --blocks`
+A step where households meet runs together by itself, so it needs no `blocks:`, and any number but 1 is refused there. `choicegraph check --blocks`
 shows the plan:
 
 ```text
@@ -248,7 +248,7 @@ adds up the blocks' trip matrices, averages them with the earlier passes and ass
 - The steps before the loop run once, and those after it run in blocks on the roads of the last pass. The run keeps one pass's blocks on
   disk at a time.
 - `demand_change` and the final tables are what one process makes, but for the last digit of sums.
-- Refused, and `lint --blocks` says so: a step that asks in a block for a result that only the shared phase holds
+- Refused, and `check --blocks` says so: a step that asks in a block for a result that only the shared phase holds
   (`iteration_before`), a loop whose household steps come after a step that runs once a pass, and two loops that both run after
   the shared phase.
 
@@ -272,4 +272,4 @@ chunk size give the same choices (on 50,000 MTC households, 0 of 3,026,371 diffe
 Sums such as trip totals can differ in the last digit, from the order blocks are added.
 
 One thing can change them: a Python step of your own that works out a number from all the households, such as their mean income,
-gets that of its block. `choicegraph lint` and the run name such a line in a note, where the code shows it. [Where to work it out instead](https://cg.amarin.dev/stable/models/write-your-own-step.html#5-blocks-and-chunks).
+gets that of its block. `choicegraph check` and the run name such a line in a note, where the code shows it. [Where to work it out instead](https://cg.amarin.dev/stable/models/write-your-own-step.html#5-blocks-and-chunks).

@@ -1,6 +1,6 @@
 ---
 name: choicegraph-specs
-description: Write or change a choicegraph model spec (the YAML file and its coefficients CSV) - utilities, attributes, availability, nests, sampling, probabilities, constants. Use when adding a term, a new model or a new alternative to a choicegraph project, or when `choicegraph lint` rejects a spec.
+description: Write or change a choicegraph model spec (the YAML file and its coefficients CSV) - utilities, attributes, availability, nests, sampling, probabilities, constants. Use when adding a term, a new model or a new alternative to a choicegraph project, or when `choicegraph check` rejects a spec.
 ---
 
 # Write or change a choicegraph model spec
@@ -30,8 +30,8 @@ Read a reference page when you need its rules, not all of them first:
    the other files the spec names (its sample, its alternatives) with the parent. Never edit a file of the installed package.
 2. **Find the columns a term can read.** `choicegraph tables PROJECT` lists every table with its
    columns, units, codes and links. `choicegraph trace tours.cars PROJECT` says where a column comes
-   from and which steps use it. Never invent a column name: a name that no table has stops `lint`. A
-   skim name (`od.X`) is checked too, once the skim store is there (the first run makes it); until then `lint` says in a
+   from and which steps use it. Never invent a column name: a name that no table has stops `check`. A
+   skim name (`od.X`) is checked too, once the skim store is there (the first run makes it); until then `check` says in a
    note that skim names were not checked. The chooser's own columns are `chooser.X`; a column of a table it links to takes the link's name, as
    `choicegraph tables` gives it (in the ActivitySim starters `household.hhsize`, not `hh.hhsize`).
    `tables` lists a column's unit; a skim's unit is the data's (the project README names it), so check it
@@ -51,7 +51,7 @@ Read a reference page when you need its rules, not all of them first:
    `choicegraph coefficients SPEC NAME` prints one parameter by key and alternative. SPEC is the path of
    the `.yaml` file (`packages/NAME/models/tour_mode.yaml`, or the parent's), not a model name; both commands read the
    `constants.yaml` of the project the file sits in.
-6. **Lint until clean.** `choicegraph lint PROJECT` checks every spec and coefficient file without
+6. **`check` until clean.** `choicegraph check PROJECT` checks every spec and coefficient file without
    loading data, and names the file and line of each problem.
 7. **Run it small.** `choicegraph run PROJECT --sample 1000` (the project
    README says how to get the data) before and after the change, with another `--name`, and compare
@@ -74,7 +74,7 @@ Read a reference page when you need its rules, not all of them first:
 - **A blank cell leaves the term out of that alternative.** A base alternative has blank cells; an
   explicit `0` keeps the term with a coefficient of 0.
 - **Availability goes in `availability:`, never in a -999 coefficient.** A chooser with no available
-  alternative stops the run and says why; a -999 term picks silently. `lint` notes each coefficient at or
+  alternative stops the run and says why; a -999 term picks silently. `check` notes each coefficient at or
   below -999 (a calibrated value that low is fine).
 - **Data that differs by alternative goes in `attributes:`.** `alt` is only the last index of a
   parameter (`p.asc[alt]`). A test on which alternative it is, or a skim named by it, is an attribute
@@ -90,7 +90,7 @@ Read a reference page when you need its rules, not all of them first:
   copied: write the few new values under `coefficients:` in `project.yaml`, by model, a line each: `coef_ivt[work]: -0.02`,
   `asc[*/WALK]: 0.3` (the alternative is the last key; `*` is any key). More than about ten go in a CSV of only the changed
   rows (`name,index,value`), named as `MODEL: rows.csv`. Every model that reads the model's CSV, for a logsum too, gets the
-  new values, and `lint` says what each goes over. To try other values against a base run, put the same lines in a
+  new values, and `check` says what each goes over. To try other values against a base run, put the same lines in a
   scenario instead.
 - **Never invent an estimated value.** A new coefficient has no right value until the model is estimated
   or calibrated. Ask the user for it, or write `0` (the model is then unchanged), and tell the user that it
@@ -145,11 +145,11 @@ b_walk_dist,,,,-1.6,per km
 ```
 
 `parking` is an attribute of `drive_alone` only, so it is 0 for `walk` and the term needs no cell there.
-After the edit run `choicegraph spec show` on the file, then `choicegraph lint`.
+After the edit run `choicegraph spec show` on the file, then `choicegraph check`.
 
 ## Tell the user
 
-Say which files you changed, what `lint` said, and what the small run's shares showed. Say so when
-you could not run (no data): a spec that lints clean has not been run, and `lint` cannot tell whether a
+Say which files you changed, what `check` said, and what the small run's shares showed. Say so when
+you could not run (no data): a spec that passes `check` has not been run, and `check` cannot tell whether a
 threshold or a coefficient is right. Say which models the edit reaches, which unit you assumed, and which
 coefficient values are placeholders.

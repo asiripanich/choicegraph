@@ -30,7 +30,7 @@ from .saved.checkpoints import Under, checkpoints_of
 from .status import checkpoint_before_stale, status
 
 if TYPE_CHECKING:
-    from .lint.graph import SystemGraph
+    from .check.graph import SystemGraph
     from .settings.project_decl import ProjectDecl
 
 

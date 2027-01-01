@@ -498,7 +498,7 @@ def _legend(at: _Layout, io: bool) -> Iterator[str]:
 
 # ===================================================================== the page to explore
 def to_html(g: SystemGraph) -> str:
-    """One self-contained page to explore: the steps in run order, what each reads from and feeds, the problems lint
+    """One self-contained page to explore: the steps in run order, what each reads from and feeds, the problems check
     found and the Mermaid text (GitHub renders it in a ```mermaid block)."""
     kinds = [("entity", "table"), ("model", "model"), ("python", "python step"), ("measure", "published measure")]
     found = [(sum(n.kind == kind for n in g.nodes.values()), name) for kind, name in kinds]
@@ -509,7 +509,7 @@ def to_html(g: SystemGraph) -> str:
         "name": html.escape(g.name),
         "counts": ", ".join(f"{n} {name}{'' if n == 1 else 's'}" for n, name in found if n),
         "run_order": html.escape(g.run_order),
-        "lint_count": f"{len(g.problems) or 'No'} lint problem{'' if len(g.problems) == 1 else 's'}",
+        "check_count": f"{len(g.problems) or 'No'} problem{'' if len(g.problems) == 1 else 's'}",
         "problems": "".join(f"<li>{html.escape(p)}</li>" for p in g.problems) or "<li>none</li>",
         "mermaid": html.escape(to_mermaid(g)),
         "data": to_json(g).replace("<", "\\u003c"),  # so no text in it can end the script
