@@ -3,6 +3,15 @@
 Version 0.8 is not released yet: all of this is on the main branch, and the [roadmap](../roadmap.md) says what else comes with it. [Every change](changelog.md) says which results can
 differ.
 
+## Pick a scenario's shadow pricing in the app
+
+To compare two [shadow pricing](../models/shadow-pricing.md) methods, you no longer write a file. On **Scenarios**, press **Change something else**, then **Shadow pricing**, and pick the method in the scenario's column.
+
+```{clips} pick-a-shadow-method
+```
+
+**Try it:** [Try another method](../models/shadow-pricing.md#try-another-method).
+
 ## Car trips on the roads
 
 Explain draws somebody's day with straight lines from zone to zone. Press **Car trips on roads**, and the car trips follow the most used roads between those zones.
