@@ -14,6 +14,10 @@ import pytest
 import choicegraph
 from choicegraph.cli import main as cli
 from choicegraph.core.check.graph import describe
+from choicegraph.core.diary import ways
+from choicegraph.core.diary.nodes import Nodes
+from choicegraph.core.diary.opened import OpenRun
+from choicegraph.core.diary.places import Places
 from choicegraph.skimstore import SkimStore
 from choicegraph.testing import LOG_DIGITS
 from mtcdata import copy_slice, copy_starter, toy_roads, toy_transit
@@ -175,9 +179,39 @@ def test_the_loop_runs_a_pass_on_the_slice(data, tmp_path):
     ):
         users = pl.read_parquet(outputs / f"{file}.parquet").group_by("by").agg(pl.col(column).sum())
         assert dict(users.iter_rows()) == pytest.approx({"income": whole, "purpose": whole}, rel=0.05)
+    _car_trips_take_roads_from_zone_to_zone(project / "runs/base")
     # the road assignment skimmed the lines on the roads it found, beside the road skims: the newest skim version
     newest = sorted((project / "runs/base/state/skims").glob("iter_*"))[-1]
     skims = SkimStore(newest)
     assert {"SOV_TIME", "WLK_LOC_WLK_TOTIVT", "WLK_TRN_WLK_IVT", "WLK_HVY_WLK_KEYIVT"} <= skims.names()
     local = np.asarray(skims.matrix("WLK_LOC_WLK_TOTIVT", "AM"))
     assert (local > 0).mean() > 0.5 and np.all(np.diag(local) == 0)  # hundredths of a minute, as MTC's
+
+
+def _car_trips_take_roads_from_zone_to_zone(folder: Path) -> None:
+    """Explain draws them (core.diary.ways): those that the assignment had, in the class and period that it had them in."""
+    run = OpenRun(folder)
+    assert ways.can(run)
+    roads, trips = ways.RoadsOfRun(run), _final(folder.parents[1], "final_trips")
+    by_car = trips.filter(
+        pl.col("trip_mode").str.starts_with("DRIVEALONE"), pl.col("origin_id") != pl.col("destination_id")
+    )
+    at = np.arange(1, 3000)  # a map on which node n is at n, 0
+    nodes = Nodes(Places(), at, at.astype(float), np.zeros(len(at)))
+    drawn = 0
+    for home in by_car["household_id"].unique().sort()[:5].to_list():
+        rides = roads.rides(run.household(home))
+        for trip, origin, destination in (
+            by_car.filter(pl.col("household_id") == home).select("trip_id", "origin_id", "destination_id").iter_rows()
+        ):
+            ride = rides[trip]
+            assert (ride.origin, ride.destination) == (origin, destination), ride
+            found = roads.split(ride, nodes)
+            assert sum(share for _, share in found) == pytest.approx(1)
+            for (
+                line,
+                _,
+            ) in found:  # the first and the last end are the zones' own; a zone joins the junction of its number
+                assert [line[0][0], line[-1][0]] == [2000 + origin, 2000 + destination]
+            drawn += 1
+    assert drawn >= 5

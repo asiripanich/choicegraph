@@ -12,7 +12,7 @@ import numpy as np
 import polars as pl
 
 import choicegraph
-from choicegraph.core.diary import space
+from choicegraph.core.diary import space, ways
 from choicegraph.core.diary.choices import Choice, of_household
 from choicegraph.core.diary.day import Day, read
 from choicegraph.core.diary.opened import OpenRun
@@ -471,3 +471,36 @@ def answer(screen: Households, route: str, **query: object) -> dict:
     said = ask(screen, route, {name: str(value) for name, value in query.items()})
     assert said is not None
     return json.loads(json.dumps(said, allow_nan=False))
+
+
+# --------------------------------------------------------------------------- a run that put its car trips on roads
+CORNERS = {1: (1000.0, 3500.0), 2: (2500.0, 2000.0), 3: (-500.0, 1000.0)}  # nodes, where the zones have their points
+
+
+def with_nodes(root: Path) -> Path:
+    """Say where the nodes of its roads are."""
+    rows = ((node, *at) for node, at in CORNERS.items())
+    pl.DataFrame(list(rows), schema=["node", "x", "y"], orient="row").write_csv(root / "inputs" / "nodes.csv")
+    with (root / "project.yaml").open("a", encoding="utf-8") as project:
+        project.write("map: {nodes: inputs/nodes.csv}\n")
+    return root
+
+
+def on_roads(monkeypatch) -> None:
+    """As if its runs had assigned the car trips 7101 and 7103: of the drivers of the first 70% went by nodes 1 and 2, 25% by 3, and the
+    rest by three other ways; all drivers of the second went by 2. AequilibraE does it in test_mtc_slice and test_ext_aequilibrae."""
+    found = {7101: [([1, 2], 0.7), ([3], 0.25), ([1], 0.02), ([2], 0.02), ([3, 2], 0.01)], 7103: [([2], 1.0)]}
+
+    class Roads:
+        def __init__(self, run):
+            pass
+
+        def rides(self, part):
+            return {trip: trip for trip in part.view("trips")["trip_id"] if trip in found}
+
+        def split(self, ride, nodes):
+            line = lambda way: [(float(nodes.x[i]), float(nodes.y[i])) for i in nodes.find(np.array(way))]
+            return [(line(way), share) for way, share in found[ride]]
+
+    monkeypatch.setattr(ways, "can", lambda run: True)
+    monkeypatch.setattr(ways, "RoadsOfRun", Roads)

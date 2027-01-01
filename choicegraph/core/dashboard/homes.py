@@ -57,7 +57,7 @@ class Used:
 
 def why_not(decl: Declarations, table: str) -> str:
     """Why nothing can say where the users of these live, in a run of this project; "" where it can."""
-    found = _steps(decl, table)
+    found = assigned(decl, table)
     if found is None:
         return f"no step says which trips use its {'roads' if table == LINKS else 'lines'}"
     return "" if _home(decl, found[1].options["from"]) else NO_HOME
@@ -71,7 +71,7 @@ def can(run: Results, table: str) -> bool:
 
 def _left(folder: Path, decl: Declarations, table: str) -> Path | None:
     """What the assignment left in a run's folder to follow its trips by; None where it left nothing."""
-    found = _steps(decl, table)
+    found = assigned(decl, table)
     file = found and Layout(folder).outputs / found[0].package / found[0].shipped.follows[1]
     return file if file and file.exists() else None
 
@@ -104,7 +104,7 @@ def users(run: Results, used: Used, period: str, given_up: Callable[[], bool] = 
 
 def _worked_out(folder: Path, used: Used, period: str) -> pl.DataFrame:
     decl = Project._load(folder, only={}).declarations
-    found = _steps(decl, used.table)
+    found = assigned(decl, used.table)
     if found is None or not (home := _home(decl, found[1].options["from"])):
         raise SpecError(f"{folder.name}: {why_not(decl, used.table)}")
     step, matrices = found
@@ -140,7 +140,7 @@ def _worked_out(folder: Path, used: Used, period: str) -> pl.DataFrame:
     return pl.concat(parts).group_by(ZONE, *by).agg(pl.col(AMOUNT, SAMPLED).sum()).sort(ZONE, *by)
 
 
-def _steps(decl: Declarations, table: str) -> tuple[ShippedStep, MatricesStep] | None:
+def assigned(decl: Declarations, table: str) -> tuple[ShippedStep, MatricesStep] | None:
     """The last step that assigned trips to the rows of this table and can follow them, and the step that summed these trips."""
     steps = [s for package in decl.packages.values() for s in package.steps]
     for step in reversed(steps):
