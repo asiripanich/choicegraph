@@ -10,6 +10,7 @@ except _NotInstalled:  # run from a source tree that is not installed
 from .kernels import cache as _cache  # noqa: F401  first: it points Numba at its cache before any kernel is defined
 
 # isort: split
+from .core.compare_runs import RunComparison, compare
 from .core.launch import NotRun, RunResult, run
 from .core.project import (
     Project,
@@ -17,6 +18,7 @@ from .core.project import (
     open as open,  # not in __all__: `import *` would replace Python's own
     resume,
 )
+from .core.study import StudyResult, load_study, study
 from .core.world.log import ChoiceLog
 from .core.world.store import World
 from .errors import ChoicegraphError, DataError, SpecError
@@ -34,8 +36,13 @@ __all__ = [
     "World",
     "ChoiceLog",
     "Project",
+    "RunComparison",
     "RunResult",
+    "StudyResult",
+    "compare",
     "load",
+    "load_study",
     "resume",
     "run",
+    "study",
 ]

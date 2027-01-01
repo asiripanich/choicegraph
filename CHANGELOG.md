@@ -26,6 +26,11 @@ can change between releases, and no compatibility shims are kept.
 - **Turns can take time or be banned.** `turns: {minutes: ..., banned: ...}` in `aequilibrae.assign` and `aequilibrae.free_flow` names columns of a new table, `turns`, such as the wait to turn across the traffic. Drivers choose their paths by it, and the time skims have it ([Turns](docs/extensions/aequilibrae.md#turns)).
 - **An empty road can take another time in each period.** `{period}` works in the column names of `links:` and `bpr:` too, such as `time: "time_{period}"`.
 
+### Python
+
+- **Compare runs and run a study from Python, with tables as the result.** `cg.compare("my_city", ["dearer_driving", "free_transit"])` puts saved runs beside their base and gives every table of `choicegraph compare` as a Polars data frame, all runs in one.
+  `cg.study("my_city", "fuel_and_time")` makes the runs of a study, or those that are missing, and gives its ranges, effects and values; `cg.load_study` opens one that ran ([Compare runs and run a study](docs/api/compare.md)).
+
 ### Commands
 
 - **`choicegraph validate` compares the base run with data that nothing was fitted to.** You write, in `validation/validation.yaml`, shares from a census or a survey and traffic counts, each with your own limit: a tolerance, a share of rows inside it,
