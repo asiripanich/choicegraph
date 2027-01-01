@@ -261,7 +261,7 @@ their names and what they carry. Before an answer leaves your computer, choicegr
 | a row of a table, or a road or a line, with fewer than 20 behind it in either run | the rest, and that some are not shown | see it in the app |
 | a smallest or largest value, or a table that does not say how many are behind each row | "Not shown", and why | see it in the app |
 | who gains, on a map | no map | see it in the app |
-| a row of [a survey](ai-chat-fit.md#what-the-ai-sees) | nothing of it: shares and averages of groups only | Python or the app on your computer |
+| a row of [a survey](ai-chat-fit.md#what-the-ai-sees) | nothing of it, unless you [share the survey](ai-chat-fit.md#records-of-a-survey) | share it, or use Python or the app |
 | why a run failed | the step that it failed at | read `runs/NAME/run.log` |
 | a folder of your computer | the name of the file alone | |
 

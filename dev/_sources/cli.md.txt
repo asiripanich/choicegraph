@@ -1108,10 +1108,12 @@ same command by itself and talks to it over standard input and output. Nothing l
 | `open_app` | opens [the app](ui.md) on this computer, on the results of a run or on [one of their maps](ai-chat.md#straight-to-a-map): a road, a transit line, or an area |
 | `network_map` | what the roads or the transit lines carry, or how that changes, on [a map in the chat](ai-chat.md#roads-and-lines-on-a-map) where the program can show one |
 | `results` | totals and shares beside the run without the scenario, with ranges, and a chart where the program can show one |
+| `survey_records` | at most 50 records of a [survey that you share](ai-chat-fit.md#records-of-a-survey) |
 
 | option | meaning |
 |---|---|
 | `--name NAME` | what you call the project in the chat, such as `brisbane`, when you connect [several](ai-chat.md#several-projects): up to 24 letters, digits, `-` and `_` |
 | `--flow NAME` | another [flow of `run:`](concepts/packages.md#the-order-of-the-run) than the first |
+| `--share-survey NAME` | lets the AI see [records of this survey](ai-chat-fit.md#records-of-a-survey), which go to the company behind it. Once for each survey |
 
 [Ask from an AI chat](ai-chat.md) shows what to ask, and what the AI gets to see.

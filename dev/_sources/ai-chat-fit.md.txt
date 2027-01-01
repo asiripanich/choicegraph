@@ -49,9 +49,37 @@ A warning stops nothing. There can be a good reason, and you know your region.
 
 Shares and averages of the survey and the model, for groups that the project has a column for, and the coefficients with their errors. These stay on your computer:
 
-- the rows of the survey, and any group picked by a zone, a road or an id
+- the rows of the survey, unless you [share them](#records-of-a-survey)
+- any group picked by a zone, a road or an id
 - what fewer than 20 people of the survey did. The next smallest share goes with it where the others would give it away
 - in the same way, the model's share where fewer than 20 of the saved run are behind it. In a calibration's targets and results, a share is told when 20 or more people of the survey are behind it
 - why one failed, as the message could quote your data. The chat tells you the command that shows it
 
 When something is left out, the chat is told why, so that it can tell you. Everything else of an [AI chat](ai-chat.md#what-the-ai-sees) is the same here.
+
+(records-of-a-survey)=
+## Records of a survey, if you choose
+
+```{raw} html
+:file: _generated/showcase/video-chat-survey-records.html
+```
+
+Before an estimation, the AI can look for miscoded values or days that can't be. For that it needs records, not only shares. Name the
+survey (its folder, which the chat lists) where you connect the assistant:
+
+```console
+$ choicegraph mcp PROJECT --share-survey survey
+```
+
+| | Off, as it comes | With `--share-survey` |
+| --- | --- | --- |
+| Records of that survey | never | at most 50 for a question, picked at random |
+| Its shares and averages | of 20 people or more | of any group; the model's side still of 20 or more |
+| Simulated households | totals only | totals only |
+
+- A record has only columns that your models read, **never an id or a zone**.
+- The AI can't turn it on, and each answer says how many records went.
+- **Records go to the company behind your AI assistant.** Read your survey's agreement first, as it may forbid that.
+- The Brisbane example has it on: its survey is open data of the Queensland Government (CC BY 4.0). Put a table of your own in place of
+  one of its tables, and it is off.
+- An agent that works in your folder, such as Claude Code, can read your survey files itself, with or without this.
