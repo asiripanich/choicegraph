@@ -4,6 +4,8 @@ The steps are those of choicegraph.fitting: look at what was observed beside the
 it in several ways, compare. An AI chat is told of a survey in shares of a group, never a row of it: a group of fewer than FEW
 people, a choice that fewer of them made, and the next smallest where the others would give it away, are left out, and the answer
 says so and why. People are told apart only by the columns that the project offers, and by none that names one place or one thing.
+Of a survey that the person shares (chat.sharing), its shares are told of any group and MOST of its records to a question, of the
+columns that the models read alone, never an id or a zone.
 
 A set-up or a try that is written stands beside the project's own files. Nothing here makes a result the project's own.
 """
@@ -20,12 +22,16 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import polars as pl
+import polars.selectors as selectors
 
 from .. import fitting
+from .._yaml import model_file
+from ..core.calibration import observed as surveys_of
 from ..core.calibration.calibrate import counts
 from ..core.estimation import estimation, overview, specifications
 from ..core.exploring import agreeing, comparing, looking
 from ..core.exploring.coefficients import MINUTES
+from ..core.packages import depends
 from ..core.settings import calibration
 from ..core.status import outdated
 from ..core.steps.steps import ModelStep
@@ -34,12 +40,14 @@ from ..errors import ChoicegraphError, DataError, SpecError
 from ..ui import estimation_setup
 from ..ui.vocabulary import skims_of
 from .fits import _among, _many, apart
+from .limits import PLACES
 from .results import FEW
+from .sharing import MOST, WHERE, Shares, located, own_tables
 
 if TYPE_CHECKING:
     from ..core.packages.decl import Declarations
     from ..core.project import Project
-    from ..ui.workspace import Workspace
+    from ..ui.workspace import Workspace, _Loaded
 
 COLUMNS = 12  # by which the model is furthest from the survey, that are told
 GROUPS = 12  # of one column
@@ -58,6 +66,15 @@ LOOK_UP = (
     "not coefficients, as the scale of utility differs between models, and say when you divided two published numbers yourself. Give each value with its link, place and year, and say when you "
     "found one source alone. If you can't search here, say so, say that what you remember is not checked, and ask the person for a "
     "source. Put no name and no number of this project into a search"
+)
+SHARED = (
+    f"{{why}} So its shares are told of any group, however small; the model's side of a row still keeps to {FEW} or more of the "
+    "saved run. Never put a number of a small group into a web search"
+)
+NOT_SHARED = (
+    "the records of the survey {name} are not shared with this chat, which has its shares and averages alone. Tell the person. "
+    "They can share them with --share-survey {name} where the assistant is connected (`choicegraph mcp` in a terminal says how); "
+    "the survey's agreement may forbid it"
 )
 NEXT = (
     "Nothing ran, and nothing of the project changed. Talk it over with the person before the next step: what would they like "
@@ -99,8 +116,9 @@ class Movable:
 class Explore:
     """The steps before a calibration or an estimation, for the chat of one project."""
 
-    def __init__(self, workspace: Workspace) -> None:
+    def __init__(self, workspace: Workspace, shares: Shares | None = None) -> None:
         self.workspace = workspace
+        self.shares = shares or Shares(Path(workspace.root))
 
     # ---------------------------------------------------------------- look
     def surveys(self) -> list[dict]:
@@ -126,6 +144,7 @@ class Explore:
     ) -> str:
         """The choice of a model in the survey beside the saved run: by which columns they are furthest apart, or by one column."""
         folder = self.survey_of(survey)
+        shared = self.shares.why(folder)
         project = self.workspace._loaded().project()
         package, step = project._step(model)
         listed = estimation._listed(project, estimation.Wanted(model, observed or None), package.name, step.label)
@@ -146,14 +165,78 @@ class Explore:
                 else ". There is no saved run to set beside it: run_scenario makes one"
             )
             whole = at.at(None)
-            out = [f"{head}: {at.chosen}{beside}.", *_old(outdated(self.workspace.root, at.run)), *_shares(whole)]
+            out = [f"{head}: {at.chosen}{beside}.", *_old(outdated(self.workspace.root, at.run))]
+            out += _shares(whole, bool(shared))
             if by:
-                out += ["", f"By {by}", *_shares(at.at(by))]
+                out += ["", f"By {by}", *_shares(at.at(by), bool(shared))]
             elif at.run is not None:
-                out += ["", *_misses(at.misses(_nameable))]
+                out += ["", *_misses(at.misses(lambda one: _nameable(one, bool(shared))))]
             else:
                 out += ["", f"Columns that they can be told apart by: {', '.join(offered)}"]
-        return "\n".join([*out, "", WHY, NEXT])
+        return "\n".join([*out, "", SHARED.format(why=shared) if shared else WHY, NEXT])
+
+    # ---------------------------------------------------------------- records
+    def records(
+        self, table: str, columns: Sequence[str] = (), where: str = "", survey: str = ""
+    ) -> tuple[str, int, str]:
+        """At most MOST records of a survey that the person shares: what to say, how many records it holds, and the
+        survey's name."""
+        folder = self.survey_of(survey)
+        why = self.shares.why(folder)
+        if not why:
+            raise SpecError(NOT_SHARED.format(name=folder.name))
+        loaded = self.workspace._loaded()
+        read = _read_by_models(loaded, folder)
+        with _told():
+            own = own_tables(folder, Path(self.workspace.root))
+            if table not in own:
+                raise SpecError(
+                    f"the survey {folder.name} has no table {table!r} of what was observed: {', '.join(own)}"
+                )
+            asked = calibration.Survey(folder, {})
+            with surveys_of.opened(loaded.decl, [], asked, Path(), "records", "records") as (its, _):
+                decl = its.declarations
+                places = _singles(decl) | located(decl)
+                allowed = lambda path: _recordable(decl, read, places, table, path)
+                columns_of, links = _own_columns(decl, table)
+                every = [c for c in columns_of if allowed(c)]
+                of_links = f"those of a linked row, as {links[0]}.column, by {', '.join(links)}" if links else ""
+                wanted = list(dict.fromkeys(columns)) or every
+                _no_single(decl, where)
+                tree = cexpr.parse(where) if where else None
+                used = set() if tree is None else _columns_of(tree) - set(decl.constants or ())
+                if odd := sorted(c for c in {*wanted, *used} if not allowed(c)):
+                    raise SpecError(
+                        f"{', '.join(odd)}: not sent. Records have no id and no zone, and only columns that a model reads: "
+                        f"{', '.join(every)}" + (f"; and {of_links}" if links else "")
+                    )
+                if not wanted:
+                    raise SpecError(f"name columns of {table} to send: {of_links or 'no model reads one'}")
+                df = its._following(table, {*wanted, *used})
+                if tree is not None:
+                    skims = its.world.current_skims()
+                    df = df.filter(cexpr.condition(tree, skims, df.schema, decl.constants))
+                total = df.height
+                if not total:
+                    return f"No record of the table {table} in the survey {folder.name} is such.", 0, folder.name
+                picked = df.select(wanted).with_columns(selectors.float().round(3))
+                if total > MOST:
+                    picked = picked.sample(MOST, seed=0)
+        head = f"{picked.height} of {total:,} records of the table {table} in the survey {folder.name}"
+        head += f", where {where}" if where else ""
+        head += ", picked at random" if total > picked.height else ""
+        more = [c for c in every if c not in wanted]
+        text = [
+            head,
+            picked.write_csv().rstrip(),
+            "",
+            "Each row is one that was asked, not weighted. Ids, zones and the columns that no model reads are not sent."
+            + (f" Other columns that can be asked for: {', '.join(more)}." if more else "")
+            + (f" Also {of_links}." if links else ""),
+            f"{why} These {picked.height} records are now with the company behind your AI assistant: tell the person how many "
+            "you were sent. Never put a record, or a number of one, into a web search.",
+        ]
+        return "\n".join(text), picked.height, folder.name
 
     def _weights(self, folder: Path) -> dict[str, str | float]:
         """How many people a row of the survey stands for, as the project's calibrations and estimations of that survey have it."""
@@ -223,7 +306,10 @@ class Explore:
                 its = fitting.Calibration(self.workspace.root, name, **setup)
             moves, aims = its.moves(attempt or None), self._aims(its, attempt)
         wrote = f"Wrote the try {attempt} of the calibration {name}" if attempt else f"Wrote the calibration {name}"
-        return "\n".join([f"{wrote}. It may move", *_moves(moves), "", *aims, "", WHY, NEXT])
+        shared = self._shared_of(name)
+        return "\n".join(
+            [f"{wrote}. It may move", *_moves(moves), "", *aims, "", SHARED.format(why=shared) if shared else WHY, NEXT]
+        )
 
     def write_estimation(
         self,
@@ -283,12 +369,21 @@ class Explore:
         aims = agreeing.targets(*plan)
         before = outdated(its.root, looking.BASE) if aims["model"].count() else None
         about = [counts(m) for m in [*plan[1].matched, *plan[1].reported]]
-        told, left = _safe_targets(aims, about, self._singles(), "target", pl.col("people") * pl.col("aim"))
+        told, left = _safe_targets(
+            aims, about, self._singles(), "target", pl.col("people") * pl.col("aim"), bool(self._shared_of(its.name))
+        )
         shares = {a["name"] for a in about if a["value"] == "share"}
         return [*_old(before), *_aims(aims.filter("objective"), told.filter("objective"), left, shares)]
 
     def _singles(self) -> set[str]:
         return _singles(self.workspace._loaded().declarations)
+
+    def _shared_of(self, name: str) -> str:
+        """Why the survey of a calibration is shared; "" where it is not, or where it has none."""
+        with _passed_over():
+            its = calibration.read(self.workspace._loaded().decl.chain, name).survey
+            return "" if its is None else self.shares.why(its.project.resolve())
+        return ""
 
     # ---------------------------------------------------------------- compare
     def compare(self, name: str, first: str = "", second: str = "") -> str:
@@ -322,7 +417,7 @@ class Explore:
             out.append(f"- {x.called}: {', '.join(m for m in more if m)}")
         if first or second:
             a, b = (comparing.of(listed, n or comparing.ITSELF) for n in (first, second))
-            both, hidden = _apart(a, b, self._singles())
+            both, hidden = _apart(a, b, self._singles(), bool(self._shared_of(name)))
             out += [
                 "",
                 f"Where {a.called} and {b.called} differ most: how many times its tolerance each is from the target",
@@ -455,9 +550,12 @@ def _no_single(decl: Declarations, *formulas: str) -> None:
             )
 
 
-def _safe(table: pl.DataFrame, group: str, choice: str, chose: str) -> tuple[pl.DataFrame, int]:
+def _safe(table: pl.DataFrame, group: str, choice: str, chose: str, shared: bool = False) -> tuple[pl.DataFrame, int]:
     """The rows that can be told, and how many are left out: those of a handful, and the smallest others of their group and of their
-    choice, as either one's total would say what is left. chose: the people behind a row; empty, it counts as none."""
+    choice, as either one's total would say what is left. chose: the people behind a row; empty, it counts as none. shared: the
+    person shares the survey, so its rows are all told."""
+    if shared:
+        return table, 0
     out = apart(table[group].to_list(), table[choice].to_list(), table[chose].fill_null(0).to_list())
     return table.filter(pl.Series([k not in out for k in range(table.height)], dtype=pl.Boolean)), len(out)
 
@@ -474,14 +572,14 @@ def _of_run(look: looking.Look) -> pl.DataFrame:
     return table.with_columns(blank)
 
 
-def _nameable(look: looking.Look) -> pl.DataFrame:
+def _nameable(look: looking.Look, shared: bool = False) -> pl.DataFrame:
     """The rows that a gap between the survey and the model can be told from."""
-    told, _ = _safe(_of_run(look), "group", "choice", "chose")
+    told, _ = _safe(_of_run(look), "group", "choice", "chose", shared)
     return told.filter(pl.col("model").is_not_null())
 
 
 def _safe_targets(
-    rows: pl.DataFrame, about: Sequence[Mapping], singles: set[str], name: str, sample: pl.Expr
+    rows: pl.DataFrame, about: Sequence[Mapping], singles: set[str], name: str, sample: pl.Expr, shared: bool = False
 ) -> tuple[pl.DataFrame, int]:
     """The rows of targets that can be told, and how many are left out. about: what each target counts (calibrate.counts), its
     rows in the order of these. sample: the people behind a row of shares."""
@@ -494,7 +592,9 @@ def _safe_targets(
         if any(_single(str(c), singles) for c in target["by"]):
             left += its.height
             continue
-        if target["value"] == "share" and len(target["keys"]) == its.height:
+        if shared:
+            parts.append(its.drop("__n"))
+        elif target["value"] == "share" and len(target["keys"]) == its.height:
             its = its.with_columns(
                 pl.Series("__group", [json.dumps(k[:-1]) for k in target["keys"]]),
                 pl.Series("__choice", [json.dumps(k[-1:]) for k in target["keys"]]),
@@ -510,13 +610,16 @@ def _safe_targets(
     return (pl.concat(parts) if parts else rows.drop("__n").clear()), left
 
 
-def _apart(first: comparing.Listed, second: comparing.Listed, singles: set[str]) -> tuple[pl.DataFrame, int]:
+def _apart(
+    first: comparing.Listed, second: comparing.Listed, singles: set[str], shared: bool = False
+) -> tuple[pl.DataFrame, int]:
     """comparing.beside, without the rows that few people are behind."""
     both = comparing.beside(first, second)
     for x in (first, second):
         assert x.targets is not None and x.about is not None
         rows = x.targets.with_columns(pl.col("count").cast(pl.Float64, strict=False).alias("people"))
-        told, _ = _safe_targets(rows, _objective(x.about["targets"], rows), singles, "summary", pl.col("people"))
+        about = _objective(x.about["targets"], rows)
+        told, _ = _safe_targets(rows, about, singles, "summary", pl.col("people"), shared)
         gone = rows.join(told, on=["summary", "row"], how="anti")
         both = both.join(gone, on=["summary", "row"], how="anti", maintain_order="left")
     whole = comparing.beside(first, second).height
@@ -525,6 +628,51 @@ def _apart(first: comparing.Listed, second: comparing.Listed, singles: set[str])
 
 def _objective(about: Sequence[Mapping], rows: pl.DataFrame) -> list[Mapping]:
     return [a for a in about if a["name"] in set(rows["summary"])]
+
+
+# ---------------------------------------------------------------------- records
+def _read_by_models(loaded: _Loaded, survey: Path) -> set[tuple[str, str]]:
+    """The columns, by table, that the steps of a run read or choose, and those in which an estimation says that the survey
+    has a choice under another name."""
+    named = {pair for step in loaded.graph.touched if step.in_plan for pair in step.reads | step.writes}
+    chain = loaded.decl.chain
+    for name in estimation.names(chain):
+        with _passed_over():
+            its = estimation.read(chain, name)
+            for wanted in its.models if its.survey.resolve() == survey else ():
+                table, _, column = (wanted.observed or "").rpartition(".")
+                if table:
+                    _, step = loaded.project()._step(wanted.model)
+                    chosen = model_file(Path(step.target))[1].get("alternatives_from")
+                    named |= set() if chosen == looking.ZONES else {(table, column)}  # what it chose is a zone
+    return depends.stored(loaded.declarations, named)
+
+
+def _columns_of(tree: ast.AST) -> set[str]:
+    """The columns that a formula reads, not the words that it quotes."""
+    quoted = {n.value for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+    return {c for c in cexpr.names(tree) | cexpr.paths(tree) if c not in quoted}
+
+
+def _own_columns(decl: Declarations, table: str) -> tuple[list[str], list[str]]:
+    """The columns of a table, and the links by which columns of another row can be asked for: household.hhsize."""
+    entity = decl.entities[table]
+    links = decl.one_links(table)
+    own = [c for c in [*entity.attrs, *entity.derived] if c not in {link.name for link in links}]
+    return own, [link.name for link in links if link.target in decl.entities and link.target != looking.ZONES]
+
+
+def _recordable(decl: Declarations, read: set[tuple[str, str]], places: set[str], table: str, path: str) -> bool:
+    """Whether a column may stand in a record: a model reads it, and it is no id, no zone and nothing of a zone."""
+    *hops, column = path.split(".")
+    for hop in hops:
+        link = decl.link(table, hop)
+        if link is None or link.many or link.target not in decl.entities or link.target == looking.ZONES:
+            return False
+        table = link.target
+    if (table, column) not in read or column in places or PLACES.search(column) or WHERE.search(column):
+        return False
+    return not any(t == looking.ZONES for t, _ in depends.stored(decl, {(table, column)}))
 
 
 # ---------------------------------------------------------------------- lines
@@ -541,10 +689,10 @@ def _percent(x: float | None) -> str:
     return "nothing" if x is None else f"{100 * x:.1f}%"
 
 
-def _shares(look: looking.Look) -> list[str]:
+def _shares(look: looking.Look, shared: bool = False) -> list[str]:
     """Each group on a line: what it chose, in the survey and in the run. A gap that is more than chance is marked."""
-    told, left = _safe(_of_run(look), "group", "choice", "chose")
-    hidden = _safe(look.table, "group", "choice", "chose")[0]["model"].count() - told["model"].count()
+    told, left = _safe(_of_run(look), "group", "choice", "chose", shared)
+    hidden = _safe(look.table, "group", "choice", "chose", shared)[0]["model"].count() - told["model"].count()
     out = []
     for (group,), part in told.group_by(["group"], maintain_order=True):
         said = []

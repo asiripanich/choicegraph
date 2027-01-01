@@ -10,6 +10,7 @@ output, so there is no address, no key and no sign-in. It gets a few tools, and 
     change.py    a new scenario from a list of changes, checked before it is written
     results.py   the totals and shares of a run, beside another, as sentences and as what the chart draws
     limits.py    what no answer has, and how one says so
+    sharing.py   which surveys are shared record by record
     fits.py      a calibration or an estimation that the person has set up: starting it, how far it is, and what it found
     network.py   what the roads or the transit lines carry, as sentences and as the map in the chat has it
     app.py       the app, opened from the chat on the results of a run
@@ -18,7 +19,7 @@ output, so there is no address, no key and no sign-in. It gets a few tools, and 
     map.html     the map that it shows with network_map. page.py puts the parts of the app into it that draw a map
 
 What an answer holds, and what it never does. It holds names, settings and totals. It never holds a household, a person or a zone,
-a row of a survey, a count so small that it tells of a handful of people, a path on this computer or the project's name (limits.py). The tools write new files of
+a row of a survey that the person does not share (sharing.py), a count so small that it tells of a handful of people, a path on this computer or the project's name (limits.py). The tools write new files of
 scenarios/ and new runs, and never change a model, a setting or a file that is there. Runs with several seeds, which run_scenario
 makes when asked, have folders of their own (NAME_seeds), so that a run with one seed stays. The one that
 opens the app never tells its address: it holds the token that lets a page change the project.

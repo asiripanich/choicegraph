@@ -18,7 +18,7 @@ from ..ui.dashboard import Dashboard
 from ..ui.households import Households
 from ..ui.network import Roads
 from ..ui.workspace import Workspace, shorter
-from . import about, app, change, explore, fits, gains, limits, maps, network, results, shares
+from . import about, app, change, explore, fits, gains, limits, maps, network, results, shares, sharing
 from .results import Told
 
 WAIT = 25.0  # seconds that run_scenario and run_status wait for a run to end: a chat gives a tool about a minute
@@ -37,15 +37,18 @@ def _without(folder: PurePath, called: str, message: str) -> str:
 class Chat:
     """A project, as an AI chat asks about it. Several threads may ask at once."""
 
-    def __init__(self, project: str | Path, flow: str | None = None, wait: float = WAIT) -> None:
+    def __init__(
+        self, project: str | Path, flow: str | None = None, wait: float = WAIT, shares: Sequence[str] = ()
+    ) -> None:
         self.workspace = Workspace(Path(project).resolve(), flow=flow)
         self.dashboard = Dashboard(self.workspace)
         self.roads = Roads(self.dashboard, Households(self.dashboard))
         self.wait = wait
         self.app = app.Opened(self.workspace)
         self.gains = gains.Gains(self.dashboard, wait)
-        self.fits = fits.Fits(self.workspace, wait)
-        self.explore = explore.Explore(self.workspace)
+        self.shares = sharing.Shares(Path(self.workspace.root), shares)  # the surveys that are shared record by record
+        self.fits = fits.Fits(self.workspace, wait, self.shares)
+        self.explore = explore.Explore(self.workspace, self.shares)
         self._failed: set[int] = set()  # the jobs of what did what whose failure the chat has heard of
 
     def clean(self, message: str) -> str:

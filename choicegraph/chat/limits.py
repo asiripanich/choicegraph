@@ -5,7 +5,8 @@ group that is picked by an id or a zone, no smallest or largest value, and no fo
 says why, and asks the AI to tell the person. These limits keep the answers to totals. They are not a guarantee of privacy: the
 totals of two groups that differ by a few can still be taken from each other.
 
-Whatever else gives a chat numbers of a project is to go by these too.
+Whatever else gives a chat numbers of a project is to go by these too. A survey that the person shares is the one thing that
+they do not hold (chat.sharing).
 """
 
 from __future__ import annotations
