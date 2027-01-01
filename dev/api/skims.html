@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/89fd05ec7059508c9dfb2a64a732e05b5b8217e4">89fd05e</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1436b3d3a2ad82503e3c58e5307e13fb6c5c82d8">1436b3d</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -484,6 +484,20 @@ matrix becomes a copy in this process's own memory, made when it is first asked 
 <dl class="field-list simple">
 <dt class="field-odd">Type<span class="colon">:</span></dt>
 <dd class="field-odd"><p>The skims kept as codes, by name</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.skimstore.SkimStore.stored">
+<span class="sig-name descname"><span class="pre">stored</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">names</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/skimstore.html#SkimStore.stored"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.skimstore.SkimStore.stored" title="Link to this definition">¶</a></dt>
+<dd><p>Each matrix of these skims as the file holds it, for a look through every cell: (name, period, the table of
+values of a coded matrix or None, its cells when called: codes or values). Both as a model reads them (times:).
+Cells are read from the file into one buffer, which the next call overwrites, so that no more than a matrix is
+in memory; a coded matrix whose table holds nothing of interest is not read at all.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><em>Iterator</em>[tuple[str, str, <em>ndarray</em> | None, <em>Callable</em>[[], <em>ndarray</em>]]]</p>
 </dd>
 </dl>
 </dd></dl>
@@ -1091,6 +1105,7 @@ order. A NaN is a pair that skim lacks.</p>
 <li><a class="reference internal" href="#">Skim store</a><ul>
 <li><a class="reference internal" href="#choicegraph.skimstore.SkimStore"><code class="docutils literal notranslate"><span class="pre">SkimStore</span></code></a><ul>
 <li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.coding"><code class="docutils literal notranslate"><span class="pre">SkimStore.coding</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.stored"><code class="docutils literal notranslate"><span class="pre">SkimStore.stored()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.matrix"><code class="docutils literal notranslate"><span class="pre">SkimStore.matrix()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.transposed"><code class="docutils literal notranslate"><span class="pre">SkimStore.transposed()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.skimstore.SkimStore.prefetch"><code class="docutils literal notranslate"><span class="pre">SkimStore.prefetch()</span></code></a></li>

@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/89fd05ec7059508c9dfb2a64a732e05b5b8217e4">89fd05e</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1436b3d3a2ad82503e3c58e5307e13fb6c5c82d8">1436b3d</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -784,7 +784,7 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </section>
 <section id="check">
 <h2>check<a class="headerlink" href="#check" title="Link to this heading">¶</a></h2>
-<p>Checks a project without its data. It exits with 1 when it finds a problem.</p>
+<p>Checks a project without its data, and with <a class="reference internal" href="#check-the-data"><code class="docutils literal notranslate"><span class="pre">--data</span></code></a> its data too. It exits with 1 when it finds a problem.</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">check</span> WORK/project
 <span class=" -Cg -Cg-Quiet">local.yaml sets inputs_dir=WORK/data, skims_dir=WORK</span>
 <span class=" -Cg -Cg-Quiet">extends examples/mtc/loop -&gt; activitysim/mtc</span>
@@ -804,16 +804,19 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--verbose</span></code></p></td>
 <td><p>also list the files the project replaces and adds, the columns the inputs must hold, and why a model has no <a class="reference internal" href="models/spec.html"><span class="std std-doc">compiled kernel</span></a></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--blocks</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--data</span></code></p></td>
+<td><p>also load the data and <a class="reference internal" href="#check-the-data">check it</a>: the input tables and the skims, with no model run</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--blocks</span></code></p></td>
 <td><p>also show the phase of each step in <a class="reference internal" href="workers-memory-chunks.html#blocks-blocks"><span class="std std-ref">a run in blocks</span></a>, and what such a run cannot do</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--calibration</span> <span class="pre">NAME</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--calibration</span> <span class="pre">NAME</span></code></p></td>
 <td><p>also check <a class="reference internal" href="calibration.html#check-it"><span class="std std-ref">a calibration</span></a>, print what it will do, and write its <code class="docutils literal notranslate"><span class="pre">parameters.csv</span></code>, a row for every cell that may move</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--estimation</span> <span class="pre">NAME</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--estimation</span> <span class="pre">NAME</span></code></p></td>
 <td><p>check <a class="reference internal" href="estimation.html"><span class="std std-doc">an estimation</span></a> and its survey project instead</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--packages</span></code>, <code class="docutils literal notranslate"><span class="pre">--flow</span></code>, <code class="docutils literal notranslate"><span class="pre">--scenario</span></code>, <code class="docutils literal notranslate"><span class="pre">--option</span></code>, <code class="docutils literal notranslate"><span class="pre">--sample</span></code>, <code class="docutils literal notranslate"><span class="pre">--inputs-dir</span></code>, <code class="docutils literal notranslate"><span class="pre">--skims-dir</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--packages</span></code>, <code class="docutils literal notranslate"><span class="pre">--flow</span></code>, <code class="docutils literal notranslate"><span class="pre">--scenario</span></code>, <code class="docutils literal notranslate"><span class="pre">--option</span></code>, <code class="docutils literal notranslate"><span class="pre">--sample</span></code>, <code class="docutils literal notranslate"><span class="pre">--inputs-dir</span></code>, <code class="docutils literal notranslate"><span class="pre">--skims-dir</span></code></p></td>
 <td><p>check what a run with them would read (<a class="reference internal" href="#every-command">shared flags</a>). Without <code class="docutils literal notranslate"><span class="pre">--scenario</span></code>, each scenario's file is only read, and a line names them</p></td>
 </tr>
 </tbody>
@@ -867,6 +870,78 @@ each with the command that brings it. <code class="docutils literal notranslate"
 </div>
 <p>The exit code stays 0, so you can check a project before its data arrives. A run makes the same check and stops before its first
 step. The commands of the files are the project's own, under <a class="reference internal" href="models/inputs.html#say-where-the-files-come-from"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">fetch:</span></code></span></a>.</p>
+<section id="check-the-data">
+<h3>Check the data<a class="headerlink" href="#check-the-data" title="Link to this heading">¶</a></h3>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/check-data.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/d6531f79aa6493a0972e81c63e74223ccd9e4fd4/videos/check-data.mp4" aria-label="Video: Check your data before a run, 1:14"></video>
+<figcaption><strong>Video, 1:14.</strong> choicegraph check --data loads the tables and skims, runs no model, and says everything that is wrong with them in one report. Recorded with the development version, January 2027; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p>Before a long run, <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span> <span class="pre">--data</span></code> loads the input tables and the skims as a run does, and says everything that is wrong with them in one report. It runs no model
+and saves no run. The whole Bay Area, 2.9 million households, takes seconds.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>it looks at</p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">check</span></code></p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">check</span> <span class="pre">--data</span></code></p></th>
+<th class="head"><p>a run, as it starts</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>names, links and files in your project</p></td>
+<td><p>✅</p></td>
+<td><p>✅</p></td>
+<td><p>✅</p></td>
+</tr>
+<tr class="row-odd"><td><p>the rows of each table against <a class="reference internal" href="concepts/entities.html#what-a-column-holds"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code></span></a></p></td>
+<td><p>○</p></td>
+<td><p>✅ every household</p></td>
+<td><p>✅ the households it takes</p></td>
+</tr>
+<tr class="row-even"><td><p>links to rows that don't exist, empty or missing columns</p></td>
+<td><p>○</p></td>
+<td><p>✅</p></td>
+<td><p>✅</p></td>
+</tr>
+<tr class="row-odd"><td><p>zones that the skims lack</p></td>
+<td><p>○</p></td>
+<td><p>✅</p></td>
+<td><p>only when a model reads one</p></td>
+</tr>
+<tr class="row-even"><td><p>NaN, infinite and negative values in the skims that steps read</p></td>
+<td><p>○</p></td>
+<td><p>✅ a warning</p></td>
+<td><p>○</p></td>
+</tr>
+<tr class="row-odd"><td><p>columns that models read and nothing checks</p></td>
+<td><p>○</p></td>
+<td><p>✅ a note</p></td>
+<td><p>○</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A project with a mistake in each of three places:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">check</span> my_project <span class="na">--data</span>
+<span class="go">my_project: </span><span class=" -Cg -Cg-Good">no problems</span><span class="go"> in 1 package and 33 models (names and links checked)</span>
+<span class="go">my_project: loaded 25 zones, 5,000 households, 8,212 persons</span>
+<span class="go">my_project: </span><span class=" -Cg -Cg-Bad">2 problems</span><span class="go"> in the data</span>
+<span class="go">  - persons.age: 1 row above 120, e.g. person_id 25691</span>
+<span class="go">  - households.home_zone_id: 1 row points to zones that don't exist (99), e.g. household_id 27956</span>
+<span class="go">my_project: 1 warning</span>
+<span class="go">  - skim SOV_TIME: 125 negative values in AM, EA, EV, MD, PM, e.g. -5 from zone 4 to zone 1 in AM</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>Problems</strong> are what would stop a run, or give a model a value that it cannot use. The exit code is 1.</p></li>
+<li><p><strong>Warnings</strong> are values in the skims that a model cannot use either, but that a run does not look for, and the <code class="docutils literal notranslate"><span class="pre">level:</span> <span class="pre">warn</span></code> checks. A warning alone exits with 0.</p></li>
+<li><p><strong>Notes</strong> name the columns that models read and that have no <code class="docutils literal notranslate"><span class="pre">type:</span></code> or <code class="docutils literal notranslate"><span class="pre">codes:</span></code> in <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>, so nothing checks their values. Declare them to have them checked.</p></li>
+</ul>
+<p>Every household is looked at, also when <code class="docutils literal notranslate"><span class="pre">sample:</span></code> in project.yaml takes fewer. <code class="docutils literal notranslate"><span class="pre">--sample</span></code> takes those you name. Loading runs the project's own <code class="docutils literal notranslate"><span class="pre">python:</span></code> and <code class="docutils literal notranslate"><span class="pre">data:</span></code>
+functions, as a run does. When the plain check finds a problem, the data is not loaded: fix that first.</p>
+</section>
 </section>
 <section id="config">
 <h2>config<a class="headerlink" href="#config" title="Link to this heading">¶</a></h2>
@@ -2384,7 +2459,10 @@ same command by itself and talks to it over standard input and output. Nothing l
 <li><a class="reference internal" href="#every-command">Every command</a></li>
 <li><a class="reference internal" href="#finding-the-project-and-the-run">Finding the project and the run</a></li>
 <li><a class="reference internal" href="#colours">Colours</a></li>
-<li><a class="reference internal" href="#check">check</a></li>
+<li><a class="reference internal" href="#check">check</a><ul>
+<li><a class="reference internal" href="#check-the-data">Check the data</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#config">config</a></li>
 <li><a class="reference internal" href="#fetch">fetch</a></li>
 <li><a class="reference internal" href="#new">new</a><ul>

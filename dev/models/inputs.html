@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/89fd05ec7059508c9dfb2a64a732e05b5b8217e4">89fd05e</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/1436b3d3a2ad82503e3c58e5307e13fb6c5c82d8">1436b3d</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -858,7 +858,7 @@ coordinates of web maps, says it by itself. For other flat maps, such as UTM or 
 </section>
 <section id="input-checks">
 <h2>Input checks<a class="headerlink" href="#input-checks" title="Link to this heading">¶</a></h2>
-<p>A run checks its tables once they are loaded, before any model runs, against
+<p>A run, and <a class="reference internal" href="../cli.html#check-the-data"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">check</span> <span class="pre">--data</span></code></span></a>, check the loaded tables, before any model runs, against
 <a class="reference internal" href="../concepts/entities.html#what-a-column-holds"><span class="std std-ref">what <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code> says each column holds</span></a>.
 One report lists every problem:</p>
 <div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="go">input checks found </span><span class=" -Cg -Cg-Bad">3 problems</span><span class="go">:</span>
@@ -867,7 +867,7 @@ One report lists every problem:</p>
 <span class="go">  persons.household: 1 row points to households that don't exist (70001), e.g. person_id 5</span>
 </pre></div>
 </div>
-<p>It covers types, ranges, codes, missing values and the <code class="docutils literal notranslate"><span class="pre">checks:</span></code> formulas. Links need no
+<p>It covers types, ranges, codes, missing and infinite values and <code class="docutils literal notranslate"><span class="pre">checks:</span></code> formulas. Links need no
 declaration: each row must have a value for each of its links, unless the link says <a class="reference internal" href="../concepts/entities.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">missing:</span> <span class="pre">ok</span></code></span></a>, and it must
 lead to a row that exists. An error stops the run. Problems
 found only by <code class="docutils literal notranslate"><span class="pre">level:</span> <span class="pre">warn</span></code> checks are printed, and the run goes on.</p>
