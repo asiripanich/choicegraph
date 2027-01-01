@@ -94,6 +94,7 @@ The numbers add up to the traffic of residents on the road, or to the boardings 
 
 ## One household's car trips
 
+
 ![The day of two women in San Francisco, with Car trips on roads pressed: their car trips follow the streets from home to the shops and to friends, and one walk is a straight dotted line](https://cg.amarin.dev/stable/_images/ui-household-roads.png)
 
 In the **Explain** tab, press **Car trips on roads**. The car trips of the [household](ui-results.md#explain) then follow the roads of the run, and its people move along them when
