@@ -146,6 +146,7 @@ with other rows, or a model fitted elsewhere. Write `used: true` on such a measu
 
 ## Keep some survey homes aside
 
+
 Data from another year or another source is the best check. Often there is only one survey. Keep a share of its homes out of
 the model, and check the model against those. One line in the survey's `project.yaml` does it:
 
