@@ -248,7 +248,7 @@ def parse(raw, name: str, path: Path) -> Calibration:
     if description is not None and not isinstance(description, str):
         raise SpecError(f"{where}: description: is text")
     flow, through = _run(raw.get("run"), f"{where}: run")
-    survey = _survey(raw.get("survey"), f"{where}: survey", path)
+    survey = survey_of(raw.get("survey"), f"{where}: survey", path)
     targets = _targets(raw.get("targets"), where, survey is not None)
     if survey is not None and not any(g.surveyed for g in targets):
         raise SpecError(
@@ -294,7 +294,7 @@ def _run(raw, where: str) -> tuple[str | None, str | None]:
     return raw.get("flow"), raw.get("through")
 
 
-def _survey(raw, where: str, file: Path) -> Survey | None:
+def survey_of(raw, where: str, file: Path) -> Survey | None:
     """survey: FOLDER, or {project: FOLDER, weights: {table: column or number}}, the folder from the file's own."""
     if raw is None:
         return None
@@ -348,7 +348,7 @@ def _targets(raw, where: str, survey: bool = False) -> list[Goal]:
                 + f". A target takes {', '.join(TARGET_KEYS)}"
             )
         summary, file = body.get("summary"), body.get("file")
-        counts, by = _counts(body, at)
+        counts, by = counts_of(body, at)
         if summary is not None and (not isinstance(summary, dict) or not summary):
             raise SpecError(f"{at}: summary: is a summary as summaries.yaml writes one, such as {{from: tours, ...}}")
         if file is not None and (not isinstance(file, str) or not file.strip()):
@@ -402,7 +402,7 @@ def _targets(raw, where: str, survey: bool = False) -> list[Goal]:
     return out
 
 
-def _counts(body: dict, at: str) -> tuple[str | None, tuple[str, ...] | None]:
+def counts_of(body: dict, at: str) -> tuple[str | None, tuple[str, ...] | None]:
     """counts: and by: of a target: the file of traffic counts, and the columns that its rows are added up by."""
     counts, by = body.get("counts"), body.get("by")
     if counts is None:

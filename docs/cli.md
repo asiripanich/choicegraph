@@ -29,6 +29,7 @@ prints the same options.
 | [`list`](#list) | each run's run.json | lists the project's saved runs |
 | [`prune`](#prune) | the runs | frees disk, only what you ask for |
 | [`status`](#status) | a saved run and the YAML | says which steps of a saved run an edit made stale |
+| [`validate`](#validate) | the saved base run | compares it with data that no calibration or estimation used |
 | [`compare`](#compare) | saved runs | puts the results of scenarios beside their base run's |
 | [`compare activitysim`](#compare-activitysim) | a finished ActivitySim run | lists the choices that differ from ActivitySim's, model by model |
 | [`calibrate`](#calibrate) | everything | moves coefficients until the summaries you name meet their targets |
@@ -126,6 +127,7 @@ Checks a project without its data, and with [`--data`](#check-the-data) its data
 | `--blocks` | also show the phase of each step in [a run in blocks](workers-memory-chunks.md#blocks-blocks), and what such a run cannot do |
 | `--calibration NAME` | also check [a calibration](calibration.md#2-check-it), print what it will do, and write its `parameters.csv`, a row for every cell that may move |
 | `--estimation NAME` | check [an estimation](estimation.md) and its survey project instead |
+| `--validation` | check [the validation file](validation.md) and its CSVs instead, with no run |
 | `--packages`, `--flow`, `--scenario`, `--option`, `--sample`, `--inputs-dir`, `--skims-dir` | check what a run with them would read ([shared flags](#every-command)). Without `--scenario`, each scenario's file is only read, and a line names them |
 
 What it checks:
@@ -561,6 +563,18 @@ and the steps it did not get to are stale (`did not run`). Without a checkpoint 
   stale too. When the code does not name the model outright, as with `f"{purpose}_location"`, an edit to any model does.
 
 </details>
+
+## validate
+
+Compares the saved base run with the data of `validation/validation.yaml`, and writes a report into the run's
+`validation/` folder. It runs no model. [Validation](validation.md) is the guide.
+
+```console
+$ choicegraph validate
+```
+
+It takes a project folder (default: the one here) and no option. It exits with 1 when a measure could not be compared, and
+with 0 when every one was, whether inside its limit or not.
 
 ## trace
 

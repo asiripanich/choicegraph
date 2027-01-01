@@ -21,6 +21,12 @@ can change between releases, and no compatibility shims are kept.
 - **Compare runs and run a study from Python, with tables as the result.** `cg.compare("my_city", ["dearer_driving", "free_transit"])` puts saved runs beside their base and gives every table of `choicegraph compare` as a Polars data frame, all runs in one.
   `cg.study("my_city", "fuel_and_time")` makes the runs of a study, or those that are missing, and gives its ranges, effects and values; `cg.load_study` opens one that ran ([Compare runs and run a study](docs/api/compare.md)).
 
+### Commands
+
+- **`choicegraph validate` compares the base run with data that nothing was fitted to.** You write, in `validation/validation.yaml`, shares from a census or a survey and traffic counts, each with your own limit: a tolerance, a share of rows inside it,
+  the RMSE of the counts or a GEH. It runs no model and writes a report that says how many independent measures are inside their limits. Data that a calibration or an estimation used is shown apart and not counted, and a
+  scenario's run is refused. `choicegraph check --validation` finds mistakes in the file, and `choicegraph promote` keeps the file reading the base year ([Validation](docs/validation.md)).
+
 ## 0.7.0 (2027-01-01)
 
 ### Results that change
