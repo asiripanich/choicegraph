@@ -2,7 +2,7 @@
 import { html, useRef, useState } from "./vendor/preact-htm.js";
 import { Box, focusOn, sentence, soft } from "./common.js";
 import { isStudy, LIKE, pathIn, RANGE } from "./scenarios-study.js";
-import { bandOf, ownerOf, Tip, valueOf } from "./scenarios-tree.js";
+import { bandOf, ownerOf, Tip, valueOf, wordOf } from "./scenarios-tree.js";
 
 // what the bar lists about one cell: the change of its key, or of those under it
 export const changesOf = (changes, file, path) => changes.groups.flatMap((g) => g.items).filter((c) =>
@@ -53,6 +53,17 @@ export const NoCell = ({ why, first }) => html`<div class=${`scn-cell not${first
 const Said = ({ r, its, title, band, edge, from }) => html`<div class=${`scn-cell ${band}${edge}`} role="cell" title=${title || null}>${its ? html`<div class="scn-in scn-read"><span data-row=${r.id}>${its.text}</span>
     ${its.holds ? html`<small class="scn-holds" title=${its.holds}>${its.holds}</small>` : null}${from ? html`<small class="scn-from-it">from ${soft(from)}</small>` : null}</div>` : null}</div>`;
 
+// The shadow pricing method of a scenario, picked by its name. Nothing picked: as what it starts from has it. The list lies
+// over the name, which takes a second line where the column is narrow: a box cuts it off
+function Method({ r, c, value, theirs, put, label }) {
+  const names = r.control.choices;
+  const other = value && !names.some(([v]) => v === value) ? [[value, value]] : [];
+  const none = theirs ? wordOf(r, theirs.text) : `As ${c.extends || "the project"}`;
+  return html`<span class=${`scn-pick${value ? "" : theirs ? " theirs" : " empty"}`}><span aria-hidden="true">${value ? wordOf(r, value) : none} ▾</span>
+    <select value=${value} aria-label=${label} data-row=${r.id} data-column=${c.id} onChange=${(e) => put(c, r, e.target.value)}>
+      <option value="">${none}</option>${[...names, ...other].map(([v, word]) => html`<option value=${v}>${word}</option>`)}</select></span>`;
+}
+
 export function Cell({ r, every, c, k, columns, first, hot, fresh, at, changes, put, undo }) {
   const cell = r.cells[c.id], study = isStudy(c), not = whyNot(r, c);
   const theirs = cell || study ? null : (r.below || {})[c.id];  // what the scenario that it starts from says
@@ -69,9 +80,10 @@ export function Cell({ r, every, c, k, columns, first, hot, fresh, at, changes, 
   const was = !one ? "" : mine.length > 1 || one.now !== null && one.was === null ? cell ? "new" : "changed" : one.was === null ? "new" : `was ${one.was}`;
   const from = ownerOf(r, c.id), holds = (cell || theirs || {}).holds;
   const heal = () => { put(c, r, ""); setTurn(turn + 1); focusOn(() => own.current && own.current.querySelector("input")); };
+  const pick = r.control.kind === "method" && !study;
   return html`<div class=${`scn-cell ${bandOf(r, columns, k)}${from && from === hot ? " lit" : ""}${fresh ? " fresh" : ""}${edge}`} role="cell" data-from=${from || null} ref=${own}><div class="scn-in">
-    <${Box} key=${turn} value=${cell ? cell.text : ""} save=${(v) => put(c, r, v)} aria-label=${label} placeholder=${study ? LIKE[r.part] || RANGE : theirs ? theirs.text : r.unit === "times" && !(r.group && every) ? "1" : usual} class=${list || r.part === "skim files" ? "mono" : ""}
-      data-row=${r.id} data-column=${c.id} inputmode=${r.control.kind === "number" && !study ? "decimal" : null} number=${r.control.kind === "number" && !study ? String : null} title=${cell ? cell.note || null : theirs ? `From ${theirs.from}` : null} ...${list ? { list } : {}} />
+    ${pick ? html`<${Method} key=${turn} r=${r} c=${c} value=${cell ? cell.text : ""} theirs=${theirs} put=${put} label=${label} />` : html`<${Box} key=${turn} value=${cell ? cell.text : ""} save=${(v) => put(c, r, v)} aria-label=${label} placeholder=${study ? LIKE[r.part] || RANGE : theirs ? theirs.text : r.unit === "times" && !(r.group && every) ? "1" : usual} class=${list || r.part === "skim files" ? "mono" : ""}
+      data-row=${r.id} data-column=${c.id} inputmode=${r.control.kind === "number" && !study ? "decimal" : null} number=${r.control.kind === "number" && !study ? String : null} title=${cell ? cell.note || null : theirs ? `From ${theirs.from}` : null} ...${list ? { list } : {}} />`}
     ${list ? html`<datalist id=${list}>${(r.control.choices || []).map((f) => html`<option value=${f}></option>`)}</datalist>` : null}
     ${cell && cell.called ? html`<small>${cell.note}</small>` : holds ? html`<small class="scn-holds" title=${holds}>${holds}</small>` : null}
     ${theirs ? html`<small class="scn-from-it">from ${soft(theirs.from)}</small>` : null}

@@ -16,7 +16,7 @@ A row's id is its part of the files and its name there:
     inputs/land_use (the file of a table)            skim files/skims
     skims/*_FAR (read times a number)                constants/costPerMile, constants/fares[bus]
     options/parking_cost                             coefficients/tour_mode/coef_cost
-    steps/school_location (how its shadow prices are found, which the sheet shows and the file sets)
+    steps/school_location (the method that finds its shadow prices; the method's settings are shown, and set in the file)
 
 A skim or a constant that changes for one group of people alone has a row of its own under that for everybody, whose id ends in the
 segment's name: skims/*_FAR@over_65, constants/costPerMile@over_65 (`groups:` of a scenario, core/settings/groups.py).
@@ -54,6 +54,7 @@ from . import scenario_files, scenario_numbers, scenario_runs, settings, study_c
 from .edits import Change, EditError
 from .files import as_was, plain, read
 from .settings import GONE, change_of, held, note_at, text_of, typed, value_at, with_key, without_key
+from .step_settings import price_ways
 
 if TYPE_CHECKING:
     from ..core.settings.project_decl import ProjectDecl
@@ -217,11 +218,14 @@ def _path(part: str, model: str, name: str) -> tuple:
     return (SKIMS, TIMES, name) if part == SKIMS else (SKIMS,) if part == SKIM_FILES else (part, name)
 
 
+NO_PRICES = "no shadow prices"  # what a cell holds, and says, of a model that is run without them
+
+
 def prices_said(prices: object) -> tuple[str, str]:
     """How shadow prices are found, the method and its settings: "expected" and "max_iterations 100"."""
     its = _mapping_of(prices)
     more = ", ".join(f"{k} {text_of(v)}" for k, v in its.items() if k != "method" and v is not None)
-    return str(its.get("method") or "no shadow prices" * (not its)), more
+    return str(its.get("method") or NO_PRICES * (not its)), more
 
 
 def _for(name: object, group: object) -> str:
@@ -451,6 +455,11 @@ class Project:
             base, more = prices_said(self.prices(name))
             out |= {"there": name in self.models, "base": base, "holds": more, "control": {"kind": "read"}}
             out["says"] = "How its shadow prices are found. To change it, write it under steps: in the scenario's file"
+            if ways := self.ways(name):
+                names = {m: w["name"] for m, w in ways.items()}
+                names |= {base: names.get(base, base), NO_PRICES: "No shadow prices"}  # a method with no words too
+                out |= {"base": names.get(base, base), "control": {"kind": "method", "choices": [*names.items()]}}
+                out["says"] = "The shadow pricing method: how no zone gets more than it has room for"
         else:
             out |= {"there": name in self.decl.options, "base": text_of(self.decl.options.get(name))}
         if group:
@@ -458,6 +467,14 @@ class Project:
         # whether it can be for one group of people: one number that is read for a person
         out["whose"] = part == SKIMS or part == CONSTANTS and _split(name)[1] is None and name not in self.tables
         return out
+
+    def ways(self, model: str) -> dict[str, dict]:
+        """The methods that a scenario can pick for a model's shadow prices (step_settings.price_ways)."""
+        if model not in self.models:
+            return {}
+        package, sid = self.models[model]
+        step = self.loaded.declarations.packages[package].steps[self.loaded.ids[sid][1]]
+        return price_ways(self.ws, self.loaded, package, step)
 
     def prices(self, model: str) -> dict:
         """How the project finds the shadow prices of a model; empty where it finds none."""
@@ -569,6 +586,7 @@ class Project:
             INPUTS: [self.row(f"{INPUTS}/{t}") for t, d in self.decl.inputs.items() if d.file],
             SKIM_FILES: [self.row(f"{SKIM_FILES}/skims")] if self.decl.skims else [],
             OPTIONS: options,
+            STEPS: [self.row(f"{STEPS}/{m}") for m in self.models if self.ways(m)],
             "groups": self.groups,
             "folders": scenario_files.folders(self.decl),
             "inputs in": runs.in_project(self.inputs, self.ws.root),
@@ -846,12 +864,12 @@ def set_cell(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
     """What a scenario says of a row: {column, row, value, was}. "" takes it out, so that it is as the project has it.
     was: what the page showed in the cell; the edit is refused when the file says something else by now."""
     row, text = str(args.get("row") or ""), str(args.get("value") or "").strip()
-    if row.startswith(f"{STEPS}/"):
-        raise EditError("how shadow prices are found is set in the scenario's file, under steps:, not here")
     with ws._at_once():
         if study := _study(args.get("column")):
             return _done(ws, _ranged(ws, study, row, text, args))
         column = _column(ws, args.get("column"))
+        if row.startswith(f"{STEPS}/"):
+            return _done(ws, _priced(ws, column, row, text, args))
         now = column.cells().get(row)
         if "was" in args and (now.text if now else "") != str(args["was"] or ""):
             from .edits import still_shown
@@ -876,6 +894,48 @@ def set_cell(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
             after = _with_cell(base, row, now, text, holds)
         changes = _put(ws, changes, name, lambda _: after)
         return _done(ws, changes)
+
+
+def _priced(ws: "Workspace", column: Column, row: str, method: str, args: dict) -> list[Change]:
+    """What picks the method of a model's shadow prices for a scenario. The method that it has from what it starts from comes
+    with the settings that it has there; another one is written alone, so that it starts from its own defaults. "" takes
+    out what the scenario says."""
+    project, model = Project(ws, ws._loaded()), parts_of(row)[2]
+    ways = project.ways(model)
+    if not ways:
+        raise EditError("how shadow prices are found is set in the scenario's file, under steps:, not here")
+    now, columns = column.cells().get(row), _columns(ws)
+    has = prices_said(_prices(project, column, columns)[row])[0] if now else ""
+    if "was" in args and has != str(args["was"] or ""):
+        from .edits import still_shown
+
+        still_shown(model, has, str(args["was"] or ""), method)
+    if method == has:
+        return []
+    if not method:
+        assert now is not None
+        return _put(ws, _copied(ws, column), column.rel, lambda t: _something(without_key(t, now.path)))
+    under = _effective(project, model, _starts_from(column, columns))
+    if method == prices_said(under)[0]:
+        value: dict | None = under or None
+    elif method == NO_PRICES:
+        value = None
+    elif method in ways:
+        value = {"method": method}
+    else:
+        raise EditError(f"{model} finds no shadow prices by {method!r}; pick one of: {', '.join(ways)}")
+    path = now.path if now else (STEPS, model, PRICES)
+
+    return _put(ws, _copied(ws, column), column.rel, lambda t: _something(with_key(t, path, value)))
+
+
+def _effective(project: Project, model: str, below: list[Column]) -> dict:
+    """How a model's shadow prices are found in the project with these scenarios on it, the nearest first."""
+    whole: dict = {model: {PRICES: project.prices(model) or None}}
+    for one in reversed(below):
+        its = {label_of(str(step)): _mapping_of(change) for step, change in _mapping(one.raw, STEPS).items()}
+        whole = combine(whole, {model: its[model]} if model in its else {})
+    return dict(_mapping_of(whole[model].get(PRICES)))
 
 
 def _ranged(ws: "Workspace", study: str, row: str, text: str, args: dict) -> list[Change]:

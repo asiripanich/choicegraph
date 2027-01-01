@@ -30,6 +30,7 @@ import dashboard_city
 import day_project
 import filecity
 import network_runs
+import shadow_project
 import toll_city
 from activitysim_configs import make_configs
 from choicegraph.chat import maps
@@ -6482,3 +6483,29 @@ def test_help_leaves_the_header_in_two_rows_on_a_phone_and_a_question_mark_in_a_
     assert box["y"] > 250 and box["y"] + box["height"] == 800, "the work stays in sight above it"
     page.get_by_label("Find in help").press("?")
     expect(page.get_by_label("Find in help")).to_have_value("?")
+
+
+def test_a_scenarios_shadow_pricing_method_is_picked_on_a_phone_too(page, tmp_path):
+    from playwright.sync_api import expect
+
+    root = shadow_project.make(tmp_path / "p", "method: simulation, max_iterations: 4")
+    (root / "scenarios").mkdir()
+    scenario = root / "scenarios" / "other.yaml"
+    scenario.write_text("description: another method\n", encoding="utf-8")
+    for app in served(root):
+        go(page, app, "scenarios")
+        page.get_by_role("button", name="Change something", exact=True).click()
+        page.get_by_role("button", name="Shadow pricing", exact=True).click()
+        page.get_by_role("button", name=re.compile("^workplace_location")).click()
+        box = page.get_by_label("workplace_location in other", exact=True)
+        for width in (1440, 402):
+            page.set_viewport_size({"width": width, "height": 800})
+            box.select_option(label="Expected demand")
+            expect(page.locator(".scn-pick > span").first).to_have_text("Expected demand ▾")
+            assert "method: expected" in scenario.read_text(encoding="utf-8")
+            box.select_option(value="")
+            expect(page.locator(".scn-pick > span").first).to_have_text("As the project ▾")
+            assert "shadow_pricing" not in scenario.read_text(encoding="utf-8")
+        box.select_option(label="Expected demand")
+        page.get_by_role("button", name="Show changes").click()  # a long name takes a line, and crushes nothing
+        assert page.locator(".chl > .new").first.bounding_box()["width"] > 40

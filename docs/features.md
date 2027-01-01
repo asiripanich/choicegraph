@@ -94,7 +94,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | --- | --- | --- | --- | --- |
 | Make a scenario | ✕ edit the files | ✕ edit the files | ✅ Scenarios | ✅ `write_scenario` |
 | Run scenarios | ✅ `cg.run` | ✅ `run --scenario` | ✅ Run | ✅ `run_scenario` |
-| Choose how a scenario finds shadow prices | ✕ edit the files | ✕ edit the files | ○ | ✕ the person's choice |
+| Choose how a scenario finds shadow prices | ✕ edit the files | ✕ edit the files | ✅ Scenarios | ✕ the person's choice |
 | Turn a scenario into a project | ○ | ✅ `promote`, `new` | ✅ Scenarios | ✕ it never changes the project |
 | See how sure a forecast is | ○ | ✅ `study`, `run --seeds` | ✅ Scenarios | ○ |
 | Find the value that meets a goal | ○ | ✅ `find` | ✅ Scenarios › Find | ○ |
