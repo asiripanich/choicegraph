@@ -268,7 +268,7 @@ def merged(whole: dict, differs: dict) -> dict:
 def read(chain: list[Layer], name: str) -> Calibration:
     """The calibration called `name`, from the first project of the chain that has calibrations/<name>/calibration.yaml, or the
     try of one: work_modes.apart."""
-    if not _NAME.fullmatch(name) or name.endswith((".yaml", ".yml")):
+    if not _NAME.fullmatch(name) or name.endswith((".yaml", ".yml", ".")):  # Windows takes `modes.` for modes
         raise SpecError(f"calibrate {name!r}: name a folder of {FOLDER}/ (letters, digits, '-', '_', '.')")
     rel = f"{FOLDER}/{name}/{FILE}"
     path = extends.find(chain, rel)
