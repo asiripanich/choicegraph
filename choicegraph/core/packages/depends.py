@@ -128,7 +128,7 @@ def read_by(decl: Declarations, entity: str, tree: ast.AST) -> Names:
             continue
         try:
             link, related = decl.rows_of(entity, rows.id)
-        except SpecError:  # lint reports it
+        except SpecError:  # check reports it
             continue
         if related not in decl.entities:
             continue
@@ -296,7 +296,7 @@ class StepReads:
         return DataError(
             f"{step.package}.{step.label}: {' or '.join(lost)} is a column the step is not given, because "
             f"nothing declares that it reads it (the spec, or the kind's reads); "
-            f"declare the read so lint, the run order and the tables agree ({exc})"
+            f"declare the read so check, the run order and the tables agree ({exc})"
         )
 
 

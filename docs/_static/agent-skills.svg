@@ -45,7 +45,7 @@
   <text x="252" y="353">convert the configs,</text>
   <text x="252" y="371">check the choices</text>
   <path d="M500 346H527" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/><path d="M534 346l-8-4v8z" fill="var(--cg-rest, #9a96a6)"/>
-  <text x="540" y="332.5">A project that lints clean:</text>
+  <text x="540" y="332.5">A project that passes check:</text>
   <text x="540" y="350.5">24 of 25 models choose what</text>
   <text x="540" y="368.5">ActivitySim chose</text>
 </svg>

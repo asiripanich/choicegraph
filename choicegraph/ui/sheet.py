@@ -105,7 +105,7 @@ class _Cells:
         for r, row in enumerate(view.rows):
             try:
                 patterns = index_patterns(row.index)
-            except SpecError:  # lint says so
+            except SpecError:  # check says so
                 continue
             for keys in patterns:
                 self.index.setdefault(row.name, []).append((keys, r))

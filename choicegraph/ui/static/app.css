@@ -126,7 +126,7 @@ button.nofit { text-decoration: underline dotted; text-underline-offset: 3px; }
 .stopped { flex: 1; padding: 20px; overflow: auto; }
 .stopped h1 { font-size: var(--t-title); margin-bottom: 6px; }
 
-/* the Run screen (run.css): its drawing has a style sheet of its own (core/lint/graph_page/graph.css) */
+/* the Run screen (run.css): its drawing has a style sheet of its own (core/check/graph_page/graph.css) */
 .graphpage { min-height: 0; }
 .graphbox { flex: 1; }
 

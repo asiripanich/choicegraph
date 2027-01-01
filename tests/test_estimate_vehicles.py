@@ -158,12 +158,12 @@ def test_a_vehicle_is_named_by_its_number_or_its_type(own):
     assert left.select("tour_id", "observed").rows() == [(5, "Truck"), (6, None)]
 
 
-def test_lint_says_how_a_survey_holds_the_vehicle_of_a_tour(own, capsys):
+def test_check_says_how_a_survey_holds_the_vehicle_of_a_tour(own, capsys):
     root, tables = own
     tables["tours"] = one_level(tables["tours"])
     survey = surveyed(root, tables)
     ask(root, USE)
-    assert main(["lint", str(root), "--estimation", "modes"]) == 0
+    assert main(["check", str(root), "--estimation", "modes"]) == 0
     assert (
         "observed: tours.vehicle_occup_1, vehicle_occup_2, vehicle_occup_3_5, each a choice" in capsys.readouterr().out
     )

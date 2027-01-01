@@ -6,7 +6,7 @@ import pytest
 
 import choicegraph
 from cdap_project import CDAP, make
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.errors import SpecError
 from choicegraph.extensions.activitysim import cdap
 from choicegraph.extensions.activitysim.cdap import cdap_rank

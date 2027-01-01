@@ -223,7 +223,7 @@ VIDEOS = (
         "Write your own step",
         "1:44",
         "models/write-your-own-step",
-        "A few lines of Python become a step of the run, and lint checks them.",
+        "A few lines of Python become a step of the run, and check checks them.",
     ),
     Video(
         "switching",
@@ -1119,6 +1119,16 @@ VIDEOS = (
         "A list in constants.yaml, asked with in and not in: change it in one place or in a scenario. Imported ActivitySim models keep their lists' names.",
         section="#lists",
         commit="ed0a4027e7ee2afb56a37d7bea22be4526b12c8d",
+    ),
+    Video(
+        "check-data",
+        "Check your data before a run",
+        "1:14",
+        "cli",
+        "choicegraph check --data loads the tables and skims, runs no model, and says everything that is wrong with them in one report.",
+        "Recorded with the development version, January 2027",
+        section="#check-the-data",
+        commit="d6531f79aa6493a0972e81c63e74223ccd9e4fd4",
     ),
 )
 

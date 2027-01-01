@@ -1,6 +1,6 @@
 """What the Run screen shows of the calibrations a project can run: the folders of calibrations/, and what each would do.
 
-A calibration's plan is the one that `choicegraph lint --calibration NAME` says (core.calibration.calibrate.plan): it loads
+A calibration's plan is the one that `choicegraph check --calibration NAME` says (core.calibration.calibrate.plan): it loads
 no data and writes nothing. Words are those of the project (words.py).
 """
 
@@ -105,7 +105,7 @@ def plan(ws: "Workspace", loaded: "_Loaded", name: str) -> dict:
         "passes": cal.passes,
         "problems": [],
     }
-    if loaded.graph.problems:  # lint says them, and the command would stop at them
+    if loaded.graph.problems:  # check says them, and the command would stop at them
         return {**out, "plan": None}
     try:
         cal = observed.as_last(loaded.decl, cal) or observed.worked_out(loaded.decl, cal, say=lambda _: None)

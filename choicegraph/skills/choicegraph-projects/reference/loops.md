@@ -146,7 +146,7 @@ run:
 
 `steps:` lists what the loop repeats: `package.stage` or a bare `package` (every stage that no
 other entry of `run:` names), in the order they run. A loop does not hold another loop, and
-each stage is in one place of the run. `choicegraph lint` prints the order this makes, and
+each stage is in one place of the run. `choicegraph check` prints the order this makes, and
 checks that a loop's `until: {demand_change}` has an `od_matrices` step to measure, and
 warns of a loop whose steps write nothing that an earlier step of it reads (nothing would
 change from one pass to the next).
@@ -157,7 +157,7 @@ location, car ownership and vehicles inside, as MTC's Travel Model One does in e
 before the loop when a project should keep them fixed, or to save the time of choosing them again (about 9% of
 a pass in that example).
 
-`choicegraph graph` shows each step of a loop with the loop's name. `choicegraph lint` checks the loop's
+`choicegraph graph` shows each step of a loop with the loop's name. `choicegraph check` checks the loop's
 settings, the `od_matrices` columns, and that every `od_matrices.NAME` a step reads is summed by an
 `od_matrices` step. A saved run records its run order, and `choicegraph status` calls every step from the first
 place where it differs from the project's stale.

@@ -1,4 +1,4 @@
-"""`choicegraph lint` says each mistake once, in one line, at the file and line to change, with the nearest name; what it
+"""`choicegraph check` says each mistake once, in one line, at the file and line to change, with the nearest name; what it
 could not check because of that mistake it does not complain about."""
 
 import re
@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from choicegraph.cli import main
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.packages.extensions import extension_model
 from choicegraph.errors import SpecError
 from choicegraph.omx import convert_omx, write_omx
@@ -32,7 +32,7 @@ def test_a_file_that_is_not_yaml_is_one_line_with_its_file_and_line(city, capsys
     line = _edit(spec, "nests:", "nests: a: b")
     assert f"tour_mode.yaml:{line}: not valid YAML: mapping values are not allowed" in _only(city)
     (city / "project.yaml").write_text("name: city\npackages: [travel\n")
-    assert main(["lint", str(city)]) == 2
+    assert main(["check", str(city)]) == 2
     err = capsys.readouterr().err
     assert "project.yaml:" in err and "not valid YAML" in err and "Traceback" not in err
 
@@ -128,10 +128,10 @@ def test_verbose_lists_what_the_engine_does_and_the_files_replaced(city, capsys)
     (child / "packages" / "travel" / "steps.py").write_text(
         (city / "packages" / "travel" / "steps.py").read_text() + "\n# mine\n"
     )
-    assert main(["lint", str(child)]) == 0
+    assert main(["check", str(child)]) == 0
     short = capsys.readouterr().out
     assert short.startswith("extends ../city\n") and "replaces" not in short
-    assert main(["lint", str(child), "--verbose"]) == 0
+    assert main(["check", str(child), "--verbose"]) == 0
     assert "packages/travel: replaces 1 file of ../city: steps.py" in capsys.readouterr().out
 
 
@@ -215,11 +215,11 @@ def test_a_coefficient_that_only_a_logsum_lacks_is_a_problem(tmp_path):
 def test_a_file_of_steps_that_is_not_python_is_one_line(city, capsys):
     _code(city, "\ndef broken(:\n")
     line = (city / TRAVEL / "steps.py").read_text().count("\n")
-    assert main(["lint", str(city)]) == 1
+    assert main(["check", str(city)]) == 1
     out = "".join(capsys.readouterr())
     assert f"steps.py:{line}: this is not Python: " in out and "Traceback" not in out
     assert main(["graph", str(city)]) == 0  # the graph of the rest, and that there is a problem
-    assert "1 lint problem" in capsys.readouterr().err
+    assert "1 problem" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(
@@ -240,10 +240,10 @@ def test_a_mistake_in_a_declaration_has_its_file_and_line(city, file, old, new, 
 
 
 @pytest.mark.parametrize("sample", ["0", "1.5", "abc"])
-def test_a_sample_that_a_run_refuses_is_refused_by_lint(city, capsys, sample):
+def test_a_sample_that_a_run_refuses_is_refused_by_check(city, capsys, sample):
     path = city / "project.yaml"
     line = path.read_text().count("\n") + 1
     with path.open("a") as f:
         f.write(f"sample: {sample}\n")
-    assert main(["lint", str(city)]) in (1, 2)
+    assert main(["check", str(city)]) in (1, 2)
     assert f"project.yaml:{line}: sample: " in "".join(capsys.readouterr())

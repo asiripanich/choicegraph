@@ -42,7 +42,7 @@ save: {checkpoints: all}         # keep every step's tables, to carry on from on
 map: {zones: inputs/zones.shp, id: TAZ}   # the shapes of the zones, for the maps of `choicegraph ui`
 """
 _OFTEN_HEAD = """
-# What people change most. Take the "# " off a line to use it, and `choicegraph lint` checks it. All the settings:
+# What people change most. Take the "# " off a line to use it, and `choicegraph check` checks it. All the settings:
 # https://cg.amarin.dev/stable/concepts/packages.html
 """
 
@@ -90,7 +90,7 @@ def _inputs_note(root: Path) -> str:
         lines.append(f"- `{store}/`: the skim store" + (", made from the OMX file on the first run" if omx else ""))
     lines += [
         "",
-        "`choicegraph tables .` says what each table holds, and `choicegraph lint .` which columns are missing.",
+        "`choicegraph tables .` says what each table holds, and `choicegraph check .` which columns are missing.",
         "",
     ]
     return "\n".join(lines)
@@ -242,7 +242,7 @@ def furnish(
     (folder / ".gitignore").write_text(GITIGNORE, encoding="utf-8")
     (folder / "README.md").write_text(
         f"# {folder.resolve().name}\n\n{about}\n\n"
-        "```\nchoicegraph lint\nchoicegraph run          # saves to runs/base\nchoicegraph list         # lists the runs\n```\n\n"
+        "```\nchoicegraph check\nchoicegraph run          # saves to runs/base\nchoicegraph list         # lists the runs\n```\n\n"
         f"{inputs}\n",
         encoding="utf-8",
     )

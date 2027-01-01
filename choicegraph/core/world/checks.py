@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import warnings
 from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import polars as pl
@@ -29,6 +30,16 @@ if TYPE_CHECKING:
 
 EXAMPLES = 5  # ids and values named per problem
 ELSEWHERE = "of another household, which another process holds"
+
+
+@dataclass
+class Found:
+    """What `check --data` says of a project's data. A `Project` that is given one writes what its input checks find into
+    it instead of stopping at it (`core.data_check`)."""
+
+    errors: list[str] = field(default_factory=list)  # a run would stop
+    warnings: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)  # what is not checked
 
 
 def check_inputs(
@@ -52,14 +63,19 @@ def check_needed(world: World, graph, gather: Callable[[str, list], list]) -> No
     `needs`) is missing from the loaded tables or holds no value in any row: a model would stop on it,
     far into the run, as blank utilities. gather: every process's list, where each holds a share of the
     households (`Team.gather`): a value that another one holds is a value."""
+    errors = needed_problems(world, graph, gather)
+    if errors:
+        raise DataError(_report(errors))
+
+
+def needed_problems(world: World, graph, gather: Callable[[str, list], list]) -> list[str]:
+    """The lines of `check_needed`."""
     from .inputs import missing_columns
 
     if not graph.touched:
-        return
+        return []
     found = gather("needed columns", missing_columns(world, graph.needs))
-    errors = [next(filter(None, said)) for said in zip(*found, strict=True) if any(said) and "" not in said]
-    if errors:
-        raise DataError(_report(errors))
+    return [next(filter(None, said)) for said in zip(*found, strict=True) if any(said) and "" not in said]
 
 
 def _report(found: list[str]) -> str:
@@ -160,6 +176,10 @@ def column_problems(values: pl.Series, keys: pl.Series, column: ColumnDecl) -> l
         return out
     if not _fits(values.dtype, column.type):
         return [*out, f"holds {values.dtype}, not {column.type}"]
+    if values.dtype.is_float():
+        endless = values.is_infinite().fill_null(False)
+        tell(endless, "with an infinite value")
+        absent = absent | endless  # told once, not again as below min or above max
     if column.type == "int" and values.dtype.is_float():
         tell(~absent & (values != values.floor()), "not a whole number", show=True)
     if column.min is not None:

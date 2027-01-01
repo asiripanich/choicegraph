@@ -5,8 +5,8 @@ import polars as pl
 import pytest
 
 import choicegraph
+from choicegraph.core.check.graph import describe
 from choicegraph.core.choices.choice import ChoiceResult
-from choicegraph.core.lint.graph import describe
 from choicegraph.core.world.log import ChoiceLog, choice_column
 from choicegraph.errors import DataError
 from prepare_project import MODEL, make
@@ -53,7 +53,7 @@ def test_the_column_is_made_without_reading_the_log(tmp_path, monkeypatch):
         ("adult", "a derived column of persons"),
     ],
 )
-def test_lint_refuses_the_name_of_a_column_that_the_choice_cannot_have(tmp_path, name, says):
+def test_check_refuses_the_name_of_a_column_that_the_choice_cannot_have(tmp_path, name, says):
     root = make(tmp_path)
     package, entities = root / "packages/travel/package.yaml", root / "packages/travel/entities.yaml"
     package.write_text(package.read_text().replace("as: going", f"as: {name}"))

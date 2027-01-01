@@ -4,7 +4,7 @@ and the diagrams in docs/_static/, ready to include.
 conf.py calls `build()`. It writes into docs/_generated/showcase/:
 
     coefficients.txt                         `choicegraph coefficients` on one of the MTC example's specs
-    colours.html, lint-problems.txt          what each colour of a command's output means, and `choicegraph lint` on a misspelt name
+    colours.html, check-problems.txt          what each colour of a command's output means, and `choicegraph check` on a misspelt name
     video-*.html, videos.html, videos-app.html  the videos, from the table in docs/_videos.py
     workflow.html, loop.html, run-flow.html, choice-log.html and the rest  the diagrams in docs/_static/, as figures
 
@@ -144,7 +144,7 @@ def build(docs: Path, root: Path) -> None:
 
 
 def _colours(out: Path, root: Path) -> None:
-    """The colours of the command line, and what lint says of a misspelt constant."""
+    """The colours of the command line, and what check says of a misspelt constant."""
     from choicegraph.core.reporting.colour import STYLES
 
     if {style for style, _, _ in COLOURS} != set(STYLES):
@@ -162,12 +162,12 @@ def _colours(out: Path, root: Path) -> None:
         (project / "project.yaml").write_text("extends: activitysim/mtc\n", encoding="utf-8")
         spec = (root / SPEC).with_name("tour_mode_choice.yaml").read_text(encoding="utf-8")
         (models / "tour_mode_choice.yaml").write_text(spec.replace("costPerMile", "costPerMle", 1), encoding="utf-8")
-        argv = [sys.executable, "-m", "choicegraph", "lint"]
+        argv = [sys.executable, "-m", "choicegraph", "check"]
         env = {**os.environ, "FORCE_COLOR": "1", "TERM": "xterm-256color"}
         done = subprocess.run(
             argv, cwd=project, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8"
         )
     if done.returncode != 1:
-        raise RuntimeError(f"choicegraph lint found nothing wrong:\n{done.stdout}")
-    shown = "$ choicegraph lint\n" + done.stdout.replace(f"{project}/", "")
-    (out / "lint-problems.txt").write_text(shown.rstrip() + "\n", encoding="utf-8")
+        raise RuntimeError(f"choicegraph check found nothing wrong:\n{done.stdout}")
+    shown = "$ choicegraph check\n" + done.stdout.replace(f"{project}/", "")
+    (out / "check-problems.txt").write_text(shown.rstrip() + "\n", encoding="utf-8")

@@ -28,7 +28,7 @@ from choicegraph.core.calibration.solve import (
     solve,
     spsa,
 )
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.project import Project
 from choicegraph.core.saved import runs
 from choicegraph.core.settings import calibration, coefficient_rows, fitted, parameters
@@ -189,15 +189,15 @@ def test_a_row_with_few_observations_is_warned_of_and_one_not_used_is_only_shown
     good = pl.read_csv(file)
     wrong = pl.when(pl.col("tour_mode") == "bike").then(0.001).otherwise("target")
     good.with_columns(target=wrong, n=pl.lit(9000)).write_csv(file)
-    lint = ["lint", str(city), "--calibration", "modes"]
-    assert main(lint) == 0
+    check = ["check", str(city), "--calibration", "modes"]
+    assert main(check) == 0
     out = capsys.readouterr().out
     assert "warning: mode_shares: 1 of" in out and "bike (9 observations, error 33%)" in out
     assert "write no under a use column of mode_shares.csv" in out and "rows (n 9,000" in out
     pl.read_csv(file).with_columns(
         use=pl.when(pl.col("tour_mode") == "bike").then(pl.lit("no")).otherwise(pl.lit("yes"))
     ).write_csv(file)
-    assert main(lint) == 0
+    assert main(check) == 0
     assert "warning:" not in capsys.readouterr().out
     assert main(["calibrate", "modes", str(city), *OPT]) == 0
     out = capsys.readouterr().out
@@ -240,7 +240,7 @@ def test_a_shift_that_only_few_observations_hold_is_named(city, capsys):
     assert "Few observations" in (city / "runs" / "groups" / "calibration" / "report.html").read_text(encoding="utf-8")
 
 
-def test_lint_checks_a_targets_file_against_its_summary(city, capsys):
+def test_check_checks_a_targets_file_against_its_summary(city, capsys):
     assert describe(city).problems == []
     file = city / "packages" / "travel" / "models" / "targets" / "mode_shares.csv"
     file.write_text("mode,target\ntrain,0.4\n")
@@ -248,7 +248,7 @@ def test_lint_checks_a_targets_file_against_its_summary(city, capsys):
     file.write_text("tour_mode,target\ntrain,0.8\nbus,0.4\n")
     assert any("add up to at most 1" in p for p in describe(city).problems)
     file.write_text("tour_mode,target,use\ntrain,0.4,no\n")
-    assert main(["lint", str(city), "--calibration", "modes"]) == 1
+    assert main(["check", str(city), "--calibration", "modes"]) == 1
     assert "every row of its targets says use: no" in "".join(capsys.readouterr())
 
 
@@ -309,7 +309,7 @@ def test_a_parents_summary_a_shorter_child_cannot_work_out_is_left_out_with_a_no
     assert describe(city).dropped == {}  # the parent's own summaries are its own: never left out
 
 
-def test_a_childs_own_summary_or_target_the_run_cannot_work_out_still_stops_lint(city, tmp_path):
+def test_a_childs_own_summary_or_target_the_run_cannot_work_out_still_stops_check(city, tmp_path):
     child = _child_without_tour_mode(city, tmp_path, "summaries:\n  my_modes: {from: tours, share_of: tour_mode}\n")
     assert any("summaries.my_modes: reads tours.tour_mode" in p for p in describe(child).problems)
     (child / "packages" / "travel" / "models" / "targets").mkdir()
@@ -327,7 +327,7 @@ def test_summaries_written_empty_take_none_of_the_parents(city, tmp_path):
     assert ProjectDecl.load(child).load_package("travel").summaries == {}
 
 
-def test_lint_warns_when_a_child_writes_again_a_summary_a_parents_python_summary_takes(city, tmp_path):
+def test_check_warns_when_a_child_writes_again_a_summary_a_parents_python_summary_takes(city, tmp_path):
     travel = city / "packages" / "travel"
     (travel / "summaries.py").write_text("def per(tour_count):\n    return tour_count\n")
     file = travel / "models" / "summaries.yaml"
@@ -684,7 +684,7 @@ def test_a_summary_worked_out_from_probabilities_is_the_expected_one(city):
 
 # ------------------------------------------------------------------ calibrate
 def test_calibrate_recovers_known_shifts_keeps_them_as_a_scenario_and_accept_writes_the_cells(city, capsys):
-    assert main(["lint", str(city), "--calibration", "modes"]) == 0
+    assert main(["check", str(city), "--calibration", "modes"]) == 0
     out = capsys.readouterr().out
     assert "3 shifts on 5 cells of tour_mode.csv" in out and "worked out from the probabilities of tour_mode" in out
     assert main(["calibrate", "modes", str(city), *OPT]) == 0
@@ -794,14 +794,14 @@ def test_a_model_inside_a_loop_is_calibrated_on_a_flow_without_the_loop(tmp_path
     (proj / "calibrations" / "modes").mkdir(parents=True)
     body = 'targets: [mode_share]\nparameters:\n  - {rows: {tour_mode: "asc[*/train|bike]"}, group: alt}\n'
     (proj / "calibrations" / "modes" / "calibration.yaml").write_text(body)
-    assert main(["lint", str(proj), "--calibration", "modes"]) == 1
+    assert main(["check", str(proj), "--calibration", "modes"]) == 1
     out = capsys.readouterr().out
     assert "tour_mode is inside a loop" in out and "run: {flow: NAME}" in out
     # the same steps once, with no loop: a flow the calibration names
     project = proj / "project.yaml"
     project.write_text(project.read_text().replace(LOOP_RUN.rstrip("\n"), FLOWS))
     (proj / "calibrations" / "modes" / "calibration.yaml").write_text(body + "run: {flow: once}\n")
-    assert main(["lint", str(proj), "--calibration", "modes"]) == 0
+    assert main(["check", str(proj), "--calibration", "modes"]) == 0
     assert main(["calibrate", "modes", str(proj), *OPT]) == 0
     out = capsys.readouterr().out
     assert "2 of 2 target rows inside" in out
@@ -1002,7 +1002,7 @@ parameters:
     name: asc
 """
     )
-    assert main(["lint", str(city), "--calibration", "modes"]) == 0
+    assert main(["check", str(city), "--calibration", "modes"]) == 0
     out = capsys.readouterr().out
     assert (
         "a pass reruns from tour_mode and stops after tour_mode; the pass kept runs on to the end and is saved" in out
@@ -1043,7 +1043,7 @@ parameters:
 def test_through_names_a_later_step_for_a_pass_to_stop_after(city, capsys):
     file = city / "calibrations" / "modes" / "calibration.yaml"
     file.write_text(file.read_text().replace("watch: [modes_by_income]\n", "run: {through: accessibility}\n"))
-    assert main(["lint", str(city), "--calibration", "modes"]) == 0
+    assert main(["check", str(city), "--calibration", "modes"]) == 0
     assert "a pass reruns from tour_mode to the end of the run" in capsys.readouterr().out
 
 
@@ -1092,7 +1092,7 @@ def test_a_target_whose_column_a_later_step_changes_is_fitted_as_the_run_ends_wi
     file = city / "calibrations" / "modes" / "calibration.yaml"
     file.write_text(file.read_text().replace("train|bike|walk", "train|walk").replace("watch: [modes_by_income]\n", ""))
     capsys.readouterr()
-    assert main(["lint", str(city), "--calibration", "modes"]) == 0
+    assert main(["check", str(city), "--calibration", "modes"]) == 0
     out = capsys.readouterr().out
     assert "a pass reruns from tour_mode and stops after lifts" in out
     said = "mode_shares follows the run: lifts" if writes == "tours" else "mode_shares: lifts"
@@ -1116,7 +1116,7 @@ def test_a_target_whose_column_a_later_step_changes_is_fitted_as_the_run_ends_wi
     assert (np.abs((both["after"] - both["share"]).to_numpy()) <= 3 * noise + 1e-9).all()
     assert both.filter(pl.col("row") == "shared_ride")["after"][0] > 1 / 3  # every third tour, and those that chose it
     file.write_text(file.read_text() + "run: {through: tour_mode}\n")
-    assert main(["lint", str(city), "--calibration", "modes"]) == 1
+    assert main(["check", str(city), "--calibration", "modes"]) == 1
     assert "would stop before lifts, which the target mode_shares is changed by" in capsys.readouterr().out
 
 
@@ -1136,7 +1136,7 @@ def test_a_pass_starts_at_a_step_that_runs_a_model_the_shifts_change(city, capsy
     step = "  - python: worth.worth\n    reads: [zones, tours]\n    writes: [zones.worth]\n"
     package.write_text(package.read_text().replace("  - model:", step + "  - model:", 1))
     (city / "packages" / "travel" / "worth.py").write_text(WORTH)
-    assert main(["lint", str(city), "--calibration", "modes"]) == 0
+    assert main(["check", str(city), "--calibration", "modes"]) == 0
     assert "a pass reruns from worth and stops after tour_mode" in capsys.readouterr().out
     assert main(["calibrate", "modes", str(city), *OPT]) == 0
     assert main(["run", str(city), "--scenario", "modes", "--name", "again", *OPT, "-q", "--no-compile"]) == 0
@@ -1439,20 +1439,20 @@ def test_project_yaml_names_a_new_csv_of_changed_rows():
         coefficient_rows.named("coefficients: {m: null, a: a.csv}\n", "m", "c/m.csv")
 
 
-def test_lint_checks_the_columns_and_tolerances_of_the_files_own_targets(city, capsys):
+def test_check_checks_the_columns_and_tolerances_of_the_files_own_targets(city, capsys):
     folder = city / "calibrations" / "modes"
     (folder / "s.csv").write_text("tour_mode,target\ntrain,0.2\nferry,0\n")
     text = "parameters: [{rows: {tour_mode: 'asc[*/train]'}}]\ntargets:\n  s:\n    summary: SUMMARY\n    file: s.csv\n"
     body = "{from: tours, where: purpos == 'work', share_of: tour_mode}"
     (folder / "calibration.yaml").write_text(text.replace("SUMMARY", body) + "    tolerance: 0.01\n")
-    assert main(["lint", str(city), "--calibration", "modes"]) == 1
+    assert main(["check", str(city), "--calibration", "modes"]) == 1
     assert "reads tours.purpos, which tours does not declare and no step makes" in capsys.readouterr().out
     body = "{from: tours, share_of: tour_mode}"
     (folder / "calibration.yaml").write_text(text.replace("SUMMARY", body) + "    tolerance: 5%\n")
-    assert main(["lint", str(city), "--calibration", "modes"]) == 1
+    assert main(["check", str(city), "--calibration", "modes"]) == 1
     assert "s.csv: ferry: the tolerance is a share of the target and the target is 0" in capsys.readouterr().out
     (folder / "s.csv").write_text("tour_mode,target,tolerance\ntrain,0.2,\nferry,0,0.005\n")
-    assert main(["lint", str(city), "--calibration", "modes"]) == 0
+    assert main(["check", str(city), "--calibration", "modes"]) == 0
 
 
 # ------------------------------------------------------------------ two models at once, on the MTC slice
@@ -1643,7 +1643,7 @@ def test_a_link_names_the_target_rows_a_shift_follows_under_log_ratio(city, caps
     path.write_text(
         CALIBRATION.replace("    name: asc\n", "    name: asc\n    link: mode_shares\n") + "method: log_ratio\n"
     )
-    assert main(["lint", str(city), "--calibration", "modes", *OPT]) == 0
+    assert main(["check", str(city), "--calibration", "modes", *OPT]) == 0
     assert "link: mode_shares: train" in capsys.readouterr().out
     assert main(["calibrate", "modes", str(city), "--passes", "3", *OPT]) == 0
     out = capsys.readouterr().out
@@ -1713,19 +1713,19 @@ def _own_target(city, csv, summary="{from: tours, share_of: tour_mode}", toleran
     )
 
 
-def test_lint_names_a_value_no_model_can_choose_and_a_row_that_is_not_a_bin(city, capsys):
+def test_check_names_a_value_no_model_can_choose_and_a_row_that_is_not_a_bin(city, capsys):
     _own_target(city, "tour_mode,target\ntrian,0.2\nwalk,0.3\n")
-    assert main(["lint", str(city), "--calibration", "modes"]) == 1
+    assert main(["check", str(city), "--calibration", "modes"]) == 1
     out = capsys.readouterr().out
     assert "s.csv: tour_mode is never 'trian' (did you mean 'train'?): tour_mode chooses among bike, bus" in out
     walks = "{from: tours, value: \"where(tour_mode == 'walk', 1, 0)\", bins: [0, 0.5, 1]}"
     _own_target(city, "lo,hi,target\n0,0.5,0.5\n0.5,2,0.5\n", walks)
-    assert main(["lint", str(city), "--calibration", "modes"]) == 1
+    assert main(["check", str(city), "--calibration", "modes"]) == 1
     assert "s.csv: 0.5 to 2 is not a bin of the summary; its bins are 0 to 0.5, 0.5 to 1" in capsys.readouterr().out
 
 
 def test_a_target_row_no_choice_can_give_is_left_out_and_the_others_still_move(city, capsys):
-    # an income group the city has none of: lint cannot know it, the run finds it and calibrates the other rows
+    # an income group the city has none of: check cannot know it, the run finds it and calibrates the other rows
     shares = pl.read_csv(city / "packages" / "travel" / "models" / "targets" / "mode_shares.csv")
     rows = [f"{g},{m},{t}" for g in ("low", "mid", "high", "very high") for m, t in shares.iter_rows()]
     _own_target(
@@ -1734,7 +1734,7 @@ def test_a_target_row_no_choice_can_give_is_left_out_and_the_others_still_move(c
         "{from: tours, share_of: tour_mode, within: [income_group]}",
         "0.05",
     )
-    assert main(["lint", str(city), "--calibration", "modes"]) == 0
+    assert main(["check", str(city), "--calibration", "modes"]) == 0
     capsys.readouterr()
     assert main(["calibrate", "modes", str(city), *OPT]) == 0
     out = capsys.readouterr().out
@@ -1839,12 +1839,12 @@ def test_a_targets_count_or_sum_is_scaled_by_a_samples_share_and_a_share_is_not(
 
 
 @pytest.mark.slow
-def test_lint_on_the_mtc_slice_fits_other_tour_frequency_time_of_day_and_day_pattern(tmp_path, capsys):
+def test_check_on_the_mtc_slice_fits_other_tour_frequency_time_of_day_and_day_pattern(tmp_path, capsys):
     from mtcdata import copy_slice, copy_starter
 
     root, data = copy_starter(tmp_path / "mtc"), copy_slice(tmp_path / "data")
 
-    def lint(summary, csv, rows):
+    def check(summary, csv, rows):
         folder = root / "calibrations" / "c"
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "t.csv").write_text(csv)
@@ -1852,23 +1852,23 @@ def test_lint_on_the_mtc_slice_fits_other_tour_frequency_time_of_day_and_day_pat
             f"targets:\n  t: {{summary: {summary}, file: t.csv, tolerance: 0.01}}\n"
             f"parameters:\n- rows: {rows}\n  group: name\n"
         )
-        code = main(["lint", str(root), "--calibration", "c", "--inputs-dir", str(data)])
+        code = main(["check", str(root), "--calibration", "c", "--inputs-dir", str(data)])
         return code, capsys.readouterr().out
 
     # the model's alternatives are a table of its own, not zones: its own choice column is calibrated
-    code, out = lint(
+    code, out = check(
         "{from: persons, where: \"cdap_activity != 'H'\", share_of: non_mandatory_tour_frequency}",
         "non_mandatory_tour_frequency,target\n0,0.6\n1,0.4\n",
         "{non_mandatory_tour_frequency: {re: constant}}",
     )
     assert code == 0 and "worked out from the probabilities of non_mandatory_tour_frequency" in out
-    code, out = lint(
+    code, out = check(
         "{from: tours, where: \"tour_type == 'work'\", value: start, bins: [5, 8, 23]}",
         "lo,hi,target\n5,8,0.5\n8,23,0.5\n",
         "{mandatory_tour_scheduling_work: {re: constant}}",
     )
     assert code == 0 and "worked out from the probabilities of mandatory_tour_scheduling_work" in out  # its rounds
-    code, out = lint(
+    code, out = check(
         "{from: persons, share_of: cdap_activity}", "cdap_activity,target\nM,0.5\nN,0.3\nH,0.2\n", "{cdap: '*'}"
     )
     assert code == 0 and "worked out from the probabilities of cdap" in out  # each member's own, of the household's
@@ -2011,7 +2011,7 @@ def test_the_rows_of_a_chooser_that_a_later_step_took_away_count_as_they_are_now
     moved = p.copy()
     moved[one] = [0.0, 1.0, 0.0]  # person 1 sure of a work tour: it answers no shift
     assert np.isclose(view.table({"mtf": moved})["mean"][0], view.table({"mtf": p})["mean"][0])
-    # lint says so, where it used to say the calibration stops after its first pass
+    # check says so, where it used to say the calibration stops after its first pass
     folder = root / "calibrations" / "c"
     folder.mkdir(parents=True)
     (folder / "t.csv").write_text("target\n0.5\n")
@@ -2019,7 +2019,7 @@ def test_the_rows_of_a_chooser_that_a_later_step_took_away_count_as_they_are_now
         "targets:\n  per_person: {file: t.csv, tolerance: 0.05}\nparameters:\n- {rows: {mtf: b_work}}\n"
     )
     capsys.readouterr()
-    assert main(["lint", str(root), "--calibration", "c"]) == 0
+    assert main(["check", str(root), "--calibration", "c"]) == 0
     out = capsys.readouterr().out
     assert "where it takes some of those rows away or gives them new keys, the tours of that person count as" in out
 
@@ -2047,7 +2047,7 @@ def test_a_day_pattern_chosen_together_is_fitted_from_each_members_own_probabili
         "targets:\n  days: {summary: {from: persons, share_of: cdap_activity}, file: t.csv, tolerance: 0.002}\n"
         "parameters:\n- {rows: {cdap: asc_n}, name: non-mandatory}\n- {rows: {cdap: coef_H_11}, name: home together}\n"
     )
-    assert main(["lint", str(tmp_path), "--calibration", "days"]) == 0
+    assert main(["check", str(tmp_path), "--calibration", "days"]) == 0
     assert "worked out from the probabilities of cdap" in capsys.readouterr().out
     decl = ProjectDecl.load(tmp_path)
     cal = calibration.read(decl.chain, "days")
@@ -2444,7 +2444,7 @@ def test_a_summarys_link_path_from_its_own_row_is_not_read_of_other_rows():
 def test_a_python_summary_is_calibrated_by_counting_it_again_in_each_pass(city, capsys):
     """Beside a target worked out from probabilities, which a rerun's own learning leaves alone."""
     calibration_city.counted(city, 0.3)
-    assert main(["lint", str(city), "--calibration", "modes"]) == 0
+    assert main(["check", str(city), "--calibration", "modes"]) == 0
     out = capsys.readouterr().out
     assert "target low_train: 1 row, counted from each rerun" in out and "stops after tour_mode" in out
     assert "low_train is counted from each rerun, up to tour_mode, the last step that changes what it reads" in out

@@ -45,8 +45,8 @@ def test_run_refuses_a_misspelt_option_and_leaves_the_base_run_alone(city, capsy
         assert (base / "run.json").read_text() == "{}"
 
 
-def test_lint_and_config_refuse_a_misspelt_option(city, capsys):
-    assert cli.main(["lint", str(city), "--option", "household=50"]) == 1
+def test_check_and_config_refuse_a_misspelt_option(city, capsys):
+    assert cli.main(["check", str(city), "--option", "household=50"]) == 1
     assert "did you mean 'households'?" in capsys.readouterr().out
     assert cli.main(["config", str(city), "--option", "household=50"]) == 2
     assert "did you mean 'households'?" in capsys.readouterr().err

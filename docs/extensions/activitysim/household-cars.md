@@ -38,7 +38,7 @@ Tours from work read the same spec, and take no part: whoever went to work by ca
 in their case.
 
 **2. Say what holds before the tour mode choice.** Where to work and when to go read its logsum, and nobody has a car yet when they
-choose. They go by whether the home has one at all. `choicegraph lint` names each model that lacks the line.
+choose. They go by whether the home has one at all. `choicegraph check` names each model that lacks the line.
 
 ```yaml
 # models/workplace_location.yaml, and each other model before it that reads the logsum

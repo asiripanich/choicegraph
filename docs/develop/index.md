@@ -19,7 +19,7 @@ draws a choice for each row and records it, and the next step reads the result.
    kernels, and whether it runs in one piece or in blocks. `core/packages/runplan.py` turns `run:` into one list of steps and loops.
 2. `core/project.py` takes the next step from that list. Each type of step is a class in `core/steps/steps.py`, and
    `core/steps/step_context.py` is what a step sees. The class also draws the step for `choicegraph graph` and checks it for
-   `choicegraph lint`, with what the types share in `core/steps/step_checks.py`, and says which phase
+   `choicegraph check`, with what the types share in `core/steps/step_checks.py`, and says which phase
    of a run in blocks it belongs to (`core/packages/phases.py`).
 3. It builds a snapshot of the tables the step reads (`core/world/snapshot.py`): the stored
    frames, plus the derived columns the step needs (`core/packages/depends.py` knows which) and the columns made for this run
@@ -40,7 +40,7 @@ draws a choice for each row and records it, and the next step reads the result.
 
 | Rule | Why |
 | --- | --- |
-| YAML is the only way to write a model | a reviewer, `lint` or an AI tool can read the whole system from its files |
+| YAML is the only way to write a model | a reviewer, `check` or an AI tool can read the whole system from its files |
 | Python runs only where a YAML file names it, with `reads:` and `writes:` | so every step's inputs and outputs are known before a run |
 | Alpha: no backward compatibility, no aliases | old names are deleted, not kept beside new ones |
 | Kernels take coefficients as an array | changing a coefficient never recompiles |

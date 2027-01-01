@@ -5,7 +5,7 @@
     numbers    the coefficients of a model that an entry of `parameters:` can pick, by name (calibration_setup.py)
     picked     what entries pick (calibration_setup.py)
     setup      an estimation of the project, as its file says it
-    plan       whether it can start, from the files alone, and what it would do: as `choicegraph lint --estimation`
+    plan       whether it can start, from the files alone, and what it would do: as `choicegraph check --estimation`
     report     what its last fit found, from the files in runs/NAME/estimation/
     specifications, pair, ahead    its specifications, two of them, and what writing one would do (specifications.py)
     terms      a model as a specification has it (specification_terms.py)
@@ -84,7 +84,7 @@ def surveys(ws: "Workspace", loaded: "_Loaded") -> list[dict]:
 def survey(ws: "Workspace", path: str) -> dict:
     """A survey project by its way from the project's folder: the tables it holds and the columns of
     each that a file tells, or why it can't be used."""
-    from ..core.lint.surveys import columns
+    from ..core.check.surveys import columns
     from ..core.settings.project_decl import ProjectDecl
 
     root = Path(ws.root).resolve()

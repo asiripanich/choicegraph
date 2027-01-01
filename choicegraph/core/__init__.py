@@ -9,7 +9,7 @@ library of choice models that is the package's own folder; tests/test_layout.py 
     choices/     running a choice model on rows of choosers
     steps/       the types of step a package lists, reading a package's files into them, and what a step is given
     settings/    what the project's own files set: project.yaml, local.yaml, scenarios, studies, calibrations
-    lint/        the model system as a graph: its problems, its drawings and its traces
+    check/        the model system as a graph: its problems, its drawings and its traces
     saved/       runs on disk, and carrying on from one
     panels/      what a run's models and summaries show as tables, for everyone or under any filter
     project.py   `Project`: one run, step by step, in one process
@@ -22,6 +22,6 @@ library of choice models that is the package's own folder; tests/test_layout.py 
 The modules beside project.py are the commands, one each: launch.py (`choicegraph run` and `choicegraph.run`),
 side_by_side.py (several runs at once), study.py (`choicegraph study`) with study_results.py and study_page.py (what its
 runs say, and the page of it), compile_kernels.py, benchmark.py (`choicegraph benchmark`), compare.py with compare_benefits.py (who gains), prune.py (`choicegraph prune`), status.py,
-reuse.py (the steps that a scenario takes from the run it starts from), new.py, own_files.py (`copy`) and
+data_check.py (`choicegraph check --data`), reuse.py (the steps that a scenario takes from the run it starts from), new.py, own_files.py (`copy`) and
 agent_skills.py. They may use every layer.
 """

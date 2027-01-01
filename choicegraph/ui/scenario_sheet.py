@@ -442,7 +442,7 @@ class Project:
         """The segments that a change can be for: {name, says, not: why it can't be, "" where it can}."""
         try:
             have = segments.read(self.decl.chain)
-        except SpecError:  # segments.yaml is being edited by hand, and lint says what is wrong with it
+        except SpecError:  # segments.yaml is being edited by hand, and check says what is wrong with it
             return []
         out = []
         for name, segment in have.items():
@@ -736,9 +736,9 @@ def problems(ws: "Workspace") -> dict[str, str]:
 
 
 def notes(ws: "Workspace") -> dict[str, str]:
-    """What to know of the rows of a group -> what lint says of it: the steps that go on with everybody's number, or that no
+    """What to know of the rows of a group -> what check says of it: the steps that go on with everybody's number, or that no
     step reads it for a person."""
-    from ..core.lint.graph import describe
+    from ..core.check.graph import describe
     from ..core.settings.project_decl import ProjectDecl
 
     out: dict[str, str] = {}

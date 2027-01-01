@@ -1,11 +1,11 @@
-"""summaries.yaml: the four kinds, weighted, written with the run and checked by lint."""
+"""summaries.yaml: the four kinds, weighted, written with the run and checked by check."""
 
 import polars as pl
 import pytest
 
 import choicegraph
 from choicegraph import DataError, SpecError
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.steps.package_files import load_package
 from choicegraph.core.tables.summaries import compute, compute_all, merged, parse_summaries, partial, whole_region
@@ -212,7 +212,7 @@ def test_summaries_that_take_each_other_are_refused(tmp_path):
         _one({"python": "summaries.f", "summaries": ["s"]})
 
 
-def test_lint_names_the_columns_and_summaries_that_are_not_there(tmp_path):
+def test_check_names_the_columns_and_summaries_that_are_not_there(tmp_path):
     root = copy_city(tmp_path / "city")
     (root / "packages" / "travel" / "models" / "summaries.yaml").write_text(
         "summaries:\n  x: {python: summaries.x, summaries: [nothing]}\n"

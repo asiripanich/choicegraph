@@ -167,6 +167,6 @@ def _spec(od, utility, **extra):
         ),
     ],
 )
-def test_lint_stops_a_via_leg_without_a_via_zone(raw, message):
+def test_check_stops_a_via_leg_without_a_via_zone(raw, message):
     with pytest.raises(SpecError, match=message):
         parse_spec(raw)

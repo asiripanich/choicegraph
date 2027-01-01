@@ -1,4 +1,4 @@
-"""examples/mtc/loop: the MTC starter project with a road assignment loop. It lints clean without
+"""examples/mtc/loop: the MTC starter project with a road assignment loop. It passes check without
 its data, and keeps the starter's models, so it can't drift from them."""
 
 from pathlib import Path
@@ -7,7 +7,7 @@ import pytest
 import yaml
 
 import choicegraph
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.settings.project_decl import ProjectDecl
 
 STARTER = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
@@ -20,7 +20,7 @@ def graph():
 
 
 @pytest.mark.slow  # reading 33 specs takes several seconds
-def test_lints_clean(graph):
+def test_passes_check(graph):
     assert not graph.problems, graph.problems
 
 

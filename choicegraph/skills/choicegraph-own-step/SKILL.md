@@ -6,7 +6,7 @@ description: Add your own code to a choicegraph project - a Python step, a summa
 # Write your own step in a choicegraph project
 
 Code goes in a package folder and is named in YAML. Every step says which tables and columns it reads
-and writes, so `choicegraph lint` checks a run before it starts and a run in blocks knows where the step
+and writes, so `choicegraph check` checks a run before it starts and a run in blocks knows where the step
 may go. The worked example is `examples/own_code` in the choicegraph repository (an installed copy has no
 `examples/`; `reference/write-your-own-step.md` quotes its files, which are tested).
 
@@ -31,16 +31,16 @@ Read a reference page when you need its rules, not all of them first:
    one), say what it `reads:` and `writes:` in `packages/NAME/models/STEP.yaml`, and list STEP in
    `packages/NAME/package.yaml` (see below).
 4. **Name the package in `run:`** of `project.yaml`, after the steps that make what it reads. A package that `run:`
-   does not name does not run, and `choicegraph lint` says so.
-5. **Lint until clean.** `choicegraph lint PROJECT`. It reads the function's code and flags a `step.table(...)`
+   does not name does not run, and `choicegraph check` says so.
+5. **`check` until clean.** `choicegraph check PROJECT`. It reads the function's code and flags a `step.table(...)`
    that the step did not list under `reads:`. It does not see a column that a table step uses and did not list: that
    stops the run, with the column named. `choicegraph graph PROJECT` draws what the step reads and writes.
    A table step that reads one table and writes columns of another (`reads: [tours.home_zone, zones.zone_id]`,
    `writes: [zones.tours_out]`) takes both tables as arguments and returns the written table's key and
    columns, here `zone_id` and `tours_out`; give it every zone key it should fill (join, then fill nulls).
 6. **Run it small** (`choicegraph run PROJECT --sample 500`) and look at the column or table it made.
-7. **Try it in blocks** when the project will run large: `choicegraph lint PROJECT --blocks` shows the phase of each step, and
-   a short run with `--blocks 2` should give the same counts as one piece (see "Blocks" below). `lint --blocks`
+7. **Try it in blocks** when the project will run large: `choicegraph check PROJECT --blocks` shows the phase of each step, and
+   a short run with `--blocks 2` should give the same counts as one piece (see "Blocks" below). `check --blocks`
    prints each refused step after its "no problems" line, and a run with `--blocks` stops on the same lines.
 
 ## A Python step
@@ -92,11 +92,11 @@ Rules that bite:
 
 - **`reads:` and `writes:` are complete.** A table (`households`) gives every column; name the columns
   (`households.auto_ownership`) and the step is given only those, which is faster and uses less memory.
-  A column the step uses but did not name fails the run, and lint refuses a name nothing declares.
+  A column the step uses but did not name fails the run, and `check` refuses a name nothing declares.
 - **The choice of a model of your own is not a column** unless its file says `as:` at the top (`as: tour_mode` in
   `models/tour_mode.yaml` makes `tours.tour_mode` for the rest of the run; `as: {moving: move}` makes a true
   or false column). A step that reads the choice needs that, or reads `log` (below). `choicegraph trace` may
-  name the model as the writer while `lint` still refuses the column: add `as:`. The ActivitySim models set theirs already.
+  name the model as the writer while `check` still refuses the column: add `as:`. The ActivitySim models set theirs already.
 - **A step that reads `log`** (the choice log) lists `log` under `reads:`.
 - **New rows** (tours, trips) get keys from the step; read "Keys of new rows" in `reference/steps.md`.
 - **Draws:** use `step.draw(name, keys)`, one number for each key (`world.draw(name, keys)` in an adapter), never `numpy.random`: draws that
@@ -143,7 +143,7 @@ A step that needs everybody says `blocks: 1` (beside its `reads:` and `writes:`)
 | the step | in a run in blocks |
 |---|---|
 | reads or writes columns of households, persons, tours or trips | runs in every block, on that block's rows |
-| works out one number from all the rows (the mean income, a total, a rank) | runs in every block and **gets its block's number**. `lint` and the run name the line in a note, where the code shows it. Give the step `blocks: 1`, or work it out in the `python:` function of the input |
+| works out one number from all the rows (the mean income, a total, a rank) | runs in every block and **gets its block's number**. `check` and the run name the line in a note, where the code shows it. Give the step `blocks: 1`, or work it out in the `python:` function of the input |
 | reads a table the blocks divide (tours, persons...) and writes a column of a table every block holds whole (zones) | **refused**, with the step named: each block would write its own households' answer. Give the step `blocks: 1`, or write the total as a summary when no later step reads it (a per-zone total is a Python summary, which runs once at the end) |
 | writes a whole table | **refused**, with the step named: the same way out |
 | reads the choices of earlier models from `log` | runs in every block, and sees every earlier choice of that block's households |
@@ -181,5 +181,5 @@ a CSV (the `choicegraph-specs` skill).
 
 ## Tell the user
 
-Say which files you added or changed, what `lint` said, what the small run made (rows and the new
-column's range), and whether you tried `--blocks 2`. A step that lints clean has not been run.
+Say which files you added or changed, what `check` said, what the small run made (rows and the new
+column's range), and whether you tried `--blocks 2`. A step that passes `check` has not been run.

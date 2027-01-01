@@ -1,6 +1,6 @@
 # Command line
 
-**Every `choicegraph` command, with its options.** You use `lint`, `run` and `explain` most. `choicegraph COMMAND --help`
+**Every `choicegraph` command, with its options.** You use `check`, `run` and `explain` most. `choicegraph COMMAND --help`
 prints the same options.
 
 **Coming from ActivitySim:** `choicegraph run` takes the place of `activitysim run`, and `choicegraph new` that of
@@ -14,11 +14,11 @@ prints the same options.
 
 | command | reads | does |
 |---|---|---|
-| [`lint`](#lint) | YAML only | checks declarations, models, links and measures; loads no data |
+| [`check`](#check) | YAML only | checks declarations, models, links and measures; loads no data |
 | [`config`](#config) | YAML only | prints what project.yaml resolves to and which file each value came from |
 | [`graph`](#graph) | YAML only | draws the model system |
 | [`ui`](ui.md) | YAML only | opens the project in your browser: read and edit models, run them and compare the results |
-| [`run`](#run) | everything | lints, then runs the project in its run order |
+| [`run`](#run) | everything | checks, then runs the project in its run order |
 | [`study`](#study) | everything | runs the project many times with uncertain numbers drawn, and says how far its results can move and why |
 | [`find`](#find) | everything | runs the project until a result is what you want, and gives the value of one number at which it is |
 | [`new`](#new) | a starter | makes a project folder with every file of a starter, yours to change |
@@ -60,8 +60,8 @@ A script can tell how a command ended from its exit code. Errors go to stderr, a
 | exit code | the command |
 |---|---|
 | 0 | did what it was asked |
-| 1 | started a run that failed, or found something: a problem (`lint`), a stale step (`status`), a kernel that does not compile (`compile`), a difference to look into (`compare activitysim`) |
-| 2 | was refused, and nothing was done: a misspelt name or flag, options that do not go together, a project with lint problems |
+| 1 | started a run that failed, or found something: a problem (`check`), a stale step (`status`), a kernel that does not compile (`compile`), a difference to look into (`compare activitysim`) |
+| 2 | was refused, and nothing was done: a misspelt name or flag, options that do not go together, a project with problems |
 | 130 | was stopped with Ctrl-C |
 | 141 | stopped as nothing read its output any more, such as `choicegraph list \| head -3` |
 
@@ -101,9 +101,9 @@ On a terminal, what a command prints is in colour, and a colour means the same i
 :file: _generated/showcase/colours.html
 ```
 
-`lint` on a project with a misspelt constant:
+`check` on a project with a misspelt constant:
 
-```{literalinclude} _generated/showcase/lint-problems.txt
+```{literalinclude} _generated/showcase/check-problems.txt
 :language: console
 :class: cg-wrap
 ```
@@ -111,17 +111,18 @@ On a terminal, what a command prints is in colour, and a colour means the same i
 A file, a pipe and a run's `run.log` get the same words as plain text. Set `NO_COLOR=1` for plain text on a terminal too, or
 `FORCE_COLOR=1` for colour in a file or a pipe, such as a CI log that shows it.
 
-## lint
+## check
 
-Checks a project without its data. It exits with 1 when it finds a problem.
+Checks a project without its data, and with [`--data`](#check-the-data) its data too. It exits with 1 when it finds a problem.
 
-```{literalinclude} mtc_loop_output/lint.txt
+```{literalinclude} mtc_loop_output/check.txt
 :language: console
 ```
 
 | option | meaning |
 |---|---|
 | `--verbose` | also list the files the project replaces and adds, the columns the inputs must hold, and why a model has no [compiled kernel](models/spec.md) |
+| `--data` | also load the data and [check it](#check-the-data): the input tables and the skims, with no model run |
 | `--blocks` | also show the phase of each step in [a run in blocks](workers-memory-chunks.md#blocks-blocks), and what such a run cannot do |
 | `--calibration NAME` | also check [a calibration](calibration.md#2-check-it), print what it will do, and write its `parameters.csv`, a row for every cell that may move |
 | `--estimation NAME` | check [an estimation](estimation.md) and its survey project instead |
@@ -137,7 +138,7 @@ What it checks:
   or a name under [`labels:`](models/spec.md#labels) that no term reads, and, in a project that extends another, a spec or a
   CSV of coefficients that nothing reads and a folder of `packages/` with nearly the name of a package that runs. So is a scheduling model with no
   [`keep:`](models/group-and-scheduling.md) whose choosers have columns for the times it chooses.
-- **The files that are there.** Lint reads the header of each file under `inputs:` and the list of matrices of each
+- **The files that are there.** `check` reads the header of each file under `inputs:` and the list of matrices of each
   [skim store](skims.md), and names the [columns](models/inputs.md#what-the-models-need-from-inputs), tables and skims that a step
   needs and they lack.
 
@@ -145,7 +146,7 @@ A problem is one line. It starts with the file and line, so an editor or a termi
 name for a misspelt one:
 
 ```console
-$ choicegraph lint my_project
+$ choicegraph check my_project
 my_project: 3 problems
   - packages/travel/models/tour_mode.yaml:33: travel.steps[1] tour_mode: reads person.has_transit_pas, which persons does not declare; did you mean 'has_transit_pass'?
   - packages/travel/package.yaml:11: travel.steps[2] accessibility: reads 'zonez', which is not a table, a table.column, a declared measure, od_matrices.NAME or log
@@ -167,7 +168,7 @@ A project that [extends](concepts/changing-a-project.md#extending-another-projec
 each with the command that brings it. `examples/mtc/loop`, just cloned:
 
 ```console
-$ choicegraph lint examples/mtc/loop
+$ choicegraph check examples/mtc/loop
 ...
 loop: not on this machine yet, and a run needs it:
   - missing: inputs/land_use, inputs/households, inputs/persons and inputs/skims.omx. To bring the example's data, run:
@@ -183,6 +184,44 @@ loop: no problems in 2 packages and 33 models (names and links checked; data is 
 
 The exit code stays 0, so you can check a project before its data arrives. A run makes the same check and stops before its first
 step. The commands of the files are the project's own, under [`fetch:`](models/inputs.md#say-where-the-files-come-from).
+
+### Check the data
+
+```{raw} html
+:file: _generated/showcase/video-check-data.html
+```
+
+Before a long run, `choicegraph check --data` loads the input tables and the skims as a run does, and says everything that is wrong with them in one report. It runs no model
+and saves no run. The whole Bay Area, 2.9 million households, takes seconds.
+
+| it looks at | `check` | `check --data` | a run, as it starts |
+|---|---|---|---|
+| names, links and files in your project | ✅ | ✅ | ✅ |
+| the rows of each table against [`entities.yaml`](concepts/entities.md#what-a-column-holds) | ○ | ✅ every household | ✅ the households it takes |
+| links to rows that don't exist, empty or missing columns | ○ | ✅ | ✅ |
+| zones that the skims lack | ○ | ✅ | only when a model reads one |
+| NaN, infinite and negative values in the skims that steps read | ○ | ✅ a warning | ○ |
+| columns that models read and nothing checks | ○ | ✅ a note | ○ |
+
+A project with a mistake in each of three places:
+
+```console
+$ choicegraph check my_project --data
+my_project: no problems in 1 package and 33 models (names and links checked)
+my_project: loaded 25 zones, 5,000 households, 8,212 persons
+my_project: 2 problems in the data
+  - persons.age: 1 row above 120, e.g. person_id 25691
+  - households.home_zone_id: 1 row points to zones that don't exist (99), e.g. household_id 27956
+my_project: 1 warning
+  - skim SOV_TIME: 125 negative values in AM, EA, EV, MD, PM, e.g. -5 from zone 4 to zone 1 in AM
+```
+
+- **Problems** are what would stop a run, or give a model a value that it cannot use. The exit code is 1.
+- **Warnings** are values in the skims that a model cannot use either, but that a run does not look for, and the `level: warn` checks. A warning alone exits with 0.
+- **Notes** name the columns that models read and that have no `type:` or `codes:` in `entities.yaml`, so nothing checks their values. Declare them to have them checked.
+
+Every household is looked at, also when `sample:` in project.yaml takes fewer. `--sample` takes those you name. Loading runs the project's own `python:` and `data:`
+functions, as a run does. When the plain check finds a problem, the data is not loaded: fix that first.
 
 ## config
 
@@ -239,7 +278,7 @@ Makes a project folder with every file of a starter or an example, yours to chan
 ```console
 $ choicegraph new my_city --from mtc
 made my_city: a copy of mtc; its models and their coefficients are in my_city/packages
-next: put the input files in my_city/inputs (see its README.md), then cd my_city and run choicegraph lint
+next: put the input files in my_city/inputs (see its README.md), then cd my_city and run choicegraph check
 agent skills (for writing specs and projects): choicegraph skills install my_city copies them to match this version
 ```
 
@@ -289,7 +328,7 @@ A project that others start from can add lines to that list: write them in a `ne
 ```console
 $ choicegraph new my_city --extends mtc
 made my_city: extends mtc, and holds only what you change
-next: put the input files in my_city/inputs (see its README.md), then cd my_city and run choicegraph lint
+next: put the input files in my_city/inputs (see its README.md), then cd my_city and run choicegraph check
 agent skills (for writing specs and projects): choicegraph skills install my_city copies them to match this version
 ```
 
@@ -418,7 +457,7 @@ Experimental. Fits the coefficients that `estimations/NAME/estimation.yaml` name
 [Estimation](estimation.md) is the guide, and [the app](ui-estimate.md) does the same with buttons.
 
 ```console
-$ choicegraph lint my_project --estimation modes      # check it, with no data loaded
+$ choicegraph check my_project --estimation modes      # check it, with no data loaded
 $ choicegraph estimate modes my_project
 $ choicegraph estimate modes my_project --accept
 $ choicegraph estimate modes my_project --new car_nest               # another way to write the model
@@ -692,7 +731,7 @@ A model that has no kernel is computed in NumPy, with the same choices.
 
 ## run
 
-Lints the project, then runs its steps in order and saves the result to `runs/NAME`. It runs nothing if lint finds a problem.
+Checks the project, then runs its steps in order and saves the result to `runs/NAME`. It runs nothing if `check` finds a problem.
 
 ```console
 $ choicegraph run                                  # the project of this folder, saved to runs/base
@@ -708,6 +747,18 @@ On a terminal it draws one screen and keeps it up to date:
 
 In a file or a pipe it prints [a row for each step](run-output.md#the-time-and-memory-of-each-step) instead. Either way those rows are in
 `run.log`, in [the run's folder](run-output.md).
+
+**Compiled kernels.** Before its first step, a run makes sure that the [compiled kernels](performance.md#compiled-kernels) of its models are
+ready. It only compiles the ones that the cache lacks:
+
+| the run | what happens to the kernels |
+| --- | --- |
+| the first run, or after a model's rules change | the missing kernels compile in the background while the data loads; the run waits for them before its first step |
+| any later run | they are loaded from the cache, and nothing compiles |
+| `--from` (carrying on from a checkpoint) | the same as any run |
+| `--no-compile` | nothing compiles ahead; a kernel compiles when a step first needs it |
+
+[`choicegraph compile`](#compile) does the compiling ahead of time, without a run.
 
 **What to run**
 
@@ -789,7 +840,7 @@ Moves the coefficients that a calibration file names until its [targets](calibra
 [scenario](scenarios.md) of the calibration's name. [Calibration](calibration.md) is the guide.
 
 ```console
-$ choicegraph lint . --calibration work_modes      # what it will do, with no data loaded
+$ choicegraph check . --calibration work_modes      # what it will do, with no data loaded
 $ choicegraph calibrate work_modes                 # calibrations/work_modes/calibration.yaml of the project here
 $ choicegraph calibrate work_modes --accept        # make what it found the project's own
 ```
@@ -882,7 +933,7 @@ options: {firms: 200}      # the project's own options
 - **Nothing else is allowed.** A seed, a package or a method changes the results, so it belongs in project.yaml.
 - **The later one wins:** project.yaml, then local.yaml, then the command's own flags.
 
-`lint` and `run` print what local.yaml sets, and run.json records where each option came from (`option_sources`).
+`check` and `run` print what local.yaml sets, and run.json records where each option came from (`option_sources`).
 
 ## explain
 
@@ -991,7 +1042,7 @@ set yaml.schemas in examples/mtc/loop/.vscode/settings.json
 | `--vscode` | also set `yaml.schemas` in VS Code's settings (for the YAML extension), and keep the settings there. Without it, the setting is printed to paste |
 | `--out FOLDER` | where the schemas go (default `.choicegraph/schemas/` of the project) |
 
-Run it again after you upgrade choicegraph. A schema checks the shape of a file; [`lint`](#lint) checks the rest, such as expressions
+Run it again after you upgrade choicegraph. A schema checks the shape of a file; [`check`](#check) checks the rest, such as expressions
 and names. Any YAML under a `models/` folder is taken for a model spec, but for the few kinds there that are not, such as
 `<spec>.parameters.yaml`.
 
@@ -1012,7 +1063,7 @@ $ choicegraph skills list my_city
 | `--dir DIR` | into any folder |
 
 `skills list` shows which skills the folder holds, and of which version. Installing again replaces the older copies and leaves
-other skills alone; a link of the same name is refused. `lint` and `run` print a warning when a project's skills are another version's:
+other skills alone; a link of the same name is refused. `check` and `run` print a warning when a project's skills are another version's:
 [install them again after an upgrade](agent-skills.md#install-them-again-after-an-upgrade).
 
 ## mcp
@@ -1045,12 +1096,3 @@ same command by itself and talks to it over standard input and output. Nothing l
 | `--flow NAME` | another [flow of `run:`](concepts/packages.md#the-order-of-the-run) than the first |
 
 [Ask from an AI chat](ai-chat.md) shows what to ask, and what the AI gets to see.
-
-## Planned commands
-
-:::{note}
-**Planned:**
-
-- `choicegraph check`: everything `lint` checks, plus input files against
-  `inputs:`, constants and scenarios; runs no model.
-:::

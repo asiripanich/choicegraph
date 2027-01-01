@@ -39,7 +39,7 @@ jobs:
           cd "$RUNNER_TEMP"   # away from the checkout, so that the installed package is the one that runs
           wheel/bin/choicegraph --version
           wheel/bin/choicegraph new demo --from mtc
-          wheel/bin/choicegraph lint demo
+          wheel/bin/choicegraph check demo
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: dist

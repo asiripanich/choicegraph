@@ -5,7 +5,7 @@ import numpy as np
 import polars as pl
 import pytest
 
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.tables.matrices import Msa, OdMatrices, added_up, each_trip, sum_trips
 from choicegraph.errors import DataError
 from citydata import copy_city

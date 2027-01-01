@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 import choicegraph
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.steps.step_context import StepContext
 from choicegraph.core.world.catalog import SkimCatalog, SkimSource
 from choicegraph.errors import DataError, SpecError
@@ -189,7 +189,7 @@ def test_a_skim_not_under_writes_is_refused(tmp_path):
         cg.run_package("travel")
 
 
-def test_lint_names_a_badly_written_skim(tmp_path):
+def test_check_names_a_badly_written_skim(tmp_path):
     problems = describe(project(tmp_path, writes="[skims.car.time]")).problems
     assert any("a skim is written as skims.NAME" in p for p in problems)
 

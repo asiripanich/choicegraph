@@ -254,7 +254,7 @@ class Pick:
         return self.peak_gb <= self.budget.gb
 
     def lines(self) -> list[str]:
-        """What `run` and `lint --blocks` print before anything runs."""
+        """What `run` and `check --blocks` print before anything runs."""
         head = f"memory: {self.budget.gb:.1f} GB ({self.budget.how}); {self.households:,} households"
         if self.blocks is None:
             out = [head + f"; one piece, about {self.one_piece_gb:.1f} GB" + (f": {self.why}" if self.why else "")]

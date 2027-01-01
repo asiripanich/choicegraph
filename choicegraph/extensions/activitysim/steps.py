@@ -1,7 +1,7 @@
 """The steps the activitysim extension ships whole: ActivitySim's code between its models.
 
 A package lists one by name, with its settings under `with:` in models/<step>.yaml, and gives no reads:, writes: or skims:: the step
-says them, from its settings (core.packages.extensions, "Extension steps"). Lint checks the settings before a run:
+says them, from its settings (core.packages.extensions, "Extension steps"). Check checks the settings before a run:
 
     # models/school_escort_tours.yaml
     with: {drop_off_order: time_home_to_school, pick_up_order: time_home_to_school_pm}

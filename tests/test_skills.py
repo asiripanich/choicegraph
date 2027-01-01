@@ -1,4 +1,4 @@
-"""The agent skills in choicegraph/skills: valid front matter, specs that lint, commands that exist, fresh references."""
+"""The agent skills in choicegraph/skills: valid front matter, specs that check, commands that exist, fresh references."""
 
 import argparse
 import fnmatch
@@ -14,7 +14,7 @@ import yaml
 
 from choicegraph.cli import build_parser
 from choicegraph.core import new
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from citydata import copy_city
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -149,7 +149,7 @@ def test_the_own_step_skill_shows_the_tested_example_code():
 
 @pytest.mark.slow  # reads the starter's 33 specs
 def test_the_own_step_page_works_when_followed(tmp_path):
-    """The files that sections 1 and 2 of Write your own step show, put in a new project, make one that lints."""
+    """The files that sections 1 and 2 of Write your own step show, put in a new project, make one that checks."""
     page = (SKILLS / "choicegraph-own-step" / "reference" / "write-your-own-step.md").read_text(encoding="utf-8")
     page = page[page.index("\n## 1. ") : page.index("\n## 3. ")]
     files: dict[str, str] = {}
@@ -181,17 +181,17 @@ def test_the_own_step_page_works_when_followed(tmp_path):
 
 
 def test_the_projects_skill_commands_make_and_check_a_project(tmp_path, monkeypatch):
-    """`choicegraph new NAME --from FOLDER`, then `choicegraph lint`, as the skill's steps 1 and 3 say."""
+    """`choicegraph new NAME --from FOLDER`, then `choicegraph check`, as the skill's steps 1 and 3 say."""
     from choicegraph.cli import main
 
     monkeypatch.chdir(tmp_path)
     assert main(["new", "mine", "--from", str(ROOT / "tests" / "data" / "city")]) == 0
     assert (tmp_path / "mine" / "project.yaml").is_file()
-    assert main(["lint", "mine"]) == 0
+    assert main(["check", "mine"]) == 0
 
 
 @pytest.mark.slow  # reads the starter's 33 specs, twice
-def test_the_projects_skill_settings_lint_on_the_starter(tmp_path):
+def test_the_projects_skill_settings_check_on_the_starter(tmp_path):
     """The `steps:` and scenario blocks of the projects skill are ones the MTC starter takes."""
     text = (SKILLS / "choicegraph-projects" / "SKILL.md").read_text(encoding="utf-8")
     blocks = [yaml.safe_load(body) for info, body in BLOCK.findall(text) if info == "yaml"]
@@ -220,7 +220,7 @@ def test_every_command_is_in_a_skill():
 
 
 @pytest.mark.parametrize("skill", FOLDERS, ids=lambda p: p.name)
-def test_spec_examples_lint_clean(skill, tmp_path):
+def test_spec_examples_pass_check(skill, tmp_path):
     """Each ```yaml spec block, with the ```csv coefficients block after it, replaces the test city's tour mode."""
     text = (skill / "SKILL.md").read_text(encoding="utf-8")
     blocks = BLOCK.findall(text)

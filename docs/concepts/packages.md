@@ -78,11 +78,11 @@ run:
 
 - Each stage runs at one place in the run.
 - Name a package without steps too (it only declares entities or models), anywhere in the list.
-- `choicegraph lint` and the first lines of a run print the order that this makes.
+- `choicegraph check` and the first lines of a run print the order that this makes.
 - A run has no years: `base:`, `years:` and `each_year:` are refused.
 
 `run:` can also name several flows, as in `run: {full: [...], demand: [activitysim]}`. The first is the default, and
-`--flow demand` runs the other. `lint`, `graph`, `status` and `compile` take `--flow` too; without it, `lint` checks every flow.
+`--flow demand` runs the other. `check`, `graph`, `status` and `compile` take `--flow` too; without it, `check` checks every flow.
 A run of another flow than the first is saved under the flow's name (`runs/demand`), and `--from` and `status` carry on with
 the flow that the run had.
 
@@ -172,7 +172,7 @@ To leave these files as they are, write the change in `project.yaml`. [Change a 
 Take its name out of `package.yaml`. School escorting, for one, is the stage `school_escorting:` and the three other names
 that start with `school_escort_`. The files in `models/` can stay: a model that no list names does not run.
 
-A step that stays may read a column that the model made. Once your input files are there, `lint` names the column and the first
+A step that stays may read a column that the model made. Once your input files are there, `check` names the column and the first
 step that reads it. Free parking at work is such a model: mode choice reads its column `free_parking_at_work`. Give the column in one
 of these ways:
 
@@ -223,7 +223,7 @@ reads: [persons]
 writes: [tours]
 ```
 
-A file name in a step's settings starts from the step's own file: `classes: classes.yaml#classes` is `models/classes.yaml`. `lint`
+A file name in a step's settings starts from the step's own file: `classes: classes.yaml#classes` is `models/classes.yaml`. `check`
 stops at a key that it doesn't know.
 
 | Setting | For | Is |
@@ -293,9 +293,9 @@ use: accessibility                        # the extension's model, under a name 
 
 - The step has the extension's `as:`, `link:`, `kind:` and `with:`. Your project can add `with:` options that the extension leaves
   open, such as a file of its own, but can't change those that it sets.
-- `choicegraph graph` and `lint` show each step's `use:` beside its spec, and `lint` checks that the spec has the choosers that the extension's
+- `choicegraph graph` and `check` show each step's `use:` beside its spec, and `check` checks that the spec has the choosers that the extension's
   model names.
-- Some models work out columns and choose nothing, such as zone accessibility. They log nothing, and `graph` and `lint` show the columns
+- Some models work out columns and choose nothing, such as zone accessibility. They log nothing, and `graph` and `check` show the columns
   they write.
 
 To make your own, see [Writing an extension](../develop/extensions.md), which has every field, and

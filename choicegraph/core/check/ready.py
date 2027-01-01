@@ -1,9 +1,9 @@
 """What a run of the project needs on this machine and does not find: an input file or a skim store that is not there, a
-Python package that a step needs and that is not installed. None of it is a fault of the project, so `choicegraph lint`
+Python package that a step needs and that is not installed. None of it is a fault of the project, so `choicegraph check`
 says it and passes; a run stops before it starts, and the app shows it beside the button that starts one. Each
 comes with the command that brings it, when it is known: fetch: of project.yaml has those of the files
 (core.settings.fetch), and an extension says what its steps need (core.packages.extensions `Library`). The file of map: is
-no such thing, as only the maps of the app read it: lint has a note for it (`map_notes`)."""
+no such thing, as only the maps of the app read it: check has a note for it (`map_notes`)."""
 
 from __future__ import annotations
 

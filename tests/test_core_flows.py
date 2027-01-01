@@ -3,7 +3,7 @@
 import pytest
 
 from choicegraph.cli import main
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.packages.runplan import DEFAULT_FLOW, Ref, parse_flows
 from choicegraph.core.saved import runs
 from choicegraph.core.settings.project_decl import ProjectDecl
@@ -64,9 +64,9 @@ def test_every_flow_must_name_packages_of_the_project(tmp_path):
         ProjectDecl.load(city).declarations()
 
 
-def test_lint_checks_every_flow_and_names_the_broken_one(tmp_path, capsys):
+def test_check_checks_every_flow_and_names_the_broken_one(tmp_path, capsys):
     city = with_flows(tmp_path, "  peak: [travel, landuse, housing]\n  full: [travel, travel]")
-    assert main(["lint", str(city)]) == 1
+    assert main(["check", str(city)]) == 1
     broken = [line for line in capsys.readouterr().out.splitlines() if "travel is named twice" in line]
     assert len(broken) == 1 and "flow full: " in broken[0] and "project.yaml:" in broken[0]
-    assert main(["lint", str(city), "--flow", "peak"]) == 0
+    assert main(["check", str(city), "--flow", "peak"]) == 0

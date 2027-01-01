@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 from choicegraph.cli import main
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.settings import archive
 from choicegraph.ui.answers import Answers
 from choicegraph.ui.workspace import Workspace

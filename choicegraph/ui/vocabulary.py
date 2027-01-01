@@ -673,7 +673,7 @@ def _only_numbers(codes: dict[str, str]) -> bool:
 
 
 def ast_of(formula: object) -> ast.AST | None:
-    """A formula's tree, None for one that does not read (lint says so) and for no formula."""
+    """A formula's tree, None for one that does not read (check says so) and for no formula."""
     try:
         return ast.parse(str(formula or "").strip(), mode="eval").body
     except SyntaxError:

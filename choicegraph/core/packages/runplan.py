@@ -280,7 +280,7 @@ class RunPlan:
         return RunPlan([self.steps[k] for k in keep], [self.stages[k] for k in keep], loops)
 
     def order(self, declarations: "Declarations") -> str:
-        """The plan on one line, as lint, graph and a run's first lines print it:
+        """The plan on one line, as check, graph and a run's first lines print it:
         `aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign]
         → activitysim.outputs`."""
 

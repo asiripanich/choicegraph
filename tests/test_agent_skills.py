@@ -1,4 +1,4 @@
-"""`choicegraph skills install|list`: copies stamped with the version, kept apart from other skills, and the lint warning."""
+"""`choicegraph skills install|list`: copies stamped with the version, kept apart from other skills, and the check warning."""
 
 import re
 
@@ -80,16 +80,16 @@ def test_one_target_at_most(tmp_path):
         skills.target(str(tmp_path), True, None)
 
 
-def test_lint_warns_when_a_project_has_skills_from_another_version(tmp_path, capsys):
+def test_check_warns_when_a_project_has_skills_from_another_version(tmp_path, capsys):
     city = copy_city(tmp_path / "city")
     skills.install(city / ".claude" / "skills")
-    assert cli(["lint", str(city)]) == 0
+    assert cli(["check", str(city)]) == 0
     assert "warning" not in capsys.readouterr().err
     skill = city / ".claude" / "skills" / "choicegraph-specs" / "SKILL.md"
     skill.write_text(
         re.sub(r"choicegraph-version: .*", "choicegraph-version: 0.0.1", skill.read_text()), encoding="utf-8"
     )
-    assert cli(["lint", str(city)]) == 0  # a warning, never a stop
+    assert cli(["check", str(city)]) == 0  # a warning, never a stop
     err = capsys.readouterr().err
     assert err.count("warning:") == 1
     assert f"from choicegraph 0.0.1, this is {choicegraph.__version__}" in err

@@ -184,7 +184,7 @@ def test_a_name_without_words_shows_tidied():
 
 
 def test_a_model_opens_whose_tables_are_not_all_declared(tmp_path):
-    """Lint says what is missing; the page and the list of names are there while it is put right."""
+    """Check says what is missing; the page and the list of names are there while it is put right."""
     models = tmp_path / "packages" / "p" / "models"
     models.mkdir(parents=True)
     (tmp_path / "project.yaml").write_text("name: small\nrun: [p]\n")

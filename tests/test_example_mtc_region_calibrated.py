@@ -6,7 +6,7 @@ import pytest
 import yaml
 
 from choicegraph import cli
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.spec_files import load_sample_spec, load_spec
 from region_project import ROOT, build, load
@@ -147,9 +147,9 @@ def test_the_calibrations_read_the_times_that_the_last_loop_settled_on(project):
     assert skims()[1].endswith("iter_11")
 
 
-@pytest.mark.slow  # lint reads 33 specs
+@pytest.mark.slow  # check reads 33 specs
 def test_every_line_of_a_calibration_moves_a_coefficient_and_every_target_has_a_group(project, monkeypatch, capsys):
-    """targets.py on tables with a tour of each mode for each purpose, and the calibrations that they are for, linted."""
+    """targets.py on tables with a tour of each mode for each purpose, and the calibrations that they are for, checked."""
     every = {p: dict.fromkeys([*targets.MODES, *targets.KINDS], (5, 5, 5)) for p in PURPOSES}
     trip_table = [
         ("Trip Mode", *targets.CALIBRATED_TOURS),
@@ -192,5 +192,5 @@ def test_every_line_of_a_calibration_moves_a_coefficient_and_every_target_has_a_
         lambda *a, flow=None, **k: graphs.get(flow) or graphs.setdefault(flow, describe(*a, flow=flow, **k)),
     )
     for name in ("places", "tours", "trips"):
-        assert cli.main(["lint", str(project), "--calibration", name]) in (None, 0), capsys.readouterr().out
+        assert cli.main(["check", str(project), "--calibration", name]) in (None, 0), capsys.readouterr().out
         assert "no problems" in capsys.readouterr().out, name

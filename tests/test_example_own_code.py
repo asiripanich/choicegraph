@@ -1,5 +1,5 @@
 """examples/own_code: the MTC starter project with a Python step and a Python summary of its own, on small frames.
-tests/test_example_own_code_av.py lints the example and runs it."""
+tests/test_example_own_code_av.py checks the example and runs it."""
 
 import importlib.util
 from pathlib import Path

@@ -76,7 +76,7 @@ configs folder into a project and lists what it could not convert.
 Each point is one choice made to fix something ActivitySim users run into.
 
 1. **A model is YAML, and it is checked before it runs.** A spec's terms are formulas, not Python. So
-   `choicegraph lint` checks every model, link and column without loading data, at once, and a typo stops
+   `choicegraph check` checks every model, link and column without loading data, at once, and a typo stops
    the run before the first model instead of an hour in.
 2. **It is faster and uses less memory.** The whole MTC region runs on a laptop in 5.1 minutes and 12.0 GB. ActivitySim's
    fastest published time is 110 minutes on 24 processes, and its memory about 145 GB, from another run ([sources](performance.md#against-activitysim)).

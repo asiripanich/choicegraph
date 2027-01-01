@@ -6,8 +6,8 @@ from pathlib import Path
 
 from polars.testing import assert_frame_equal
 
+from choicegraph.core.check.graph import describe
 from choicegraph.core.launch import RunRequest
-from choicegraph.core.lint.graph import describe
 from choicegraph.core.parallel import blocks
 from choicegraph.core.parallel.block_plan import Plan, make_plan
 from choicegraph.core.parallel.hub import Outcome

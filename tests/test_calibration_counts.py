@@ -146,8 +146,8 @@ def test_a_constant_is_found_again_from_the_traffic_on_the_roads(tmp_path, capsy
     file.write_text(CALIBRATION)
     capsys.readouterr()
 
-    # what lint says before anything runs
-    assert main(["lint", str(city), "--calibration", "roads", *OPT]) == 0
+    # what check says before anything runs
+    assert main(["check", str(city), "--calibration", "roads", *OPT]) == 0
     said = capsys.readouterr().out
     assert "traffic is counted from each rerun, up to assign" in said and "runs the loop demand_supply whole" in said
     for old, new, problem in [
@@ -155,7 +155,7 @@ def test_a_constant_is_found_again_from_the_traffic_on_the_roads(tmp_path, capsy
         ("traffic.csv", "nowhere.csv", "no file nowhere.csv beside calibration.yaml"),
     ]:
         file.write_text(CALIBRATION.replace(old, new))
-        assert main(["lint", str(city), "--calibration", "roads", *OPT]) == 1
+        assert main(["check", str(city), "--calibration", "roads", *OPT]) == 1
         assert problem in capsys.readouterr().out
     file.write_text(CALIBRATION)
     good = (folder / "kept.csv").read_text()

@@ -1,8 +1,8 @@
 """The model system as a graph, read from a project folder without its data.
 
     g = describe("examples/mtc/loop")
-    g.problems                 # what `choicegraph lint` reports
-    core.lint.render: to_mermaid(g), to_dot(g), to_json(g), to_svg(g), to_html(g)
+    g.problems                 # what `choicegraph check` reports
+    core.check.render: to_mermaid(g), to_dot(g), to_json(g), to_svg(g), to_html(g)
 
 Nodes are entities, models, python steps, published measures and the skims.
 Edges are the links between entities, who chooses (chooser) from what
@@ -116,7 +116,7 @@ class SystemGraph:
     # core.estimation reports with the step that makes the column; "" for one no entity declares, reported here already
     lacking: list[tuple[Need, str]] = field(default_factory=list)
     problems: list[Problem] = field(default_factory=list)  # each is its text, and says its step, file and line
-    notes: list[str] = field(default_factory=list)  # lint prints these; they don't fail it
+    notes: list[str] = field(default_factory=list)  # check prints these; they don't fail it
     # those of them that a run says too: a changed coefficient row that may be misspelt (coefficient_rows.new_keys)
     said_by_run: list[str] = field(default_factory=list)
     of_groups: list[groups.Note] = field(
@@ -141,7 +141,7 @@ class SystemGraph:
 
     @functools.cached_property
     def details(self) -> list[str]:
-        """How the engine will compute it: `lint --verbose` prints these. Made when first read, as it takes the plan of
+        """How the engine will compute it: `check --verbose` prints these. Made when first read, as it takes the plan of
         each model's kernel."""
         return list(dict.fromkeys(line for make in self.make_details for line in make()))
 
@@ -333,7 +333,7 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
     if whole:
         g.report(*input_problems(pdecl.inputs, decl, pdecl.folders, all_options, pdecl.input_places))
         wrong = groups.wrong_segments(decl, pdecl, made)
-        g.report(*(wrong.get(p, p) for p in segments.lint(pdecl.chain, decl, made)))
+        g.report(*(wrong.get(p, p) for p in segments.check(pdecl.chain, decl, made)))
         g.constants_read |= segments.constants_read(pdecl.chain)
         g.report(*packages_never_run(pdecl.config, names))
         g.notes += missing_skims(pdecl, all_options)[1]
@@ -379,7 +379,9 @@ def _describe(pdecl: ProjectDecl, packages: list[str] | None, options: dict | No
     _check_order(g, decl, checks)
     _check_logsums(g, pdecl, checks)
     if decl.own is not None:
-        problems, notes = groups.lint(decl, pdecl, [t for t in g.touched if t.in_plan], lambda t: g.nodes[t.step].label)
+        problems, notes = groups.check(
+            decl, pdecl, [t for t in g.touched if t.in_plan], lambda t: g.nodes[t.step].label
+        )
         g.report(*problems)
         g.of_groups = notes
         g.said_by_run += map(str, notes)

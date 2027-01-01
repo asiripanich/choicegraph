@@ -1,4 +1,4 @@
-$ choicegraph lint WORK/project
+$ choicegraph check WORK/project
 [2mlocal.yaml sets inputs_dir=WORK/data, skims_dir=WORK[0m
 [2mextends examples/mtc/loop -> activitysim/mtc[0m
 [1mmtc_region:[0m scenario dearer_driving is not checked (--scenario NAME checks one)

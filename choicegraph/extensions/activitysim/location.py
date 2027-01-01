@@ -189,7 +189,7 @@ def call_inputs(call, shadow):
 
 
 def writes(model, options) -> list[str]:
-    """The columns `keep:` and `logsum_as:` store on the choosers, for lint and the graph."""
+    """The columns `keep:` and `logsum_as:` store on the choosers, for check and the graph."""
     columns = [*options["keep"], *([str(options["logsum_as"])] if options["logsum_as"] else [])]
     return [f"{model.choosers}.{c}" for c in columns]
 

@@ -6,7 +6,7 @@ import pytest
 import yaml
 
 import choicegraph
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.packages import step_changes
 from choicegraph.core.saved import runs
 from choicegraph.core.settings import extends
@@ -124,7 +124,7 @@ def test_a_mistake_in_a_parents_change_is_placed_in_the_parents_project_yaml(tmp
         assert said.startswith(f"{at}: ") and str(top) not in said
 
 
-def test_a_change_that_names_no_step_is_an_error_lint_reports(tmp_path, parent):
+def test_a_change_that_names_no_step_is_an_error_check_reports(tmp_path, parent):
     child = child_of(parent, tmp_path / "c", steps={"travel.tour_mod": {"chunk_mb": 64}})
     with pytest.raises(
         SpecError, match=r"steps: travel.tour_mod: package travel has no step 'tour_mod'; closest: tour_mode"
@@ -199,7 +199,7 @@ def labels_of(project: Path) -> list[str]:
     return list(steps_of(project))
 
 
-def test_null_takes_a_step_out_and_lint_says_so(tmp_path, parent):
+def test_null_takes_a_step_out_and_check_says_so(tmp_path, parent):
     child = child_of(parent, tmp_path / "c", steps={"travel.accessibility": None})
     assert labels_of(child) == ["make_tours", "tour_mode"]
     decl = ProjectDecl.load(child)
@@ -209,7 +209,7 @@ def test_null_takes_a_step_out_and_lint_says_so(tmp_path, parent):
     )
 
 
-def test_lint_says_that_steps_goes_over_the_projects_own_files(tmp_path, parent):
+def test_check_says_that_steps_goes_over_the_projects_own_files(tmp_path, parent):
     """Who reads package.yaml or the step's file there would take it for the last word. A child has no such file."""
 
     def note(project: Path) -> list[str]:
@@ -222,7 +222,7 @@ def test_lint_says_that_steps_goes_over_the_projects_own_files(tmp_path, parent)
     project.write_text(project.read_text() + yaml.safe_dump({"steps": changes}, sort_keys=False))
     said = "steps: goes over the project's own files: places accessibility; changes tour_mode"
     assert note(parent) == [f"{project}:{at + 2}: {said}"]
-    assert note(child_of(parent, tmp_path / "d")) == []  # the parent's own lint says it
+    assert note(child_of(parent, tmp_path / "d")) == []  # the parent's own check says it
     # a step that steps: adds goes over nothing
     adds = "steps: {tour_mode_again: {model: models/tour_mode.yaml, after: tour_mode}}\n"
     project.write_text(project.read_text().partition("steps:")[0] + adds)
@@ -277,7 +277,7 @@ def test_a_name_that_is_no_step_adds_one_where_it_says(tmp_path, parent):
     got = steps_of(child)
     assert list(got) == ["make_tours", "tour_mode", "tour_mode_again", "accessibility"]
     added = got["tour_mode_again"]
-    assert added.file == str(child / "project.yaml") and added.line == 3  # where it is written, for lint and the graph
+    assert added.file == str(child / "project.yaml") and added.line == 3  # where it is written, for check and the graph
     decl = ProjectDecl.load(child)
     assert (
         extends.report(decl.chain, ["travel"], decl.step_changes)[-1] == "packages/travel: steps: adds tour_mode_again"

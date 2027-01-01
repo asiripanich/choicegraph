@@ -43,7 +43,7 @@ def start_end(step, model, compiled):
 
 
 def writes(model, options) -> list[str]:
-    """The tours' hours, for lint and the graph."""
+    """The tours' hours, for check and the graph."""
     return ["tours.start", "tours.end", "tours.duration"]
 
 

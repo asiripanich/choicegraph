@@ -68,7 +68,7 @@ What people think of cost and time is a matter of the model, not of a scenario: 
 - **The number of a group replaces everybody's.** With `"*_FAR": 1.2` for all and `"*_FAR": 0.5` for the group, the group pays half of the project's fares, not 0.6.
 - **Two groups can overlap.** Who is in both has the number of the one that stands first in the file.
 - **A joint tour** goes by the person who makes it in the tables, one of its members, so all pay as that person does.
-- **A model of a zone or of a whole household** can't know one person's number and reads everybody's, as `accessibility` does with travel times. `choicegraph lint` names the
+- **A model of a zone or of a whole household** can't know one person's number and reads everybody's, as `accessibility` does with travel times. `choicegraph check` names the
   steps where that is so. A group of whole households reaches the models of households too.
 - **`choicegraph config . --scenario NAME`** lists each number of a group with the file that gives it.
 

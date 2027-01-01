@@ -234,7 +234,7 @@ def rows_more(now: Table, was: Table) -> dict[tuple[str, Keys], float]:
 
 
 def _given(rows: Mapping[Keys, float], keys: Keys) -> float | None:
-    """The number that a key reads, 0 where no row is for it; None where two are as specific and differ, which lint refuses."""
+    """The number that a key reads, 0 where no row is for it; None where two are as specific and differ, which check refuses."""
     if keys in rows:
         return rows[keys]
     return nearest(dict(rows), keys) if any(_covers(row, keys) for row in rows) else 0.0

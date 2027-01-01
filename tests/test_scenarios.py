@@ -12,7 +12,7 @@ import yaml
 import choicegraph
 from choicegraph.cli import main
 from choicegraph.core import side_by_side
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.saved.warm import WarmStart
 from choicegraph.core.settings.extends import config_rows
 from choicegraph.core.settings.project_decl import ProjectDecl
@@ -140,7 +140,7 @@ def test_an_unknown_scenario_names_the_closest(city):
         ProjectDecl.load(city, scenario="short_walks")
 
 
-def test_lint_checks_the_coefficient_rows_a_scenario_changes(city, capsys):
+def test_check_checks_the_coefficient_rows_a_scenario_changes(city, capsys):
     write(city, "typo", {"coefficients": {"tour_mode": "typo.csv"}}, "name,index,value\nb_cots,,-0.7\n")
     g = describe(city, scenario="typo")
     assert any(
@@ -150,20 +150,20 @@ def test_lint_checks_the_coefficient_rows_a_scenario_changes(city, capsys):
     assert any(
         "the project has no model tour_mod; closest: tour_mode" in p for p in describe(city, scenario="other").problems
     )
-    assert main(["lint", str(city), "--scenario", "typo"]) == 1
+    assert main(["check", str(city), "--scenario", "typo"]) == 1
     assert "b_cots" in capsys.readouterr().out
 
 
-def test_lint_says_which_scenarios_it_did_not_check(city, capsys):
+def test_check_says_which_scenarios_it_did_not_check(city, capsys):
     write(city, "typo", {"constants": {"walk_limt": 1}})
     line = "scenarios short_walks, typo are not checked (--scenario NAME checks one)"
-    assert main(["lint", str(city)]) == 0
+    assert main(["check", str(city)]) == 0
     told = capsys.readouterr().out
     assert line in told and "no problems" in told
-    assert main(["lint", str(city), "--scenario", "short_walks"]) == 0
+    assert main(["check", str(city), "--scenario", "short_walks"]) == 0
     assert "not checked" not in capsys.readouterr().out
     (city / "scenarios" / "typo.yaml").unlink()
-    assert main(["lint", str(city)]) == 0
+    assert main(["check", str(city)]) == 0
     assert "scenario short_walks is not checked" in capsys.readouterr().out
 
 

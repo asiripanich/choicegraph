@@ -51,10 +51,10 @@ def test_colours_are_for_a_terminal(out, env, coloured, monkeypatch):
 
 
 def test_a_note_and_a_problem_say_what_to_look_at_and_what_to_type():
-    assert pieces(note("run `choicegraph lint`")) == [
+    assert pieces(note("run `choicegraph check`")) == [
         ("care", "note:"),
         (None, " run "),
-        ("next", "`choicegraph lint`"),
+        ("next", "`choicegraph check`"),
     ]
     said = problem("- a/b.yaml:12: no such name: DISTT; did you mean 'DIST'? (3 steps)")
     assert [piece for piece in pieces(said) if piece[0]] == [("strong", "a/b.yaml:12"), ("next", "'DIST'")]

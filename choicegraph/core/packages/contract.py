@@ -6,7 +6,7 @@
 
 A python step names every table, measure and log it reads and every table, column,
 link and measure it writes; a model step with a `then:` hook names the hook's. The
-names are checked against the declarations before a run (`choicegraph lint`), the
+names are checked against the declarations before a run (`choicegraph check`), the
 step's code is checked against the names (read with ast, not run), and the step
 gets a window on the world that refuses anything else while it runs.
 

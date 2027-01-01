@@ -4,7 +4,7 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.errors import DataError
 from citydata import add_step, copy_city
 
@@ -37,7 +37,7 @@ def test_declared_skim_is_read(tmp_path):
     assert any(e.kind == "skims" and e.label == "dist" for e in g.edges)
 
 
-def test_undeclared_skim_stops_the_step_and_lint_names_it(tmp_path):
+def test_undeclared_skim_stops_the_step_and_check_names_it(tmp_path):
     proj = project(tmp_path, declared=None)
     g = describe(proj)
     assert any("reads skim 'dist'" in p for p in g.problems)

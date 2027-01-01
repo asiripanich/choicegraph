@@ -29,6 +29,10 @@ No starter chooses otherwise than with 0.6.0.
 
 ### Commands
 
+- **`choicegraph check --data` checks your data before a run.** It loads the input tables and skims as a run does, runs no model, and reports everything at once: rows that break `entities.yaml`, links to nothing, zones that the skims lack, and NaN, infinite or negative skim values that a run would not look at.
+  It also names the columns that models read and nothing declares ([Check the data](docs/cli.md#check-the-data)).
+- **A run stops on an infinite value.** A column with a type that held `inf` or `-inf` passed the input checks unless a `min:` or `max:` caught it. It now fails them.
+- **`choicegraph lint` is now `choicegraph check`.** It checks the same things. The old name is gone. In Python, `choicegraph.core.lint` is `choicegraph.core.check`.
 - **`choicegraph prune` frees the disk that runs take.** It lists what can go and what you lose with it, and deletes only what you ask for: failed runs, checkpoints, the tables and choices of finished runs, or whole runs.
   The space it says is the space it frees, counting files that runs share once. In the app it is the **Disk space** page of the Project tab ([Free disk space](docs/run-output.md#free-disk-space)).
 - **`choicegraph benchmark` says how long a run of your project takes on your computer, and how much memory it needs.** It times whole runs, three by default, and reports the time, the run's own memory and the skims in memory. It refuses a computer on battery or busy ([benchmark](docs/cli.md#benchmark)).

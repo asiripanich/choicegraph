@@ -1,4 +1,4 @@
-"""The steps the activitysim extension ships whole (steps.py): the starters list them by name, and lint checks their
+"""The steps the activitysim extension ships whole (steps.py): the starters list them by name, and check checks their
 settings before a run."""
 
 import re
@@ -88,9 +88,9 @@ def test_settings_are_checked_when_the_package_is_read():
             pytest.fail(f"{name}: {given} was taken")
 
 
-@pytest.mark.slow  # lints every MTC model, about 6 s
-def test_lint_names_the_step_a_retry_or_a_matrix_file_points_at(tmp_path):
-    from choicegraph.core.lint.graph import describe
+@pytest.mark.slow  # checks every MTC model, about 6 s
+def test_check_names_the_step_a_retry_or_a_matrix_file_points_at(tmp_path):
+    from choicegraph.core.check.graph import describe
 
     project = tmp_path / "p"
     project.mkdir()

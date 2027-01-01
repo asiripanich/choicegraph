@@ -7,7 +7,7 @@ import yaml
 from polars.testing import assert_frame_equal
 
 import choicegraph
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.packages.decl import Declarations, PackageDecl, StepDecl
 from choicegraph.core.packages.runplan import make_run_plan, parse_run
 from choicegraph.core.project import load
@@ -352,7 +352,7 @@ def test_a_step_reading_matrices_it_does_not_name_is_refused(tmp_path):
         ),
     ],
 )
-def test_lint_checks_the_od_matrices_step(tmp_path, old, new, problem):
+def test_check_checks_the_od_matrices_step(tmp_path, old, new, problem):
     proj = project(tmp_path)
     pkg = proj / "packages" / "travel" / "package.yaml"
     pkg.write_text(pkg.read_text().replace(old, new))

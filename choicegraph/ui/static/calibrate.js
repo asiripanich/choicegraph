@@ -10,9 +10,9 @@ import { useStart, useWould } from "./run-would.js";
 const passes = (n) => `${n} ${n === 1 ? "pass" : "passes"}`;
 
 // list: the project's calibrations; name: the picked one; what: its plan, once read; form, setForm: what is typed; runs: the
-// saved ones; send(body, form): start it, and what the form holds then; lint: the problems of the project itself, already shown; open: opens a step;
+// saved ones; send(body, form): start it, and what the form holds then; check: the problems of the project itself, already shown; open: opens a step;
 // holds: what a run has where a box is empty; reads: changes with the project and its saved runs; setUp(name): the page that changes one, or makes one with no name
-export function CalibrateForm({ list, name, pick, what, form, setForm, runs, holds, reads, send, lint, open, here, setUp }) {
+export function CalibrateForm({ list, name, pick, what, form, setForm, runs, holds, reads, send, check, open, here, setUp }) {
   const [asking, setAsking] = useState(null);  // the saved run that a second click replaces
   const ask = { calibration: name, name: form.as.trim(), sample: form.sample, passes: form.passes, cores: form.cores, options: given(form.options) };
   const { would, wrong, sure } = useWould(name ? ask : null, reads);
@@ -27,7 +27,7 @@ export function CalibrateForm({ list, name, pick, what, form, setForm, runs, hol
     await send({ ...ask, replace: replaces ? to : null }, { ...form, as: "" });
   };
   const trouble = !chosen ? [`This project has no calibration ${name}.`] : chosen.error ? [chosen.error] : what ? what.problems : [];
-  const off = lint || trouble.length > 0 || !what || !what.plan || Boolean(wrong), press = useStart(ask, sure, off, start);
+  const off = check || trouble.length > 0 || !what || !what.plan || Boolean(wrong), press = useStart(ask, sure, off, start);
   const more = html`<button class="btn" onClick=${() => setUp("")}>+ New calibration</button>`;
   if (!list.length) return html`<div><${Next} way=${CALIBRATE} at=${0} says="make your first one" more="Say what the model should give, such as how many go by train."><button class="btn strong" onClick=${() => setUp("")}>+ New calibration</button></${Next}>
     <p class="mut">A calibration moves the coefficients that you pick until the model gives the shares that you ask for, such as those of a survey.</p></div>`;
@@ -35,7 +35,7 @@ export function CalibrateForm({ list, name, pick, what, form, setForm, runs, hol
   return html`<div>
     ${!chosen ? html`<${Next} way=${CALIBRATE} at=${0} says="pick one below" more="Or make a new one." />` : trouble.length ? html`<${Next} way=${CALIBRATE} at=${1} says="repair the calibration" more="The red box says what is wrong."><button class="btn strong" onClick=${() => setUp(name)}>Change it</button></${Next}>` :
       goesOn && !asking ? html`<${Next} way=${CALIBRATE} at=${2} says="carry on where it stopped" more="Or start it again from the first pass."><button class="link" disabled=${off} onClick=${press}>Start again from pass 1</button><${Where} at=".cgo .btn.strong" /></${Next}>` :
-      html`<${Next} way=${CALIBRATE} at=${2} says=${asking && replaces ? "say what goes with the saved result" : "start the calibration"} more=${lint ? "The project has problems to repair first: see above." : asking && replaces ? "" : "Your project does not change until you accept the result."}>
+      html`<${Next} way=${CALIBRATE} at=${2} says=${asking && replaces ? "say what goes with the saved result" : "start the calibration"} more=${check ? "The project has problems to repair first: see above." : asking && replaces ? "" : "Your project does not change until you accept the result."}>
         <button class="btn strong" disabled=${off} onClick=${press}>${asking && replaces ? `Replace runs/${to}` : chosen.stopped ? "Start again from pass 1" : "Start the calibration"}</button></${Next}>`}
     ${asking && replaces ? html`<div class="notice" role="alert"><span>The result saved in <span class="mono">runs/${to}</span> is replaced once this one finishes. If you stop it, the saved result comes back.</span>
       <button class="btn" onClick=${() => setAsking(null)}>Keep it</button></div>` : null}
@@ -46,9 +46,9 @@ export function CalibrateForm({ list, name, pick, what, form, setForm, runs, hol
         ${last(c.name) ? html`<span class="mut sm">Last time: ${last(c.name).calibration.met} of ${last(c.name).calibration.rows} target rows met</span>` : null}</button></li>`)}</ul>
     <div class="run-tools">${chosen ? html`<button class="btn" onClick=${() => setUp(name)}>Change ${name}</button>` : null}${more}</div>
     ${trouble.length ? html`<div class="fit bad why">${trouble.map((t) => html`<p>${t}</p>`)}</div>` : null}
-    ${cuts(chosen ? [chosen] : []).map((c) => html`<${CarryOn} key=${c.run} c=${c} send=${send} lint=${lint} />`)}
+    ${cuts(chosen ? [chosen] : []).map((c) => html`<${CarryOn} key=${c.run} c=${c} send=${send} check=${check} />`)}
     ${chosen && !trouble.length ? what && what.plan ? html`<${Plan} key=${name} what=${what} limit=${Number(form.passes) || what.passes} open=${open} here=${here} />` :
-      lint ? null : html`<p class="mut">Reading what it will do…</p>` : null}
+      check ? null : html`<p class="mut">Reading what it will do…</p>` : null}
     <div class="run-form">
       <label>Name <input class="mono" value=${form.as} placeholder=${name} onInput=${set("as")} /></label>
       <label>Households <input class="mono" value=${form.sample} placeholder="default" onInput=${set("sample")} title="a number (1000) or a share (10%), to try it quickly; all for every one" /></label>
@@ -64,7 +64,7 @@ export function CalibrateForm({ list, name, pick, what, form, setForm, runs, hol
 export const cuts = (list) => list.flatMap((c) => [...(c.stopped ? [{ name: c.name, run: c.name, stopped: c.stopped }] : []), ...(c.others || []).map((at) => ({ name: c.name, run: at.run, stopped: at }))]);
 
 // c: one of them, with how far it came (ui/calibrations.py)
-export function CarryOn({ c, send, lint }) {
+export function CarryOn({ c, send, check }) {
   const s = c.stopped;
   const [typed, setTyped] = useState("");
   if (!s.passes || s.refused) return html`<section class="cgo" aria-label="Carry on">${c.run !== c.name ? html`<p class="mut">Saved as <span class="mono">runs/${c.run}</span></p>` : null}<p><b>It stopped${s.passes ? ` after pass ${s.passes}` : ""}, and cannot be carried on.</b></p><p class="why">${s.refused}</p></section>`;
@@ -78,7 +78,7 @@ export function CarryOn({ c, send, lint }) {
       Best so far: pass ${s.best.number}, with <strong>${s.best.met} of ${s.best.rows}</strong> target rows met.</p>
     ${over ? html`<p>Changed since: ${s.changed.join("; ")}. So it starts over, and tries the coefficients of pass ${s.best.number} in its second pass.</p>` : null}
     <div class="run-tools"><label>Passes, at most <input class="mono" value=${typed} placeholder=${upTo || s.limit} onInput=${(e) => setTyped(e.target.value)} title="in all, the ones it has made included" /></label>
-      <button class="btn strong" disabled=${lint || wrong} onClick=${() => send({ calibration: c.name, name: c.run, resume: true, passes: upTo, replace: c.run })}>${over ? `Start from pass ${s.best.number}'s coefficients` : `Carry on from pass ${s.passes}`}</button></div>
+      <button class="btn strong" disabled=${check || wrong} onClick=${() => send({ calibration: c.name, name: c.run, resume: true, passes: upTo, replace: c.run })}>${over ? `Start from pass ${s.best.number}'s coefficients` : `Carry on from pass ${s.passes}`}</button></div>
     ${wrong ? html`<p class="why">Give ${least} or more: the passes it has made count too.</p>` : null}
   </section>`;
 }

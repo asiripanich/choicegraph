@@ -1,7 +1,7 @@
 # The survey of 2017 to 2024 with each day as activities, which the new models are fitted to. days.py makes inputs/. Like ../../survey,
 # it leaves out the newest year.
 extends: ../../tasha
-run: [activitysim, tasha]    # what a lint checks: an estimation runs only what its models need
+run: [activitysim, tasha]    # what a check checks: an estimation runs only what its models need
 skims: ../../../project/inputs/skims.omx    # from survey/inputs/
 inputs:
   zones: ../../../project/inputs/zones

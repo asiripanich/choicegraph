@@ -4,13 +4,13 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.packages.depends import StepReads
 from choicegraph.errors import SpecError
 from prepare_project import MODEL, STEPS, make
 
 
-def test_lint_reads_prepare(tmp_path):
+def test_check_reads_prepare(tmp_path):
     assert not describe(make(tmp_path)).problems
     bad = (
         MODEL.replace("age >= 18", "years >= 18")

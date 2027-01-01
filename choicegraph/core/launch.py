@@ -22,7 +22,7 @@ from ..machine.limits import most_processes
 from ..machine.memory import memory, parse_memory
 from ..machine.shared_log import Log
 from .calibration.calibrate import killed_trial
-from .lint.graph import SystemGraph, describe
+from .check.graph import SystemGraph, describe
 from .packages.runplan import LoopEntry
 from .panels.kept import left_to_combine, to_keep
 from .parallel import blocks, budget
@@ -90,7 +90,7 @@ def starts_warm(decl: ProjectDecl) -> bool:
 
 
 class NotRun(SpecError):
-    """A run that was refused before anything ran. `problems`: what lint, or the plan for blocks, found."""
+    """A run that was refused before anything ran. `problems`: what check, or the plan for blocks, found."""
 
     def __init__(self, text: str, problems: Sequence[str] = ()):
         super().__init__("\n  - ".join([text, *problems]))
@@ -138,7 +138,7 @@ class RunRequest:
     compile: bool = True
     quiet: bool = False
     verbose: bool = False
-    # what lint found the run cannot work out of the summaries of the projects it extends (core.lint.graph)
+    # what check found the run cannot work out of the summaries of the projects it extends (core.check.graph)
     dropped: dict[str, dict[str, str]] = field(default_factory=dict)
 
     @classmethod
@@ -236,7 +236,7 @@ def execute(request: RunRequest) -> RunResult:
         request, checkpoint, graph = found
         carry_out = partial(_carry_out, protect=(Path(source),), carried_on=checkpoints.origin(checkpoint))
     else:
-        request, graph = _lint(request)
+        request, graph = _check(request)
         _check_mode(request, graph)
         _check_segments(request)
     _check_steps(request, graph)
@@ -287,15 +287,15 @@ def base_folder(base: str | Path, project: str | Path | None) -> Path:
     return folder.absolute()
 
 
-def _lint(request: RunRequest) -> tuple[RunRequest, SystemGraph]:
-    """The project checked before it runs, and the request with what lint left out of the parents' summaries,
+def _check(request: RunRequest) -> tuple[RunRequest, SystemGraph]:
+    """The project checked before it runs, and the request with what check left out of the parents' summaries,
     which is said (it is in the run's log too)."""
     assert request.project is not None
     options = None if request.resume_from else request.options  # a checkpoint's were checked when it ran
     graph = describe(request.project, request.packages, options, flow=request.flow, scenario=request.scenario)
     aside = [] if _leaves_tables(request) else [p for p in graph.problems if Path(p.file or "").name == segments.FILE]
     if len(aside) < len(graph.problems):  # what is missing is said too: a problem may come of it
-        raise NotRun("lint found problems, so nothing was run:", [*graph.problems, *map(str, graph.to_get)])
+        raise NotRun("check found problems, so nothing was run:", [*graph.problems, *map(str, graph.to_get)])
     if not request.resume_from:  # a checkpoint holds the tables, and was made with the files there
         refuse_unready(graph, _last_step(request, graph))
     for problem in aside:
@@ -337,7 +337,7 @@ def _leaves_tables(request: RunRequest) -> bool:
 
 
 def _check_segments(request: RunRequest) -> None:
-    """The segments of a run that leaves its tables are right, also when it runs some of the packages, which lint does not
+    """The segments of a run that leaves its tables are right, also when it runs some of the packages, which check does not
     check the segments of."""
     if not _leaves_tables(request):
         return
@@ -461,7 +461,7 @@ def _in_one_piece(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_
             request.options,
             run_id=request.name or runs.default_name(decl),
             run_dir=saved.folder if saved.folder is not None else folder / "run",  # skim versions and matrices
-            graph=graph,  # the one lint made: the run's cache keeps the columns it says later steps read
+            graph=graph,  # the one check made: the run's cache keeps the columns it says later steps read
         )
         if saved.folder is not None and project._save_state:
             saving = Layout(saved.folder, flat=bool(request.until))  # --until saves a checkpoint
@@ -606,7 +606,7 @@ def _checkpoint(request: RunRequest) -> tuple[RunRequest, Path, SystemGraph] | N
         options={**ran["options"], **saved.get("given", {})},
         mode=saved.get("mode"),
     )
-    request, graph = _lint(request)
+    request, graph = _check(request)
     return request, found, graph
 
 
@@ -1207,7 +1207,7 @@ def run(
 
 
 def say_local(root) -> None:
-    """The first line of a run or lint: what this machine's local.yaml sets."""
+    """The first line of a run or check: what this machine's local.yaml sets."""
     here = local.read(root)
     if sets := {**here.options, **here.given}:
         show(mark("quiet", f"local.yaml sets {', '.join(f'{k}={v}' for k, v in sets.items())}"))
@@ -1216,6 +1216,6 @@ def say_local(root) -> None:
 
 
 def say_extends(decl, say: Callable[[str], None] = print) -> None:
-    """The first lines of a run or lint about extends: the chain, and every file the project replaces or adds."""
+    """The first lines of a run or check about extends: the chain, and every file the project replaces or adds."""
     for line in extends.report(decl.chain, decl.packages, decl.step_changes) + coefficient_rows.said(decl.changed_rows):
         say(line)

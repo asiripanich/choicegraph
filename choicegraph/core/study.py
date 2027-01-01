@@ -71,7 +71,7 @@ def run_study(args) -> int:
     for line in plan.lines():
         show(line)
     if args.plan:
-        for more in [*plan.lint(), *_without_segments(plan, _kept(plan, args.again))]:
+        for more in [*plan.check(), *_without_segments(plan, _kept(plan, args.again))]:
             show(note(more))
         if any(plan.skims[s] is None and c.skims for s, c in plan.changes.items()):
             show(note("the skim store is not made yet, so the names under skims: are not checked; the study makes it"))
@@ -98,7 +98,7 @@ def _go(plan: Plan, args) -> int:
     for more in _without_segments(plan, kept):
         show(note(more))
     if len(_finished(plan, kept)) < len(plan.runs):
-        for more in plan.lint():
+        for more in plan.check():
             show(note(more))
         replaced = runs.prepare(plan.folder, many=runs.STUDY) if kept is None else None
         if replaced is not None:

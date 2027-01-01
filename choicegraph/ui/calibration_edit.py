@@ -64,7 +64,7 @@ def _reads(ws: "Workspace", loaded: "_Loaded", name: str) -> str | None:
 
 
 def checked(project: "Project", cal: "Calibration") -> None:
-    """Raises for a calibration whose targets or parameters do not read. Whether it can run is lint's to say: a target that
+    """Raises for a calibration whose targets or parameters do not read. Whether it can run is check's to say: a target that
     no number moves is one to finish, not a mistake."""
     from ..core.calibration import calibrate
     from ..core.settings import parameters

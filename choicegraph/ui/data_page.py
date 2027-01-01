@@ -20,7 +20,7 @@ from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from ..core.lint import ready
+from ..core.check import ready
 from ..core.packages.depends import ALL
 from ..core.reporting.words import and_
 from ..core.settings import zone_files
@@ -149,11 +149,11 @@ def _needed(loaded: "_Loaded") -> dict[str, list["Need"]]:
 
 def _from_models(loaded: "_Loaded") -> set[str]:
     """The tables whose rows come with the models that read them (files: of a spec)."""
-    from ..core.lint.graph import _models
+    from ..core.check.graph import _models
 
     try:
         return set(model_files([(path.name, model) for path, model in _models(loaded.declarations)]))
-    except SpecError:  # lint says it
+    except SpecError:  # check says it
         return set()
 
 
@@ -559,7 +559,7 @@ def _map(loaded: "_Loaded", project: "_File") -> list[dict]:
 
 
 def _said(note: str) -> str:
-    """A note of lint's about map: as the row of its key says it."""
+    """A note of check's about map: as the row of its key says it."""
     said, _, _ = note.removeprefix("map: ").partition(", so `choicegraph ui`")
     return f"{said}."
 

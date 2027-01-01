@@ -29,11 +29,11 @@ import yaml
 from ..errors import SpecError
 from . import find_ask, find_search
 from .batch import Asked, Batch, asked
+from .check.graph import describe
 from .dashboard.rows import keys_for, measured
 from .find_ask import Knob, Wanted, Watched, show, show_change
 from .find_search import End, Goal, Point
 from .launch import NotRun, refuse_unready
-from .lint.graph import describe
 from .packages.depends import ALL
 from .reporting.colour import mark, show as say
 from .reporting.words import note
@@ -117,7 +117,7 @@ def run_find(args) -> int:
         raise NotRun(f"--runs is at least {find_search.FIRST}: the first {find_search.FIRST} go together")
     if args.keep:
         _free(decl, args.keep)
-    lint(decl, knob, between[1])
+    check(decl, knob, between[1])
     name = args.name or usual_name(knob)
     with Batch.open(
         args.project,
@@ -257,15 +257,17 @@ def limits(knob: Knob, between: Sequence[str]) -> tuple[float, float]:
     return low, high
 
 
-def lint(decl: ProjectDecl, knob: Knob, x: float) -> None:
-    """Refuse the search when lint finds a problem in the project with the number at x, or when nothing in the run reads it."""
+def check(decl: ProjectDecl, knob: Knob, x: float) -> None:
+    """Refuse the search when check finds a problem in the project with the number at x, or when nothing in the run reads it."""
     with tempfile.TemporaryDirectory(prefix="choicegraph-find-") as scratch:
         file = Path(scratch) / f"{run_name(knob, x)}{scenarios.SUFFIX}"
         file.write_text(yaml.safe_dump(knob.changes(x), sort_keys=False, allow_unicode=True), encoding="utf-8")
         graph = describe(decl.root, None, None, flow=decl.flow, scenario=file)
         if graph.problems:
             problems = [p.replace(f"{scratch}/", "") for p in graph.problems]
-            raise NotRun(f"lint found problems in the project with {knob.name} at {x:g}, so nothing was run:", problems)
+            raise NotRun(
+                f"check found problems in the project with {knob.name} at {x:g}, so nothing was run:", problems
+            )
         refuse_unready(graph)
     if knob.part == find_ask.CONSTANTS:
         read = coefficient_rows.split(knob.name, knob.name)[0] in graph.constants_read

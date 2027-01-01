@@ -15,7 +15,7 @@ Two packages that declare the same entity must agree instead (core.packages.decl
 
 `read_entities` gives the tables and links a package declares. `merge_files` works on the loaded YAML, so a saved run's
 config/ can hold one united file (core.saved.runs.write_config), and `columns` lists what a file declares, for
-`choicegraph lint`.
+`choicegraph check`.
 """
 
 from __future__ import annotations

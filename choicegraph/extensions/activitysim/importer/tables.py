@@ -140,7 +140,7 @@ class Tables:
 
     # ---- what adds to them
     def leave_out(self, table: str, what: str, why: object, report: Report) -> None:
-        """Say in the report, and on the table for lint, that a whole file or model of the configs is not converted."""
+        """Say in the report, and on the table for check, that a whole file or model of the configs is not converted."""
         report.models.append(ModelLine(what, "", 0, 0, f"not imported: {why}"))
         report.add_rows(what, what, [("all of it", "", why)])
         self.unconverted.setdefault(table, []).append(f"{what}: {why}")
@@ -440,7 +440,7 @@ class Tables:
 
 
 def reasons(skipped: list[tuple[str, str, str]], file: str = "") -> list[str]:
-    """The rows that were not converted, for not_imported: in a spec or on a table, on which lint fails. file: where they
+    """The rows that were not converted, for not_imported: in a spec or on a table, on which check fails. file: where they
     are, if not in the spec that says so."""
     return [f"{label}{f' of {file}' if file else ''}: {why}" for label, _expr, why in skipped]
 

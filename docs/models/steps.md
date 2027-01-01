@@ -6,7 +6,7 @@ use Polars. [Write your own step](write-your-own-step.md) walks through a tested
 from the `.py` file to the run, and shows what a run in blocks allows.
 
 **Coming from ActivitySim:** a step is like a function with `@workflow.step`, except that it says which tables and
-columns it reads and writes. So `lint` can check the run before it starts, and a run in blocks knows where
+columns it reads and writes. So `check` can check the run before it starts, and a run in blocks knows where
 the step may go. [This table](write-your-own-step.md#6-coming-from-activitysim) maps each ActivitySim call.
 
 `package.yaml` lists the step by its name, and `models/<step>.yaml` holds its settings: the
@@ -46,10 +46,10 @@ Name the columns a step reads, `reads: [persons.age, persons.sex]`, and `step.ta
 weight, and the columns a derived one is worked out from. A step on a large table then neither
 works out nor widens to 64 bits the columns it never reads, which is most of the table's memory
 and time. A column the step then uses but did not name fails with the step, the table and the
-column named, and `lint` refuses a column nothing declares or makes. Naming the table, `reads: [persons]`,
+column named, and `check` refuses a column nothing declares or makes. Naming the table, `reads: [persons]`,
 gives every column; so does naming both.
 
-`choicegraph lint` checks the names against the declarations, and reads the step's
+`choicegraph check` checks the names against the declarations, and reads the step's
 code (with `ast`, not running it) for calls that touch something it does not name,
 such as `step.table("vehicles")` with no `vehicles` under `reads:`. While the step runs,
 `step.table`, `step.world`, `step.snapshot`, `step.log`, `step.attach` and
@@ -198,7 +198,7 @@ with:
 ```
 
 A step that many projects share belongs in an extension, as one of its `STEPS` (`ExtensionStep`,
-`core/packages/extensions.py`): its settings are checked when the project is linted, it says what it reads and
+`core/packages/extensions.py`): its settings are checked when the project is checked, it says what it reads and
 writes from them, and a package lists it by name, with only its `with:`. The
 activitysim extension's steps between its models (`initialize_vehicles`, the school
 escorting steps, `write_trip_matrices` and the others) are such steps.

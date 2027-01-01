@@ -1,9 +1,9 @@
 """The choicegraph command.
 
 choicegraph graph   examples/mtc/loop                  # Mermaid text to stdout
-choicegraph graph   examples/mtc/loop -o loop.html         # an interactive page, with lint and Mermaid
+choicegraph graph   examples/mtc/loop -o loop.html         # an interactive page, with check and Mermaid
 choicegraph graph   examples/mtc/loop -o loop.svg          # also .dot, .json, .mmd, .md
-choicegraph lint    examples/mtc/loop
+choicegraph check    examples/mtc/loop
 choicegraph config  examples/mtc/loop                  # what project.yaml resolves to, and which file each value came from
 choicegraph compile examples/mtc/loop                  # build the kernels the models need, before the runs
 choicegraph run     examples/mtc/loop              # the run order in project.yaml; saved to examples/mtc/loop/runs/base
@@ -48,7 +48,11 @@ from .core import agent_skills, examples, new, own_files, prune, status
 from .core.calibration import calibrate, observed
 from .core.calibration.progress import GOES_ON, Progress
 from .core.calibration.solve import reason_text
+from .core.check import render, tables_page, trace
+from .core.check.graph import describe
+from .core.check.problems import Problem
 from .core.choices.models import overlay_coefficients, overlay_constants
+from .core.data_check import check_data
 from .core.estimation import estimate, estimation
 from .core.launch import (
     NotRun,
@@ -61,9 +65,6 @@ from .core.launch import (
     say_extends,
     say_local,
 )
-from .core.lint import render, tables_page, trace
-from .core.lint.graph import describe
-from .core.lint.problems import Problem
 from .core.packages.columns import to_markdown
 from .core.packages.extensions import package_roots
 from .core.packages.phases import BLOCKS, PHASES
@@ -178,8 +179,8 @@ def cmd_graph(args) -> int:
     else:
         sys.stdout.write(text)
     if g.problems:
-        many = mark("bad", f"{len(g.problems)} lint problem{'' if len(g.problems) == 1 else 's'}")
-        show(f"{many}; run {mark('next', f'choicegraph lint {args.project}')}", sys.stderr)
+        many = mark("bad", f"{len(g.problems)} problem{'' if len(g.problems) == 1 else 's'}")
+        show(f"{many}; run {mark('next', f'choicegraph check {args.project}')}", sys.stderr)
     return 0
 
 
@@ -498,7 +499,7 @@ def cmd_calibrate(args) -> int:
         if done is not None and at is not None:
             done.check(at, options, args.passes or cal.passes)
     if problems:
-        raise NotRun("lint found problems, so nothing was run:", problems)
+        raise NotRun("check found problems, so nothing was run:", problems)
     if done is None:  # one that carries on starts from a checkpoint
         refuse_unready(graph)
     saved = Saved(RunRequest(project=args.project, name=name, flow=cal.flow, options=options), decl)
@@ -637,13 +638,13 @@ def cmd_new(args) -> int:
         folder = new.make(args.name, args.extends, extend=True)
         about = f"extends {args.extends}, and holds only what you change"
     show(f"{mark('good', f'made {folder}')}: {about}")
-    go, lint = mark("next", f"cd {folder}"), mark("next", "choicegraph lint")
+    go, check = mark("next", f"cd {folder}"), mark("next", "choicegraph check")
     if args.source in examples.examples() and not (Path(args.source) / "project.yaml").is_file():
         bring = mark("next", "choicegraph fetch --all --run")
         size = examples.examples()[args.source].mb
-        show(f"next: {go} and run {bring} to download its data (about {size} MB), then {lint}")
+        show(f"next: {go} and run {bring} to download its data (about {size} MB), then {check}")
     else:
-        show(f"next: put the input files in {folder / 'inputs'} (see its README.md), then {go} and run {lint}")
+        show(f"next: put the input files in {folder / 'inputs'} (see its README.md), then {go} and run {check}")
     install = mark("next", f"choicegraph skills install {folder}")
     show(f"agent skills (for writing specs and projects): {install} copies them to match this version")
     return 0
@@ -795,8 +796,8 @@ def cmd_import(args) -> int:
     page = mark("next", str(out / "import_report.md"))
     show(f"{mark('good', f'made {out}')}: {steps} steps; {rows}, {models}; see {page}")
     if report.unfinished:
-        lint = mark("next", "choicegraph lint")
-        show(f"{lint} fails until you write what is left: the project names it under not_imported:")
+        check = mark("next", "choicegraph check")
+        show(f"{check} fails until you write what is left: the project names it under not_imported:")
     return 0
 
 
@@ -847,7 +848,7 @@ def add_fetch(commands: argparse._SubParsersAction) -> None:
 def cmd_fetch(args) -> int:
     """Download what fetch: has an address for. A command under fetch: is the project's own code, so it is shown, and run
     only with --run."""
-    from .core.lint.ready import files_to_get, map_says
+    from .core.check.ready import files_to_get, map_says
     from .core.settings import archive
     from .core.settings.fetch import run_command
     from .core.world.catalog import inputs_folder
@@ -984,8 +985,11 @@ def cmd_mcp(args) -> int:
     return serve(args.project or ".", flow=args.flow, name=args.name)
 
 
-def add_lint(commands: argparse._SubParsersAction) -> None:
-    p = commands.add_parser("lint", help="check declarations, models, links and measures without loading data")
+def add_check(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "check",
+        help="check declarations, models, links and measures; --data checks the input tables and skims too",
+    )
     p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
     p.add_argument("--packages", help="comma-separated subset of packages")
     p.add_argument("--flow", help="the flow of run: to check, by name (default: the first one in project.yaml)")
@@ -1003,6 +1007,13 @@ def add_lint(commands: argparse._SubParsersAction) -> None:
         "cell that may move with its file, value, bounds, group and the targets it is linked to",
     )
     p.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
+    p.add_argument(
+        "--data",
+        action="store_true",
+        help="also load the data and check it: every table against entities.yaml, and the skims that steps read. Every "
+        "household, whatever sample: says, unless --sample is given. No model runs, but loading runs the project's "
+        "python: and data: functions",
+    )
     _data_flags(p)
     p.add_argument(
         "--blocks",
@@ -1023,14 +1034,16 @@ def add_lint(commands: argparse._SubParsersAction) -> None:
         help="check estimations/NAME/estimation.yaml and its survey project instead: that each model can be computed "
         "alone, that the survey's files hold what was observed, and which coefficients would be fitted",
     )
-    p.set_defaults(fn=cmd_lint)
+    p.set_defaults(fn=cmd_check)
 
 
-def cmd_lint(args) -> int:
+def cmd_check(args) -> int:
     say_local(args.project)
     _say_skills(args.project)
     if args.estimation:
-        return _lint_estimation(args)
+        if args.data:
+            raise SpecError("--data loads the project's own data, not an estimation's: leave out one of the two flags")
+        return _check_estimation(args)
     g = describe(
         args.project,
         package_list(args.packages),
@@ -1069,7 +1082,7 @@ def cmd_lint(args) -> int:
         show(f"{name} {mark('care', 'not on this machine yet, and a run needs it:')}")
         for t in g.to_get:
             show(f"  - {problem(t.text)}" + (f". {t.how}:\n      {mark('next', t.command)}" if t.command else ""))
-    # the other flows of run: are checked too, unless --flow names one: a broken flow shows up at lint, not when chosen
+    # the other flows of run: are checked too, unless --flow names one: a broken flow shows up at check, not when chosen
     others = (
         {}
         if args.flow
@@ -1086,27 +1099,61 @@ def cmd_lint(args) -> int:
         }
     )
     if not g.problems and not any(others.values()) and args.calibration:
-        g.problems += [Problem(p) for p in _lint_calibration(args, g)]
+        g.problems += [Problem(p) for p in _check_calibration(args, g)]
     if not args.scenario:
         g.problems += [Problem(p) for p in scenarios.problems(decl.chain)]
     if not g.problems and not any(others.values()):
         show(
             f"{name} {mark('good', 'no problems')} in {_many(len(g.packages), 'package')} and {_many(n_models, 'model')} "
-            + mark("quiet", "(names and links checked; data is not loaded)")
+            + mark("quiet", f"(names and links checked{'' if args.data else '; data is not loaded'})")
             + (f"; every flow checked: {', '.join(decl.flows)}" if others else "")
         )
-        return _lint_blocks(args, g) if args.blocks else 0
+        failed = _check_data(args, decl, g) if args.data else 0
+        return (_check_blocks(args, g) if args.blocks else 0) or failed
     for flow, problems in others.items():
         for p in problems:
             g.problems.append(p.of(f"flow {flow}: {p}"))
-    return _say_problems(g.name, g.problems)
+    failed = _say_problems(g.name, g.problems)
+    if args.data:
+        show(mark("care", "the data is not loaded: fix these first"))
+    return failed
 
 
 def _many(n: int, what: str) -> str:
     return f"{n} {what}{'' if n == 1 else 's'}"
 
 
-def _lint_estimation(args) -> int:
+def _check_data(args, decl: ProjectDecl, g) -> int:
+    """`check --data`: load the project and say what is wrong with its tables and skims. 1 when a run would stop, or a
+    model could not use a value; warnings and notes alone are 0."""
+    found, project = check_data(decl, package_list(args.packages), option_pairs(args.option, "--option"), g)
+    name = mark("strong", f"{g.name}:")
+    if project is not None:
+        tables = [
+            f"{rows.height:,} {table}"
+            for table in decl.inputs
+            if table in project.declarations.entities and (rows := project.world.snapshot().raw(table)) is not None
+        ]
+        if tables:
+            show(f"{name} " + mark("quiet", f"loaded {', '.join(tables)}"))
+    for lines, what, colour in (
+        (found.errors, "problem in the data", "bad"),
+        (found.warnings, "warning", "care"),
+        (found.notes, "note", "care"),
+    ):
+        if lines:
+            many = what.replace("problem in", "problems in") if len(lines) != 1 else what
+            many = many if what.startswith("problem") else many + ("s" if len(lines) != 1 else "")
+            show(f"{name} {mark(colour, f'{len(lines)} {many}')}")
+            for line in lines:
+                show(f"  - {problem(line)}")
+    if not found.errors:
+        after = ", but read the warnings" if found.warnings else ""
+        show(f"{name} {mark('good', 'no problems in the data')}{after}")
+    return 1 if found.errors else 0
+
+
+def _check_estimation(args) -> int:
     """Whether the estimation can write its bundles, from the survey project's files alone."""
     found = estimation.survey(args.project, args.estimation)
     for n in [*found.graph.notes, *found.graph.details] if args.verbose else found.missing:
@@ -1135,8 +1182,8 @@ def _say_problems(name: str, problems: list[Problem]) -> int:
     return 1
 
 
-def _lint_calibration(args, g) -> list[str]:
-    """`lint --calibration NAME`: what the calibration would do, said, and the problems that would stop it."""
+def _check_calibration(args, g) -> list[str]:
+    """`check --calibration NAME`: what the calibration would do, said, and the problems that would stop it."""
     try:
         cal = calibration.read(ProjectDecl.load(args.project).chain, args.calibration)
         decl = ProjectDecl.load(args.project, flow=cal.flow or args.flow)
@@ -1162,8 +1209,8 @@ def _lint_calibration(args, g) -> list[str]:
     return []
 
 
-def _lint_blocks(args, g) -> int:
-    """`lint --blocks`: the phase each step runs in under blocks (core.parallel.blocks), what that run would refuse, and
+def _check_blocks(args, g) -> int:
+    """`check --blocks`: the phase each step runs in under blocks (core.parallel.blocks), what that run would refuse, and
     the blocks the memory budget would pick."""
     packages, options = package_list(args.packages), option_pairs(args.option, "--option")
     decl = ProjectDecl.load(args.project, flow=args.flow, scenario=args.scenario)
@@ -1393,7 +1440,7 @@ def cmd_compile(args) -> int:
     options = option_pairs(args.option, "--option")
     problems = describe(args.project, package_list(args.packages), options, flow=args.flow).problems
     if problems:
-        raise NotRun("lint found problems, so nothing was compiled:", problems)
+        raise NotRun("check found problems, so nothing was compiled:", problems)
     try:
         project = Project(
             ProjectDecl.load(args.project, flow=args.flow), package_list(args.packages), options, build=False
@@ -2221,7 +2268,7 @@ def build_parser() -> argparse.ArgumentParser:
         add_graph,
         add_ui,
         add_mcp,
-        add_lint,
+        add_check,
         add_estimate,
         add_config,
         add_list,
@@ -2272,10 +2319,10 @@ def _say_error(command: str, text: str) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run the command line. The exit code: 0 it did what was asked; 1 the run failed, or a check (lint, status) found
+    """Run the command line. The exit code: 0 it did what was asked; 1 the run failed, or a check (check, status) found
     something; 2 the command was refused and nothing was done; 130 Ctrl-C. Errors go to stderr."""
     limits.raise_open_file_limit()  # before any store is opened: each matrix holds a file handle
-    atexit.register(gc.freeze)  # Python looks for garbage as it ends, in all it holds: 0.6 s after a lint, for nothing
+    atexit.register(gc.freeze)  # Python looks for garbage as it ends, in all it holds: 0.6 s after a check, for nothing
     for stream in (sys.stdout, sys.stderr):  # graph labels use arrows; Windows pipes default to cp1252
         if (getattr(stream, "encoding", None) or "utf-8").lower().replace("-", "") != "utf8" and hasattr(
             stream, "reconfigure"

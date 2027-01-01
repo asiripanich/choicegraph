@@ -14,7 +14,7 @@ variant that holds only what differs. This page has each one with an example.
 | numbers or data, to compare with a base run | a [scenario](scenarios.md) instead: it takes `coefficients:` too, and keeps the base's households and seed |
 
 In a project that has its own copy of the models, you can also [change the files themselves](packages.md#changing-the-models).
-`choicegraph lint` checks each change, and lists what goes over the files.
+`choicegraph check` checks each change, and lists what goes over the files.
 
 ## Changing one step
 
@@ -34,7 +34,7 @@ steps:
 - **Change a setting:** write only that setting. The step's other settings, which are in [its file](packages.md#packages), stay. A mapping
   merges key by key, a list or a value replaces, and `null` takes the key out. A `null` for a setting that the step does not have is an
   error. `chunk_mb: null` is a value: the step then takes all its rows at once.
-- **Take a step out:** `null` instead of a mapping. When other steps read a column that it made, `lint` names the column and the
+- **Take a step out:** `null` instead of a mapping. When other steps read a column that it made, `check` names the column and the
   first step that reads it ([what to do then](packages.md#a-model-that-your-region-does-not-have)).
 - **Move a step:** `after:` or `before:` another step of the same package, or `first_in: <stage>`. It then runs in the stage where it
   lands. To order packages and stages, use [`run:`](packages.md#the-order-of-the-run).
@@ -49,7 +49,7 @@ When two packages have a step of the same name, write the package too: `activity
 right, and `choicegraph config` and error messages use it.
 
 Steps are taken out, moved and added in the order that `steps:` has them. A name that is no step and adds none is an error, and
-`lint` gives the closest names.
+`check` gives the closest names.
 
 ## Changing a few coefficients
 
@@ -63,7 +63,7 @@ coefficients:
   workplace_location: coefficients/work.csv     # many: a CSV of only the changed rows, in this project's folder
 ```
 
-`lint` says what goes over the CSV beside a model, so that nobody takes that CSV for the last word:
+`check` says what goes over the CSV beside a model, so that nobody takes that CSV for the last word:
 
 ```text
 project.yaml:31: coefficients.tour_mode_choice: 2 values over tour_mode_choice.csv: coef_ivt[work] -0.0134 -> -0.02,
@@ -78,7 +78,7 @@ project.yaml:33: coefficients: changed rows go over the CSV beside the model: wo
 - `*` leaves a -999 as it is, since that switches an alternative off.
 - Between `{` and `}`, a name with brackets needs quotes: `{"coef_ivt[work]": -0.02}`.
 
-**A CSV of changed rows** is better for more than about ten values (`lint` says so), and it can add a row. Its columns are `name`, `index`
+**A CSV of changed rows** is better for more than about ten values (`check` says so), and it can add a row. Its columns are `name`, `index`
 and `value`. `index` is the row's whole index, with the alternative last when the coefficient differs by alternative:
 
 ```csv
@@ -96,7 +96,7 @@ coef_age010_trn_multiplier,eatout,0.1
 same model. When the model that draws a location model's sample has a CSV of its own, write `sample.<name>` for its coefficients.
 
 **A misspelt name is an error**, at its line of `project.yaml` and with the nearest name. So is a value for a key that no row has
-(`lwo` for `low`). A CSV of changed rows adds such a key as a new row, and `lint` and the run's first lines note it with the nearest key.
+(`lwo` for `low`). A CSV of changed rows adds such a key as a new row, and `check` and the run's first lines note it with the nearest key.
 
 A saved run's `config/` holds the whole CSV with the changes in.
 
@@ -162,7 +162,7 @@ entities:
       - {that: hhsize == count(members), level: none}   # a check is known by its formula
 ```
 
-A formula under `derived:` replaces the one below, and `null` takes it out. A link says its `to:` again beside what it changes. `lint` lists the columns
+A formula under `derived:` replaces the one below, and `null` takes it out. A link says its `to:` again beside what it changes. `check` lists the columns
 that a file adds and changes. The app writes all of this under [Tables and columns](ui-model.md#tables-and-columns).
 
 ### constants.yaml
@@ -172,8 +172,8 @@ a table, write only the keys that change: `fare_factor: {bus: 0.0}`. A scenario 
 
 ### See what is replaced
 
-- `lint` lists the parents. It says "delete it" of a file that is the same as the one it replaces, and names a file that nothing reads,
-  as one with a misspelt name. `lint --verbose` and the first lines of a run's `run.log` also list the files that your project replaces or
+- `check` lists the parents. It says "delete it" of a file that is the same as the one it replaces, and names a file that nothing reads,
+  as one with a misspelt name. `check --verbose` and the first lines of a run's `run.log` also list the files that your project replaces or
   adds, and the steps it changes.
 - `choicegraph config PROJECT` prints every value with the file it came from (a project.yaml, local.yaml or `--option`), and runs nothing.
 - A saved run opens without its parents: its `config/` holds the resolved project.yaml (no `extends:`), the resolved constants.yaml and each

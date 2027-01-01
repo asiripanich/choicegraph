@@ -75,7 +75,7 @@ Pick a step on the left. One table is its model:
 - **The violet button over the table** is the segment that you see, such as Purpose: Work. Its row has the others.
 - **A nest is one column** until you open it with ▸. **1 of 5** under a coefficient says that only one alternative of the closed nest has one.
   A row with one coefficient for every column shows it once, and says so when it is only for some.
-- **No problems** or **2 problems** is what [`choicegraph lint`](cli.md#lint) says about the step. Click it to see why. **No problems found** or **3 problems found**, at the top
+- **No problems** or **2 problems** is what [`choicegraph check`](cli.md#check) says about the step. Click it to see why. **No problems found** or **3 problems found**, at the top
   right, is about the whole project. A phone shows it only when there are problems. **Reads a step with a problem** links to the spec to mend.
 - **Reads 14 steps, read by 7** links to them.
 - **The address is where you are**, so Back, a reload and a bookmark work.
@@ -196,7 +196,7 @@ The list at the left folds into a bar: **Steps** on Models, **Runs and choice mo
 - **Rules, attributes, alternatives and nests** have [their own page](ui-model.md).
 - A coefficient that several terms or models use says so, because an edit changes them all.
 
-An edit is saved at once, and lint checks the project again when you pause. An edit that the project would not load with, that does not read
+An edit is saved at once, and `check` checks the project again when you pause. An edit that the project would not load with, that does not read
 back as meant, or that is of a read-only file is refused with the reason, and nothing is written.
 
 ### Undo and revert

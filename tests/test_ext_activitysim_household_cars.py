@@ -12,8 +12,8 @@ from polars.testing import assert_frame_equal
 import choicegraph
 from blockdata import assert_same_choices, check_same_run, in_blocks, whole_run
 from choicegraph.cli import main
+from choicegraph.core.check.graph import describe
 from choicegraph.core.estimation import estimation
-from choicegraph.core.lint.graph import describe
 from choicegraph.errors import DataError, SpecError
 from choicegraph.extensions.activitysim.cars import number_cars, share_cars
 from choicegraph.testing import LOG_DIGITS
@@ -133,7 +133,7 @@ utilities: [early * p.sure * logsum.modes]
 """
 
 
-def test_lint_names_a_model_that_reads_the_logsum_before_the_cars_are_shared(tmp_path):
+def test_check_names_a_model_that_reads_the_logsum_before_the_cars_are_shared(tmp_path):
     """Whether a car was left is blank then, in tours that the run makes, and it says itself what holds."""
     root = make(tmp_path)
     package = root / "packages/travel"

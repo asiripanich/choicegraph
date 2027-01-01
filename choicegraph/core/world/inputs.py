@@ -285,6 +285,7 @@ def load_inputs(
     options: dict,
     whole: bool = True,
     folders: Sequence[Path] | None = None,
+    repeated: list[str] | None = None,
 ) -> LeftOut:
     """Read every table inputs: names into the world, with its links, and say what it left out. A run of some of the
     project's packages (whole is False) leaves out the tables those do not declare. The data files are read from
@@ -330,6 +331,8 @@ def load_inputs(
         if entity.key not in df.columns:
             raise DataError(f"{at}: key column {entity.key!r} missing")
         df = df.with_columns(_ids(df[entity.key], at))
+        if repeated is not None:
+            df = _first_of_each(table, df, entity.key, repeated)
         had = df[entity.key]
         if table == HOUSEHOLDS:
             df = world._sampled(table, df, read_sample(options, root, entity.key))  # whole: `_mine` takes the share
@@ -364,6 +367,19 @@ def load_inputs(
             df, links = df.filter(mine), {name: ids.filter(mine) for name, ids in links.items()}
         world.add_rows(table, df.select(c for c in df.columns if c in entity.columns), links)
     return left
+
+
+def _first_of_each(table: str, df: pl.DataFrame, key: str, repeated: list[str]) -> pl.DataFrame:
+    """The rows of a table whose key no row before has, and a line in `repeated` for the rest."""
+    again = df[key].filter(~df[key].is_first_distinct())
+    if not again.len():
+        return df
+    twice = again.unique().sort()
+    shown = ", ".join(str(k) for k in twice.head(5).to_list()) + (", ..." if twice.len() > 5 else "")
+    repeated.append(
+        f"{table}: {again.len():,} row{'s' * (again.len() != 1)} with a {key} that a row before has, e.g. {key} {shown}"
+    )
+    return df.filter(df[key].is_first_distinct())
 
 
 def keep_share(world: World, left: LeftOut) -> dict[str, pl.Series]:
@@ -529,7 +545,7 @@ def link_column(d: InputDecl, link: str, columns: Collection[str]) -> str:
 def input_problems(
     entries: dict[str, InputDecl], decl, folders: Sequence[Path], options: dict, places: Mapping[str, str]
 ) -> list[str]:
-    """What lint can say of inputs: without reading any file, the names that cannot be right. places: as in
+    """What check can say of inputs: without reading any file, the names that cannot be right. places: as in
     `parse_inputs`."""
     out = []
     for table, d in entries.items():
@@ -583,11 +599,11 @@ def file_columns(path: Path, comment: str | None) -> list[str] | None:
             return list(pl.read_parquet_schema(path))
         return pl.read_csv(path, n_rows=0, comment_prefix=comment).columns
     except (OSError, pl.exceptions.PolarsError):
-        return None  # a file lint cannot read is for the run to report
+        return None  # a file check cannot read is for the run to report
 
 
 def _there(d: InputDecl | None, root: Path, options: dict) -> tuple[Path, list[str]] | None:
-    """An entry's file and its columns, None when lint cannot see them."""
+    """An entry's file and its columns, None when check cannot see them."""
     if d is None or d.file is None:
         return None
     try:
@@ -634,7 +650,7 @@ def need_problems(
                 f"project.yaml: inputs: no entry fills {table}, whose {names} are read first by {found[0].first}"
             )
             continue
-        there = _there(d, root, options) if d.python is None else None  # an adapter makes columns lint cannot see
+        there = _there(d, root, options) if d.python is None else None  # an adapter makes columns check cannot see
         if there is None:
             continue
         path, columns = there

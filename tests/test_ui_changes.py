@@ -230,7 +230,7 @@ def test_changes_made_before_the_app_started_are_listed_and_a_revert_can_leave_t
 
 
 def test_a_tab_before_a_comment_which_a_run_reads_is_no_trouble_to_the_app(ws):
-    """Lint and a run read YAML with libyaml, which takes a tab after a value; so does everything the app does."""
+    """Check and a run read YAML with libyaml, which takes a tab after a value; so does everything the app does."""
     ws.edit(MODE, None, "set_term", {"index": 3, "text": "p.b_pass * transit_pass * 2"})
     spec, project = ws.root / SPEC_FILE, ws.root / "project.yaml"
     spec.write_text(spec.read_text().replace("  walk: od.dist <= 3\n", "  walk: od.dist <= 3\t# km\n"))
@@ -247,7 +247,7 @@ def test_a_tab_before_a_comment_which_a_run_reads_is_no_trouble_to_the_app(ws):
     assert listed(again) == {} and project.read_text() == "name: child\t\nextends: ../city\t# the starter\n"
 
 
-def test_an_edit_answers_before_lint_checks_the_project_again_and_the_next_question_has_its_answer(ws):
+def test_an_edit_answers_before_check_checks_the_project_again_and_the_next_question_has_its_answer(ws):
     got = ws.edit(MODE, None, "add_term", {"text": "p.b_new * od.dist"})
     assert len(got["step"]["model"]["terms"]) == 7 and not got["step"]["checked"]
     step = ws.step(MODE)
@@ -810,7 +810,7 @@ def test_an_undo_answers_with_the_step_the_page_shows_as_it_now_reads(ws):
     got = ws.undo({"items": [item["id"]], "open": {"step": MODE, "file": None}})
     rows = got["step"]["model"]["rows"]
     assert [r["values"]["value"] for r in rows if r["name"] == "b_cost"] == ["-0.35"]
-    assert not got["step"]["checked"]  # before lint has looked
+    assert not got["step"]["checked"]  # before check has looked
 
 
 BOTH_AFTER = """\

@@ -33,18 +33,18 @@ Read a reference page when you need its rules, not all of them first:
    every file of the starter, yours to change: its `README.md` says where to find what, and `project.yaml` lists the
    settings that people change most as comments (take the `# ` off a line to use it). `--extends mtc` in place of
    `--from mtc` makes one that reads the starter each time, with its later fixes, and holds only what it changes: for a
-   variant of a model. `choicegraph lint` prints the command that gets the starter's example data.
+   variant of a model. `choicegraph check` prints the command that gets the starter's example data.
 2. **Bring the data.** Put the files in `inputs/`, or name their folder with `inputs_dir: FOLDER` in `local.yaml`
    (`--inputs-dir FOLDER` for one run). `inputs:` in `project.yaml` says which file fills which table
    and how its columns are renamed (`reference/inputs.md`). Never invent a table or column name:
    `choicegraph tables PROJECT` lists what exists. `map:` in `project.yaml` names the file with the
    zones' shapes (GeoJSON, shapefile, GeoPackage, GeoParquet), for the app's map alone (`reference/inputs.md`).
-3. **Check without running.** `choicegraph lint PROJECT` checks every spec, link and file header without
+3. **Check without running.** `choicegraph check PROJECT` checks every spec, link and file header without
    loading data, and lists each column a step reads that no input file holds, with the nearest name.
    Fix every problem before a run. Its notes don't stop one. What it lists as "not on this machine yet, and a run needs it"
    (input files, skims, a Python package) does: run the command it gives (the app's **Get it** does). A project of your own has
    them under `fetch:` (`reference/inputs.md`); `choicegraph fetch PROJECT` downloads those with an address. `choicegraph config PROJECT` prints each `project.yaml` value
-   with the file it came from, and `choicegraph graph PROJECT` draws the steps in their run order.
+   with the file it came from, and `choicegraph graph PROJECT` draws the steps in their run order. With the data there, `choicegraph check PROJECT --data` reports every bad row and skim value at once, with no model run.
 4. **Run it small first.** `choicegraph run PROJECT --sample 1000`. The first run builds the skim
    store and compiles kernels, so it is slower; `choicegraph compile PROJECT` does that without a run.
    In a file or a pipe each step prints its time and memory as it ends (a run in blocks prints only its phases, its
@@ -83,7 +83,7 @@ sample: 10%                     # only when not all households: 5000, 10%, a lis
 
 Leave out what has its default (`seed: 0`, `method: eet`; the ActivitySim starters set `method: monte_carlo`, to draw as
 ActivitySim does). This machine's settings go in `local.yaml`, which is not in Git, and nowhere else: its folders
-(`inputs_dir:`, `skims_dir:`, `runs_dir:`), `memory:`, `cores:`, `chunk_mb:` and `heartbeat:`. A key that `lint` does not know stops it,
+(`inputs_dir:`, `skims_dir:`, `runs_dir:`), `memory:`, `cores:`, `chunk_mb:` and `heartbeat:`. A key that `check` does not know stops it,
 with a message: do what it says.
 
 ### Change a model
@@ -97,23 +97,23 @@ Look first whether `project.yaml` says `extends:`. Suggest Git before the first 
 | a step's settings, or which steps run | `packages/NAME/models/STEP.yaml`, or the names in `packages/NAME/package.yaml` | `steps:` in `project.yaml` (below); never copy `package.yaml` |
 | a model's terms | `packages/NAME/models/STEP.yaml` (see the `choicegraph-specs` skill) | `choicegraph copy STEP`, then edit the copies; the parent's fixes to those files no longer arrive |
 
-`coefficients:` and `steps:` go over a project's own files too. `lint` notes it: read that before you quote a number of a CSV.
+`coefficients:` and `steps:` go over a project's own files too. `check` notes it: read that before you quote a number of a CSV.
 
 ```yaml
 steps:
   school_location: {shadow_pricing: null}         # null takes a setting out
   trip_scheduling: {with: {max_iterations: 50}}   # the step's other settings stay
-  write_trip_matrices: null                       # takes the step out; lint names a column that others then miss
+  write_trip_matrices: null                       # takes the step out; check names a column that others then miss
   cdap: {after: vehicle_type_choice}              # moves it; also before: STEP, first_in: STAGE
   my_step: {after: auto_ownership}                # adds a step that has a file in the package's models/
 ```
 
-Write `PACKAGE.STEP` when two packages have a step of that name. `lint` says to delete a copy that you did not edit.
+Write `PACKAGE.STEP` when two packages have a step of that name. `check` says to delete a copy that you did not edit.
 
 ### The other keys
 
 - **The run order is `run:` in `project.yaml`** (packages, `package.stage`, `loop:`), never in a
-  `package.yaml`. It is the only list of packages: one it does not name does **not run**, and `choicegraph lint` says
+  `package.yaml`. It is the only list of packages: one it does not name does **not run**, and `choicegraph check` says
   so when its folder is in `packages/`.
 - **Several run orders:** `run:` may be a mapping of names to lists; the first is the default and
   `--flow NAME` picks another (`reference/loops.md` and `choicegraph run --help`).
@@ -144,7 +144,7 @@ It may also hold `inputs:`, `skims:` and `options:`, and start from another scen
 `skims:`, and each policy of that year as a scenario that starts from it (`reference/future-years.md`). A policy for some people alone, such as free fares from age 65, goes under `groups:`: the name of a segment of `segments.yaml`, and its own `skims: {times: }` and `constants:` (`reference/one-group.md`). To try other terms in a model, copy its spec and CSV into `scenarios/NAME/PACKAGE/models/`, change the copy, and name the folder with `specs: NAME` (`reference/other-terms.md`); compare a policy only with a run on the same model, so start the policy from that scenario. A scenario cannot change the seed, method, steps or household
 sample: that is another project, which `extends:` the base. `--scenario` also takes the path of a scenario file kept elsewhere, which ends in `.yaml`. When the user works from 2050 from now on, `choicegraph promote 2050 --keep-as today` makes it the project: every scenario keeps its numbers and the saved runs stay good. To give it away, or to change its model alone, `choicegraph new ../bay_2050 --from . --scenario 2050 --with-inputs` saves it as a project of its own (`reference/new-base.md`).
 
-1. `choicegraph lint . --scenario NAME`.
+1. `choicegraph check . --scenario NAME`.
 2. Run the base and the scenario with the same sample and seed: `choicegraph run .`, then `choicegraph run . --scenario NAME`
    (`--scenario a,b` runs several, at the same time when they fit in memory). A scenario with households of its own needs a sample in percent, `--sample 10%`.
 3. `choicegraph compare NAME` prints the change of every total and summary with its 95% range, from one run of each side.
@@ -195,14 +195,14 @@ A calibration is one folder, `calibrations/NAME/`, with `calibration.yaml` and i
 `survey: ../../../survey` at the top and leave `file:` out: each target with a `tolerance:` is then worked out from the survey, `n` included (`survey:
 {project: ..., weights: {tours: COLUMN}}` with expansion weights, which a count or a sum needs). When you have only numbers from a survey, give the CSV an `n`
 column: all the observations of the row's group (every work tour of the car group, not the ones by bike). The row is then held no tighter than twice its
-sampling error, and lint warns where that error is 25% of the target or more. **Tell the user about those rows and let them choose**: keep them, leave a row
+sampling error, and `check` warns where that error is 25% of the target or more. **Tell the user about those rows and let them choose**: keep them, leave a row
 out with `no` in a `use` column, or take small groups together. A target that no probabilities give (a Python summary, a `min` or `max`, trips by the mode of
 their tour) needs `link: TARGET` on the entry of `parameters:` that moves it (`link: {target: TARGET, direction: down}` when a higher coefficient lowers it):
 each pass then reruns the models and counts it, with drawing noise, so keep its tolerance above that noise. Name columns under the summary's `reads:`, not
 whole tables, or a pass runs too far. `parameters:` names the coefficient cells to move (`rows: {model: "name[index/alt]"}` patterns with `*` and `a|b`, or
 `{re: "..."}`), with `group:`, `move:`, `bounds:` and `keep_sign:` (and `link:`, the target rows a parameter follows, for such a target and for `method:
 log_ratio`; else `newton`, the default, needs none). `run: {through: MODEL}` says where a pass stops; left out, it stops after the last model a target needs.
-Check it with `choicegraph lint . --calibration NAME` (it writes every parameter to `calibrations/NAME/parameters.csv`), run `choicegraph calibrate NAME`,
+Check it with `choicegraph check . --calibration NAME` (it writes every parameter to `calibrations/NAME/parameters.csv`), run `choicegraph calibrate NAME`,
 read `runs/NAME/calibration/report.html`. The result is the scenario `NAME`; nothing in the project changes until `choicegraph calibrate NAME --accept`, which
 writes the project's own coefficients CSV, or, for a parent's or an extension's CSV, `coefficients/<model>.csv` with the moved rows, named under
 `coefficients:` in project.yaml. Try one on a few households with `--sample 10%`; write counts for the whole population, as a sample's are held to its share.
@@ -234,7 +234,7 @@ and for tours "Tours in rounds" and for vehicles "Vehicles" in `reference/estima
 2. `estimations/NAME/estimation.yaml` names `survey:` and `models:`, fitted in that order (modes before the destinations
    that read their logsum), and `parameters:` for the coefficients to fit unless a model has a `<spec>.parameters.yaml`
    beside it, as an imported one does.
-3. `choicegraph lint . --estimation NAME` loads no data and says what the survey lacks. Do what it says.
+3. `choicegraph check . --estimation NAME` loads no data and says what the survey lacks. Do what it says.
 4. `choicegraph estimate NAME`, then read `runs/NAME/estimation/report.md`: what was fitted, what was held and why, and the choosers left out. Tell the user all three.
 5. Try the new values as the scenario `NAME_estimated` (`choicegraph run . --scenario NAME_estimated`). `choicegraph estimate NAME --accept` makes them the project's own, and leaves their errors for a study: only when the user asks.
 6. To try another term, nest or attribute, `choicegraph estimate NAME --new SPEC` copies the model to `estimations/NAME/specifications/SPEC/`. Edit it there, fit it with `--specification SPEC`, and read `--compare SPEC`: log-likelihood, BIC and a test beside the project's model. Look at the signs too.
@@ -247,7 +247,7 @@ or makes one. Offer it for seeing or changing things: a model as a table with fo
 calibration as it goes, and saved runs side by side. Its Explain tab shows one household's day on a map and why each choice was made: offer it when the
 user asks if the days make sense. **A whole model** there says why many or few took an option, with a slider for a cost or a time that counts for less.
 Its Results tab shows how many could take each option beside how many did: offer it when a share looks wrong. After an edit, its Run tab runs only what
-changed, from a run that kept checkpoints. It works on the project's own files. For yourself, `lint`, `spec show`, `compare` and `explain` say the same.
+changed, from a run that kept checkpoints. It works on the project's own files. For yourself, `check`, `spec show`, `compare` and `explain` say the same.
 
 The command serves until it is stopped, so run it in the background, with `--no-open` if the user's browser is not on
 this machine, and give the user the whole address it prints, token included. It listens on 127.0.0.1 only: to use it from
@@ -263,7 +263,7 @@ another machine, pick a port with `--port N` and forward that port over SSH. `ch
 | a step to use less working memory | `chunk_mb:` in `local.yaml` (default 512) |
 
 With nothing set, a large run goes in blocks, as many at once as the cores (up to 8, or half the logical processors where that is more) and the free memory allow. A small one (under about 33,000 households on 4 cores), or one that blocks
-could change (a mean over every row in the project's own Python), is in one piece. Its first lines say why. `choicegraph lint PROJECT --blocks` prints the plan: the phase of each step, the memory it should take, and each step that blocks cannot run, with the reason. Read it before you promise a memory bound:
+could change (a mean over every row in the project's own Python), is in one piece. Its first lines say why. `choicegraph check PROJECT --blocks` prints the plan: the phase of each step, the memory it should take, and each step that blocks cannot run, with the reason. Read it before you promise a memory bound:
 
 - Steps where households meet before there are tours (shadow prices), and all before them, run once on everyone, in the shared phase. The rest go in
   blocks, and one of those where households meet (lot capacity) runs on everyone together between blocks. `blocks: 1` on a step (in its file, or under `steps:` in
@@ -275,7 +275,7 @@ The choices are the same in one piece, in blocks or on several workers. On a com
 
 ## When a run fails
 
-- **Run `choicegraph lint PROJECT` first**, then read the error. `lint` loads no data, so it cannot see a wrong value or threshold, and it
+- **Run `choicegraph check PROJECT` first**, then read the error. Without `--data`, `check` loads no data, so it cannot see a wrong value (`check --data` does) or threshold, and it
   checks skim names only once the skim store is there (the first run or `choicegraph compile` makes it). The error names the step, and the
   file and line of a spec problem. A run stops before any model runs when an input is wrong (a missing column, a code that is not declared,
   a link to a row that does not exist): fix the data or `inputs:` (`rename:`), not the model.
@@ -286,7 +286,7 @@ The choices are the same in one piece, in blocks or on several workers. On a com
   the run's folder ends with the whole traceback and holds every step of every block.
 - **Out of memory** (`died (exit code -9)`). Run with `--memory` below what the machine has; look at the peak printed per step, and
   `reference/workers-memory-chunks.md`.
-- **A model that does not move when a coefficient changes** is usually read from a different file than the one edited: `choicegraph lint
+- **A model that does not move when a coefficient changes** is usually read from a different file than the one edited: `choicegraph check
   PROJECT --verbose` lists the files the project replaces, and `choicegraph config PROJECT` the coefficient rows, constants and settings it
   changes.
 - **Last resort:** `skip_failed_households` in `project.yaml` (or `--option skip_failed_households=0.01%`; a count such as `10` also works)
@@ -297,4 +297,4 @@ The choices are the same in one piece, in blocks or on several workers. On a com
 ## Tell the user
 
 Say what you ran (the command, the sample size, the option values), where the results are, and what is
-not done: a run on 1,000 households is a check, not a result. Say when `lint` was clean but no run was made.
+not done: a run on 1,000 households is a check, not a result. Say when `check` was clean but no run was made.

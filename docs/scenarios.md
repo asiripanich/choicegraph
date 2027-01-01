@@ -97,7 +97,7 @@ skims:
 
 - A pattern is a skim's name without its period: `*` is any text and `a|b` either. The number, 0 or more, goes for every
   period and for everything that reads the skim: models, derived columns and steps.
-- A pattern that fits no skim is an error, and so are two that fit the same skim. `choicegraph lint . --scenario NAME`
+- A pattern that fits no skim is an error, and so are two that fit the same skim. `choicegraph check . --scenario NAME`
   finds both once the skim store is made.
 - A skim that a step of the run writes, such as the car times of a [road assignment](models/loops.md), cannot be scaled.
 - Every cell is scaled, also one that stands for "no path", such as 999.
@@ -116,7 +116,7 @@ scale takes the scenario's number, and a scenario that names its own skims leave
 ## Run it
 
 ```console
-$ choicegraph lint . --scenario dearer_driving
+$ choicegraph check . --scenario dearer_driving
 $ choicegraph config . --scenario dearer_driving
 $ choicegraph run . --scenario dearer_driving
 $ choicegraph status dearer_driving
@@ -124,7 +124,7 @@ $ choicegraph status dearer_driving
 
 In [the app](ui-run.md#start-a-run), tick the project as it is and your scenarios on the Run tab: they go one after the other, and one click compares them.
 
-`lint` checks the changes, the coefficients too. Without `--scenario` it checks only that each scenario's file can be read, and names them. `config` shows every setting with the file
+`check` checks the changes, the coefficients too. Without `--scenario` it checks only that each scenario's file can be read, and names them. `config` shows every setting with the file
 it came from. `status` says which steps an edit to the scenario made stale.
 
 The run is saved to `runs/dearer_driving/`, unless `--name` gives another name. [Its `config/`](run-output.md#the-folder) keeps a copy of the
@@ -151,7 +151,7 @@ $ choicegraph run . --scenario studies/made/high_fuel_007.yaml --out studies/run
 - `run.json` has the path under `scenario_file`: from the project's folder for a file inside it, so the project can be moved, else
   the whole path. `status`, and a run carried on from a checkpoint, read the file there. Once it is gone, `status` reads the copy
   in the run's `config/`.
-- `lint`, `config`, `status`, `--seeds` and Python take a path too. A list (`--scenario a,b`) takes names only.
+- `check`, `config`, `status`, `--seeds` and Python take a path too. A list (`--scenario a,b`) takes names only.
 
 </details>
 
@@ -241,7 +241,7 @@ Each random draw depends on the seed, the step, the chooser and the alternative,
 chooser whose utilities did not change makes the same choice in both runs, and a difference between the runs is the scenario's
 doing.
 
-So a scenario can't change these keys (`choicegraph lint` names the one it finds):
+So a scenario can't change these keys (`choicegraph check` names the one it finds):
 
 - `seed:` and `method:`, which set the draws.
 - `run:` and steps, which set what is drawn.

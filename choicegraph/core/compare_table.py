@@ -483,7 +483,7 @@ def _head(found: Compared) -> list[str]:
         if kept:
             out.append(f"  keeps {', '.join(kept)}")
         if any(_reached(v) and v["filter"] and not v["kept"] for v in said["levels"]):
-            out.append("  nobody is in it: `choicegraph lint` says whether something is wrong with its filters")
+            out.append("  nobody is in it: `choicegraph check` says whether something is wrong with its filters")
     out += [f"not shown: {name}: {why}" for why_not in ("refused", "cannot") for name, why in said[why_not].items()]
     if said["refused"]:
         out.append("(--anyway shows runs of other people; much of the change is then the sample or the random draws)")

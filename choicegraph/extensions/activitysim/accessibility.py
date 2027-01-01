@@ -73,7 +73,7 @@ def _summed(utilities: np.ndarray) -> np.ndarray:
 
 
 def writes(model, options) -> list[str]:
-    """The columns the step makes, for lint and the graph."""
+    """The columns the step makes, for check and the graph."""
     return [f"{model.choosers}.{a.name}" for a in model.alternatives]
 
 
