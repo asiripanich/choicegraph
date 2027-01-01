@@ -4,6 +4,7 @@ assignment tests run in scripts/container_checks.sh."""
 
 import re
 import shutil
+import sys
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -572,11 +573,10 @@ def test_each_group_has_its_part_of_every_road_and_line(tmp_path, monkeypatch, t
     # the ways of the drivers between every two zones, each with its share of them, add up to the vehicles on the roads
     step = next(s for s in cg.declarations.packages["aequilibrae"].steps if s.label == "assign")
     step = StepContext(cg, cg.declarations.packages["aequilibrae"], step, "micro")
-    ways, demand, driven = (
-        Ways(step),
-        step.matrices(step.options["matrices"]),
-        dict.fromkeys(links["link_id"].to_list(), 0.0),
-    )
+    demand, driven = step.matrices(step.options["matrices"]), dict.fromkeys(links["link_id"].to_list(), 0.0)
+    for lacking in ("aequilibrae", "scipy", "pandas"):  # as in a browser tab, which only looks at a run
+        monkeypatch.setitem(sys.modules, lacking, None)
+    ways = Ways(step)
     for (cls, period), cells in demand.sparse.items():
         for cell, trips in zip(*cells, strict=True) if period == "AM" else ():
             split = ways.split(cls, period, *(int(demand.zone_ids[at]) for at in divmod(cell, len(demand.zone_ids))))
@@ -584,6 +584,7 @@ def test_each_group_has_its_part_of_every_road_and_line(tmp_path, monkeypatch, t
             for way, share in split:
                 for link in way:
                     driven[link] += share * trips * step.options["scale"]
+    monkeypatch.undo()
     whole = links.filter(period="AM")
     assert [driven[i] for i in whole["link_id"]] == pytest.approx(whole["volume"].to_list(), rel=0.02, abs=2)
     # those on one road and on one line are followed to where they live: as many as the run has there, with each group's part
