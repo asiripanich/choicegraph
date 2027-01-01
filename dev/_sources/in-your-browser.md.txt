@@ -1,10 +1,10 @@
-# The app, online
+# Try it in your browser
 
 **Everything runs on your own computer or phone, and nothing is uploaded.** Open one page, change a coefficient and run a real model, without installing anything.
 
 The page only downloads: the app itself, Python and the data of an example. A map also asks openfreemap.org for the streets of the place you look at, unless you pick **None** under **Base map**, and **? Help** gets its pictures and videos from this site and GitHub.
 
-<p><a class="reference external" href="in-your-browser/index.html"><b>Try it without installing</b></a>, or go
+<p><a class="reference external" href="in-your-browser/index.html"><b>Try it in your browser</b></a>, or go
 <a class="reference external" href="in-your-browser/index.html?example=brisbane"><b>straight to Brisbane</b></a> (it downloads about 40 MB and starts in some
 10 seconds)</p>
 
@@ -14,7 +14,7 @@ It opens the same version of the app as [cg.amarin.dev](https://cg.amarin.dev) d
 <a href="in-your-browser/index.html"><img src="_static/in-your-browser.png" width="100%"
   alt="The Results screen inside a browser tab, under a black bar that says that everything runs in this tab: a run with a change beside the run without it"></a>
 
-It is [the app](ui.md) that `choicegraph ui` opens on a computer with choicegraph installed, with an example project. A saved run, `base`, is there to look at first.
+This is the no-install version. It is [the installed app](ui.md) that `choicegraph ui` opens on a computer with choicegraph installed, with an example project. A saved run, `base`, is there to look at first.
 
 ```{raw} html
 :file: _generated/showcase/video-in-your-browser.html
@@ -60,7 +60,7 @@ out: that of the modes had not ended after two and a half minutes in a browser.
 | **Tours on foot** | 5 of 100 | 7 of 100 | 7 of 100 |
 | **One run** | 25 seconds | 2 minutes | 33 minutes |
 
-![Who gains, in the app online: with quicker buses and trains a household gains 3.2 minutes a day on average, and one of four people or more gains 6.7](_static/in-your-browser-gains.png)
+![Who gains, in the no-install version: with quicker buses and trains a household gains 3.2 minutes a day on average, and one of four people or more gains 6.7](_static/in-your-browser-gains.png)
 
 **Try it:** open **Run**, tick `faster_transit`, where every bus, train, tram and ferry is 20% quicker, and press **Start the run**. Then open **Who gains** under **Results**.
 
@@ -80,7 +80,7 @@ is the first example with its car trips on real roads. Full roads get slower, th
 :file: _generated/showcase/video-roads-tab.html
 ```
 
-![The Results tab in the app online, on a map of downtown San Francisco in the morning peak, when driving costs more: roads with fewer vehicles than in the saved run are orange](_static/in-your-browser-roads.png)
+![The Results tab in the no-install version, on a map of downtown San Francisco in the morning peak, when driving costs more: roads with fewer vehicles than in the saved run are orange](_static/in-your-browser-roads.png)
 
 **Try it:** open **Run**, tick `dearer_driving`, where a mile costs 25 cents in place of 18, and press **Start the run**. Then open **Roads** under **Results**
 ([how to read the map](ui-roads.md)).
@@ -112,7 +112,7 @@ The roads are those of the [Metropolitan Transportation Commission](https://gith
 | <a href="in-your-browser/index.html?example=psrc">Seattle</a> | 2,000 | 29 s | yes | [small zones within large ones](activitysim-models/psrc.md) |
 | <a href="in-your-browser/index.html?example=semcog">Southeast Michigan</a> | 2,000 | 35 s | by large zone | [small zones and half hours together](activitysim-models/semcog.md) |
 
-![Washington in the app online: a map of the zones around the National Mall, darker where more people work at home than in the saved run, 173 more in all](_static/in-your-browser-washington.png)
+![Washington in the no-install version: a map of the zones around the National Mall, darker where more people work at home than in the saved run, 173 more in all](_static/in-your-browser-washington.png)
 
 **They say nothing about the region.** ActivitySim cut its data to a small part of each, to try the model, and we keep some of those homes. ActivitySim's data don't say where the
 zones are, so [the shapes come from the agencies](activitysim-models.md#where-the-maps-come-from). Michigan's is of its large zones, because the shapes of its small ones are not published. In Seattle nobody takes transit until you run `boardings_as_count`, as the data count boardings in hundredths.
@@ -163,7 +163,7 @@ Each opens in a new tab, with the example as that version has it. Your changes s
 :file: _generated/showcase/video-download-this-project.html
 ```
 
-![In the app online you change the model. Download this project gives myregion.zip, with the project and all your changes. Unzipped on your
+![In the no-install version you change the model. Download this project gives myregion.zip, with the project and all your changes. Unzipped on your
 computer it is the same project, and makes the same choices](_static/in-your-browser-download.svg)
 
 **Download this project** is on the black bar, and under **Project**, **Settings files**. The zip has every file of the project as you left it, 1 to 13 MB in all, or 152 MB for Brisbane with all its zones. On a computer with
@@ -185,7 +185,7 @@ worker, which does the run and sends its progress and results back. Stopping the
 
 ## Which one to use
 
-| | Online | [Installed](install.md) |
+| | No-install version | [Installed app](install.md) |
 |---|---|---|
 | **Good for** | trying your own changes | your own region |
 | **Results** | worked out in the page | worked out on your computer |
