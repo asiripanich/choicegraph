@@ -341,7 +341,7 @@ disk, of which 0.5 GB is road times. Memory: a run also holds each pass's trip m
   last iteration has no choices in the log. `log.skims` records the skim
   version each model read, with its iteration.
 - **log.loops:** one row per iteration: `demand_change` (null on the first),
-  `trips` (the average's total), `skim_change` (the largest change in any skim
+  `until` (the change under which the loop stops), `trips` (the average's total), `skim_change` (the largest change in any skim
   cell a step wrote), `converged`, and any numbers steps reported with
   `step.report`, such as the assignment's gap and vehicle hours.
 - **log.demand:** the final averaged matrices of each `od_matrices` step in the
