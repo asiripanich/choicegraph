@@ -6,6 +6,8 @@ Results screen shows (validation_setup.py). A browser tab, which starts no proce
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from ..core.settings import validation
 from ..errors import SpecError
 from .child import Child, refuse_beside
@@ -14,12 +16,11 @@ from .child import Child, refuse_beside
 class Validating(Child):
     """The validation that the app started last, if any."""
 
+    about: Path  # what it writes last, in the run that the validation file names: not the name that a page can send
+
     def went_well(self, code: int | None) -> bool:
         """It ends with 1 where a measure could not be compared, and has written what it found of the others."""
-        from ..core.saved import runs
-
-        about = runs.run_folder(self.root, self.name) / "validation" / "about.json"
-        return code == 0 or (code == 1 and about.is_file() and about.stat().st_mtime >= self.started - 1)
+        return code == 0 or (code == 1 and self.about.is_file() and self.about.stat().st_mtime >= self.started - 1)
 
     def start(self) -> dict:
         from ..core import validate
@@ -38,4 +39,5 @@ class Validating(Child):
                 raise SpecError("a run is still going; stop it first")
             validate.validate(self.root, say=lambda line: None)
             return {"status": "finished", "name": val.run, "lines": [], "command": "choicegraph validate", "seconds": 0}
+        self.about = folder / "validation" / "about.json"
         return self.begin(val.run, ["validate", str(self.root)], "choicegraph validate")
