@@ -50,6 +50,10 @@ default limit.
 
 The **Run** tab has **Validate it**, and `choicegraph ui` does all of this page without writing a file by hand.
 
+```{raw} html
+:file: _generated/showcase/video-validate-in-the-app.html
+```
+
 ![The page that sets up the observed data: a table of cars per household with a box for each observed share and the limit under it. The box at the top says what to press next](ui-validate-setup.png)
 
 | Step | Where | What you do |

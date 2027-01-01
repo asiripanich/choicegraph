@@ -873,6 +873,17 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "validate-in-the-app",
+        "Validate your base model in the app",
+        "1:35",
+        "validation",
+        "Type or paste the observed data, set each limit, and read which measures are inside, without writing a file.",
+        recorded="Recorded with the development version, January 2027",
+        commit="c2292fbe2afecf43892b759cb0a5d304b06bc5c1",
+        section="#in-the-app",
+        group="videos-app",
+    ),
+    Video(
         "app-results",
         "Read your results in the browser",
         "1:38",
