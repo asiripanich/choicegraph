@@ -11,6 +11,7 @@ can change between releases, and no compatibility shims are kept.
 
 ### The app
 
+- **Explain shows one probability for a choice.** Where a later step of a run had changed what a model read, Explain gave the probability that the run used and, beside it, others worked out from the run's end. For such a choice it now shows the run's alone and says why, and `choicegraph explain` of one choice does the same. In Brisbane these are rides to and from school; with shadow prices of the `simulation` method, some choices of work and school places. Brisbane's ride models also find a parent's work after the tours are numbered again, which had shown the parent as not working that day. **Choices do not change**.
 - **Check the input data before a run.** **Check the data** on Project › Input tables and Skims does what `choicegraph check --data` does, and lists the problems, warnings and notes. A scenario with other data can be picked, and the Run tab leads there ([Check the data](docs/ui-project.md#check-the-data)).
 
 ### Results that change

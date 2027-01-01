@@ -146,6 +146,19 @@ def test_a_changed_column_is_told(plain):
     assert "chances are not what the run had, because steps after the model changed what it reads" in text
 
 
+def test_one_choice_with_another_chance_now_is_told_with_the_runs_alone(plain):
+    homes = plain.world.snapshot().table("households")
+    plain.world.update("households", homes.select("hh_id", cars=1 - pl.col("cars").clip(0, 1)))
+    keys = plain.log.choices("tour_mode")["key"]
+    answers = (plain.explain("tour_mode", key=key) for key in keys)
+    said = next(a for a in answers if "only the run's chance" in a.text)
+    text = said.text
+    assert said.terms.is_empty() and "only option" not in text
+    assert "only the run's chance is given for this choice, without the other options and the reasons, because" in text
+    assert "The model gave it " in text
+    assert "Next was" not in text and "favourite was" not in text and "Compared with" not in text
+
+
 def test_a_model_that_cannot_be_called_says_so(runs, plain, monkeypatch):
     def refuse(*args, **kw):
         raise SpecError("travel.tour_mode: a step of x cannot be called on its own yet")
