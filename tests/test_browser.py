@@ -3101,6 +3101,17 @@ def test_the_card_of_a_road_says_which_piece_of_its_row_it_is(app, page, city, m
     assert not side.locator(".cnet-within").count()  # a link that is a row by itself
 
 
+def test_a_row_of_a_validation_map_is_quiet_up_to_its_limit_and_strong_past_twice_it(app, page):
+    page.goto(app.url)
+    found = page.evaluate("""async () => {
+        const { judged, strength } = await import("/static/validation-maps.js");
+        const m = { kind: "shares", limits: { geh: null, tolerance: 0.02, rmse_limit: null } };
+        const row = (gap) => ({ use: true, gap, tolerance: 0.02, inside: null });
+        return judged(m, [0.02, -0.0201, 0.04, 0.041].map(row)).rows.map(strength);
+    }""")
+    assert found == [0, 1, 1, 2]
+
+
 def test_who_uses_the_roads_and_the_lines(app, page, city):
     go(page, app, "results?base=base&runs=short_walks&show=roads")
     side = page.locator(".cnet-side")

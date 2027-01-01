@@ -3,10 +3,12 @@
 import json
 import shutil
 import time
+from types import SimpleNamespace
 
 import pytest
 
 from choicegraph.cli import main
+from choicegraph.ui import validation_setup
 from choicegraph.ui.answers import Answers
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city
@@ -134,3 +136,34 @@ def test_the_state_follows_the_run_the_comparison_and_the_data(app, city):
 def test_a_run_that_was_not_compared_has_nothing_to_show(app):
     app.add()
     assert "has not been compared" in app.ask("results", run="base")
+
+
+def test_shares_by_area_of_a_zone_say_the_area_of_each_zone_where_the_zones_have_places(app, city):
+    app.add(name="cars_by_cbd", summary={**CARS, "within": ["home_zone.is_cbd"]})
+    app.compare()
+    assert "map" not in app.ask("results", run="base")["measures"][0]  # no zone has a place, so there is no map
+    data, entities = city / "data.py", city / "packages" / "travel" / "entities.yaml"
+    was = '"is_cbd": (ZONES == CBD).astype(np.int64),'
+    data.write_text(data.read_text().replace(was, f'{was} "x": ZONES % 5 * 100.0, "y": ZONES // 5 * 100.0,'))
+    entities.write_text(entities.read_text().replace("[parking_cost, is_cbd]", "[parking_cost, is_cbd, x, y]"))
+    main(["run", str(city)])
+    app = App(city)
+    app.compare()
+    found = app.ask("results", run="base")
+    its = found["measures"][0]["map"]
+    assert (its["keys"], its["names"]) == (["0", "1"], ["no", "yes"])
+    assert len(its["zones"]) == 25 and its["area"].count(1) == 1 and found["roads"] is False
+
+
+def test_a_row_of_counts_says_which_links_it_is_of(tmp_path):
+    (tmp_path / "counts.csv").write_text(
+        "link_id,period,count,screenline\n1,AM,10,river\n2,AM,20,river\n3,AM,5,rail\n3,PM,6,rail\n"
+    )
+    goal = SimpleNamespace(counts="counts.csv", where="counts")
+    val = SimpleNamespace(measures=(SimpleNamespace(name="lines", goal=goal),), file=tmp_path / "validation.yaml")
+    rows = [{"key": ["river", "AM"]}, {"key": ["rail", "PM"]}]
+    validation_setup._links_of_rows(val, "lines", ["screenline", "period"], rows)
+    assert [r["links"] for r in rows] == [[1, 2], [3]]
+    one = [{"key": ["7", "AM"]}]
+    validation_setup._links_of_rows(val, "one_by_one", ["link_id", "period"], one)
+    assert one[0]["links"] == [7]
