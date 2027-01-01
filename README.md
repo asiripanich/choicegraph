@@ -42,6 +42,83 @@ ActivitySim, change it in the app, or ask it questions from an AI chat.
   <a href="https://cg.amarin.dev/">Watch choicegraph in 90 seconds: who wins?</a>
 </p>
 
+<!-- feature grid -->
+<p align="center"><a href="https://cg.amarin.dev/dev/explain.html"><picture>
+    <source media="(prefers-reduced-motion: reduce) and (max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/why-phone-dark-still.svg" width="100%">
+    <source media="(prefers-reduced-motion: reduce) and (max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/why-phone-light-still.svg" width="100%">
+    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/why-dark-still.svg" width="62%">
+    <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/why-light-still.svg" width="62%">
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/why-phone-dark.svg" width="100%">
+    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/why-phone-light.svg" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/why-dark.svg" width="62%">
+    <img src="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/why-light.svg" alt="Why? Follow anyone's day on the map, and see what tipped each choice." width="62%" align="top">
+  </picture></a><a href="https://cg.amarin.dev/dev/ai-chat.html"><picture>
+    <source media="(prefers-reduced-motion: reduce) and (max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/ai-chat-phone-dark-still.svg" width="100%">
+    <source media="(prefers-reduced-motion: reduce) and (max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/ai-chat-phone-light-still.svg" width="100%">
+    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/ai-chat-dark-still.svg" width="38%">
+    <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/ai-chat-light-still.svg" width="38%">
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/ai-chat-phone-dark.svg" width="100%">
+    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/ai-chat-phone-light.svg" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/ai-chat-dark.svg" width="38%">
+    <img src="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/ai-chat-light.svg" alt="Ask an AI chat: it runs the model and answers. What if transit cost half as much? Vehicle miles fall by 5.9%. How sure is that? Between 2.1% and 9.6%." width="38%" align="top">
+  </picture></a><a href="https://cg.amarin.dev/dev/scenarios.html"><picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/scenarios-phone-dark.svg" width="100%">
+    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/scenarios-phone-light.svg" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/scenarios-dark.svg" width="38%">
+    <img src="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/scenarios-light.svg" alt="Many scenarios: each reruns only what changed." width="38%" align="top">
+  </picture></a><a href="https://cg.amarin.dev/dev/who-gains.html"><picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/who-gains-phone-dark.svg" width="50%">
+    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/who-gains-phone-light.svg" width="50%">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/who-gains-dark.svg" width="31%">
+    <img src="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/who-gains-light.svg" alt="Who gains, by income or by place." width="31%" align="top">
+  </picture></a><a href="https://cg.amarin.dev/dev/how-sure.html"><picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/how-sure-phone-dark.svg" width="50%">
+    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/how-sure-phone-light.svg" width="50%">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/how-sure-dark.svg" width="31%">
+    <img src="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/how-sure-light.svg" alt="How sure: a range on every change." width="31%" align="top">
+  </picture></a><a href="https://cg.amarin.dev/dev/validation.html"><picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/validate-phone-dark.svg" width="50%">
+    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/validate-phone-light.svg" width="50%">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/validate-dark.svg" width="31%">
+    <img src="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/validate-light.svg" alt="Validate the model on data it has not seen." width="31%" align="top">
+  </picture></a><a href="https://cg.amarin.dev/app/"><picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/no-install-phone-dark.svg" width="50%">
+    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/no-install-phone-light.svg" width="50%">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/no-install-dark.svg" width="31%">
+    <img src="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/no-install-light.svg" alt="Nothing to install: try it in your browser, at cg.amarin.dev/app." width="31%" align="top">
+  </picture></a><a href="https://cg.amarin.dev/dev/import-activitysim.html"><picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/import-phone-dark.svg" width="100%">
+    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/import-phone-light.svg" width="100%">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/import-dark.svg" width="38%">
+    <img src="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/import-light.svg" alt="Import from ActivitySim: your configs, in one command, choicegraph import activitysim." width="38%" align="top">
+  </picture></a><a href="https://cg.amarin.dev/dev/calibration.html"><picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/calibrate-phone-dark.svg" width="33%">
+    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/calibrate-phone-light.svg" width="33%">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/calibrate-dark.svg" width="20%">
+    <img src="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/calibrate-light.svg" alt="Calibrate." width="20%" align="top">
+  </picture></a><a href="https://cg.amarin.dev/dev/find-a-value.html"><picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/goal-seek-phone-dark.svg" width="34%">
+    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/goal-seek-phone-light.svg" width="34%">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/goal-seek-dark.svg" width="20%">
+    <img src="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/goal-seek-light.svg" alt="Goal seek." width="20%" align="top">
+  </picture></a><a href="https://cg.amarin.dev/dev/one-group.html"><picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/one-group-phone-dark.svg" width="33%">
+    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/one-group-phone-light.svg" width="33%">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/one-group-dark.svg" width="20%">
+    <img src="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/one-group-light.svg" alt="A policy for one group of people." width="20%" align="top">
+  </picture></a><a href="https://cg.amarin.dev/dev/extensions/aequilibrae.html"><picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/roads-phone-dark.svg" width="50%">
+    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/roads-phone-light.svg" width="50%">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/roads-dark.svg" width="20%">
+    <img src="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/roads-light.svg" alt="Roads and transit." width="20%" align="top">
+  </picture></a><a href="https://cg.amarin.dev/dev/future-years.html"><picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/future-years-phone-dark.svg" width="50%">
+    <source media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/future-years-phone-light.svg" width="50%">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/future-years-dark.svg" width="20%">
+    <img src="https://raw.githubusercontent.com/asiripanich/choicegraph/claude/project-thread-739f9a/docs/_static/readme-grid/future-years-light.svg" alt="Future years." width="20%" align="top">
+  </picture></a></p>
+<!-- end of the feature grid -->
+
 ## Faster than ActivitySim, in less memory
 
 choicegraph 0.7 runs the whole MTC region, 2.9 million households, in **4.6 minutes and 25.3 GB** on an Apple M3 Pro laptop, and San Diego, 1.3 million, in **30.0 minutes and 27.6 GB**. Each run was allowed up to 32 GB of memory. The memory shown leaves out the skims, which all processes share. San Diego is most likely slower because its skims, 57.9 GB, do not fit in the Mac's 36 GB of memory, so the run reads them from disk: [why](https://cg.amarin.dev/dev/performance.html#why-san-diego-takes-longer-than-the-bay-area-on-the-mac). ActivitySim's fastest published times are **110 minutes** on 24 processes (the Bay Area) and **141.1 minutes** on 40 processes (San Diego), and its memory **about 145 GB** and **about 540 GB**, from other runs on one process.
