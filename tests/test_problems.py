@@ -1,9 +1,9 @@
-"""A problem lint reports says which step it is about and where to mend it, beside its text (core.lint.problems)."""
+"""A problem check reports says which step it is about and where to mend it, beside its text (core.check.problems)."""
 
 import pickle
 
-from choicegraph.core.lint.graph import describe
-from choicegraph.core.lint.problems import Problem
+from choicegraph.core.check.graph import describe
+from choicegraph.core.check.problems import Problem
 from choicegraph.yaml_lines import shown
 from citydata import copy_city
 

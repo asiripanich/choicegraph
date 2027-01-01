@@ -243,15 +243,15 @@ def test_a_party_the_household_cannot_make_is_left_out(parties):
     }
 
 
-def test_lint_asks_for_the_table_of_who_went(parties, capsys):
+def test_check_asks_for_the_table_of_who_went(parties, capsys):
     root, _ = parties
     project = root / "survey/project.yaml"
     project.write_text("\n".join(x for x in project.read_text().splitlines() if "participants" not in x) + "\n")
     ask(root, PARTY)
-    assert main(["lint", str(root), "--estimation", "modes"]) == 1
+    assert main(["check", str(root), "--estimation", "modes"]) == 1
     assert "joint_tour_participants" in capsys.readouterr().out
     ask(root, PARTY.replace("jtp:", "jtp: {observed: joint_tour_participants.tour}"))
-    assert main(["lint", str(root), "--estimation", "modes"]) == 1
+    assert main(["check", str(root), "--estimation", "modes"]) == 1
     assert "the survey's rows of it say who" in capsys.readouterr().out.replace("\n", " ")
 
 

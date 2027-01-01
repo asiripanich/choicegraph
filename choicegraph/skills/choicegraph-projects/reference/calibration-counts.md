@@ -65,11 +65,11 @@ parameters:                      # what may move, and which counts say how far
 - **`link:` is needed**, as no probability gives a traffic count. `direction: down` says that more people without a car mean fewer cars.
   A sum that no entry is linked to is only reported.
 
-**3. Check it, and run it.** Lint reads the counts and their periods. Before the first solve, `calibrate` stops at a count on a link that the
+**3. Check it, and run it.** `check` reads the counts and their periods. Before the first solve, `calibrate` stops at a count on a link that the
 roads do not have.
 
 ```console
-$ choicegraph lint . --calibration roads
+$ choicegraph check . --calibration roads
 $ choicegraph calibrate roads
 ```
 

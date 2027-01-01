@@ -190,7 +190,7 @@ benefits:
 `money` and `minutes` are above 0 and may differ from person to person, as a formula of the coefficients and the columns of the chooser. They follow from the utilities: with
 `p.cost * od.TOLL / 100` in a utility, one dollar is `-p.cost`.
 
-**`check:` finds a wrong one.** A benefit that is 100 times too large looks like any other number. So `choicegraph lint` raises each of these skims a little, for made-up people,
+**`check:` finds a wrong one.** A benefit that is 100 times too large looks like any other number. So `choicegraph check` raises each of these skims a little, for made-up people,
 and looks whether the utilities fall by as much as `money` and `minutes` say. It names the option that does not fit.
 
 **A model without costs** has minutes only. To have dollars too, give a published value of time, the same for everybody, and say where it is from:

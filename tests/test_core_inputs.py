@@ -8,7 +8,7 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.packages.columns import to_markdown
 from choicegraph.core.project import Project
 from choicegraph.core.settings.extends import config_rows
@@ -712,7 +712,7 @@ def test_a_null_for_what_is_not_there_is_refused(child, body, says):
 
 
 def said_of_renames(root: Path) -> list[str]:
-    """What the run refuses, line by line without the folder, once lint has said the same."""
+    """What the run refuses, line by line without the folder, once check has said the same."""
     with pytest.raises(DataError) as refused:
         choicegraph.open(root)
     lines = [line.partition("people.csv ")[2] for line in str(refused.value).splitlines()]
@@ -722,7 +722,7 @@ def said_of_renames(root: Path) -> list[str]:
 
 def test_a_file_with_other_names_than_the_parents(child):
     """The parent's rename is for a column that this file does not have: it is left out when the file fills the table's
-    column otherwise. Lint and the run take the same files."""
+    column otherwise. Check and the run take the same files."""
     root = child("inputs: {persons: {file: people, rename: {id: person_id}}}\n")
     files = root.parent / "parent" / "inputs"
     people = pl.read_csv(files / "persons.csv")
@@ -751,7 +751,7 @@ def test_a_mistake_in_a_scenarios_entry_names_its_file(child):
         ProjectDecl.load(root, scenario="later")
 
 
-def test_lint_reports_names_that_cannot_be_right(tmp_path):
+def test_check_reports_names_that_cannot_be_right(tmp_path):
     bad = INPUTS.replace("rename: {PERID: person_id}", "links: {housewhold: household_id}").replace(
         "households:\n", "housholds:\n", 1
     )
@@ -788,7 +788,7 @@ def test_what_steps_read_before_writing_is_what_inputs_must_fill(tmp_path):
     assert "input must fill" not in to_markdown(ProjectDecl.load(root).declarations())
 
 
-def test_lint_says_which_column_a_file_lacks(tmp_path):
+def test_check_says_which_column_a_file_lacks(tmp_path):
     lacking = INPUTS.replace(", INC: income", "")
     problems = describe(project(tmp_path, lacking)).problems
     assert any("households.parquet has no 'income', which use reads" in p for p in problems), problems
@@ -868,9 +868,9 @@ def test_a_column_a_location_step_keeps_is_not_asked_of_inputs():
 
 
 def test_the_run_command_describes_the_project_once(tmp_path, monkeypatch, capsys):
-    """`choicegraph run` lints, then checks the inputs against what the steps read: one describe serves both."""
+    """`choicegraph run` checks, then checks the inputs against what the steps read: one describe serves both."""
     from choicegraph.cli import main
-    from choicegraph.core.lint import graph
+    from choicegraph.core.check import graph
 
     root = project(tmp_path)
     calls = []
@@ -884,7 +884,7 @@ def test_the_run_command_describes_the_project_once(tmp_path, monkeypatch, capsy
     assert "households.income: no row has a value; use reads it" in capsys.readouterr().err
 
 
-def test_lint_names_a_renamed_column_that_the_file_does_not_have(tmp_path):
+def test_check_names_a_renamed_column_that_the_file_does_not_have(tmp_path):
     root = project(tmp_path, INPUTS.replace("INC: income", "INCO: income"))
     (problem,) = describe(root).problems  # and not that the file has no income, too
     assert "inputs.households.rename: households.parquet has no 'INCO'; did you mean 'INC'?" in problem

@@ -44,7 +44,7 @@ Four commands take you from the project folder to an answer.
 :file: _generated/showcase/workflow.html
 ```
 
-`lint` and `graph` read only the YAML, and `explain` only the saved run, so you can ask as many questions as you like without
+`check` and `graph` read only the YAML, and `explain` only the saved run, so you can ask as many questions as you like without
 running again.
 
 ## Before you start
@@ -143,17 +143,17 @@ writes. The loop sums no other trips, so it stops when the *car* trips settle.
 
 ## 2. Check it
 
-`lint` checks names, links, models and measures without loading any data:
+`check` checks names, links, models and measures without loading any data:
 
-```{literalinclude} mtc_loop_output/lint.txt
+```{literalinclude} mtc_loop_output/check.txt
 :language: console
 ```
 
 When something is wrong it lists each problem with its file and line. Notes are information, not problems, such as a skim store that
 is not there yet. Input files that are missing come last, each with [the command that brings it](cli.md#what-a-run-needs).
-[The command line page](cli.md#lint) has the rest.
+[The command line page](cli.md#check) has the rest.
 
-`lint --verbose` also says what the compiled kernels are given: `its kernel is given from NumPy: logsum.tour_mode_choice` means that NumPy
+`check --verbose` also says what the compiled kernels are given: `its kernel is given from NumPy: logsum.tour_mode_choice` means that NumPy
 computes that one term of the utilities, and the kernel everything around it.
 
 ## 3. Draw it
@@ -198,7 +198,7 @@ $ uv run choicegraph run WORK/project --out WORK/run
 This is what a file or a pipe gets, without the middle passes. The households go through the models
 [in four blocks at once](workers-memory-chunks.md#a-demand-and-supply-loop-in-blocks), one for each core, and `assign` puts the trips of all
 four on the roads. The [log](run-output.md#the-time-and-memory-of-each-step) has a row for each step. On a terminal you see
-[one screen](cli.md#run) instead. `run` lints first and stops if lint finds a problem.
+[one screen](cli.md#run) instead. `run` checks first and stops if `check` finds a problem.
 
 The [time chart](#run-the-mtc-loop-example) is made from the run's `progress.jsonl` and `steps.csv`. The assignment costs
 the most in the second pass, which works its roads out afresh; the third and fourth go on from the last ones.

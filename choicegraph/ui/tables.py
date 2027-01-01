@@ -436,7 +436,7 @@ def page(ws: "Workspace", loaded: "_Loaded", name: str) -> dict:
     name = name or next(iter(order), "")
     first = next(iter(loaded.declarations.packages), "")
     out = {
-        "title": name or "Tables and columns", "says": "What each column holds. A run checks its inputs against it, and lint the formulas.",
+        "title": name or "Tables and columns", "says": "What each column holds. A run checks its inputs against it, and the check before a run does the formulas.",
         "file": f"packages/{first}/{FILE}", "groups": [], "tables": listed, "table": name,
         "add": f"packages/{first}/{FILE}" if first else None,
     }  # fmt: skip
@@ -461,7 +461,7 @@ def page(ws: "Workspace", loaded: "_Loaded", name: str) -> dict:
         "file": main.file,
         "key": key,
         "starter": next((label for label, said in main.whose if name in said), ""),
-        "says": f"Each row has its own {key}. A run checks its inputs against what is here, and lint the formulas.",
+        "says": f"Each row has its own {key}. A run checks its inputs against what is here, and the check before a run does the formulas.",
         "parts": parts,
         "rows": _of_table(main),
     }

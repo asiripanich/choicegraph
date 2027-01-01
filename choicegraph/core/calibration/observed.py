@@ -30,9 +30,9 @@ import polars as pl
 
 from ...errors import DataError, SpecError
 from ...yaml_lines import shown
-from ..lint import surveys
-from ..lint.graph import describe
-from ..lint.ready import missing_inputs
+from ..check import surveys
+from ..check.graph import describe
+from ..check.ready import missing_inputs
 from ..packages import depends
 from ..project import Project
 from ..reporting.colour import mark, show

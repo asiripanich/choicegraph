@@ -105,7 +105,7 @@ $ choicegraph fetch --all --run
 
 Without `--run` it shows the commands and starts none ([fetch](cli.md#fetch)).
 
-`choicegraph lint .` checks the project without loading data, and says which files and columns are missing. For a file it shows the command that brings it.
+`choicegraph check .` checks the project without loading data, and says which files and columns are missing. For a file it shows the command that brings it.
 
 ### Run it
 
@@ -145,7 +145,7 @@ A rerun replaces `runs/base` once it finishes; `--name other` keeps both.
 
 ### Edit the files
 
-After an edit by hand, `choicegraph lint` checks them all in a few seconds, and names the file and the
+After an edit by hand, `choicegraph check` checks them all in a few seconds, and names the file and the
 line of a mistake. Put the project in Git first, and `git diff` shows what you changed.
 
 | to change | edit |
@@ -159,7 +159,7 @@ line of a mistake. Put the project in Git first, and `git diff` shows what you c
 To try something and leave the models as they are, write it in `project.yaml`:
 [`steps:`](concepts/changing-a-project.md#changing-one-step) changes one step, and
 [`coefficients:`](concepts/changing-a-project.md#changing-a-few-coefficients) a few values. The comments at the end of the file show both.
-Take the `# ` off a line to use it, and `choicegraph lint` says what it goes over.
+Take the `# ` off a line to use it, and `choicegraph check` says what it goes over.
 
 `choicegraph new myregion --extends mtc` makes the other kind of project: it holds only what you change and reads the rest from
 the starter each time, with its later fixes ([which one to use](cli.md#hold-only-what-you-change)).

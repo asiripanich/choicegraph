@@ -191,7 +191,7 @@ def test_a_models_yaml_inherits_as_activitysim_has_it(tmp_path):
         cfgs.yaml("own")
 
 
-def test_the_import_command_says_which_rows_are_left_and_lint_fails(tmp_path, capsys):
+def test_the_import_command_says_which_rows_are_left_and_check_fails(tmp_path, capsys):
     out = tmp_path / "out"
     assert cli(["import", "activitysim", str(make_configs(tmp_path / "configs")), str(out), "--name", "small"]) == 0
     assert "3 steps; 1 rows not converted" in capsys.readouterr().out
@@ -200,7 +200,7 @@ def test_the_import_command_says_which_rows_are_left_and_lint_fails(tmp_path, ca
     assert free["not_imported"][0].startswith("util_bad")
     with pytest.raises(SpecError, match="util_bad.*import_report.md"):
         parse_spec(free)
-    assert cli(["lint", str(out)]) == 1
+    assert cli(["check", str(out)]) == 1
     assert "not_imported" in capsys.readouterr().out
 
 

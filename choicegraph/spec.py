@@ -107,7 +107,7 @@ class Alternative:
 
     @functools.cached_property
     def utility(self) -> Expr:
-        """The utility's items for this alternative, summed. Made when first read: nothing in a run or a lint
+        """The utility's items for this alternative, summed. Made when first read: nothing in a run or a check
         reads it, and printing hundreds of items for every alternative of a big spec took seconds."""
         trees = [t for t in self.items if t is not None]
         tree: ast.AST = trees[0] if trees else ast.Constant(0.0)
@@ -270,7 +270,7 @@ class Sample:
 
 
 SAMPLE_METHODS = ("replacement", "poisson")
-# the keys each block of a spec takes; schema.py gives editors and lint the same ones
+# the keys each block of a spec takes; schema.py gives editors and check the same ones
 GRID_KEYS = ("grid", "columns")
 PREPARE_KEYS = ("derived", "python", "adds")
 PROBABILITY_KEYS = ("table", "match", "between")
@@ -996,7 +996,7 @@ class _Attributes:
                 self.value(alt, name)
 
     def notes(self, used: set[str]) -> tuple[str, ...]:
-        """What lint reports without failing: unused names, overrides and lone attributes."""
+        """What check reports without failing: unused names, overrides and lone attributes."""
         reached, todo = set(), list(used & self.names)
         while todo:
             n = todo.pop()

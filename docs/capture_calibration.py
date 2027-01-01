@@ -122,10 +122,10 @@ def small_surveys(project: Path, out: Path, data: list[str]) -> None:
         _write(project / name, body)
     names = {(s, widen): f"survey_{s}_{widen}" for s in range(1, SURVEYS + 1) for widen in ("true", "false")}
 
-    # the cells and their values now, as lint lists them, then a run of the project with the right shifts
+    # the cells and their values now, as check lists them, then a run of the project with the right shifts
     _write(project / "calibrations/cells/survey.csv", "car_group,way,target\nno car,bike,0.05\n")
     _write(project / "calibrations/cells/calibration.yaml", _calibration("true"))
-    command("lint", "--calibration", "cells")
+    command("check", "--calibration", "cells")
     cells = pl.read_csv(project / "calibrations/cells/parameters.csv")
     _scenario(project, cells)
     command("run", "--scenario", "region", "--name", "region")

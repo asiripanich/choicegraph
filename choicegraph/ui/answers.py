@@ -1,11 +1,11 @@
 """What the app answers the page of a project, however the question comes: over HTTP (server.py), or inside a browser tab. The
 first page, which opens and makes projects, has answers of its own (start.py).
 
-    GET project         the project: name, parents, flows, lint's problems
+    GET project         the project: name, parents, flows, check's problems
     GET steps           the run order
-    GET graph?flow=     the model system as the Run screen draws it (core.lint.render.as_dict); flow: another one of run:
+    GET graph?flow=     the model system as the Run screen draws it (core.check.render.as_dict); flow: another one of run:
     GET page/graph?flow=, page/tables   that, or what the tables hold, as a page to save: {name, text} (saved_page.py)
-    GET flow?name=      the run order and lint's problems of another flow of run:, for the Run screen
+    GET flow?name=      the run order and check's problems of another flow of run:, for the Run screen
     GET step?id=&file=  one step and its model (file: another spec the step reads)
     GET names?id=&file=   every name that a formula of that spec can read, for the list beside one that is written (vocabulary.py)
     GET add             the steps that can be added, and what a new one can be about (add_step.py)

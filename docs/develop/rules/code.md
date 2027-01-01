@@ -43,7 +43,7 @@ Read this before you add or move code in `choicegraph/`.
 - A table that the Results screen, `compare --segment` or a study shows has one owner, `core/panels/`: it says what is shown and counts it,
   `core/dashboard/` puts runs beside each other, and `core/compare_many.py` and `ui/static/compare*.js` only print and draw. Its numbers must equal
   those of `core.tables.summaries`: `tests/test_dashboard_index.py` holds the plain code to check a new way of counting against.
-- The lines of `lint --verbose` are worked out when first read: add them with `graph.make_details.append(...)`.
+- The lines of `check --verbose` are worked out when first read: add them with `graph.make_details.append(...)`.
 - A message never follows the order of a set, which differs from one process to the next: sort the names, or keep the file's order with
   `dict.fromkeys`.
 - choicegraph runs on Windows too. Give every text file and every subprocess that you read or write `encoding="utf-8"` (a test fails on

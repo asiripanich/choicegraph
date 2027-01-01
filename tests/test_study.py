@@ -460,7 +460,7 @@ def test_what_a_study_refuses(city, capsys):
     city.edit("constants.yaml", "walk_limit: three", "walk_limit: 3")
     city.edit("packages/travel/models/tour_mode.yaml", "c.walk_limit", "c.walk_limits")
     capsys.readouterr()
-    assert city.study() == 2 and "lint found problems in the project, so nothing was run" in capsys.readouterr().err
+    assert city.study() == 2 and "check found problems in the project, so nothing was run" in capsys.readouterr().err
     assert not city.folder.exists()
     city.folder.mkdir(parents=True)
     (city.folder / "run.json").write_text("{}")

@@ -15,8 +15,8 @@ from blockdata import city_project, plan_of, whole_run
 from choicegraph import DataError, SpecError
 from choicegraph._yaml import load_yaml
 from choicegraph.cli import main as cli
+from choicegraph.core.check.graph import describe
 from choicegraph.core.launch import RunRequest
-from choicegraph.core.lint.graph import describe
 from choicegraph.core.packages.phases import BLOCKS
 from choicegraph.core.panels import kept
 from choicegraph.core.parallel import blocks
@@ -343,7 +343,7 @@ def test_the_command_line_says_how_many_tables_it_saved(tmp_path, capsys):
     assert "saved the world and the choice log and 4 tables, with steps.csv, to" in capsys.readouterr().out
 
 
-def test_lint_names_tables_and_columns_that_are_not_there(tmp_path):
+def test_check_names_tables_and_columns_that_are_not_there(tmp_path):
     bad = "tour: all\ntours:\n  columns: [tour_id, tour_mode, mod, person.nobody, person.household]\n"
     proj = loop_project(tmp_path, bad)
     problems = describe(proj).problems

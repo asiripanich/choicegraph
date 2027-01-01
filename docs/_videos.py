@@ -223,7 +223,7 @@ VIDEOS = (
         "Write your own step",
         "1:44",
         "models/write-your-own-step",
-        "A few lines of Python become a step of the run, and lint checks them.",
+        "A few lines of Python become a step of the run, and check checks them.",
     ),
     Video(
         "switching",

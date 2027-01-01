@@ -34,7 +34,7 @@ _digests: ContextVar[dict | None] = ContextVar("choicegraph_file_digests", defau
 @contextmanager
 def reuse_loaded_specs() -> Iterator[None]:
     """Inside the block, a spec or coefficients file loaded again (`reused`) gives what it gave the first time, rather
-    than being read again. A project's lint reads the same spec for several steps, logsums and samples; this halves its
+    than being read again. A project's check reads the same spec for several steps, logsums and samples; this halves its
     time. Only for code that reads models and changes none of them. The same block hashes each file once: its digests
     are kept with the models."""
     if _loaded.get() is not None:

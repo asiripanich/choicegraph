@@ -10,7 +10,7 @@ into Polars expressions so filters and derived columns run inside Polars:
     skim('DIST', 'MD', household.home_zone, school_zone)
 
 `skim(name, period, orig, dest)` reads one skim per row; the name and period
-are written out, so lint, the graph and the skim store see every skim a table
+are written out, so check, the graph and the skim store see every skim a table
 reads. A row with no origin or destination (null or negative) gets null.
 
 Bare names are columns of the table the expression runs on (a record that needs an
@@ -272,7 +272,7 @@ def paths(tree: ast.AST) -> set[str]:
 
 
 def _walk(tree: ast.AST) -> list[ast.AST]:
-    """The nodes of ast.walk in its order, without the Load/Store contexts: lint asks this of every term of a big
+    """The nodes of ast.walk in its order, without the Load/Store contexts: check asks this of every term of a big
     spec, and the generators of ast.walk were most of that time."""
     out = [tree]
     i = 0

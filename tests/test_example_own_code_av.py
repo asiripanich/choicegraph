@@ -12,9 +12,9 @@ import pytest
 from polars.testing import assert_frame_equal
 
 import choicegraph
+from choicegraph.core.check.graph import describe
 from choicegraph.core.choices.models import load_model
 from choicegraph.core.launch import RunRequest
-from choicegraph.core.lint.graph import describe
 from choicegraph.core.packages.extensions import find_kind
 from choicegraph.core.packages.phases import SHARED
 from choicegraph.core.parallel import blocks
@@ -84,7 +84,7 @@ def test_the_settings_are_the_targets_and_a_tolerance_of_a_tenth_of_a_point_when
 
 
 @pytest.mark.slow  # reads the starter's 33 specs
-def test_lints_clean_and_the_steps_run_where_run_puts_them_and_in_blocks_with_the_location_models():
+def test_passes_check_and_the_steps_run_where_run_puts_them_and_in_blocks_with_the_location_models():
     d = describe(EXAMPLE)
     assert not d.problems, d.problems
     assert "activitysim.accessibility → mysteps.av → activitysim: long_term .. trips → mysteps.cars" in d.order_text

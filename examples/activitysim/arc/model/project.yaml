@@ -22,7 +22,7 @@ skims:
   omx:
   - skims.omx
 
-# What people change most. Take the "# " off a line to use it, and `choicegraph lint` checks it. All the settings:
+# What people change most. Take the "# " off a line to use it, and `choicegraph check` checks it. All the settings:
 # https://cg.amarin.dev/stable/concepts/packages.html
 
 # sample: 10%                      # run on some of the households: a percent, or how many

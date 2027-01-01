@@ -12,8 +12,8 @@ import polars as pl
 import pytest
 
 import choicegraph
+from choicegraph.core.check.graph import describe
 from choicegraph.core.dashboard import apart, homes
-from choicegraph.core.lint.graph import describe
 from choicegraph.core.saved.results import Results
 from choicegraph.core.steps.steps import ShippedStep
 from choicegraph.errors import DataError, SpecError

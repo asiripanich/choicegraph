@@ -699,7 +699,7 @@ def _unite_summaries(decl, name: str, folder: Path) -> None:
     ]
     dropped = getattr(decl, "dropped", {}).get(
         name, {}
-    )  # what this run cannot work out of the parents' (core.lint.graph)
+    )  # what this run cannot work out of the parents' (core.check.graph)
     if len(files) < 2 and not dropped:
         return
     united = summaries.merge_files([(f, read_yaml(f) or {}) for f in files])

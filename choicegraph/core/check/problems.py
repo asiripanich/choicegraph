@@ -1,10 +1,10 @@
-"""A problem lint found: its text, and what it is about.
+"""A problem check found: its text, and what it is about.
 
-    for p in choicegraph.core.lint.graph.describe("my_project").problems:
+    for p in choicegraph.core.check.graph.describe("my_project").problems:
         print(p)                    # packages/activitysim/package.yaml:12: activitysim.steps[3]: ...
         p.step, p.file, p.line      # "s:activitysim:3", "packages/activitysim/package.yaml", 12
 
-A Problem is a string, the one `choicegraph lint` prints. A tool that wants a step's problems, or where to open the
+A Problem is a string, the one `choicegraph check` prints. A tool that wants a step's problems, or where to open the
 editor, reads the fields (or `SystemGraph.problems_of(step)`), and never searches the text.
 """
 

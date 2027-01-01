@@ -33,7 +33,7 @@ which step an existing one is.
 
 Along `extends:` each project's changes apply after its parent's (`combine`): a child's place replaces
 the parent's, and a child's change of a step a parent took out brings it back. A change that names no
-step of the package and adds none is an error, which lint reports. A saved run's config/ keeps
+step of the package and adds none is an error, which check reports. A saved run's config/ keeps
 project.yaml with its `steps:` and the package files unchanged, so the run reads the same steps when it
 opens.
 """
@@ -370,7 +370,7 @@ def for_estimation(
 
 
 def kind_of(change: dict | None) -> str:
-    """What a change does to its step, for lint and config: takes out, adds, places (moves it, or adds it by its
+    """What a change does to its step, for check and config: takes out, adds, places (moves it, or adds it by its
     name) or changes."""
     if change is None:
         return "takes out"

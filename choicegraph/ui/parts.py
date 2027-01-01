@@ -190,7 +190,7 @@ def nest_tree(raw: dict) -> dict | None:
         top = [n for n in [*members, *alternatives_of(raw)] if n not in inside]
 
     def grow(name: str, above: tuple[str, ...]) -> dict:
-        if name in above:  # a nest inside itself: lint says so
+        if name in above:  # a nest inside itself: check says so
             return {"name": name, "children": []}
         # a nest may have the name of the set it holds, as `auto: auto`
         return {"name": name, "children": [grow(m, (*above, name)) for m in members.get(name, [])]}
@@ -299,7 +299,7 @@ class Names:
                 if rows is None:
                     try:
                         rows = (t.text, self.declared.rows_of(str(table), t.text)[1])
-                    except SpecError:  # lint says so
+                    except SpecError:  # check says so
                         depth = 0
                         continue
                 out[i] = rows

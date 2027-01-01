@@ -112,7 +112,7 @@ from .world.share import overlap
 from .world.store import World
 
 if TYPE_CHECKING:
-    from .lint.graph import SystemGraph
+    from .check.graph import SystemGraph
     from .steps.call import ModelCall
     from .world.log import Explanation
 
@@ -314,9 +314,9 @@ class Project:
     @property
     def graph(self) -> "SystemGraph":
         """What `describe` reads of this project without loading data: the steps in run order
-        and what each reads and writes. Made once; the CLI hands over the one its lint made."""
+        and what each reads and writes. Made once; the CLI hands over the one its check made."""
         if self._graph is None:
-            from .lint.graph import describe  # here to avoid an import cycle
+            from .check.graph import describe  # here to avoid an import cycle
 
             self._graph = describe(
                 self.decl.root,
@@ -336,7 +336,7 @@ class Project:
 
     def _leave_out(self, graph: "SystemGraph") -> None:
         """Leave out of the packages the summaries of the projects this one extends that the run cannot work out,
-        as lint found (core.lint.graph): a project that runs fewer steps than its parent does not stop for them."""
+        as check found (core.check.graph): a project that runs fewer steps than its parent does not stop for them."""
         dropped = {p: names for p, names in graph.dropped.items() if p in self.declarations.packages}
         if not dropped or self.decl.dropped == dropped:
             return

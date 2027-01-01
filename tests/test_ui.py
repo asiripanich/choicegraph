@@ -78,8 +78,8 @@ def test_rows_know_the_terms_that_use_them_and_terms_know_their_missing_rows(tmp
     assert view.terms[2].missing == ["b_y"] and not view.terms[0].missing
 
 
-def test_the_run_order_is_lints_plan(ws):
-    from choicegraph.core.lint.graph import describe
+def test_the_run_order_is_checks_plan(ws):
+    from choicegraph.core.check.graph import describe
 
     got = ws.steps()
     plan = describe(ws.root).plan
@@ -128,8 +128,8 @@ def test_a_problem_of_a_spec_that_several_steps_read_is_listed_once_at_the_steps
 
 
 def test_the_graph_screen_gets_what_the_exported_page_draws_and_which_step_has_a_problem(tmp_path):
-    from choicegraph.core.lint.graph import describe
-    from choicegraph.core.lint.render import as_dict
+    from choicegraph.core.check.graph import describe
+    from choicegraph.core.check.render import as_dict
 
     root = copy_city(tmp_path / "city")
     ws = Workspace(root)

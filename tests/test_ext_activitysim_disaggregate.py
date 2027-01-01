@@ -9,7 +9,7 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.status import status
 from choicegraph.core.steps.team import Team
 from choicegraph.errors import SpecError
@@ -281,7 +281,7 @@ def test_a_where_that_nothing_meets_is_said(tmp_path):
     assert households["shop_access"].null_count() == households.height
 
 
-def test_lint_names_the_step_that_is_not_there(tmp_path):
+def test_check_names_the_step_that_is_not_there(tmp_path):
     step = STEP.replace("step: shop_place,", "step: nowhere,", 1)
     problems = describe(make(tmp_path, step=step)).problems
     assert any("columns: shop_access: step 'nowhere' is not a model step of the project" in p for p in problems)

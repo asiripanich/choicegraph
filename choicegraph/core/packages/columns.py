@@ -13,7 +13,7 @@
         - {that: ptype != 5 or age >= 65, level: warn, says: retirees are 65 or older}
 
 A plain list of names (attrs: [age, ptype]) declares columns without types. The input
-checks (checks.py), lint, the schema and `choicegraph tables` all read this declaration.
+checks (checks.py), check, the schema and `choicegraph tables` all read this declaration.
 """
 
 from __future__ import annotations

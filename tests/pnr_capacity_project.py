@@ -1,7 +1,7 @@
 """A tiny project of tour_mode_choice with park and ride lots that fill up (kind activitysim.mode with pnr:)."""
 
 import choicegraph
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from projects import write_project
 
 ENTITIES = """

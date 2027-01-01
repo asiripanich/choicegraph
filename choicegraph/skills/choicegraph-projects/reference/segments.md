@@ -48,10 +48,10 @@ kept when one of its participants is.
 A project that [extends](changing-a-project.md#extending-another-project) another has its segments too. Of two with the same name the project's own
 counts, whole. The Results screen writes a segment into this file for you.
 
-`choicegraph lint` checks the filters:
+`choicegraph check` checks the filters:
 
 ```console
-$ choicegraph lint .
+$ choicegraph check .
 region: 2 problems
   - segments.yaml:2: low_income: households: households has no column 'incme'; did you mean 'income'?
   - segments.yaml:4: east_bay: households: compares home_zone_id.county_id with 55, which is not one of the codes of zones.county_id (1, 2, 3, 4, 5, 6, 7, 8, 9)

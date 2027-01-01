@@ -358,7 +358,7 @@ def {name}({table.name}: pl.DataFrame) -> pl.DataFrame:
 
 # ---------------------------------------------------------------------- whether one would fit
 def checked(ws: "Workspace", args: Mapping[str, Any]) -> dict:
-    """What lint would say of the step in the run, of a project beside this one that extends it: nothing is written here."""
+    """What check would say of the step in the run, of a project beside this one that extends it: nothing is written here."""
     from .workspace import Workspace
 
     loaded = ws._loaded()

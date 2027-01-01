@@ -54,7 +54,7 @@ choice are left out without a word, such as names of tables and columns, chunks,
 
 ## 3. Finish what is left
 
-Each row that was not converted is named under `not_imported:`, and `choicegraph lint` and `choicegraph run` fail until you write
+Each row that was not converted is named under `not_imported:`, and `choicegraph check` and `choicegraph run` fail until you write
 the row and delete the key:
 
 - in a step's spec, for a row of its spec or preprocessor: write it as a term or under `prepare:`
@@ -64,16 +64,16 @@ the row and delete the key:
 [What the import can't convert](#what-the-import-cant-convert) lists the usual reasons. Then check the project:
 
 ```console
-$ choicegraph lint OUT_DIR
+$ choicegraph check OUT_DIR
 ```
 
-Lint also names a file that a YAML asks for and no folder has, or that is not a table with the columns it needs. Import again
+`check` also names a file that a YAML asks for and no folder has, or that is not a table with the columns it needs. Import again
 with the folder that has it (`--configs-dir`).
 
 ## 4. Point it at your data
 
 `inputs:` in `project.yaml` names a file for each table. Put the households, persons, land use and `skims.omx` files in
-`OUT_DIR/inputs/`, or leave them where they are and write `inputs_dir: FOLDER` in `OUT_DIR/local.yaml`. `choicegraph lint` then
+`OUT_DIR/inputs/`, or leave them where they are and write `inputs_dir: FOLDER` in `OUT_DIR/local.yaml`. `choicegraph check` then
 lists the columns that the models read and the files lack.
 
 ## 5. Run it small

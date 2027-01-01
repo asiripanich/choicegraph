@@ -8,7 +8,7 @@ import numpy as np
 import polars as pl
 
 import choicegraph
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from projects import write_project
 
 # its cars, and its tours: when each leaves and is back, what a car is worth to it, and its category when it is made from work

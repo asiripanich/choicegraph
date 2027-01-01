@@ -69,7 +69,7 @@ fetch:
 [`choicegraph fetch`](../cli.md#fetch) downloads what is missing, and so does **Get it** in [the app](../ui-run.md#when-the-button-is-grey).
 
 - **Everybody gets the same files.** A file with another checksum is refused. To print the checksum of yours: `shasum -a 256 FILE`, or `certutil -hashfile FILE SHA256` on Windows.
-- **New data gets a new address and a new checksum.** Whoever has the files of the old ones is told so by `choicegraph lint`.
+- **New data gets a new address and a new checksum.** Whoever has the files of the old ones is told so by `choicegraph check`.
 - **The files go to the inputs folder.** `to: "{here}/data"` names another one; `{here}` is the folder of this `project.yaml`.
 - **The address may be of one file** that is no archive, such as `https://example.org/skims.omx`.
 
@@ -85,7 +85,7 @@ fetch:
     command: curl -fsSL --create-dirs --output-dir {inputs} --remote-name-all "https://example.org/{land_use.csv,...}"
 ```
 
-While one of the files is not there, `choicegraph lint`, a run and the app name it with this
+While one of the files is not there, `choicegraph check`, a run and the app name it with this
 command. The app runs it when you press **Get it**, and `choicegraph fetch` shows it and runs it only with
 [`--run`](../cli.md#fetch), as it is code of the project's own.
 
@@ -113,7 +113,7 @@ inputs:
 A `null` that takes nothing out is refused.
 
 The other file may have other column names. A `rename:` for a column that it does not have is left out when the file has the
-table's own name for it, or when another `rename:` gives it. Otherwise `lint` says so, with the closest column of the file or
+table's own name for it, or when another `rename:` gives it. Otherwise `check` says so, with the closest column of the file or
 all of them.
 `choicegraph config PROJECT` shows each entry as the run reads it, and which file gave which part.
 
@@ -126,7 +126,7 @@ before any step writes it must come from an input. Three places say which:
 
 - `choicegraph tables PROJECT` marks each of them in its table, with the step that reads it first,
   next to its type, unit and codes from `entities.yaml`.
-- `choicegraph lint PROJECT` reads the header of each `inputs:` file that is there (no rows are
+- `choicegraph check PROJECT` reads the header of each `inputs:` file that is there (no rows are
   loaded) and names every needed column the file lacks once renamed, or a table with no entry,
   with a close name when there is one:
 
@@ -255,7 +255,7 @@ Name the file you have. Choicegraph reads four kinds itself, with nothing more t
 | GeoPackage | `.gpkg` | `layer: NAME` under `map:` says which layer has the zones, when the file has several |
 | GeoParquet | `.parquet`, `.geoparquet` | shapes as WKB, which GeoPandas and GDAL write unless told otherwise |
 
-For any other kind, `choicegraph lint` and the app say which ones they read. GeoPandas writes any of the four, and QGIS the first three.
+For any other kind, `choicegraph check` and the app say which ones they read. GeoPandas writes any of the four, and QGIS the first three.
 
 <details>
 <summary>When only larger zones have shapes</summary>
@@ -279,10 +279,10 @@ has to be among those of the zones in [`entities.yaml`](../concepts/entities.md)
 
 - **Any coordinate system will do**: degrees, or a flat map in metres or feet, such as UTM or State Plane. The file says which, and the map has the
   right scale. When it does not, as a shapefile without its `.prj`, the zones still show: with their scale if they are in degrees, without one if
-  not. Lint says so.
+  not. `check` says so.
 - **The file may be large.** The app leaves out the points that one would not see, the same ones on both sides of a border.
 - **No run reads it.** Add it at any time: the runs that you have show the shapes too, and none becomes stale.
-- **Nothing stops without it.** The zones are dots then, and `choicegraph lint` says which file is missing, with the command under
+- **Nothing stops without it.** The zones are dots then, and `choicegraph check` says which file is missing, with the command under
   [`fetch:`](#say-where-the-files-come-from) that brings it.
 
 A zone's dot, and one that has no shape in the file, stands where the zones table says: in its columns `x` and `y`, or `lon` and `lat`.
@@ -405,10 +405,10 @@ model with a new value does not compile its kernels again.
 
 A project that [extends](../concepts/changing-a-project.md#extending-another-project) another uses every `constants.yaml` of the chain, and for a name
 given twice the nearest project wins; of a table, for a key. A project that holds only `costPerMile: 25` is a variant of
-its parent. A new key is added to the table, with a note from `choicegraph lint` when it looks misspelt.
+its parent. A new key is added to the table, with a note from `choicegraph check` when it looks misspelt.
 
 `choicegraph config` lists every constant with the file it came from, and a saved run keeps the resolved
-`constants.yaml` in its `config/`. A Python step reads one as `step.declarations.constants.values["costPerMile"]`. `choicegraph lint` reports a `c.name` that doesn't exist, with the
+`constants.yaml` in its `config/`. A Python step reads one as `step.declarations.constants.values["costPerMile"]`. `choicegraph check` reports a `c.name` that doesn't exist, with the
 nearest name, and a constant nothing reads. `choicegraph status` marks stale the steps that read
 a constant whose value changed, also in the formula of a derived column, and what depends on them. In Python,
 `m.with_constants({"costPerMile": 25})` gives the same call with another value, and works out

@@ -141,7 +141,7 @@ def main(data: Path, out: Path, project: Path, chromium: str | None = None) -> N
         page.goto("about:blank")
         page.goto(f"{address}scenarios")
         page.get_by_text("from 2050").first.wait_for()
-        page.wait_for_timeout(4000)  # lint has answered, and what the saved runs are
+        page.wait_for_timeout(4000)  # check has answered, and what the saved runs are
         page.screenshot(path=out / "ui-future-years.png")
         page.get_by_role("button", name="New scenario").click()
         page.get_by_label("its data").select_option("2050")

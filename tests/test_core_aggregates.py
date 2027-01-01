@@ -3,7 +3,7 @@
 import pytest
 
 import choicegraph
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.world import snapshot
 from choicegraph.errors import SpecError
 from projects import write_project
@@ -66,7 +66,7 @@ def test_aggregates_over_back_and_many_links(tmp_path, monkeypatch, batch):
     assert t["with_car_owners"].to_list() == [2, 1, 0]
 
 
-def test_lint_checks_rows_and_their_columns(tmp_path):
+def test_check_checks_rows_and_their_columns(tmp_path):
     assert not describe(make(tmp_path)).problems
     bad = ENTITIES.replace("count(members, worker)", "count(members, works)").replace(
         "count(participants)", "count(people)"

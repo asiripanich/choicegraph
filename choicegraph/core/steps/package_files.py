@@ -132,7 +132,7 @@ def _load_package(
 
 def own_summaries(folders: Sequence[Path], packages: Iterable[str]) -> dict[tuple[str, str], Summary]:
     """(package, name) -> the summaries that a project's own files say, not those of the projects it extends. folders: the project,
-    then those. A file that does not read has none: `lint` says what is wrong with it."""
+    then those. A file that does not read has none: `check` says what is wrong with it."""
     out: dict[tuple[str, str], Summary] = {}
     for package in packages:
         own = Path(folders[0]) / "packages" / package / "models" / "summaries.yaml"

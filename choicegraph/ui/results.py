@@ -17,7 +17,7 @@ from ..errors import SpecError
 from .runner import summarise
 
 if TYPE_CHECKING:
-    from ..core.lint.graph import SystemGraph
+    from ..core.check.graph import SystemGraph
 
 ROWS = 300  # rows of a table sent to the page
 

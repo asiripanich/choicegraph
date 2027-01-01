@@ -46,10 +46,10 @@ A model that you fitted to a survey in another way is written here by the app: [
    specs: car_nest
    ```
 
-Then check it, run it and compare it as any other scenario. `lint` checks the copied model as it checks the project's own, and `config` lists each file that the scenario brings:
+Then check it, run it and compare it as any other scenario. `check` checks the copied model as it checks the project's own, and `config` lists each file that the scenario brings:
 
 ```console
-$ choicegraph lint . --scenario car_nest
+$ choicegraph check . --scenario car_nest
 $ choicegraph run . --scenario car_nest
 $ choicegraph compare car_nest
 ```
@@ -59,7 +59,7 @@ $ choicegraph compare car_nest
 | In the folder | What happens |
 | --- | --- |
 | a spec (`.yaml`) | it stands for the project's file of the same path, for every step, logsum and sample that reads that file |
-| a CSV of coefficients | it is read **as it is**: the rows that `coefficients:` in `project.yaml` changes, those of a calibration too, were for the project's CSV and don't go over this one. `lint` says so |
+| a CSV of coefficients | it is read **as it is**: the rows that `coefficients:` in `project.yaml` changes, those of a calibration too, were for the project's CSV and don't go over this one. `check` says so |
 | a spec without its CSV | it reads the project's coefficients, with the rows that the project changes |
 | another file that one of these specs names | it is read from there |
 

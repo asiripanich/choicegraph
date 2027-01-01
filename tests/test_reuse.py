@@ -7,8 +7,8 @@ import polars as pl
 import pytest
 
 from blockdata import assert_same_run, edit, with_steps
+from choicegraph.core.check.graph import describe
 from choicegraph.core.launch import RunRequest, execute
-from choicegraph.core.lint.graph import describe
 from choicegraph.core.project import load
 from choicegraph.core.reuse import take
 from choicegraph.core.settings.project_decl import ProjectDecl

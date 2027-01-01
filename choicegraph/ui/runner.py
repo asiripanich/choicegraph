@@ -2,7 +2,7 @@
 that makes a batch of test runs (core.batch), each in a child process, as from a shell.
 
 The app runs exactly the commands the person could type (commands.py), and the page shows them, so a run started here is the same
-run, saved to the same `runs/NAME`, with the same lint check before it starts. The app keeps no record of its own: what it shows of a
+run, saved to the same `runs/NAME`, with the same check before it starts. The app keeps no record of its own: what it shows of a
 run comes from the run's folder (run.json, progress.jsonl, run.log) and, until the folder is there, from the child's output.
 
     progress.jsonl  one line per step start, beat (memory every few seconds) and end, from each process of the run

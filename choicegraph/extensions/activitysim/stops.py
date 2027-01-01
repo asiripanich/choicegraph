@@ -213,7 +213,7 @@ def before(step, model, compiled) -> list[str]:
 
 
 def writes(model, options) -> list[str]:
-    """Where the next trip starts and which stops found no zone, for lint and the graph."""
+    """Where the next trip starts and which stops found no zone, for check and the graph."""
     return [f"{model.choosers}.{options['next']}", f"{model.choosers}.failed"]
 
 

@@ -12,8 +12,8 @@ import pytest
 import choicegraph
 import choicegraph.kernels.gather
 from choicegraph import SkimStore, engine
+from choicegraph.core.check.graph import describe
 from choicegraph.core.compile_kernels import Helper, _helper_call, helpers, store_types
-from choicegraph.core.lint.graph import describe
 from choicegraph.core.tables.matrices import sum_trips
 from choicegraph.core.world.catalog import build_catalog, parse_catalog, take_scaling
 from choicegraph.data import PARALLEL_GATHER_MIN, DataContext, PeriodGroups
@@ -456,7 +456,7 @@ def test_trips_between_small_zones_are_summed_between_the_large_ones(two):
     assert out.zone_ids.tolist() == LARGE.tolist() and np.array_equal(m, want)
 
 
-def test_a_project_reads_writes_and_lints_two_zone_levels(folders, tmp_path):
+def test_a_project_reads_writes_and_checks_two_zone_levels(folders, tmp_path):
     """small_zones: in project.yaml, through a model step and a step that writes skims."""
     large, small = folders
     data = (

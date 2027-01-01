@@ -260,7 +260,7 @@ A step runs in the stage of the one it comes after. So one that is put after a s
 
 ![The table persons on the Project tab: the column age open, with its type, its limits and its unit, and 110 as the largest age, which was 120](ui-tables.png)
 
-**Tables and columns**, on the **Project** tab, says what each column of a table holds. A run checks its inputs against it before the first model, and lint checks the
+**Tables and columns**, on the **Project** tab, says what each column of a table holds. A run checks its inputs against it before the first model, and `check` checks the
 formulas. Pick a table at the left, and a column to open its settings.
 
 | Under | You set |
@@ -270,7 +270,7 @@ formulas. Pick a table at the left, and a column to open its settings.
 | **Links** | [which row of another table](concepts/entities.md#links) each row belongs to, or which several rows |
 | **Checks** | a formula that every row should meet, and whether the run stops when one does not |
 
-- **Your region has other codes?** Open the column, and change a code or what it means. Lint then finds the formulas that ask for a code that is gone.
+- **Your region has other codes?** Open the column, and change a code or what it means. `check` then finds the formulas that ask for a code that is gone.
 - **Add** a column, a formula, a link, a check or a table at the end of each part. One that you added has **Delete**, once nothing reads it.
 - **A check of the starter** that does not suit your data can be turned off: **Not checked**.
 
@@ -311,7 +311,7 @@ The mark **input** is on each column that the input files must have, with the fi
 - **Add a flow** for another way to run the project, such as one without the loop for [a calibration](calibration-targets.md#a-project-with-a-demand-and-supply-loop).
   It starts as a copy of the one that shows. Each flow is a tab, and the [Run tab](ui-run.md) runs any of them.
 
-Lint checks each new order: a stage that reads a column before it is written gets a mark in the run order at the left, and its step says what is missing.
+`check` checks each new order: a stage that reads a column before it is written gets a mark in the run order at the left, and its step says what is missing.
 
 ## What an edit writes
 

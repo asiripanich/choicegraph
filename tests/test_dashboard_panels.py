@@ -6,7 +6,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.packages.decl import Declarations
 from choicegraph.core.panels.meaning import Meanings, _says
 from choicegraph.core.panels.offered import writers_of

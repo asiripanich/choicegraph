@@ -50,7 +50,7 @@ steps:
 
 ActivitySim's code between its models ships whole too, as steps that need no spec, such as `initialize_vehicles`
 above. A package lists one by its name like any other; the step says what it reads and writes. One that has
-settings takes them from its own file, and `lint` checks them:
+settings takes them from its own file, and `check` checks them:
 
 ```yaml
 # models/school_escort_tours.yaml

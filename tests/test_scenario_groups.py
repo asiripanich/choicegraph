@@ -11,8 +11,8 @@ import choicegraph
 from choicegraph.chat.chat import Chat
 from choicegraph.cli import main
 from choicegraph.core.batch import _said
+from choicegraph.core.check.graph import describe
 from choicegraph.core.dashboard.board import Board
-from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings.extends import config_rows
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import ChoicegraphError, SpecError
@@ -122,7 +122,7 @@ def test_a_scenario_that_starts_from_another_has_its_groups_too(city):
     assert rows["groups.older.skims.times.*_fare"] == ("0.0", "scenarios/first.yaml")
 
 
-# ------------------------------------------------------------------ what lint says
+# ------------------------------------------------------------------ what check says
 def problems(city, segment, **change) -> str:
     write(city, "tried", groups={segment: change})
     return "\n".join(describe(city, scenario="tried").problems)

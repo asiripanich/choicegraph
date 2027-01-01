@@ -334,7 +334,7 @@ def _reads_by_itself(decl: ProjectDecl) -> bool:
         if ref:
             try:
                 takes = inspect.signature(adapter(decl.folders, ref)).parameters
-            except (SpecError, ValueError):  # a file that does not read; lint says so
+            except (SpecError, ValueError):  # a file that does not read; check says so
                 return True
             if INPUTS_OPTION in takes or "project" in takes:
                 return True

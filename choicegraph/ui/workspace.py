@@ -2,7 +2,7 @@
 it fits. Every answer is plain JSON (dicts and lists).
 
 A step is named `package.label`, as a saved run names it (core.packages.runplan.step_id). The run order is
-`describe()`'s plan, the one lint and `run` use; whether a step fits is what lint says about it. The files are
+`describe()`'s plan, the one check and `run` use; whether a step fits is what check says about it. The files are
 read again whenever one of the project's own files (or a parent's, through `extends:`) has changed, so an edit
 made by hand or by an agent shows on the next request.
 """
@@ -38,9 +38,9 @@ BESIDE = ("calibrations", "estimations")  # the folders of settings that the run
 _GONE = object()  # Workspace._order: the project's own steps: has no entry for the step
 
 if TYPE_CHECKING:
-    from ..core.lint.graph import SystemGraph
-    from ..core.lint.problems import Problem
-    from ..core.lint.ready import ToGet
+    from ..core.check.graph import SystemGraph
+    from ..core.check.problems import Problem
+    from ..core.check.ready import ToGet
     from ..core.packages.decl import Declarations, PackageDecl, StepDecl
     from ..core.packages.step_changes import Names
     from ..core.project import Project
@@ -85,7 +85,7 @@ OPS = {
 class _Loaded:
     decl: "ProjectDecl"
     declarations: "Declarations"
-    graph: "SystemGraph"  # lint's answer: the plan, the steps' nodes, what reads what, the problems
+    graph: "SystemGraph"  # check's answer: the plan, the steps' nodes, what reads what, the problems
     ids: dict[str, tuple[str, int]]  # package.label -> (package, index)
     words: Words  # plain names, from the extensions the project's packages are of
     _names: "dict[str, Names] | None" = None
@@ -129,7 +129,7 @@ class _Loaded:
             packages, found = self.declarations.packages, {}
             for package, i in self.graph.plan.steps:
                 step = packages[package].steps[i]
-                with suppress(ChoicegraphError):  # a model that does not read is one of lint's problems
+                with suppress(ChoicegraphError):  # a model that does not read is one of check's problems
                     if step.micro_only(self.declarations):
                         found[step.label] = True
             self._choose = list(found)
@@ -145,15 +145,15 @@ class _Loaded:
         return self._files
 
     def readers(self) -> dict[Path, dict[str, list[str]]]:
-        """Coefficients file -> name -> the steps that read it, as lint counts them."""
+        """Coefficients file -> name -> the steps that read it, as check counts them."""
         if self._readers is None:
-            from ..core.lint.unread import row_readers
+            from ..core.check.unread import row_readers
             from ..core.steps.step_checks import BAD_SPEC
 
             models = []
             for package, pkg in self.declarations.packages.items():
                 for step in pkg.models:
-                    with suppress(*BAD_SPEC):  # one of lint's problems
+                    with suppress(*BAD_SPEC):  # one of check's problems
                         models.append((f"{package}.{step.label}", step.load()))
             self._readers = row_readers(models)
         return self._readers
@@ -196,13 +196,13 @@ class _State:
     signature: str  # of its files
     error: str | None = None  # project.yaml or a package could not be read at all
     loaded: _Loaded | None = None  # None when error is set
-    checked: bool = True  # False: read again after an edit, with lint's answer from before it
+    checked: bool = True  # False: read again after an edit, with check's answer from before it
     lacks: "list[ToGet]" = field(default_factory=list)  # what a run needed and did not find when it was read
 
 
 @dataclass
 class _Fault:
-    """One of lint's problems."""
+    """One of check's problems."""
 
     text: str
     steps: list[str]  # the steps to mend it in
@@ -242,9 +242,9 @@ class Workspace:
         ] = {}  # the same -> (its files, what its fit found), for the list of them
         self._state: _State | None = None
         self._folders: list[Path] = [self.root]
-        self._answering = False  # in an edit: its answer may come before lint has checked the project again
+        self._answering = False  # in an edit: its answer may come before check has checked the project again
         self._lock = threading.RLock()  # held while the files are read, and from reading to writing in an edit
-        self._checking = threading.Lock()  # held while lint checks the project after an edit; never inside _lock
+        self._checking = threading.Lock()  # held while check checks the project after an edit; never inside _lock
         self.session = Session()  # what the app has written, to show as lines and to undo
         self.turned: Turned | None = None  # a scenario that the app made the project, until it is another's turn
         from .against import Against
@@ -261,7 +261,7 @@ class Workspace:
     # ------------------------------------------------------------------ reading
     def signature(self) -> str:
         """Changes when any config file of the project, or of a project it extends, changes, and when something that a run
-        needs arrives: lint then reads the input files' columns."""
+        needs arrives: check then reads the input files' columns."""
         state = self._state
         return _stamp(self._files_signature(), self._lacks(state.loaded if state is not None else None))
 
@@ -298,7 +298,7 @@ class Workspace:
     def _lacks(self, loaded: _Loaded | None) -> "list[ToGet]":
         """What a run needs and does not find now, whenever the project was read. While the app brings some of it, what it lacked
         before: a file that is there by then may not be whole yet."""
-        from ..core.lint.ready import to_get
+        from ..core.check.ready import to_get
 
         if self.getting.running():
             return self.getting.lacks
@@ -316,7 +316,7 @@ class Workspace:
             yield from settings_files(folder, runs)
 
     def state(self) -> _State:
-        """The project as its files are now. After an edit, lint checks it again here; an edit meanwhile doesn't wait."""
+        """The project as its files are now. After an edit, check checks it again here; an edit meanwhile doesn't wait."""
         with self._lock:
             state = self._current()
             if state.checked or self._answering:
@@ -354,8 +354,8 @@ class Workspace:
         return ProjectDecl.load(self.root, flow=self.flow)
 
     def _reread(self) -> None:
-        """After an edit: the files as they are now, with lint's answer from before it, so that the edit shows at once;
-        the next question has lint check the project again. An edit of the steps themselves is read whole."""
+        """After an edit: the files as they are now, with check's answer from before it, so that the edit shows at once;
+        the next question has the project checked again. An edit of the steps themselves is read whole."""
         old = self._state.loaded if self._state is not None else None
         self._state = None  # unless the files read below, the whole reading says what is wrong
         if old is None:
@@ -372,7 +372,7 @@ class Workspace:
 
     @contextmanager
     def _at_once(self) -> Iterator[None]:
-        """Inside the block, holding the lock, what an edit answers with may be from before lint's next check."""
+        """Inside the block, holding the lock, what an edit answers with may be from before check's next check."""
         with self._lock:
             before, self._answering = self._answering, True  # one such block may stand in another
             try:
@@ -387,7 +387,7 @@ class Workspace:
             yield
 
     def _read(self, sig: str) -> _State:
-        from ..core.lint.graph import describe
+        from ..core.check.graph import describe
         from ..core.packages.runplan import step_id
 
         try:
@@ -398,7 +398,7 @@ class Workspace:
             return _State(sig, error=self._unreadable() or str(exc))
         except (SpecError, OSError, KeyError, ValueError, TypeError) as exc:
             return _State(sig, error=shorter(str(exc), self.root))
-        if any(NOT_YAML in p for p in graph.problems):  # lint goes on without the file; the page keeps what it shows
+        if any(NOT_YAML in p for p in graph.problems):  # check goes on without the file; the page keeps what it shows
             return _State(sig, error=self._unreadable() or graph.problems[0])
         folders = [Path(root) for p in declarations.packages.values() for root in p.roots]
         try:
@@ -436,7 +436,7 @@ class Workspace:
         return p.as_posix()
 
     def _faults(self, loaded: _Loaded) -> list[_Fault]:
-        """Lint's problems, each once: two steps that use one spec have the same one."""
+        """Check's problems, each once: two steps that use one spec have the same one."""
         graph = loaded.graph
         out: dict[str, _Fault] = {}
         for p in graph.problems:
@@ -563,7 +563,7 @@ class Workspace:
     def graph(self, flow: str | None = None) -> dict:
         """The model system as the Run screen draws it, the id each of its steps has in the app, and what is wrong with
         a step. flow: of another flow of run: than the app shows."""
-        from ..core.lint.render import as_dict
+        from ..core.check.render import as_dict
         from ..core.packages.depends import node_id
 
         if (other := self.on_flow(flow)) is not self:
@@ -1443,7 +1443,7 @@ class Workspace:
             return self._flows.setdefault(flow, Workspace(self.root, flow))
 
     def of_flow(self, flow: str) -> dict:
-        """The run order, lint's problems and what a run lacks, of a flow of run:."""
+        """The run order, check's problems and what a run lacks, of a flow of run:."""
         ws = self.on_flow(flow)
         project = ws.project()
         return {
@@ -1621,7 +1621,7 @@ def _run_row(name: str, meta: dict, size: int | None) -> dict:
 
 
 def shorter(message: str, root: Path) -> str:
-    """A lint message with the project's own paths relative to it."""
+    """A check message with the project's own paths relative to it."""
     return _within(message, str(root), "")
 
 
@@ -1639,12 +1639,12 @@ def _coefficients(pkg, spec: Path, name: str) -> Path | None:
 
 
 def _nodes(loaded: _Loaded) -> dict[str, str]:
-    """A step's node in lint's graph -> its id."""
+    """A step's node in check's graph -> its id."""
     return {f"s:{package}:{index}": sid for sid, (package, index) in loaded.ids.items()}
 
 
 def _feeds(graph, node_id: str, names: dict[str, str]) -> dict:
-    """The steps this one reads from and those that read it, with the columns, from lint's dependencies. names:
+    """The steps this one reads from and those that read it, with the columns, from check's dependencies. names:
     node id -> step id."""
 
     def one(other: str, d) -> dict:

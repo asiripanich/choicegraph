@@ -30,7 +30,7 @@ export function RunForm({ data, form, what, setForm, plan, flows, chosen, reads,
   useEffect(() => { if (brings) show(); }, [brings]);  // a new project gets its data: on a phone the panel that says so is closed until asked for
   const before = html`
     ${plan && plan.error ? html`<div class="fit bad">The project does not read, so a run would not start: ${plan.error}</div>` : null}
-    ${problems.length && !brings ? html`<div class="fit bad">Lint found ${plural(problems.length, "problem")}${flows.length > 1 ? ` in flow ${chosen}` : ""}, so a run would stop before it starts.
+    ${problems.length && !brings ? html`<div class="fit bad">Check found ${plural(problems.length, "problem")}${flows.length > 1 ? ` in flow ${chosen}` : ""}, so a run would stop before it starts.
       <${Problems} problems=${problems} open=${open} here=${here} /></div>` : null}
     <${Got} getting=${getting} />
     ${lacks.length ? html`<${ToGet} items=${lacks} getting=${getting} />` : null}`;
@@ -45,7 +45,7 @@ export function RunForm({ data, form, what, setForm, plan, flows, chosen, reads,
       ${from ? html`<${OnlyChanged} ...${{ runs: places, what, form, setForm, holds: data.holds, reads: saved, send, stopped }} />` :
         html`<${Runs} ...${{ data, form, setForm, flows, chosen, choose: plan && plan.choose || [], reads: saved, send, toStudy, stopped }} />`}` :
       calibrates.list ? html`<${CalibrateForm} list=${calibrates.list} name=${calibrates.name} pick=${calibrate} what=${calibrates.what} form=${form} setForm=${setForm} runs=${data.runs} holds=${data.holds} reads=${saved}
-        send=${send} lint=${stopped} open=${open} here=${here} setUp=${setUp} />` : html`<p>Reading…</p>`}`;
+        send=${send} check=${stopped} open=${open} here=${here} setUp=${setUp} />` : html`<p>Reading…</p>`}`;
 }
 
 // in a tab, whose runs go one after the other and stay in its memory: how long they take, and how much room

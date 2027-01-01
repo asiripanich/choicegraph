@@ -55,11 +55,11 @@ cd -
 `cd -` goes back to the repository root. Then:
 
 ```
-uv run choicegraph lint examples/own_code
+uv run choicegraph check examples/own_code
 uv run choicegraph run examples/own_code --inputs-dir /tmp/asim_data --sample 500 --out runs/own
 ```
 
-`lint` needs no data: it checks the project, prints the run order and says which files a run lacks. The first run builds a float32 skim store from `skims.omx`, beside it in `/tmp/asim_data/skims/`, and takes about a minute on 4 cores.
+`check` needs no data: it checks the project, prints the run order and says which files a run lacks. The first run builds a float32 skim store from `skims.omx`, beside it in `/tmp/asim_data/skims/`, and takes about a minute on 4 cores.
 Add `--blocks 2` to run the households in two blocks: the choices, the summaries and the final tables come out the same.
 
 ## Expected output

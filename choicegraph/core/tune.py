@@ -16,8 +16,8 @@ from dataclasses import dataclass, replace
 
 from .. import __version__
 from ..machine import cores as _cores
+from .check.graph import describe
 from .launch import NotRun, RunRequest, compile_ahead, has_loop
-from .lint.graph import describe
 from .parallel import blocks, budget
 from .parallel.block_plan import Plan, make_plan
 from .project import Project
@@ -195,7 +195,7 @@ def _prepare(request: RunRequest) -> tuple[_Trials, int]:
         )
     graph = describe(request.project, request.packages, request.options, flow=request.flow)
     if graph.problems:
-        raise NotRun("lint found problems, so nothing was tried:", graph.problems)
+        raise NotRun("check found problems, so nothing was tried:", graph.problems)
     plan = make_plan(Project(decl, request.packages, request.options, build=False, graph=graph), graph)
     if plan.split is None or plan.problems or plan.whole_because or plan.made:
         why = "; ".join(plan.problems) or plan.whole_because or "households meet in every step, or rows are made first"

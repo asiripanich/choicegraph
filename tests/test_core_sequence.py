@@ -7,7 +7,7 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.errors import DataError, SpecError
 from choicegraph.spec import parse_spec
 from projects import write_project
@@ -153,7 +153,7 @@ def test_the_scheduling_example_of_the_docs_stores_what_it_chooses(tmp_path):
     assert (tours["duration"] == tours["end"] - tours["start"]).all()
 
 
-def test_lint_notes_a_schedule_that_no_column_keeps(tmp_path):
+def test_check_notes_a_schedule_that_no_column_keeps(tmp_path):
     """The run goes well and tours.start, which the project declares, stays empty."""
     path = make(tmp_path / "bare", ["work"])
     assert describe(path).notes == []  # tours has no column for it: only the choice log is wanted

@@ -8,21 +8,21 @@ Each command with its options, as `choicegraph COMMAND --help` prints them.
 
 ```text
 usage: choicegraph [-h] [--version]
-                   {graph,ui,mcp,lint,estimate,config,list,prune,compare,compare
+                   {graph,ui,mcp,check,estimate,config,list,prune,compare,compare
                    activitysim,calibrate,new,copy,promote,import,trace,fetch,status,compile,run,tune,benchmark,study,find,explain,coefficients,spec,tables,schema,skills}
                    ...
 
 Declare, check, draw, run and explain choice models.
 
 positional arguments:
-  {graph,ui,mcp,lint,estimate,config,list,prune,compare,compare activitysim,calibrate,new,copy,promote,import,trace,fetch,status,compile,run,tune,benchmark,study,find,explain,coefficients,spec,tables,schema,skills}
+  {graph,ui,mcp,check,estimate,config,list,prune,compare,compare activitysim,calibrate,new,copy,promote,import,trace,fetch,status,compile,run,tune,benchmark,study,find,explain,coefficients,spec,tables,schema,skills}
     graph               draw the model system: entities, links, models, inputs and run order
     ui                  open the project in the app, in your browser: the run order, each model's
                         utilities and coefficients
     mcp                 let an AI program on this computer, such as the Claude desktop app, read a
                         project's totals, write scenarios and run them (Model Context Protocol;
                         needs choicegraph[mcp])
-    lint                check declarations, models, links and measures without loading data
+    check               check declarations, models, links and measures without loading data
     estimate            experimental: fit a model's coefficients to what a survey's people chose
     config              print what project.yaml resolves to, each value with the file it came from
                         (no run)
@@ -130,14 +130,14 @@ options:
                the AI sees it
 ```
 
-### choicegraph lint
+### choicegraph check
 
 ```text
-usage: choicegraph lint [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME|FILE]
-                        [--calibration NAME] [--option OPTION] [--sample N|PERCENT|IDS]
-                        [--inputs-dir FOLDER] [--skims-dir FOLDER] [--blocks] [-v]
-                        [--estimation NAME]
-                        [project]
+usage: choicegraph check [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME|FILE]
+                         [--calibration NAME] [--option OPTION] [--sample N|PERCENT|IDS]
+                         [--inputs-dir FOLDER] [--skims-dir FOLDER] [--blocks] [-v]
+                         [--estimation NAME]
+                         [project]
 
 positional arguments:
   project               project folder (default: the project this folder is in)

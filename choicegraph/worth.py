@@ -134,7 +134,7 @@ def _parse_check(raw: Any, units: Iterable[str], where: str) -> dict[str, dict[s
             what = "money that a chooser pays, and how much one of it is: {TOLL: 0.01} for a toll in cents"
             if unit == "minutes":
                 what = "minutes on board, and how many one of it is: {TIME: 1}"
-            raise SpecError(f"{where}.{unit}: name a skim of {what}. Lint sees by it that {unit}: is right")
+            raise SpecError(f"{where}.{unit}: name a skim of {what}. Check sees by it that {unit}: is right")
     if other := sorted(set(raw) - set(units)):
         raise SpecError(f"{where}: {', '.join(other)}: there is nothing of this name in the block to check")
     for unit, skims in raw.items():

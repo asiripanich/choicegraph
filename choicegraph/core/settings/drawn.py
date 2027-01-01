@@ -48,7 +48,7 @@ from .ranges import Range, Value
 from .studies import COEFFICIENTS, CONSTANTS, ESTIMATED, ESTIMATIONS, SKIMS, Study, Varied
 
 if TYPE_CHECKING:
-    from ..lint.graph import SystemGraph
+    from ..check.graph import SystemGraph
     from ..packages.decl import PackageDecl
 
 Draws = Mapping[str, Value]  # input -> what a run drew (core.settings.ranges.Range.drawn); ESTIMATED -> its number

@@ -13,8 +13,8 @@ import pytest
 
 import choicegraph
 from choicegraph.cli import build_parser, main as cli
-from choicegraph.core.lint.graph import describe
-from choicegraph.core.lint.render import FORMATS, to_dot, to_html, to_json, to_mermaid, to_svg
+from choicegraph.core.check.graph import describe
+from choicegraph.core.check.render import FORMATS, to_dot, to_html, to_json, to_mermaid, to_svg
 from choicegraph.core.settings.project_decl import ProjectDecl
 from citydata import CITY
 
@@ -63,14 +63,14 @@ def test_the_html_page_holds_everything_it_needs():
 
 
 @pytest.mark.slow
-def test_a_starter_lints_clean_and_draws_in_every_format():
-    g = describe(EXTENSION / "projects" / "sandag")  # the starter mtc lints clean as the parent of the examples
+def test_a_starter_passes_check_and_draws_in_every_format():
+    g = describe(EXTENSION / "projects" / "sandag")  # the starter mtc passes check as the parent of the examples
     assert not g.problems, g.problems
     for draw in FORMATS.values():
         assert draw(g)
 
 
-def test_lint_finds_problems(tmp_path):
+def test_check_finds_problems(tmp_path):
     root = tmp_path / "city"
     shutil.copytree(CITY, root)
     model = root / "packages" / "landuse" / "models" / "firm_location.yaml"
@@ -80,7 +80,7 @@ def test_lint_finds_problems(tmp_path):
     problems = describe(root).problems
     assert any("'prise'" in p for p in problems)
     assert any("acessibility" in p for p in problems)
-    assert cli(["lint", str(root)]) == 1
+    assert cli(["check", str(root)]) == 1
 
 
 def parsers(parser):
@@ -99,7 +99,7 @@ def test_every_commands_help_formats():
 
 
 def test_cli(tmp_path, capsys):
-    assert cli(["lint", str(CITY)]) == 0
+    assert cli(["check", str(CITY)]) == 0
     capsys.readouterr()
     assert cli(["graph", str(CITY)]) == 0
     assert capsys.readouterr().out.startswith("flowchart LR")

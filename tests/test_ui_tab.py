@@ -411,7 +411,7 @@ def test_the_example_with_roads_has_no_transit_lines_and_its_network_as_csv(with
 
 @pytest.mark.slow  # it reads every model of the MTC starter
 def test_the_example_with_roads_can_run_without_its_transit_lines(with_roads, capsys):
-    assert main(["lint", str(with_roads)]) == 0
+    assert main(["check", str(with_roads)]) == 0
     assert "aequilibrae.assign] → aequilibrae.users → activitysim.outputs" in capsys.readouterr().out
 
 
@@ -503,7 +503,7 @@ def test_an_example_of_an_agency_is_ready_to_run_with_the_skim_store_alone(
         project / "project.yaml"
     ).read_text()
     capsys.readouterr()
-    assert main(["lint", str(project)]) == 0
+    assert main(["check", str(project)]) == 0
     assert f"{name}: no problems" in capsys.readouterr().out
 
 

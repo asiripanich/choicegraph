@@ -9,8 +9,8 @@ import polars as pl
 import pytest
 
 import choicegraph
+from choicegraph.core.check.graph import describe
 from choicegraph.core.choices.choice import ChoiceResult
-from choicegraph.core.lint.graph import describe
 from choicegraph.errors import DataError, SpecError
 from choicegraph.extensions.activitysim.location import merge_results
 from projects import rewrite
@@ -93,7 +93,7 @@ def test_option_errors(tmp_path):
         project = make(tmp_path / str(i), solve, with_)
         with pytest.raises(SpecError, match=msg):
             choicegraph.open(project).simulate()
-        assert any(re.search(msg, p) for p in describe(project).problems), msg  # lint says so before the run
+        assert any(re.search(msg, p) for p in describe(project).problems), msg  # check says so before the run
 
 
 def test_keep_stores_a_logsum_at_the_zone_each_chose(tmp_path):

@@ -3,7 +3,7 @@ before anything runs.
 
 `make_plan` loads no data and starts no process. It finds the steps where households meet, says which steps run
 together, in the blocks, once a pass of a loop or after the blocks, and refuses what a block cannot do, naming the steps
-(`Plan.problems`). The run (core.parallel.blocks, core.parallel.passes, core.parallel.combine), the budget and `lint
+(`Plan.problems`). The run (core.parallel.blocks, core.parallel.passes, core.parallel.combine), the budget and `check
 --blocks` only read the plan.
 
     shared      the first steps, up to the last where households meet before any step makes tours or trips
@@ -35,7 +35,7 @@ from ..tables.summaries import whole_region
 from ..world.links import partitioned_entities
 
 if TYPE_CHECKING:
-    from ..lint.graph import SystemGraph
+    from ..check.graph import SystemGraph
     from ..packages.runplan import PlanLoop, RunPlan
     from ..project import Project
 
@@ -194,7 +194,7 @@ class Plan:
         return [s for s in self.steps if s.phase == phase]
 
     def lines(self) -> list[str]:
-        """What `run` prints and `lint --blocks` shows: where the blocks start and what is put off."""
+        """What `run` prints and `check --blocks` shows: where the blocks start and what is put off."""
         out = []
         split = self.split
         shared = self.in_phase(SHARED)

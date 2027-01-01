@@ -6,7 +6,7 @@ import polars as pl
 import pytest
 import yaml
 
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.settings import coefficient_rows, studies
 from choicegraph.core.settings.drawn import Changes
 from choicegraph.core.settings.project_decl import ProjectDecl

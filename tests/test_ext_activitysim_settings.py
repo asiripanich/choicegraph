@@ -1,4 +1,4 @@
-"""The settings under a kind's with: lint reports a wrong one, naming the model and the kind, before any run."""
+"""The settings under a kind's with: check reports a wrong one, naming the model and the kind, before any run."""
 
 import re
 
@@ -15,7 +15,7 @@ import participation_project as participation
 import pnr_capacity_project as pnr
 import shadow_project as location
 import stops_project as stops
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.errors import SpecError
 
 GEN = generation.WITH[:-1]  # the closing brace left off, for one setting more
@@ -30,7 +30,7 @@ def _gen(old: str, new: str) -> str:
     return generation.WITH.replace(old, new)
 
 
-def test_lint_reports_a_wrong_setting(tmp_path):
+def test_check_reports_a_wrong_setting(tmp_path):
     rows = [
         (allocation, "{prefix: x}", "with: takes levels .*; missing: levels"),
         (allocation, "{levels: [1], bogus: 1}", "unknown: bogus"),
@@ -83,7 +83,7 @@ def test_lint_reports_a_wrong_setting(tmp_path):
         _reports(tests.make(tmp_path / str(i), with_=with_), says)
 
 
-def test_lint_reports_a_wrong_park_and_ride_setting(tmp_path):
+def test_check_reports_a_wrong_park_and_ride_setting(tmp_path):
     rows = [
         ("{other: 1}", "with: takes pnr: .* or cars: .*; unknown: other"),
         ("{pnr: {modes: [PNR]}}", "pnr: needs modes, spaces and full"),
@@ -96,7 +96,7 @@ def test_lint_reports_a_wrong_park_and_ride_setting(tmp_path):
         _reports(pnr.make(tmp_path / str(i), with_), says)
 
 
-def test_lint_reports_a_wrong_setting_of_shared_cars(tmp_path):
+def test_check_reports_a_wrong_setting_of_shared_cars(tmp_path):
     rows = [
         ("{cars: [DRIVE]}", "with: takes cars: {modes: .*}, not cars: .'DRIVE'"),
         ("{cars: {mode: [DRIVE]}}", "with: takes cars: {modes: .*; unknown: mode; missing: modes"),
@@ -109,7 +109,7 @@ def test_lint_reports_a_wrong_setting_of_shared_cars(tmp_path):
         _reports(cars.make(tmp_path / str(i), with_), says)
 
 
-def test_lint_reports_a_model_that_can_not_share_the_cars(tmp_path):
+def test_check_reports_a_model_that_can_not_share_the_cars(tmp_path):
     never = (
         "with: cars: the model never reads chooser.car_available; write it in the availability: of each of its modes"
     )
@@ -122,14 +122,14 @@ def test_lint_reports_a_model_that_can_not_share_the_cars(tmp_path):
         _reports(cars.make(tmp_path / str(i), **made), says)
 
 
-def test_lint_reports_settings_of_a_kind_that_takes_none(tmp_path):
+def test_check_reports_settings_of_a_kind_that_takes_none(tmp_path):
     root = leg_departures.make(tmp_path)
     package = root / "packages" / "travel" / "package.yaml"
     package.write_text(package.read_text().replace("    as: depart\n", "    as: depart\n    with: {hours: 1}\n"))
     _reports(root, "takes no with:; unknown: hours")
 
 
-def test_a_column_that_nothing_makes_is_named_by_lint_and_by_the_run(tmp_path):
+def test_a_column_that_nothing_makes_is_named_by_check_and_by_the_run(tmp_path):
     lacks = "mandatory_tour_frequency: the mtf_alts table lacks columns .'%s'"
     for i, (tests, with_, column, says) in enumerate(
         [

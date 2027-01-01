@@ -8,7 +8,7 @@ import pytest
 
 from choicegraph import SpecError
 from choicegraph.cli import main
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.schema import problems
 from choicegraph.skimstore import SkimStoreWriter
 from choicegraph.spec import parse_spec
@@ -88,7 +88,7 @@ def test_schema_takes_skim_sets():
     assert problems(_raw({"car": {"back": "X"}}), "model")
 
 
-def test_lint_checks_skim_names_against_the_stores(tmp_path, capsys):
+def test_check_checks_skim_names_against_the_stores(tmp_path, capsys):
     root = tmp_path / "city"
     shutil.copytree(CITY, root, ignore=shutil.ignore_patterns("__pycache__"))
     with (root / "project.yaml").open("a") as f:
@@ -100,7 +100,7 @@ def test_lint_checks_skim_names_against_the_stores(tmp_path, capsys):
     assert not describe(root, options={"skims_dir": "full"}).problems
     with SkimStoreWriter(root / "short" / "base", [1, 2]) as w:
         w.add("dist", "AM", np.zeros((2, 2)))
-    assert main(["lint", str(root), "--skims-dir", str(root / "short")]) == 1
+    assert main(["check", str(root), "--skims-dir", str(root / "short")]) == 1
     assert "reads skims that no store holds" in capsys.readouterr().out
 
 

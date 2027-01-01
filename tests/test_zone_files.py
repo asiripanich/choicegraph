@@ -13,8 +13,8 @@ import numpy as np
 import polars as pl
 import pytest
 
+from choicegraph.core.check.graph import describe
 from choicegraph.core.diary import shapes
-from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings import zone_files
 from choicegraph.core.settings.zone_files import EARTH, System, of_wkt
 from choicegraph.errors import DataError
@@ -379,7 +379,7 @@ DATA = 'import polars as pl\n\ndef build(world, **_):\n    world.add("zones", pl
 STEP = "  - {python: steps.nothing, stage: first, reads: [zones.area], writes: [log]}\n"
 
 
-def test_lint_says_what_is_wrong_with_the_file(tmp_path):
+def test_check_says_what_is_wrong_with_the_file(tmp_path):
     def notes(name, more=""):
         text = f"seed: 1\nmap: {{zones: inputs/{name}, id: TAZ{more}}}\n"
         root = tmp_path / re.sub(r"\W", "", name + more)

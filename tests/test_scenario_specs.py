@@ -9,7 +9,7 @@ import yaml
 import choicegraph
 from choicegraph.cli import main
 from choicegraph.core import batch
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.saved import runs
 from choicegraph.core.saved.beside import edited_between
 from choicegraph.core.saved.results import Results
@@ -76,7 +76,7 @@ def test_a_model_reads_the_scenarios_spec_and_its_coefficients_whole(city):
     assert got.sort("key", "alternative").equals(want.sort("key", "alternative"))
 
 
-def test_lint_checks_the_model_it_brings_and_says_what_no_longer_counts(city):
+def test_check_checks_the_model_it_brings_and_says_what_no_longer_counts(city):
     g = describe(city, scenario="fewer")
     assert g.problems == []
     assert [n.partition("project.yaml")[2] for n in g.notes if "(specs:)" in n] == [

@@ -108,7 +108,7 @@ def _spelt(periods: list | dict) -> dict[str, str]:
 
 
 def check(opts: dict, decl, known) -> list[str]:
-    """What lint says about the settings: the od_matrices step they name and the classes their tables name."""
+    """What check says about the settings: the od_matrices step they name and the classes their tables name."""
     classes = decl.matrix_classes(opts["matrices"])
     if classes is None:  # no such matrices, which the step's reads: say
         return []
@@ -146,7 +146,7 @@ def write_trip_matrices(step: StepContext) -> None:
     name = opts["matrices"]
     od = step.matrices(name)
     classes = step.declarations.matrix_classes(name)  # so that a class with no trips is written too
-    assert classes is not None  # lint and the run's check of reads: say so before
+    assert classes is not None  # check and the run's check of reads: say so before
     by_period = "files" in opts
     if by_period:  # one file a period, a matrix a class
         periods = [str(p) for p in opts["files"]]

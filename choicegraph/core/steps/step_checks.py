@@ -1,6 +1,6 @@
 """What a step's settings, spec and code name, checked against what the project has.
 
-`core.lint.graph.describe` makes a `StepChecks` for each step of a project and hands it to the step (core.steps.steps),
+`core.check.graph.describe` makes a `StepChecks` for each step of a project and hands it to the step (core.steps.steps),
 which draws its box and its edges with it and reports what does not fit. Nothing is run: a step's Python is read with
 ast.
 """
@@ -38,7 +38,7 @@ from ..tables.matrices import OD_MATRICES
 from ..world.links import relations_of
 
 if TYPE_CHECKING:
-    from ..lint.graph import SystemGraph
+    from ..check.graph import SystemGraph
 
 Step = TypeVar("Step")
 
@@ -357,7 +357,7 @@ def read_code(pkg: PackageDecl, dotted: str) -> Code:
     return Code() if path is None else _read_code(path.read_text(encoding="utf-8"), path, fn)
 
 
-@lru_cache(maxsize=512)  # a lint asks for each step's several times, and each time walks the whole file
+@lru_cache(maxsize=512)  # a check asks for each step's several times, and each time walks the whole file
 def _read_code(source: str, path: Path, fn: str) -> Code:
     """read_code for the function `fn` of a file that says `source`."""
     out = Code()

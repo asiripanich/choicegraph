@@ -32,7 +32,7 @@ KEYS = ("purpose", "destination", "max_iterations")  # its with:
 
 
 def check(options: dict, decl: Declarations, known: Callable[[str], set[str]] | None = None) -> list[str]:
-    """What lint says about the settings: whether the two steps they name are there."""
+    """What check says about the settings: whether the two steps they name are there."""
     return settings.not_model_steps(decl, {f"with: {k}:": options[k] for k in ("purpose", "destination")})
 
 

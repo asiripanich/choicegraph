@@ -8,8 +8,8 @@ import pytest
 
 import choicegraph
 from choicegraph.cli import main
+from choicegraph.core.check.graph import describe
 from choicegraph.core.choices.entity_choice import _with_measures, parse_entity_choice
-from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
 from citydata import CITY
@@ -166,7 +166,7 @@ def test_what_a_filter_reads_through_a_link_is_read_by_its_step(tmp_path, capsys
         ("firms", "buildings[count(tenants) > 0]", r"cannot count or sum other rows: 'count\(tenants\)'; make it a"),
     ],
 )
-def test_lint_checks_the_filters_of_a_choice_among_entities(tmp_path, chooser, alternatives, says):
+def test_check_checks_the_filters_of_a_choice_among_entities(tmp_path, chooser, alternatives, says):
     (problem,) = describe(firms(tmp_path, chooser, alternatives)).problems
     assert re.search(says, str(problem))
 

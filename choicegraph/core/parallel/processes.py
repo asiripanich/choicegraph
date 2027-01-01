@@ -101,7 +101,7 @@ Work = Callable[[int, int, Job, Team], Any]
 
 # --------------------------------------------------------------------------- specs for the blocks
 def hand_over_specs() -> Path | None:
-    """Write the specs and compiled models this process holds (lint read them all) to a file that every block
+    """Write the specs and compiled models this process holds (check read them all) to a file that every block
     takes over as it starts (`Job.specs`): a spawned process starts with nothing, and parsing and
     compiling a project's specs again costs each block seconds. The file's path, for the caller to remove when
     the run ends; None when there was nothing to write.

@@ -1,10 +1,10 @@
-"""A python step names what it reads and writes (reads:, writes:); lint checks the
+"""A python step names what it reads and writes (reads:, writes:); check checks the
 names and the code, and the step can touch nothing else while it runs."""
 
 import pytest
 
 import choicegraph
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.packages.contract import Contract
 from choicegraph.core.steps.package_files import load_package
 from choicegraph.core.steps.steps import PythonStep
@@ -221,7 +221,7 @@ def test_a_step_touches_only_what_it_names(tmp_path, target, reads, writes, matc
         run(proj)
 
 
-def test_lint_compares_the_code_with_the_names(tmp_path):
+def test_check_compares_the_code_with_the_names(tmp_path):
     problems = describe(project(tmp_path, "renumber", "[persons]", "[persons.worker]")).problems
     assert any("its code reads tours, which is not under reads:" in p for p in problems)
     assert any("its code writes columns of tours, which is not under writes:" in p for p in problems)

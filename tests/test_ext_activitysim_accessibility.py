@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 import choicegraph
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.steps.team import _Member
 from citydata import copy_city
 

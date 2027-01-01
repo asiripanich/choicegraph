@@ -274,7 +274,7 @@ class PackageDecl:
         default_factory=dict
     )  # its targets:, by the summary's name (core.tables.targets)
     # of those, the ones a project takes from the projects it extends, unchanged (summaries, targets), and its own
-    # summaries that replace one of theirs of the same name (core.lint.graph leaves out a parent's it cannot work out)
+    # summaries that replace one of theirs of the same name (core.check.graph leaves out a parent's it cannot work out)
     inherited: frozenset[str] = frozenset()
     inherited_targets: frozenset[str] = frozenset()
     redefined: frozenset[str] = frozenset()
@@ -286,7 +286,7 @@ class PackageDecl:
     modules: dict[str, ModuleType] = field(default_factory=dict, repr=False)  # its Python files read so far, by name
 
     def without(self, names) -> PackageDecl:
-        """The package without these summaries and their targets (core.lint.graph finds the ones a run cannot work
+        """The package without these summaries and their targets (core.check.graph finds the ones a run cannot work
         out)."""
         if not names or not set(names) & set(self.summaries):
             return self
@@ -516,7 +516,9 @@ class Declarations:
                     "delete not_imported:"
                 )
             known = set(e.columns) | set(e.derived) | {link.name for link in self.one_links(e.name)}
-            for d in e.of_groups:  # what is wrong with these is said at the scenario's line (core.settings.groups.lint)
+            for (
+                d
+            ) in e.of_groups:  # what is wrong with these is said at the scenario's line (core.settings.groups.check)
                 self.constants_read |= cexpr.constants_read(cexpr.parse(e.derived[d]))
             formulas = [(d, src) for d, src in e.derived.items() if d not in e.of_groups]
             formulas += [(f"checks[{i}]", c.that) for i, c in enumerate(e.checks)]

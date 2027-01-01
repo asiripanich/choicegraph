@@ -173,8 +173,8 @@ def _plain(text: str) -> str:
     return ast.dump(cexpr.parse(text))
 
 
-# --------------------------------------------------------------------------- lint
-def lint(chain: list[Layer], decl: Declarations, made: Mapping[str, set[str]]) -> list[str]:
+# --------------------------------------------------------------------------- check
+def check(chain: list[Layer], decl: Declarations, made: Mapping[str, set[str]]) -> list[str]:
     """Everything that is wrong with the segments of the project and the projects it extends, each with its file and line.
     made: the columns that steps make, by table. A file that is not made as one of segments is told by its schema."""
     out: list[str] = []
@@ -209,14 +209,14 @@ def constants_read(chain: list[Layer]) -> set[str]:
                 for text in _parsed(layer.folder / FILE, name, body, lines).filters.values():
                     out |= cexpr.constants_read(cexpr.parse(text))
         except SpecError:
-            continue  # `lint` says what is wrong with it
+            continue  # `check` says what is wrong with it
     return out
 
 
 def problems(segment: Segment, decl: Declarations, made: Mapping[str, set[str]] | None = None) -> list[str]:
     """What is wrong with the segment for this project: a table that belongs to no household, a column or a constant it does
     not have, a value that is not one of a column's codes, a filter that is not true or false.
-    made: the columns that steps make, by table, as lint finds them; without it the steps are asked (`made_by_steps`)."""
+    made: the columns that steps make, by table, as check finds them; without it the steps are asked (`made_by_steps`)."""
     if made is None:
         wrong = problems(segment, decl, {})
         return problems(segment, decl, made_by_steps(decl)) if wrong else wrong  # it takes reading the steps' files
@@ -256,7 +256,7 @@ def problems(segment: Segment, decl: Declarations, made: Mapping[str, set[str]] 
 
 def made_by_steps(decl: Declarations) -> dict[str, set[str]]:
     """The columns that the project's steps make, by table, `*` for any table: what a step or its kind says it writes, a
-    model's as:, the times that a sequence keeps, and the names in the code of a step that attaches columns. Lint finds
+    model's as:, the times that a sequence keeps, and the names in the code of a step that attaches columns. Check finds
     the same as it goes through the steps; this is for a question about a segment alone."""
     out: dict[str, set[str]] = {}
     for package in decl.packages.values():
@@ -273,7 +273,7 @@ def made_by_steps(decl: Declarations) -> dict[str, set[str]]:
                 elif isinstance(step, PythonStep) and not isinstance(step, ShippedStep):
                     function = step.target
             except BAD_SPEC:
-                pass  # `lint` says what is wrong with it
+                pass  # `check` says what is wrong with it
             code = read_code(package, function) if function else Code()
             says += [{table: frozenset(code.strings)} for table, verb in code.writes if verb == "attach"]
             for table, columns in ((t, c) for each in says for t, c in each.items()):
@@ -379,7 +379,7 @@ def _chosen(decl: Declarations) -> dict[tuple[str, str], _Texts]:
             try:
                 model = step.load()
             except BAD_SPEC:
-                continue  # `lint` says what is wrong with it
+                continue  # `check` says what is wrong with it
             at, label = (getattr(model, "chooser", None) or model.choosers, step.as_column[0]), step.as_column[1]
             listed = isinstance(model, ChoiceModel) and model.alternatives_from is None  # or they are rows of a table
             names = {a.name for a in model.alternatives} if listed else set()

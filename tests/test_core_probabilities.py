@@ -7,7 +7,7 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.errors import SpecError
 from choicegraph.spec_files import load_spec
 from projects import write_project
@@ -117,7 +117,7 @@ def test_spec_reads_the_table(tmp_path):
     assert listed.alternative_names == ("school", "work", "shop")
 
 
-def test_lint_reads_the_lookup(tmp_path):
+def test_check_reads_the_lookup(tmp_path):
     g = describe(make(tmp_path))
     assert not g.problems
     assert any("draws from purpose.csv by adult, worker, age" in str(n.detail) for n in g.nodes.values())
