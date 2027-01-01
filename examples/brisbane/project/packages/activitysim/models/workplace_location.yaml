@@ -5,7 +5,7 @@ filter: chooser.is_worker
 alternatives_from: zones
 od: {orig: chooser.home_zone_id, period: MD}
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
-sample: {size: 30, leave_out: [part_time_km, female_km, to_city], cap_at_available: true}
+sample: {size: 30, spec: workplace_location_sample.yaml, cap_at_available: true}
 prepare:
   derived:   # what the mode choice logsum reads
     purpose: "'work'"

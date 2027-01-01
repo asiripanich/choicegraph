@@ -1,0 +1,26 @@
+# Draws the 30 zones that a worker chooses among. It is workplace_location with a price on each km in place of the logsum of mode choice,
+# which takes long to compute. Without that price the draws go too far away, and the modelled ways to work become 2 km too long. The prices
+# are about what the km take on in a fit without the logsum. They need not be exact: the choice among the 30 corrects for the draws.
+unit: persons
+filter: chooser.is_worker
+alternatives_from: zones
+od: {orig: chooser.home_zone_id, period: MD}
+coefficients: workplace_location.csv
+
+keys:   # each line of work has its own places, its own way with distance and its own share in the city
+  job: {from: chooser.job, values: [education, health, shops, trades, office, rest]}   # shops: with cafes, restaurants and hotels
+
+attributes:
+  km: od.CAR_DIST
+utilities:
+  - -0.35 * min(km, 2)   # this and the next three stand for the logsum
+  - -0.09 * clip(km - 2, 0, 8)
+  - -0.08 * clip(km - 10, 0, 15)
+  - -0.06 * max(km - 25, 0)
+  - p.km_2_10[job] * clip(km - 2, 0, 8)
+  - p.km_10_25[job] * clip(km - 10, 0, 15)
+  - p.km_25_up * max(km - 25, 0)
+  - p.same_zone * (chooser.home_zone_id == dest.zone_id)
+  - >-
+    log(1 + p.size_offices[job] * dest.offices + p.size_shops[job] * dest.shops + p.size_food[job] * dest.food + p.size_health[job] * dest.health + p.size_personal[job] * dest.personal + p.size_leisure[job] * dest.leisure + p.size_schools[job] * dest.schools + p.size_colleges[job] * dest.colleges)
+availability: dest.any_place

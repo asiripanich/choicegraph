@@ -108,6 +108,9 @@ parent works. Of other children it is 2 of 100. So workplaces are chosen first, 
   for shops and cafes.
 - **Who works at home more days lives further from work.** A kilometre counts a little less for each day at home.
 
+**Which zones does a worker choose among?** A run draws 30 of the 2,121, with a simpler model that has a price on each km in place of the logsum of mode choice. With nothing in its
+place the draws go too far, and the mean way to work is 21.3 km for the survey's workers, who travel 18.6. With the price it is 18.8, and 19.0 among every zone.
+
 **Are commutes learned too short?** The survey knows a workplace only for people who went there that day, and those who stay at home more often live further away. We gave the people who were seen the weight of
 those like them who were not: by days at home, hours, industry, sex and year. The mean way to work grows from 18.6 to 18.8 km, so hardly. Nothing here can correct for what the survey does not ask.
 

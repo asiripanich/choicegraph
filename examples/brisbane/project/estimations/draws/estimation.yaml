@@ -1,0 +1,6 @@
+# Where people work, fitted alone and over every zone, so that its specifications are compared on the same choices.
+survey: ../../../survey
+models:
+  workplace_location: {observed: persons.workplace_seen}
+parameters:   # each coefficient by itself
+- {rows: {workplace_location: "*"}, group: each}

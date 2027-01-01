@@ -1,0 +1,57 @@
+# Where a worker has the workplace, also one who works at home five days a week: some of them go there on the day. The map counts
+# businesses, not the people who work in them, until the census is in: `to_city` stands for the large offices of the centre.
+unit: persons
+filter: chooser.is_worker
+alternatives_from: zones
+od: {orig: chooser.home_zone_id, period: MD}
+sample: {size: 30}
+prepare:
+  derived:   # what the mode choice logsum reads
+    purpose: "'work'"
+    origin: home_zone_id
+    out_period: "'AM'"
+    in_period: "'PM'"
+    joint: "False"
+    children_in_car: 0   # who drives whom to school is chosen later
+    ways_driven: 0
+    no_parent_drives: "False"
+    party: 1
+    parent_mode: "''"
+    hhsize: household.hhsize
+    no_cars: household.no_cars
+    few_cars: household.few_cars
+    car_available: household.auto_ownership > 0
+    after_covid: household.after_covid
+    cheap_fares: household.cheap_fares
+    destination: home_zone_id   # replaced by each zone in turn
+    part_time: pemploy == 2
+    shops: industry == 'retail' or industry == 'accom'
+    trades: industry == 'construction' or industry == 'transport' or industry == 'manufacturing' or industry == 'utilities' or industry == 'mining' or industry == 'agriculture' or industry == 'wholesale'
+    office: industry == 'financial' or industry == 'it' or industry == 'professional' or industry == 'publicAdmin' or industry == 'admin'
+    job: where(industry == 'education' or industry == 'health', industry, where(shops, 'shops', where(trades, 'trades', where(office, 'office', 'rest'))))
+    days_at_home: where(home_worker, 0, home_days)
+
+keys:   # each line of work has its own places, its own way with distance and its own share in the city
+  job: {from: chooser.job, values: [education, health, shops, trades, office, rest]}   # shops: with cafes, restaurants and hotels
+
+attributes:
+  km: od.CAR_DIST
+utilities:
+  - p.km_0_2[job] * min(km, 2)
+  - p.km_2_10[job] * clip(km - 2, 0, 8)
+  - p.km_10_25[job] * clip(km - 10, 0, 15)
+  - p.km_25_up * max(km - 25, 0)
+  - p.same_zone * (chooser.home_zone_id == dest.zone_id)
+  - >-
+    log(1 + p.size_offices[job] * dest.offices + p.size_shops[job] * dest.shops + p.size_food[job] * dest.food + p.size_health[job] * dest.health + p.size_personal[job] * dest.personal + p.size_leisure[job] * dest.leisure + p.size_schools[job] * dest.schools + p.size_colleges[job] * dest.colleges)
+  - p.to_city[job] * dest.in_city
+labels:
+  distance: [CAR_DIST]
+  home zone: [same_zone]
+  places to work: [offices]
+  city centre: [to_city]
+availability: dest.any_place
+# A run sends as many workers to each zone as it has of the region's jobs (../../../../jobs.py). Estimation leaves this out.
+shadow_pricing:
+  method: expected
+  supply: dest.jobs
