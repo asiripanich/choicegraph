@@ -951,13 +951,21 @@ def add_mcp(commands: argparse._SubParsersAction) -> None:
         default="",
         help="what you call the project in the chat, such as brisbane, when you connect several; the AI sees it",
     )
+    p.add_argument(
+        "--share-survey",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="let the AI see records of this survey, not only its shares (give it once for each survey). They go to the company "
+        "behind the AI assistant, which the survey's agreement may forbid",
+    )
     p.set_defaults(fn=cmd_mcp)
 
 
 def cmd_mcp(args) -> int:
     from .chat.connect import serve  # here: the other commands do without it
 
-    return serve(args.project or ".", flow=args.flow, name=args.name)
+    return serve(args.project or ".", flow=args.flow, name=args.name, share=args.share_survey)
 
 
 def add_check(commands: argparse._SubParsersAction) -> None:

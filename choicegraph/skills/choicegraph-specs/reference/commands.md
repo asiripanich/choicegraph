@@ -118,19 +118,22 @@ options:
 ### choicegraph mcp
 
 ```text
-usage: choicegraph mcp [-h] [--flow FLOW] [--name NAME] [project]
+usage: choicegraph mcp [-h] [--flow FLOW] [--name NAME] [--share-survey NAME] [project]
 
 Let an AI assistant on this computer use a project: it reads totals, writes new scenarios and runs
 them. The program starts this command by itself; type it in a terminal to read how to connect one.
 
 positional arguments:
-  project      project folder (default: the project this folder is in)
+  project              project folder (default: the project this folder is in)
 
 options:
-  -h, --help   show this help message and exit
-  --flow FLOW  the flow of run: to use, by name (default: the first one in project.yaml)
-  --name NAME  what you call the project in the chat, such as brisbane, when you connect several;
-               the AI sees it
+  -h, --help           show this help message and exit
+  --flow FLOW          the flow of run: to use, by name (default: the first one in project.yaml)
+  --name NAME          what you call the project in the chat, such as brisbane, when you connect
+                       several; the AI sees it
+  --share-survey NAME  let the AI see records of this survey, not only its shares (give it once
+                       for each survey). They go to the company behind the AI assistant, which the
+                       survey's agreement may forbid
 ```
 
 ### choicegraph check
