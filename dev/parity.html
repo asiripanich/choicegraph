@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/5a0b8a7256ffd4d403a9634e3705c7d9da4313a4">5a0b8a7</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/bf5ff3cfd19746216c775ca7e331871e48e3b911">bf5ff3c</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -457,69 +457,165 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="match-with-activitysim">
 <h1>Match with ActivitySim<a class="headerlink" href="#match-with-activitysim" title="Link to this heading">¶</a></h1>
-<p><strong>choicegraph makes the same choices as ActivitySim 1.6.0 from the same specs, but for faults of ActivitySim's own that we know of.</strong> Three
-checks of the <a class="reference internal" href="extensions/activitysim/index.html"><span class="std std-doc">MTC starter project</span></a> show it, from the closest to the widest. To check a project of your
+<p><strong>With the Bay Area's model, the <a class="reference internal" href="extensions/activitysim/index.html"><span class="std std-doc">MTC starter project</span></a>, choicegraph 0.7.0 makes the same choices as ActivitySim 1.6.0, but for faults of ActivitySim's own that we know of.</strong> Three
+checks show it, from the closest to the widest. To check a project of your
 own, see <a class="reference internal" href="import-check.html#check-that-it-chooses-the-same"><span class="std std-ref">Check that it chooses the same</span></a>.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
 <tr class="row-odd"><th class="head"><p>Check</p></th>
-<th class="head"><p>Result</p></th>
+<th class="head"><p>What it can find</p></th>
+<th class="head"><p>Result for 0.7.0</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><strong>Same random draws</strong>, 10,000 households, every step</p></td>
-<td><p>20 of 24 steps give exactly ActivitySim's choices. The other 4 differ in a few choices (7 to 55), all because of ActivitySim.</p></td>
+<tr class="row-even"><td><p><strong>Same random draws</strong>, 10,000 households</p></td>
+<td><p>Any difference, in any single choice</p></td>
+<td><p>594,746 of 596,631 choices are the same. The other 1,885 (0.3%) come from two faults of ActivitySim's</p></td>
 </tr>
-<tr class="row-odd"><td><p><strong>Whole region</strong>, 2.9 million households, 10 choicegraph runs against 1 ActivitySim run</p></td>
-<td><p>About 3,780 figures compared. Four causes explain every gap; with them removed, the gaps are no bigger than chance. Two more runs on 28 December show nothing new</p></td>
-</tr>
-<tr class="row-even"><td><p><strong>40 seeds a side</strong>, 5,000 households</p></td>
+<tr class="row-odd"><td><p><strong>40 seeds a side</strong>, 5,000 households</p></td>
+<td><p>A model that is off on average</p></td>
 <td><p>342 of 377 summaries within two standard errors, 5 over three: 3 from a fault of ActivitySim's, 2 by chance</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>Whole region</strong>, 2.9 million households</p></td>
+<td><p>Small gaps that only many people show</p></td>
+<td><p>About 3,780 figures compared. Four faults of ActivitySim's explain every gap; without them, the gaps are no bigger than chance</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<section id="same-random-draws-every-step">
-<h2>Same random draws, every step<a class="headerlink" href="#same-random-draws-every-step" title="Link to this heading">¶</a></h2>
-<p>Chance hides small differences, so this check removes it. ActivitySim ran 10,000 households of
-the MTC region with seed 0 and saved its tables after every step. For each step choicegraph
-loaded ActivitySim's tables from just before it, used ActivitySim's own random draw for every
-chooser, and compared each choice. If the specs and the code agree, every choice is the same.
-They are the same in 20 of the 24 steps, including all the location,
-scheduling, tour mode and trip mode choices (logsums within 1e-6).
-<a class="reference internal" href="import-check.html#check-that-it-chooses-the-same"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">activitysim</span></code></span></a> makes the same check on your own
-project. With it the MTC starter and six imported examples were checked again on 28 December, and everything that differs but one
-logsum is again a fault of ActivitySim's (<a class="reference internal" href="import-check.html#what-is-left-in-activitysim-s-examples"><span class="std std-ref">the results</span></a>).</p>
-<p>Four steps differ, because of ActivitySim:</p>
+<section id="same-random-draws-every-model">
+<h2>Same random draws, every model<a class="headerlink" href="#same-random-draws-every-model" title="Link to this heading">¶</a></h2>
+<p>Chance hides small differences, so this check removes it. ActivitySim ran 10,000 households of the MTC region and saved its tables after
+every step. For each model, choicegraph loads ActivitySim's tables from just before it, uses ActivitySim's own random draw for every
+chooser, and compares each choice. If the specs and the code agree, every choice is the same.</p>
+<div class="cg-figure">
+<svg role="img" aria-label="The 28 models of the MTC starter. In 25 every choice is ActivitySim&#x27;s. Three differ, by faults of ActivitySim&#x27;s - joint tour frequency in 2 of 6,505 choices, other tour frequency in 7 of 23,361 and trip mode choice in 1,876 of 95,636." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 744 474" font-family="Inter, system-ui, sans-serif" font-size="12" fill="var(--cg-mid, #5e596b)">
+<rect width="744" height="474" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">Same random draws: does each model choose what ActivitySim chose?</text>
+<rect x="16" y="40" width="12" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="34" y="51">every choice is the same</text>
+<rect x="236" y="40" width="12" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="254" y="51">some differ, by a fault of ActivitySim's</text>
+<rect x="16" y="66" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="28" y="85" fill="var(--cg-ink, #1f1a2e)">school location</text>
+<text x="28" y="103">7,437 the same</text>
+<rect x="196" y="66" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="208" y="85" fill="var(--cg-ink, #1f1a2e)">workplace location</text>
+<text x="208" y="103">13,965 the same</text>
+<rect x="376" y="66" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="388" y="85" fill="var(--cg-ink, #1f1a2e)">auto ownership</text>
+<text x="388" y="103">10,000 the same</text>
+<rect x="556" y="66" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="568" y="85" fill="var(--cg-ink, #1f1a2e)">vehicle type choice</text>
+<text x="568" y="103">17,461 the same</text>
+<rect x="16" y="122" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="28" y="141" fill="var(--cg-ink, #1f1a2e)">free parking</text>
+<text x="28" y="159">13,965 the same</text>
+<rect x="196" y="122" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="208" y="141" fill="var(--cg-ink, #1f1a2e)">cdap</text>
+<text x="208" y="159">26,357 the same</text>
+<rect x="376" y="122" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="388" y="141" fill="var(--cg-ink, #1f1a2e)">mandatory tour frequency</text>
+<text x="388" y="159">15,692 the same</text>
+<rect x="556" y="122" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="568" y="141" fill="var(--cg-ink, #1f1a2e)">mandatory tour scheduling</text>
+<text x="568" y="159">16,305 the same</text>
+<rect x="16" y="178" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="28" y="197" fill="var(--cg-ink, #1f1a2e)">school escorting</text>
+<text x="28" y="215">6,762 the same</text>
+<rect x="196" y="178" width="4" height="48" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="208" y="197" fill="var(--cg-ink, #1f1a2e)">joint tour frequency</text>
+<text x="208" y="215">2 of 6,505 differ</text>
+<rect x="376" y="178" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="388" y="197" fill="var(--cg-ink, #1f1a2e)">joint tour composition</text>
+<text x="388" y="215">585 the same</text>
+<rect x="556" y="178" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="568" y="197" fill="var(--cg-ink, #1f1a2e)">joint tour participation</text>
+<text x="568" y="215">2,108 the same</text>
+<rect x="16" y="234" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="28" y="253" fill="var(--cg-ink, #1f1a2e)">joint tour destination</text>
+<text x="28" y="271">585 the same</text>
+<rect x="196" y="234" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="208" y="253" fill="var(--cg-ink, #1f1a2e)">joint tour scheduling</text>
+<text x="208" y="271">585 the same</text>
+<rect x="376" y="234" width="4" height="48" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="388" y="253" fill="var(--cg-ink, #1f1a2e)">other tour frequency</text>
+<text x="388" y="271">7 of 23,361 differ</text>
+<rect x="556" y="234" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="568" y="253" fill="var(--cg-ink, #1f1a2e)">other tour destination</text>
+<text x="568" y="271">15,174 the same</text>
+<rect x="16" y="290" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="28" y="309" fill="var(--cg-ink, #1f1a2e)">other tour scheduling</text>
+<text x="28" y="327">18,376 the same</text>
+<rect x="196" y="290" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="208" y="309" fill="var(--cg-ink, #1f1a2e)">vehicle allocation</text>
+<text x="208" y="327">105,798 the same</text>
+<rect x="376" y="290" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="388" y="309" fill="var(--cg-ink, #1f1a2e)">tour mode choice</text>
+<text x="388" y="327">32,214 the same</text>
+<rect x="556" y="290" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="568" y="309" fill="var(--cg-ink, #1f1a2e)">atwork subtour frequency</text>
+<text x="568" y="327">11,064 the same</text>
+<rect x="16" y="346" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="28" y="365" fill="var(--cg-ink, #1f1a2e)">atwork subtour destination</text>
+<text x="28" y="383">2,954 the same</text>
+<rect x="196" y="346" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="208" y="365" fill="var(--cg-ink, #1f1a2e)">atwork subtour scheduling</text>
+<text x="208" y="383">2,954 the same</text>
+<rect x="376" y="346" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="388" y="365" fill="var(--cg-ink, #1f1a2e)">atwork subtour mode choice</text>
+<text x="388" y="383">2,954 the same</text>
+<rect x="556" y="346" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="568" y="365" fill="var(--cg-ink, #1f1a2e)">stop frequency</text>
+<text x="568" y="383">30,951 the same</text>
+<rect x="16" y="402" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="28" y="421" fill="var(--cg-ink, #1f1a2e)">trip purpose</text>
+<text x="28" y="439">16,633 the same</text>
+<rect x="196" y="402" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="208" y="421" fill="var(--cg-ink, #1f1a2e)">trip destination</text>
+<text x="208" y="439">16,633 the same</text>
+<rect x="376" y="402" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="388" y="421" fill="var(--cg-ink, #1f1a2e)">trip scheduling</text>
+<text x="388" y="439">83,617 the same</text>
+<rect x="556" y="402" width="4" height="48" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="568" y="421" fill="var(--cg-ink, #1f1a2e)">trip mode choice</text>
+<text x="568" y="439">1,876 of 95,636 differ</text>
+</svg>
+</div>
+<p>24 of the 28 models match in every choice and logsum (logsums to 7e-5 or closer). The other four:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
-<tr class="row-odd"><th class="head"><p>Step</p></th>
-<th class="head"><p>Choices that differ</p></th>
+<tr class="row-odd"><th class="head"><p>Model</p></th>
+<th class="head"><p>What differs</p></th>
 <th class="head"><p>Why</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>Trip mode, trips in school escort bundles</p></td>
-<td><p>14 of 12,024</p></td>
-<td><p>ActivitySim gives the driver the last child's mode (the second cause below), and labels 14 university trips &quot;school&quot;</p></td>
+<tr class="row-even"><td><p>Trip mode choice</p></td>
+<td><p>1,876 of 95,636 choices</p></td>
+<td><p>ActivitySim never gives an escorted child the driver's mode (the second cause below)</p></td>
 </tr>
-<tr class="row-odd"><td><p>School escorting</p></td>
-<td><p>9 of 30,673</p></td>
-<td><p>ActivitySim tests that a work zone is above 0 after zone numbers start at 0, so a worker in the first zone looks like they have no work location</p></td>
+<tr class="row-odd"><td><p>Other (non-mandatory) tour frequency</p></td>
+<td><p>7 of 23,361 choices</p></td>
+<td><p>ActivitySim takes the hours that a tour had before school escorting moved it for busy still</p></td>
 </tr>
-<tr class="row-even"><td><p>Non-mandatory tour frequency</p></td>
-<td><p>7 persons of 58,628</p></td>
-<td><p>ActivitySim keeps a person's old time windows when escorting moved their tour</p></td>
+<tr class="row-even"><td><p>Joint tour frequency</p></td>
+<td><p>2 of 6,505 choices</p></td>
+<td><p>the same</p></td>
 </tr>
-<tr class="row-odd"><td><p>Stop frequency</p></td>
-<td><p>55 of 95,634 trips (origin only)</p></td>
-<td><p>ActivitySim starts an escorted child's first trip home at home, until its trip destination step puts it right</p></td>
+<tr class="row-odd"><td><p>Other (non-mandatory) tour destination</p></td>
+<td><p>1 logsum of 15,174, by 0.007; no choice</p></td>
+<td><p>A random number of its sample lies on the edge between two zones: rounding, on neither side a fault</p></td>
 </tr>
 </tbody>
 </table>
 </div>
+<p>Of the 192 columns that both sides have, 187 hold the same values. The other five are about school escort tours and trips, and
+<a class="reference internal" href="import-check.html#faults-of-activitysim-s-own"><span class="std std-ref">faults of ActivitySim's</span></a> explain each.</p>
+<p>Run the same check on your own project with <a class="reference internal" href="import-check.html#check-that-it-chooses-the-same"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span> <span class="pre">activitysim</span></code></span></a>. Six imported
+examples were checked with it too (<a class="reference internal" href="import-check.html#what-is-left-in-activitysim-s-examples"><span class="std std-ref">the results</span></a>).</p>
 </section>
 <section id="the-whole-region">
 <h2>The whole region<a class="headerlink" href="#the-whole-region" title="Link to this heading">¶</a></h2>
@@ -581,10 +677,8 @@ purposes together and no stop purpose differs.</p></li>
 </div>
 <p>Where chance alone would give 56 figures over 3 standard errors, the run has 99 and, with the four
 causes removed, 57. Over 5 it is 36 against 3 expected, then 3. Over 8 it is 21, then none.</p>
-<p><strong>Checked again on 28 December 2026.</strong> Two more runs of the whole region, at commit <code class="docutils literal notranslate"><span class="pre">fd82262</span></code>, give the same picture: 98 figures over 3
-standard errors, 55 over 4, 37 over 5 and 22 over 8. The ten runs are of the earlier
-commit <code class="docutils literal notranslate"><span class="pre">6069dc1</span></code>, which skipped a leg of escort tours to two schools and gave at-work subtours another logsum. A third run, with those two
-differences put back, differs from the ten by chance alone: 50 figures over 3, 8 over 4, 2 over 5 and none over 8.</p>
+<p>The ten runs are of an earlier version. Release 0.7.0 ran the whole region once more and gives the same picture: 104 figures
+over 3 standard errors, 50 over 4, 30 over 5 and 19 over 8, before the four causes are removed.</p>
 <details>
 <summary>One figure per model, ActivitySim against choicegraph</summary>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -808,7 +902,7 @@ give about 18 and 1. The five over 3, and where each comes from:</p>
 <p>Two output steps were checked a different way, by applying ActivitySim's own
 expressions to the trips of one choicegraph run: the 24 <code class="docutils literal notranslate"><span class="pre">summarize</span></code> outputs agree to
 within 6e-7, and all 115 trip matrices agree exactly.</p>
-<p>The 40 seeds were last run at commit <code class="docutils literal notranslate"><span class="pre">fd82262</span></code>, on 28 December 2026. The numbers are in
+<p>The 40 seeds were run with release 0.7.0, on 1 January 2027. The numbers are in
 <a class="reference external" href="https://github.com/asiripanich/choicegraph/blob/main/benchmarks/activitysim/results/mtc_full_parity.json"><code class="docutils literal notranslate"><span class="pre">mtc_full_parity.json</span></code></a>,
 and the
 <a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/choicegraph/extensions/activitysim/projects/mtc">starter project's README</a>
@@ -873,7 +967,7 @@ says how to rerun it.</p>
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">Match with ActivitySim</a><ul>
-<li><a class="reference internal" href="#same-random-draws-every-step">Same random draws, every step</a></li>
+<li><a class="reference internal" href="#same-random-draws-every-model">Same random draws, every model</a></li>
 <li><a class="reference internal" href="#the-whole-region">The whole region</a></li>
 <li><a class="reference internal" href="#a-bug-in-activitysim-s-stop-frequency">A bug in ActivitySim's stop frequency</a></li>
 </ul>
