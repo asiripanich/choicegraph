@@ -19,6 +19,12 @@ been reviewed by a person. Check results against a model you trust before relyin
 ([more](status.md#about-this-project)). [Status](status.md) says what works today.
 :::
 
+## What it does
+
+```{raw} html
+:file: _generated/showcase/readme-grid.html
+```
+
 ## Where to go
 
 | You want to | Start at |
