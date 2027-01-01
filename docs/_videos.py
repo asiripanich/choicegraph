@@ -1180,6 +1180,17 @@ VIDEOS = (
         section="#check-the-data",
         commit="d6531f79aa6493a0972e81c63e74223ccd9e4fd4",
     ),
+    Video(
+        "check-data-app",
+        "Check your data in the app",
+        "1:07",
+        "ui-project",
+        "Check the data on Input tables says what is wrong with the tables and skims before a run, of the project or of a scenario.",
+        "Recorded with the development version, January 2027",
+        section="#check-the-data",
+        commit="95c31b47a633c300ff2142a6a8b7bdd2ed534526",
+        group="videos-app",
+    ),
 )
 
 

@@ -82,6 +82,10 @@ Every column is matched when the row says so in green. The file itself never cha
 
 ## Check the data
 
+```{raw} html
+:file: _generated/showcase/video-check-data-app.html
+```
+
 Above the tables, and above the skims, **Check the data** does what [`check --data`](cli.md#check-the-data) does: it loads every household as a run does, looks at
 the tables and the skims, and runs no model. Use it before a long run. The Run tab leads there with **Check the input data first**.
 
