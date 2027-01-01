@@ -1,6 +1,7 @@
 """The steps before and after a calibration or an estimation: look, agree, try, compare and check the sense."""
 
 from dataclasses import replace
+from types import SimpleNamespace
 
 import numpy as np
 import polars as pl
@@ -15,6 +16,7 @@ from choicegraph.core.estimation import fit
 from choicegraph.core.exploring import reference, sense
 from choicegraph.core.exploring.coefficients import of_model
 from choicegraph.core.project import Project
+from choicegraph.core.settings import calibration
 from choicegraph.core.settings.project_decl import ProjectDecl
 from citydata import copy_city
 
@@ -294,6 +296,18 @@ def test_what_is_left_out_can_not_be_worked_out():
     )
     # z of a is a handful, so y of a goes, and those of b, as everyone's share of y and of z is told too
     assert left == 4 and told.select("group", "choice").rows() == [("a", "x"), ("b", "x")]
+
+
+def test_a_try_is_one_of_the_files_that_are_there(tmp_path):
+    chain = [SimpleNamespace(folder=tmp_path)]
+    for file in ("modes/calibration.yaml", "modes/tries/apart.yaml", "modes/tries/a b.yaml", "other/tries/lost.yaml"):
+        (tmp_path / "calibrations" / file).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / "calibrations" / file).write_text("description: x\n")
+    assert calibration.tries(chain, "modes") == ["apart"]
+    assert not any(calibration.tries(chain, name) for name in ("..", "*", "modes/../modes", "other", ""))
+    for name in ("modes.", "modes..", "modes.calibration", "modes.a b"):
+        with pytest.raises(cg.ChoicegraphError, match="has no |name a folder"):
+            calibration.read(chain, name)
 
 
 @pytest.mark.slow

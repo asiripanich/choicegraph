@@ -233,8 +233,17 @@ def _label(home: str, attempt: str | None) -> str:
 
 def tries(chain: list[Layer], name: str) -> list[str]:
     """The tries of a calibration: `apart` of work_modes.apart."""
-    found = extends.find(chain, f"{FOLDER}/{name}/{FILE}")
-    return [] if found is None else sorted(p.stem for p in (found.parent / TRIES).glob("*.yaml") if TRY.match(p.stem))
+    return sorted(_tries(chain, name))
+
+
+def _tries(chain: list[Layer], name: str) -> dict[str, Path]:
+    """The file of each try of a calibration. A name is looked up among the files that are there and makes no path of its own, as
+    it can come from a chat or a browser: `..` finds nothing."""
+    for layer in chain:
+        if any(p.parent.name == name for p in (layer.folder / FOLDER).glob(f"*/{FILE}")):
+            files = (layer.folder / FOLDER).glob(f"*/{TRIES}/*.yaml")
+            return {p.stem: p for p in files if p.parents[1].name == name and TRY.fullmatch(p.stem)}
+    return {}
 
 
 def merged(whole: dict, differs: dict) -> dict:
@@ -284,9 +293,10 @@ def read(chain: list[Layer], name: str) -> Calibration:
 
 
 def _read_try(chain: list[Layer], home: str, whole: Path, attempt: str) -> Calibration:
-    path = whole.parent / TRIES / f"{attempt}.yaml"
-    if not path.is_file():
-        have = tries(chain, home)
+    files = _tries(chain, home)
+    path = files.get(attempt)
+    if path is None:
+        have = sorted(files)
         raise SpecError(
             f"calibrate {home}.{attempt}: {home} has no try {attempt!r}"
             + (f"; it has {', '.join(have)}" if have else f"; a try is a file {FOLDER}/{home}/{TRIES}/{attempt}.yaml")
