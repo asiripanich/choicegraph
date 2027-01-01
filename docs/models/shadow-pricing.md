@@ -185,6 +185,29 @@ How many are drawn again depends on how the run draws (workplace location of 500
 The choices are the same as when every logsum is worked out again. The step holds the last round's logsums while it runs, about
 0.3 KB for a person: with the MTC region's 4 million workers it peaked at 3.6 GB in place of 2.5 GB, less than the steps after it take.
 
+## Crowded zones on a small sample
+
+The `simulation` method closes a zone for good once it has its share. With few households a zone's share is only a few people, so most
+zones close early, and the last people who are moved find one or two zones open. All of them go there, however far it is.
+
+![With the simulation method on a small sample, full zones close and stay closed, and the people moved last all go to the one zone still open. With the expected method every zone has a price, and each stays near its share](../_static/crowded-zones.svg)
+
+It is luck which zone is last, so a study on a sample can jump from draw to draw. A run says so when
+[1% or more of a model's people are in such zones](../run-output.md#a-run-that-looks-wrong). In the MTC starter's model on the Bay Area's
+data, school location with 10,000 households puts one pupil or student in six in them, and with all 2.9 million households none.
+
+For a study on a sample, use the `expected` method. Setting prices from probabilities, not from drawn choices, is an established way, and it
+keeps each zone near its share however small the sample. It takes longer than `simulation`. In project.yaml, or in a
+[scenario](#try-another-method) to compare the two:
+
+```yaml
+steps:
+  activitysim.school_location: {shadow_pricing: {method: expected}}
+  activitysim.workplace_location: {shadow_pricing: {method: expected}}
+```
+
+Its choices are not those of ActivitySim's method, so keep `simulation` for a run that you compare with ActivitySim.
+
 ## Results and saved prices
 
 Every method gives the step's result a `shadow` table with one row per segment and zone:

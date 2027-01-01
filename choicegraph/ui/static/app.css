@@ -779,6 +779,7 @@ details.summary summary { cursor: pointer; }
 .cwarned { display: grid; gap: 5px; padding: 9px 14px; border-radius: 9px; background: var(--bad-bg); color: var(--bad); font-size: var(--t-body); }
 .compare .cwarned p { margin: 0; }
 .cwarned .link { color: inherit; white-space: nowrap; }
+.rtop .cwarned { margin-top: 8px; }
 .cwho { display: flex; flex-direction: column; gap: 12px; }
 .cwho-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .cwho-head h2 { font-size: var(--t-head); }

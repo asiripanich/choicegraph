@@ -56,6 +56,7 @@ export function StepPage({ step, open, edit, stepEdit, undo, turn, changes, show
     if (f && !f.open) { kept.set(`${step.id}|${f.file}|tab`, "table"); open(step.id, f.file); } else { setFind(""); setTab(k); }
   };
   useEffect(() => { showing(at); }, [at]);
+  useLayoutEffect(() => { if (kept.has(`${step.id}|want`)) setTab("settings"); }, []);  // a link that asks for a group of the settings
   useLayoutEffect(() => {  // the tab is scrolled to where it was when it was last open
     const page = top.current.parentElement;
     const spot = `${here}|${at}|spot`;

@@ -20,7 +20,7 @@ import { Tip } from "./compare-panels.js";
 import { OnRoads, useRoads } from "./compare-roads.js";
 import { alone, bases, beside, called, calledShort, eachItsOwn, groupsOf, ownBases, put, readHash, start, TABS, take, tick, toTick, WHOLE, withSlots, writeHash } from "./compare-state.js";
 import { fmtSeconds } from "./runs.js";
-import { Facts, HowItRan, Since, useRunViews, Written } from "./results-how.js";
+import { Facts, Found, HowItRan, Since, useRunViews, Written } from "./results-how.js";
 import { boxOf, Runs, useSavedRuns } from "./results-runs.js";
 
 const PAGE = Math.random().toString(36).slice(2);  // this page, so that the server can drop its older questions
@@ -66,7 +66,9 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
   const stamp = (name) => { const r = run(name), f = folder(name); return `${name} ${r ? `${r.ended} ${r.about}` : f ? f.started : ""}`; };
   const made = shown.current.filter(whole).map(stamp).join("|");
   const ticked = there ? [state.base, ...here] : here;
-  const views = useRunViews(ticked.filter((n) => !isStudy(n)), (n) => `${stamp(n)} ${(folder(n) || {}).status}`, signature);
+  // of a study, its own run of the project as it is says what looks wrong
+  const read = [...new Set(ticked.map((n) => isStudy(n) ? `${n}/base_000` : n))];
+  const views = useRunViews(read, (n) => { const of = n.split("/")[0]; return `${stamp(n)} ${(folder(n) || {}).status} ${isStudy(of) ? stamp(of) : ""}`; }, signature);
   const calibrated = ticked.filter((n) => (folder(n) || {}).calibration);
   const single = there && ticked.length === 1 ? state.base : "";
   // the runs that stand beside another than the base: that of the scenario that they start from
@@ -239,6 +241,7 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
             ${single && calibrated.length ? html`<button class="btn" onClick=${() => calibrate(((views[single] || {}).calibration || {}).name || single)}>Calibrate again</button>` : null}<//>
           ${single ? html`<${Facts} row=${folder(single)} />` : null}
           ${Object.entries(toTick(runs, state)).map(([name, its]) => html`<p class="rsince" key=${name}>${and(its.map((n) => html`<span class="mono">${n}</span>`))} ${its.length === 1 ? "starts" : "start"} from <span class="mono">${name}</span>. <button class="link" onClick=${() => { focusNow(boxOf(name)); toggle(name); }}>Tick it too</button> to see what ${its.length === 1 ? "this one changes" : "they change"} there.</p>`)}
+          <${Found} names=${read} views=${views} open=${openStep} />
           ${look === "how" ? null : html`<${Since} names=${ticked} views=${views} see=${() => go({ look: "how" })} />`}</div>` : null}
       ${state.none ? html`<section class="ccard cstate"><h2>No run is ticked</h2><p class="mut">Tick a run in the list to see its results, or several to compare them.</p></section>`
         : gone.includes(state.base) ? html`<section class="ccard cstate"><h2>${state.base} is gone</h2><p class="mut">There is no saved run of this name any more. Pick another in the list.</p></section>`

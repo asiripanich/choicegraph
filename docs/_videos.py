@@ -163,6 +163,16 @@ VIDEOS = (
         section="#free-disk-space",
     ),
     Video(
+        "run-warnings",
+        "A run that looks wrong says so",
+        "1:37",
+        "run-output",
+        "Results, the command line and an AI chat say when a finished run looks wrong, and what to do about it.",
+        "Recorded with the development version, January 2027",
+        commit="65f781caf9613f03e4ff1b3e7186cbf05c568bbb",
+        section="#a-run-that-looks-wrong",
+    ),
+    Video(
         "every-core",
         "Every core, with nothing to set",
         "1:07",

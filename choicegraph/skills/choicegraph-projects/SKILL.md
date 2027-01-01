@@ -296,5 +296,5 @@ The choices are the same in one piece, in blocks or on several workers. On a com
 
 ## Tell the user
 
-Say what you ran (the command, the sample size, the option values), where the results are, and what is
-not done: a run on 1,000 households is a check, not a result. Say when `check` was clean but no run was made.
+Say what you ran (the command, the sample size, the option values), where the results are, what every `warning:` of it said,
+and what is not done: a run on 1,000 households is a check, not a result. Say when `check` was clean but no run was made.
