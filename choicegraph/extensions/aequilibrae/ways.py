@@ -5,19 +5,20 @@ of its loads (paths.npz, start.py). So their paths are found again at these time
 given driver took.
 
 A path is searched from link to link and not from node to node, so that turns that take time or are banned count as they do in the
-assignment. AequilibraE answers for every pair of zones at once, and this for one in some milliseconds.
+assignment. AequilibraE answers for every pair of zones at once, and this for one in some milliseconds, with nothing that an app which
+only looks at a run may lack: neither AequilibraE nor SciPy, as in a browser tab.
 """
 
 from __future__ import annotations
 
-import importlib.util
+from heapq import heappop, heappush
 
 import numpy as np
 
 from choicegraph.extend import StepContext
 
 from .roads import RoadClass, Roads, links_of
-from .transit import needs_aequilibrae, skim_zones
+from .transit import skim_zones
 from .users import _left
 
 NETS = 12  # classes and periods whose roads are kept for the next trip
@@ -27,8 +28,6 @@ PAIRS = 5000  # answers that are kept
 class Ways:
     def __init__(self, step: StepContext) -> None:
         where = f"{step.package.name}.{step.step.label}"
-        if importlib.util.find_spec("scipy") is None:  # all that it takes: a second less than to import AequilibraE
-            needs_aequilibrae(where)
         self._step, self._links = step, links_of(step, where)
         self._ids = self._links.table["link_id"].to_numpy()
         self._loads, _ = _left(step.outputs, self._ids, where)
@@ -80,8 +79,6 @@ class _Net:
     through a zone."""
 
     def __init__(self, roads: Roads, cls: RoadClass) -> None:
-        from scipy.sparse import csr_matrix
-
         self._links, self._cost, turns = len(roads.from_node), cls.cost, roads.turns
         nodes = np.unique(np.concatenate([roads.from_node, roads.to_node, roads.zones]))
         tail, head, zones = (np.searchsorted(nodes, x) for x in (roads.from_node, roads.to_node, roads.zones))
@@ -114,22 +111,32 @@ class _Net:
         zone, out = followed_by(zones)
         before, after = np.concatenate([before[may], self._links + zone]), np.concatenate([after[may], out])
         minutes, size = np.concatenate([minutes[may], np.zeros(len(out))]), self._links + len(zones)
-        net = csr_matrix((np.arange(1, len(before) + 1), (before, after)), shape=(size, size))  # 0 would be no entry
-        self._net, self._after, self._minutes = net, after[net.data - 1], minutes[net.data - 1]
+        order = np.argsort(before, kind="stable")
+        self._after, self._minutes = after[order], minutes[order]
+        # what follows a point: its part of `_after`, between two of these numbers
+        self._from = np.searchsorted(before[order], np.arange(size + 1)).tolist()
+        self._next = self._after.tolist()
         self._opened, self._head, self._zones = opened, head[opened], zones
 
     def path(self, time: np.ndarray, origin: int, destination: int) -> tuple[int, ...] | None:
         """The places of the links on the cheapest path at these times, between two zones by their places."""
-        from scipy.sparse import csr_matrix
-        from scipy.sparse.csgraph import dijkstra
-
-        cost = np.maximum(time + self._cost, 1e-9)[self._after] + self._minutes  # a cost of 0 would be no way
-        net = csr_matrix((cost, self._net.indices, self._net.indptr), shape=self._net.shape)
-        far, came = dijkstra(net, indices=self._links + origin, return_predecessors=True)
-        ends = self._opened[self._head == self._zones[destination]]
-        if not len(ends) or not np.isfinite(far[ends]).any():
-            return None
-        way = [int(ends[np.argmin(far[ends])])]
-        while (link := int(came[way[-1]])) < self._links:
-            way.append(link)
-        return tuple(way[::-1])
+        cost = (np.maximum(time + self._cost, 0.0)[self._after] + self._minutes).tolist()
+        ends = set(self._opened[self._head == self._zones[destination]].tolist())
+        start = self._links + origin
+        far, came, done, near = {start: 0.0}, {start: start}, set(), [(0.0, start)]
+        while near:
+            so_far, at = heappop(near)
+            if at in done:
+                continue
+            done.add(at)
+            if at in ends:
+                way = [at]
+                while (at := came[at]) != start:
+                    way.append(at)
+                return tuple(way[::-1])
+            for k in range(self._from[at], self._from[at + 1]):
+                link, then = self._next[k], so_far + cost[k]
+                if then < far.get(link, np.inf):
+                    far[link], came[link] = then, at
+                    heappush(near, (then, link))
+        return None

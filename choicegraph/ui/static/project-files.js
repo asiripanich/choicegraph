@@ -9,7 +9,7 @@ export const fileAddress = (file) => ["project", "files", file].filter(Boolean).
 const folderOf = (file) => file.slice(0, file.lastIndexOf("/") + 1);
 
 // the page that runs the app in a browser tab gives a way to keep the project (scripts/ui_tab/page.js); an installed app has it in a folder
-function Download() {
+export function Download() {
   const [busy, setBusy] = useState(false);
   if (!window.inTab) return null;
   const get = () => { setBusy(true); window.inTab.download().catch(() => {}).then(() => setBusy(false)); };

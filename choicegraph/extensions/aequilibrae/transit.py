@@ -517,7 +517,10 @@ def needs_aequilibrae(where: str) -> None:
     try:
         import aequilibrae  # noqa: F401 - only to see that it is there
     except ImportError as e:
-        raise DataError(f"{where}: needs AequilibraE (install choicegraph[aequilibrae])") from e
+        raise DataError(
+            f"{where} needs AequilibraE, which is not installed. To install it, run this in a terminal: "
+            'pip install "choicegraph[aequilibrae]"'
+        ) from e
 
 
 def skim_zones(step: StepContext, where: str) -> np.ndarray:
