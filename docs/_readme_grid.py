@@ -1,13 +1,14 @@
 """Draw the feature grid of the README: one picture for each tile, light and dark, for a wide page and for a phone.
 
-    uv run --with uharfbuzz --with "fonttools[woff]" python docs/_readme_grid.py
+    uv run --with uharfbuzz --with "fonttools[woff]" --with pyyaml python docs/_readme_grid.py
 
 It writes `_static/readme-grid/`, which the docs' front page shows too (`for_docs`), and the part of README.md between its two comments. GitHub allows no style sheet, so each tile is a
 picture with a link of its own, its width a share of the page, and the shares of a row add up to 100. No white space may stand
 between the tags: one space breaks a row. Letters are drawn as shapes, as a picture in a README can't load a font. A tile that
 moves starts at its finished picture, and has a still one for a reader who asks for less motion.
 
-`_readme_grid.json` holds the map's streets, (c) OpenStreetMap contributors, and the numbers of the card on it.
+The run time and the memory are the Bay Area's of `_figures.yaml`, so a new benchmark needs the grid drawn again, which
+tests/test_docs_readme_grid.py asks for. `_readme_grid.json` holds the map's streets, (c) OpenStreetMap contributors, and the numbers of the card on it.
 """
 
 from __future__ import annotations
@@ -21,6 +22,8 @@ from functools import cache
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import yaml
+
 if TYPE_CHECKING:
     import uharfbuzz as hb
 
@@ -28,6 +31,11 @@ DOCS = Path(__file__).resolve().parent
 OUT = DOCS / "_static/readme-grid"
 README = DOCS.parent / "README.md"
 DATA = json.loads((DOCS / "_readme_grid.json").read_text(encoding="utf-8"))
+_RUN = yaml.safe_load((DOCS / "_figures.yaml").read_text(encoding="utf-8"))["runs"]["release-bay-area"]
+_SHOWN = {f["from"]: f["value"] for f in _RUN["figures"]}
+TIME, TIME_IN_WORDS = _SHOWN["laptop.bay_area.seconds"]
+MEMORY = _SHOWN["laptop.bay_area.own_gb"]
+MEASURED = f"choicegraph {_RUN['version']} on an {_RUN['machine'].split(',')[0]}, memory without the skims"
 Colours = dict[str, str]
 Body = tuple[str, str]  # what a tile that moves draws, and the CSS that moves it
 LIGHT = dict(
@@ -455,6 +463,25 @@ def _chat(c: Colours, W: float, H: float, phone: bool, dark: bool) -> Body:
     return "".join(o), "".join(css)
 
 
+@tile("fast", 62, 190, 100, 210)
+def _fast(c: Colours, W: float, H: float, phone: bool, dark: bool) -> str:
+    m = 24 if not phone else 18
+    size = 66 if not phone else 52
+    o = [rect(0, 0, W, H, c["tile"])]
+    x: float = m - 2
+    for said in (TIME, MEMORY):
+        number, unit = said.split(" ")
+        o.append(title(x, m + size * 0.78, number, size, c["focus"]))
+        x += wide(number, size, "outfit", 600) + size * 0.14
+        o.append(title(x, m + size * 0.78, unit, size * 0.45, c["focus"]))
+        x += wide(unit, size * 0.45, "outfit", 600) + (60 if not phone else 28)
+    sub = "The whole Bay Area, 2.9 million households, on a laptop"
+    lines = [sub] if not phone else ["The whole Bay Area, 2.9 million households,", "on a laptop"]
+    o.append(words(c, m, H - 38, "Fast, and light on memory", lines, 25, 14 if not phone else 13))
+    o.append(t(m, H - 18, MEASURED, 10.5 if not phone else 9.2, c["mid"]))
+    return "".join(o)
+
+
 @tile("scenarios", 38, 190, 100, 188)
 def _scenarios(c: Colours, W: float, H: float, phone: bool, dark: bool) -> str:
     m = 20
@@ -556,6 +583,31 @@ def _sure(c: Colours, W: float, H: float, phone: bool, dark: bool) -> str:
     return "".join(o)
 
 
+@tile("aequilibrae", 38, 190, 100, 180)
+def _loop(c: Colours, W: float, H: float, phone: bool, dark: bool) -> str:
+    m, y, fs = 20, 62, 12
+    o = [rect(0, 0, W, H, c["tile"])]
+    ends = []
+    for said, right in (("choicegraph", False), ("AequilibraE", True)):
+        w = wide(said, fs, "inter", 600) + 22
+        x = W - m - w if right else m
+        fill, ink = (c["chip"], c["ink"]) if right else (c["focus"], "#fff" if not dark else "#17141f")
+        o += [rect(x, y - 13, w, 26, fill, 13), t(x + 11, y + 4.3, said, fs, ink, "inter", 600)]
+        ends.append(x + w / 2)
+    a, b = ends
+    style = 'fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'
+    o.append(
+        f'<path d="M{a:.1f} 43C{a + 30:.1f} 23 {b - 30:.1f} 23 {b:.1f} 43M{b - 8:.1f} 41.5L{b:.1f} 43L{b - 1.5:.1f} 35" stroke="{c["focus"]}" {style}/>'
+    )
+    o.append(
+        f'<path d="M{b:.1f} 81C{b - 30:.1f} 101 {a + 30:.1f} 101 {a:.1f} 81M{a + 8:.1f} 82.5L{a:.1f} 81L{a + 1.5:.1f} 89" stroke="{c["rest"]}" {style}/>'
+    )
+    o.append(t((a + b) / 2, 22, "Trips", 11.5, c["mid"], anchor="middle"))
+    o.append(t((a + b) / 2, 111, "Travel times", 11.5, c["mid"], anchor="middle"))
+    o.append(words(c, m, H - 20, "Demand and supply", "A loop with AequilibraE", 25, 14 if not phone else 13))
+    return "".join(o)
+
+
 @tile("validate", 31, 150, 50, 150)
 def _val(c: Colours, W: float, H: float, phone: bool, dark: bool) -> str:
     m = 20 if not phone else 16
@@ -627,8 +679,8 @@ def _imp(c: Colours, W: float, H: float, phone: bool, dark: bool) -> str:
     return "".join(o)
 
 
-def small(name: str, said: str, draw: Callable[[Colours], str], ppct: float) -> None:
-    @tile(name, 20, 92, ppct, 86)
+def small(name: str, said: str, draw: Callable[[Colours], str], share: int = 33) -> None:
+    @tile(name, share, 92, share, 86)
     def _s(c: Colours, W: float, H: float, phone: bool, dark: bool) -> str:
         o = [
             rect(0, 0, W, H, c["tile"]),
@@ -653,7 +705,6 @@ small(
     lambda c: (
         f'<g stroke="{c["rest"]}"><path d="M-20-9H20M-20 0H20M-20 9H20"/></g><g fill="{c["tile"]}"><circle cx="7" cy="-9" r="4"/><circle cx="-8" cy="0" r="4"/><circle cx="12" cy="9" r="4"/></g>'
     ),
-    33,
 )
 small(
     "estimate",
@@ -669,24 +720,6 @@ small(
     lambda c: (
         f'<path stroke="{c["rest"]}" stroke-dasharray="1 5" d="M-22 1H22"/><path d="M-20-12C-8-9 4-1 20 12"/><circle cx="1.5" cy="1" r="5" fill="{c["tile"]}"/>'
     ),
-    33,
-)
-small(
-    "one-group",
-    "One group",
-    lambda c: (
-        f'<g stroke="{c["rest"]}"><circle cx="-15" cy="-5" r="4"/><path d="M-22 11a7 7 0 0 1 14 0"/><circle cx="15" cy="-5" r="4"/><path d="M8 11a7 7 0 0 1 14 0"/></g><g fill="{c["focus"]}"><circle cx="0" cy="-7" r="4.6"/><path d="M-8 12a8 8 0 0 1 16 0Z"/></g>'
-    ),
-    50,
-)
-small(
-    "aequilibrae",
-    "AequilibraE loop",
-    lambda c: (
-        f'<path stroke="{c["rest"]}" d="M12 3A12.4 12.4 0 0 1-10.5 6.6M-11 12.5V6H-4.5"/>'
-        '<path d="M-12-3A12.4 12.4 0 0 1 10.5-6.6M11-12.5V-6H4.5"/>'
-    ),
-    50,
 )
 
 
@@ -723,12 +756,22 @@ LINKS = [
         "Ask an AI chat: it runs the model and answers. What if transit cost half as much? Vehicle miles fall by 5.9%. How sure is that? Between 2.1% and 9.6%.",
     ),
     (
+        "fast",
+        "performance.html",
+        f"Fast, and light on memory: the whole Bay Area, 2.9 million households, in {TIME_IN_WORDS} and {MEMORY} on a laptop ({MEASURED}).",
+    ),
+    (
         "scenarios",
         "scenarios.html",
         "Many scenarios: each holds only what it changes. From today to 2050, and from 2050 to each of its policies.",
     ),
     ("who-gains", "who-gains.html", "Who gains, by income or by place."),
     ("how-sure", "how-sure.html", "How sure: a range on every change."),
+    (
+        "aequilibrae",
+        "extensions/aequilibrae.html",
+        "Demand and supply, a loop with AequilibraE: it assigns the trips to roads and transit, and its travel times come back.",
+    ),
     ("validate", "validation.html", "Validate the model on data it has not seen."),
     ("no-install", "https://cg.amarin.dev/app/", "Nothing to install: try it in your browser, at cg.amarin.dev/app."),
     (
@@ -739,12 +782,6 @@ LINKS = [
     ("calibrate", "calibration.html", "Calibrate to what was observed."),
     ("estimate", "estimation.html", "Estimate coefficients from a survey."),
     ("goal-seek", "find-a-value.html", "Goal seek."),
-    ("one-group", "one-group.html", "A policy for one group of people."),
-    (
-        "aequilibrae",
-        "extensions/aequilibrae.html",
-        "AequilibraE loop: it assigns the trips to roads and transit, and its travel times come back.",
-    ),
 ]
 
 MOVES = ("why", "ai-chat")
@@ -801,10 +838,9 @@ def in_readme(text: str) -> str:
 
 
 def drawn_from() -> str:
-    """A fingerprint of this program and its data, kept beside the pictures: a test tells when they were not drawn again."""
-    return hashlib.sha256(
-        "".join((DOCS / f"_readme_grid.{e}").read_text(encoding="utf-8") for e in ("py", "json")).encode()
-    ).hexdigest()
+    """A fingerprint of this program, its data and the figures it shows, kept beside the pictures: a test tells when they were not drawn again."""
+    files = [(DOCS / f"_readme_grid.{e}").read_text(encoding="utf-8") for e in ("py", "json")]
+    return hashlib.sha256("".join([*files, TIME, MEMORY, MEASURED]).encode()).hexdigest()
 
 
 def pictures() -> Iterator[tuple[str, tuple[str, bool, bool, bool]]]:
