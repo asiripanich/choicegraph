@@ -4956,13 +4956,10 @@ AREAS = {
 }
 
 
-# what the app of another test may be writing in the folder that is copied: a file that has its name only when it is whole
-HALF_MADE = shutil.ignore_patterns("*.new")
-
-
 @pytest.fixture(scope="module")
 def lived(tmp_path_factory):
-    """The folder of a project with two runs: base, the newest, and small, which has the first few of the same households."""
+    """The folder of a project with two runs: base, the newest, and small, which has the first few of the same households. It is
+    only for copies: an app writes in the folder that it serves, and no file that it is at can be copied."""
     root = day_project.make(tmp_path_factory.mktemp("days") / "project")
     day_project.run(root, "small", others=5)
     dashboard_city.edit_meta(day_project.run(root), ended="2999-01-01T00:00:00")
@@ -4970,14 +4967,14 @@ def lived(tmp_path_factory):
 
 
 @pytest.fixture(scope="module")
-def days(lived):
-    yield from served(lived)
+def days(lived, tmp_path_factory):
+    yield from served(shutil.copytree(lived, tmp_path_factory.mktemp("served") / "project"))
 
 
 @pytest.fixture(scope="module")
 def shaped(lived, tmp_path_factory):
     """The same project, which also has the shapes of its zones."""
-    root = shutil.copytree(lived, tmp_path_factory.mktemp("shaped") / "project", ignore=HALF_MADE)
+    root = shutil.copytree(lived, tmp_path_factory.mktemp("shaped") / "project")
     shape(root, AREAS)
     with (root / "project.yaml").open("a", encoding="utf-8") as project:
         project.write(f"map: {{zones: inputs/zones.geojson, credit: '{CREDIT}'}}\n")
@@ -4998,7 +4995,7 @@ def shape(root: Path, areas: dict[int, tuple[float, float, float, float]]) -> No
 @pytest.fixture
 def unshaped(lived, tmp_path):
     """The same project, whose shapes are not there yet, with the command that brings them."""
-    root = shutil.copytree(lived, tmp_path / "project", ignore=HALF_MADE)
+    root = shutil.copytree(lived, tmp_path / "project")
     shape(root, AREAS)
     (root / "inputs" / "zones.geojson").rename(root / "kept.geojson")
     (root / "get.py").write_text("import shutil, sys\nshutil.copy(*sys.argv[1:])\n", encoding="utf-8")
@@ -6074,7 +6071,7 @@ def test_without_a_run_or_with_nobody_in_it_the_way_on_is_the_run_screen(nobody,
 @pytest.fixture
 def aged(lived, tmp_path):
     """The project with an older run beside base: its settings have a key that choicegraph does not know any more."""
-    root = shutil.copytree(lived, tmp_path / "project", ignore=HALF_MADE)
+    root = shutil.copytree(lived, tmp_path / "project")
     shutil.rmtree(root / "runs" / "small")
     older = day_project.another(root / "runs" / "base", "older", entities=("attrs: {income:", "columns: {income:"))
     dashboard_city.edit_meta(older, ended="2020-01-01T00:00:00")
