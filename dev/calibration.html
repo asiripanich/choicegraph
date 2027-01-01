@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0c46d7c7a982db7e00febe6f9390f8748b2a743c">0c46d7c</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8b1e0ccfacb9f0db3224ea8d01f5ef5173c2fdec">8b1e0cc</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -211,6 +211,7 @@
 <li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
 <li class="toctree-l1"><a class="reference internal" href="ai-chat.html">Ask from an AI chat</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ai-chat-fit.html">Calibrate and estimate with an AI chat</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
@@ -356,6 +357,7 @@
 <li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/fit.html">Calibrate and estimate</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/compare.html">Compare runs and run a study</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
@@ -536,6 +538,12 @@ coefficient does to every target, and moves them all at once. The adjustment by 
 <tr class="row-odd"><td><p><a class="reference internal" href="ui-run.html#a-calibration"><span class="std std-ref">The app</span></a></p></td>
 <td><p>the same with buttons: set it up, follow each pass, read the report and accept its numbers</p></td>
 </tr>
+<tr class="row-even"><td><p><a class="reference internal" href="api/fit.html"><span class="std std-doc">From Python</span></a></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cg.Calibration</span></code>, for a notebook: every step as a table</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="ai-chat-fit.html"><span class="std std-doc">With an AI chat</span></a></p></td>
+<td><p>the AI looks at the data with you, suggests and runs. You decide</p></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -698,6 +706,7 @@ the picture below, then the shifts, the cells and the passes. This one is of a
 </table>
 </div>
 </details>
+<p><strong>Warnings.</strong> At its end choicegraph says which numbers may <a class="reference internal" href="ai-chat-fit.html#warnings"><span class="std std-ref">make no sense</span></a>, such as a constant that moved by more than an hour of riding is worth. A warning stops nothing.</p>
 </section>
 <section id="keep-it">
 <span id="5-keep-it"></span><h3>5. Keep it<a class="headerlink" href="#keep-it" title="Link to this heading">¶</a></h3>
@@ -752,6 +761,44 @@ Write a line for each.</p></li>
 keeps the scenario.</p>
 </details>
 </section>
+</section>
+<section id="look-before-you-calibrate">
+<h2>Look before you calibrate<a class="headerlink" href="#look-before-you-calibrate" title="Link to this heading">¶</a></h2>
+<p>With a saved base run, two flags tell what to aim at and what to move. They run nothing:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes <span class="na">--look</span>               <span class="c"># how far each target is, and by which columns the model is furthest from the survey</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes <span class="na">--look</span> car_group     <span class="c"># what each group of a column chose, in the survey and in the run</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes <span class="na">--moves</span>              <span class="c"># how far each shift may go, and what that is worth in minutes of travel</span>
+</pre></div>
+</div>
+<p>They look at the saved base run. Run it again first when you changed the project since: a line says so.</p>
+<p>A gap by a column that the model does not know is a sign to add a term, not to move a constant. What is said by column needs a <a class="reference internal" href="calibration-targets.html#targets-from-a-survey"><span class="std std-ref">survey</span></a>.</p>
+</section>
+<section id="try-it-in-several-ways">
+<span id="id1"></span><h2>Try it in several ways<a class="headerlink" href="#try-it-in-several-ways" title="Link to this heading">¶</a></h2>
+<p>There is seldom one right way to calibrate. Keep each one as a <strong>try</strong>: a small file with only what differs from <code class="docutils literal notranslate"><span class="pre">calibration.yaml</span></code>.</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># calibrations/work_modes_by_cars/tries/tied.yaml</span>
+<span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">one shift for every car group</span>
+<span class="nt">parameters</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">rows</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">tour_mode_choice</span><span class="p">:</span><span class="w"> </span><span class="s">"ASC_*[work/SHARED*]"</span><span class="p p-Indicator">},</span><span class="nt"> move</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">-2</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">],</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">shared ride</span><span class="p p-Indicator">}</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">rows</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">tour_mode_choice</span><span class="p">:</span><span class="w"> </span><span class="s">"ASC_*[work/WALK_*]"</span><span class="p p-Indicator">},</span><span class="nt"> move</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">-2</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">],</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">walk to transit</span><span class="p p-Indicator">}</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">rows</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">tour_mode_choice</span><span class="p">:</span><span class="w"> </span><span class="s">"ASC_*[work/WALK|BIKE]"</span><span class="p p-Indicator">},</span><span class="nt"> group</span><span class="p">:</span><span class="w"> </span><span class="nv">alt</span><span class="p p-Indicator">,</span><span class="nt"> move</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">-1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">1</span><span class="p p-Indicator">],</span><span class="nt"> name</span><span class="p">:</span><span class="w"> </span><span class="nv">active</span><span class="p p-Indicator">}</span>
+</pre></div>
+</div>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes_by_cars.tied       <span class="c"># run a try</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes_by_cars.tied <span class="na">--look</span> car_group   <span class="c"># what it left, and what it made worse</span>
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> work_modes_by_cars <span class="na">--compare</span>  <span class="c"># all of them beside each other</span>
+<span class="go">           shifts  rows met  in the run  furthest         at limit  barely held  warnings</span>
+<span class="go">as set up  8       24 of 27  26 of 27    1.37 tolerances            1</span>
+<span class="go">free_cars  9       27 of 27  24 of 27    0.96 tolerances  1                      2</span>
+<span class="go">tied       4       22 of 27  21 of 27    3.70 tolerances</span>
+</pre></div>
+</div>
+<p>Here <code class="docutils literal notranslate"><span class="pre">free_cars</span></code> meets every target, with one shift at the end of its range and two warnings. More shifts always come nearer, also when they only follow chance, so weigh what
+each one cost. <code class="docutils literal notranslate"><span class="pre">--compare</span> <span class="pre">tied</span> <span class="pre">free_cars</span></code> shows two of them row by row.</p>
+<ul class="simple">
+<li><p>A key that the try gives, such as <code class="docutils literal notranslate"><span class="pre">parameters:</span></code>, takes the place of the whole key. Under <code class="docutils literal notranslate"><span class="pre">targets:</span></code>, each target that it names does, and <code class="docutils literal notranslate"><span class="pre">NAME:</span> <span class="pre">null</span></code> leaves one out.</p></li>
+<li><p>Its run and its scenario are called <code class="docutils literal notranslate"><span class="pre">work_modes_by_cars.tied</span></code>, and <code class="docutils literal notranslate"><span class="pre">--accept</span></code> and <code class="docutils literal notranslate"><span class="pre">--resume</span></code> take that name too.</p></li>
+</ul>
 </section>
 <section id="carry-on-a-calibration-that-stopped">
 <h2>Carry on a calibration that stopped<a class="headerlink" href="#carry-on-a-calibration-that-stopped" title="Link to this heading">¶</a></h2>
@@ -892,9 +939,11 @@ move and 5 targets, it only copies noise. Move fewer numbers than you have targe
 <span class="go">              [--sample 10%] [--inputs-dir FOLDER] [--skims-dir PATH] [--option key=value]</span>
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> NAME [PROJECT] <span class="na">--resume</span> [--passes N] [--name RUN]
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> NAME [PROJECT] <span class="na">--accept</span> [--name RUN]
+<span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">calibrate</span> NAME [PROJECT] <span class="na">--look</span> [COLUMN] | <span class="na">--moves</span> | <span class="na">--compare</span> <span class="k">[TRY</span> TRY]
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">check</span> [PROJECT] <span class="na">--calibration</span> NAME
 </pre></div>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">NAME.TRY</span></code> is a <a class="reference internal" href="#try-it-in-several-ways">try</a> of it.</p>
 <p><a class="reference internal" href="cli.html#calibrate"><span class="std std-ref">The command line</span></a> explains each option. The settings of <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> and <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code> hold for a calibration
 too, <code class="docutils literal notranslate"><span class="pre">cores:</span></code> and <a class="reference internal" href="run-output.html#what-a-run-keeps"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">save:</span></code></span></a> among them. <code class="docutils literal notranslate"><span class="pre">memory:</span></code> does not: a calibration runs in one piece.</p>
 <div class="toctree-wrapper compound">
@@ -966,6 +1015,8 @@ too, <code class="docutils literal notranslate"><span class="pre">cores:</span><
 <li><a class="reference internal" href="#keep-it">5. Keep it</a></li>
 </ul>
 </li>
+<li><a class="reference internal" href="#look-before-you-calibrate">Look before you calibrate</a></li>
+<li><a class="reference internal" href="#try-it-in-several-ways">Try it in several ways</a></li>
 <li><a class="reference internal" href="#carry-on-a-calibration-that-stopped">Carry on a calibration that stopped</a></li>
 <li><a class="reference internal" href="#what-else-it-can-do">What else it can do</a></li>
 <li><a class="reference internal" href="#what-it-can-t-do-and-what-to-do-instead">What it can't do, and what to do instead</a></li>

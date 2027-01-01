@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0c46d7c7a982db7e00febe6f9390f8748b2a743c">0c46d7c</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8b1e0ccfacb9f0db3224ea8d01f5ef5173c2fdec">8b1e0cc</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -211,6 +211,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../agent-skills.html">Agent skills</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../ai-chat.html">Ask from an AI chat</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../ai-chat-fit.html">Calibrate and estimate with an AI chat</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
@@ -356,6 +357,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="../api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/fit.html">Calibrate and estimate</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/compare.html">Compare runs and run a study</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/step.html">Write your own step</a></li>
@@ -498,6 +500,19 @@ stops move, and vehicle miles fall by 0.2%. A full copy of the starter needs the
 <li><p><strong>Explain can draw car trips on the roads.</strong> In a run that assigns its trips, <strong>Car trips on roads</strong> puts a household's car trips on the most used roads between their zones, and a click on a trip shows the other ways with their shares of the drivers (<a class="reference internal" href="../ui-roads.html#one-household-s-car-trips"><span class="std std-ref">One household's car trips</span></a>).</p></li>
 <li><p><strong>Turns can take time or be banned.</strong> <code class="docutils literal notranslate"><span class="pre">turns:</span> <span class="pre">{minutes:</span> <span class="pre">...,</span> <span class="pre">banned:</span> <span class="pre">...}</span></code> in <code class="docutils literal notranslate"><span class="pre">aequilibrae.assign</span></code> and <code class="docutils literal notranslate"><span class="pre">aequilibrae.free_flow</span></code> names columns of a new table, <code class="docutils literal notranslate"><span class="pre">turns</span></code>, such as the wait to turn across the traffic. Drivers choose their paths by it, and the time skims have it (<a class="reference internal" href="../extensions/aequilibrae.html#turns"><span class="std std-ref">Turns</span></a>).</p></li>
 <li><p><strong>An empty road can take another time in each period.</strong> <code class="docutils literal notranslate"><span class="pre">{period}</span></code> works in the column names of <code class="docutils literal notranslate"><span class="pre">links:</span></code> and <code class="docutils literal notranslate"><span class="pre">bpr:</span></code> too, such as <code class="docutils literal notranslate"><span class="pre">time:</span> <span class="pre">&quot;time_{period}&quot;</span></code>.</p></li>
+</ul>
+</section>
+<section id="calibrate-and-estimate">
+<h3>Calibrate and estimate<a class="headerlink" href="#calibrate-and-estimate" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>Calibrate and estimate from Python.</strong> <code class="docutils literal notranslate"><span class="pre">cg.Calibration(&quot;myregion&quot;,</span> <span class="pre">&quot;work_modes&quot;)</span></code> and <code class="docutils literal notranslate"><span class="pre">cg.Estimation(&quot;myregion&quot;,</span> <span class="pre">&quot;modes&quot;)</span></code> open one of the project or write a new one, and go through five steps, each with a table: <code class="docutils literal notranslate"><span class="pre">look</span></code> and <code class="docutils literal notranslate"><span class="pre">misses</span></code> set the survey beside the saved base run,
+<code class="docutils literal notranslate"><span class="pre">moves</span></code> and <code class="docutils literal notranslate"><span class="pre">coefficients</span></code> say what may change, how far, and what it is worth in minutes of travel, <code class="docutils literal notranslate"><span class="pre">calibrate</span></code> and <code class="docutils literal notranslate"><span class="pre">estimate</span></code> run it, <code class="docutils literal notranslate"><span class="pre">compare</span></code> sets several tries beside each other, and <code class="docutils literal notranslate"><span class="pre">accept()</span></code> of a result keeps it (<a class="reference internal" href="../api/fit.html"><span class="std std-doc">Calibrate and estimate</span></a>).</p></li>
+<li><p><strong>Calibrate and estimate with an AI chat.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">mcp</span></code> has seven more tools for the same steps: <code class="docutils literal notranslate"><span class="pre">look</span></code>, <code class="docutils literal notranslate"><span class="pre">what_may_move</span></code>, <code class="docutils literal notranslate"><span class="pre">write_calibration</span></code>, <code class="docutils literal notranslate"><span class="pre">write_estimation</span></code>, <code class="docutils literal notranslate"><span class="pre">calibrate</span></code>, <code class="docutils literal notranslate"><span class="pre">estimate</span></code> and <code class="docutils literal notranslate"><span class="pre">compare_tries</span></code>. The AI is asked to look up published values by itself, each with its link, and to agree on targets, tolerances and ranges with the person before anything runs. Only the person can accept a result.
+The chat gets no row of a survey, nothing by zone, road or id, and nothing that fewer than 20 people stand behind, and it is told why (<a class="reference internal" href="../ai-chat-fit.html"><span class="std std-doc">Calibrate and estimate with an AI chat</span></a>).</p></li>
+<li><p><strong>A calibration can have tries</strong>: <code class="docutils literal notranslate"><span class="pre">calibrations/NAME/tries/TRY.yaml</span></code> holds only what differs from <code class="docutils literal notranslate"><span class="pre">calibration.yaml</span></code>. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span> <span class="pre">NAME.TRY</span></code> runs one, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span> <span class="pre">NAME</span> <span class="pre">--compare</span></code> lists them all (<a class="reference internal" href="../calibration.html#id1"><span class="std std-ref">Try it in several ways</span></a>).</p></li>
+<li><p><strong>Look before you run.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">calibrate</span> <span class="pre">NAME</span> <span class="pre">--look</span></code> and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">estimate</span> <span class="pre">NAME</span> <span class="pre">--look</span></code> say by which columns the saved base run is furthest from the survey, and <code class="docutils literal notranslate"><span class="pre">calibrate</span> <span class="pre">NAME</span> <span class="pre">--moves</span></code> and <code class="docutils literal notranslate"><span class="pre">estimate</span> <span class="pre">NAME</span> <span class="pre">--coefficients</span></code> what may change and what it is worth in minutes of travel.</p></li>
+<li><p><strong>Warnings for numbers that make no sense.</strong> A calibration and an estimation now say when a coefficient has an odd sign, a nest has a scale above 1, or a constant moved by more than an hour of travel, and write <code class="docutils literal notranslate"><span class="pre">warnings.csv</span></code>. A warning stops nothing (<a class="reference internal" href="../ai-chat-fit.html#warnings"><span class="std std-ref">When a number makes no sense</span></a>).</p></li>
+<li><p><strong>A specification can say what is fitted.</strong> <code class="docutils literal notranslate"><span class="pre">specification.yaml</span></code> takes <code class="docutils literal notranslate"><span class="pre">parameters:</span></code> and <code class="docutils literal notranslate"><span class="pre">fixed:</span></code>, in place of those of <code class="docutils literal notranslate"><span class="pre">estimation.yaml</span></code> (<a class="reference internal" href="../compare-specifications.html#in-the-terminal"><span class="std std-ref">Compare specifications</span></a>).</p></li>
 </ul>
 </section>
 <section id="python">
@@ -2533,6 +2548,7 @@ the steps depend on each other and what an edit made stale.</p></li>
 <li><a class="reference internal" href="#scenarios">Scenarios</a></li>
 <li><a class="reference internal" href="#the-app-and-the-ai-chat">The app and the AI chat</a></li>
 <li><a class="reference internal" href="#roads-and-transit">Roads and transit</a></li>
+<li><a class="reference internal" href="#calibrate-and-estimate">Calibrate and estimate</a></li>
 <li><a class="reference internal" href="#python">Python</a></li>
 <li><a class="reference internal" href="#commands">Commands</a></li>
 </ul>

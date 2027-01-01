@@ -3,7 +3,7 @@
   <head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
-<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Examples" href="examples.html"><link rel="prev" title="Agent skills" href="agent-skills.html">
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Calibrate and estimate with an AI chat" href="ai-chat-fit.html"><link rel="prev" title="Agent skills" href="agent-skills.html">
         <link rel="canonical" href="https://cg.amarin.dev/dev/ai-chat.html">
         <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
         <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0c46d7c7a982db7e00febe6f9390f8748b2a743c">0c46d7c</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/8b1e0ccfacb9f0db3224ea8d01f5ef5173c2fdec">8b1e0cc</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -211,6 +211,7 @@
 <li class="toctree-l1"><a class="reference internal" href="videos.html">Videos</a></li>
 <li class="toctree-l1"><a class="reference internal" href="agent-skills.html">Agent skills</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Ask from an AI chat</a></li>
+<li class="toctree-l1"><a class="reference internal" href="ai-chat-fit.html">Calibrate and estimate with an AI chat</a></li>
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Examples</span></p>
 <ul>
@@ -356,6 +357,7 @@
 <li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/fit.html">Calibrate and estimate</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/compare.html">Compare runs and run a study</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
@@ -521,7 +523,7 @@ It says first <a class="reference internal" href="run-output.html#id1"><span cla
 <figcaption><strong>Video, 1:01.</strong> Ask which lines gain riders if fares are halved, and the map comes into the chat: zoom it, click a line, or go on in the app. Recorded with the development version, December 2026; the voice is computer-generated,
 and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
 </figure>
-<p><img alt="The map in the chat: how the ridership of the Bay Area's lines changes in the morning peak if every fare is halved. Most lines are blue, which is more riders, and the widest are BART's through San Francisco and Oakland. A few thin ones are orange, which is fewer. Above the map: Roads or Transit, Riders or Change, and the time of day" src="_images/chat-map.png" /></p>
+<p><img alt="The map in the chat: how the ridership of the Bay Area's lines changes in the morning peak if every fare is halved. Most lines are blue, and the widest are BART's through San Francisco and Oakland. A few thin ones are orange, which is fewer. Above the map: Roads or Transit, Riders or Change, and the time of day" src="_images/chat-map.png" /></p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -555,8 +557,8 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 </table>
 </div>
 <ul class="simple">
-<li><p><strong>The colours are those of <a class="reference internal" href="ui-roads.html"><span class="std std-doc">the app</span></a></strong>: a wider line carries more, and a darker one is fuller. For a change, blue is more and orange is less.</p></li>
-<li><p><strong>It shows up to 6,000 roads or pieces of lines, those that carry or change the most</strong>, as a chat has little room. The app has them all.</p></li>
+<li><p><strong>A wider line carries more</strong>, and a darker one is fuller. For a change, blue is more and orange is less.</p></li>
+<li><p><strong>It shows up to 6,000 roads or pieces of lines</strong>, those that carry or change the most. The app has them all.</p></li>
 <li><p><strong>Your runs must put their trips on roads or lines</strong>, and the project must say where the nodes are. <a class="reference internal" href="ui-roads.html"><span class="std std-doc">Roads and transit</span></a> says how.</p></li>
 </ul>
 </section>
@@ -776,16 +778,19 @@ The average hides people. Those with the lowest incomes gain 26 cents a day, and
 <tr class="row-even"><td><p>Which of the changes mattered?</p></td>
 <td><p>splits the change <a class="reference internal" href="#who-gains-and-which-change-did-what">between them</a>, making the runs that it needs</p></td>
 </tr>
-<tr class="row-odd"><td><p>How far is it? Stop it.</p></td>
+<tr class="row-odd"><td><p>Calibrate to our targets. Estimate from the survey.</p></td>
+<td><p>runs <a class="reference internal" href="ai-chat-fit.html"><span class="std std-doc">what you have set up</span></a>, and tells how well it fits</p></td>
+</tr>
+<tr class="row-even"><td><p>How far is it? Stop it.</p></td>
 <td><p>follows a long run, or stops one that the chat started</p></td>
 </tr>
-<tr class="row-even"><td><p>Open it in the app</p></td>
+<tr class="row-odd"><td><p>Open it in the app</p></td>
 <td><p>starts <a class="reference internal" href="ui.html"><span class="std std-doc">the app</span></a> on your computer and opens your browser on the results of that run</p></td>
 </tr>
-<tr class="row-odd"><td><p>Which roads are full? Which lines gain riders?</p></td>
+<tr class="row-even"><td><p>Which roads are full? Which lines gain riders?</p></td>
 <td><p>shows <a class="reference internal" href="#roads-and-lines-on-a-map">a map in the chat</a></p></td>
 </tr>
-<tr class="row-even"><td><p>Show me I-80 in the app</p></td>
+<tr class="row-odd"><td><p>Show me I-80 in the app</p></td>
 <td><p>opens the app on its <a class="reference internal" href="ui-roads.html"><span class="std std-doc">map of the roads</span></a>, at that road (<a class="reference internal" href="#straight-to-a-map">more</a>)</p></td>
 </tr>
 </tbody>
@@ -829,8 +834,8 @@ whether it understood you.</p>
 </table>
 </div>
 <ul class="simple">
-<li><p><strong>Say a road or a line as you know it</strong>, or by its number. When the words fit several, the map goes to the one that carries most, and the chat names the others.</p></li>
-<li><p><strong>The chat says so when there is no map</strong>, such as for a run that put no trips on roads. <a class="reference internal" href="ui-roads.html"><span class="std std-doc">Roads and transit</span></a> says what a project needs for one.</p></li>
+<li><p><strong>Say a road or a line as you know it</strong>, or by its number. Of several that fit, the map goes to the one that carries most, and the chat names the others.</p></li>
+<li><p><strong>The chat says so when there is no map</strong>. <a class="reference internal" href="ui-roads.html"><span class="std std-doc">Roads and transit</span></a> says what a project needs for one.</p></li>
 <li><p><strong>The AI only learns which map it opened</strong>, and none of its numbers.</p></li>
 </ul>
 </details>
@@ -869,6 +874,7 @@ it how, with a dot and a range for each change, so it means the same everywhere.
 use <a class="reference internal" href="ui.html"><span class="std std-doc">the app</span></a> or edit the file. It can add a group of people to <code class="docutils literal notranslate"><span class="pre">segments.yaml</span></code>, which changes no result by itself.</p></li>
 <li><p><strong>It never overwrites or deletes</strong> a scenario or a finished run, and it stops only the runs that it started.</p></li>
 <li><p><strong>It can't open the app on another computer.</strong> The app opens where the project is.</p></li>
+<li><p><strong>It can't accept <a class="reference internal" href="ai-chat-fit.html"><span class="std std-doc">a calibration or an estimation</span></a>.</strong></p></li>
 <li><p><strong>It can't change what belongs to one zone, road or person</strong>, such as a parking price, or a model's formulas.</p></li>
 </ul>
 </section>
@@ -879,6 +885,7 @@ values of the settings. A <a class="reference internal" href="#roads-and-lines-o
 <ul class="simple">
 <li><p>a household, a person or a zone, or a table by zone</p></li>
 <li><p>a map of who gains</p></li>
+<li><p>a row of <a class="reference internal" href="ai-chat-fit.html#what-the-ai-sees"><span class="std std-ref">a survey</span></a></p></li>
 <li><p>a count under 20, or a road that fewer than 20 vehicles use</p></li>
 <li><p>the name of the project's folder or a path on your computer. The AI knows a project only by the <code class="docutils literal notranslate"><span class="pre">--name</span></code> that you gave it. When a run fails, the chat only learns at which step, as the message could quote your data</p></li>
 </ul>
@@ -898,12 +905,12 @@ This page is for asking questions of a project that already runs. You can have b
       <footer>
         
         <div class="related-pages">
-          <a class="next-page" href="examples.html">
+          <a class="next-page" href="ai-chat-fit.html">
               <div class="page-info">
                 <div class="context">
                   <span>Next</span>
                 </div>
-                <div class="title">Examples</div>
+                <div class="title">Calibrate and estimate with an AI chat</div>
               </div>
               <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
             </a>
