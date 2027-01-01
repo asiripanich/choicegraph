@@ -1,9 +1,5 @@
 # Estimate in the app
 
-:::{note}
-**Experimental**, as [estimation](estimation.md) itself.
-:::
-
 **When a survey says what people really chose, an estimation fits your model's coefficients to it.** On the Run tab, **Estimate it** sets one up, runs it, shows what it
 found, and makes the new coefficients your model's own. No file to write, but for the survey.
 

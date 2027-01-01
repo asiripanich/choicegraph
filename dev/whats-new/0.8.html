@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/4cbb37ab31bac1b1ce710289254d901c21bfa6bf">4cbb37a</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/e415303d2164999e768c341ec638e82a5d0a1cf9">e415303</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -462,8 +462,15 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="what-s-new-in-0-8">
 <span id="whats-new-in-08"></span><h1>What's new in 0.8<a class="headerlink" href="#what-s-new-in-0-8" title="Link to this heading">¶</a></h1>
-<p>Version 0.8 is not released yet: all of this is on the main branch, and the <a class="reference internal" href="../roadmap.html"><span class="std std-doc">roadmap</span></a> says what else comes with it. <a class="reference internal" href="changelog.html"><span class="std std-doc">Every change</span></a> says which results can
-differ.</p>
+<p>Check how far to trust your model, and reach more of it from Python, the app and an AI chat.
+<a class="reference internal" href="changelog.html"><span class="std std-doc">Every change</span></a> says which results can differ.</p>
+<section id="results-that-change-in-san-diego">
+<h2>Results that change in San Diego<a class="headerlink" href="#results-that-change-in-san-diego" title="Link to this heading">¶</a></h2>
+<p>The SANDAG starter chose every trip's destination with evening travel times, whatever its time of day, and counted people who work
+outside the region as working downtown. Both are repaired. With 100,000 households, 3% of the stops move and vehicle miles fall by 0.2%.
+A full copy of the starter keeps the first fault until its <code class="docutils literal notranslate"><span class="pre">trip_mode_choice.yaml</span></code> is changed, as <a class="reference internal" href="changelog.html"><span class="std std-doc">every change</span></a> says.
+The Bay Area starter was right.</p>
+</section>
 <section id="pick-a-scenario-s-shadow-pricing-in-the-app">
 <span id="pick-a-scenarios-shadow-pricing-in-the-app"></span><h2>Pick a scenario's shadow pricing in the app<a class="headerlink" href="#pick-a-scenario-s-shadow-pricing-in-the-app" title="Link to this heading">¶</a></h2>
 <p>To compare two <a class="reference internal" href="../models/shadow-pricing.html"><span class="std std-doc">shadow pricing</span></a> methods, you no longer write a file. On <strong>Scenarios</strong>, press <strong>Change something else</strong>, then <strong>Shadow pricing</strong>, and pick the method in the scenario's column.</p>
@@ -629,6 +636,16 @@ off unless you say so, and on for the open survey of the Brisbane example.</p>
 <p>Car trips take as long as people say for most of the day. The morning is still too slow, and trams and ferries get too few riders.</p>
 <p><strong>Try it:</strong> <a class="reference internal" href="../brisbane-roads.html#who-waits-at-the-lights"><span class="std std-ref">Its own traffic</span></a>.</p>
 </section>
+<section id="less-on-the-maps">
+<h2>Less on the maps<a class="headerlink" href="#less-on-the-maps" title="Link to this heading">¶</a></h2>
+<p>One layers button, at the top right of each map, holds the base maps and <strong>Car trips on roads</strong>, and the credits take one line.</p>
+<p><strong>Try it:</strong> <a class="reference internal" href="../ui-base-map.html"><span class="std std-doc">Base maps</span></a>.</p>
+</section>
+<section id="six-skills-for-your-ai-agent">
+<h2>Six skills for your AI agent<a class="headerlink" href="#six-skills-for-your-ai-agent" title="Link to this heading">¶</a></h2>
+<p>The <a class="reference internal" href="../agent-skills.html"><span class="std std-doc">agent skills</span></a> are six, one for each kind of job, such as scenarios or calibration, and each says how to treat records of people.</p>
+<p><strong>Try it:</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">skills</span> <span class="pre">install</span></code>.</p>
+</section>
 </section>
 
         </article>
@@ -687,6 +704,7 @@ off unless you say so, and on for the open survey of the Brisbane example.</p>
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">What's new in 0.8</a><ul>
+<li><a class="reference internal" href="#results-that-change-in-san-diego">Results that change in San Diego</a></li>
 <li><a class="reference internal" href="#pick-a-scenario-s-shadow-pricing-in-the-app">Pick a scenario's shadow pricing in the app</a></li>
 <li><a class="reference internal" href="#many-scenarios-a-few-at-a-time">Many scenarios, a few at a time</a></li>
 <li><a class="reference internal" href="#car-trips-on-the-roads">Car trips on the roads</a></li>
@@ -699,6 +717,8 @@ off unless you say so, and on for the open survey of the Brisbane example.</p>
 <li><a class="reference internal" href="#the-ai-chat-keeps-to-totals-and-says-why">The AI chat keeps to totals, and says why</a></li>
 <li><a class="reference internal" href="#the-chat-can-see-your-survey-s-records-if-you-choose">The chat can see your survey's records, if you choose</a></li>
 <li><a class="reference internal" href="#traffic-lights-for-brisbane">Traffic lights for Brisbane</a></li>
+<li><a class="reference internal" href="#less-on-the-maps">Less on the maps</a></li>
+<li><a class="reference internal" href="#six-skills-for-your-ai-agent">Six skills for your AI agent</a></li>
 </ul>
 </li>
 </ul>
@@ -710,7 +730,7 @@ off unless you say so, and on for the open survey of the Brisbane example.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=fe7df9b0"></script>
+</div><script src="../_static/documentation_options.js?v=486e5634"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
