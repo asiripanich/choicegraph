@@ -129,6 +129,10 @@ Waiting to turn across the traffic, and turns that nobody may make, go in a tabl
 :file: ../_generated/showcase/road-turns.html
 ```
 
+```{raw} html
+:file: ../_generated/showcase/video-turns-that-take-time.html
+```
+
 ```yaml
 # packages/roads/entities.yaml
 entities:
