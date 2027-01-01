@@ -1252,7 +1252,7 @@ def _check_blocks(args, g) -> int:
 
 
 def add_estimate(commands: argparse._SubParsersAction) -> None:
-    p = commands.add_parser("estimate", help="experimental: fit a model's coefficients to what a survey's people chose")
+    p = commands.add_parser("estimate", help="fit a model's coefficients to what a survey's people chose")
     p.add_argument("name", help="the estimation: estimations/NAME/estimation.yaml")
     p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
     how = p.add_mutually_exclusive_group()

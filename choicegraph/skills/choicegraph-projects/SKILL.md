@@ -28,7 +28,7 @@ Read a reference page when you need its rules, not all of them first. `choicegra
 - `reference/explain.md`: ask why choosers chose what they chose, what would change it, and what cannot be explained.
 - `reference/loops.md`: the run order in `project.yaml`, and demand and supply loops.
 - `reference/workers-memory-chunks.md`: `--memory`, `--workers`, `--cores`, `--blocks`, `chunk_mb`: which one when.
-- `reference/ui.md`: the app, `choicegraph ui` (experimental), and what it writes. Its pages: `reference/ui-start.md`, `reference/ui-project.md`,
+- `reference/ui.md`: the app, `choicegraph ui`, and what it writes. Its pages: `reference/ui-start.md`, `reference/ui-project.md`,
   `reference/ui-model.md`, `reference/ui-run.md`, `reference/ui-results.md`, `reference/ui-whole-model.md`, `reference/ui-map.md`, `reference/ui-roads.md`.
 
 ## Steps
@@ -173,7 +173,7 @@ The choices are the same in one piece, in blocks or on several workers. On a com
 
 ## The app
 
-`choicegraph ui PROJECT` opens the project in the app, in your browser (experimental; `reference/ui.md`). In a folder without a project, its first page opens
+`choicegraph ui PROJECT` opens the project in the app, in your browser (`reference/ui.md`). In a folder without a project, its first page opens
 or makes one. Offer it for seeing or changing things: a model as a table with formulas in plain words, constants and settings, the run order, a run or a
 calibration as it goes, and saved runs side by side. Its Explain tab shows one household's day on a map and why each choice was made: offer it when the
 user asks if the days make sense. **A whole model** there says which groups chose an alternative more, why, part by part of the utility,
