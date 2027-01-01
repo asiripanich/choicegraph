@@ -249,6 +249,56 @@ def test_no_answer_holds_a_place_a_handful_of_people_or_a_path(ran):
     assert not results._few(few, {"values": {"": 3, "dearer": 20}}, "dearer")
 
 
+def only_mode(chat: Chat, run: str) -> str:
+    """The run that another is read beside, and the note of a pair that is not alike."""
+    told = chat.results(run).text
+    assert "not quite alike" not in told, told
+    return told.splitlines()[0]
+
+
+@pytest.mark.slow
+@shares_the_runs
+def test_several_seeds_are_run_in_folders_of_their_own_and_the_run_of_one_seed_stays(ran, tmp_path):
+    chat = Chat(shutil.copytree(ran[0].workspace.root, tmp_path / SECRET), wait=120)
+    root = chat.workspace.root
+    one = (root / "runs" / "dearer" / "run.json").read_text(encoding="utf-8")
+    for wrong, why in (({"seeds": 2}, "3 to 20"), ({"seeds": 3, "sample": "100"}, "leave sample out")):
+        with pytest.raises(ChoicegraphError, match=why):
+            chat.run_scenario("dearer", **wrong)
+    said = chat.run_scenario("dearer", seeds=3)
+    assert "Running base_seeds and dearer_seeds with 3 seeds each." in said and "dearer_seeds finished in " in (
+        chat.run_status("dearer_seeds")
+    )
+    assert (root / "runs" / "dearer" / "run.json").read_text(encoding="utf-8") == one
+    # each is read beside the one of as many seeds, though the newer run of the project as it is has several
+    assert "beside base_seeds (10% of households, 3 seeds)" in only_mode(chat, "dearer_seeds")
+    assert "beside base (" in only_mode(chat, "dearer")
+    assert "means of runs with several seeds, each of 300 households" in chat.results("dearer_seeds").text
+    assert "base_seeds: the project as it is, 3 seeds finished, a sample of 10%" in chat.about_project()
+    with pytest.raises(ChoicegraphError, match="already holds dearer with 3 seeds"):
+        chat.run_scenario("dearer", seeds=3)
+    chat.write_scenario("cheaper", "x", [{"id": "coefficients/tour_mode/b_cost", "value": "-50%"}])
+    assert "with 3 seeds beside base_seeds, which is there already" in chat.run_scenario("cheaper", seeds=3)
+    with pytest.raises(ChoicegraphError, match="from a run with one seed"):
+        chat.what_did_what("cheaper_seeds")
+
+
+@pytest.mark.slow
+def test_a_run_of_several_seeds_that_the_person_made_is_never_replaced(tmp_path):
+    chat = Chat(make(tmp_path, copy_loop), wait=120)
+    root = chat.workspace.root
+    assert main(["run", str(root), "--seeds", "3", "--sample", "300", "-q", "--no-compile"]) == 0
+    chat.write_scenario("dearer", "x", [{"id": "coefficients/tour_mode/b_cost", "value": "+100%"}])
+    assert "Running dearer_seeds with 3 seeds beside base" in chat.run_scenario("dearer")  # as many as the base has
+    assert sorted(p.name for p in (root / "runs" / "base").glob("seed*")) == [
+        "seed_42",
+        "seed_43",
+        "seed_44",
+        "seeds.json",
+    ]
+    assert not (root / "runs" / "base" / "run.json").exists()
+
+
 # --------------------------------------------------------------------------- the app
 @pytest.fixture
 def pages(tmp_path, monkeypatch) -> list[str]:

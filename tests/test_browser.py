@@ -3374,6 +3374,18 @@ def test_a_household_file_with_other_column_names_is_matched_and_run_with_no_fil
     assert json.loads((root / "runs/first/run.json").read_text(encoding="utf-8"))["status"] == "finished"
 
 
+def test_run_leads_to_the_data_check_which_says_what_it_found(app, page):
+    from playwright.sync_api import expect
+
+    go(page, app, "run")
+    page.get_by_role("link", name="Check the input data first").click()
+    card = page.get_by_role("region", name="Check the data")
+    card.get_by_role("button", name="Check the data").click()
+    expect(card.get_by_role("status")).to_contain_text("No problems in the data", timeout=90 * SECONDS)
+    expect(card).to_contain_text("choicegraph check . --data")
+    expect(card.get_by_role("button", name="Check again")).to_be_visible()
+
+
 @pytest.mark.parametrize("width", [1280, 390])
 def test_columns_are_matched_one_by_one_and_taken_back(filed, page, width):
     root = folder_of(filed)
@@ -5020,6 +5032,31 @@ def test_explain_brings_the_shapes_that_its_map_lacks(unshaped, page, tmp_path):
     page.get_by_role("button", name="Get it").click()
     page.get_by_role("button", name="Run it").click()
     page.locator(".hh-map").wait_for()  # with no reload
+
+
+def test_car_trips_go_along_the_roads_when_asked(lived, page, tmp_path, monkeypatch):
+    day_project.on_roads(monkeypatch)
+    for app in served(day_project.with_nodes(shutil.copytree(lived, tmp_path / "project"))):
+        go(page, app, address("base", day_project.FAMILY))
+        switch, map_ = page.get_by_role("button", name="Car trips on roads"), page.locator(".zm-items")
+        straight = "as straight lines between zones"
+        switch.wait_for()
+        assert switch.get_attribute("aria-pressed") == "false" and "roads" not in map_.get_attribute("aria-label")
+        switch.click()
+        sees(page, "Car trips: the roads most used between their zones", ".zm-foot")
+        assert f"car trips along the roads, the others {straight}" in map_.get_attribute("aria-label")
+        go(page, app, address("base", day_project.FAMILY, 0, "trip_mode_choice:7101"))  # kept: the switch stays on
+        sees(
+            page,
+            "70% of the drivers between the two zones took the way in colour, and others the grey ones",
+            ".hh-panel",
+        )
+        sees(page, "1% took ways that are not drawn", ".hh-panel")
+        go(page, app, address("base", day_project.FAMILY, 0, "trip_mode_choice:7103"))
+        sees(page, "the roads that all drivers between the two zones took", ".hh-panel")
+        switch.click()
+        page.wait_for_function("() => !document.querySelector('.zm-foot').textContent.includes('roads')")
+        assert "all drivers" not in words(page, ".hh-panel")
 
 
 def told(app, route: str, run: str = "base", **query: object) -> dict:

@@ -253,6 +253,15 @@ VIDEOS = (
         section="#colours",
     ),
     Video(
+        "tables-in-python",
+        "Results as tables in your notebook",
+        "1:01",
+        "api/compare",
+        "Compare runs, or run a study, from Python: each change comes back in a table, with its range.",
+        "Recorded with the development version, January 2027",
+        commit="cae7df12902b6808583e70b1c372843787316201",
+    ),
+    Video(
         "choice-log",
         "The choice log",
         "1:55",
@@ -1008,6 +1017,17 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "car-trips-on-roads",
+        "Car trips on the roads",
+        "0:54",
+        "ui-roads",
+        "One button puts a household's car trips on the roads, and a click shows the other ways that drivers took.",
+        "Recorded with the development version, January 2027",
+        commit="487e4dc182f40911a04d97a25b62376302ba4748",
+        section="#one-households-car-trips",
+        group="videos-app",
+    ),
+    Video(
         "find-a-value",
         "Find the value that meets a goal",
         "0:51",
@@ -1199,6 +1219,17 @@ VIDEOS = (
         "Recorded with the development version, January 2027",
         section="#check-the-data",
         commit="d6531f79aa6493a0972e81c63e74223ccd9e4fd4",
+    ),
+    Video(
+        "check-data-app",
+        "Check your data in the app",
+        "1:07",
+        "ui-project",
+        "Check the data on Input tables says what is wrong with the tables and skims before a run, of the project or of a scenario.",
+        "Recorded with the development version, January 2027",
+        section="#check-the-data",
+        commit="95c31b47a633c300ff2142a6a8b7bdd2ed534526",
+        group="videos-app",
     ),
 )
 
