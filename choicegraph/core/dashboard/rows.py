@@ -168,12 +168,12 @@ class _Behind:
 
     def of_groups(self, inside: np.ndarray) -> np.ndarray:
         """The same of groups of rows, which add up their counts; inside: rows x groups."""
-        return np.logical_or(_few(np.nan_to_num(self.grid.lines(self.tables)) @ inside), self.of_few @ inside > 0)
+        return _few(np.nan_to_num(self.grid.lines(self.tables)) @ inside) | (self.of_few @ inside > 0)
 
 
 def _few(lines: np.ndarray) -> np.ndarray:
     """The rows that a few, and not nobody, are behind in some line."""
-    return ((lines > 0) & (lines < HANDFUL)).any(axis=0)
+    return np.any((lines > 0) & (lines < HANDFUL), axis=0)
 
 
 def _behind(s: Summary, keys: list[str], value: str, tables: Sequence[Table]) -> _Behind | None:
