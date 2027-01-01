@@ -2,13 +2,12 @@
 
 The numbers are those of the Results screen (ui.dashboard). A line has what a number was and is, the change, and the range that
 holds the average change of many runs 95 times in 100, so that the chat need not work anything out. Left out: every table by zone, one that names its rows by
-ids, and a count under FEW in both runs, which would tell of a handful of people.
+ids, and everything that chat.limits refuses, which would tell of a handful of people.
 """
 
 from __future__ import annotations
 
 import math
-import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -19,11 +18,12 @@ from ..core.settings import segments
 from ..errors import SpecError
 from ..ui.results import saved_folder
 from ..ui.words import plain_name
+from . import limits
+from .limits import FEW, PLACES as _PLACES, Withheld
 
 if TYPE_CHECKING:
     from ..ui.dashboard import Dashboard
 
-FEW = 20  # people, trips or tours
 NO_RANGE = ", no range"
 MORE_SEEDS = "A change with no range may be chance: run_scenario with seeds=5 gives it one."
 CHANGES = 24  # of an answer without a table: the changes of shares that are told
@@ -32,7 +32,6 @@ ROWS = 60  # of one table
 DRAWN = 8  # of the changes that are told, those in the chart
 TABLE = 20  # rows of one table in the chart
 AGAIN = "So the two are not quite alike. For a clean comparison the person runs the project again, and then the scenario: tell them."
-_PLACES = re.compile(r"zone|\btaz|_taz|maz\b|(^|[._])id$", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -46,8 +45,12 @@ class Told:
 def told(dashboard: "Dashboard", run: str, against: str = "", table: str = "", segment: str = "") -> Told:
     """The totals of a run, and what changed most in it; table: every row of one table; segment: of a part of the people."""
     have = _finished(dashboard, run, against)
-    view, base, note = _beside(dashboard, have, run, against, _filters(dashboard, segment) if segment else {})
-    panels = [p for p in (*view["heads"], *view["panels"]) if not _private(p)]
+    filters = _filters(dashboard, segment) if segment else {}
+    limits.answer(dashboard, have, (run, against), segment)
+    view, base, note = _beside(dashboard, have, run, against, filters)
+    limits.answer(dashboard, have, (run, base), segment)
+    every = [*view["heads"], *view["panels"]]
+    panels = [p for p in every if not _private(p) and not _unknown(p)]
     beside = "" if base == run else run
     of = f", of the segment {segment}" if segment else ""
     head = f"{run} ({have[run]['about']})" + (f", beside {base} ({have[base]['about']})" if beside else "") + of
@@ -73,11 +76,23 @@ def told(dashboard: "Dashboard", run: str, against: str = "", table: str = "", s
     if table:
         shown = next((p for p in panels if table in (p["name"], p["step"])), None)
         if shown is None:
+            hidden = next((p for p in every if table in (p["name"], p["step"])), None)
+            if hidden is not None:
+                raise Withheld(f"the table {hidden['name']} {_why_not(hidden)}")
             raise SpecError(f"no table {table!r}: {', '.join(p['name'] for p in panels)}")
         out += ["", f"{_title(shown)} ({shown['name']}; {_unit(shown)})", *_rows(shown, beside)]
-        return Told("\n".join([*out, *_unranged(out, have[run])]), {**chart, "parts": [_whole(shown, beside)]})
+        left = any(_few(shown, r, beside) for r in (*shown["alternatives"], *shown["groups"]))
+        return Told(
+            "\n".join([*out, *_unranged(out, have[run])]),
+            {**chart, "parts": [_whole(shown, beside)], **({"note": limits.LEFT_OUT} if left else {})},
+        )
     heads = [(p, r) for p in view["heads"] if p in panels for r in p["alternatives"] if not _few(p, r, beside)]
+    gone = [_title(p) for p in view["heads"] if p in panels for r in p["alternatives"] if _few(p, r, beside)]
     out += ["", "Totals", *(f"- {_title(p)}: {_number_of(p, r, beside).said}" for p, r in heads)]
+    if gone:
+        out.append(
+            f"Not shown, to protect privacy, as fewer than {FEW} are behind them: {', '.join(gone)}. Tell the person."
+        )
     parts = [_part("Totals", [(_title(p), p, r) for p, r in heads], beside)]
     if beside:
         most = _most(panels, beside)
@@ -94,8 +109,13 @@ def told(dashboard: "Dashboard", run: str, against: str = "", table: str = "", s
         out += ["", "Tables (name: what it says)", *(f"- {p['name']}: {_title(p)}" for p in tables)]
     if view["left_out"] and not beside:
         out += ["", "Not among them", *(f"- {name}: {why}" for name, why in view["left_out"].items())]
+    left = bool(beside) and _hidden_change(panels, beside)
+    if left:
+        out += ["", f"{limits.LEFT_OUT} Some of them changed: the person can see which in the app. Tell the person."]
+    if hidden := [p for p in every if not _private(p) and _unknown(p)]:
+        out += ["", "Not shown, to protect privacy", *(f"- {p['name']}: it {_why_not(p)}" for p in hidden)]
     out += _unranged(out, have[run])
-    return Told("\n".join(out), {**chart, "parts": parts})
+    return Told("\n".join(out), {**chart, "parts": parts, **({"note": limits.LEFT_OUT} if gone or left else {})})
 
 
 def _unranged(lines: Sequence[str], run: Mapping) -> list[str]:
@@ -181,6 +201,23 @@ def _private(panel: Mapping) -> bool:
     return panel["kind"] == "python" and len(rows) > 1 and all(str(r["label"]).isdigit() for r in rows)
 
 
+def _unknown(panel: Mapping) -> bool:
+    """Whether the chat can't tell how many are behind the numbers of a table, or they are one row's own."""
+    if panel["value"] in ("min", "max"):
+        return True
+    one = not panel["by"] and not panel["bins"] and len(panel["alternatives"]) == 1  # a number of the whole run
+    return not one and not panel.get("counted") and not panel.get("whole")
+
+
+def _why_not(panel: Mapping) -> str:
+    """Why a table is not shown, as words that follow its name or "it"."""
+    if _private(panel):
+        return "names its rows by places or ids"
+    if panel["value"] in ("min", "max"):
+        return "is of the smallest or largest value, which is one household's or person's own"
+    return "does not say how many are behind each row, as a table that Python code works out may not"
+
+
 def _title(panel: Mapping) -> str:
     return str(panel["said"] or panel["says"] or plain_name(panel["name"].removesuffix("_count"))).rstrip(".")
 
@@ -200,24 +237,26 @@ def _rows(panel: Mapping, run: str) -> list[str]:
     """The rows of a table as lines."""
     rows = [r for r in panel["alternatives"] if not _few(panel, r, run)]
     out = [f"- {_name(panel, r) or _title(panel)}: {_number_of(panel, r, run).said}" for r in rows[:ROWS]]
-    if lost := len(panel["alternatives"]) - len(rows):
-        out.append(f"- left out, as fewer than {FEW} in each run: {lost} more")
+    lost = len(panel["alternatives"]) - len(rows)
     if more := len(rows) - len(rows[:ROWS]) + int(panel["more"] or 0):
         out.append(f"- and {more} smaller ones")
     groups = [g for g in panel["groups"] if not _few(panel, g, run)]
     if groups:
         out += ["Together", *(f"- {_name(panel, g)}: {_number_of(panel, g, run).said}" for g in groups)]
+    if lost:
+        out.append(
+            f"- not shown, to protect privacy: {lost} more row{'s' * (lost > 1)}, as fewer than {FEW} are behind each. "
+            "Tell the person."
+        )
     return out
 
 
 def _few(panel: Mapping, row: Mapping, run: str) -> bool:
-    """Whether a row counts a handful, in every run that is shown."""
+    """Whether a row is of a handful, in any run that is shown: beside a run where it is not, the change would tell of them."""
     given = [x for x in (row["values"].get(name) for name in {"", run}) if isinstance(x, (int, float))]
-    if not given:
+    if not given or row.get("few"):
         return True
-    if panel["value"] == "share":
-        return panel["rows"] is not None and 0 < max(given) * panel["rows"] < FEW
-    return bool(panel["whole"]) and 0 < max(given) < FEW
+    return bool(panel["whole"]) and any(0 < x < FEW for x in given)
 
 
 def _most(panels: Sequence[Mapping], run: str) -> list[tuple[Mapping, Mapping]]:
@@ -231,6 +270,16 @@ def _most(panels: Sequence[Mapping], run: str) -> list[tuple[Mapping, Mapping]]:
         found += [(size, panel, r) for size, r in sure[:EACH]]
     found.sort(key=lambda x: (x[1]["value"] != "share", -x[0]))
     return [(panel, r) for _, panel, r in found[:CHANGES]]
+
+
+def _hidden_change(panels: Sequence[Mapping], run: str) -> bool:
+    """Whether a row that changed for sure is not told, as it is of a few: then the person is to know that the list lacks it."""
+    return any(
+        _few(panel, r, run) and bool((r["changes"].get(run) or {}).get("clear"))
+        for panel in panels
+        if panel["by"] or panel["bins"]
+        for r in panel["alternatives"]
+    )
 
 
 def _size(panel: Mapping, row: Mapping, change: Mapping) -> float:

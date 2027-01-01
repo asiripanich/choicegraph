@@ -47,6 +47,7 @@ Number = float | None
 BASE_SIDE = ""  # what a row's values call the base
 MOST = 60  # rows of one panel that are given: a table by zone has a thousand
 FEW = 500  # a change of fewer rows than this may well be chance: the screen fades it
+HANDFUL = 20  # a row with fewer behind it is of a handful of people: `few`, which an AI chat does not show
 NO_ZONE = -1  # what stands in a column of zones for a row that has none
 NO_WIDTH = 0.00005  # a range of a share as close to 0 as this is shown as 0.00 points
 SAME = 1e-9  # a difference this small beside the numbers themselves is the rounding of a sum
@@ -156,6 +157,44 @@ def keys_for(panel: Panel, tables: Sequence[Table], whole: pl.DataFrame | None =
     return key_columns(None, *frames)
 
 
+@dataclass(frozen=True)
+class _Behind:
+    """How many are behind each row of a panel, in the run that has the fewest of them."""
+
+    grid: _Grid  # of the counts
+    tables: Sequence[Table]
+    few: np.ndarray  # of each row: fewer than FEW, in some run, behind it or behind the whole that it is a share of
+    of_few: np.ndarray  # of each row: behind that whole
+
+    def of_groups(self, inside: np.ndarray) -> np.ndarray:
+        """The same of groups of rows, which add up their counts; inside: rows x groups."""
+        return _few(np.nan_to_num(self.grid.lines(self.tables)) @ inside) | (self.of_few @ inside > 0)
+
+
+def _few(lines: np.ndarray) -> np.ndarray:
+    """The rows that a few, and not nobody, are behind in some line."""
+    return np.any((lines > 0) & (lines < HANDFUL), axis=0)
+
+
+def _behind(s: Summary, keys: list[str], value: str, tables: Sequence[Table]) -> _Behind | None:
+    """The counts beside the values of a panel; None where its tables have none, as a Python summary's may not, and of counts,
+    which are the values themselves."""
+    if value == "count" or not all("count" in t.frame.columns for t in tables):
+        return None
+    grid = _Grid(keys, "count", s)
+    for t in tables:
+        grid.add(t)
+    rows = grid.sorted()
+    lines = grid.lines(tables)
+    of_few = np.zeros(len(rows), dtype=bool)
+    if value == "share":  # a share of nobody in a handful is 0, which tells of the handful too
+        whole = groups_of(at[: grid.within] for at in rows) if keys else np.zeros(len(rows), dtype=np.intp)
+        for group in np.unique(whole):
+            own = whole == group
+            of_few[own] = _few(np.nansum(lines[:, own], axis=1)[:, None])[0]
+    return _Behind(grid, tables, _few(lines) | of_few, of_few)
+
+
 def made(shown: Shown) -> dict | str:
     """The panel's rows, or why it has none:
 
@@ -165,7 +204,8 @@ def made(shown: Shown) -> dict | str:
     biggest           column -> its biggest change: {key, label, change, clear, nest: whether it is one of `groups`}
     by_zone           whether they are zones
     clock             which of their columns hold a period of the day, and at what hour each begins (core.dashboard.about)
-    one               whether it is one number"""
+    one               whether it is one number
+    counted           whether it says how many are behind each row: a row or a group with fewer than HANDFUL has `few`"""
     panel, keys, base, columns = shown.panel, shown.keys, shown.base, shown.columns
     s, tables = panel.summary, shown.tables
     values = [c for c in tables[0].frame.columns if c not in keys and tables[0].frame[c].dtype.is_numeric()]
@@ -176,6 +216,7 @@ def made(shown: Shown) -> dict | str:
     for t in tables:
         grid.add(t)
     rows = grid.sorted()
+    behind = _behind(s, keys, value, tables)
     named = _names(shown.about, panel, keys)
 
     def parts(at: tuple) -> list[str]:
@@ -199,6 +240,7 @@ def made(shown: Shown) -> dict | str:
             {
                 **_row(k, rows[k], parts(rows[k]), own, each),
                 **({"group": plain(nests[k])} if nests is not None else {}),
+                **({"few": True} if behind is not None and behind.few[k] else {}),
             }
             for k in first
         ],
@@ -207,9 +249,10 @@ def made(shown: Shown) -> dict | str:
         "by_zone": shown.about.by_zone(panel, keys, rows),
         "clock": shown.about.clocks(keys, rows),
         "one": not keys and len(rows) == 1,
+        "counted": value == "count" or behind is not None,
     }
     if nests is not None:
-        out["groups"] = _groups(panel, {at: parts(at) for at in rows}, nests, grid, shown)
+        out["groups"] = _groups(panel, {at: parts(at) for at in rows}, nests, grid, shown, behind)
     out["biggest"] = {n.name: big for n in each if (big := _biggest_of(out["groups"], out["alternatives"], n.name))}
     return out
 
@@ -613,6 +656,7 @@ def _groups(
     nests: list,
     grid: _Grid,
     shown: Shown,
+    behind: _Behind | None = None,
 ) -> list[dict]:
     """A row for each nest: the shares of its alternatives added up in every run, and those put beside each other as any
     row is. An alternative in no nest is a group of its own. parts: of the panel's rows; nests: the nest of each."""
@@ -655,7 +699,11 @@ def _groups(
         each.append(_spanned(found, of_nests))
     each += [_several(name, added(its), lots(its)) for name, its in shown.others.items()]
     own, *each = (_possible(n, grid.value) for n in (own, *each))
-    return [_row(k, g, alone.get(g) or [_text(x) for x in g], own, each) for k, g in enumerate(groups)]
+    few = np.zeros(len(groups), dtype=bool) if behind is None else behind.of_groups(inside)
+    return [
+        {**_row(k, g, alone.get(g) or [_text(x) for x in g], own, each), **({"few": True} if few[k] else {})}
+        for k, g in enumerate(groups)
+    ]
 
 
 # --------------------------------------------------------------------------- a row as JSON

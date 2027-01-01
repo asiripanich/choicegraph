@@ -146,11 +146,11 @@ class Explore:
                 else ". There is no saved run to set beside it: run_scenario makes one"
             )
             whole = at.at(None)
-            out = [f"{head}: {at.chosen}{beside}.", *_old(outdated(self.workspace.root, at.run)), *_shares(whole.table)]
+            out = [f"{head}: {at.chosen}{beside}.", *_old(outdated(self.workspace.root, at.run)), *_shares(whole)]
             if by:
-                out += ["", f"By {by}", *_shares(at.at(by).table)]
+                out += ["", f"By {by}", *_shares(at.at(by))]
             elif at.run is not None:
-                out += ["", *_misses(at.misses(lambda t: _safe(t, "group", "choice", "chose")[0]))]
+                out += ["", *_misses(at.misses(_nameable))]
             else:
                 out += ["", f"Columns that they can be told apart by: {', '.join(offered)}"]
         return "\n".join([*out, "", WHY, NEXT])
@@ -462,6 +462,24 @@ def _safe(table: pl.DataFrame, group: str, choice: str, chose: str) -> tuple[pl.
     return table.filter(pl.Series([k not in out for k in range(table.height)], dtype=pl.Boolean)), len(out)
 
 
+def _of_run(look: looking.Look) -> pl.DataFrame:
+    """The table of a look without the model's shares that tell of a handful of the saved run, or would give one away."""
+    table = look.table
+    if look.run is None:
+        return table
+    people = [n or FEW for n in look.behind]  # nobody is no handful
+    out = apart(table["group"].to_list(), table["choice"].to_list(), people)
+    keep = pl.Series([k not in out for k in range(table.height)], dtype=pl.Boolean)
+    blank = [pl.when(pl.lit(keep)).then(pl.col(c)).alias(c) for c in ("model", "gap", "clear", "noise")]
+    return table.with_columns(blank)
+
+
+def _nameable(look: looking.Look) -> pl.DataFrame:
+    """The rows that a gap between the survey and the model can be told from."""
+    told, _ = _safe(_of_run(look), "group", "choice", "chose")
+    return told.filter(pl.col("model").is_not_null())
+
+
 def _safe_targets(
     rows: pl.DataFrame, about: Sequence[Mapping], singles: set[str], name: str, sample: pl.Expr
 ) -> tuple[pl.DataFrame, int]:
@@ -523,9 +541,10 @@ def _percent(x: float | None) -> str:
     return "nothing" if x is None else f"{100 * x:.1f}%"
 
 
-def _shares(table: pl.DataFrame) -> list[str]:
+def _shares(look: looking.Look) -> list[str]:
     """Each group on a line: what it chose, in the survey and in the run. A gap that is more than chance is marked."""
-    told, left = _safe(table, "group", "choice", "chose")
+    told, left = _safe(_of_run(look), "group", "choice", "chose")
+    hidden = _safe(look.table, "group", "choice", "chose")[0]["model"].count() - told["model"].count()
     out = []
     for (group,), part in told.group_by(["group"], maintain_order=True):
         said = []
@@ -536,7 +555,12 @@ def _shares(table: pl.DataFrame) -> list[str]:
                 + ("" if r["model"] is None else f", model {_percent(r['model'])}{clear}")
             )
         out.append(f"- {group}, {part['people'][0]:,} in the survey: {'; '.join(said)}")
-    return [*_few(out, GROUPS), *([f"- left out: {left} shares"] if left else [])]
+    more = [f"- left out: {left} shares"] if left else []
+    if hidden:
+        more.append(
+            f"- the model's share is not shown for {hidden}, as fewer than {FEW} of the saved run are behind each, or the others would give it away"
+        )
+    return [*_few(out, GROUPS), *more]
 
 
 def _misses(table: pl.DataFrame) -> list[str]:

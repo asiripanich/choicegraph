@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 280" font-family="Inter, system-ui, sans-serif" font-size="13" role="img">
+<rect width="720" height="280" rx="10" fill="#fff"/>
+<rect x="16" y="106" width="128" height="68" rx="8" fill="#f3f3f7" stroke="#e3e3e9"/>
+<rect x="200" y="84" width="212" height="112" rx="8" fill="#eef0fb" stroke="#1c5fb5"/>
+<rect x="476" y="20" width="228" height="92" rx="8" fill="#fff" stroke="#8d8f9d"/>
+<rect x="476" y="160" width="228" height="100" rx="8" fill="#fdf6ec" stroke="#b9791f"/>
+<g fill="#17171c" text-anchor="middle">
+<text x="80" y="136">You ask in</text><text x="80" y="154">the chat</text>
+<text x="306" y="110" font-weight="600">choicegraph checks,</text><text x="306" y="128" font-weight="600">on your computer:</text>
+<text x="306" y="152">are 20 or more behind it,</text><text x="306" y="170">and does no zone or id</text><text x="306" y="188">pick who is in it?</text>
+<text x="590" y="48" font-weight="600">Yes</text><text x="590" y="72">The numbers go to your</text><text x="590" y="90">AI assistant</text>
+<text x="590" y="186" font-weight="600">No</text><text x="590" y="210">"Not shown", and why.</text><text x="590" y="228">The AI is asked to tell you.</text><text x="590" y="246">Your app still shows it.</text></g>
+<g stroke="#5d5f6b" stroke-width="1.5" fill="none">
+<path d="M144 140 L192 140m-7 -5l7 5-7 5M412 112 L468 74m-9 0l9 0-4 8M412 168 L468 208m-4 -8l4 8-9 0"/></g>
+</svg>
