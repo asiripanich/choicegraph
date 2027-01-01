@@ -39,7 +39,9 @@ function spread(ys, low, high) {
 export function Curve({ got, lines, picked, pick }) {
   const box = useRef(null), [W, setW] = useState(0), [at, setAt] = useState(null);  // at: the point that the pointer is nearest to
   useEffect(() => {
-    const seen = new ResizeObserver(() => box.current && box.current.clientWidth && setW(box.current.clientWidth));
+    const size = () => { if (box.current && box.current.clientWidth) setW(box.current.clientWidth); };
+    const seen = new ResizeObserver(() => requestAnimationFrame(size));  // the next picture: the chart changes the height of its own box
+    size();
     seen.observe(box.current);
     return () => seen.disconnect();
   }, []);

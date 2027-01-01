@@ -2644,6 +2644,7 @@ def test_a_whole_model_says_who_chose_an_alternative_why_and_if_only_one_thing_c
     rich = tours.filter(pl.col("income") >= 120_000)
     share, every = (f"{100 * (rows['mode'] == 'train').mean():.0f}%" for rows in (rich, tours))
     page.get_by_role("heading", name=f"Why {share}, not {every}").wait_for()
+    page.locator(".wm-steps").wait_for()
     page.reload()  # the address has it all
     page.get_by_role("heading", name=f"Why {share}, not {every}").wait_for()
     steps = page.locator(".wm-step")
@@ -2673,8 +2674,16 @@ def test_a_whole_model_says_who_chose_an_alternative_why_and_if_only_one_thing_c
 def test_on_a_phone_why_comes_into_view_when_a_group_is_picked(app, page):
     page.set_viewport_size({"width": 390, "height": 700})
     go(page, app, "explain/base/model/tour_mode")
+    page.locator(".wm-steps").wait_for()
+    held = []
+    # a large run takes seconds: the place is shown before the answer
+    page.route("**/model/why?*", lambda route: held.append(route))
     page.locator(".wm-g", has_text="Three cars").click()
-    page.wait_for_function("() => document.querySelector('.wm-why').getBoundingClientRect().top < 500")
+    sees(page, "Working out")
+    page.wait_for_function("() => document.querySelector('.wm-why').getBoundingClientRect().top < 100")
+    held[0].continue_()
+    page.locator(".wm-steps").wait_for()
+    assert page.evaluate("document.querySelector('.wm-why').getBoundingClientRect().top") < 500
     assert page.evaluate("document.documentElement.scrollWidth") == 390
 
 
@@ -5852,7 +5861,7 @@ def test_the_keyboard_alone_moves_the_clock_and_gets_to_a_choice(days, page):
     page.wait_for_function("document.activeElement.getAttribute('aria-selected') === 'true'")
     assert (
         why.get_by_role("listbox").get_by_role("option", selected=True).inner_text()
-        == why.get_by_role("option").last.inner_text()
+        == why.get_by_role("listbox").get_by_role("option").last.inner_text()
     )
 
 

@@ -125,7 +125,7 @@ function Chosen({ its, place, go, many, query, again }) {
         ${g.groups.map((x, i) => x.of ? html`<button key=${i} class="wm-g" aria-pressed=${!curve && g === by && i === at} title=${`${x.says}: ${whole(x.of)} ${many}`} onClick=${() => show({ by: g.by, group: i, curve: "" })}>
           <span>${x.says}${x.of < 100 ? html` <small class="mut">of ${whole(x.of)}</small>` : null}</span><span class="wm-track"><i style=${{ width: `${100 * x.share / top}%` }}></i><u style=${{ left: `${100 * line.share / top}%` }}></u>${curve === g.by ? html`<em style=${{ left: `${100 * x.share / top}%` }}></em>` : null}</span><span class="cnum">${percent(x.share)}</span></button>` : null)}</div>`)}</div>
         <p class="wm-key mut"><u></u>everyone, ${percent(line.share)}</p></section>
-      <div ref=${side}>${curve ? html`<${Moved} its=${its} line=${its.line} curve=${curve} query=${query} again=${again} go=${go} pick=${pick} />`
+      <div class="wm-side" ref=${side}>${curve ? html`<${Moved} its=${its} line=${its.line} curve=${curve} query=${query} again=${again} go=${go} pick=${pick} />`
       : html`<${Why} key=${`${line.key}|${by.by}|${at}`} its=${its} line=${line} by=${by} at=${at} query=${query} again=${again} />`}</div></div>`}`;
 }
 

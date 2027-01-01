@@ -392,6 +392,7 @@ button.wm-step:hover, button.wm-step[aria-expanded="true"] { background: var(--h
 @media (max-width: 900px) {
   .wm-alts { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .wm-two { grid-template-columns: minmax(0, 1fr); }
+  .wm-side { min-height: calc(100cqh - 24px); scroll-margin: 12px; }  /* it comes to the top of a phone, also while it is worked out and short */
 }
 @media (min-width: 720px) and (max-width: 1060px) {  /* what was available, and why this and not that, side by side */
   .hh-choice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 32px; }
