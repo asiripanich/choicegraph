@@ -43,7 +43,7 @@ steps:
 
 `steps:` does not change a model's spec, with one exception: `shadow_pricing:` changes how the prices are found (`method:`,
 `max_iterations:` and the [other settings](https://cg.amarin.dev/stable/models/shadow-pricing.html)). What the prices fit, and the rest of the spec, change in the
-file only.
+file only. A `method:` starts from its own defaults, so the settings of the method before it are gone.
 
 When two packages have a step of the same name, write the package too: `activitysim.school_location`. The long name is always
 right, and `choicegraph config` and error messages use it.

@@ -1128,6 +1128,24 @@ SCENARIO = obj(
             '{over_65: {skims: {times: {"*_FAR": 0}}}}; who is in two has the numbers of the first',
             "Groups of people",
         ),
+        "steps": described(
+            {
+                "type": "object",
+                "additionalProperties": obj(
+                    {
+                        "shadow_pricing": described(
+                            {"anyOf": [{"type": "null"}, obj(_SOLVE)]},
+                            "what changes in how the model's shadow prices are found: a method: with its own defaults, "
+                            "another number for a setting, or null to find none",
+                            "Shadow prices",
+                        )
+                    }
+                ),
+            },
+            "how the shadow prices of a model are found, by its step, such as {school_location: {shadow_pricing: {method: "
+            "daysim}}}; a scenario changes nothing else of a step",
+            "Shadow pricing",
+        ),
         "parts": described(
             {
                 "type": "object",

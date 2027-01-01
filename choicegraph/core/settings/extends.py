@@ -27,10 +27,12 @@ from __future__ import annotations
 
 import functools
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING, NamedTuple
 
+from ..._near import closest
 from ..._yaml import read_yaml
 from ...errors import SpecError
 from ...yaml_lines import at_file
@@ -43,6 +45,9 @@ from ..world.catalog import take_scaling
 from ..world.inputs import changed
 from . import coefficient_rows, fetch, groups, local, scenario_specs, zone_map
 from .options import FLAGS
+
+if TYPE_CHECKING:
+    from .scenarios import Scenario
 
 KEY = "extends"
 INPUTS = "inputs"
@@ -71,6 +76,7 @@ class Resolved:
     rows: coefficient_rows.Rows = field(default_factory=list)  # coefficients: of the whole chain (not in raw)
     # "<package>.<step>" -> where steps: of each project changes it, nearest first
     step_places: dict[str, list[step_changes.Place]] = field(default_factory=dict)
+    step_names: Callable[[], dict[str, step_changes.Names]] = dict  # of each package of run:, read when first asked for
 
 
 def parent_folder(ref: object, folder: Path) -> Path:
@@ -162,7 +168,50 @@ def resolve(folder: str | Path) -> Resolved:
         merged[step_changes.KEY] = step_changes.combine(merged.get(step_changes.KEY) or {}, value)
         places = step_changes.places(layer.folder / OWN, raw, value, places)
         origins.update({f"{step_changes.KEY}.{k}": layer.label for k in value})
-    return Resolved(layers, merged, origins, rows, places)
+    return Resolved(layers, merged, origins, rows, places, names)
+
+
+class StepsOver(NamedTuple):
+    """What `steps:` of the files of a scenario make of the project's (`over`)."""
+
+    changes: dict  # the project's with the scenario's over them, as `steps:` of one project.yaml would have them
+    places: dict[str, list[step_changes.Place]]
+    own: dict  # what the scenario changes by itself, its files as one, each step by its full name
+
+
+def over(resolved: Resolved, layers: Sequence[Scenario]) -> StepsOver:
+    """`steps:` of the project, and of the files of a scenario over them, the farthest first."""
+    below = resolved.raw.get(step_changes.KEY) or {}
+    out = StepsOver(below, resolved.step_places, {})
+    for layer in layers:
+        if not layer.steps:
+            continue
+        with at_file(layer.file):
+            value = step_changes.full_names(layer.steps, resolved.step_names, layer.label)
+            for written, (step, change) in zip(layer.steps, value.items()):
+                _for_a_step(resolved, below, out.own, step, change, f"{layer.label}: {step_changes.KEY}: {written}")
+        places = step_changes.places(layer.file, layer.steps, value, out.places)
+        out = StepsOver(step_changes.combine(out.changes, value), places, step_changes.combine(out.own, value))
+    return out
+
+
+def _for_a_step(resolved: Resolved, project: dict, before: dict, step: str, change: dict, where: str) -> None:
+    """Refuse what a scenario says of a step that the run has not, or that an earlier file of it leaves without a method.
+    project: what project.yaml changes; before: what the scenarios do that this one starts from."""
+    package, _, label = step.partition(".")
+    have = resolved.step_names().get(package)
+    listed = [] if have is None else have.listed
+    added = [name.partition(".")[2] for name, its in project.items() if its and name.startswith(f"{package}.")]
+    if (label not in listed and label not in added) or project.get(step, {}) is None:
+        raise SpecError(f"{where}: the run has no such step{closest(label, listed)}")
+    below = before.get(step) or {}
+    if step_changes.PRICES in below and below[step_changes.PRICES] is None:
+        now = change[step_changes.PRICES]
+        if now is not None and not step_changes.afresh(now):
+            raise SpecError(
+                f"{where}: {step_changes.PRICES}: the scenario that this one starts from finds no shadow prices here, so "
+                "name the method: that finds them"
+            )
 
 
 def _step_names(layers: list[Layer], run: object) -> dict[str, step_changes.Names]:
@@ -347,6 +396,15 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
     for scenario in scenarios:
         given.insert(0, (scenario.label, scenario.inputs))
         resolved.raw[INPUTS] = changed(resolved.raw.get(INPUTS), scenario.inputs)
+    step_by: dict[str, str] = {}
+    before = resolved.raw.get(step_changes.KEY) or {}
+    for i, scenario in enumerate(scenarios):
+        after = over(resolved, scenarios[: i + 1]).changes
+        step_by |= {step: scenario.label for step in after if step not in before or after[step] != before[step]}
+        before = after
+    if step_by:
+        resolved.raw[step_changes.KEY] = before
+        resolved.origins.update({f"{step_changes.KEY}.{step}": by for step, by in step_by.items()})
     if any(s.skims is not None or s.scaling is not None for s in scenarios):
         resolved.raw.setdefault("skims", None)
     rows: list[tuple[str, str, str]] = []

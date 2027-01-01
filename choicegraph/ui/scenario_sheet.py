@@ -16,6 +16,7 @@ A row's id is its part of the files and its name there:
     inputs/land_use (the file of a table)            skim files/skims
     skims/*_FAR (read times a number)                constants/costPerMile, constants/fares[bus]
     options/parking_cost                             coefficients/tour_mode/coef_cost
+    steps/school_location (how its shadow prices are found, which the sheet shows and the file sets)
 
 A skim or a constant that changes for one group of people alone has a row of its own under that for everybody, whose id ends in the
 segment's name: skims/*_FAR@over_65, constants/costPerMile@over_65 (`groups:` of a scenario, core/settings/groups.py).
@@ -41,6 +42,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..core.find import MARK as FOUND
 from ..core.packages.decl import HOUSEHOLDS, PERSONS
+from ..core.packages.step_changes import PRICES, combine, label_of
 from ..core.saved import runs
 from ..core.settings import coefficient_rows, extends, groups, parts as apart, scenarios, segments
 from ..core.settings.coefficient_rows import FILE
@@ -60,8 +62,8 @@ if TYPE_CHECKING:
 
 FOLDER = scenarios.FOLDER
 # in the order of the sheet: what makes a year first, and last the coefficients, which hold in most of them
-PARTS = INPUTS, SKIM_FILES, SKIMS, CONSTANTS, OPTIONS, COEFFICIENTS = (
-    "inputs", "skim files", "skims", "constants", "options", "coefficients",
+PARTS = INPUTS, SKIM_FILES, SKIMS, CONSTANTS, OPTIONS, STEPS, COEFFICIENTS = (
+    "inputs", "skim files", "skims", "constants", "options", "steps", "coefficients",
 )  # fmt: skip
 TIMES, EXTENDS, DESCRIPTION = "times", scenarios.EXTENDS, "description"
 PROJECT_COLUMN = "project"  # the column of the project itself, as an edit names it
@@ -165,6 +167,13 @@ class Column:
             )
         for name in _mapping(self.raw, OPTIONS):
             yield f"{OPTIONS}/{name}", at(OPTIONS, name)
+        for step, change in _mapping(self.raw, STEPS).items():
+            if PRICES in _mapping_of(change):
+                where = (STEPS, step, PRICES)
+                yield (
+                    f"{STEPS}/{label_of(str(step))}",
+                    Cell(", ".join(filter(None, prices_said(change[PRICES]))), where, self.rel),
+                )
         for group, body in _mapping(self.raw, groups.KEY).items():
             for part, where in ((CONSTANTS, (CONSTANTS,)), (SKIMS, (SKIMS, TIMES))):
                 for name in _mapping_of(value_at(_mapping_of(body), where)):
@@ -203,7 +212,16 @@ def _path(part: str, model: str, name: str) -> tuple:
         return (CONSTANTS, bare) if key is None else (CONSTANTS, bare, key)
     if part == COEFFICIENTS:
         return (COEFFICIENTS, model, name)
+    if part == STEPS:
+        return (STEPS, name, PRICES)
     return (SKIMS, TIMES, name) if part == SKIMS else (SKIMS,) if part == SKIM_FILES else (part, name)
+
+
+def prices_said(prices: object) -> tuple[str, str]:
+    """How shadow prices are found, the method and its settings: "expected" and "max_iterations 100"."""
+    its = _mapping_of(prices)
+    more = ", ".join(f"{k} {text_of(v)}" for k, v in its.items() if k != "method" and v is not None)
+    return str(its.get("method") or "no shadow prices" * (not its)), more
 
 
 def _for(name: object, group: object) -> str:
@@ -429,6 +447,10 @@ class Project:
             out |= {"there": entry is not None, "base": (entry.file or "") if entry else ""}
             out["control"] = {"kind": "file", "choices": self.files}
             out["holds"] = scenario_files.of_table(self.decl, name, out["base"]) if out["base"] else ""
+        elif part == STEPS:
+            base, more = prices_said(self.prices(name))
+            out |= {"there": name in self.models, "base": base, "holds": more, "control": {"kind": "read"}}
+            out["says"] = "How its shadow prices are found, which only a scenario's file sets"
         else:
             out |= {"there": name in self.decl.options, "base": text_of(self.decl.options.get(name))}
         if group:
@@ -436,6 +458,12 @@ class Project:
         # whether it can be for one group of people: one number that is read for a person
         out["whose"] = part == SKIMS or part == CONSTANTS and _split(name)[1] is None and name not in self.tables
         return out
+
+    def prices(self, model: str) -> dict:
+        """How the project finds the shadow prices of a model; empty where it finds none."""
+        package, sid = self.models.get(model, ("", ""))
+        steps = self.loaded.declarations.packages[package].steps if sid else []
+        return steps[self.loaded.ids[sid][1]].options.get(PRICES) or {} if sid else {}
 
     @cached_property
     def groups(self) -> list[dict]:
@@ -600,11 +628,17 @@ def sheet(ws: "Workspace") -> dict:
             for row, x in study.pop("cells").items()
         }
         found[study["id"]], ranges[study["id"]] = scenario_numbers.ranges(project.whole, its)
+    prices = {c.name: _prices(project, c, columns) for c in columns}
+    for c in columns:
+        for row, how in prices[c.name].items():
+            found[f"scenario/{c.name}"][row] |= dict(zip(("text", "holds"), prices_said(how)))
     there = runs.list_runs(ws.root)
     saved = scenario_runs.of_each(there)
     below = {
         f"scenario/{c.name}": {
-            row: {**x, "holds": project.holds(row, x["text"], of[x["from"]])}
+            row: {**x, **dict(zip(("text", "holds"), prices_said(prices[x["from"]][row])))}
+            if row in prices[x["from"]]
+            else {**x, "holds": project.holds(row, x["text"], of[x["from"]])}
             for row, x in project.below(c, columns).items()
             if row not in apart[x["from"]]
         }
@@ -658,6 +692,25 @@ def sheet(ws: "Workspace") -> dict:
         and bool(offers["constants"] or offers["skims"])
         and _has_own_run(loaded.decl, there),
     }
+
+
+def _prices(project: Project, column: Column, columns: list[Column]) -> dict[str, object]:
+    """How a scenario finds the shadow prices that it says something of, by row: one that gives a setting alone has the method
+    of what it starts from."""
+    whole: dict = {step: {PRICES: project.prices(step)} for step in map(label_of, map(str, _steps_of(columns)))}
+    for one in (*reversed(_starts_from(column, columns)), column):
+        its = {label_of(str(step)): _mapping_of(change) for step, change in _mapping(one.raw, STEPS).items()}
+        whole = combine(whole, its)
+    mine = (
+        label_of(str(step)) for step, change in _mapping(column.raw, STEPS).items() if PRICES in _mapping_of(change)
+    )
+    return {f"{STEPS}/{step}": whole[step].get(PRICES) for step in mine}
+
+
+def _steps_of(columns: list[Column]) -> Iterator[object]:
+    """The steps that these scenarios name."""
+    for column in columns:
+        yield from _mapping(column.raw, STEPS)
 
 
 def _has_own_run(decl: ProjectDecl, there: list[dict]) -> bool:
@@ -793,6 +846,8 @@ def set_cell(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
     """What a scenario says of a row: {column, row, value, was}. "" takes it out, so that it is as the project has it.
     was: what the page showed in the cell; the edit is refused when the file says something else by now."""
     row, text = str(args.get("row") or ""), str(args.get("value") or "").strip()
+    if row.startswith(f"{STEPS}/"):
+        raise EditError("how shadow prices are found is set in the scenario's file, under steps:, not here")
     with ws._at_once():
         if study := _study(args.get("column")):
             return _done(ws, _ranged(ws, study, row, text, args))

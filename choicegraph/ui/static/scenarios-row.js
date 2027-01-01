@@ -35,7 +35,7 @@ export function Row({ r, columns, first, grid, fresh, changes, put, undo, drop, 
   const files = r.part === "inputs" || r.part === "skim files";
   return html`<div class=${`scn-row${r.group ? " group" : ""}${kind}`} role="row" style=${grid} onPointerOver=${on} onPointerLeave=${() => setHot("")} onFocusCapture=${(e) => { const cell = on(e); setAt(cell && e.target.dataset.column || null); }} onBlurCapture=${() => { setAt(null); setHot(""); }}>
     <div class="scn-what" role="rowheader">${head || html`<span class="mono">${soft(r.name)}</span>`}${r.says ? html`<small>${r.says}</small>` : null}${more || null}
-      ${r.there ? null : html`<small class="warn">The project has no such ${r.part === "constants" ? "constant" : r.part === "coefficients" ? "coefficient" : r.part === "inputs" ? "table" : "option"}.</small>`}
+      ${r.there ? null : html`<small class="warn">The project has no such ${r.part === "constants" ? "constant" : r.part === "coefficients" ? "coefficient" : r.part === "inputs" ? "table" : r.part === "steps" ? "model" : "option"}.</small>`}
       ${r.whose ? html`<${WhoFor} r=${r} groups=${groups} pick=${(group) => addFor(r, group)} />` : null}
       ${!Object.keys(r.cells).length && drop ? html`<button class="link sm" onClick=${drop}>Take out the row</button>` : note ? html`<small class="scn-note">${sentence(note)}</small>` : null}</div>
     ${r.group ? html`<div class="scn-base" role="cell">${every ? html`<small>as everybody</small>` : html`<span>${r.unit === "times" ? "times " : ""}${r.base}</span><small>for everybody</small>`}</div>` : html`<div class="scn-base" role="cell"><span class=${files ? "mono" : ""} title=${r.base}>${r.unit === "times" ? "times " : ""}${files ? soft(r.base) : r.base}</span>${r.unit && r.unit !== "times" ? html`<small>${r.unit}</small>` : null}${r.holds ? html`<small>${r.holds}</small>` : null}</div>`}
@@ -49,12 +49,17 @@ export function Row({ r, columns, first, grid, fresh, changes, put, undo, drop, 
 export const whyNot = (r, c) => (r.not || {})[c.kind] || (r.not || {})[c.id] || "";
 export const NoCell = ({ why, first }) => html`<div class=${`scn-cell not${first ? " first" : ""}`} role="cell" title=${sentence(why)}><span class="unseen">${sentence(why)}</span></div>`;
 
+// What only the scenario's file sets: shown, with no box to type in
+const Said = ({ r, its, title, band, edge, from }) => html`<div class=${`scn-cell ${band}${edge}`} role="cell" title=${title || null}>${its ? html`<div class="scn-in scn-read"><span data-row=${r.id}>${its.text}</span>
+    ${its.holds ? html`<small class="scn-holds" title=${its.holds}>${its.holds}</small>` : null}${from ? html`<small class="scn-from-it">from ${soft(from)}</small>` : null}</div>` : null}</div>`;
+
 export function Cell({ r, every, c, k, columns, first, hot, fresh, at, changes, put, undo }) {
   const cell = r.cells[c.id], study = isStudy(c), not = whyNot(r, c);
   const theirs = cell || study ? null : (r.below || {})[c.id];  // what the scenario that it starts from says
   const [turn, setTurn] = useState(0);  // the box is another one once what was typed in it is dropped
   const own = useRef(null);
   const edge = first ? " first" : "";
+  if (r.control.kind === "read" && !study) return html`<${Said} r=${r} its=${cell || theirs} title=${cell ? `Set in ${cell.file}` : theirs ? `From ${theirs.from}` : ""} band=${bandOf(r, columns, k)} edge=${edge} from=${theirs ? theirs.from : ""} />`;
   if (not && !cell && !theirs) return html`<${NoCell} why=${not} first=${first} />`;
   const mine = changesOf(changes, cell ? cell.file : c.file, cell ? cell.path : pathIn(r, c));
   const [one] = mine;

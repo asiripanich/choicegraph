@@ -44,7 +44,7 @@ from ..panels.levels import above, levels
 from ..panels.source import SkimsOfRun
 from ..project import Project
 from ..saved.asked import even
-from ..saved.beside import other_households, other_people, same_households
+from ..saved.beside import other_households, other_methods, other_people, same_households
 from ..saved.results import Results
 from ..saved.runs import CONFIG, why_no_state
 from ..saved.warm import closed_zones
@@ -125,6 +125,12 @@ def why_not(base: Results, run: Results) -> str:
         )
         parent = same_households(run)
         return why + (f": put it beside {parent}, the scenario that it starts from" if parent else "")
+    for model, methods in other_methods(base, run).items():
+        how = [f"{s.name} {f'by {method}' if method else 'has none'}" for s, method in zip((base, run), methods)]
+        return (
+            f"the runs found the shadow prices of {model} by different methods ({', '.join(how)}), so part of each person's gain "
+            "would be the method's: compare two runs of one method"
+        )
     both = [model_of(d) for one in (base, run) if (d := one.declarations) is not None]
     for one, found in zip((base, run), both):
         if found is None:
@@ -224,7 +230,10 @@ def _of_prices(run: Project) -> list[str]:
         return []
     how = "run it with --option keep_shadow_prices=true to keep those of the base"
     if closed := closed_zones(prices):
-        how = f"give {' and '.join(closed)} shadow_pricing: method: expected in both runs, and keep the prices of the base"
+        how = (
+            f"find the prices of {' and '.join(closed)} by a method that leaves a price to keep (expected, ctramp or daysim) in "
+            "both runs, and keep those of the base"
+        )
     return [
         f"{_name(run)} found its shadow prices again, so where people work or study changes for another reason too: {how}"
     ]

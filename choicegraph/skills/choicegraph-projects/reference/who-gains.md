@@ -166,9 +166,11 @@ The MTC and SANDAG starters find their prices as ActivitySim does, by closing th
 
 ```yaml
 steps:
-  activitysim.workplace_location: {shadow_pricing: {method: expected, fail_threshold: null}}
-  activitysim.school_location: {shadow_pricing: {method: expected, fail_threshold: null}}
+  activitysim.workplace_location: {shadow_pricing: {method: expected}}
+  activitysim.school_location: {shadow_pricing: {method: expected}}
 ```
+
+Both runs must find their prices by the same method, so a scenario that [tries another one](https://cg.amarin.dev/stable/models/shadow-pricing.html#try-another-method) can't be compared here.
 
 To keep the prices in every scenario, put `options: {keep_shadow_prices: true}` there too. Keep them when costs and times change. When jobs or homes move, let the scenario find its own.
 

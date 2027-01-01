@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from .._yaml import load_yaml, parsed, with_names
-from ..core.packages.step_changes import KINDS, PLACES, merge
+from ..core.packages.step_changes import KINDS, PLACES, PRICES, afresh, merge
 from ..errors import SpecError
 from ..schema import STEP_SETTINGS
 from ..spec_files import named_file
@@ -581,7 +581,11 @@ def _entry_parts(
         if word not in entry:
             continue
         if not isinstance(entry[word], dict) or word in whole:
-            held = merge(start, entry[word]) if isinstance(entry[word], dict) else None
+            held = (
+                merge({} if word == PRICES and afresh(entry[word]) else start, entry[word])
+                if isinstance(entry[word], dict)
+                else None
+            )
             yield word, ("setting", word, flow(start) if start else None, flow(held) if held else None)
             continue
         for path, value in _leaves(entry[word], whole, (word,)):

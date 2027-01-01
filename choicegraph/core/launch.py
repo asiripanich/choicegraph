@@ -1217,5 +1217,7 @@ def say_local(root) -> None:
 
 def say_extends(decl, say: Callable[[str], None] = print) -> None:
     """The first lines of a run or check about extends: the chain, and every file the project replaces or adds."""
-    for line in extends.report(decl.chain, decl.packages, decl.step_changes) + coefficient_rows.said(decl.changed_rows):
+    for line in extends.report(decl.chain, decl.packages, decl.without_scenario().step_changes) + coefficient_rows.said(
+        decl.changed_rows
+    ):
         say(line)

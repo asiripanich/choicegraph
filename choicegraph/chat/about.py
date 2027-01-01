@@ -11,7 +11,7 @@ from ..core.settings import segments
 from ..core.world.inputs import SAMPLE_OPTION
 from ..errors import SpecError
 from ..ui import scenario_sheet
-from ..ui.scenario_sheet import COEFFICIENTS, CONSTANTS, SKIMS
+from ..ui.scenario_sheet import COEFFICIENTS, CONSTANTS, SKIMS, STEPS
 from ..ui.words import plain_name
 
 if TYPE_CHECKING:
@@ -154,7 +154,15 @@ def _scenarios(ws: "Workspace") -> list[str]:
             continue
         cells = [(row, row["cells"][column["id"]]) for row in found["rows"] if column["id"] in row["cells"]]
         said = "; ".join(f"{_id(row)} {_was(row)}now {cell['text']}" for row, cell in cells if _tells(row))
-        others = sorted({row["part"] for row, _ in cells if not _tells(row)})
+        others = sorted(
+            {
+                f"how the shadow prices of {row['name']} are found ({', '.join(filter(None, (cell['text'], cell['holds'])))})"
+                if row["part"] == STEPS
+                else row["part"]
+                for row, cell in cells
+                if not _tells(row)
+            }
+        )
         start = f" It starts from {column['extends']}." if column["extends"] else ""
         also = f" It also changes: {', '.join(others)}." if others else ""
         out.append(f"- {column['name']}{_says(column['says'])}.{start} Changes: {said or 'no number'}.{also}")
