@@ -173,7 +173,7 @@ class SkimStore(Skims):
                     nonlocal buf
                     size = self.shape[0] * self.shape[1] * dtype.itemsize
                     buf = buf if len(buf) >= size else np.empty(size, np.uint8)
-                    _fill(fh, e["offset"], memoryview(buf)[:size])
+                    _fill(fh, e["offset"], buf.data[:size])
                     found = buf[:size].view(dtype).reshape(self.shape)
                     return found if "codes" in e else self._as_read(name, found)
 
