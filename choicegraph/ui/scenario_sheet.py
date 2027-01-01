@@ -450,7 +450,7 @@ class Project:
         elif part == STEPS:
             base, more = prices_said(self.prices(name))
             out |= {"there": name in self.models, "base": base, "holds": more, "control": {"kind": "read"}}
-            out["says"] = "How its shadow prices are found, which only a scenario's file sets"
+            out["says"] = "How its shadow prices are found. To change it, write it under steps: in the scenario's file"
         else:
             out |= {"there": name in self.decl.options, "base": text_of(self.decl.options.get(name))}
         if group:

@@ -129,7 +129,7 @@ def why_not(base: Results, run: Results) -> str:
         how = [f"{s.name} {f'by {method}' if method else 'has none'}" for s, method in zip((base, run), methods)]
         return (
             f"the runs found the shadow prices of {model} by different methods ({', '.join(how)}), so part of each person's gain "
-            "would be the method's: compare two runs of one method"
+            f"would be the method's: put {run.name} beside a run with the same method, or a scenario that starts from it"
         )
     both = [model_of(d) for one in (base, run) if (d := one.declarations) is not None]
     for one, found in zip((base, run), both):
