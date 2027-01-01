@@ -212,6 +212,9 @@ colours out.
 label on top: `over(label)` in `docs/_look.py` does it. Don't use one text with `paint-order="stroke"`. Safari draws that letter by letter, and the
 outline of each letter covers a part of the one before it: "drives" looks like "dr ves" on an iPhone.
 
+**The grid of features** in the README and on the docs' front page is drawn by `docs/_readme_grid.py`, which says at its top how to run it. Run it
+after any change to it: `tests/test_docs_readme_grid.py` tells when its pictures are older.
+
 Look at it in both themes before you open the pull request, and check that no text runs out of its box.
 
 </details>

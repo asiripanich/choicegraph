@@ -2,7 +2,7 @@
 
     uv run --with uharfbuzz --with "fonttools[woff]" python docs/_readme_grid.py
 
-It writes `_static/readme-grid/` and the part of README.md between its two comments. GitHub allows no style sheet, so each tile is a
+It writes `_static/readme-grid/`, which the docs' front page shows too (`for_docs`), and the part of README.md between its two comments. GitHub allows no style sheet, so each tile is a
 picture with a link of its own, its width a share of the page, and the shares of a row add up to 100. No white space may stand
 between the tags: one space breaks a row. Letters are drawn as shapes, as a picture in a README can't load a font. A tile that
 moves starts at its finished picture, and has a still one for a reader who asks for less motion.
@@ -16,13 +16,20 @@ import hashlib
 import io
 import json
 import sys
+from collections.abc import Callable, Iterator
 from functools import cache
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    import uharfbuzz as hb
 
 DOCS = Path(__file__).resolve().parent
 OUT = DOCS / "_static/readme-grid"
 README = DOCS.parent / "README.md"
 DATA = json.loads((DOCS / "_readme_grid.json").read_text(encoding="utf-8"))
+Colours = dict[str, str]
+Body = tuple[str, str]  # what a tile that moves draws, and the CSS that moves it
 LIGHT = dict(
     tile="#f2effa",
     ink="#17141f",
@@ -65,7 +72,7 @@ DARK = dict(
 
 # ---- letters
 @cache
-def face(font):
+def face(font: str) -> hb.Face:
     import uharfbuzz as hb
     from fontTools.ttLib import TTFont
 
@@ -76,13 +83,13 @@ def face(font):
     return hb.Face(b.getvalue())
 
 
-def glyph(f, code, x):
+def glyph(f: hb.Font, code: int, x: float) -> str:
     """The outline of one letter as a path, its left at x, in thousandths of the letters' size."""
     import uharfbuzz as hb
 
     k, d, pen = 1000 / f.face.upem, [], hb.DrawFuncs()
 
-    def add(what, *at):
+    def add(what: str, *at: float) -> None:
         """`at`: the points of this piece, x and y in turn; y grows upwards in a font and downwards in a picture."""
         d.append(what + " ".join(str(round(-v * k if n % 2 else (x + v) * k)) for n, v in enumerate(at)))
 
@@ -96,7 +103,7 @@ def glyph(f, code, x):
 
 
 @cache
-def shaped(said, font, weight):
+def shaped(said: str, font: str, weight: int) -> tuple[str, float]:
     """The words as one path, and their width as a share of the letters' size."""
     import uharfbuzz as hb
 
@@ -113,30 +120,40 @@ def shaped(said, font, weight):
     return d, x / f.face.upem
 
 
-def wide(said, size, font="inter", weight=450):
+def wide(said: str, size: float, font: str = "inter", weight: int = 450) -> float:
     return shaped(said, font, weight)[1] * size
 
 
-def t(x, y, said, size, fill, font="inter", weight=450, anchor="start", cls=""):
+def t(
+    x: float,
+    y: float,
+    said: str,
+    size: float,
+    fill: str,
+    font: str = "inter",
+    weight: int = 450,
+    anchor: str = "start",
+    cls: str = "",
+) -> str:
     d, w = shaped(said, font, weight)
     x -= {"start": 0, "middle": 0.5, "end": 1}[anchor] * w * size
     k = f"{size / 1000:.4f}".rstrip("0")
     return f'<path{f" class={chr(34)}{cls}{chr(34)}" if cls else ""} fill="{fill}" transform="translate({x:.1f} {y:.1f})scale({k})" d="{d}"/>'
 
 
-def title(x, y, said, size, fill, **k):
+def title(x: float, y: float, said: str, size: float, fill: str, **k: str) -> str:
     return t(x, y, said, size, fill, "outfit", 600, **k)
 
 
-def rect(x, y, w, h, fill, r=0, extra=""):
+def rect(x: float, y: float, w: float, h: float, fill: str, r: float = 0, extra: str = "") -> str:
     return f'<rect x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" rx="{r}" fill="{fill}"{extra}/>'
 
 
-def line(x0, y0, x1, y1, c, w=1.5, extra=""):
+def line(x0: float, y0: float, x1: float, y1: float, c: str, w: float = 1.5, extra: str = "") -> str:
     return f'<path d="M{x0:.1f} {y0:.1f}L{x1:.1f} {y1:.1f}" stroke="{c}" stroke-width="{w}" stroke-linecap="round" fill="none"{extra}/>'
 
 
-def dot(x, y, r, fill, stroke="none", w=0):
+def dot(x: float, y: float, r: float, fill: str, stroke: str = "none", w: float = 0) -> str:
     return f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r}" fill="{fill}" stroke="{stroke}" stroke-width="{w}"/>'
 
 
@@ -168,7 +185,7 @@ DAY = [  # who, and the way they take, in the order of the day: read off docs/ui
 ]
 
 
-def poly(pts, f, close=False):
+def poly(pts: list, f: Callable, close: bool = False) -> str:
     out = []
     last = None
     for p in pts:
@@ -187,12 +204,14 @@ def poly(pts, f, close=False):
     return (s + ("z" if close else "")).replace(" -", "-")
 
 
-def street_map(c, W, H, k, bx, by, wide_=1):
+def street_map(
+    c: Colours, W: float, H: float, k: float, bx: float, by: float, wide_: float = 1
+) -> tuple[str, Callable]:
     f = lambda p: ((p[0] - bx) * k, (p[1] - by) * k)
     inside = lambda L: any(-20 < f(p)[0] < W + 20 and -20 < f(p)[1] < H + 20 for p in L)
     o = [rect(0, 0, W, H, c["land"])]
 
-    def area(name, fill):
+    def area(name: str, fill: str) -> str:
         d = "".join(poly(r, f, True) for g in DATA["streets"][name] for r in g if inside(r) or name == "sea")
         return f'<path fill="{fill}" fill-rule="evenodd" d="{d}"/>'
 
@@ -205,11 +224,11 @@ def street_map(c, W, H, k, bx, by, wide_=1):
     return "".join(o), f
 
 
-def length(p):
+def length(p: list) -> float:
     return sum(((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5 for a, b in zip(p, p[1:]))
 
 
-def why(c, W, H, phone):
+def household_day(c: Colours, W: float, H: float, phone: bool) -> tuple[list[str], list[str], Callable, float]:
     k = 0.44 if not phone else 0.365
     bx, by = (1085 - W / k, 128) if not phone else (1087 - W / k, 128)
     m, f = street_map(c, W, H, k, bx, by, 1 if not phone else 0.8)
@@ -247,18 +266,29 @@ def why(c, W, H, phone):
     return o, css, f, T
 
 
-TILES = {}
+# a tile: its share of a wide page and its height, the same on a phone, and what draws it
+TILES: dict[str, tuple[float, float, float, float, Callable]] = {}
 
 
-def tile(name, pct, h, ppct, ph):
-    def put(fn):
+def tile(name: str, pct: float, h: float, ppct: float, ph: float) -> Callable:
+    def put(fn: Callable) -> Callable:
         TILES[name] = (pct, h, ppct, ph, fn)
         return fn
 
     return put
 
 
-def words(c, x, y, head, sub, size, ssize, ink=None, mid=None):
+def words(
+    c: Colours,
+    x: float,
+    y: float,
+    head: str,
+    sub: str | list[str],
+    size: float,
+    ssize: float,
+    ink: str | None = None,
+    mid: str | None = None,
+) -> str:
     """A title with its line under it, the last line at y."""
     o = []
     sub = [sub] if isinstance(sub, str) else sub
@@ -272,14 +302,27 @@ GAP = 12
 
 
 # ---- what each tile draws
-def pill(c, x, y, said, size, fill, ink, anchor="start", weight=550, cls="", pad=9, high=None):
+def pill(
+    c: Colours,
+    x: float,
+    y: float,
+    said: str,
+    size: float,
+    fill: str,
+    ink: str,
+    anchor: str = "start",
+    weight: int = 550,
+    cls: str = "",
+    pad: float = 9,
+    high: float | None = None,
+) -> str:
     w = wide(said, size, "inter", weight) + 2 * pad
     high = high or size * 1.9
     x -= {"start": 0, "middle": w / 2, "end": w}[anchor]
     return f"<g{f' class={chr(34)}{cls}{chr(34)}' if cls else ''}>{rect(x, y - high / 2, w, high, fill, high / 2)}{t(x + pad, y + size * 0.36, said, size, ink, 'inter', weight)}</g>"
 
 
-def house(x, y, ink, paper, r=10):
+def house(x: float, y: float, ink: str, paper: str, r: float = 10) -> str:
     s = r / 10
     return (
         dot(x, y, r, ink, paper, 1.6)
@@ -288,8 +331,8 @@ def house(x, y, ink, paper, r=10):
 
 
 @tile("why", 62, 312, 100, 380)
-def _why(c, W, H, phone, dark):
-    o, css, f, T = why(c, W, H if not phone else 270, phone)
+def _why(c: Colours, W: float, H: float, phone: bool, dark: bool) -> Body:
+    o, css, f, T = household_day(c, W, H if not phone else 270, phone)
     # places: who, where, what for, and where the label goes
     marks = [
         (2, (657, 195), "Shopping", 9, 0),
@@ -336,7 +379,7 @@ def _why(c, W, H, phone, dark):
     return "".join(o), "".join(css)
 
 
-def card(c, W, H, phone):
+def card(c: Colours, W: float, H: float, phone: bool) -> str:
     w, g = (160, 10) if not phone else (150, 9)
     rows = DATA["why"]["rows"]
     h = 28 + 14.6 * len(rows) + 6
@@ -365,7 +408,7 @@ WHY_SUB = ["Follow anyone's day,", "and see what tipped", "each choice"]
 
 
 @tile("ai-chat", 38, 312, 100, 270)
-def _chat(c, W, H, phone, dark):
+def _chat(c: Colours, W: float, H: float, phone: bool, dark: bool) -> Body:
     a, b = ("#7a35f0", "#5a1ed0") if not dark else ("#6a2be0", "#4316a8")
     m = 22 if not phone else 18
     o = [
@@ -413,21 +456,20 @@ def _chat(c, W, H, phone, dark):
 
 
 @tile("scenarios", 38, 190, 100, 188)
-def _scenarios(c, W, H, phone, dark):
+def _scenarios(c: Colours, W: float, H: float, phone: bool, dark: bool) -> str:
     m = 20
     o = [rect(0, 0, W, H, c["tile"])]
     xs = (m, m + 86, m + 168)
     fs = 11.5
 
-    def node(x, y, said, kind=0):
+    def node(x: float, y: float, said: str, kind: int = 0) -> None:
         w = wide(said, fs, "inter", 550) + 18
         fill = {0: c["chip"], 1: c["focus"], 2: c["ink"]}[kind]
         ink = {0: c["ink"], 1: "#fff" if not dark else "#17141f", 2: c["tile"]}[kind]
         o.append(rect(x, y - 10.5, w, 21, fill, 10.5))
         o.append(t(x + 9, y + 4.1, said, fs, ink, "inter", 550))
-        return x + w
 
-    def arm(x0, y0, x1, y1):
+    def arm(x0: float, y0: float, x1: float, y1: float) -> str:
         h = (x1 - x0) / 2
         return f'<path d="M{x0:.1f} {y0}C{x0 + h:.1f} {y0} {x1 - h:.1f} {y1} {x1:.1f} {y1}" fill="none" stroke="{c["rest"]}" stroke-width="1.5"/>'
 
@@ -451,7 +493,7 @@ def _scenarios(c, W, H, phone, dark):
 
 
 @tile("who-gains", 31, 190, 50, 176)
-def _gains(c, W, H, phone, dark):
+def _gains(c: Colours, W: float, H: float, phone: bool, dark: bool) -> str:
     # docs/ai-chat.md: half the fares and driving a tenth dearer, dollars a day by income
     m = 20 if not phone else 16
     o = [rect(0, 0, W, H, c["tile"])]
@@ -483,7 +525,7 @@ def _gains(c, W, H, phone, dark):
 
 
 @tile("how-sure", 31, 190, 50, 176)
-def _sure(c, W, H, phone, dark):
+def _sure(c: Colours, W: float, H: float, phone: bool, dark: bool) -> str:
     # docs/ai-chat.md: half_fares beside base, 5,000 households, in points: bus, walking, heavy rail; the last could be chance
     m = 20 if not phone else 16
     o = [rect(0, 0, W, H, c["tile"])]
@@ -515,7 +557,7 @@ def _sure(c, W, H, phone, dark):
 
 
 @tile("validate", 31, 150, 50, 150)
-def _val(c, W, H, phone, dark):
+def _val(c: Colours, W: float, H: float, phone: bool, dark: bool) -> str:
     m = 20 if not phone else 16
     o = [rect(0, 0, W, H, c["tile"])]
     y = m
@@ -541,7 +583,7 @@ def _val(c, W, H, phone, dark):
 
 
 @tile("no-install", 31, 150, 50, 150)
-def _app(c, W, H, phone, dark):
+def _app(c: Colours, W: float, H: float, phone: bool, dark: bool) -> str:
     m = 20 if not phone else 16
     o = [
         '<defs><linearGradient id="g" x1="0" y1="1" x2="1" y2="0"><stop stop-color="#6a26e6"/><stop offset=".5" stop-color="#b41fb0"/><stop offset=".78" stop-color="#ff2e7e"/><stop offset="1" stop-color="#ffb21e"/></linearGradient></defs>',
@@ -570,7 +612,7 @@ def _app(c, W, H, phone, dark):
 
 
 @tile("import", 38, 150, 100, 140)
-def _imp(c, W, H, phone, dark):
+def _imp(c: Colours, W: float, H: float, phone: bool, dark: bool) -> str:
     m = 20 if not phone else 18
     o = [rect(0, 0, W, H, c["tile"])]
     fs = 12.4 if not phone else 13
@@ -585,9 +627,9 @@ def _imp(c, W, H, phone, dark):
     return "".join(o)
 
 
-def small(name, said, draw, ppct):
+def small(name: str, said: str, draw: Callable[[Colours], str], ppct: float) -> None:
     @tile(name, 20, 92, ppct, 86)
-    def _s(c, W, H, phone, dark):
+    def _s(c: Colours, W: float, H: float, phone: bool, dark: bool) -> str:
         o = [
             rect(0, 0, W, H, c["tile"]),
             f'<g transform="translate({W / 2:.1f} {36 if not phone else 33})" fill="none" stroke="{c["focus"]}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">{draw(c)}</g>',
@@ -647,7 +689,7 @@ small(
 )
 
 
-def svg(name, dark, phone, still=False):
+def svg(name: str, dark: bool, phone: bool, still: bool = False) -> str:
     pct, h, ppct, ph, fn = TILES[name]
     c = DARK if dark else LIGHT
     full, g = (360, 10) if phone else (840, 12)
@@ -703,42 +745,64 @@ LINKS = [
 MOVES = ("why", "ai-chat")
 
 
-def part(ref="main"):
-    """The HTML of the grid, with the pictures of the branch or commit `ref`."""
-    at = f"https://raw.githubusercontent.com/asiripanich/choicegraph/{ref}/docs/_static/readme-grid"
-    phone, dark, still = "(max-width: 600px)", "(prefers-color-scheme: dark)", "(prefers-reduced-motion: reduce)"
-    s = '<p align="center">'
-    for name, page, alt in LINKS:
-        wide_, _, narrow, _, _ = TILES[name]
-        sources = ""
-        for calm in (True, False) if name in MOVES else (False,):
-            m, e = ([still], "-still") if calm else ([], "")
-            for media, look, share in (
-                (m + [phone, dark], "-phone-dark", narrow),
-                (m + [phone], "-phone-light", narrow),
-                (m + [dark], "-dark", wide_),
-                (m, "-light", wide_),
-            ):
+PHONE, STILL = "(max-width: 600px)", "(prefers-reduced-motion: reduce)"
+
+
+def picture(at: str, name: str, alt: str, looks: tuple, width: bool = True) -> str:
+    """A tile's <picture>, its files under the address `at`. `looks`: light or dark, each with when it is shown, the last one else."""
+    wide_, _, narrow, _, _ = TILES[name]
+    sources = ""
+    for calm in (True, False) if name in MOVES else (False,):
+        for phone in (True, False):
+            for when, look in looks:
+                media = " and ".join(m for m in (calm and STILL, phone and PHONE, when) if m)
                 if media:
-                    sources += (
-                        f'<source\n  media="{" and ".join(media)}" srcset="{at}/{name}{look}{e}.svg" width="{share}%">'
-                    )
-        s += f'<a href="{page if page.startswith("http") else SITE + page}"><picture>{sources}<img\n  src="{at}/{name}-light.svg" alt="{alt}" width="{wide_}%" align="top"></picture></a>'
-    return s + "</p>\n"
+                    file = f"{at}/{name}{'-phone' if phone else ''}-{look}{'-still' if calm else ''}.svg"
+                    share = f' width="{narrow if phone else wide_}%"' if width else ""
+                    sources += f'<source\n  media="{media}" srcset="{file}"{share}>'
+    share = f' width="{wide_}%" align="top"' if width else ' loading="lazy"'
+    return f'<picture>{sources}<img\n  src="{at}/{name}-{looks[-1][1]}.svg" alt="{alt}"{share}></picture>'
 
 
-def in_readme(text):
+def part(ref: str = "main") -> str:
+    """The grid in the README, with the pictures of the branch or commit `ref`."""
+    at = f"https://raw.githubusercontent.com/asiripanich/choicegraph/{ref}/docs/_static/readme-grid"
+    looks = (("(prefers-color-scheme: dark)", "dark"), (None, "light"))
+    tiles = (
+        f'<a href="{page if page.startswith("http") else SITE + page}">{picture(at, name, alt, looks)}</a>'
+        for name, page, alt in LINKS
+    )
+    return f'<p align="center">{"".join(tiles)}</p>\n'
+
+
+def for_docs() -> str:
+    """The grid on the docs' front page. Light or dark is the reader's choice there, so a tile has both, and furo shows one;
+    the widths are in _static/showcase.css."""
+    out = []
+    for name, page, alt in LINKS:
+        both = (
+            picture("_static/readme-grid", name, alt, ((None, look),), width=False).replace(
+                "<picture>", f'<picture class="only-{look}">'
+            )
+            for look in ("light", "dark")
+        )
+        wide_, _, narrow, _, _ = TILES[name]
+        out.append(f'<a href="{page}" style="--wide: {wide_}%; --phone: {narrow}%">{"".join(both)}</a>')
+    return "\n".join(['<div class="cg-grid">', *out, "</div>\n"])
+
+
+def in_readme(text: str) -> str:
     return text[text.index(START) + len(START) : text.index(END)]
 
 
-def drawn_from():
+def drawn_from() -> str:
     """A fingerprint of this program and its data, kept beside the pictures: a test tells when they were not drawn again."""
     return hashlib.sha256(
         "".join((DOCS / f"_readme_grid.{e}").read_text(encoding="utf-8") for e in ("py", "json")).encode()
     ).hexdigest()
 
 
-def pictures():
+def pictures() -> Iterator[tuple[str, tuple[str, bool, bool, bool]]]:
     for name in TILES:
         for dark in (False, True):
             for phone in (False, True):
