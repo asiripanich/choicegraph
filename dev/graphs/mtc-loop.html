@@ -140,7 +140,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
 <div class="first">
 <header>
 <h1>loop</h1>
-<div class="muted">21 tables, 33 models, 19 python steps. <span class="order">Run order aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → aequilibrae.transit → aequilibrae.users → activitysim.outputs. </span><a href="#check">No problems</a></div>
+<div class="muted">22 tables, 33 models, 19 python steps. <span class="order">Run order aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → aequilibrae.transit → aequilibrae.users → activitysim.outputs. </span><a href="#check">No problems</a></div>
 </header>
 <main id="graph"></main>
 </div>
@@ -152,6 +152,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   subgraph entities [&quot;Entities&quot;]
     e_links[(&quot;&lt;b&gt;links&lt;/b&gt;&lt;br/&gt;key link_id&lt;br/&gt;attrs: distance, free_flow_time, capacity, alpha, cost_DA_EA, closed_DA_PAY_EA, closed_DA_FREE_EA, cost_S2_EA, closed_S2_PAY_EA, closed_S2_FREE_EA, cost_S3_EA, closed_S3_PAY_EA, closed_S3_FREE_EA, cost_SML_EA, closed_SML_EA, cost_LRG_EA, closed_LRG_EA, cost_DA_AM, closed_DA_PAY_AM, closed_DA_FREE_AM, cost_S2_AM, closed_S2_PAY_AM, closed_S2_FREE_AM, cost_S3_AM, closed_S3_PAY_AM, closed_S3_FREE_AM, cost_SML_AM, closed_SML_AM, cost_LRG_AM, closed_LRG_AM, cost_DA_MD, closed_DA_PAY_MD, closed_DA_FREE_MD, cost_S2_MD, closed_S2_PAY_MD, closed_S2_FREE_MD, cost_S3_MD, closed_S3_PAY_MD, closed_S3_FREE_MD, cost_SML_MD, closed_SML_MD, cost_LRG_MD, closed_LRG_MD, cost_DA_PM, closed_DA_PAY_PM, closed_DA_FREE_PM, cost_S2_PM, closed_S2_PAY_PM, closed_S2_FREE_PM, cost_S3_PM, closed_S3_PAY_PM, closed_S3_FREE_PM, cost_SML_PM, closed_SML_PM, cost_LRG_PM, closed_LRG_PM, cost_DA_EV, closed_DA_PAY_EV, closed_DA_FREE_EV, cost_S2_EV, closed_S2_PAY_EV, closed_S2_FREE_EV, cost_S3_EV, closed_S3_PAY_EV, closed_S3_FREE_EV, cost_SML_EV, closed_SML_EV, cost_LRG_EV, closed_LRG_EV, from_node, to_node&quot;)]
     e_transit_segments[(&quot;&lt;b&gt;transit_segments&lt;/b&gt;&lt;br/&gt;key segment_id&lt;br/&gt;attrs: mode, distance, road_link, delay, headway_EA, headway_AM, headway_MD, headway_PM, headway_EV, line, type, seq, from_node, to_node, board, alight, minutes&quot;)]
+    e_turns[(&quot;&lt;b&gt;turns&lt;/b&gt;&lt;br/&gt;key turn_id&lt;br/&gt;attrs: from_node, via_node, to_node&quot;)]
     e_walk_links[(&quot;&lt;b&gt;walk_links&lt;/b&gt;&lt;br/&gt;key walk_id&lt;br/&gt;attrs: from_node, to_node, distance&quot;)]
     e_zones[(&quot;&lt;b&gt;zones&lt;/b&gt;&lt;br/&gt;key zone_id&lt;br/&gt;attrs: DISTRICT, SD, county_id, TOTHH, HHPOP, TOTPOP, EMPRES, SFDU, MFDU, HHINCQ1, HHINCQ2, HHINCQ3, HHINCQ4, TOTACRE, RESACRE, CIACRE, SHPOP62P, TOTEMP, AGE0004, AGE0519, AGE2044, AGE4564, AGE65P, RETEMPN, FPSEMPN, HEREMPN, OTHEMPN, AGREMPN, MWTEMPN, PRKCST, OPRKCST, area_type, HSENROLL, COLLFTE, COLLPTE, TOPOLOGY, TERMINAL&quot;)]
     e_households[(&quot;&lt;b&gt;households&lt;/b&gt;&lt;br/&gt;key household_id&lt;br/&gt;attrs: income, hhsize, HHT, auto_ownership_input, num_workers, vot_draw, auto_ownership, joint_tour_frequency, joint_tour_frequency_composition, workplace_location_accessibility, school_location_accessibility, shopping_accessibility, othdiscr_accessibility&quot;)]
@@ -467,7 +468,7 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
   classDef model fill:#e6f0fb,stroke:#2b6cb0
   classDef python fill:#f1f1f1,stroke:#777
   classDef measure fill:#f1e9fb,stroke:#6b46c1
-  class e_links,e_transit_segments,e_walk_links,e_zones,e_households,e_persons,e_vehicles,e_vehicle_types,e_tours,e_trips,e_jtfc_alts,e_tdd_alts,e_nmtf_alts,e_escort_alts,e_schedule_alts,e_mtf_alts,e_jtf_alts,e_subtour_alts,e_stop_alts,e_joint_tour_participants,e_escort_bundles entity
+  class e_links,e_transit_segments,e_turns,e_walk_links,e_zones,e_households,e_persons,e_vehicles,e_vehicle_types,e_tours,e_trips,e_jtfc_alts,e_tdd_alts,e_nmtf_alts,e_escort_alts,e_schedule_alts,e_mtf_alts,e_jtf_alts,e_subtour_alts,e_stop_alts,e_joint_tour_participants,e_escort_bundles entity
   class s_activitysim_0,s_activitysim_1,s_activitysim_2,s_activitysim_3,s_activitysim_4,s_activitysim_5,s_activitysim_7,s_activitysim_8,s_activitysim_9,s_activitysim_10,s_activitysim_11,s_activitysim_13,s_activitysim_14,s_activitysim_15,s_activitysim_17,s_activitysim_18,s_activitysim_19,s_activitysim_20,s_activitysim_21,s_activitysim_22,s_activitysim_24,s_activitysim_25,s_activitysim_26,s_activitysim_27,s_activitysim_29,s_activitysim_30,s_activitysim_31,s_activitysim_32,s_activitysim_33,s_activitysim_35,s_activitysim_36,s_activitysim_38,s_activitysim_39 model
   class s_aequilibrae_0,s_aequilibrae_1,s_aequilibrae_2,s_aequilibrae_3,s_aequilibrae_4,s_aequilibrae_5,s_aequilibrae_6,s_activitysim_6,s_activitysim_12,s_activitysim_16,s_activitysim_23,s_activitysim_28,s_activitysim_34,s_activitysim_37,s_activitysim_40,s_activitysim_41,s_activitysim_42,s_activitysim_43,s_activitysim_44 python
 </pre></details>
@@ -512,6 +513,20 @@ pre { background: light-dark(#f6f6f8, #202027); padding: 12px; border-radius: 6p
    "detail": [
     "key segment_id",
     "attrs: mode, distance, road_link, delay, headway_EA, headway_AM, headway_MD, headway_PM, headway_EV, line, type, seq, from_node, to_node, board, alight, minutes"
+   ],
+   "stage": null,
+   "writes": [],
+   "position": null
+  },
+  {
+   "id": "e:turns",
+   "kind": "entity",
+   "label": "turns",
+   "package": null,
+   "order": null,
+   "detail": [
+    "key turn_id",
+    "attrs: from_node, via_node, to_node"
    ],
    "stage": null,
    "writes": [],

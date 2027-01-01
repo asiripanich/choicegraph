@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3bc7d62cedd179cb257d2195393b1a63f0bdba62">3bc7d62</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/cf0c86e8011656db3d9a29c0bf2ad65e9dce96b9">cf0c86e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -403,6 +403,7 @@
 <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="../status.html">Status</a></li>
 <li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">What's new</a><input aria-label="Toggle navigation of What's new" checked="" class="toctree-checkbox" id="toctree-checkbox-20" name="toctree-checkbox-20" role="switch" type="checkbox"/><label for="toctree-checkbox-20"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="0.8.html">0.8</a></li>
 <li class="toctree-l2"><a class="reference internal" href="0.7.html">0.7</a></li>
 <li class="toctree-l2"><a class="reference internal" href="0.6.html">0.6</a></li>
 <li class="toctree-l2"><a class="reference internal" href="0.5.html">0.5</a></li>
@@ -467,6 +468,13 @@ can change between releases, and no compatibility shims are kept.</p>
 <li><p><strong>The SANDAG starter's trip destination reads the times of day of its trips.</strong> Its two mode choice logsums read the evening skims for every trip, because they took the period from a departure time that a trip does not have yet. <strong>Results change</strong> in SANDAG projects: with the 100,000 households of our test, 3% of the
 stops move, and vehicle miles fall by 0.2%. A full copy of the starter needs the same change in its own <code class="docutils literal notranslate"><span class="pre">trip_mode_choice.yaml</span></code>: <code class="docutils literal notranslate"><span class="pre">chooser.trip_period</span></code> in <code class="docutils literal notranslate"><span class="pre">od:</span></code>, and that column under <code class="docutils literal notranslate"><span class="pre">prepare:</span> <span class="pre">derived:</span></code>. The MTC starter was right.</p></li>
 <li><p><strong>People who work outside the SANDAG region no longer count as working downtown.</strong> Their workplace is a station at the edge of the region, whose area type of 0 passed for downtown's. <strong>Results change</strong> in SANDAG projects, very little: of 54,000 work tours in the same test, 33 to 41 get another set of trips out from work.</p></li>
+</ul>
+</section>
+<section id="roads-and-transit">
+<h3>Roads and transit<a class="headerlink" href="#roads-and-transit" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>Turns can take time or be banned.</strong> <code class="docutils literal notranslate"><span class="pre">turns:</span> <span class="pre">{minutes:</span> <span class="pre">...,</span> <span class="pre">banned:</span> <span class="pre">...}</span></code> in <code class="docutils literal notranslate"><span class="pre">aequilibrae.assign</span></code> and <code class="docutils literal notranslate"><span class="pre">aequilibrae.free_flow</span></code> names columns of a new table, <code class="docutils literal notranslate"><span class="pre">turns</span></code>, such as the wait to turn across the traffic. Drivers choose their paths by it, and the time skims have it (<a class="reference internal" href="../extensions/aequilibrae.html#turns"><span class="std std-ref">Turns</span></a>).</p></li>
+<li><p><strong>An empty road can take another time in each period.</strong> <code class="docutils literal notranslate"><span class="pre">{period}</span></code> works in the column names of <code class="docutils literal notranslate"><span class="pre">links:</span></code> and <code class="docutils literal notranslate"><span class="pre">bpr:</span></code> too, such as <code class="docutils literal notranslate"><span class="pre">time:</span> <span class="pre">&quot;time_{period}&quot;</span></code>.</p></li>
 </ul>
 </section>
 </section>
@@ -2483,6 +2491,7 @@ the steps depend on each other and what an edit made stale.</p></li>
 <li><a class="reference internal" href="#">Changelog</a><ul>
 <li><a class="reference internal" href="#unreleased">Unreleased</a><ul>
 <li><a class="reference internal" href="#results-that-change">Results that change</a></li>
+<li><a class="reference internal" href="#roads-and-transit">Roads and transit</a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#id1">0.7.0 (2027-01-01)</a><ul>

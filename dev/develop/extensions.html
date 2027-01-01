@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3bc7d62cedd179cb257d2195393b1a63f0bdba62">3bc7d62</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/cf0c86e8011656db3d9a29c0bf2ad65e9dce96b9">cf0c86e</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -403,6 +403,7 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../status.html">Status</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../whats-new/index.html">What's new</a><input aria-label="Toggle navigation of What's new" class="toctree-checkbox" id="toctree-checkbox-20" name="toctree-checkbox-20" role="switch" type="checkbox"/><label for="toctree-checkbox-20"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../whats-new/0.8.html">0.8</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../whats-new/0.7.html">0.7</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../whats-new/0.6.html">0.6</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../whats-new/0.5.html">0.5</a></li>
@@ -719,7 +720,7 @@ road assignment. It runs as a Python step:</p>
     <span class="s2">"road_users"</span><span class="p">:</span> <span class="n">ExtensionStep</span><span class="p">(</span>
         <span class="n">users</span><span class="o">.</span><span class="n">road_users</span><span class="p">,</span>
         <span class="n">_users_settings</span><span class="p">,</span>
-        <span class="k">lambda</span> <span class="n">opts</span><span class="p">:</span> <span class="p">[</span><span class="s2">"links"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"od_matrices.</span><span class="si">{</span><span class="n">opts</span><span class="p">[</span><span class="s1">'matrices'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">],</span>
+        <span class="n">_reads</span><span class="p">,</span>
         <span class="k">lambda</span> <span class="n">opts</span><span class="p">:</span> <span class="p">[],</span>
         <span class="s2">"split the volume of each road by who makes the trips, from the paths of the last road assignment"</span><span class="p">,</span>
         <span class="n">skims</span><span class="o">=</span><span class="n">_given_trips</span><span class="p">,</span>
