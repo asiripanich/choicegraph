@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/ea651029031522f6cb9b9e1c24172e5b7e3a14a1">ea65102</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/f96b83d20f09177a411c098aa8dcc5d10ebd7ba1">f96b83d</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -482,9 +482,9 @@ the draft release by itself once the tests and the browser tests of <code class=
 <h2>Agent skills<a class="headerlink" href="#agent-skills" title="Link to this heading">¶</a></h2>
 <p>Agent skills (<code class="docutils literal notranslate"><span class="pre">choicegraph/skills/&lt;name&gt;/SKILL.md</span></code>, in the wheel) are for the agents of people who use choicegraph, not for working on this repo. A change to what a user types
 or reads updates the SKILL.md that speaks of it, in the same PR; a test fails for a command that no SKILL.md names. <code class="docutils literal notranslate"><span class="pre">reference/</span></code> holds
-the docs pages they read, copied as plain Markdown, and the help of every command: never edit it, change <code class="docutils literal notranslate"><span class="pre">docs/</span></code> or the parser and run <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">scripts/update_skills.py</span></code>
+the docs pages they read, copied as plain Markdown: never edit it, change <code class="docutils literal notranslate"><span class="pre">docs/</span></code> and run <code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">scripts/update_skills.py</span></code>
 (<code class="docutils literal notranslate"><span class="pre">tests/test_skills.py</span></code> fails while it is stale and checks that each spec example checks and each <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">...</span></code> a skill names exists). <code class="docutils literal notranslate"><span class="pre">.claude/skills/&lt;name&gt;</span></code> links to the
-package copy, so this repo's agents use the same skills.</p>
+package copy, so this repo's agents use the same skills. A SKILL.md holds at most 20,000 bytes, as an agent may lose what comes after that: what every job needs comes first, and detail goes to <code class="docutils literal notranslate"><span class="pre">reference/</span></code>.</p>
 </section>
 </section>
 
