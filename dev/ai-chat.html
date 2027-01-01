@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/67fdf55584b694af2def915ebae8cfdab8d61fab">67fdf55</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3ba3e0d6723c4d5cb4fcb936855e5f1008d0bd2b">3ba3e0d</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -559,6 +559,45 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <li><p><strong>Your runs must put their trips on roads or lines</strong>, and the project must say where the nodes are. <a class="reference internal" href="ui-roads.html"><span class="std std-doc">Roads and transit</span></a> says how.</p></li>
 </ul>
 </section>
+<section id="how-sure-is-it">
+<span id="id1"></span><h2>How sure is it?<a class="headerlink" href="#how-sure-is-it" title="Link to this heading">¶</a></h2>
+<p>Ask <strong>&quot;How sure is that?&quot;</strong> The chat then runs the model several times as it is and as often with your change, each time with other random
+numbers, and works the range out from how much the runs differ. Five of each is a good number.</p>
+<p><img alt="You ask how sure that is. The chat makes 5 runs of the model as it is in base_seeds and 5 with the change in half_fares_seeds, run in pairs with the same random numbers, and gives a range for each change. The range is of chance alone: not of errors in the coefficients, the inputs or the model" src="_images/chat-seeds.svg" /></p>
+<ul class="simple">
+<li><p><strong>It takes that many times as long.</strong> The runs are saved to <code class="docutils literal notranslate"><span class="pre">runs/base_seeds</span></code> and <code class="docutils literal notranslate"><span class="pre">runs/half_fares_seeds</span></code>, and those that you have stay.</p></li>
+<li><p><strong>The range is of chance alone.</strong> Errors in the coefficients, the inputs or the model are not in it. A <a class="reference internal" href="how-sure.html#coefficients-and-inputs-when-you-ask"><span class="std std-ref">study</span></a> varies the first two.</p></li>
+</ul>
+<details>
+<summary>One run or several seeds</summary>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p></p></th>
+<th class="head"><p>One run of each side</p></th>
+<th class="head"><p>Several seeds</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>The <a class="reference internal" href="how-sure.html"><span class="std std-doc">range</span></a> comes from</p></td>
+<td><p>the households of the run</p></td>
+<td><p>how much the runs differ</p></td>
+</tr>
+<tr class="row-odd"><td><p>Numbers with no range</p></td>
+<td><p>a few, such as a largest value or what your own Python works out</p></td>
+<td><p>none, with 3 seeds or more</p></td>
+</tr>
+<tr class="row-even"><td><p>It takes</p></td>
+<td><p>one run of each side</p></td>
+<td><p>3 to 20 runs of each side</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The runs of the model as it is are made once, for every scenario that is run with as many seeds. Counts, and the map of roads and lines, are
+then the mean of the runs. <a class="reference internal" href="#who-gains-and-which-change-did-what">The effect of each change</a> needs a run with one seed.</p>
+</details>
+</section>
 <section id="who-gains-and-which-change-did-what">
 <span id="who-gains-and-the-effect-of-each-change"></span><h2>Who gains, and the effect of each change<a class="headerlink" href="#who-gains-and-which-change-did-what" title="Link to this heading">¶</a></h2>
 <p>Two more questions that have an answer of their own. Here transit costs half as much and driving a tenth more a mile, for 50,000 households of
@@ -681,6 +720,8 @@ The average hides people. Those with the lowest incomes gain 26 cents a day, and
 </tbody>
 </table>
 </div>
+<details>
+<summary>Names, the settings file and memory</summary>
 <ul>
 <li><p><strong>The name is on everything</strong>: the connection, each answer and each chart. Scenarios and runs stay in their own project.</p></li>
 <li><p>In the settings file of the Claude desktop app, the projects stand side by side inside one <code class="docutils literal notranslate"><span class="pre">mcpServers</span></code>:</p>
@@ -695,6 +736,7 @@ The average hides people. Those with the lowest incomes gain 26 cents a day, and
 </li>
 <li><p><strong>Runs share the memory of your computer</strong>, so the AI is told to run one project at a time.</p></li>
 </ul>
+</details>
 </section>
 <section id="what-to-ask">
 <h2>What to ask<a class="headerlink" href="#what-to-ask" title="Link to this heading">¶</a></h2>
@@ -724,22 +766,25 @@ The average hides people. Those with the lowest incomes gain 26 cents a day, and
 <tr class="row-odd"><td><p>How does that differ by income?</p></td>
 <td><p>reads another table of the same run</p></td>
 </tr>
-<tr class="row-even"><td><p>Who gains from that, and who loses?</p></td>
+<tr class="row-even"><td><p>How sure is that?</p></td>
+<td><p><a class="reference internal" href="#how-sure-is-it">runs each side several times</a>, with other random numbers</p></td>
+</tr>
+<tr class="row-odd"><td><p>Who gains from that, and who loses?</p></td>
 <td><p>says <a class="reference internal" href="#who-gains-and-which-change-did-what">what a day is worth</a> to each group, in dollars and minutes</p></td>
 </tr>
-<tr class="row-odd"><td><p>Which of the changes mattered?</p></td>
+<tr class="row-even"><td><p>Which of the changes mattered?</p></td>
 <td><p>splits the change <a class="reference internal" href="#who-gains-and-which-change-did-what">between them</a>, making the runs that it needs</p></td>
 </tr>
-<tr class="row-even"><td><p>How far is it? Stop it.</p></td>
+<tr class="row-odd"><td><p>How far is it? Stop it.</p></td>
 <td><p>follows a long run, or stops one that the chat started</p></td>
 </tr>
-<tr class="row-odd"><td><p>Open it in the app</p></td>
+<tr class="row-even"><td><p>Open it in the app</p></td>
 <td><p>starts <a class="reference internal" href="ui.html"><span class="std std-doc">the app</span></a> on your computer and opens your browser on the results of that run</p></td>
 </tr>
-<tr class="row-even"><td><p>Which roads are full? Which lines gain riders?</p></td>
+<tr class="row-odd"><td><p>Which roads are full? Which lines gain riders?</p></td>
 <td><p>shows <a class="reference internal" href="#roads-and-lines-on-a-map">a map in the chat</a></p></td>
 </tr>
-<tr class="row-odd"><td><p>Show me I-80 in the app</p></td>
+<tr class="row-even"><td><p>Show me I-80 in the app</p></td>
 <td><p>opens the app on its <a class="reference internal" href="ui-roads.html"><span class="std std-doc">map of the roads</span></a>, at that road (<a class="reference internal" href="#straight-to-a-map">more</a>)</p></td>
 </tr>
 </tbody>
@@ -759,7 +804,9 @@ whether it understood you.</p>
 </ul>
 <section id="straight-to-a-map">
 <h3>Straight to a map<a class="headerlink" href="#straight-to-a-map" title="Link to this heading">¶</a></h3>
-<p>Ask for a road, a transit line or a place in the app, and it opens on the map of just that:</p>
+<p>Ask for a road, a transit line or a place in the app, and it opens on the map of just that.</p>
+<details>
+<summary>What to ask, and where the app then opens</summary>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -785,6 +832,7 @@ whether it understood you.</p>
 <li><p><strong>The chat says so when there is no map</strong>, such as for a run that put no trips on roads. <a class="reference internal" href="ui-roads.html"><span class="std std-doc">Roads and transit</span></a> says what a project needs for one.</p></li>
 <li><p><strong>The AI only learns which map it opened</strong>, and none of its numbers.</p></li>
 </ul>
+</details>
 </section>
 </section>
 <section id="where-the-chart-shows">
@@ -902,6 +950,7 @@ This page is for asking questions of a project that already runs. You can have b
 <li><a class="reference internal" href="#">Ask from an AI chat</a><ul>
 <li><a class="reference internal" href="#what-you-get">What you get</a></li>
 <li><a class="reference internal" href="#roads-and-lines-on-a-map">Roads and lines on a map</a></li>
+<li><a class="reference internal" href="#how-sure-is-it">How sure is it?</a></li>
 <li><a class="reference internal" href="#who-gains-and-which-change-did-what">Who gains, and the effect of each change</a></li>
 <li><a class="reference internal" href="#connect-it">Connect it</a></li>
 <li><a class="reference internal" href="#several-projects">Several projects</a></li>

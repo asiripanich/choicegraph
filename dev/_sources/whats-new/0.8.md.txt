@@ -32,3 +32,10 @@ that were not used, each with a limit that you set, and writes a report. It runs
 ```
 
 **Try it:** write [`validation/validation.yaml`](../validation.md#write-the-file) and run `choicegraph validate`.
+
+## Ask how sure a forecast is
+
+Ask your AI chat "How sure is that?" and it runs the model several times on each side with other random numbers, then gives each change a range from how much those runs
+differ. The range is of chance alone, not of errors in the coefficients or inputs.
+
+**Try it:** [How sure is it?](../ai-chat.md#how-sure-is-it) in the AI chat.
