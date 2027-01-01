@@ -61,12 +61,7 @@
 .hh-nomap .got, .hh-nomap .fit { margin: 14px 16px; }
 .hh-nomap + .hh-why { padding-top: 0; }
 .hh-card { font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 12px; padding: 6px 10px; background: light-dark(rgba(255, 255, 255, .94), rgba(22, 22, 27, .94)); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 1px 3px light-dark(rgba(23, 23, 28, .06), rgba(0, 0, 0, .42)); }
-.hh-clock { display: grid; font-size: var(--t-title); font-weight: 600; letter-spacing: -.02em; line-height: 1.1; }
-.hh-clock::after { content: "00:00"; height: 0; visibility: hidden; }  /* as wide at 9:59 as at 10:00, so that nothing beside it moves */
-.hh-onroads { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; background: var(--page); box-shadow: 0 1px 3px light-dark(rgba(23, 23, 28, .06), rgba(0, 0, 0, .42)); white-space: nowrap; }
-.hh-onroads[aria-pressed="true"] { background: var(--acc-bg); border-color: var(--acc); color: var(--acc); font-weight: 600; }
-.hh-onroads[aria-busy="true"] { opacity: .7; }
-.hh-card .btn { padding: 3px 10px; white-space: nowrap; }
+.hh-whole { padding: 5px 10px; background: var(--page); box-shadow: 0 1px 3px light-dark(rgba(23, 23, 28, .06), rgba(0, 0, 0, .42)); white-space: nowrap; }
 
 /* the timeline: the hours, a row for each person or those of one person, and over the rows the ties and the cursor */
 .hh-time { flex: none; position: relative; border-top: 1px solid var(--line); padding-bottom: 10px; background: var(--page); user-select: none; -webkit-user-select: none; }
@@ -423,7 +418,6 @@ button.wm-step:hover, button.wm-step[aria-expanded="true"] { background: var(--h
   .hh-hours .mut { font-size: var(--t-small); }
   .hh-hours .hh-lab { padding-right: 14px; }
   .hh-tick:nth-child(even) { display: none; }
-  .hh-clock { font-size: var(--t-title); }
   .hh-views .hh-long { display: none; }
   .hh-views .hh-short { display: inline; }
   .hh-views button { padding: 6px 10px; }

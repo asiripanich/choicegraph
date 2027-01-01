@@ -6,7 +6,7 @@
 //
 // The quiet one is there until somebody picks another, or none. It asks openfreemap.org for the place in sight; with none, nobody is asked for anything.
 //
-// A ground is {id, dark, land (the colour of a dark one's land), credits: [{text, href}], deepest, make(z, x, y, done)}: make(...) calls done(picture) with one square of the world, as the
+// A ground is {id, dark, land (the colour of a dark one's land), credits: [{text, href, thanks}], deepest, make(z, x, y, done)}: make(...) calls done(picture) with one square of the world, as the
 // maps of web pages are cut, or done(null). OpenStreetMap's rules (operations.osmfoundation.org/policies/tiles) hold for any address: the
 // credit is always in sight, a request says which site it comes from, only what is in sight is asked for, and the browser keeps what it has.
 import { useState } from "./vendor/preact-htm.js";
