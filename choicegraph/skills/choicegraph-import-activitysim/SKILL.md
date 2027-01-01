@@ -10,7 +10,7 @@ project: `project.yaml` (inputs, run order), the package with every spec and coe
 `constants.yaml`, and `import_report.md`, which lists what it could not convert. Then you finish the
 rest by hand and check the project against ActivitySim.
 
-Read a reference page when you need it, not all of them first:
+Read a reference page when you need it, not all of them first (`choicegraph COMMAND --help` has every option of a command):
 
 - `reference/import.md`: the import step by step, what becomes what, how specs and constants are converted.
 - `reference/import-check.md`: run ActivitySim for the comparison, read `compare activitysim`, find a difference's cause.
@@ -18,7 +18,6 @@ Read a reference page when you need it, not all of them first:
 - `reference/coverage.md`: every ActivitySim 1.6.0 step, where it is in choicegraph, how it was checked, known differences.
 - `reference/final-tables.md`: the `write_tables` step that writes ActivitySim's `final_*` tables.
 - `reference/telework.md`: the two telework models, their columns and how ActivitySim's settings for them come across.
-- `reference/commands.md`: every `choicegraph` command with its options.
 
 To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
 

@@ -43,7 +43,7 @@ A scenario file holds any of these keys, and only what it changes:
 | `constants:` | a constant of `constants.yaml` (`c.costPerMile`) | the new value; a table may give only the keys it changes, as `fare_factor: {bus: 0.0}` |
 | `coefficients:` | coefficients of a model | a few values, as `workplace_location: {mode_logsum: 0.4}`, or `model: file.csv`: a CSV beside the scenario file with only the changed rows |
 | `specs:` | terms, nests and attributes of a model | a folder beside the scenario file with [the scenario's own copy of the spec](other-terms.md) |
-| `inputs:` | an input file | `table: file`, or [the keys of the entry that change](inputs.md#over-another-project), as `persons: {args: {above: 21}}` |
+| `inputs:` | an input file | `table: file`, or [the keys of the entry that change](https://cg.amarin.dev/stable/models/inputs.html#over-another-project), as `persons: {args: {above: 21}}` |
 | `skims:` | the skims | a `skims:` block, which replaces the base's whole; or `times:` alone, which [scales some of the base's](#scale-skims) |
 | `options:` | an option the project has (any other name is an error; what a run keeps, as `save.state`, goes on [the command](https://cg.amarin.dev/stable/cli.html#the-projects-own-options)) | the new value |
 | `groups:` | skims and constants for [one group of people](one-group.md) | as `over_65: {constants: {costPerMile: 9}}` |
@@ -72,13 +72,13 @@ coef_ivt,work,-0.03
 walk_light_rail_ASC,work/WALK_LRF,1.2
 ```
 
-Both work as [`coefficients:` in project.yaml](changing-a-project.md#changing-a-few-coefficients) does, and go over it. Every step
+Both work as [`coefficients:` in project.yaml](https://cg.amarin.dev/stable/concepts/changing-a-project.html#changing-a-few-coefficients) does, and go over it. Every step
 that reads the model's CSV gets them: a new `coef_ivt` in tour mode choice also changes the logsum that work location takes from it.
 
 Settings are read in this order, each over the one before: `project.yaml`, `local.yaml`, the scenario file, the command's own
 flags. A project that `extends:` another can run its parent's scenarios.
 
-[`choicegraph calibrate`](calibration.md) keeps what it finds as a scenario of the calibration's name, to run and compare
+[`choicegraph calibrate`](https://cg.amarin.dev/stable/calibration.html) keeps what it finds as a scenario of the calibration's name, to run and compare
 like any other. `choicegraph calibrate NAME --accept` makes its rows the project's own and takes the scenario away.
 
 ### Scale skims
@@ -96,7 +96,7 @@ skims:
   period and for everything that reads the skim: models, derived columns and steps.
 - A pattern that fits no skim is an error, and so are two that fit the same skim. `choicegraph check . --scenario NAME`
   finds both once the skim store is made.
-- A skim that a step of the run writes, such as the car times of a [road assignment](loops.md), cannot be scaled.
+- A skim that a step of the run writes, such as the car times of a [road assignment](https://cg.amarin.dev/stable/models/loops.html), cannot be scaled.
 - Every cell is scaled, also one that stands for "no path", such as 999.
 - Nothing is written to disk, and most skims cost no memory. One that the store keeps as float32 and not as
   [codes](https://cg.amarin.dev/stable/skims.html#design-rules) is copied by each process that reads it: 9 MB a matrix for the MTC region.
@@ -119,12 +119,12 @@ $ choicegraph run . --scenario dearer_driving
 $ choicegraph status dearer_driving
 ```
 
-In [the app](ui-run.md#start-a-run), tick the project as it is and your scenarios on the Run tab: they go one after the other, and one click compares them.
+In [the app](https://cg.amarin.dev/stable/ui-run.html#start-a-run), tick the project as it is and your scenarios on the Run tab: they go one after the other, and one click compares them.
 
 `check` checks the changes, the coefficients too. Without `--scenario` it checks only that each scenario's file can be read, and names them. `config` shows every setting with the file
 it came from. `status` says which steps an edit to the scenario made stale.
 
-The run is saved to `runs/dearer_driving/`, unless `--name` gives another name. [Its `config/`](run-output.md#the-folder) keeps a copy of the
+The run is saved to `runs/dearer_driving/`, unless `--name` gives another name. [Its `config/`](https://cg.amarin.dev/stable/run-output.html#the-folder) keeps a copy of the
 scenario file, its CSVs and its specs, so you can edit the scenario and still read the old run.
 
 In Python, `choicegraph.run(folder, scenario="dearer_driving")` runs it the same way, and
@@ -254,7 +254,7 @@ command then ends with 1.
 For one scenario, `--parts` says [the effect of each change](https://cg.amarin.dev/stable/what-did-what.html).
 
 `--segment low_income` compares the runs for a [part of the population](segments.md). The
-[Results screen](ui-results.md#compare) draws the same numbers. `--benefits` says [who gains](who-gains.md), in dollars and minutes.
+[Results screen](https://cg.amarin.dev/stable/ui-results.html#compare) draws the same numbers. `--benefits` says [who gains](who-gains.md), in dollars and minutes.
 
 ## Is the change real, or chance?
 
@@ -293,9 +293,9 @@ $ choicegraph run . --scenario dearer_driving,free_transit --seeds 5 --memory 24
 2. When the first run ends, the memory it really took replaces the estimate, and the next runs start to fit that.
 3. If two don't fit, the runs go one after another, each with all the memory and every core.
 
-Without `--memory` the budget is [the memory available](workers-memory-chunks.md#which-option-when) when the command starts. A tenth of the
+Without `--memory` the budget is [the memory available](https://cg.amarin.dev/stable/workers-memory-chunks.html#which-option-when) when the command starts. A tenth of the
 budget stays spare. Runs at once share the skims in memory. `--at-once N` sets the number yourself, and `--at-once 1` runs them in
-turn. Each run divides its households [for its share of the cores](workers-memory-chunks.md#what-a-run-picks). A run given `--blocks` or `--workers` has the machine to itself. Four seeds of a 200-household city took 19 seconds at once on
+turn. Each run divides its households [for its share of the cores](https://cg.amarin.dev/stable/workers-memory-chunks.html#what-a-run-picks). A run given `--blocks` or `--workers` has the machine to itself. Four seeds of a 200-household city took 19 seconds at once on
 4 cores, and 53 seconds in turn.
 
 Runs one after another each draw their [screen](https://cg.amarin.dev/stable/cli.html#run); of runs at the same time you see a line when each starts and
@@ -318,7 +318,7 @@ Its loop and its shadow prices start from what that run ended on. `--cold` runs 
 
 ## Scenario or a project of its own
 
-`extends:` in `project.yaml` makes [a project](changing-a-project.md#extending-another-project) that starts from another one.
+`extends:` in `project.yaml` makes [a project](https://cg.amarin.dev/stable/concepts/changing-a-project.html#extending-another-project) that starts from another one.
 
 | Use | When |
 | --- | --- |

@@ -4,7 +4,7 @@
 
 Whom does a scenario help, and whom does it hurt? A segment is a part of the population with a name: poorer households, two
 counties, work trips by transit. `choicegraph compare` puts runs beside each other for a segment, and so does the
-[Results screen](ui-results.md#compare). It counts the rows that the saved runs have, so no run is made again.
+[Results screen](https://cg.amarin.dev/stable/ui-results.html#compare). It counts the rows that the saved runs have, so no run is made again.
 
 
 Free transit brings everyone's transit share up by 4.4 points, and that of poorer households in two counties by 7.3: the
@@ -32,7 +32,7 @@ commuters:
   tours: tour_type == 'work'
 ```
 
-The app writes the same file: set the filters on the **Results** tab, then [save them with a name](ui-summaries.md#save-a-group).
+The app writes the same file: set the filters on the **Results** tab, then [save them with a name](https://cg.amarin.dev/stable/ui-summaries.html#save-a-group).
 
 A filter is written like the `where:` of a [summary](https://cg.amarin.dev/stable/models/summaries.html), over the columns of its table, those that a model
 made too (`trips: trip_mode == 'WALK'`). It may follow links to one row: `home_zone_id.county_id` is the county a household
@@ -45,7 +45,7 @@ lives in. Several filters of a segment hold together. A row without a value is k
 `commuters` keeps all households, so how many cars they own is then a table of everyone, and `compare` says so. A joint tour is
 kept when one of its participants is.
 
-A project that [extends](changing-a-project.md#extending-another-project) another has its segments too. Of two with the same name the project's own
+A project that [extends](https://cg.amarin.dev/stable/concepts/changing-a-project.html#extending-another-project) another has its segments too. Of two with the same name the project's own
 counts, whole. The Results screen writes a segment into this file for you.
 
 `choicegraph check` checks the filters:

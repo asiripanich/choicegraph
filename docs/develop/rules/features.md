@@ -26,6 +26,6 @@ the draft release by itself once the tests and the browser tests of `main` pass;
 
 Agent skills (`choicegraph/skills/<name>/SKILL.md`, in the wheel) are for the agents of people who use choicegraph, not for working on this repo. A change to what a user types
 or reads updates the SKILL.md that speaks of it, in the same PR; a test fails for a command that no SKILL.md names. `reference/` holds
-the docs pages they read, copied as plain Markdown, and the help of every command: never edit it, change `docs/` or the parser and run `python scripts/update_skills.py`
+the docs pages they read, copied as plain Markdown: never edit it, change `docs/` and run `python scripts/update_skills.py`
 (`tests/test_skills.py` fails while it is stale and checks that each spec example checks and each `choicegraph ...` a skill names exists). `.claude/skills/<name>` links to the
-package copy, so this repo's agents use the same skills.
+package copy, so this repo's agents use the same skills. A SKILL.md holds at most 20,000 bytes, as an agent may lose what comes after that: what every job needs comes first, and detail goes to `reference/`.

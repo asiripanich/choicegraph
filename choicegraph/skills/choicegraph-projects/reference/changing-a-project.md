@@ -11,7 +11,7 @@ variant that holds only what differs. This page has each one with an example.
 | a setting of a step, or which steps run and where | [`steps:`](#changing-one-step) |
 | a few coefficients | [`coefficients:`](#changing-a-few-coefficients) |
 | a variant of a whole model | [`extends:`](#extending-another-project), with only what differs |
-| numbers or data, to compare with a base run | a [scenario](scenarios.md) instead: it takes `coefficients:` too, and keeps the base's households and seed |
+| numbers or data, to compare with a base run | a [scenario](https://cg.amarin.dev/stable/scenarios.html) instead: it takes `coefficients:` too, and keeps the base's households and seed |
 
 In a project that has its own copy of the models, you can also [change the files themselves](packages.md#changing-the-models).
 `choicegraph check` checks each change, and lists what goes over the files.
@@ -71,7 +71,7 @@ walk_light_rail_ASC[*/WALK_LRF] 10 numbers -> 1.2
 project.yaml:33: coefficients: changed rows go over the CSV beside the model: workplace_location (1 row of coefficients/work.csv)
 ```
 
-**A value** is for a number that the model's CSV has, named as in a [study](studies.md#what-can-vary):
+**A value** is for a number that the model's CSV has, named as in a [study](https://cg.amarin.dev/stable/studies.html#what-can-vary):
 
 - A name alone is its one number. When it has several, name one, or write `coef_ivt[*]` for all of them.
 - **The more exact name counts**, whatever the order: `coef_ivt[*]: -0.02` with `coef_ivt[work]: -0.03` is -0.03 for work and -0.02 for the rest.
@@ -89,7 +89,7 @@ coef_age010_trn_multiplier,eatout,0.1
 
 - To give a CSV and values for one model, name the CSV with `file:`: `workplace_location: {file: coefficients/work.csv, mode_logsum: 0.4}`.
 - You need not write it by hand: [the app](ui.md#which-file-an-edit-goes-to) puts the numbers you change there, and
-  [`choicegraph calibrate --accept`](calibration.md#5-keep-it) those it moved.
+  [`choicegraph calibrate --accept`](https://cg.amarin.dev/stable/calibration.html#5-keep-it) those it moved.
 - A row for several keys (`work|school`) is one row, and takes those keys out of the rows that had them.
 
 **Every step that reads the model's CSV gets the changes**, so tour mode choice and the logsum that work location takes from it stay the
@@ -103,7 +103,7 @@ A saved run's `config/` holds the whole CSV with the changes in.
 ## Extending another project
 
 A project can hold only what differs from another, its parent. Use it for a variant of your model, or for
-[a survey](estimation.md#estimate-a-model) to fit the model to:
+[a survey](https://cg.amarin.dev/stable/estimation.html#estimate-a-model) to fit the model to:
 
 ```yaml
 extends: activitysim/mtc        # <extension>/<starter>, or a path to a project folder, such as ../base

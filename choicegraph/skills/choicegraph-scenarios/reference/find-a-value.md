@@ -25,8 +25,8 @@ has no such button, because a search needs several runs at once.
 
 | Box | What goes in |
 |---|---|
-| **Change** | a [constant](inputs.md#constants), or skims by name, which are then [read times the number](scenarios.md#scale-skims) |
-| **Until** | a table of the [Results tab](ui-results.md): what a model chose, or a summary. Then its rows, which are added up |
+| **Change** | a [constant](https://cg.amarin.dev/stable/models/inputs.html#constants), or skims by name, which are then [read times the number](scenarios.md#scale-skims) |
+| **Until** | a table of the [Results tab](https://cg.amarin.dev/stable/ui-results.html): what a model chose, or a summary. Then its rows, which are added up |
 | **Is** | a change from now, `-5%` or `+2,000`, or the value itself, `330,000` |
 | **Between** | the lowest and the highest value to try |
 
@@ -87,7 +87,7 @@ A skim that the loop makes itself, such as the time by car, can't be the number 
 
 ## This is not calibration
 
-| | Goal seek | [Calibration](calibration.md) |
+| | Goal seek | [Calibration](https://cg.amarin.dev/stable/calibration.html) |
 |---|---|---|
 | The question | what policy gets us there? | does the model match what was counted? |
 | It moves | one number that you could decide: a toll, a fare, a cost | coefficients of the model |

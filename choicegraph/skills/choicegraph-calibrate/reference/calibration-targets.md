@@ -251,7 +251,7 @@ A table's own `weight` column counts without being named.
 - **To leave a row out or give it a tolerance of its own**, copy the CSV beside `calibration.yaml`, edit the copy and
   name it with `file:`. The one in `survey/` is written anew each time. Targets with a `file:` can stand beside ones from the survey.
 - **Names must be the project's.** Where the survey calls a mode or a column something else, say so with `rename:` under its
-  `inputs:`, or with a [`python:` adapter](packages.md). A column of its own, such as a weight, goes in its
+  `inputs:`, or with a [`python:` adapter](https://cg.amarin.dev/stable/concepts/packages.html). A column of its own, such as a weight, goes in its
   entities.yaml.
 - **Rows with no answer are left out**: a tour with no mode, or with no weight. The output says how many.
 - **A mode nobody in the survey used** has no row, so nothing holds it. Give it a row in a copy of the CSV if it should
@@ -378,7 +378,7 @@ draws, so its values differ a little. In the [joint example](#several-targets-se
 saved run 25 are: one drive alone share was drawn 1.1 points under its target. The smaller the sample, the larger this noise, and
 calibrating again does not remove it.
 
-To see how much a change from the base may be chance, compare the two runs. Each change has [the range it lies in](how-sure.md#chance-shown-by-itself):
+To see how much a change from the base may be chance, compare the two runs. Each change has [the range it lies in](https://cg.amarin.dev/stable/how-sure.html#chance-shown-by-itself):
 
 ```console
 $ choicegraph compare work_modes
@@ -480,8 +480,8 @@ its gaps before and after, as the full runs drew them. `watch:` is the same with
 
 ### A project with a demand and supply loop
 
-A model inside a [loop](loops.md) cannot be calibrated from its probabilities, and `check` says so (a target of
-[traffic counts](calibration-counts.md) runs the loop whole in each pass). Give `run:` a second [flow](packages.md)
+A model inside a [loop](https://cg.amarin.dev/stable/models/loops.html) cannot be calibrated from its probabilities, and `check` says so (a target of
+[traffic counts](calibration-counts.md) runs the loop whole in each pass). Give `run:` a second [flow](https://cg.amarin.dev/stable/concepts/packages.html)
 that runs the demand once on the project's skims, and name it in the calibration:
 
 ```yaml
@@ -517,4 +517,4 @@ skims: [skims.omx, ../runs/base/state/skims/iter_05]    # the path from the fold
 walked to BART as with the skims that came with the data.
 
 To have every run of the project report a target, the loop's too, write it in
-[`summaries.yaml`](https://cg.amarin.dev/stable/models/summaries.html#targets) instead of the calibration file.
+[`summaries.yaml`](summaries.md#targets) instead of the calibration file.

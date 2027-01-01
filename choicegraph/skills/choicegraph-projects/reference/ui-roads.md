@@ -70,7 +70,7 @@ line is no part of the range: it is their share on **all roads** together, 11%. 
 - **Pale**, or dim in the dark look, means under 30 sampled trips: too few to tell. A larger sample has fewer pale roads, and so has **Whole day**, which adds up its times.
 - **The likely range** holds the share that a run of every household would give, about 95 times in 100. It rests on the sampled trips: the more a road has, the narrower.
   It is [Wilson's range](https://en.wikipedia.org/wiki/Binomial_proportion_confidence_interval#Wilson_score_interval), with three trips counted as two, as trips of one home are
-  alike. The seeds of a run have the same homes, so they don't make it narrower. Like every range of [chance](how-sure.md), it says nothing of whether the model is right.
+  alike. The seeds of a run have the same homes, so they don't make it narrower. Like every range of [chance](https://cg.amarin.dev/stable/how-sure.html), it says nothing of whether the model is right.
 - **Residents only.** Traffic that comes from a file, such as trucks and cars from outside, has no group, and the shares leave it out.
 - **Your own groups.** A project says what its trips are split by, with `by:` in the step that sums them
   ([Who uses each road and line](https://cg.amarin.dev/stable/extensions/aequilibrae.html#who-uses-each-road-and-line)). `examples/mtc/loop` has income and purpose.
@@ -110,7 +110,7 @@ Trips on foot, by bike, by transit and by taxi stay straight lines, and so does 
 ## Chance
 
 A few percent on a small road can be chance, as the trips are those of the sampled households. The large roads and lines tell more. A run of several
-[seeds](scenarios.md#is-the-change-real-or-chance) shows the mean of its seeds. For who uses a road or a line, the card gives [a likely range](#who-uses-it).
+[seeds](https://cg.amarin.dev/stable/scenarios.html#is-the-change-real-or-chance) shows the mean of its seeds. For who uses a road or a line, the card gives [a likely range](#who-uses-it).
 
 ## What the map needs
 
