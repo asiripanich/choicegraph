@@ -707,6 +707,17 @@ VIDEOS = (
         commit="b7ea06151f20fbf534f35b90952246ffdfbe04fd",
     ),
     Video(
+        "pick-scenarios-from-a-list",
+        "Compare a few of many scenarios",
+        "0:49",
+        "ui-scenarios",
+        "Tick the scenarios you want side by side, fold the rest, find them by name, and see who follows a change.",
+        "Recorded with the development version, January 2027. The scenarios in it are made up",
+        commit="cd845f22ef7c22433a92f23777e45785f12ecf75",
+        section="#many-scenarios",
+        group="videos-app",
+    ),
+    Video(
         "pick-a-shadow-method",
         "Pick a scenario's shadow pricing method",
         "0:47",

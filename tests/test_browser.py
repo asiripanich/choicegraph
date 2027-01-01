@@ -3941,15 +3941,29 @@ def test_the_numbers_of_a_coefficient_on_a_phone(app, page, city):
 def test_many_scenarios_are_picked_in_a_list_that_folds(app, page, city):
     """One that is ticked has a column, and the rest stay in the tree beside the sheet, or over it on a phone."""
     folder = city / "scenarios"
-    its = {"far": "constants: {walk_limit: 12}\n"} | {f"far_{k}": "extends: far\n" for k in "ab"} | {"far_a_more": "extends: far_a\n"}
+    its = (
+        {"far": "constants: {walk_limit: 12}\n"}
+        | {f"far_{k}": "extends: far\n" for k in "ab"}
+        | {"far_a_more": "extends: far_a\n"}
+    )
     its |= {f"walk_{n}": f"constants: {{walk_limit: {n}}}\n" for n in range(1, 5)}
     its["steep"] = "coefficients: {tour_mode: {b_walk_dist: -0.9}}\n"
     for name, text in its.items():
         (folder / f"{name}.yaml").write_text(text, encoding="utf-8")
     go(page, app, "scenarios")
-    beside, heads = page.get_by_role("complementary", name="Choose scenarios"), page.locator(".scn-head [data-head^='scenario/']")
+    beside, heads = (
+        page.get_by_role("complementary", name="Choose scenarios"),
+        page.locator(".scn-head [data-head^='scenario/']"),
+    )
     sees(page, "6 of 10 shown", ".scn-list")  # those that start from the project
-    assert [n.replace("\u200b", "") for n in heads.all_inner_texts()] == ["far", "short_walks", "steep", "walk_1", "walk_2", "walk_3"]
+    assert [n.replace("\u200b", "") for n in heads.all_inner_texts()] == [
+        "far",
+        "short_walks",
+        "steep",
+        "walk_1",
+        "walk_2",
+        "walk_3",
+    ]
     assert beside.get_by_label("Show far_a_more").count() == 0  # nothing of the branch has a column, so it is folded
     beside.get_by_role("button", name="What starts from far_a").click()
     beside.get_by_label("Show far_a_more").check()
