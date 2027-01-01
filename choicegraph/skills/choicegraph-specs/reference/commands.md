@@ -22,7 +22,8 @@ positional arguments:
     mcp                 let an AI program on this computer, such as the Claude desktop app, read a
                         project's totals, write scenarios and run them (Model Context Protocol;
                         needs choicegraph[mcp])
-    check               check declarations, models, links and measures without loading data
+    check               check declarations, models, links and measures; --data checks the input
+                        tables and skims too
     estimate            experimental: fit a model's coefficients to what a survey's people chose
     config              print what project.yaml resolves to, each value with the file it came from
                         (no run)
@@ -134,7 +135,7 @@ options:
 
 ```text
 usage: choicegraph check [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME|FILE]
-                         [--calibration NAME] [--option OPTION] [--sample N|PERCENT|IDS]
+                         [--calibration NAME] [--option OPTION] [--data] [--sample N|PERCENT|IDS]
                          [--inputs-dir FOLDER] [--skims-dir FOLDER] [--blocks] [-v]
                          [--estimation NAME]
                          [project]
@@ -155,6 +156,10 @@ options:
                         may move with its file, value, bounds, group and the targets it is linked
                         to
   --option OPTION       one of the project's own options, name=value (repeatable)
+  --data                also load the data and check it: every table against entities.yaml, and
+                        the skims that steps read. Every household, whatever sample: says, unless
+                        --sample is given. No model runs, but loading runs the project's python:
+                        and data: functions
   --sample N|PERCENT|IDS
                         the households to use: a number or a share of them at random (1000, 10%),
                         ids ('[12, 15]'), a CSV or parquet file of ids, or all (over sample: in

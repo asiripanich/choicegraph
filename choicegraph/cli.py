@@ -52,6 +52,7 @@ from .core.check import render, tables_page, trace
 from .core.check.graph import describe
 from .core.check.problems import Problem
 from .core.choices.models import overlay_coefficients, overlay_constants
+from .core.data_check import check_data
 from .core.estimation import estimate, estimation
 from .core.launch import (
     NotRun,
@@ -988,7 +989,10 @@ def cmd_mcp(args) -> int:
 
 
 def add_check(commands: argparse._SubParsersAction) -> None:
-    p = commands.add_parser("check", help="check declarations, models, links and measures without loading data")
+    p = commands.add_parser(
+        "check",
+        help="check declarations, models, links and measures; --data checks the input tables and skims too",
+    )
     p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
     p.add_argument("--packages", help="comma-separated subset of packages")
     p.add_argument("--flow", help="the flow of run: to check, by name (default: the first one in project.yaml)")
@@ -1006,6 +1010,13 @@ def add_check(commands: argparse._SubParsersAction) -> None:
         "cell that may move with its file, value, bounds, group and the targets it is linked to",
     )
     p.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
+    p.add_argument(
+        "--data",
+        action="store_true",
+        help="also load the data and check it: every table against entities.yaml, and the skims that steps read. Every "
+        "household, whatever sample: says, unless --sample is given. No model runs, but loading runs the project's "
+        "python: and data: functions",
+    )
     _data_flags(p)
     p.add_argument(
         "--blocks",
@@ -1033,6 +1044,8 @@ def cmd_check(args) -> int:
     say_local(args.project)
     _say_skills(args.project)
     if args.estimation:
+        if args.data:
+            raise SpecError("--data loads the project's own data, not an estimation's: leave out one of the two flags")
         return _check_estimation(args)
     g = describe(
         args.project,
@@ -1095,18 +1108,52 @@ def cmd_check(args) -> int:
     if not g.problems and not any(others.values()):
         show(
             f"{name} {mark('good', 'no problems')} in {_many(len(g.packages), 'package')} and {_many(n_models, 'model')} "
-            + mark("quiet", "(names and links checked; data is not loaded)")
+            + mark("quiet", f"(names and links checked{'' if args.data else '; data is not loaded'})")
             + (f"; every flow checked: {', '.join(decl.flows)}" if others else "")
         )
-        return _check_blocks(args, g) if args.blocks else 0
+        failed = _check_data(args, decl, g) if args.data else 0
+        return (_check_blocks(args, g) if args.blocks else 0) or failed
     for flow, problems in others.items():
         for p in problems:
             g.problems.append(p.of(f"flow {flow}: {p}"))
-    return _say_problems(g.name, g.problems)
+    failed = _say_problems(g.name, g.problems)
+    if args.data:
+        show(mark("care", "the data is not loaded: fix these first"))
+    return failed
 
 
 def _many(n: int, what: str) -> str:
     return f"{n} {what}{'' if n == 1 else 's'}"
+
+
+def _check_data(args, decl: ProjectDecl, g) -> int:
+    """`check --data`: load the project and say what is wrong with its tables and skims. 1 when a run would stop, or a
+    model could not use a value; warnings and notes alone are 0."""
+    found, project = check_data(decl, package_list(args.packages), option_pairs(args.option, "--option"), g)
+    name = mark("strong", f"{g.name}:")
+    if project is not None:
+        tables = [
+            f"{rows.height:,} {table}"
+            for table in decl.inputs
+            if table in project.declarations.entities and (rows := project.world.snapshot().raw(table)) is not None
+        ]
+        if tables:
+            show(f"{name} " + mark("quiet", f"loaded {', '.join(tables)}"))
+    for lines, what, colour in (
+        (found.errors, "problem in the data", "bad"),
+        (found.warnings, "warning", "care"),
+        (found.notes, "note", "care"),
+    ):
+        if lines:
+            many = what.replace("problem in", "problems in") if len(lines) != 1 else what
+            many = many if what.startswith("problem") else many + ("s" if len(lines) != 1 else "")
+            show(f"{name} {mark(colour, f'{len(lines)} {many}')}")
+            for line in lines:
+                show(f"  - {problem(line)}")
+    if not found.errors:
+        after = ", but read the warnings" if found.warnings else ""
+        show(f"{name} {mark('good', 'no problems in the data')}{after}")
+    return 1 if found.errors else 0
 
 
 def _check_estimation(args) -> int:

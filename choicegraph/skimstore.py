@@ -155,6 +155,34 @@ class SkimStore(Skims):
         ps = sorted({p for _, p in self._entries if p != ALL})
         return ps or [ALL]
 
+    def stored(self, names) -> Iterator[tuple[str, str, np.ndarray | None, Callable[[], np.ndarray]]]:
+        """Each matrix of these skims as the file holds it, for a look through every cell: (name, period, the table of
+        values of a coded matrix or None, its cells when called: codes or values). Both as a model reads them (times:).
+        Cells are read from the file into one buffer, which the next call overwrites, so that no more than a matrix is
+        in memory; a coded matrix whose table holds nothing of interest is not read at all."""
+        keys = sorted((k for k in self._entries if k[0] in names), key=lambda k: self._entries[k]["offset"])
+        if not keys:
+            return
+        buf = np.empty(0, np.uint8)
+        with open(self._data_path, "rb", buffering=0) as fh:
+            for name, period in keys:
+                e = self._entries[name, period]
+                dtype = np.dtype(e["dtype"])
+
+                def cells(e=e, dtype=dtype, name=name) -> np.ndarray:
+                    nonlocal buf
+                    size = self.shape[0] * self.shape[1] * dtype.itemsize
+                    buf = buf if len(buf) >= size else np.empty(size, np.uint8)
+                    _fill(fh, e["offset"], buf.data[:size])
+                    found = buf[:size].view(dtype).reshape(self.shape)
+                    return found if "codes" in e else self._as_read(name, found)
+
+                values = None
+                if "codes" in e:
+                    values = self._view(e["values_offset"], np.dtype(np.float32), (e["distinct"],))
+                    values = self._as_read(name, values)
+                yield name, period, values, cells
+
     def matrix(self, name: str, period: str) -> "np.ndarray | CodedMatrix":
         """The matrix, memory-mapped: a float32 array, or a `CodedMatrix` when the store keeps it as codes."""
         key = (name, period) if (name, period) in self._entries else (name, ALL)
