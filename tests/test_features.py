@@ -137,8 +137,11 @@ def test_every_chat_tool_is_in_the_table() -> None:
 def test_every_public_function_is_in_the_table() -> None:
     has = public_python()
     told = {n.split(".")[-1] for n in named("Python")}
+    fits = (ModelCall, choicegraph.Calibration, choicegraph.Estimation)
     assert not has - told, "give it a row in docs/features.md, or add it to one"
-    assert not {n for n in told - has if not hasattr(ModelCall, n)}, "docs/features.md names what is not there"
+    assert not {n for n in told - has if not any(hasattr(c, n) for c in fits)}, (
+        "docs/features.md names what is not there"
+    )
 
 
 def test_every_screen_of_the_app_is_in_the_table() -> None:

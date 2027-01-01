@@ -32,7 +32,7 @@ from __future__ import annotations
 
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -164,9 +164,6 @@ def _parse(raw, name: str, path: Path, where: str) -> Estimation:
             f"{where}: models: lists the models to estimate, such as tour_mode_choice: {{observed: tours.tour_mode}}"
         )
     wanted = tuple(_wanted(m, body, where) for m, body in models.items())
-    given = raw.get("parameters")
-    entries = parse(given, f"{where}: parameters", move=estimate.NO_LIMIT) if given is not None else ()
-    fixed = estimate.fixed_patterns(raw.get("fixed"), where)
     labels = [w.model.rpartition(".")[2] for w in wanted]
     for k, label in enumerate(labels):
         if label in labels[:k]:
@@ -174,11 +171,7 @@ def _parse(raw, name: str, path: Path, where: str) -> Estimation:
                 f"{where}: models: {wanted[labels.index(label)].model} and {wanted[k].model} have one step name; keep one "
                 f"of them, and estimate steps of two packages in two estimations"
             )
-    for at, model in [(e.where, m) for e in entries for m in e.rows] + [(f"{where}: fixed", m) for m in fixed]:
-        if model not in labels:
-            raise SpecError(
-                f"{at}: {model} is not under models:" + near(model, labels, f"; they are {', '.join(labels)}")
-            )
+    entries, fixed = _fitted(raw, labels, where)
     least = raw.get("min_choosers", estimate.MIN_CHOOSERS)
     if not isinstance(least, int) or isinstance(least, bool) or least < 1:
         raise SpecError(f"{where}: min_choosers: is a whole number from 1; got {least!r}")
@@ -186,6 +179,35 @@ def _parse(raw, name: str, path: Path, where: str) -> Estimation:
     if not isinstance(unit, bool):
         raise SpecError(f"{where}: hold_size_unit: is true or false; got {unit!r}")
     return Estimation(name, path, folder, wanted, description, entries, fixed, least, unit)
+
+
+def _fitted(
+    raw: Mapping[str, Any], labels: list[str], where: str
+) -> tuple[tuple[Parameter, ...], dict[str, tuple[Pattern, ...]]]:
+    """parameters: and fixed: of a file, whose models these are."""
+    given = raw.get("parameters")
+    entries = parse(given, f"{where}: parameters", move=estimate.NO_LIMIT) if given is not None else ()
+    fixed = estimate.fixed_patterns(raw.get("fixed"), where)
+    for at, model in [(e.where, m) for e in entries for m in e.rows] + [(f"{where}: fixed", m) for m in fixed]:
+        if model not in labels:
+            raise SpecError(
+                f"{at}: {model} is not under models:" + near(model, labels, f"; they are {', '.join(labels)}")
+            )
+    return entries, fixed
+
+
+def as_in(est: Estimation, one: Specification) -> Estimation:
+    """The estimation with what a specification says is fitted in place of its own."""
+    if not one.own:
+        return est
+    with at_file(one.folder / specifications.FILE):
+        labels = [w.model.rpartition(".")[2] for w in est.models]
+        entries, fixed = _fitted(one.own, labels, f"{one.label}/{specifications.FILE}")
+    return replace(
+        est,
+        parameters=entries if "parameters" in one.own else est.parameters,
+        fixed=fixed if "fixed" in one.own else est.fixed,
+    )
 
 
 def _wanted(model: object, body: object, where: str) -> Wanted:
@@ -298,7 +320,7 @@ def survey(root: str | Path, name: str, specification: str | None = None) -> Sur
     est = read(here.chain, name)
     one = specifications.read(est, specification) if specification else None
     if one is not None:
-        here = one.over(here)
+        here, est = one.over(here), as_in(est, one)
     base = Path(root).resolve()
     decl = ProjectDecl.load(est.survey)
     wrong: list[Problem] = []

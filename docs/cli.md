@@ -471,6 +471,7 @@ $ choicegraph estimate modes my_project --compare car_nest           # beside th
 
 | option | meaning |
 |---|---|
+| `--look [COLUMN]`, `--coefficients` | fit nothing: [where the saved base run is furthest from the survey](estimation.md#7-try-another-way-to-write-the-model), or what each group of a column chose; the coefficients, what each is of and worth in minutes of riding |
 | `--accept` | make the values of the last fit the project's own, without fitting again, and leave their errors in `estimations/NAME/covariance.csv` for a [study](studies.md#coefficients-that-you-estimated) |
 | `--bundle-only` | write what each model computes on the survey, and fit nothing |
 | `--new NAME` | make a [specification](compare-specifications.md), a copy of the project's model to change, or of the `--specification` that is named. `--model MODEL` says which model of the estimation, and can be given again |
@@ -866,6 +867,8 @@ $ choicegraph calibrate work_modes --accept        # make what it found the proj
 | `--passes N` | reruns at most (default: the file's `passes:`, or 6) |
 | `--resume` | [carry on](calibration.md#carry-on-a-calibration-that-stopped) from the last pass, with the options the run had. `--passes` counts the ones done too |
 | `--accept` | run nothing: write the moved cells into [the project's own coefficients](calibration.md#5-keep-it) and delete the scenario. Refused when one of those cells was edited since |
+| `--look [COLUMN]`, `--moves` | run nothing: [the targets and the survey beside the saved base run](calibration.md#look-before-you-calibrate), or what each group of a column chose; how far each shift may go, and what that is worth in minutes of travel |
+| `--compare [TRY [TRY]]` | run nothing: list the [tries](calibration.md#try-it-in-several-ways), and two of them row by row |
 | `--name RUN` | the saved run's name, instead of the calibration's |
 | `--sample`, `--inputs-dir`, `--skims-dir`, `--option`, `--cores` | for the passes and the saved run ([shared flags](#every-command)) |
 

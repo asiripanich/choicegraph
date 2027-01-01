@@ -107,7 +107,7 @@ def names_of(ws: "Workspace", step_id: str, file: str | None) -> dict:
     if opened is None:
         raise SpecError(f"{step_id} has no spec {file or ''}".rstrip())
     words = Vocabulary(opened.names, loaded.words, [t.text for t in opened.view.terms])
-    skims, periods = _skims(loaded)
+    skims, periods = skims_of(loaded)
     out = words.json(_Filled(loaded, step_id, words.names.chooser), skims, _constants(ws, loaded))
     return {**out, "periods": periods}
 
@@ -146,7 +146,7 @@ class _Filled:
         return [step.partition(".")[2] for step in sorted(out, key=self.order.index)]
 
 
-def _skims(loaded: "_Loaded") -> tuple[list[str], list[str]]:
+def skims_of(loaded: "_Loaded") -> tuple[list[str], list[str]]:
     """The skims that this machine has, and those that the steps read, as a project without its data has the names of these;
     and the periods that the skims here are of."""
     from ..core.world.catalog import held_periods, store_folders
