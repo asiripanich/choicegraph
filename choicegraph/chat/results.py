@@ -24,6 +24,8 @@ if TYPE_CHECKING:
     from ..ui.dashboard import Dashboard
 
 FEW = 20  # people, trips or tours
+NO_RANGE = ", no range"
+MORE_SEEDS = "A change with no range may be chance: run_scenario with seeds=5 gives it one."
 CHANGES = 24  # of an answer without a table: the changes of shares that are told
 EACH = 4  # of one table among them
 ROWS = 60  # of one table
@@ -53,10 +55,15 @@ def told(dashboard: "Dashboard", run: str, against: str = "", table: str = "", s
     people = next((level for level in view["levels"] if level["table"] == "households"), None)
     if people is not None:
         kept = int(people["values"].get(beside, people["kept"]) or 0)
-        out.append(f"It holds {kept:,} households. Counts are of these, and are not scaled up.")
-        about = f"{kept:,} households" + of
+        several = have[run]["kind"] == SEEDS
+        of_each = "Its numbers are means of runs with several seeds, each of" if several else "It holds"
+        out.append(f"{of_each} {kept:,} households. Counts are of these, and are not scaled up.")
+        about = f"{kept:,} households" + (", several seeds" if several else "") + of
     if beside:
-        out.append("The range after a change holds the average change of many runs 95 times in 100.")
+        out.append(
+            "The range after a change holds the average change of many runs 95 times in 100. It is of chance alone, not of errors "
+            "in the coefficients or inputs."
+        )
     notes = (note, view["other_households"]["says"], *view["warned"].values())
     out += [f"Note: {words.rstrip('.')}." for words in filter(None, notes)]
     if view["warned"]:
@@ -68,7 +75,7 @@ def told(dashboard: "Dashboard", run: str, against: str = "", table: str = "", s
         if shown is None:
             raise SpecError(f"no table {table!r}: {', '.join(p['name'] for p in panels)}")
         out += ["", f"{_title(shown)} ({shown['name']}; {_unit(shown)})", *_rows(shown, beside)]
-        return Told("\n".join(out), {**chart, "parts": [_whole(shown, beside)]})
+        return Told("\n".join([*out, *_unranged(out, have[run])]), {**chart, "parts": [_whole(shown, beside)]})
     heads = [(p, r) for p in view["heads"] if p in panels for r in p["alternatives"] if not _few(p, r, beside)]
     out += ["", "Totals", *(f"- {_title(p)}: {_number_of(p, r, beside).said}" for p, r in heads)]
     parts = [_part("Totals", [(_title(p), p, r) for p, r in heads], beside)]
@@ -87,7 +94,13 @@ def told(dashboard: "Dashboard", run: str, against: str = "", table: str = "", s
         out += ["", "Tables (name: what it says)", *(f"- {p['name']}: {_title(p)}" for p in tables)]
     if view["left_out"] and not beside:
         out += ["", "Not among them", *(f"- {name}: {why}" for name, why in view["left_out"].items())]
+    out += _unranged(out, have[run])
     return Told("\n".join(out), {**chart, "parts": parts})
+
+
+def _unranged(lines: Sequence[str], run: Mapping) -> list[str]:
+    """What gives a range to a change that one run has none for, such as of a largest value or of what Python works out."""
+    return ["", MORE_SEEDS] if run["kind"] == RUN and any(NO_RANGE in line for line in lines) else []
 
 
 def _found(dashboard: "Dashboard", names: Iterable[str]) -> list[str]:
@@ -137,7 +150,8 @@ def _beside(
         note = f"No run of {start or 'the project as it is'} is there to read it against, so these are its own numbers."
         its = [r for r in have.values() if _scenario(r) == start and r["name"] != run]
         its = [have[given]] if given in have else its
-        for base in sorted(its, key=lambda r: str(r["ended"] or ""), reverse=True):
+        # one of as many seeds first: a run with one seed beside one with several shares that seed alone
+        for base in sorted(its, key=lambda r: (r["about"] == have[run]["about"], str(r["ended"] or "")), reverse=True):
             view = dashboard.view(base["name"], [run], filters)
             if run in {c["name"] for c in view["columns"]}:
                 return view, base["name"], ""
@@ -298,6 +312,8 @@ def _number_of(panel: Mapping, row: Mapping, run: str) -> _Number:
         )
         between = f"{_signed(ends[0])} to {_signed(ends[1])}{unit}"
         drawn |= {"low": ends[0], "high": ends[1], "clear": clear, "range": between}
+    else:
+        said += NO_RANGE
     if was == now:
         still = "; no household changed it" if change.get("nobody") else ""
         return _Number(f"stayed at {texts['now']}{still}", drawn)

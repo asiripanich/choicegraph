@@ -18,6 +18,7 @@ output, so there is no address, no key and no sign-in. It gets a few tools, and 
 
 What an answer holds, and what it never does. It holds names, settings and totals. It never holds a household, a person or a zone,
 a row of a survey, a count so small that it tells of a handful of people, a path on this computer or the project's name. The tools write new files of
-scenarios/ and new runs, and never change a model, a setting or a file that is there. The one that
+scenarios/ and new runs, and never change a model, a setting or a file that is there. Runs with several seeds, which run_scenario
+makes when asked, have folders of their own (NAME_seeds), so that a run with one seed stays. The one that
 opens the app never tells its address: it holds the token that lets a page change the project.
 """

@@ -33,6 +33,9 @@ A travel demand model on this computer: households, their tours and trips, and t
 Start with about_project. To answer "what if", write a scenario, run it, and read its results beside the run of the project as it is.
 - Every number that you tell the person comes from a tool's answer. Never work one out from what you know of other places.
 - Say when a change could be chance, and say how many households the run holds.
+- A range is of chance alone: which random numbers were drawn, and which households are in the run. When you say how sure a
+  forecast is, say that errors in the coefficients, the inputs and the model are in no range. A study varies the first two:
+  the person runs `choicegraph study`.
 - What an answer has under "choicegraph found" comes first: tell it in plain words, say that choicegraph found it and which
   views are your own, and recommend what to do. You can't change shadow pricing: the person does. Never say that a run is
   right because nothing was found.
@@ -248,11 +251,20 @@ def build(chat: Chat, name: str = "") -> MCPServer:
         sample: Annotated[
             str, Field(description="Households of the first run: 1000, 10% or all; empty: as the project says")
         ] = "",
+        seeds: Annotated[
+            int,
+            Field(
+                description="How many times each side is run, each time with other random numbers: 3 to 20, and 5 is a good "
+                "number. 0: once. The ranges then come from how much the runs differ, numbers that have no range from one "
+                "run get one, and counts and the map of roads and lines are means of the runs. It takes that many times as "
+                "long: tell the person first"
+            ),
+        ] = 0,
     ) -> str:
         """Run the model with a scenario, on this computer. The run of the project as it is goes first where there is none yet, and the
         scenario is run for the same households. The answer names the run. A run can take seconds or hours: when it is not over soon, the answer says how far it
-        is, and run_status tells the rest."""
-        return chat.run_scenario(scenario, sample)
+        is, and run_status tells the rest. Give seeds when the person asks how sure a forecast is."""
+        return chat.run_scenario(scenario, sample, seeds)
 
     @said
     def look(

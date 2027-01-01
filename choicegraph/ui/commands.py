@@ -211,10 +211,13 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
     if not several and (of["study"] or at_once or any(machine.values())):
         raise SpecError(ONE_PROCESS.format("one run at a time, no study, and nothing to say of the machine"))
     mode, own = _text(args, "mode"), _options(root, args, decl)
+    names = {
+        thing: _name(str(n)) for thing, n in (args.get("names") or {}).items()
+    }  # what each is saved to, where said
     if mode not in ("", "micro", "fractional"):
         raise SpecError(f"Choices: micro or fractional, not {mode!r}")
     start = _value(args, "start") if of["scenario"] else ""
-    if start and start != COLD and not finished(runs.run_folder(root, _name(start))):
+    if start and start not in (COLD, names.get(BASE)) and not finished(runs.run_folder(root, _name(start))):
         raise SpecError(f"Scenarios start from: runs/{start} is no run that finished")
     much = {"--sample": _sample(args), "--seed": _whole(args, "seed", "Random seed", 0)}
     if seeds > 1:
@@ -228,7 +231,7 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
             "--scenario": ",".join(named),
             "--base": start if named and start != COLD else "",
             "--mode": mode if mode == "fractional" else "",
-            "--name": name if alone and name != usual else "",
+            "--name": next((n for n, thing in these.items() if len(these) == 1 and n != usuals[thing]), ""),
             **much,
             "--memory": machine["--memory"],
             "--workers": machine["--workers"],
@@ -255,12 +258,13 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
         saves[BASE] = runs.default_name(decl)
     for thing, one in read.items():
         saves[thing] = runs.saved_as(one, _text(args, "name") or None if alone else None)
-    usual = name = ""
+    usuals = dict(saves)  # the names that a run has unless it is told another
     if alone:
         (thing,) = things
         usual = runs.default_name(read.get(thing, decl))
-        name = _name(_text(args, "name") or free_name(root, usual))
-        saves = {thing: name}
+        saves = {thing: _name(_text(args, "name") or free_name(root, usual))}
+        usuals = {thing: usual}
+    saves |= {thing: n for thing, n in names.items() if thing in saves}
     named = {n: thing for thing, n in saves.items() if thing != BASE}
     out = [run({saves[BASE]: BASE})] if BASE in saves else []
     if named:

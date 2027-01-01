@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from ..core.packages.decl import HOUSEHOLDS, PERSONS
-from ..core.saved import runs
+from ..core.saved import runs, seeds
 from ..core.settings import segments
 from ..core.world.inputs import SAMPLE_OPTION
 from ..errors import SpecError
@@ -48,7 +48,7 @@ def project(ws: "Workspace") -> str:
     out += _some([_segment(name, s) for name, s in _segments(ws).items()]) or [NO_SEGMENTS]
     out += ["", "What is known of people before a run, for name_group"]
     out += [f"- {table}: {', '.join(its)}" for table in (PERSONS, HOUSEHOLDS) if (its := _known(ws, table))]
-    out += ["", "Runs", *([_run(r["name"], r["meta"]) for r in runs.list_runs(ws.root)] or ["none yet"])]
+    out += ["", "Runs", *([_run(name, meta) for name, meta in saved(ws).items()] or ["none yet"])]
     return "\n".join(out)
 
 
@@ -117,9 +117,30 @@ def _segments(ws: "Workspace") -> dict[str, segments.Segment]:
 
 # ---------------------------------------------------------------------- the runs
 def run_of(ws: "Workspace", name: str) -> dict | None:
-    """What a run's folder says of it, with its status; None where there is none."""
-    folder = runs.run_folder(ws.root, name)
-    return next((r["meta"] for r in runs.list_runs(ws.root) if r["name"] == name), None) if folder.is_dir() else None
+    """What a run's folder says of it, as `saved` has it; None where there is none."""
+    return saved(ws).get(name) if runs.run_folder(ws.root, name).is_dir() else None
+
+
+def saved(ws: "Workspace") -> dict[str, dict]:
+    """The runs of the project, by name: what each run.json says, with its status. Of a run with several seeds, what its first
+    seed says of the households and the flow, with `seeds`: those that were asked for, `done`: those that finished, and
+    `seed`: the first of them."""
+    out = {}
+    for row in runs.list_runs(ws.root):
+        meta = row["meta"]
+        if "seeds" in meta:
+            folder = runs.run_folder(ws.root, row["name"])
+            done = list(seeds.finished(folder))
+            first = next(iter(seeds.run_metas(folder).values()), {})
+            meta = {**first, **{k: meta.get(k) for k in ("scenario", "started", "seconds", "seeds", "status")}}
+            meta |= {"done": done, "seed": meta["seeds"][0]}
+        out[row["name"]] = meta
+    return out
+
+
+def has_results(meta: dict) -> bool:
+    """Whether a run, or a seed of it, finished."""
+    return bool(meta["done"]) if "done" in meta else meta["status"] == "finished"
 
 
 def sample_of(meta: dict) -> str:
