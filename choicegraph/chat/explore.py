@@ -25,11 +25,13 @@ from ..core.calibration.calibrate import counts
 from ..core.estimation import estimation, overview, specifications
 from ..core.exploring import agreeing, comparing, looking
 from ..core.settings import calibration
+from ..core.status import outdated
 from ..core.steps.steps import ModelStep
 from ..core.tables import expr as cexpr
 from ..errors import ChoicegraphError, DataError, SpecError
 from ..ui import estimation_setup
-from .fits import _among, _hidden
+from ..ui.vocabulary import skims_of
+from .fits import _among, _many, apart
 from .results import FEW
 
 if TYPE_CHECKING:
@@ -130,7 +132,7 @@ class Explore:
                 else ". There is no saved run to set beside it: run_scenario makes one"
             )
             whole = at.at(None)
-            out = [f"{head}: {at.chosen}{beside}.", *_shares(whole.table)]
+            out = [f"{head}: {at.chosen}{beside}.", *_old(outdated(self.workspace.root, at.run)), *_shares(whole.table)]
             if by:
                 out += ["", f"By {by}", *_shares(at.at(by).table)]
             elif at.run is not None:
@@ -168,10 +170,10 @@ class Explore:
             out += ["", *aims]
         else:
             if not model:
-                raise SpecError("name a model, or a calibration that about_project lists")
+                raise SpecError("name a model, such as tour_mode_choice, or a calibration: about_project lists both")
             project = self.workspace._loaded().project()
             out += [f"The coefficients of {model}", *_coefficients(agreeing.coefficients(project, [model]))]
-            out += _readable(project, model)
+            out += _readable(project, model, skims_of(self.workspace._loaded())[0])
             known = agreeing.ideas(project, [model], True)
         links = [*dict.fromkeys(known["link"])]
         out += ["", "What is known of such numbers elsewhere. Name the source when you tell the person one"]
@@ -193,7 +195,6 @@ class Explore:
         targets: Sequence[Target] = (),
         leave_out: Sequence[str] = (),
         parameters: Sequence[Movable] = (),
-        through: str = "",
     ) -> str:
         """A new calibration, or a try of one that is there."""
         declarations = self.workspace._loaded().declarations
@@ -204,8 +205,6 @@ class Explore:
             setup["targets"] = {t.name: _target(t) for t in targets} | dict.fromkeys(leave_out)
         if parameters:
             setup["parameters"] = [p.entry() for p in parameters]
-        if through:
-            setup["run"] = {"through": through}
         if survey or (not attempt and any(not t.shares for t in targets)):
             folder = self.survey_of(survey)
             weights = self._weights(folder)
@@ -276,10 +275,11 @@ class Explore:
         """The targets beside the base run, without the rows of a handful and those of places."""
         plan = its._plan(its._full(attempt or None))
         aims = agreeing.targets(*plan)
+        before = outdated(its.root, looking.BASE) if aims["model"].count() else None
         about = [counts(m) for m in [*plan[1].matched, *plan[1].reported]]
         told, left = _safe_targets(aims, about, self._singles(), "target", pl.col("people") * pl.col("aim"))
         shares = {a["name"] for a in about if a["value"] == "share"}
-        return _aims(aims.filter("objective"), told.filter("objective"), left, shares)
+        return [*_old(before), *_aims(aims.filter("objective"), told.filter("objective"), left, shares)]
 
     def _singles(self) -> set[str]:
         return _singles(self.workspace._loaded().declarations)
@@ -310,7 +310,7 @@ class Explore:
                 f"the furthest is {r['furthest']:.1f} times its tolerance away",
                 f"{r['at_limit']} at the limit of its range" if r["at_limit"] else "",
                 f"{r['barely_held']} that the targets say little of" if r["barely_held"] else "",
-                f"{r['warnings']} warnings" if r["warnings"] else "",
+                _many(r["warnings"], "warning", "warnings") if r["warnings"] else "",
                 "" if x.state == comparing.DONE else x.state,
             ]
             out.append(f"- {x.called}: {', '.join(m for m in more if m)}")
@@ -344,15 +344,22 @@ class Explore:
                 else None
             )
         table = its.compare()
-        out = [f"The specifications of {name}. A lower BIC is better: it counts the coefficients against the fit"]
+        out = [
+            f"The specifications of {name}. A log-likelihood nearer 0 and a lower BIC, which counts the coefficients against the fit, are "
+            "better"
+        ]
         for r in table.iter_rows(named=True):
-            called = r["specification"] or "project (the model as it is)"
+            called = r["specification"]
+            called += " (the project's own model, its coefficients fitted)" if called == specifications.PROJECT else ""
             if r["log_likelihood"] is None:
                 out.append(f"- {called}: {r['state'] if r['state'] != 'none' else 'not fitted yet'}")
                 continue
-            more = [f"{r['fitted']} fitted", f"log-likelihood {r['log_likelihood']:,.1f}"]
+            more = [
+                f"{r['fitted']} fitted",
+                f"log-likelihood {r['log_likelihood']:,.1f}, from {r['before']:,.1f} with the values that it started from",
+            ]
             more += [f"BIC {r['bic']:,.1f}"] if r["bic"] is not None else []
-            more += [f"{r['warnings']} warnings"] if r["warnings"] else []
+            more += [_many(r["warnings"], "warning", "warnings")] if r["warnings"] else []
             more += [] if r["same_choices"] else ["fitted to other choices, so not to be compared"]
             more += ["changed since it was fitted"] if r["state"] == "changed" else []
             out.append(f"- {called}: {', '.join(more)}")
@@ -369,6 +376,11 @@ class Explore:
                 ],
                 40,
             )
+        out += [
+            "",
+            "One that was tried stays until the person deletes its folder: no tool here does. To run the model with one, the person types "
+            f"`choicegraph estimate {name} --specification NAME --keep-as SCENARIO`, and run_scenario runs that scenario.",
+        ]
         return "\n".join(out)
 
     # ---------------------------------------------------------------- what is there
@@ -440,19 +452,7 @@ def _no_single(decl: Declarations, *formulas: str) -> None:
 def _safe(table: pl.DataFrame, group: str, choice: str, chose: str) -> tuple[pl.DataFrame, int]:
     """The rows that can be told, and how many are left out: those of a handful, and the smallest others of their group and of their
     choice, as either one's total would say what is left. chose: the people behind a row; empty, it counts as none."""
-    people = table[chose].fill_null(0).to_list()
-    lines: list[list[int]] = []
-    for column in (group, choice):
-        at: dict[Any, list[int]] = {}
-        for k, value in enumerate(table[column]):
-            at.setdefault(value, []).append(k)
-        lines += [its for its in at.values() if len(its) > 1]
-    out = {k for k, n in enumerate(people) if n < FEW}
-    while True:
-        more = {its[i] for its in lines for i in _hidden([people[k] for k in its], [k in out for k in its])} - out
-        if not more:
-            break
-        out |= more
+    out = apart(table[group].to_list(), table[choice].to_list(), table[chose].fill_null(0).to_list())
     return table.filter(pl.Series([k not in out for k in range(table.height)], dtype=pl.Boolean)), len(out)
 
 
@@ -504,6 +504,11 @@ def _objective(about: Sequence[Mapping], rows: pl.DataFrame) -> list[Mapping]:
 
 
 # ---------------------------------------------------------------------- lines
+def _old(said: str | None) -> list[str]:
+    """That a saved run is from before the project changed."""
+    return [f"Tell the person first: {said} (run_scenario without a scenario)."] if said else []
+
+
 def _few(lines: list[str], most: int) -> list[str]:
     return lines if len(lines) <= most else [*lines[:most], f"- and {len(lines) - most} more"]
 
@@ -569,7 +574,7 @@ def _coefficients(table: pl.DataFrame) -> list[str]:
     return _few(out, 60)
 
 
-def _readable(project: Project, model: str) -> list[str]:
+def _readable(project: Project, model: str, skims: list[str]) -> list[str]:
     """What a new term of a model can read."""
     _, step = project._step(model)
     assert isinstance(step, ModelStep)  # the steps that _step looks among
@@ -577,10 +582,14 @@ def _readable(project: Project, model: str) -> list[str]:
     names = [n for n in getattr(spec, "attributes", None) or () if not n.startswith("_")]
     table = project.declarations.entities.get(str(getattr(spec, "choosers", "")))
     columns = [f"chooser.{c}" for c in [*table.attrs, *table.derived] if not looking.PLACE.search(c)] if table else []
+    named = [n for n in skims if looking.is_distance(n)] + [n for n in skims if not looking.is_distance(n)]
+    way = (
+        f", or the way to the alternative, as od.{named[0]} < 1 with the skims {', '.join(named[:30])}" if named else ""
+    )
     return [
         "",
         f"What a new term can read: {', '.join(names) or 'no attribute yet'}",
-        f"And what a new attribute of the specification can: {', '.join(columns[:60]) or 'columns of chooser'}",
+        f"And what a new attribute of the specification can: {', '.join(columns[:60]) or 'columns of chooser'}{way}",
     ]
 
 

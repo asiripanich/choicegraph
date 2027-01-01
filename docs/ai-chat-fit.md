@@ -22,6 +22,8 @@ For an estimation, the chat can try other terms and nests in the fourth step.
 - **Only you accept a result.** What it finds waits in a scenario. Press **Accept these coefficients** in the app, or use the command that it tells you.
 - **It writes beside your files, never over them.** A new calibration, a try or a specification has a name of its own.
 - **It can take long**, as a calibration runs the model several times. Ask how far it is, or ask to stop it.
+- **To run the model with a specification**, keep it as a scenario first, with the command that the chat tells you. Then the chat can run it.
+- **Nothing is deleted.** A try that you don't want stays until you delete its file.
 - **A result that is there is told, not made again.** Say "calibrate it again" for a new one, which takes its place.
 
 (warnings)=
@@ -37,6 +39,7 @@ choicegraph itself looks at every result, so the chat, Python and the command li
 | a very large move | a constant moved by more than an hour of riding is worth |
 | a sign that changed | from below 0 to above it |
 | little to go on | the survey can't tell it from 0, or it stands at the end of its range |
+| a worse fit | one number took the place of several that differ, and says less than they did |
 
 A warning stops nothing. There can be a good reason, and you know your region.
 

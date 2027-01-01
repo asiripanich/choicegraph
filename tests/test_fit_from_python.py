@@ -51,7 +51,9 @@ def test_an_estimation_from_python(tmp_path, monkeypatch):
     assert set(fit.shares["model"]) == {"tour_mode"}
 
     table = its.compare()
-    assert table["specification"].to_list() == [None, "no_nest", "other", "rich"] and table["bic"].null_count() == 0
+    assert (
+        table["specification"].to_list() == ["project", "no_nest", "other", "rich"] and table["bic"].null_count() == 0
+    )
     rich = its.result("rich")
     assert rich.specification == "rich" and rich.scenario.is_file() and rich.coefficients["coefficient"].len() > 16
 

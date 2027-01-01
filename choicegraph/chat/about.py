@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..core.packages.decl import HOUSEHOLDS, PERSONS
@@ -135,7 +134,7 @@ def households_of(meta: dict) -> str:
 
 
 def _run(name: str, meta: dict) -> str:
-    of = f"the scenario {Path(str(meta['scenario'])).stem}" if meta.get("scenario") else "the project as it is"
+    of = f"the scenario {runs.scenario_name(meta)}" if meta.get("scenario") else "the project as it is"
     took = f", took {meta['seconds']:.0f} s" if meta.get("seconds") is not None else ""
     return f"- {name}: {of}, {meta['status']}, {households_of(meta)}, {str(meta.get('started') or '')[:10]}{took}"
 

@@ -168,14 +168,18 @@ def compare_specifications(project: str | Path, estimation: str) -> pl.DataFrame
     """The specifications of an estimation beside the project's own model, as `choicegraph estimate NAME --compare` lists them.
     Nothing is fitted.
 
-    One row for each: its `state`, how many coefficients were `fitted`, its `log_likelihood`, `bic` (a lower one is better)
-    and `rho_squared`, how many `warnings` it has, whether it is the model `in_project`, and whether it was fitted to the `same_choices` as the first."""
+    One row for each `specification`, where `project` is the project's own model: its `state`, how many coefficients were `fitted`,
+    the `log_likelihood` of its fit and that `before` it, with the values that it started from (nearer 0 is better), its `bic`, which
+    counts the coefficients against the fit (lower is better), its `rho_squared`, and how many `warnings` it has. `in_project`: the
+    project's model is this one, with the values that its fit found. `same_choices`: it was fitted to the same choices as the first
+    one that has a fit, without which their numbers can't be compared."""
     rows = [
         {
-            "specification": x.specification,
+            "specification": x.name,
             "state": x.state,
             "fitted": x.side.fitted if x.side else None,
             "log_likelihood": x.side.log_likelihood if x.side else None,
+            "before": x.before,
             "bic": x.side.bic if x.side else None,
             "rho_squared": x.side.rho if x.side else None,
             "warnings": sense.read(x.folder).height if x.side else None,
@@ -187,6 +191,7 @@ def compare_specifications(project: str | Path, estimation: str) -> pl.DataFrame
     numbers = {
         "fitted": pl.Int64,
         "log_likelihood": pl.Float64,
+        "before": pl.Float64,
         "bic": pl.Float64,
         "rho_squared": pl.Float64,
         "warnings": pl.Int64,

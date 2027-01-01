@@ -187,9 +187,11 @@ class Fits:
             about = it["calibration"] or {"passes": [], "limit": None}
             done = about["passes"]
             last = f" Pass {len(done)} met {done[-1]['met']} of {done[-1]['rows']} target rows." if done else ""
-            most = f" of at most {about['limit']}" if about["limit"] else ""
+            last_one = about["limit"] and len(done) >= about["limit"]  # the best pass is run once more, and saved
+            now = "the last run, with the best pass" if last_one else f"pass {len(done) + 1}"
+            now += f" of at most {about['limit']}" if about["limit"] and not last_one else ""
             new = " If it finishes, its result takes the place of the one from before." if self._had else ""
-            return f"The calibration {name} is running: pass {len(done) + 1}{most}, {it['seconds'] or 0:.0f} s so far.{last}{new} Ask run_status again."
+            return f"The calibration {name} is running: {now}, {it['seconds'] or 0:.0f} s so far.{last}{new} Ask run_status again."
         if row["state"] == "stopped":
             return f"The calibration {name} was stopped.{kept}"
         return f"The calibration {name} failed. {_why(f'choicegraph calibrate {name}')}{kept}"
@@ -222,6 +224,11 @@ class Fits:
             f"{found['met']} of {found['rows']} target rows are met, {found['met_before']} before it, after {_many(len(found['passes']), 'pass', 'passes')}: {found['reason']}.",
             self._stands(found["standing"]["is"], name, f"choicegraph calibrate {name} --accept", ran=name),
         ]
+        if "passes allowed" in found["reason"]:
+            out.append(
+                f"With more passes it may come nearer: the person can type `choicegraph calibrate {name} --resume --passes N`, where N "
+                f"counts the {len(found['passes'])} done too."
+            )
         wrote = folder / runs.CALIBRATION / "about.json"
         if file.stat().st_mtime > wrote.stat().st_mtime:
             out.append(CHANGED)
@@ -234,6 +241,11 @@ class Fits:
         things = {name for e in entities for name in (e.name, e.key, e.alias or e.key)}
         for target in found["targets"]:
             out += ["", *_target(target, counts[target["name"]], things)]
+        out += [
+            "",
+            "Before and now are what the model gives on average. look counts the choices that one saved run drew, so it can say a "
+            "little more or less.",
+        ]
         out += ["", f"Coefficients that moved (the ids start with {COEFFICIENTS}/)"]
         out += _some([line for shift in found["shifts"] for line in _moved(shift)]) or ["- none"]
         return "\n".join(out)
@@ -260,7 +272,9 @@ class Fits:
         elif specification:
             out.append(
                 "Its values wait beside its results, and the project keeps its own model. The person compares, tries or takes it in "
-                f"the app, or with `choicegraph estimate {name} --compare {specification}`"
+                f"the app. In the project's folder: `choicegraph estimate {name} --specification {specification} --accept` takes it into "
+                f"the project, and `choicegraph estimate {name} --specification {specification} --keep-as SCENARIO` makes it a scenario, which "
+                "run_scenario can then run. No tool here does either."
             )
         else:
             how = f"choicegraph estimate {name} --accept"
@@ -300,7 +314,10 @@ class Fits:
         for shares in found["shares"]:
             if shares["model"] in few:
                 continue
-            out += ["", f"Shares of {shares['model']}: observed in the survey, the model before, and fitted"]
+            out += [
+                "",
+                f"Shares of {shares['model']}, of all its choices together: observed in the survey, the model before, and fitted",
+            ]
             hidden = _hidden([(r["chosen"] or 0) for r in shares["rows"]])
             out += _some([f"- {r['said']}: {_shares(r)}" for k, r in enumerate(shares["rows"]) if k not in hidden])
             if hidden:
@@ -338,9 +355,7 @@ def _target(target: dict, about: dict, things: Container[str] = ()) -> list[str]
         return [head, f"{met}. Its rows are places or single things, which are not told here"]
     few = {k for k, r in enumerate(rows) if _handful(r, target["value"])}
     if target["share"] and all(r["sample"] is not None for r in rows):
-        for group in {tuple(r["said"][:-1]) for r in rows}:  # whose shares add up to one
-            its = [k for k, r in enumerate(rows) if tuple(r["said"][:-1]) == group]
-            few |= {its[k] for k in _hidden([rows[k]["sample"] for k in its])}
+        few |= apart([r["said"][:-1] for r in rows], [r["said"][-1:] for r in rows], [r["sample"] for r in rows])
     told = [r for k, r in enumerate(rows) if k not in few]
     out = [head, met]
     out += _some(
@@ -365,6 +380,23 @@ def _hidden(people: Sequence[float], already: Sequence[bool] = ()) -> set[int]:
             break
         out.add(k)
     return out
+
+
+def apart(groups: Sequence, choices: Sequence, people: Sequence[float]) -> set[int]:
+    """Which shares of a table are not told: those of a handful, and the smallest others of their group and of their choice, as
+    either one's total would say what is left. people: those behind each row."""
+    lines: list[list[int]] = []
+    for names in (groups, choices):
+        at: dict[str, list[int]] = {}
+        for k, value in enumerate(names):
+            at.setdefault(json.dumps(value), []).append(k)
+        lines += [its for its in at.values() if len(its) > 1]
+    out = {k for k, n in enumerate(people) if n < FEW}
+    while True:
+        more = {its[i] for its in lines for i in _hidden([people[k] for k in its], [k in out for k in its])} - out
+        if not more:
+            return out
+        out |= more
 
 
 def _left(n: int) -> str:
@@ -393,7 +425,7 @@ def _careful(shifts: list[dict], loose: list[str], few: list[str]) -> list[str]:
         ),
         (
             "The targets say little about these: a quite different value would meet them as well, so read nothing into it",
-            [s for s in shifts if any(f"{s['name']} (" in line for line in loose)],
+            [s for s in shifts if sense.held_loosely([s["name"]], loose)],
         ),
         (
             "These rest on few people of the survey, and may follow what a few happened to do",
@@ -452,7 +484,7 @@ def _plain(r: dict, words: Words) -> tuple[str, str]:
 
 def _coefficient(r: dict, words: Words) -> str:
     low, high = r["before"]
-    was = f"{low:.4g}" if low == high else f"{low:.4g} to {high:.4g}"
+    was = f"{low:.4g}" if low == high else f"values between {low:.4g} and {high:.4g}"
     sure = f" (standard error {r['error']:.2g})" if r["error"] else " (no standard error)"
     name, said = _plain(r, words)
     return f"- {r['model']}/{name} from {was} to {r['value']:.4g}{sure}: {said}" + (f". {r['why']}" if r["why"] else "")

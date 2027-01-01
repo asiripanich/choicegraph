@@ -14,7 +14,12 @@ work = cg.Calibration(
     survey="survey",
     targets={
         "modes": {
-            "summary": {"from": "tours", "where": "tour_type == 'work'", "share_of": "tour_mode"},
+            "summary": {
+                "from": "tours",
+                "where": "tour_type == 'work'",
+                "share_of": "tour_mode",
+                "within": ["car_group"],  # for each group by itself, as the coefficients are
+            },
             "tolerance": 0.01,
         }
     },
@@ -35,7 +40,8 @@ work.ideas()  # what guidelines and other models say, each with its source
 # 4 try: each way has a name
 work.calibrate()
 work.calibrate("by_cars", parameters=[{"rows": {"tour_mode_choice": "ASC_*[work/WALK|BIKE]"}, "group": "name"}])
-work.compare()
+work.compare()  # the first one is called "as set up"
+work.look("car_group", run="work_modes.by_cars")  # what a try left, and what it made worse
 
 # 5 check, and keep one
 done = work.result("by_cars")
@@ -45,6 +51,9 @@ done.accept()  # this changes the project's own files
 
 **Nothing runs before the fourth step, and nothing of the project changes until you call `accept()`.** Until then the new coefficients are a
 [scenario](../scenarios.md).
+
+**Look again after a try.** One that meets every target for all people can be further off for a group, such as homes without a car. A target `within` that
+group keeps it in sight.
 
 An estimation goes the same way. A try is there a [specification](../compare-specifications.md), which you can write without touching its files:
 
@@ -64,15 +73,19 @@ modes.compare()  # a lower BIC is better
 modes.compare("project", "short_walk")  # and how sure the survey is of it
 ```
 
+A fitted coefficient that stands for several numbers gives them all **one value**. To keep what differs, such as the constants of each car group, give each a
+number of its own (`"group": "name"`). A term can read only what is known when the choice is made: not what a later step fills.
+
 | To | Call |
 | --- | --- |
 | open a result again, without running | `work.result()`, `work.result("by_cars")` |
 | open the calibrated run, with its tables and choices | `done.load()` |
 | carry on with a calibration that was stopped | `work.calibrate(resume=True)` |
-| look at what a try left | `work.look("car_group", run="work_modes.by_cars")` |
 
 A calibration that misses some targets, or a fit that did not settle, is a result and no error: look at `done.met`, `done.reason` and
-`fit.settled`. A mistake in what you write raises an error, and no file is left behind.
+`fit.settled`. A base run from before you changed the project gives a Python warning: run it again, or you look at the model as it was. A mistake in what you write raises an error, and no file is left behind.
+
+`survey=` is the folder of the [survey project](../estimation.md), seen from where you are, from your project or from the folder beside it.
 
 The tables are [Polars](https://pola.rs) data frames. `.to_pandas()` makes one for pandas.
 

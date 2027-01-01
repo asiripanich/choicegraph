@@ -145,7 +145,9 @@ class OneMove(BaseModel):
     group: Annotated[
         Literal["one", "name", "index", "alt", "each"],
         Field(
-            description="What gets a number of its own: all as one, each name, each index, each alternative, or each coefficient"
+            description="What gets a number of its own: all as one, each name, each index, each alternative, or each coefficient. In a "
+            "calibration the number is added to the value of each, which keeps how they differ. In an estimation it takes the place of "
+            "all their values, so give what now differs, such as the groups of cars, a number for each name"
         ),
     ] = "one"
     down: Annotated[
@@ -305,12 +307,6 @@ def build(chat: Chat, name: str = "") -> MCPServer:
             str, Field(description="The survey that the targets are worked out from; empty: the only one")
         ] = "",
         leave_out: Annotated[Sequence[str], Field(description="In a try: targets that it does not aim at")] = (),
-        through: Annotated[
-            str,
-            Field(
-                description="The last step that its runs need, such as tour_mode_choice, which saves time. Empty: all"
-            ),
-        ] = "",
     ) -> str:
         """Write a new calibration, or a try: another way to do one that is there. Only after the person has agreed to the targets, how near is
         near enough, what may move and how far. It is checked, and the answer says how far each target is now. It runs nothing and
@@ -323,7 +319,6 @@ def build(chat: Chat, name: str = "") -> MCPServer:
             [explore.Target(**t.model_dump()) for t in targets],
             leave_out,
             [p.movable() for p in parameters],
-            through,
         )
 
     @said

@@ -58,7 +58,7 @@ class Listed:
             "furthest": t["off"].max(),
             "furthest_row": t.sort("off", descending=True)["said"][0] if t.height else None,
             "at_limit": int(self.shifts["at_limit"].sum()),
-            "barely_held": len(self.about.get("loose", ())),
+            "barely_held": len(sense.held_loosely(self.shifts["shift"], self.about.get("loose", ()))),
             "largest_shift": self.shifts["value"].abs().max(),
             "warnings": self.warnings,
         }
@@ -129,6 +129,8 @@ def table(listed: Sequence[Listed]) -> pl.DataFrame:
 def of(listed: Sequence[Listed], called: str) -> Listed:
     """The one of this name: a try, or `as set up`."""
     found = next((x for x in listed if called in (x.called, x.name)), None)
+    if found is None and called.replace("_", " ") == ITSELF:
+        found = listed[0]
     if found is None:
         raise SpecError(f"there is no try {called}; there are {', '.join(x.called for x in listed)}")
     if found.targets is None:

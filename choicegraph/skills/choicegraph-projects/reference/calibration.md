@@ -236,6 +236,8 @@ $ choicegraph calibrate work_modes --look car_group     # what each group of a c
 $ choicegraph calibrate work_modes --ideas              # how far each shift may go, and what guidelines and other models have
 ```
 
+They look at the saved base run. Run it again first when you changed the project since: a line says so.
+
 A gap by a column that the model does not know is a sign to add a term, not to move a constant. What is said by column needs a [survey](calibration-targets.md#targets-from-a-survey).
 
 ## Try it in several ways
@@ -253,6 +255,7 @@ parameters:
 
 ```console
 $ choicegraph calibrate work_modes_by_cars.tied       # run a try
+$ choicegraph calibrate work_modes_by_cars.tied --look car_group   # what it left, and what it made worse
 $ choicegraph calibrate work_modes_by_cars --compare  # all of them beside each other
            shifts  rows met  in the run  furthest         at limit  barely held  warnings
 as set up  8       24 of 27  26 of 27    1.37 tolerances            1

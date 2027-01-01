@@ -11,11 +11,10 @@ import math
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..core.dashboard.board import RUN, SEEDS
-from ..core.saved import review
+from ..core.saved import review, runs
 from ..core.settings import segments
 from ..errors import SpecError
 from ..ui.results import saved_folder
@@ -147,7 +146,7 @@ def _beside(
 
 
 def _scenario(run: Mapping) -> str:
-    return Path(str(run["scenario"])).stem if run["scenario"] else ""
+    return runs.scenario_name(dict(run))
 
 
 def _starts_from(dashboard: "Dashboard", scenario: str) -> str:

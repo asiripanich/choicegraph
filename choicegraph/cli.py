@@ -37,6 +37,9 @@ import subprocess
 import sys
 import textwrap
 import time
+import warnings
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, NoReturn
 
@@ -454,7 +457,10 @@ def add_calibrate(commands: argparse._SubParsersAction) -> None:
         help="carry on from the last pass of this calibration, when it was stopped, failed or used up its passes; --passes "
         "counts the ones done too, and the run's options (--sample) are the ones it had",
     )
-    p.add_argument("--name", help="the run's name: saved to runs/NAME (default: the calibration's name)")
+    p.add_argument(
+        "--name",
+        help="the run's name: saved to runs/NAME (default: the calibration's name). With --look, the saved run to look at",
+    )
     p.add_argument(
         "--accept",
         action="store_true",
@@ -463,8 +469,8 @@ def add_calibrate(commands: argparse._SubParsersAction) -> None:
     )
     _looks(
         p,
-        "the targets beside the saved base run and, where the calibration has a survey, by which columns the model is furthest "
-        "from it",
+        "the targets beside the saved base run (beside its own run, for a try that has one) and, where the calibration has a "
+        "survey, by which columns the model is furthest from it",
         "what may move and how far, what that is worth in minutes of travel",
     )
     p.add_argument(
@@ -510,7 +516,7 @@ def cmd_calibrate(args) -> int:
 
 def _first(args) -> int:
     """What is looked at before a calibration runs, and its tries beside each other (choicegraph.fitting)."""
-    from .core.exploring import comparing, console
+    from .core.exploring import comparing, console, looking
     from .fitting import Calibration
 
     home, _, attempt = args.calibration.rpartition(".")
@@ -528,15 +534,46 @@ def _first(args) -> int:
             out += ["", *comparing.pair_lines(first, second)]
     elif args.ideas:
         out = [*console.moves(its.moves(attempt)), "", *console.ideas(its.ideas())]
-    elif args.look:
-        out = console.look(its.look(args.look), args.look)
     else:
-        out = console.targets(its.targets(attempt))
-        if one.survey is not None:
-            out += ["", *console.misses(its.misses())]
-    for line in out:
-        show(line)
+        run = _left(args.project, args.calibration, args.name) if attempt or args.name else None
+        with _warned():
+            if args.look:
+                out = console.look(its.look(args.look, run=run), args.look)
+            else:
+                out = console.targets(its.targets(attempt, run or looking.BASE))
+                out += ["", *console.misses(its.misses(run=run))] if one.survey is not None else []
+        out = [_beside(args.project, run or looking.BASE), *out]
+    _show_all(out)
     return 0
+
+
+def _beside(root: str, run: str) -> str:
+    """What a look sets beside what was observed."""
+    there = runs.run_folder(root, run).is_dir()
+    return mark("quiet", f"beside the saved run {run}:" if there else "there is no saved run to set beside it yet:")
+
+
+def _left(root: str, name: str, asked: str | None) -> str | None:
+    """The saved run to look at: the one that --name says, or the one that a try left, where it has run."""
+    if asked:
+        return asked
+    folder = runs.run_folder(root, name)
+    return name if folder.is_dir() and runs.read(folder).get("status") == "finished" else None
+
+
+@contextmanager
+def _warned() -> Iterator[None]:
+    """What Python is warned of, such as a run from before the project changed, as a line."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", UserWarning)
+        yield
+    for text in dict.fromkeys(str(w.message) for w in caught):
+        show(mark("care", text))
+
+
+def _show_all(lines: list[str]) -> None:
+    for line in lines:
+        show(line)
 
 
 def add_new(commands: argparse._SubParsersAction) -> None:
@@ -1343,7 +1380,7 @@ def cmd_estimate(args) -> int:
 
 def _before_a_fit(args) -> int:
     """What is looked at before coefficients are fitted (choicegraph.fitting)."""
-    from .core.exploring import console
+    from .core.exploring import console, looking
     from .fitting import Estimation
 
     its = Estimation(args.project, args.name)
@@ -1353,12 +1390,11 @@ def _before_a_fit(args) -> int:
             "",
             *console.ideas(its.ideas()),
         ]
-    elif args.look:
-        out = console.look(its.look(args.look), args.look)
     else:
-        out = console.misses(its.misses())
-    for line in out:
-        show(line)
+        with _warned():
+            out = console.look(its.look(args.look), args.look) if args.look else console.misses(its.misses())
+        out = [_beside(args.project, looking.BASE), *out]
+    _show_all(out)
     return 0
 
 

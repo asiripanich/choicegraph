@@ -17,6 +17,7 @@ import io
 import os
 import re
 import shutil
+import warnings
 from collections.abc import Collection, Mapping, Sequence
 from contextlib import suppress
 from csv import reader as csv_reader, writer as csv_writer
@@ -27,7 +28,7 @@ import polars as pl
 
 from ._near import near
 from ._yaml import load_yaml, to_yaml
-from .core import calibrating, estimating
+from .core import calibrating, estimating, status
 from .core.calibration import observed
 from .core.estimation import estimation as estimations, overview, specifications
 from .core.exploring import agreeing, comparing, looking
@@ -64,11 +65,18 @@ class _Fitting:
         self, of: looking.Of, by: str | None, run: str | None, together: Mapping | None, alone: bool
     ) -> pl.DataFrame:
         with looking.looking(self.decl, of, run, alone) as at:
+            self._say_old(at.run)
             return at.at(by, together).table
 
     def _misses(self, of: looking.Of, run: str | None, alone: bool) -> pl.DataFrame:
         with looking.looking(self.decl, of, run, alone) as at:
+            self._say_old(at.run)
             return at.misses()
+
+    def _say_old(self, run: str | None) -> None:
+        """Warn that a saved run is not the model as it is now."""
+        if said := status.outdated(self.root, run):
+            warnings.warn(said, UserWarning, stacklevel=4)
 
 
 # ---------------------------------------------------------------------------- calibration
@@ -120,7 +128,7 @@ class Calibration(_Fitting):
                     target["file"] = csv
                 body["targets"][name] = target
         if "survey" in body:
-            body["survey"] = _survey_from(home, body["survey"])
+            body["survey"] = _survey_from(self.root, home, body["survey"])
         return {file: _written({k: body[k] for k in ORDER if k in body}), **texts}
 
     @property
@@ -140,7 +148,10 @@ class Calibration(_Fitting):
     # ------------------------------------------------------------------------ look
     def targets(self, attempt: str | None = None, run: str = looking.BASE) -> pl.DataFrame:
         """Each row of each target beside a saved run: what to `aim` at, its `tolerance`, its sampling `error` as a share of it, how
-        many `people` are behind it, what the `model` has, the `gap`, and how many tolerances that is (`off`)."""
+        many `people` are behind it, what the `model` has, the `gap`, and how many tolerances that is (`off`). A `tolerance` is that of
+        the file, or twice the sampling error of the row where that is more. `objective` is False for a row that is only reported."""
+        if runs.run_folder(self.root, run).is_dir():
+            self._say_old(run)
         return agreeing.targets(*self._plan(self._full(attempt)), run)
 
     def look(
@@ -156,7 +167,9 @@ class Calibration(_Fitting):
         is not said. `together`: choices to count as one, `{"shared": ["SHARED2", "SHARED3"]}`.
 
         For each `group` and `choice`: the `people` of it in the survey and how many `chose` it, the share `observed` and its
-        sampling `error`, the `model`'s, the `gap`, and whether it is `clear`, more than chance would give."""
+        sampling `error`, the `model`'s, the `gap`, and whether it is `clear`, more than chance would give. `noise` is the error of the
+        model's own share, as its run draws each choice. `run`: the base run when it is not said, or another saved one, such as that
+        of a try (`work_modes.by_cars`). A run from before the project changed gives a warning."""
         return self._look(self._of(target), by, run, together, False)
 
     def misses(self, *, target: str | None = None, run: str | None = None) -> pl.DataFrame:
@@ -245,9 +258,14 @@ class Calibration(_Fitting):
         return calibrating.load_calibration(runs.run_folder(self.root, self._full(attempt)))
 
     def compare(self, first: str | None = None, second: str | None = None) -> pl.DataFrame:
-        """Every try beside the others: its `shifts`, the target `rows` and how many were `met`, its `furthest` row in tolerances, the
-        shifts `at_limit` or `barely_held`, and its `warnings`. With two named, each target row of both, the one that they differ
-        in most first."""
+        """Every try beside the others, and the calibration itself, which is called `as set up`.
+
+        `shifts`: how many numbers it moved, and the `largest_shift`. `rows`: how many target rows it aims at, and how many of them were
+        `met` as the probabilities of the model give them, and `met_in_the_run` that it saved, where each choice is drawn. `furthest`:
+        how many tolerances its worst row is away, the `furthest_row`. `at_limit`: shifts at the end of their range. `barely_held`:
+        shifts that the targets say little of, as quite another value would meet them as well. `warnings`: how many it has.
+
+        With two named, each target row of both, the one that they differ in most first, and how many tolerances each is `off`."""
         listed = comparing.listing(self.root, self.name)
         if first is None and second is None:
             return comparing.table(listed)
@@ -260,19 +278,26 @@ def _as_written(s: Any) -> dict[str, Any]:
     return {"from": s.table, "share_of": s.share_of, "where": s.where}
 
 
-def _survey_from(home: Path, survey: Any) -> Any:
-    """survey: with a way to the folder from the file's: a folder that is there from here is turned into one."""
+def _survey_from(root: Path, home: Path, survey: Any) -> Any:
+    """survey: with a way to its folder from the file's. It is looked for from there, from here, in the project and beside it."""
     if isinstance(survey, Mapping):
-        return {**survey, "project": _survey_from(home, survey.get("project"))}
+        return {**survey, "project": _survey_from(root, home, survey.get("project"))}
     if not isinstance(survey, (str, Path)):
         return survey
-    here = Path(survey).expanduser()
-    if (home / here / "project.yaml").is_file() and not here.is_absolute():
-        return here.as_posix()
-    if (here / "project.yaml").is_file():
-        with suppress(ValueError):  # another drive
-            return Path(os.path.relpath(here.resolve(), home.resolve())).as_posix()
-    return here.as_posix()
+    given = Path(survey).expanduser()
+    if given.is_absolute() and not (given / "project.yaml").is_file():
+        raise SpecError(f"survey: {given} is no project folder, as it has no project.yaml")
+    if not given.is_absolute() and (home / given / "project.yaml").is_file():
+        return given.as_posix()
+    for place in (Path(), root, root.parent):
+        if (at := place / given) and (at / "project.yaml").is_file():
+            with suppress(ValueError):  # another drive
+                return Path(os.path.relpath(at.resolve(), home.resolve())).as_posix()
+            return at.resolve().as_posix()
+    raise SpecError(
+        f"survey: there is no project folder {given.as_posix()}, seen from here, from the project or from the folder that the project "
+        "is in. A survey is a choicegraph project of its own, which holds what people were observed to do"
+    )
 
 
 class _all_or_nothing:
@@ -346,7 +371,7 @@ class Estimation(_Fitting):
             body["models"] = dict.fromkeys(body["models"])
         elif isinstance(body.get("models"), str):
             body["models"] = {body["models"]: None}
-        body["survey"] = _survey_from(home, body.get("survey"))
+        body["survey"] = _survey_from(self.root, home, body.get("survey"))
         with _all_or_nothing({home / estimations.FILE: _written(body)}):
             self._survey()
 
@@ -406,7 +431,8 @@ class Estimation(_Fitting):
         return agreeing.ideas(self._project(), models or [m.model for m in self._survey().models], True)
 
     def fitted(self, specification: str | None = None) -> pl.DataFrame:
-        """What would be fitted: each number, its `model`, and the `values` of the coefficients file that it stands for."""
+        """What would be fitted: each number, its `model`, and how many `values` of the coefficients file it takes the place of: they all
+        get the one number."""
         plan = self._survey(specification).plan
         rows = (
             [] if plan is None else [(g.name, g.cells[0].model, len(g.cells)) for _, gs in plan.together() for g in gs]
@@ -434,7 +460,8 @@ class Estimation(_Fitting):
 
         It starts as the project's model is, or as the specification `like` is. `add`: terms of the utilities, as the spec writes
         them (`"p.b_rain[alt] * rains"`); with several models, a list for each. `attributes`: names that the new terms read and the
-        spec lacks, `{"rains": "chooser.weather == 'rain'"}`. `drop`: coefficients, whose terms go.
+        spec lacks, of the one who chooses or of the way to the alternative: `{"rains": "chooser.weather == 'rain'"}`,
+        `{"near": "od.DIST < 1"}`. `drop`: coefficients, whose terms go.
         `nests`: the `nests:` of the spec, `{}` for none. `start`: where new coefficients start, `{"b_rain[bus]": 0}`. `parameters`
         and `fixed`: what is fitted, in place of what the estimation says."""
         est = estimations.read(self.decl.chain, self.name)
@@ -489,9 +516,9 @@ class Estimation(_Fitting):
         return estimating.load_estimation(estimations.results(self.root, self.name, specification))
 
     def compare(self, first: str | None = None, second: str | None = None) -> pl.DataFrame:
-        """The specifications beside the project's own model: how many coefficients each `fitted`, its `log_likelihood`, its `bic` (a
-        lower one is better), `rho_squared`, and its `warnings`. With two named (`project` is the project's own model), which says
-        better what people chose, and how sure the survey is."""
+        """The specifications beside the project's own model, which is called `project`, as `choicegraph.compare_specifications` lists
+        them: how many coefficients each `fitted`, its `log_likelihood` and that `before` the fit, its `bic` (a lower one is better),
+        `rho_squared`, and its `warnings`. With two named, which says better what people chose, and how sure the survey is."""
         if first is None and second is None:
             return estimating.compare_specifications(self.root, self.name)
         listed = overview.listing(self.root, self.name)

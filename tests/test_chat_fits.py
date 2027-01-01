@@ -79,7 +79,7 @@ def test_what_was_estimated_is_told_with_how_sure_it_is(estimated):
     assert "- Train: 26.9%, 35.1%, 26.9%" in said and "would say so: 2 more" in said  # with the next one
     assert "modes_estimated" in said and "--accept" in said
     rich = estimated.estimate("modes", "rich")
-    assert "specification rich" in rich and "16 of 22 coefficients" in rich and "--compare rich" in rich
+    assert "specification rich" in rich and "16 of 22 coefficients" in rich and "--specification rich --accept" in rich
 
 
 @pytest.mark.slow

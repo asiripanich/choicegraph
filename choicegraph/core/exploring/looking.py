@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import polars as pl
 
+from ..._near import near
 from ...errors import ChoicegraphError, SpecError
 from ..calibration import observed
 from ..packages.decl import WEIGHT
@@ -47,6 +48,7 @@ SURE = 2.0  # sampling errors
 ZONES = "zones"
 PLACE = re.compile(r"zone|\btaz|_taz|maz\b|(^|[._])id$", re.IGNORECASE)  # a column that names one place or one thing
 _DISTANCE = re.compile(r"(^|_)DIST(ANCE)?($|_)", re.IGNORECASE)
+_LACKS = re.compile(r'unable to find column "([^"]+)"')  # as Polars says it
 _HOME = ("home_zone_id", "home_zone", "home")
 _LINKS = 2  # how many links away a column is offered from
 
@@ -162,7 +164,15 @@ class Looking:
         seen = {name: self._observed(text) for name, text in wanted.items()}
         if self.of.observed is not None and self.choice != self.of.choice:  # a zone under another name in the survey
             wanted = {n: (self._distance(self.of.choice) or t) if t == self.distance else t for n, t in wanted.items()}
-        sides = [self.survey.columns(seen), None if self.model is None else self.model.columns(wanted)]
+        try:
+            sides = [self.survey.columns(seen), None if self.model is None else self.model.columns(wanted)]
+        except pl.exceptions.ColumnNotFoundError as exc:
+            lacks = (found := _LACKS.search(str(exc))) and found[1] or by
+            many = self.offered()
+            raise SpecError(
+                f"{self.of.label}: the survey and the run have no column {lacks} of {self.of.table}"
+                + near(str(lacks), many, f"; they can be told apart by {', '.join(many)}")
+            ) from None
         return Look(self._table(sides, by, together or {}), by, self.run, self.chosen, self.of.where)
 
     def _table(
@@ -370,6 +380,7 @@ def offered(decl: Declarations, of: Of) -> dict[str, str]:
                 column in named
                 or column == entity.key
                 or column.startswith("_")
+                or (column in entity.attrs and entity.attrs[column].draw is not None)  # drawn at random: no one's own
                 or PLACE.search(column)
                 or (not path and column in (of.choice, of.observed))
                 or (formula is not None and (path or cexpr.aggregates(cexpr.parse(formula))))
@@ -384,6 +395,11 @@ def offered(decl: Declarations, of: Of) -> dict[str, str]:
 
     add(of.table, "", _LINKS)
     return out | {r: r for r in of.reads if r not in out and not PLACE.search(r)}
+
+
+def is_distance(skim: str) -> bool:
+    """Whether the name of a skim says that it is a distance."""
+    return bool(_DISTANCE.search(skim))
 
 
 def _to_zones(decl: Declarations, table: str) -> list[str]:

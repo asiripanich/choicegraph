@@ -391,13 +391,14 @@ options:
   --resume              carry on from the last pass of this calibration, when it was stopped,
                         failed or used up its passes; --passes counts the ones done too, and the
                         run's options (--sample) are the ones it had
-  --name NAME           the run's name: saved to runs/NAME (default: the calibration's name)
+  --name NAME           the run's name: saved to runs/NAME (default: the calibration's name). With
+                        --look, the saved run to look at
   --accept              run nothing: make the coefficients the calibration found the project's
                         own, cell by cell, and take its scenario away
-  --look [COLUMN]       run nothing: the targets beside the saved base run and, where the
-                        calibration has a survey, by which columns the model is furthest from it;
-                        with a column, what its groups chose in the survey and in the run
-                        (distance is one)
+  --look [COLUMN]       run nothing: the targets beside the saved base run (beside its own run,
+                        for a try that has one) and, where the calibration has a survey, by which
+                        columns the model is furthest from it; with a column, what its groups
+                        chose in the survey and in the run (distance is one)
   --ideas               run nothing: what may move and how far, what that is worth in minutes of
                         travel, and what documents and other models say of such numbers, each with
                         its source

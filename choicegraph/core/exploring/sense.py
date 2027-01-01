@@ -218,19 +218,49 @@ def after_estimation(project: Project, folder: Path, packages: Mapping[str, str]
     numbers = {"t": pl.Float64, "value": pl.Float64}
     estimates = pl.read_csv(folder / "estimates.csv", schema_overrides=numbers, infer_schema_length=None)
     weak = estimates.filter((pl.col("status") == "fitted") & (pl.col("t").abs() < CLEAR))
+    found, named = _changed(project, cells, packages), _constants(project, cells, packages)
+    weak = weak.filter(
+        ~pl.col("coefficient").is_in(named)
+    )  # a constant near 0 says that the rest of the model explains it
     said = [f"{name} (t {t:.1f})" for name, t in weak.select("coefficient", "t").iter_rows()]
     return [
-        *_changed(project, cells, packages),
+        *found,
+        *_worse(folder),
         *_data("weak", weak["coefficient"].to_list(), "The survey can't tell it from 0", said),
     ]
+
+
+def _worse(folder: Path) -> list[Doubt]:
+    """Fits that say what people chose less well than the values that they started from: one number in place of several."""
+    odd = []
+    for fit in json.loads((folder / "fit.json").read_text(encoding="utf-8"))["fits"]:
+        if fit["not_fitted"] is None and (at := fit["log_likelihood"])["fitted"] < at["now"] - 0.5:
+            odd.append(f"{', '.join(fit['models'])}, log-likelihood {at['fitted']:,.1f}, and {at['now']:,.1f} before")
+    says = (
+        "Says what people chose less well than the values that the model has now, as where one number takes the place of "
+        "several that differ: let each group have its own"
+    )
+    return [Doubt("worse", (), f"{says}: {_list(odd)}")] if odd else []
+
+
+def _constants(project: Project, cells: pl.DataFrame, packages: Mapping[str, str]) -> list[str]:
+    """The fitted numbers that are constants, by the name that the fit gives them."""
+    out = []
+    for (model,), part in cells.group_by(["model"], maintain_order=True):
+        kinds = {c.name: c.kind for c in of_model(project, _full(str(model), packages))}
+        out += [name for name, of in part.select("coefficient", "name").iter_rows() if kinds.get(of) == CONSTANT]
+    return [*dict.fromkeys(out)]
+
+
+def _full(model: str, packages: Mapping[str, str]) -> str:
+    return f"{packages[model]}.{model}" if model in packages else model
 
 
 def _changed(project: Project, cells: pl.DataFrame, packages: Mapping[str, str] = {}) -> list[Doubt]:
     out: list[Doubt] = []
     for (model,), part in cells.group_by(["model"], maintain_order=True):
         at = [(str(model), r["name"], r["index"] or "", r["alt"] or "") for r in part.iter_rows(named=True)]
-        full = f"{packages[str(model)]}.{model}" if str(model) in packages else str(model)
-        now = with_values(of_model(project, full), dict(zip(at, part["after"])))
+        now = with_values(of_model(project, _full(str(model), packages)), dict(zip(at, part["after"])))
         out += doubts(now, dict(zip(at, part["before"])))
     return out
 
@@ -238,6 +268,11 @@ def _changed(project: Project, cells: pl.DataFrame, packages: Mapping[str, str] 
 def _data(rule: str, names: Sequence[str], says: str, said: Sequence[str] | None = None) -> list[Doubt]:
     """A doubt that the data, and not the values, give."""
     return [Doubt(rule, tuple(names), f"{says}: {_list(said or names)}")] if names else []
+
+
+def held_loosely(shifts: Iterable[str], lines: Sequence[str]) -> list[str]:
+    """Which shifts the targets barely hold, as the lines of `loose` name them: `walk (-0.514, could be 1.2 off)`."""
+    return [name for name in shifts if any(f"{name} (" in line for line in lines)]
 
 
 def _sentence(text: str) -> str:

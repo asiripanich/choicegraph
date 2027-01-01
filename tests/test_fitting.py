@@ -1,7 +1,9 @@
 """The steps before and after a calibration or an estimation: look, agree, try, compare and check the sense."""
 
+import json
 from dataclasses import replace
 
+import numpy as np
 import polars as pl
 import pytest
 
@@ -10,6 +12,7 @@ import specifications_city
 from choicegraph.chat import explore
 from choicegraph.chat.chat import Chat
 from choicegraph.cli import main
+from choicegraph.core.estimation import fit
 from choicegraph.core.exploring import reference, sense
 from choicegraph.core.exploring.coefficients import of_model
 from choicegraph.core.project import Project
@@ -72,6 +75,31 @@ def test_a_look_counts_the_survey_beside_the_run(made):
 
 
 # ---------------------------------------------------------------------------- agree
+@pytest.mark.slow
+def test_a_run_from_before_an_edit_and_a_column_that_is_not_there_are_told(city, capsys):
+    its = cg.Estimation(city, "modes")
+    with pytest.raises(cg.SpecError, match="no column said_mod of tours"):
+        its.look("said_mod")
+    csv = next((city / "packages").rglob("tour_mode.csv"))
+    csv.write_text(csv.read_text().replace("-", "-1", 1))
+    with pytest.warns(UserWarning, match="the run base is from before the project changed"):
+        its.look()
+    assert main(["estimate", "modes", str(city), "--look"]) == 0
+    told = capsys.readouterr().out
+    assert "the run base is from before the project changed" in told and "beside the saved run base" in told
+    assert "Tell the person first: the run base" in Chat(city).explore.look("tour_mode", observed="tours.said")
+
+
+def test_a_survey_is_found_from_the_project_and_beside_it(city, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    models, parameters = {"tour_mode": {"observed": "tours.said"}}, [{"rows": {"tour_mode": "asc[*/bus]"}}]
+    for name, survey in (("beside", "survey"), ("whole", city.parent / "survey")):
+        its = cg.Estimation(city, name, survey=survey, models=models, parameters=parameters)
+        assert "survey: ../../../survey" in its.file.read_text()
+    with pytest.raises(cg.SpecError, match="there is no project folder elsewhere"):
+        cg.Estimation(city, "none", survey="elsewhere", models=models, parameters=parameters)
+
+
 @pytest.mark.slow
 def test_what_may_move_has_its_kind_its_range_and_its_sources(city):
     its = calibrated(city)
@@ -155,6 +183,38 @@ def test_a_specification_is_written_term_by_term_and_fitted(city, capsys):
     for flag in (["--look"], ["--look", "period"], ["--ideas"]):
         assert main(["estimate", "modes", str(city), *flag]) == 0
     assert "may be chance" in (out := capsys.readouterr().out) and "b_cost" in out
+
+
+@pytest.mark.slow
+def test_two_fits_are_compared_where_some_read_no_fitted_coefficient(city, monkeypatch):
+    chunks, alone = fit.Data._chunks, []
+
+    def apart(self, x, second=False):  # as those of many choosers are: who reads none of them is a chunk of their own
+        for first, last, here, V, dV, more in chunks(self, x, second):
+            reads = np.abs(dV).sum(axis=(1, 2)) > 0
+            cuts = [0, *np.flatnonzero(np.diff(reads)) + 1, last - first]
+            for a, b in zip(cuts, cuts[1:]):
+                keep = slice(None) if reads[a] else slice(0)
+                alone.append(len(here[keep]))
+                yield first + a, first + b, here[keep], V[a:b], dV[a:b][:, :, keep], more
+
+    its = cg.Estimation(city, "modes")
+    low = {"rows": {"tour_mode": "asc[low/shared_ride|train]"}, "name": "low"}
+    its.estimate("one", parameters=[{**low, "group": "one"}])
+    its.estimate("each", parameters=[{**low, "group": "alt"}])
+    assert "weak" not in its.result("each").warnings["rule"].to_list()  # a constant near 0 is no fault
+    monkeypatch.setattr(fit.Data, "_chunks", apart)
+    assert its.compare("one", "each")["models"].to_list() == ["tour_mode"] and 0 in alone
+
+
+def test_a_fit_that_says_less_than_the_values_before_it_is_warned_of(tmp_path):
+    fits = [
+        {"models": ["mode"], "not_fitted": None, "log_likelihood": {"now": -16_356.6, "fitted": at}}
+        for at in (-16_886.2, -16_252.1)
+    ]
+    (tmp_path / "fit.json").write_text(json.dumps({"fits": fits}))
+    (worse,) = sense._worse(tmp_path)
+    assert worse.says.endswith("have its own: mode, log-likelihood -16,886.2, and -16,356.6 before")
 
 
 @pytest.mark.slow
@@ -272,6 +332,10 @@ def test_the_chat_writes_a_specification(city):
     chat.explore.write_estimation("cost", "pm", add=["p.b_late[alt] * late"], fitted=[cost], **late)
     assert "finished" in chat.estimate("cost") and "finished" in chat.estimate("cost", "pm")
     told = chat.explore.compare("cost", "project", "pm")
-    assert "- project (the model as it is): 1 fitted" in told and "- pm: " in told and "BIC" in told
+    assert (
+        "- project (the project's own model, its coefficients fitted): 1 fitted" in told
+        and "- pm: " in told
+        and "BIC" in told
+    )
     changes = chat.explore.changes("tour_mode")
     assert "b_cost, a cost" in changes and "chooser.period" in changes and "home_zone" not in changes
