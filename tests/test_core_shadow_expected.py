@@ -241,6 +241,7 @@ def test_ceiling_holds_zone_5_to_its_supply_and_leaves_the_rest_alone(tmp_path, 
         return proj
 
     got, cg = counts(ceiling(core(tmp_path, sample=sample)))
+    assert set(cg.results["workplace_location"].shadow["balance"]) == {"ceiling"}  # the review asks no fair share of it
     plain, _ = counts(ceiling(core(tmp_path / "plain", solve="", sample=sample)))
     cap = 2 * TARGETS[:, 4]
     assert np.all(plain[:, 4] > cap * 1.2), plain[:, 4]

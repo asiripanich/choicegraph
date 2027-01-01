@@ -9,14 +9,16 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..core.dashboard.board import RUN, SEEDS
+from ..core.saved import review
 from ..core.settings import segments
 from ..errors import SpecError
+from ..ui.results import saved_folder
 from ..ui.words import plain_name
 
 if TYPE_CHECKING:
@@ -60,6 +62,7 @@ def told(dashboard: "Dashboard", run: str, against: str = "", table: str = "", s
     out += [f"Note: {words.rstrip('.')}." for words in filter(None, notes)]
     if view["warned"]:
         out.append(AGAIN)
+    out += _found(dashboard, dict.fromkeys((run, base)))
     chart = {"title": f"{run} beside {base}" if beside else run, "about": about, "run": run, "base": base}
     if table:
         shown = next((p for p in panels if table in (p["name"], p["step"])), None)
@@ -86,6 +89,13 @@ def told(dashboard: "Dashboard", run: str, against: str = "", table: str = "", s
     if view["left_out"] and not beside:
         out += ["", "Not among them", *(f"- {name}: {why}" for name, why in view["left_out"].items())]
     return Told("\n".join(out), {**chart, "parts": parts})
+
+
+def _found(dashboard: "Dashboard", names: Iterable[str]) -> list[str]:
+    """What looks wrong in these runs (core.saved.review), told before their numbers. Nothing where nothing does."""
+    root = dashboard.workspace.root
+    lines = [f"- {n}: {f.text}" for n in names for f in review.findings(saved_folder(root, n), few=FEW)]
+    return ["", "choicegraph found", *lines] if lines else []
 
 
 def _filters(dashboard: "Dashboard", name: str) -> dict[str, str]:

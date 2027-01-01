@@ -174,6 +174,32 @@ full traceback: runs/base/run.log
 
 To start again from the middle, a run must have saved [checkpoints](https://cg.amarin.dev/stable/models/call.html#checkpoints-as-the-run-goes); the project's own run saves them after each stage.
 
+## A run that looks wrong
+
+A run can finish and still give numbers that you should not use. choicegraph looks at three things that its saved files show, and says
+what it finds and what to do. It says nothing when all three are fine, which is no proof that the run is right.
+
+| It finds | When | What to do |
+|---|---|---|
+| **Crowded zones** | 1% or more of a model's people are in zones that hold 20 or more, and over 3 times their fair share: see [why](https://cg.amarin.dev/stable/models/shadow-pricing.html#crowded-zones-on-a-small-sample) | run more households, use the `expected` method, or switch shadow pricing off |
+| **A loop that stopped before it settled** | the loop has an `until:`, and its last pass did not meet it | raise `max_iterations:`, or loosen `until:` |
+| **Households left out** | a [choice had no available alternative](https://cg.amarin.dev/stable/models/spec.html#when-a-chooser-cant-choose) | read `outputs/skipped_households.parquet` |
+
+You see them in the same words in four places:
+
+| Where | When |
+|---|---|
+| `choicegraph run` | as the run ends, each on a `warning:` line, also in `run.log`. A run with `--no-save` only says which households it left out |
+| [`choicegraph compare`](https://cg.amarin.dev/stable/cli.html#compare) | above its tables, for the base and each run |
+| [Results](ui-results.md#results) in the app | a line under the title, for each run that you tick |
+| [An AI chat](https://cg.amarin.dev/stable/ai-chat.html) | before the numbers of a run, under "choicegraph found" |
+
+```text
+warning: School location: 16% of those who chose are crowded into zones with over 3 times their fair share, so trips, and
+totals such as vehicle miles, can be far too long. Run more households than its 10,000, switch the method to Expected
+  demand (method: expected), or switch shadow pricing off.
+```
+
 ## Run again under the same name
 
 A run under a name that is taken replaces that run once it finishes. Give another `--name` to keep both.

@@ -81,6 +81,7 @@ LOOP_SCHEMA = {  # one row per loop iteration; numbers a step reports (gap, vehi
     "demand_change": pl.Float64,  # sum |trips - previous average| / previous average's trips (null on the first)
     "trips": pl.Float64,  # the averaged matrices' total after the iteration
     "skim_change": pl.Float64,  # the largest change in any skim cell a step wrote (null: none written)
+    "until": pl.Float64,  # the demand_change under which the loop stops (null: it has no until:)
     "converged": pl.Boolean,  # demand_change fell under until: on this iteration
 }
 LOOP_COLUMNS = frozenset(LOOP_SCHEMA)

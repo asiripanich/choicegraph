@@ -64,6 +64,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | You want to | Python | Command line | App | AI chat |
 | --- | --- | --- | --- | --- |
 | List, save and reopen runs | ✅ `cg.load`, `Project.save` | ✅ `list` | ✅ Results | ✅ `about_project` |
+| Hear when a [finished run looks wrong](run-output.md#a-run-that-looks-wrong) | ○ | ✅ `run`, `compare` | ✅ Results | ✅ `results` |
 | Read totals and shares | ✅ `Project.summaries` | ✅ `compare` | ✅ Results | ✅ `results` |
 | Compare one run with another | ○ | ✅ `compare` | ✅ Results | ✅ `results` |
 | Look at one group of people | ✅ `ChoiceLog` | ✅ `compare --segment` | ✅ Results | ✅ `results` |
