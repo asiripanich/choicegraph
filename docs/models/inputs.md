@@ -317,7 +317,7 @@ coordinates of web maps, says it by itself. For other flat maps, such as UTM or 
 
 ## Input checks
 
-A run checks its tables once they are loaded, before any model runs, against
+A run, and [`check --data`](../cli.md#check-the-data), check the loaded tables, before any model runs, against
 [what `entities.yaml` says each column holds](../concepts/entities.md#what-a-column-holds).
 One report lists every problem:
 
@@ -328,7 +328,7 @@ input checks found 3 problems:
   persons.household: 1 row points to households that don't exist (70001), e.g. person_id 5
 ```
 
-It covers types, ranges, codes, missing values and the `checks:` formulas. Links need no
+It covers types, ranges, codes, missing and infinite values and `checks:` formulas. Links need no
 declaration: each row must have a value for each of its links, unless the link says [`missing: ok`](../concepts/entities.md), and it must
 lead to a row that exists. An error stops the run. Problems
 found only by `level: warn` checks are printed, and the run goes on.

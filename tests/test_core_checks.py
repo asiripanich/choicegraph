@@ -224,3 +224,7 @@ def test_not_a_number_is_a_missing_value():
     values, keys = pl.Series([1.0, float("nan")]), pl.Series("id", [7, 8])
     assert column_problems(values, keys, ColumnDecl("float")) == ["1 row with no value, e.g. id 8"]
     assert column_problems(values, keys, ColumnDecl("float", missing=True)) == []
+    endless = pl.Series([float("inf"), float("-inf")])  # told once, not again as below min or above max
+    assert column_problems(endless, keys, ColumnDecl("float", min=0, max=5)) == [
+        "2 rows with an infinite value, e.g. id 7, 8"
+    ]

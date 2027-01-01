@@ -93,7 +93,7 @@ from .tables.stack import link_file
 from .tables.summaries import Summary, compute_all
 from .tables.targets import against, sample_scale
 from .world.catalog import build_catalog
-from .world.checks import check_inputs, check_needed, empty_links
+from .world.checks import Found, check_inputs, check_needed, empty_links, needed_problems, problems
 from .world.inputs import (
     SAMPLE_OPTION,
     LeftOut,
@@ -168,6 +168,7 @@ class Project:
         run_dir: str | Path | None = None,
         team: Team = ALONE,
         graph: "SystemGraph | None" = None,  # describe() of this project when the caller has it: not made again
+        found: Found | None = None,  # `check --data`: write what the input checks find here, and don't stop at it
     ):
         data_options = dict(options or {})
         if build:  # a saved run's options were checked when it ran
@@ -271,7 +272,8 @@ class Project:
             whole = set(self.packages) == set(decl.packages)
             left = LeftOut()
             if decl.inputs:
-                left = load_inputs(self.world, decl.inputs, decl.root, self.options, whole, decl.folders)
+                repeated = None if found is None else found.errors
+                left = load_inputs(self.world, decl.inputs, decl.root, self.options, whole, decl.folders, repeated)
             # the tables the models' specs name under files: (alternatives files)
             files = model_files(self._specs())
             self._files = saved_resume.hashes(files)
@@ -287,9 +289,17 @@ class Project:
                 self.world._numbered = None
             if not team.alone:  # the limit is one for the whole run: a share of every process's households
                 self._skip.share_total(team)
+            needs = decl.inputs and not decl.data  # a data: function may fill what inputs: does not
+            if found is not None:
+                errors, warned = problems(self.world, elsewhere)
+                found.errors += [*empty, *errors]
+                found.warnings += warned
+                if needs:
+                    found.errors += needed_problems(self.world, self.graph, self._team.gather)
+                return
             if decl.inputs or decl.data:
                 check_inputs(self.world, elsewhere, empty)
-            if decl.inputs and not decl.data:  # a data: function may fill what inputs: does not
+            if needs:
                 check_needed(self.world, self.graph, self._team.gather)
 
     def _fill(self, world: World, left: LeftOut) -> None:

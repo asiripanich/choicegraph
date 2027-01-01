@@ -44,7 +44,7 @@ Read a reference page when you need its rules, not all of them first:
    Fix every problem before a run. Its notes don't stop one. What it lists as "not on this machine yet, and a run needs it"
    (input files, skims, a Python package) does: run the command it gives (the app's **Get it** does). A project of your own has
    them under `fetch:` (`reference/inputs.md`); `choicegraph fetch PROJECT` downloads those with an address. `choicegraph config PROJECT` prints each `project.yaml` value
-   with the file it came from, and `choicegraph graph PROJECT` draws the steps in their run order.
+   with the file it came from, and `choicegraph graph PROJECT` draws the steps in their run order. With the data there, `choicegraph check PROJECT --data` reports every bad row and skim value at once, with no model run.
 4. **Run it small first.** `choicegraph run PROJECT --sample 1000`. The first run builds the skim
    store and compiles kernels, so it is slower; `choicegraph compile PROJECT` does that without a run.
    In a file or a pipe each step prints its time and memory as it ends (a run in blocks prints only its phases, its
@@ -275,7 +275,7 @@ The choices are the same in one piece, in blocks or on several workers. On a com
 
 ## When a run fails
 
-- **Run `choicegraph check PROJECT` first**, then read the error. `check` loads no data, so it cannot see a wrong value or threshold, and it
+- **Run `choicegraph check PROJECT` first**, then read the error. Without `--data`, `check` loads no data, so it cannot see a wrong value (`check --data` does) or threshold, and it
   checks skim names only once the skim store is there (the first run or `choicegraph compile` makes it). The error names the step, and the
   file and line of a spec problem. A run stops before any model runs when an input is wrong (a missing column, a code that is not declared,
   a link to a row that does not exist): fix the data or `inputs:` (`rename:`), not the model.
