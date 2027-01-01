@@ -26,7 +26,7 @@ import polars as pl
 from .. import __version__
 from ..errors import DataError, SpecError
 from .calibration import observed
-from .check.graph import columns_missing, describe
+from .check.graph import describe
 from .dashboard.board import Board
 from .packages.decl import Declarations
 from .project import Project
@@ -37,6 +37,7 @@ from .settings import calibration, validation
 from .settings.project_decl import ProjectDecl
 from .settings.validation import Measure, Validation
 from .status import status
+from .steps.step_checks import known
 from .tables import road_counts, summaries
 from .tables.targets import one_target
 from .validation import report, used
@@ -237,7 +238,11 @@ def _write(out: Validated, val: Validation, run: Saved) -> None:
     rows = pl.concat(each, how="vertical_relaxed") if each else pl.DataFrame(schema={"measure": pl.String})
     measures.write_csv(out.folder / "measures.csv")
     rows.write_csv(out.folder / "rows.csv")
-    pairs = [c.pairs.select(pl.lit(c.measure.name).alias("measure"), *c.pairs.columns) for c in out.compared if c.pairs is not None]
+    pairs = [
+        c.pairs.select(pl.lit(c.measure.name).alias("measure"), *c.pairs.columns)
+        for c in out.compared
+        if c.pairs is not None
+    ]
     if pairs:
         pl.concat(pairs, how="vertical_relaxed").write_csv(out.folder / "pairs.csv")
     else:
@@ -343,6 +348,15 @@ def problems(decl: ProjectDecl) -> tuple[list[str], list[str]]:
     return out, said
 
 
+def _through_a_link(declarations: Declarations, table: str, column: str, graph) -> bool:
+    """Whether a column is one of the table that a link of `table` leads to, which the run has."""
+    link, dot, rest = column.partition(".")
+    target = next((each.target for each in declarations.one_links(table) if each.name == link), None)
+    if not dot or target is None:
+        return False
+    return _through_a_link(declarations, target, rest, graph) or rest in known(declarations, graph.made, target)
+
+
 def _check(m: Measure, val: Validation, decl: ProjectDecl, declarations: Declarations, graph, light: Project) -> str:
     """One measure from the files alone; what it compares, in words."""
     goal = m.goal
@@ -370,8 +384,11 @@ def _check(m: Measure, val: Validation, decl: ProjectDecl, declarations: Declara
             )
         if s.table not in declarations.entities:
             raise SpecError(f"{goal.where}.summary: from: {s.table!r} is not a table of the project")
-        if missing := columns_missing(declarations, s, graph.made, f"{goal.where}.summary"):
-            raise SpecError("; ".join(missing))
+        have = known(declarations, graph.made, str(s.table))
+        # a column through a link, such as home_zone.sa4, is of the link's table: a comparison reaches it
+        if gone := [c for c in s.columns() if c not in have and not _through_a_link(declarations, s.table, c, graph)]:
+            said = f"which {s.table} does not declare and no step makes"
+            raise SpecError("; ".join(f"{goal.where}.summary: reads {s.table}.{c}, {said}" for c in gone))
     else:
         homes = [p for p in declarations.packages.values() if m.name in p.summaries]
         if not homes:

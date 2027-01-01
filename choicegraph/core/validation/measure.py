@@ -161,9 +161,9 @@ def compare(
     else:  # a row that the run has no value for is outside
         rows = rows.with_columns(ratio=pl.when(pl.col("model").is_null()).then(float("inf")).otherwise(ratio))
     rows = rows.with_columns(inside=pl.when(pl.col("ratio").is_not_null()).then(pl.col("ratio") <= 1 + CLOSE))
-    out = _judged(m, rows, groups, source or target.source or "", pairs)
-    out.kind, out.table = summary.kind, summary.table or None
-    return out
+    judged = _judged(m, rows, groups, source or target.source or "", pairs)
+    judged.kind, judged.table = summary.kind, summary.table or None
+    return judged
 
 
 def _judged(m: Measure, rows: pl.DataFrame, groups: list[str], source: str, pairs: pl.DataFrame | None) -> Compared:

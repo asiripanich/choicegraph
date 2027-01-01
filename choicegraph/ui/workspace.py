@@ -34,7 +34,7 @@ from .step_settings import settings_of, starter_value
 from .words import Words, plain_name, words_for
 
 PRICES = "shadow_pricing"  # the setting of a step that says how its spec's shadow prices are found
-BESIDE = ("calibrations", "estimations")  # the folders of settings that the run does not read
+BESIDE = ("calibrations", "estimations", "validation")  # the folders of settings that the run does not read
 _GONE = object()  # Workspace._order: the project's own steps: has no entry for the step
 
 if TYPE_CHECKING:
@@ -251,10 +251,12 @@ class Workspace:
         from .estimating import Estimating
         from .getting import Getting
         from .runner import Runner
+        from .validating import Validating
 
         self.runner = Runner(self.root)  # the run the app started, if any
         self.beside: list[Child] = []  # what the app starts that is no run, one of them at a time
         self.estimating = Estimating(self.root, self.runner, self.beside)
+        self.validating = Validating(self.root, self.runner, "the validation", self.beside)
         self.against = Against(self.root, self.runner, self.beside)  # the comparison with an ActivitySim run
         self.getting = Getting(self.root, self.runner, self.beside)  # a command of fetch: that brings files
 
@@ -284,7 +286,8 @@ class Workspace:
         return h.hexdigest()
 
     def _beside(self, path: Path) -> bool:
-        """Whether a file is of one of the project's calibrations or estimations, which no step of the run reads."""
+        """Whether a file is of one of the project's calibrations or estimations, or of its validation, which no step of
+        the run reads."""
         return path.is_relative_to(self.root) and path.relative_to(self.root).parts[0] in BESIDE
 
     def changed_since(self, when: float) -> bool:
@@ -1500,7 +1503,8 @@ class Workspace:
         for r in saved.list_runs(self.root):
             row, folder = _run_row(r["name"], r["meta"], r["bytes"]), saved.run_folder(self.root, r["name"])
             keeps = row["times"] and carry.places(folder, r["meta"])
-            rows.append({**row, "calibration": calibration.met(folder), "places": keeps})
+            validated = (folder / "validation" / "about.json").is_file()  # what choicegraph validate found of it
+            rows.append({**row, "calibration": calibration.met(folder), "places": keeps, "validated": validated})
             if "seeds" in r["meta"]:  # run --seeds: the row of the whole, then one for each seed's own run
                 metas = seeds.run_metas(saved.run_folder(self.root, r["name"]))
                 rows += [_run_row(f"{r['name']}/{seeds.PREFIX}{k}", meta, None) for k, meta in metas.items()]
