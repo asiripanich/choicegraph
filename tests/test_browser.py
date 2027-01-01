@@ -4965,6 +4965,11 @@ def lived(tmp_path_factory):
     return root
 
 
+def copy_of(project: Path, into: Path) -> Path:
+    """A copy of a project that an app is serving: without the half-written files that it renames as we copy."""
+    return shutil.copytree(project, into, ignore=shutil.ignore_patterns("*.new"))
+
+
 @pytest.fixture(scope="module")
 def days(lived):
     yield from served(lived)
@@ -4973,7 +4978,7 @@ def days(lived):
 @pytest.fixture(scope="module")
 def shaped(lived, tmp_path_factory):
     """The same project, which also has the shapes of its zones."""
-    root = shutil.copytree(lived, tmp_path_factory.mktemp("shaped") / "project")
+    root = copy_of(lived, tmp_path_factory.mktemp("shaped") / "project")
     shape(root, AREAS)
     with (root / "project.yaml").open("a", encoding="utf-8") as project:
         project.write(f"map: {{zones: inputs/zones.geojson, credit: '{CREDIT}'}}\n")
@@ -4994,7 +4999,7 @@ def shape(root: Path, areas: dict[int, tuple[float, float, float, float]]) -> No
 @pytest.fixture
 def unshaped(lived, tmp_path):
     """The same project, whose shapes are not there yet, with the command that brings them."""
-    root = shutil.copytree(lived, tmp_path / "project")
+    root = copy_of(lived, tmp_path / "project")
     shape(root, AREAS)
     (root / "inputs" / "zones.geojson").rename(root / "kept.geojson")
     (root / "get.py").write_text("import shutil, sys\nshutil.copy(*sys.argv[1:])\n", encoding="utf-8")
@@ -6068,7 +6073,7 @@ def test_without_a_run_or_with_nobody_in_it_the_way_on_is_the_run_screen(nobody,
 @pytest.fixture
 def aged(lived, tmp_path):
     """The project with an older run beside base: its settings have a key that choicegraph does not know any more."""
-    root = shutil.copytree(lived, tmp_path / "project")
+    root = copy_of(lived, tmp_path / "project")
     shutil.rmtree(root / "runs" / "small")
     older = day_project.another(root / "runs" / "base", "older", entities=("attrs: {income:", "columns: {income:"))
     dashboard_city.edit_meta(older, ended="2020-01-01T00:00:00")
