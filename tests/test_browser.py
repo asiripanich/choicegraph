@@ -4958,7 +4958,8 @@ AREAS = {
 
 @pytest.fixture(scope="module")
 def lived(tmp_path_factory):
-    """The folder of a project with two runs: base, the newest, and small, which has the first few of the same households."""
+    """The folder of a project with two runs: base, the newest, and small, which has the first few of the same households. It is
+    only for copies: an app writes in the folder that it serves, and no file that it is at can be copied."""
     root = day_project.make(tmp_path_factory.mktemp("days") / "project")
     day_project.run(root, "small", others=5)
     dashboard_city.edit_meta(day_project.run(root), ended="2999-01-01T00:00:00")
@@ -4971,8 +4972,8 @@ def copy_of(project: Path, into: Path) -> Path:
 
 
 @pytest.fixture(scope="module")
-def days(lived):
-    yield from served(lived)
+def days(lived, tmp_path_factory):
+    yield from served(shutil.copytree(lived, tmp_path_factory.mktemp("served") / "project"))
 
 
 @pytest.fixture(scope="module")
@@ -5998,6 +5999,8 @@ def test_a_phone_shows_all_of_it_one_thing_under_the_other(shaped, page):
         beside.get_by_role("button", name=re.compile(f"^{choice['title']}: {choice['took']}")).first.click()
         in_sight(beside.get_by_role("heading", name=choice["title"]))  # the page goes to what was picked
         beside.get_by_role("heading", name="What was available").wait_for()
+        # the curve is there: it is over the foot
+        page.wait_for_function("() => !document.querySelector('.hh-panel [aria-busy=true]')")
         fits()
         foot.scroll_into_view_if_needed()
         in_sight(foot)

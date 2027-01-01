@@ -517,7 +517,7 @@ function Moved({ h, c }) {
   const [by, setBy] = useState("");
   const got = useAnswer("moved", asks("choice/curve", { run: h.run, id: h.id, choice: c.id, by })), view = got.fresh ? got.answer : null;
   if (got.error) return html`<section><p class="error">${ended(got.error)}</p></section>`;
-  if (!view) return html`<section aria-busy="true"><${Working}>Asking the model again, for one value after another…<//></section>`;
+  if (!view) return html`<section class="wc-wait" aria-busy="true"><${Working}>Asking the model again, for one value after another…<//></section>`;
   if (!view.columns.length || view.why) return null;  // the section above says why it can't be worked out again
   return html`<section><${Changed} got=${view} set=${setBy} /><${Curve} got=${view} lines=${view.lines} picked=${Math.max(0, view.line)} />
     <p class="wc-key mut"><span><i></i>only ${saidOf(view)} changed</span>${view.now === null ? null : html`<span><b class="wc-here"></b>as it is, ${amount(view.now, view.sign)}</span>`}</p></section>`;
