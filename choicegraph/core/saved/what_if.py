@@ -15,7 +15,6 @@ would have changed in the steps after it is a question for another run.
 from __future__ import annotations
 
 import textwrap
-from collections.abc import Sequence
 from math import ceil
 from typing import TYPE_CHECKING
 
@@ -54,16 +53,8 @@ def draws_again(project: Project) -> bool:
     return project.decl.method == "eet"
 
 
-def moves(asked: Asked, stops: Sequence[float]) -> tuple[list[str], pl.DataFrame, list[str]]:
-    """The labels that have an amount; label, times, before, option and count: how many take another option when a label by itself
-    counts so many times as much, at each of `stops`; and what to say of these numbers."""
-    found, choices, notes = _made_again(asked, None, stops=stops)
-    moved = found.moved.join(choices.select("key", "weight", before="option"), on="key")
-    return found.labels, moved.group_by("label", "times", "before", "option").agg(count=pl.col("weight").sum()), notes
-
-
 def _made_again(
-    asked: Asked, change: dict[str, float] | None, turns: bool = False, stops: Sequence[float] = TIMES
+    asked: Asked, change: dict[str, float] | None, turns: bool = False
 ) -> tuple[Switches, pl.DataFrame, list[str]]:
     """The choices made again, those choices (key, option, and a weight that stands for all of them), and what to say
     where they are not all of them."""
@@ -78,7 +69,7 @@ def _made_again(
         part.with_columns(pl.col("weight") * (weight(side) / (weight(part) or 1.0))) for side, part in zip(sides, some)
     ]
     choices = pl.concat(parts)
-    found, hangs = asked.switches(choices, change, turns, stops)
+    found, hangs = asked.switches(choices, change, turns)
     for label in change or {}:
         if label not in found.labels:
             has = f"its amounts: {', '.join(found.labels)}" if found.labels else "it has none"

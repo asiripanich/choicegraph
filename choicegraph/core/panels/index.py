@@ -769,11 +769,18 @@ class Index:
 
     def held_by(self, table: str, by: tuple[str, str], rows: np.ndarray) -> pl.Series:
         """What these rows hold in a column of their own table or of one that they belong to."""
-        path = self.path(table, by)
-        column = self._columns.of(table, path)
-        if column is None:
+        found = self.at(table, self.path(table, by), rows)
+        if found is None:
             raise SpecError(self._columns.none(*by))
-        return self._columns.at(column, rows).alias("value")
+        return found
+
+    def has(self, table: str, path: str) -> bool:
+        return self._columns.of(table, path) is not None
+
+    def at(self, table: str, path: str, rows: np.ndarray) -> pl.Series | None:
+        """What these rows hold in a column of their own table or at the end of a link path; None where there is none."""
+        column = self._columns.of(table, path)
+        return None if column is None else self._columns.at(column, rows).alias("value")
 
     def _differ_most(self, panel: Panel, sets: Sets) -> tuple[str, str] | None:
         """The column whose groups differ most in what they could choose, of those that were there before the model chose and

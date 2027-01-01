@@ -282,7 +282,9 @@ def _bands(each: pl.Series, values: np.ndarray) -> tuple[list[Group], list[float
     have the same, as 0 miles by car, that is a group between those with less and those with more."""
     whole = bool((each % 1 == 0).all())
     if ends := _ends(values[np.isfinite(values)]):
-        lows, highs = [None, *ends], [*ends, None]
+        least = float(each.min())  # type: ignore[arg-type]
+        alone = whole and least == ends[0] - 1  # the first group has one number: 0, and not "under 1"
+        lows, highs = [least if alone else None, *ends], [*ends, None]
         return [Group(low=low, high=high, whole=whole) for low, high in zip(lows, highs)], ends
     most, less, more = each[0], each.filter(each < each[0]), each.filter(each > each[0])
     groups, starts = [Group(int(most) if whole else most)], []

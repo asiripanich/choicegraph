@@ -46,10 +46,11 @@ first page, which opens and makes projects, has answers of its own (start.py).
     GET dashboard/...   runs, reading, columns, values, rows, spread, could, map, beside: what else that screen asks (dashboard.py)
     GET households?run=&sort=&page=   the households of a saved run, a page of them, for the Explain screen (households.py)
     GET household?run=&id=   one of them: its people, their trips and stays, its cars, and every choice behind them
-    GET choice?run=&id=&choice=   one of these choices: all that it was made from, and what would have changed it
-    GET model?run=&model=&option=&filters=   the models of a saved run, and one of them: its options, and who took each (whole_model.py)
-    GET model/apart     what sets those who took an option apart from those who could have
-    GET model/what-if   who would take another option if a part of the utility counted for more, or for less
+    GET choice?run=&id=&choice=   one of these choices: all that it was made from
+    GET choice/curve?run=&id=&choice=&by=   its probabilities, if only the column `by` were another
+    GET model?run=&model=&option=&filters=   the models of a saved run, and one of them: its options, and who chose each (whole_model.py)
+    GET model/why?by=&group=   from the share of everyone to that of a group: what each part of the utility adds
+    GET model/curve?by=        the shares, if only the column `by` were another
     GET map?run=        where the run's zones are, and what they are called
     GET network?base=&run=&anyway=   what the roads and the transit lines carry in one run, or in two, by period (network.py)
     GET network/at?what=&of=   one of them: a link, the lines at one place, or a line, and who uses it

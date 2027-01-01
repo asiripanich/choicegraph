@@ -225,6 +225,8 @@ names:
   veh_num3: Car 3
   veh_num4: Car 4
   non_hh_veh: A car from elsewhere
+  school_esc_outbound: Takes a child to school
+  school_esc_inbound: Brings a child home
   hhsize: People in the household
   num_workers: Workers in the household
   HHT: Kind of household
@@ -232,7 +234,7 @@ names:
   auto_ownership_input: Cars in the input
   vot_draw: Random draw for the value of time
   PNUM: Number in the household
-  ptype: Kind of person
+  ptype: Person type
   pemploy: Work
   pstudent: Studies
   pstudent_input: Studies
@@ -318,6 +320,15 @@ codes:
     Non-Motorized: Walk or bike
     Ride Hail: Taxi, ride-hail
     School Bus: School bus
+  # of the household's first to fourth vehicle, 0 where it has fewer
+  body_type_1: &bodies {0: No vehicle, 1: Car, 2: Motorcycle, 3: Pickup, 4: SUV, 5: Van}
+  body_type_2: *bodies
+  body_type_3: *bodies
+  body_type_4: *bodies
+  fuel_type_1: &fuels {0: No vehicle, 1: Battery electric, 2: Diesel, 3: Gasoline, 4: Hybrid, 5: Plug-in hybrid}
+  fuel_type_2: *fuels
+  fuel_type_3: *fuels
+  fuel_type_4: *fuels
   party:
     indiv: Alone
     joint: Together
@@ -632,8 +643,28 @@ whose:
 # A name as a formula shows it, in a word or two: a column by its own name, by table.column where two tables differ, or the
 # name as a formula reads it. One without words here is tidied: num_visits as num visits.
 pills:
+  tours.start: start of the tour
+  tours.end: end of the tour
+  trips.start: start of the tour
+  trips.end: end of the tour
   # households
   income: income
+  body_type_1: body of vehicle 1
+  body_type_2: body of vehicle 2
+  body_type_3: body of vehicle 3
+  body_type_4: body of vehicle 4
+  fuel_type_1: fuel of vehicle 1
+  fuel_type_2: fuel of vehicle 2
+  fuel_type_3: fuel of vehicle 3
+  fuel_type_4: fuel of vehicle 4
+  age_1: age of vehicle 1
+  age_2: age of vehicle 2
+  age_3: age of vehicle 3
+  age_4: age of vehicle 4
+  Range_1: electric range of vehicle 1
+  Range_2: electric range of vehicle 2
+  Range_3: electric range of vehicle 3
+  Range_4: electric range of vehicle 4
   hhsize: people
   HHT: household type
   auto_ownership_input: cars in the input
