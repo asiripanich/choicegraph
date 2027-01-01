@@ -1,0 +1,29 @@
+# validation/validation.yaml
+description: the base, against data that no calibration saw
+measures:
+  cars:                       # a summary written here, beside its CSV
+    summary: {from: households, share_of: cars}
+    file: cars.csv
+    tolerance: 0.02
+    source: census
+  work_modes:                 # the survey that the calibration also used
+    summary: {from: tours, where: purpose == 'work', share_of: tour_mode}
+    file: work_modes.csv
+    tolerance: 0.02
+    source: household travel survey
+  screenlines:                # traffic counts, added up along two lines
+    counts: counts.csv
+    by: [screenline, period]
+    tolerance: 10%
+    source: traffic counts
+  sites:                      # the same counts, one by one
+    counts: counts.csv
+    by: [link_id, period]
+    rmse: 10%
+    source: traffic counts
+  hourly:
+    counts: counts.csv
+    by: [link_id, period]
+    tolerance: geh 5
+    at_least: 85%
+    source: traffic counts

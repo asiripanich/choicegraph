@@ -11,6 +11,12 @@ can change between releases, and no compatibility shims are kept.
   stops move, and vehicle miles fall by 0.2%. A full copy of the starter needs the same change in its own `trip_mode_choice.yaml`: `chooser.trip_period` in `od:`, and that column under `prepare: derived:`. The MTC starter was right.
 - **People who work outside the SANDAG region no longer count as working downtown.** Their workplace is a station at the edge of the region, whose area type of 0 passed for downtown's. **Results change** in SANDAG projects, very little: of 54,000 work tours in the same test, 33 to 41 get another set of trips out from work.
 
+### Commands
+
+- **`choicegraph validate` compares the base run with data that nothing was fitted to.** You write, in `validation/validation.yaml`, shares from a census or a survey and traffic counts, each with your own limit: a tolerance, a share of rows inside it,
+  the RMSE of the counts or a GEH. It runs no model and writes a report that says how many independent measures are inside their limits. Data that a calibration or an estimation used is shown apart and not counted, and a
+  scenario's run is refused. `choicegraph check --validation` finds mistakes in the file, and `choicegraph promote` keeps the file reading the base year ([Validation](docs/validation.md)).
+
 ## 0.7.0 (2027-01-01)
 
 ### Results that change
