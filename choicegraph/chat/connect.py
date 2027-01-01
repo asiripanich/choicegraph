@@ -55,7 +55,7 @@ def setup(root: Path, flow: str | None = None, name: str = "") -> str:
     entry = {"command": argv[0], "args": argv[1:]}
     return "\n".join(
         [
-            f"{mark('strong', 'choicegraph mcp')} lets an AI assistant on this computer use this project. The program starts it by itself:",
+            f"{mark('strong', 'choicegraph mcp')} lets an AI assistant on this computer use this project. The assistant starts it by itself:",
             "",
             mark("strong", "Claude desktop app")
             + ": Settings > Developer > Edit Config, put this in the file, and start the app again",
@@ -64,7 +64,7 @@ def setup(root: Path, flow: str | None = None, name: str = "") -> str:
             mark("strong", "Claude Code") + ": type this in the folder that you work in",
             f"claude mcp add {called(name)} -- {typed}",
             "",
-            mark("strong", "Another program") + ": add a local (stdio) server with this command",
+            mark("strong", "Another AI assistant") + ": add a local (stdio) server with this command",
             typed,
             "",
             mark("strong", "Several projects")

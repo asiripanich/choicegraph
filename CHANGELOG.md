@@ -23,16 +23,19 @@ can change between releases, and no compatibility shims are kept.
 
 - **Another shadow pricing method on a model's page starts from its own defaults.** It kept the settings before that both methods take, so MTC's 10 iterations of Simulation held Expected demand to 10 instead of 200. Values that you set yourself stay.
 - **The app picks a scenario's shadow pricing method.** On Scenarios, press Change something else, then Shadow pricing, and pick the method in the scenario's column, with no file to edit ([Try another method](docs/models/shadow-pricing.md#try-another-method)).
+- **Many scenarios fit on the Scenarios page.** From seven on, a list beside the sheet has the tree of all of them. It folds and can be searched, and only the scenarios that are ticked have a column. Rows that none of them changes are one line. With fewer, **Choose scenarios** opens the list ([Many scenarios](docs/ui-scenarios.md#many-scenarios)).
+- **On a phone, the first tap on Make it counts.** The button beside the name of a new scenario or study moved from under the tap.
 - **The app offers every shadow pricing method of the extension in a project that extends no starter.** Its step settings had Expected demand alone there.
 
 ### The app and the AI chat
 
 - **An AI chat runs several seeds.** Ask how sure a forecast is, and `run_scenario` runs the model several times on each side with other random numbers, in `runs/base_seeds` and `runs/NAME_seeds`, and gives each change the range of those runs ([How sure is it?](docs/ai-chat.md#how-sure-is-it)).
 - **An AI chat keeps the runs of several seeds that you made.** When `runs/base` held several seeds, asking the chat for a scenario replaced it with one run. Now the scenario is run with the same seeds, and `about_project` says how many households such a run holds.
+- **An AI chat is not told of single households, persons or places, and says why.** A group that goes by an id or a zone, a group of fewer than 20, a row, road or line with fewer than 20 behind it, a smallest or largest value and the folders of your computer stay on your computer. The answer says what was left out and why, the chart in the chat says it too, and the app shows all of it. Before, some of these reached the chat ([What the AI sees](docs/ai-chat.md#what-the-ai-sees)).
 
 ### Roads and transit
 
-- **Explain can draw car trips on the roads.** In a run that assigns its trips, **Car trips on roads** puts a household's car trips on the most used roads between their zones, and a click on a trip shows the other ways with their shares of the drivers ([One household's car trips](docs/ui-roads.md#one-households-car-trips)).
+- **Explain can draw car trips on the roads.** In a run that assigns its trips, **Car trips on roads** puts a household's car trips on the most used roads between their zones, and a click on a trip shows the other ways with their shares of the drivers. It works in the no-install version and without AequilibraE too ([One household's car trips](docs/ui-roads.md#one-households-car-trips)).
 - **Turns can take time or be banned.** `turns: {minutes: ..., banned: ...}` in `aequilibrae.assign` and `aequilibrae.free_flow` names columns of a new table, `turns`, such as the wait to turn across the traffic. Drivers choose their paths by it, and the time skims have it ([Turns](docs/extensions/aequilibrae.md#turns)).
 - **A line can take other minutes in each period.** With a column `minutes_<period>` in `transit_segments`, the transit skims and the transit assignment use it in place of `minutes`.
 - **Brisbane's roads have traffic lights.** Cars wait at 2,561 junctions that OpenStreetMap says have lights, longer by day than in the evening, and 2,908 right turns wait for an arrow of their own. The waits come from a handbook. Buses take the minutes of their time of day, and a run now says who rides each line. **Results change** in this example ([Who waits at the lights](docs/brisbane-roads.md#who-waits-at-the-lights)).

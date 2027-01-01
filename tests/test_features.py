@@ -99,7 +99,7 @@ def commands(parser: argparse.ArgumentParser, name: str = "") -> set[str]:
 def chat_tools() -> set[str]:
     """The tools of `choicegraph mcp`, read from the file so that this needs no SDK. lines_here is for its map alone."""
     server = (ROOT / "choicegraph" / "chat" / "server.py").read_text(encoding="utf-8")
-    return set(re.findall(r"@said\s+def (\w+)", server)) - {"lines_here"}
+    return set(re.findall(r"@said\s+(?:@drawn\s+)?def (\w+)", server)) - {"lines_here"}
 
 
 def public_python() -> set[str]:

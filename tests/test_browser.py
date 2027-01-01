@@ -3949,6 +3949,68 @@ def test_the_numbers_of_a_coefficient_on_a_phone(app, page, city):
     assert page.evaluate("() => document.documentElement.scrollWidth") == 390
 
 
+def test_many_scenarios_are_picked_in_a_list_that_folds(app, page, city):
+    """One that is ticked has a column, and the rest stay in the tree beside the sheet, or over it on a phone."""
+    folder = city / "scenarios"
+    its = (
+        {"far": "constants: {walk_limit: 12}\n"}
+        | {f"far_{k}": "extends: far\n" for k in "ab"}
+        | {"far_a_more": "extends: far_a\n"}
+    )
+    its |= {f"walk_{n}": f"constants: {{walk_limit: {n}}}\n" for n in range(1, 5)}
+    its["steep"] = "coefficients: {tour_mode: {b_walk_dist: -0.9}}\n"
+    for name, text in its.items():
+        (folder / f"{name}.yaml").write_text(text, encoding="utf-8")
+    go(page, app, "scenarios")
+    beside, heads = (
+        page.get_by_role("complementary", name="Choose scenarios"),
+        page.locator(".scn-head [data-head^='scenario/']"),
+    )
+    sees(page, "6 of 10 shown", ".scn-list")  # those that start from the project
+    assert [n.replace("\u200b", "") for n in heads.all_inner_texts()] == [
+        "far",
+        "short_walks",
+        "steep",
+        "walk_1",
+        "walk_2",
+        "walk_3",
+    ]
+    assert beside.get_by_label("Show far_a_more").count() == 0  # nothing of the branch has a column, so it is folded
+    beside.get_by_role("button", name="What starts from far_a").click()
+    beside.get_by_label("Show far_a_more").check()
+    beside.get_by_role("button", name="What starts from far", exact=True).click()
+    sees(page, "3 in it, 1 shown", ".scn-list")
+
+    beside.get_by_role("button", name="Show none").click()
+    sees(page, "No scenario is ticked", ".sheet")
+    beside.get_by_label("Find a scenario").fill("far")
+    beside.get_by_role("button", name="Add these 4").click()
+    beside.get_by_label("Show far_a", exact=True).uncheck()
+    beside.get_by_label("Show far_b").uncheck()
+    sees(page, "2 of 10 shown", ".scn-list")
+    sees(page, "starts from far_\u200ba", ".scn-abouts")  # no line can say it
+    sees(page, "1 more row, which only scenarios with no column change.", ".scn-rest")
+    assert cell(page, "b_walk_dist", "far").count() == 0
+    types(page, cell(page, "walk_limit", "far"), "13")
+    sees(page, "2 of them are not shown.", ".savebar")
+    page.get_by_role("button", name="Show it", exact=True).click()
+    cell(page, "b_walk_dist", "far").wait_for()
+
+    page.get_by_role("button", name="New scenario", exact=True).click()
+    page.get_by_label("Name of the scenario").fill("newest")
+    page.get_by_role("button", name="Make it").click()
+    cell(page, "walk_limit", "newest").wait_for()
+    page.set_viewport_size({"width": 390, "height": 800})
+    page.reload()  # what was ticked is kept
+    page.get_by_role("button", name="3 of 11 shown").click()
+    over = page.get_by_role("dialog", name="Choose scenarios")
+    over.get_by_label("Show walk_4").check()
+    assert over.get_by_label("Show walk_4").locator("xpath=..").bounding_box()["height"] >= 40
+    over.get_by_role("button", name="Show 4 columns").click()
+    cell(page, "walk_limit", "walk_4").wait_for()
+    assert page.evaluate("() => document.documentElement.scrollWidth") == 390
+
+
 def test_scenarios_on_a_phone_keep_the_names_in_sight(app, page, city):
     page.set_viewport_size({"width": 390, "height": 800})
     go(page, app, "scenarios")
@@ -6365,11 +6427,11 @@ def test_the_map_in_a_chat_is_the_one_of_the_app(page, city, tmp_path):
     )
     button("Transit").click()
     inside.get_by_role("heading", name="How the ridership changes, PM").wait_for()
+    inside.get_by_role("note").get_by_text("fewer than 20 vehicles or riders").wait_for()  # the buses
     ground = inside.locator(".zm-items").bounding_box()
     assert ground is not None
-    # the middle of the piece from 12 to 13: 557 m to the east of the middle of a map that is 2 km high
-    east = 557 * (ground["height"] - 48) / 2000
-    page.mouse.click(ground["x"] + ground["width"] / 2 + east, ground["y"] + ground["height"] / 2)
+    # only the rail piece from 12 to 13 is left, so the map has it in its middle
+    page.mouse.click(ground["x"] + ground["width"] / 2, ground["y"] + ground["height"] / 2)
     foot.locator(".here button").first.click()
     foot.get_by_text("(+100%) boardings").wait_for()
     button("Base map").click()

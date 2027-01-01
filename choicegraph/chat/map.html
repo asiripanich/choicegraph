@@ -150,7 +150,7 @@ function Page({ data, dress }) {
   const numbers = (l) => d.change ? `${signed(l.now - l.was, 0)} (${percent(change(l.was, l.now))})` : whole(l.now);
   const pick = (what, on, label) => html`<button aria-pressed=${on} disabled=${wait} onClick=${() => on || other(what)}>${label}</button>`;
   return html`<div class="top"><div><h1>${d.change ? `How the ${d.what === "roads" ? "traffic" : "ridership"} changes` : d.what === "roads" ? "What the roads carry" : "What the transit lines carry"}, ${d.said === d.said.toUpperCase() ? d.said : d.said.toLowerCase()}</h1>
-      <p>${d.project ? `${d.project}: ` : ""}${d.change ? `${d.run} beside ${d.base}` : d.run}</p></div>
+      <p>${d.project ? `${d.project}: ` : ""}${d.change ? `${d.run} beside ${d.base}` : d.run}</p>${d.note ? html`<p role="note">${d.note}</p>` : null}</div>
       ${(context.availableDisplayModes || []).includes("fullscreen") ? html`<button class="act" onClick=${() => ask("ui/request-display-mode", { mode: dress === "fullscreen" ? "inline" : "fullscreen" }).then((r) => got({ displayMode: r.mode })).catch(() => {})}>${dress === "fullscreen" ? "Back to the chat" : "Larger"}</button>` : null}</div>
     ${tools ? html`<div class="asks">
       ${d.can.roads && d.can.transit ? html`<div role="group" aria-label="What to see">${pick({ show: "roads" }, d.what === "roads", "Roads")}${pick({ show: "transit" }, d.what === "transit", "Transit")}</div>` : null}

@@ -12,6 +12,7 @@ from ..errors import SpecError
 from ..ui import scenario_sheet
 from ..ui.scenario_sheet import COEFFICIENTS, CONSTANTS, SKIMS, STEPS
 from ..ui.words import plain_name
+from . import limits
 
 if TYPE_CHECKING:
     from ..ui.workspace import Workspace
@@ -45,16 +46,23 @@ def project(ws: "Workspace") -> str:
     out += ["", "Scenarios", *(_scenarios(ws) or ["none yet"])]
     out += ["", "Not to be changed here", *CANNOT]
     out += ["", "Segments, a part of the people that results can be of, and that a change can be for alone (its group)"]
-    out += _some([_segment(name, s) for name, s in _segments(ws).items()]) or [NO_SEGMENTS]
+    out += _some([_segment(ws, name, s) for name, s in _segments(ws).items()]) or [NO_SEGMENTS]
     out += ["", "What is known of people before a run, for name_group"]
     out += [f"- {table}: {', '.join(its)}" for table in (PERSONS, HOUSEHOLDS) if (its := _known(ws, table))]
     out += ["", "Runs", *([_run(name, meta) for name, meta in saved(ws).items()] or ["none yet"])]
     return "\n".join(out)
 
 
-def _segment(name: str, segment: segments.Segment) -> str:
+def _segment(ws: "Workspace", name: str, segment: segments.Segment) -> str:
     what = " and ".join(segment.filters.values())
-    return f"- {name}{_says(segment.description)} ({what})"
+    try:
+        limits.columns(ws._loaded().declarations, name, segment)
+        cannot = ""
+    except limits.Withheld:
+        cannot = ": not for this chat, as it goes by an id or a zone"
+    except SpecError:  # it is being edited
+        cannot = ""
+    return f"- {name}{_says(segment.description)} ({what}){cannot}"
 
 
 def _known(ws: "Workspace", table: str) -> list[str]:
@@ -71,6 +79,8 @@ def _known(ws: "Workspace", table: str) -> list[str]:
     for name, column in entity.attrs.items():
         if name in chosen or column.draw is not None or typed and not column.type:
             continue
+        if name == entity.key or limits.PLACES.search(name) or loaded.declarations.link(table, name) is not None:
+            continue  # an id or a zone, which no group of the chat goes by
         codes = [f"{code} {means}".strip() for code, means in column.codes.items()]
         more = [f"and {len(codes) - CODES} more"] if len(codes) > CODES else []
         says = "; ".join([*codes[:CODES], *more]) or column.unit or loaded.words.columns.get(f"{table}.{name}", "")

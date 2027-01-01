@@ -21,7 +21,7 @@ import dashboard_city
 import dashboard_project
 import network_runs
 import toll_city
-from choicegraph.chat import app, connect, gains, maps, network, results
+from choicegraph.chat import app, connect, gains, limits, maps, network, results
 from choicegraph.chat.chat import Chat, _without
 from choicegraph.chat.page import _first, page
 from choicegraph.cli import main
@@ -245,8 +245,8 @@ def test_no_answer_holds_a_place_a_handful_of_people_or_a_path(ran):
     assert results._private(private) and results._private({**private, "by": ["household_id"]})
     assert not results._private({**private, "by": ["tour_mode"]}) and names
     few = {"value": "count", "whole": True, "rows": 300}
-    assert results._few(few, {"values": {"": 3, "dearer": 19}}, "dearer")
-    assert not results._few(few, {"values": {"": 3, "dearer": 20}}, "dearer")
+    assert results._few(few, {"values": {"": 3, "dearer": 20}}, "dearer")  # beside 20, the change tells of the 3
+    assert not results._few(few, {"values": {"": 0, "dearer": 20}}, "dearer")
 
 
 def only_mode(chat: Chat, run: str) -> str:
@@ -623,6 +623,62 @@ def test_a_person_who_starts_it_reads_how_to_connect_a_program(tmp_path, monkeyp
     )
 
 
+# --------------------------------------------------------------------------- what is not told, and why
+@pytest.mark.parametrize(
+    ("who", "why"),
+    [
+        ({"households": "hh_id == 1"}, "goes by hh_id, which is an id"),
+        ({"persons": "person_id == 1"}, "goes by person_id, which is an id"),
+        ({"households": "home_zone == 401"}, "goes by home_zone, which holds a zone"),
+    ],
+)
+def test_a_chat_names_no_group_by_an_id_or_a_zone(chat, who, why):
+    with pytest.raises(ChoicegraphError, match=f"Not shown, to protect privacy: .*{why}.*Tell the person"):
+        chat.name_group("one", "x", **who)
+    assert (chat.workspace.root / "segments.yaml").read_text(encoding="utf-8") == SEGMENTS
+
+
+def test_a_chat_hears_of_no_group_of_a_few_and_the_chart_says_why(tmp_path):
+    from mcp import Client
+    from mcp.client import advertise
+
+    from choicegraph.chat.server import build
+
+    root = toll_city.make(tmp_path / SECRET)
+    toll_city.run(root, "base")
+    (root / "segments.yaml").write_text(
+        "rich: {households: income > 250000}\nmost: {households: income < 250000}\n", encoding="utf-8"
+    )
+    chat = Chat(root)
+    assert "It holds 600 households." in chat.results("base").text
+    for segment, why in (("rich", "holds fewer than 20 households"), ("most", "all but fewer than 20 households")):
+        with pytest.raises(ChoicegraphError, match=why):
+            chat.results("base", segment=segment)
+
+    async def talk():
+        draws = advertise("io.modelcontextprotocol/ui", {"mimeTypes": ["text/html;profile=mcp-app"]})
+        async with Client(build(chat), extensions=[draws]) as client:
+            return await client.call_tool("results", {"run": "base", "segment": "rich"})
+
+    said = asyncio.run(talk())
+    assert "Tell the person" in said.content[0].text and not said.is_error
+    card = said.structured_content
+    assert card["title"] == "Not shown" and card["parts"] == [] and "fewer than 20 households" in card["note"]
+
+
+@pytest.mark.parametrize(
+    ("message", "said"),
+    [
+        ("/tmp/Client Acme/base/constants.yaml:10: not valid", "constants.yaml:10: not valid"),
+        (r"C:\Users\em\Acme\skims.omx is missing", "skims.omx is missing"),
+        ("no folder '../../acme/inputs'", "no folder 'a folder of this computer'"),
+        ("coefficients/tour_mode/b_cost costs $/km and/or 1/2", "coefficients/tour_mode/b_cost costs $/km and/or 1/2"),
+    ],
+)
+def test_a_chat_is_told_no_folder_of_this_computer(message, said):
+    assert limits.no_paths(message) == said
+
+
 # --------------------------------------------------------------------------- who gains, and which change did what
 def test_a_chat_hears_who_gains_from_a_scenario_and_of_no_handful(tmp_path, monkeypatch):
     monkeypatch.setattr(apart, "PROCESSES", False)  # worked out here, as a process of its own takes a second to start
@@ -639,7 +695,7 @@ def test_a_chat_hears_who_gains_from_a_scenario_and_of_no_handful(tmp_path, monk
     assert "persons.age" in chat.who_gains("fares", by="persons.age").text
     assert SECRET not in told.text
     for wrong, why in (
-        ({"run": "fares", "by": "households.home_zone"}, "nothing of single places"),
+        ({"run": "fares", "by": "households.home_zone"}, "would be of single places or ids"),
         ({"run": "base"}, "a benefit is of a change"),
         ({"run": "none"}, "no finished run"),
     ):
@@ -655,6 +711,7 @@ def test_an_answer_that_takes_long_says_to_ask_again(monkeypatch):
         return {"why": "nobody travels", "run": "fares"}
 
     view = SimpleNamespace(gains=slow)
+    monkeypatch.setattr(limits, "answer", lambda *_: None)  # what is not told is not what this asks
     monkeypatch.setattr(results, "_finished", lambda *_: {"a": {"ended": 1}, "b": {"ended": 2}})
     monkeypatch.setattr(results, "base_of", lambda *_: "b")
     worker = gains.Gains(view, wait=0)
@@ -666,7 +723,8 @@ def test_an_answer_that_takes_long_says_to_ask_again(monkeypatch):
 
 
 @pytest.mark.slow
-def test_a_chat_hears_which_change_did_what_once_the_runs_are_made(tmp_path):
+def test_a_chat_hears_which_change_did_what_once_the_runs_are_made(tmp_path, monkeypatch):
+    monkeypatch.setattr(results, "FEW", 0)  # the city is too small for the limit on rows, which other tests ask
     root = dashboard_city.make(tmp_path / SECRET)
     (root / "scenarios" / "pricing.yaml").write_text(
         "constants: {walk_limit: 0.5}\ncoefficients:\n  tour_mode: {b_cost: -1}\nparts:\n  dearer: b_cost\n",

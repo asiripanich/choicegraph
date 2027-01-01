@@ -31,6 +31,31 @@ columns shows which scenario starts from which.** So you see at a glance how you
 :file: _generated/showcase/video-a-tree-of-scenarios.html
 ```
 
+## Many scenarios
+
+With seven scenarios or more, a list stands at the left of the sheet. It has the whole tree, and **only the scenarios that you tick have a column**. So you put the three or four that you compare side by side, and the rest stay out of the way.
+
+```{raw} html
+:file: _generated/showcase/video-pick-scenarios-from-a-list.html
+```
+
+| You want to | Do this |
+|---|---|
+| give a scenario a column, or take it away | tick it, or untick it |
+| fold a branch | click ▾ before its name. **9 in it, 1 shown** says what is in there |
+| find some of many | type a part of the name, or of what it is, in **Find a scenario**. **Add these 7** ticks them all |
+| start over | **Show none**, then tick |
+| have the whole width | **Close** the list. The button **3 of 24 shown** opens it again |
+
+On a phone that button is under the title, and the list takes the whole screen.
+
+- **Nothing is lost out of sight.** After an edit, the bar at the bottom says how many of the scenarios that follow are not shown.
+- **Where a scenario starts from one without a column**, its line is dashed and *starts from 2050* stands under its name.
+- **Rows that only other scenarios change** are one line at the end of the sheet. **Show them** opens them and says which scenarios change each.
+- **Your ticks are kept** for the next time you open the project in this browser. The first time, the sheet has up to six scenarios that start from the project.
+
+With six or fewer, each has a column. **Choose scenarios** opens the list all the same.
+
 ## Change a scenario
 
 - **Type in a cell** and press Enter. The number is saved at once, with *was 25* and **Undo** under it. The bar at the bottom says which scenarios follow, and how many saved
