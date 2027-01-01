@@ -57,6 +57,8 @@ utilities:
 - p.friday * (tours * (chooser.weekday == 5))
 - p.after_covid * (tours * chooser.after_covid)
 - p.reach_on_foot * (tours * orig.reach_on_foot)
+- p.retired_discr * (discr * (chooser.num_retired > 1))
+- p.friday_eatout * ((eatout + social) * (chooser.weekday == 5))
 labels:
   free time together: [adults_free, children_free, adult_and_child_free]
   who is free of work and school: [adults_with_no_work_today, children_with_no_school_today]

@@ -5,9 +5,14 @@ alternatives_from: zones
 od: {orig: chooser.origin, period: MD}
 coefficients: non_mandatory_tour_destination.csv
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
-sample: {size: 30, cap_at_available: true}
+sample: {size: 30, spec: joint_tour_destination_sample.yaml, cap_at_available: true}
 prepare:
   derived:   # what the mode choice logsum reads
+    shopping: tour_type == 'shopping'
+    together: "True"
+    work_or_school: person.cdap_activity == 'M'   # goes there that day
+    woman: person.female
+    child: person.age < 18
     purpose: tour_type
     origin: person.home_zone_id
     out_period: "'MD'"
@@ -38,6 +43,12 @@ utilities:
   - >-
     log(1 + p.size_shops[tour_type] * dest.shops + p.size_food[tour_type] * dest.food + p.size_errands[tour_type] * dest.errands + p.size_leisure[tour_type] * dest.leisure + p.size_schools[tour_type] * dest.schools + p.size_offices[tour_type] * dest.offices + p.size_residents[tour_type] * dest.residents)
   - p.mode_logsum * logsum.tour_mode_choice
+  - p.many_shopping * (chooser.shopping * log(1 + dest.shops + dest.food + dest.errands + dest.leisure))   # a centre draws more than its shops say
+  - p.to_city[tour_type] * dest.in_city
+  - p.together_km * (chooser.together * min(km, 40))
+  - p.work_or_school_km * (chooser.work_or_school * min(km, 40))
+  - p.female_km * (chooser.woman * min(km, 40))
+  - p.child_km * (chooser.child * min(km, 40))
 labels:
   distance: [CAR_DIST]
   home zone: [same_zone]

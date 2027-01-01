@@ -6,6 +6,9 @@ alternatives: [work_at_home, work_away_from_home]
 keys:
   industry: {from: chooser.industry, values: [health, construction, other, education, retail, transport, manufacturing, financial, admin, it,
     professional, accom, publicAdmin, utilities, mining, arts, agriculture, wholesale, realEstate, none]}
+prepare:
+  derived:
+    km_to_city: household.home_zone_id.km_to_city
 utilities:
 - p.asc[alt]
 - p.industry[industry, alt]
@@ -16,3 +19,4 @@ utilities:
 - p.age_65_up[alt] * (chooser.age >= 65)
 - p.young_child[alt] * (household.num_young_children > 0)
 - p.school_child[alt] * (household.num_school_children > 0)
+- p.home_km_to_city[alt] * min(chooser.km_to_city, 60)

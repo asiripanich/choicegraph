@@ -4,6 +4,8 @@ unit: tours
 files: {stop_alts: stop_frequency_alternatives.csv}
 prepare:
   derived:
+    age_65_up: person.age >= 65
+    age_18_to_34: 18 <= person.age and person.age < 35
     origin: tour_origin
     purpose: where(only_for_school, 'school_run', primary_purpose)
     return_purpose: where(tour_category == 'atwork', 'work', 'home')
@@ -69,6 +71,8 @@ utilities:
 - p.shared_car * (stops * (chooser.tour_mode == 'SHARED2' or chooser.tour_mode == 'SHARED3' or chooser.tour_mode == 'RIDE'))
 - p.out_7_to_8 * (out * chooser.out_7_to_8)
 - p.back_after_18 * (back * chooser.back_after_18)
+- p.age_65_up * (stops * chooser.age_65_up)
+- p.age_18_to_34 * (stops * chooser.age_18_to_34)
 # the way that a parent drives a child has the stops of the school run, and no other
 availability:
   for alt in stops_out: not chooser.run_there

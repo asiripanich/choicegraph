@@ -9,6 +9,10 @@ prepare:
   python: windows.person_windows
   adds: [max_window]
   derived:
+    alone: household.hhsize == 1
+    home_size: min(household.hhsize, 5)
+    age_18_to_34: 18 <= age and age < 35
+    worker_at_home: is_worker and num_mand == 0   # does not go to work that day
     free: log(1 + max_window / 2)
     worker_or_student: ptype < 4 or ptype == 6 or ptype == 7
     parent: adult and household.num_school_children > 0
@@ -59,6 +63,17 @@ utilities:
   - p.friday * (chooser.friday * alt.tot_tours)
   - p.after_covid * (chooser.after_covid * alt.tot_tours)
   - p.reach_on_foot_eatout * (chooser.reach_on_foot * (alt.eatout + alt.shopping))
+  - p.alone_social * (chooser.alone * (alt.social + alt.eatout))
+  - p.home_size_shopping * (chooser.home_size * alt.shopping)
+  - p.age_18_to_34 * (chooser.age_18_to_34 * alt.tot_tours)
+  - p.age_18_to_34_eatout * (chooser.age_18_to_34 * (alt.eatout + alt.social))
+  - p.age_55_to_79_shopping * ((55 <= chooser.age and chooser.age < 80) * alt.shopping)
+  - p.reach_on_foot_discr * (chooser.reach_on_foot * alt.othdiscr)
+  - p.reach_on_foot_rest * (chooser.reach_on_foot * (alt.othmaint + alt.social + alt.escort))
+  - p.friday_eatout * (chooser.friday * (alt.eatout + alt.social))
+  - p.friday_shopping * (chooser.friday * alt.shopping)
+  - p.worker_at_home_discr * (chooser.worker_at_home * alt.othdiscr)
+  - p.worker_at_home_escort * (chooser.worker_at_home * alt.escort)
 labels:
   free time: [free_time]
   cars owned: [no_cars, few_cars]

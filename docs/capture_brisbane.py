@@ -402,20 +402,22 @@ def nest(work: Path) -> None:
     picture("by-car-nest", 246, "Driving alone gets a little worse, and 100 tours stop: how do they go now?", said, out)
 
 
+LINES = {  # of work
+    "Offices": ("financial", "it", "professional", "publicAdmin", "admin"),
+    "Health": ("health",),
+    "Trades": ("construction", "transport", "manufacturing", "utilities", "mining", "agriculture", "wholesale"),
+    "Shops, food": ("retail", "accom"),
+    "Education": ("education",),
+}
+
+
 def who_has_what(zones: pl.DataFrame) -> None:
     """What the survey says of two things that the models read: cars by kind of dwelling, and who works in the city."""
     homes, people = (pl.read_parquet(CITY / f"survey/inputs/{name}.parquet") for name in ("households", "persons"))
     cars = dict(homes.group_by("dwelling").agg(pl.col("auto_ownership").mean()).iter_rows())
-    lines = {
-        "Offices": ("financial", "it", "professional", "publicAdmin", "admin"),
-        "Health": ("health",),
-        "Trades": ("construction", "transport", "manufacturing", "utilities", "mining", "agriculture", "wholesale"),
-        "Shops, food": ("retail", "accom"),
-        "Education": ("education",),
-    }
     seen = people.filter(pl.col("pemploy") < 3, pl.col("workplace_seen").is_not_null())
     seen = seen.join(zones.select(workplace_seen="zone_id", near=pl.col("km_to_city") < 2), on="workplace_seen")
-    near = {name: (100 * seen.filter(pl.col("industry").is_in(of))["near"].mean(),) for name, of in lines.items()}
+    near = {name: (100 * seen.filter(pl.col("industry").is_in(of))["near"].mean(),) for name, of in LINES.items()}
     own = {name: (cars[kind],) for name, kind in (("House", "house"), ("Townhouse", "townhouse"), ("Flat", "flat"))}
     strong = f' fill="{token("ink")}" font-weight="600"'
     out = [text(16, 56, "Cars of a home", more=strong), text(300, 56, "Works within 2 km of the centre", more=strong)]
@@ -426,6 +428,31 @@ def who_has_what(zones: pl.DataFrame) -> None:
         f"{n.lower()} {v:.0f}%" for n, (v,) in near.items()
     )
     picture("who-has-what", 226, "Homes in flats have fewer cars, and office workers are in the city centre", said, out)
+
+
+def who_when_where(skims) -> None:
+    """What the survey says of two more: who is off to work before seven, and how far other tours go on a day of work."""
+    inputs = CITY / "survey/inputs"
+    homes = pl.read_parquet(inputs / "households.parquet").filter(~pl.col("base_year"))
+    people = pl.read_parquet(inputs / "persons.parquet").join(homes, on="household_id")
+    tours = pl.read_parquet(inputs / "tours.parquet").join(people, on="person_id")
+    work = tours.filter(pl.col("tour_type") == "work")
+    early = {
+        name: (100 * (work.filter(pl.col("industry").is_in(of))["start"] < 14).mean(),) for name, of in LINES.items()
+    }
+    rest = tours.filter(pl.col("tour_category") == "non_mandatory", pl.col("destination_seen") > 0)
+    at = [rest[name].to_numpy() - 1 for name in ("home_zone_id", "destination_seen")]
+    rest = rest.with_columns(km=pl.Series(skims["CAR_DIST"][:][at[0], at[1]]), busy=pl.col("cdap_activity") == "M")
+    km = dict(rest.group_by("busy").agg(pl.col("km").mean()).iter_rows())
+    far = {"Work or school": (km[True],), "Neither": (km[False],)}
+    strong = f' fill="{token("ink")}" font-weight="600"'
+    out = [text(16, 56, "Km to other places, on a day of", more=strong)]
+    out += [text(300, 56, "Leaves for work before 7:00", more=strong)]
+    out += pairs(16, 240, 84, 196, far, 8, lambda v: f"{v:.1f}", colours=(SEEN,))
+    out += pairs(300, 404, 84, 196, early, 70, lambda v: f"{v:.0f}%", colours=(SEEN,))
+    said = f"In the survey, other tours go {km[True]:.1f} km on a day of work or school and {km[False]:.1f} on others. "
+    said += "Leave for work before 7:00: " + ", ".join(f"{n.lower()} {v:.0f}%" for n, (v,) in early.items())
+    picture("who-when-where", 226, "A day of work keeps other tours near home, and trades start early", said, out)
 
 
 def half_hours(work: Path) -> None:
@@ -1025,6 +1052,7 @@ def main(work: Path) -> None:
     modes(work, zones, skims)
     nest(work)
     who_has_what(zones)
+    who_when_where(skims)
     half_hours(work)
     check = pl.read_csv(CITY / "project/runs/base/check.csv", schema_overrides={"group": pl.String})
     first_run(check)

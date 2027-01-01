@@ -23,7 +23,7 @@ retired_80_up,,,,0,
 no_licence,,,0,0,
 no_cars,,,0,0,
 few_cars,,,0,0,
-reach_on_foot,,,,0,
+reach_on_foot,,,0,0,
 H_11,,0,,,
 H_12,,0,,,
 H_13,,0,,,
@@ -143,3 +143,7 @@ share,5,,0.001,0.631,0.369
 share,6,,0.833,0.045,0.122
 share,7,,0.899,0.043,0.058
 share,8,,0.278,0.486,0.236
+construction,,,0,0,
+health,,,0,0,
+shops,,,0,,
+education,,,0,,

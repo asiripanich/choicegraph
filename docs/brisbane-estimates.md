@@ -1,7 +1,7 @@
 # The estimates
 
 **The survey's people chose, and the fit finds the coefficients that make those choices most likely.** [`choicegraph estimate`](estimation.md)
-fitted 28 models on the years 2017 to 2024: 1,763 coefficients, in nine estimations that take 15 minutes together.
+fitted 28 models on the years 2017 to 2024: 1,809 coefficients, in nine estimations that take 15 minutes together.
 
 ![The mode choice models are fitted first, then the models of where people go, when they work and who drives the children, which read how easy each way is. The others can be fitted at any time](_static/brisbane/order.svg)
 
@@ -114,6 +114,24 @@ place the draws go too far, and the mean way to work is 21.3 km for the survey's
 **Are commutes learned too short?** The survey knows a workplace only for people who went there that day, and those who stay at home more often live further away. We gave the people who were seen the weight of
 those like them who were not: by days at home, hours, industry, sex and year. The mean way to work grows from 18.6 to 18.8 km, so hardly. Nothing here can correct for what the survey does not ask.
 
+## What kind of day it is, and whose
+
+**On a day of work or school, people stay near home for everything else.** The models of the day read what the person does that day, the age and the line of work.
+
+![In the survey, other tours go 6.2 km on a day of work or school and 7.5 on others. Trades leave for work before 7:00 on 62% of work days, health 33%, offices 29%, shops and food 27%, education 22%](_static/brisbane/who-when-where.svg)
+
+| Model | What counts |
+| --- | --- |
+| Where other tours go | a km weighs more on a day of work or school, for women and for children, and less for people who go together. Shoppers go where many shops, cafes and services are side by side |
+| How many other tours | workers who don't go to work that day go out less for leisure or to take somebody. People who live alone, and Fridays, have more meals out and visits. More places within a walk, more tours |
+| When people work | schools before the bell and until it rings again, shops later, offices longer. People who work at home on other days have shorter days at work |
+| When other tours are | women, people under 35 and workers who don't go to work that day each have their own hours |
+| Who goes out | the line of work, and how much there is within a walk |
+| Who always works from home | people who live further from the city, more often |
+
+- **The zones for these tours are drawn like those for work**, with a price on each km. So 30 zones give nearly the same distances as every zone: 6.9 and 6.8 km for leisure, 5.9 and 6.0 for shopping.
+- **Each was tried on homes that were not in the fit.** Terms stay where the model then says the choices of those homes better. Days at home for office workers did not, and is out.
+
 ## The day counts in half hours
 
 **Of 100 pupils, one leaves school between 14:00 and 14:30, and 18 in the half hour after that.** To the hour they would look the same. So a tour leaves home in one of 40 half hours, from 4:00 in
@@ -142,36 +160,36 @@ clock: depart / 2
 <summary>All 28 models (two rows hold two that share their coefficients)</summary>
 
 Rho-squared is against equal shares: 0 is no better than a throw of the dice, and 1 is a perfect guess. A model with one common answer, such as "no tours from work",
-gets a high one easily, so compare it only between versions of the same model.
+gets a high one easily, so compare it only between versions of the same model. Where a run draws 30 zones, it is over the drawn ones.
 
 | Model | Estimation | Choices | Fitted coefficients | Rho-squared |
 | --- | --- | ---: | ---: | ---: |
 | Cars owned | `long_term` | 31,695 | 62 | 0.52 |
-| Always works from home | `long_term` | 16,399 | 26 | 0.60 |
+| Always works from home | `long_term` | 16,399 | 27 | 0.60 |
 | Days a week worked from home | `long_term` | 14,849 | 30 | 0.54 |
-| Who goes to work or school, or stays in | `days` | 27,462 | 144 | 0.35 |
-| Tours to work and school | `days` | 34,148 | 16 | 0.85 |
-| Tours made together | `days` | 15,032 | 21 | 0.65 |
-| Adults, children or both | `days` | 6,220 | 25 | 0.55 |
-| Who comes along | `days` | 6,220 | 10 | 0.26 |
-| Other tours | `days` | 55,723 | 88 | 0.77 |
+| Who goes to work or school, or stays in | `days` | 27,320 | 151 | 0.36 |
+| Tours to work and school | `days` | 34,081 | 16 | 0.85 |
+| Tours made together | `days` | 14,977 | 23 | 0.65 |
+| Adults, children or both | `days` | 6,173 | 25 | 0.55 |
+| Who comes along | `days` | 6,173 | 10 | 0.26 |
+| Other tours | `days` | 55,501 | 99 | 0.77 |
 | Mode of a tour, also from work | `modes` | 58,690 | 217 | 0.59 |
 | Mode of a trip | `modes` | 113,077 | 87 | 0.35 |
 | Who drives a child to school | `rides` | 9,457 | 28 | 0.45 |
 | Who drives a child home | `rides` | 9,408 | 27 | 0.56 |
 | School | `destinations` | 12,249 | 32 | 0.48 |
-| Workplace | `destinations` | 16,138 | 45 | 0.39 |
-| Where other tours go, alone or together | `destinations` | 26,929 | 50 | 0.49 |
+| Workplace | `destinations` | 16,138 | 45 | 0.31 |
+| Where other tours go, alone or together | `destinations` | 26,929 | 56 | 0.45 |
 | Where tours from work go | `destinations` | 858 | 16 | 0.58 |
 | Where stops are | `trips` | 15,526 | 41 | 0.41 |
-| Times of school tours | `times` | 12,078 | 149 | 0.50 |
-| How long a drive to school and back takes | `times` | 5,339 | 16 | 0.43 |
-| Times of joint tours | `times` | 5,879 | 184 | 0.19 |
-| Times of other tours | `times` | 24,628 | 278 | 0.20 |
-| Times of tours from work | `times` | 1,027 | 20 | 0.22 |
-| Times of work tours | `work_times` | 22,375 | 68 | 0.23 |
-| Tours from work | `stops` | 22,267 | 35 | 0.89 |
-| Stops on the way | `stops` | 70,804 | 48 | 0.73 |
+| Times of school tours | `times` | 12,063 | 149 | 0.50 |
+| How long a drive to school and back takes | `times` | 5,335 | 16 | 0.43 |
+| Times of joint tours | `times` | 5,836 | 184 | 0.19 |
+| Times of other tours | `times` | 24,526 | 283 | 0.20 |
+| Times of tours from work | `times` | 1,026 | 20 | 0.22 |
+| Times of work tours | `work_times` | 22,322 | 80 | 0.24 |
+| Tours from work | `stops` | 22,214 | 35 | 0.89 |
+| Stops on the way | `stops` | 70,588 | 50 | 0.73 |
 
 </details>
 

@@ -13,4 +13,5 @@ parameters:   # each coefficient by itself
 - {rows: {atwork_subtour_destination: "*"}, group: each}
 fixed:
   workplace_location: ["km_25_up", "km_2_10[trades]"]   # fitted, they are a little over 0, and a longer way may not make a place more attractive
+  non_mandatory_tour_destination: ["mode_logsum", "km_25_up[eatout|othmaint|social|othdiscr]"]   # fitted, 1.2 (0.05), which may not be more than 1, and a little over 0
   atwork_subtour_destination: ["mode_logsum"]   # fitted, it is 1.03 (0.15), and it may not be more than 1

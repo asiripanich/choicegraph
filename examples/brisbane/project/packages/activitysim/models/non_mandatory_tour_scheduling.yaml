@@ -7,6 +7,9 @@ alternatives_from: tdd_alts
 files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
 prepare:
   derived:
+    woman: person.adult and person.female
+    age_18_to_34: 18 <= person.age and person.age < 35
+    worker_at_home: person.is_worker and person.num_mand == 0   # does not go to work that day
     capped_km: min(skim('CAR_DIST', 'MD', person.home_zone_id, destination), 60)
     num_mand: person.num_mand
     child: not person.adult
@@ -78,6 +81,11 @@ utilities:
   - p.tours_left_start * ((chooser.tour_count - chooser.tour_num) * alt.start)
   - p.tours_left_duration * ((chooser.tour_count - chooser.tour_num) * alt.duration)
   - p.later_tour_duration * ((chooser.tour_num > 1) * alt.duration)
+  - p.female_duration * (chooser.woman * alt.duration)
+  - p.age_18_to_34_start * (chooser.age_18_to_34 * alt.start)
+  - p.age_18_to_34_duration * (chooser.age_18_to_34 * alt.duration)
+  - p.worker_at_home_start * (chooser.worker_at_home * alt.start)
+  - p.worker_at_home_duration * (chooser.worker_at_home * alt.duration)
 labels:
   time of day: [start, end]
   duration: [duration]

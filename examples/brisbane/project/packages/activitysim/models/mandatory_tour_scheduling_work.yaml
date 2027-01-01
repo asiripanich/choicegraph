@@ -10,6 +10,14 @@ alternatives_from: tdd_alts
 files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
 prepare:
   derived:
+    education: where(person.industry == 'education', 1, 0)
+    health: where(person.industry == 'health', 1, 0)
+    shops: where(person.industry == 'retail' or person.industry == 'accom', 1, 0)
+    office: where(person.industry == 'financial' or person.industry == 'it' or person.industry == 'professional' or person.industry == 'publicAdmin' or person.industry == 'admin', 1, 0)
+    age_55_up: person.age >= 55
+    father: person.male and person.household.num_school_children > 0
+    friday: person.household.weekday == 5
+    home_days: person.home_days
     part_time: person.ptype != 1
     female: person.female
     under_35: person.age < 35
@@ -110,6 +118,18 @@ utilities:
   - p.second_start * (chooser.second * alt.start)
   - p.second_duration * (chooser.second * alt.duration)
   - p.mode_logsum * logsum.tour_mode_choice
+  - p.education_start_7_to_8 * (chooser.education and 14 <= alt.start <= 16)   # before the bell
+  - p.education_end_15_to_16_half * (chooser.education and 30 <= alt.end <= 33)
+  - p.health_start * (chooser.health * alt.start)
+  - p.health_duration * (chooser.health * alt.duration)
+  - p.health_before_7 * (chooser.health and alt.start < 14)
+  - p.shops_start * (chooser.shops * alt.start)
+  - p.office_start * (chooser.office * alt.start)
+  - p.office_duration * (chooser.office * alt.duration)
+  - p.age_55_up_duration * (chooser.age_55_up * alt.duration)
+  - p.father_duration * (chooser.father * alt.duration)
+  - p.friday_duration * (chooser.friday * alt.duration)
+  - p.home_days_duration * (chooser.home_days * alt.duration)
 labels:
   time of day: [start, end]
   duration: [duration]

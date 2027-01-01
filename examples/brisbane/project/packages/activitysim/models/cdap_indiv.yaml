@@ -23,7 +23,11 @@ utilities:
 - p.no_licence[alt] * (chooser.adult and not chooser.licence)
 - p.no_cars[alt] * household.no_cars
 - p.few_cars[alt] * household.few_cars
-- p.reach_on_foot[alt] * ((chooser.ptype == 4 or chooser.ptype == 5) * orig.reach_on_foot)
+- p.reach_on_foot[alt] * orig.reach_on_foot
+- p.construction[alt] * (chooser.is_worker and chooser.industry == 'construction')
+- p.health[alt] * (chooser.is_worker and chooser.industry == 'health')
+- p.shops[alt] * (chooser.is_worker and (chooser.industry == 'retail' or chooser.industry == 'accom'))
+- p.education[alt] * (chooser.is_worker and chooser.industry == 'education')
 availability:
   M: chooser.ptype != 4 and chooser.ptype != 5
 labels:

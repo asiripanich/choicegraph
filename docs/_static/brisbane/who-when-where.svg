@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 226" width="720" height="226" role="img" aria-label="In the survey, other tours go 6.2 km on a day of work or school and 7.5 on others. Leave for work before 7:00: offices 29%, health 33%, trades 62%, shops, food 27%, education 22%" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="226" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">A day of work keeps other tours near home, and trades start early</text>
+<text x="16.0" y="56.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">Km to other places, on a day of</text>
+<text x="300.0" y="56.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">Leaves for work before 7:00</text>
+<path d="M16,196h240" stroke="var(--cg-edge, #c9c4d4)"/>
+<path d="M46.0,196.0V112.7q0,-3.0,3.0,-3.0h54.0q3.0,0,3.0,3.0V196.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="76.0" y="105.7" text-anchor="middle" font-size="10.5">6.2</text>
+<text x="76.0" y="212.0" text-anchor="middle">Work or school</text>
+<path d="M166.0,196.0V94.6q0,-3.0,3.0,-3.0h54.0q3.0,0,3.0,3.0V196.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="196.0" y="87.6" text-anchor="middle" font-size="10.5">7.5</text>
+<text x="196.0" y="212.0" text-anchor="middle">Neither</text>
+<path d="M300,196h404" stroke="var(--cg-edge, #c9c4d4)"/>
+<path d="M310.4,196.0V152.6q0,-3.0,3.0,-3.0h54.0q3.0,0,3.0,3.0V196.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="340.4" y="145.6" text-anchor="middle" font-size="10.5">29%</text>
+<text x="340.4" y="212.0" text-anchor="middle">Offices</text>
+<path d="M391.2,196.0V146.2q0,-3.0,3.0,-3.0h54.0q3.0,0,3.0,3.0V196.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="421.2" y="139.2" text-anchor="middle" font-size="10.5">33%</text>
+<text x="421.2" y="212.0" text-anchor="middle">Health</text>
+<path d="M472.0,196.0V100.4q0,-3.0,3.0,-3.0h54.0q3.0,0,3.0,3.0V196.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="502.0" y="93.4" text-anchor="middle" font-size="10.5">62%</text>
+<text x="502.0" y="212.0" text-anchor="middle">Trades</text>
+<path d="M552.8,196.0V156.3q0,-3.0,3.0,-3.0h54.0q3.0,0,3.0,3.0V196.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="582.8" y="149.3" text-anchor="middle" font-size="10.5">27%</text>
+<text x="582.8" y="212.0" text-anchor="middle">Shops, food</text>
+<path d="M633.6,196.0V164.2q0,-3.0,3.0,-3.0h54.0q3.0,0,3.0,3.0V196.0Z" fill="var(--cg-rest, #9a96a6)"/>
+<text x="663.6" y="157.2" text-anchor="middle" font-size="10.5">22%</text>
+<text x="663.6" y="212.0" text-anchor="middle">Education</text>
+</svg>

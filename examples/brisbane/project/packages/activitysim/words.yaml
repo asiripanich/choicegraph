@@ -157,6 +157,10 @@ terms:
   workplace_location.same_zone: In the home zone
   part_time_km: Each km, for part-time workers
   female_km: Each km, for women
+  child_km: Each km, for children
+  work_or_school_km: Each km, on a day of work or school
+  together_km: Each km, for people who go together
+  many_shopping: Shopping where many places are
   home_days_km: Each km, for each day a week worked from home
   to_city: To the city centre
   home_km_to_city: Each km from home to the city centre
@@ -222,6 +226,38 @@ terms:
   student_after_covid: Students, after June 2020
   others_after_covid: People without work or school, after June 2020
   friday: On a Friday
+  friday_eatout: On a Friday, to eat out or visit
+  friday_shopping: On a Friday, to shop
+  friday_duration: On a Friday, each half hour longer
+  alone_social: Lives alone, to eat out or visit
+  home_size_shopping: Each person at home, up to 5, to shop
+  age_18_to_34: Aged 18 to 34
+  age_18_to_34_eatout: Aged 18 to 34, to eat out or visit
+  age_18_to_34_start: Aged 18 to 34, each half hour later
+  age_18_to_34_duration: Aged 18 to 34, each half hour longer
+  age_55_to_79_shopping: Aged 55 to 79, to shop
+  age_55_up_duration: Aged 55 or over, each half hour longer
+  reach_on_foot_discr: Places reached on foot, for leisure
+  reach_on_foot_rest: Places reached on foot, for errands, visits and bringing someone
+  worker_at_home_discr: Workers who don't go to work that day, for leisure
+  worker_at_home_escort: Workers who don't go to work that day, to bring someone
+  worker_at_home_start: Workers who don't go to work that day, each half hour later
+  worker_at_home_duration: Workers who don't go to work that day, each half hour longer
+  retired_discr: Two or more retired people, for leisure
+  construction: Works in construction
+  health: Works in health
+  shops: Works in a shop, cafe or hotel
+  education: Works in education
+  education_start_7_to_8: Works in education, leaves between 7:00 and 8:30
+  education_end_15_to_16_half: Works in education, leaves work between 15:00 and 17:00
+  health_start: Works in health, each half hour later
+  health_duration: Works in health, each half hour longer
+  health_before_7: Works in health, before 7:00
+  shops_start: Works in a shop, cafe or hotel, each half hour later
+  office_start: Works in an office, each half hour later
+  office_duration: Works in an office, each half hour longer
+  father_duration: Fathers of school children, each half hour longer
+  home_days_duration: Each day a week worked at home, each half hour longer
   worker_friday: Workers, on a Friday
   student_friday: Students, on a Friday
   worker_female: Women who work
