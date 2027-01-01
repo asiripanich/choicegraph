@@ -4,9 +4,6 @@ name: benchmark
 # (benchmarks/release/run.py --four-cores). Started by hand only (Actions > benchmark > Run workflow), never by a pull
 # request or a push. The figures are in each job's summary, its log and its artifact; no page changes.
 on:
-  push:  # TRIAL ONLY, removed before the pull request
-    branches: [claude/project-thread-m999n4]
-    paths: [.github/workflows/benchmark.yml]
   workflow_dispatch:
     inputs:
       ref:
@@ -31,19 +28,19 @@ defaults:
     shell: bash
 
 env:
-  REF: ${{ inputs.ref || 'v0.7.0' }}
-  REGION: ${{ inputs.region || 'bay_area' }}
+  REF: ${{ inputs.ref }}
+  REGION: ${{ inputs.region }}
 
 jobs:
   measure:
-    name: ${{ inputs.region }}, machine ${{ matrix.machine }}
+    name: ${{ inputs.region == 'san_diego' && 'San Diego' || 'Bay Area' }}, machine ${{ matrix.machine }}
     runs-on: ubuntu-24.04  # not -latest, so that figures of different months are of one system
     timeout-minutes: 360  # GitHub stops a job there anyway
     strategy:
       fail-fast: false
       max-parallel: 2  # leaves runners for the tests
       matrix:
-        machine: ${{ fromJSON(inputs.region != 'san_diego' && inputs.machines != '1' && '[1,2,3]' || '[1]') }}
+        machine: ${{ fromJSON(inputs.region == 'bay_area' && inputs.machines == '3' && '[1,2,3]' || '[1]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -87,7 +84,7 @@ jobs:
             rm -f "$work"/sandag/work/full/*.omx "$work"/sandag/work/full/maz_maz_*.csv
           fi
 
-      - name: Measure
+      - name: Measure with choicegraph benchmark
         run: |
           python3 benchmarks/release/run.py "$REF" --four-cores --trial --regions "$REGION" --work "$RUNNER_TEMP/bench"
 

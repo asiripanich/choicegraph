@@ -36,6 +36,9 @@ that is done is kept, so after a stop the same command goes on. On the Mac it ta
 
 Only a released version is measured: a release tag, or a commit with a new version that becomes it.
 
+**On GitHub's runner** (4 cores, 16 GB): Actions > benchmark > Run workflow, with a commit or tag and a region. It makes the
+data, runs `run.py --four-cores --trial`, and keeps the result as an artifact; no page changes. It never starts by itself.
+
 **The data**, once per computer, in `~/choicegraph-bench` (or `--work`):
 
 | Region | Folder | How to get it |
