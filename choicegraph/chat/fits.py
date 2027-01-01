@@ -281,7 +281,7 @@ class Fits:
             out.append(self._stands(found["standing"], found["scenario"], how))
         if found["changed"]:
             out.append(CHANGED)
-        out += _doubts(self._file(name, specification).parent)
+        out += [*_doubts(self._file(name, specification).parent), ""]
         few = set()
         for fit in found["fit"]["fits"]:
             models = ", ".join(fit["models"])
@@ -297,7 +297,6 @@ class Fits:
                     f"Log-likelihood {at['now']:,.1f} before, {at['fitted']:,.1f} fitted (nearer 0 is better), "
                     f"{at['equal_shares']:,.1f} with equal shares"
                 )
-                out += [f"  {w}" for w in fit["warnings"]]
         rows = [r for r in found["rows"] if r["model"] not in few]
         out += ["", f"Coefficients fitted (the ids start with {COEFFICIENTS}/)"]
         out += _some([_coefficient(r, words) for r in rows if r["fitted"]]) or ["- none"]

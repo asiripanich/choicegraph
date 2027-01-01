@@ -24,6 +24,7 @@ from .coefficients import CONSTANT, GROUP, NEST, TIME, Coefficient, goes_with, m
 if TYPE_CHECKING:
     from ..project import Project
 
+FIT = "fit"  # the rule of what the fit itself warned of
 FILE = "warnings.csv"  # beside what a calibration or an estimation found
 HOUR = 60.0  # minutes of riding that a constant may move by before it is doubted
 FAR = 10.0  # a coefficient of a constant this far from 0 all but decides the choice
@@ -85,7 +86,7 @@ def _signs(its) -> list[Doubt]:
                 Doubt(
                     "sign",
                     _named(odd),
-                    f"More {_WHAT[kind]} makes a choice more likely, and people avoid it: {numbers}",
+                    f"More {_WHAT[kind]} make{'' if kind == 'transfer' else 's'} a choice more likely, and people avoid it: {numbers}",
                 )
             )
     return out
@@ -225,22 +226,15 @@ def after_estimation(project: Project, folder: Path, packages: Mapping[str, str]
     said = [f"{name} (t {t:.1f})" for name, t in weak.select("coefficient", "t").iter_rows()]
     return [
         *found,
-        *_worse(folder),
+        *_of_the_fit(folder),
         *_data("weak", weak["coefficient"].to_list(), "The survey can't tell it from 0", said),
     ]
 
 
-def _worse(folder: Path) -> list[Doubt]:
-    """Fits that say what people chose less well than the values that they started from: one number in place of several."""
-    odd = []
-    for fit in json.loads((folder / "fit.json").read_text(encoding="utf-8"))["fits"]:
-        if fit["not_fitted"] is None and (at := fit["log_likelihood"])["fitted"] < at["now"] - 0.5:
-            odd.append(f"{', '.join(fit['models'])}, log-likelihood {at['fitted']:,.1f}, and {at['now']:,.1f} before")
-    says = (
-        "Says what people chose less well than the values that the model has now, as where one number takes the place of "
-        "several that differ: let each group have its own"
-    )
-    return [Doubt("worse", (), f"{says}: {_list(odd)}")] if odd else []
+def _of_the_fit(folder: Path) -> list[Doubt]:
+    """What the fit itself warned of, as that it says what people chose less well than the project's own values."""
+    fits = json.loads((folder / "fit.json").read_text(encoding="utf-8"))["fits"]
+    return [Doubt(FIT, (), _sentence(w)) for fit in fits for w in fit["warnings"]]
 
 
 def _constants(project: Project, cells: pl.DataFrame, packages: Mapping[str, str]) -> list[str]:

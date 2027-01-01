@@ -1,6 +1,5 @@
 """The steps before and after a calibration or an estimation: look, agree, try, compare and check the sense."""
 
-import json
 from dataclasses import replace
 
 import numpy as np
@@ -207,14 +206,15 @@ def test_two_fits_are_compared_where_some_read_no_fitted_coefficient(city, monke
     assert its.compare("one", "each")["models"].to_list() == ["tour_mode"] and 0 in alone
 
 
-def test_a_fit_that_says_less_than_the_values_before_it_is_warned_of(tmp_path):
-    fits = [
-        {"models": ["mode"], "not_fitted": None, "log_likelihood": {"now": -16_356.6, "fitted": at}}
-        for at in (-16_886.2, -16_252.1)
-    ]
-    (tmp_path / "fit.json").write_text(json.dumps({"fits": fits}))
-    (worse,) = sense._worse(tmp_path)
-    assert worse.says.endswith("have its own: mode, log-likelihood -16,886.2, and -16,356.6 before")
+@pytest.mark.slow
+def test_what_the_fit_warned_of_is_a_warning_too_and_is_said_once(city, capsys):
+    its = cg.Estimation(city, "modes")
+    capsys.readouterr()
+    found = its.estimate("one", parameters=[{"rows": {"tour_mode": "asc[*/walk|train]"}, "group": "one"}])
+    warned = found.warnings.filter(pl.col("rule") == "fit")["says"].to_list()
+    assert any("is below the" in w and "fits worse than their own" in w for w in warned)
+    assert capsys.readouterr().out.count("fits worse than their own") == 1
+    assert Chat(city).estimate("modes", "one").count("fits worse than their own") == 1
 
 
 @pytest.mark.slow

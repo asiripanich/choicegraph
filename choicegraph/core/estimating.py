@@ -137,7 +137,8 @@ def say_sense(found: bundles.Survey, folder: Path, say: Callable[[str], None] = 
         Project(found.project, build=False), folder, {m.model: m.package for m in found.models}
     )
     sense.write(folder, doubts)
-    for line in sense.lines(doubts):
+    its = [d for d in doubts if d.rule != sense.FIT]  # the fit has said the others already
+    for line in sense.lines(its) if its or not doubts else ():
         say(mark("care", line) if doubts else line)
 
 
