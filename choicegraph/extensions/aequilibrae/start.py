@@ -35,6 +35,7 @@ class Load(NamedTuple):
 class Start(NamedTuple):
     volumes: list[np.ndarray]  # by class, vehicles on each link
     loads: list[Load]  # what the volumes are a mean of
+    turning: np.ndarray  # by class, the minutes that these vehicles spend at turns
 
 
 def still_there(was: np.ndarray, now: np.ndarray) -> float:
@@ -75,6 +76,8 @@ def assignment(start: Start | None) -> Any:
             self._times = [load.time for load in start.loads] if start else []
             self._now = np.array([load.share for load in start.loads] if start else [1.0])
             self._aims = [np.zeros(1), np.zeros(1)]  # what the last two steps headed for, as shares of the loads
+            # AequilibraE adds the minutes at turns up path by path, so it doesn't know those of the start
+            self._unknown = start.turning.copy() if start else np.zeros(len(self.traffic_classes))
             if start:
                 for inputs, volumes in zip(self.inputs.values(), start.volumes, strict=True):  # in the classes' order
                     inputs.driver = _First(inputs, volumes)
@@ -84,12 +87,19 @@ def assignment(start: Start | None) -> Any:
             if self.iter == 0 and start:
                 return  # the times of the empty roads, which nothing is loaded at
             if self.iter > 1:
+                self._unknown *= 1 - self.stepsize  # as a step leaves of the start's volumes
                 n = len(self._times)
                 parts = [np.eye(n)[-1], *(np.pad(aim, (0, n - len(aim))) for aim in self._aims)]
                 aim = np.asarray(sum(beta * part for beta, part in zip(self.betas, parts, strict=True)))
                 now = np.pad(self._now, (0, n - len(self._now)))
                 self._now, self._aims = (1 - self.stepsize) * now + self.stepsize * aim, [aim, self._aims[0]]
             self._times.append(self.congested_time.astype(np.float32))
+            self.fw_total_turn_cost += sum(c.pce * m for c, m in zip(self.traffic_classes, self._unknown, strict=True))
+
+        def turning(self) -> list[float]:
+            """By class, the minutes that its vehicles spend at turns."""
+            known = (c.results.total_turn_penalty for c in self.traffic_classes)
+            return [float(k + m) for k, m in zip(known, self._unknown, strict=True)]
 
         def loads(self) -> list[Load]:
             return greatest(self._now, self._times, KEPT)
@@ -108,7 +118,10 @@ def cheapest(times: list[np.ndarray], groups: bool = False, through: str = "") -
         def execute(self):
             self._prepare_assignment()
             classes = list(zip(self.inputs.values(), self.traffic_classes, strict=True))
-            self.volumes = [[self._load(inputs, c, time) for inputs, c in classes] for time in times]
+            self.volumes, self.turning = [], []
+            for time in times:
+                self.volumes.append([self._load(inputs, c, time) for inputs, c in classes])
+                self.turning.append([float(c.results.total_turn_penalty) for _, c in classes])
 
         def _load(self, inputs, c, time: np.ndarray) -> np.ndarray:  # as each iteration does
             inputs.update_costs(time, c.fixed_cost)

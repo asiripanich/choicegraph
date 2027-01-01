@@ -249,18 +249,27 @@ def test_top_level_exports_only_the_project_api():
         [
             "ChoicegraphError",
             "DataError",
+            "EstimationResult",
             "NotRun",
             "SpecError",
             "SkimStore",
             "convert_omx",
             "export_omx",
             "World",
+            "Calibration",
+            "CalibrationResult",
+            "Estimation",
             "ChoiceLog",
             "Project",
             "RunResult",
+            "RunComparison",
+            "StudyResult",
+            "compare",
             "load",
+            "load_study",
             "resume",
             "run",
+            "study",
         ]
     )
     assert not hasattr(choicegraph, "compile_model")

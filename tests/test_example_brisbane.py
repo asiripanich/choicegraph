@@ -326,10 +326,19 @@ def _road(rows: list[tuple[int, int, str, float]], **more: object) -> pl.DataFra
     """Links that go both ways: from, to, class and kilometres, at a kilometre a minute."""
     rows = rows + [(b, a, kind, km) for a, b, kind, km in rows]
     links = pl.DataFrame(rows, schema=["from_node", "to_node", "class", "km"], orient="row")
-    about = {"name": None, "ramp": False, "one_way": False, "toll": 0.0, "capacity": 100.0, "alpha": 0.15} | more
+    about = {
+        "name": None,
+        "ramp": False,
+        "one_way": False,
+        "toll": 0.0,
+        "capacity": 100.0,
+        "alpha": 0.15,
+        "queue": 0.0,
+    } | more
     kind = {"name": pl.String}
     return links.with_columns(
-        link_id=pl.int_range(1, len(rows) + 1), free_flow_time=pl.col("km"), empty_time=pl.col("km"),
+        link_id=pl.int_range(1, len(rows) + 1), free_flow_time=pl.col("km"),
+        **{f"{what}_{p}": pl.col("km") * (what == "empty") for what in ("empty", "wait") for p in ("EA", "AM", "MD", "PM", "EV")},
         **{k: pl.lit(v, dtype=kind.get(k)) for k, v in about.items()},
     )  # fmt: skip
 
@@ -391,6 +400,59 @@ def test_a_toll_is_paid_once_each_way(scripts):
     made = loads.tolls(links, nodes)
     assert made["toll"].sum() == pytest.approx(2 * dollars * loads.MINUTES)
     assert made["toll"][0] == pytest.approx(dollars * loads.MINUTES / 4)
+
+
+def _crossing(of: str = "primary", other: str = "primary") -> tuple[pl.DataFrame, pl.DataFrame, list]:
+    """Two roads that cross at 10: from 1 in the west to 2 in the east, and from 3 in the north to 4 in the south. With a light there."""
+    links = _road([(1, 10, of, 0.5), (10, 2, of, 0.5), (3, 10, other, 0.5), (10, 4, other, 0.5)], speed=60.0)
+    nodes = pl.DataFrame({"node": [10, 1, 2, 3, 4], "x": [0.0, -500, 500, 0, 0], "y": [0.0, 0, 0, 500, -500]})
+    return links.drop(r"^wait_.*$"), nodes, [[0.0, 0.0], [5000.0, 0.0]]
+
+
+def test_a_road_waits_at_the_lights_it_comes_to(scripts):
+    pytest.importorskip("geopandas")
+    import lights
+    import numpy as np
+
+    links, nodes, points = _crossing()
+    made = lights.add(links, nodes, np.array(points))
+    comes = pl.col("to_node") == 10
+    assert set(made.filter(comes)["phases"]) == {4} and set(made.filter(~comes)["phases"]) == {0}
+    assert made.filter(comes)["wait_MD"].to_numpy() * 60 == pytest.approx(0.5 * 120 * 0.55**2)
+    assert made.filter(comes)["wait_EV"].to_numpy() * 60 == pytest.approx(0.5 * 60 * 0.55**2)
+    assert set(made.filter(~comes)["wait_MD"]) == {0}
+    links, nodes, points = _crossing(other="tertiary")
+    made = lights.add(links, nodes, np.array(points)).filter(comes)
+    assert set(made["phases"]) == {3}
+    assert (
+        made.filter(pl.col("class") == "tertiary")["wait_MD"][0]
+        > made.filter(pl.col("class") == "primary")["wait_MD"][0]
+    )
+    alone = lights.add(links.filter(pl.col("class") == "primary"), nodes, np.array(points))
+    assert set(alone["phases"]) == {0}  # a light for people on foot
+
+
+def test_a_right_turn_at_lights_waits_for_its_arrow(scripts):
+    pytest.importorskip("geopandas")
+    import lights
+    import numpy as np
+
+    links, nodes, points = _crossing()
+    lit = lights.add(links, nodes, np.array(points))
+    made = lights.turns(lit, lit, lit.select("link_id", part_of="link_id"), nodes, np.array(points))
+    assert set(made.select("from_node", "via_node", "to_node").iter_rows()) == {
+        (1, 10, 4), (4, 10, 2), (2, 10, 3), (3, 10, 1)
+    }  # fmt: skip
+    assert made["wait_AM"].to_numpy() * 60 == pytest.approx(60 * ((1 - lights.ARROW) ** 2 - 0.55**2))
+    assert set(made["wait_EV"]) == {0}
+
+
+def test_a_full_road_at_lights_has_the_queue_of_the_handbook(scripts):
+    """A cycle of 120 seconds and 900 vehicles an hour: 14.85 seconds for the red, and 30 for the rounds that leave cars behind."""
+    pytest.importorskip("geopandas")
+    import lights
+
+    assert lights.queue(120, 0.45, 900) == pytest.approx(14.85 + 30)
 
 
 def test_trucks_start_and_end_where_the_homes_and_the_jobs_are(scripts):
@@ -508,7 +570,9 @@ def test_everyone_on_a_joint_tour_boards(scripts, tmp_path, monkeypatch):
             (tmp_path / folder).mkdir(parents=True, exist_ok=True)
             pl.DataFrame(table).with_columns(weight=1.0).write_parquet(tmp_path / folder / f"{name}.parquet")
     monkeypatch.setattr(check, "HERE", tmp_path)
-    monkeypatch.setattr(check, "tickets", lambda book: pl.DataFrame({"group": ["8:30 to 15:00"], "seen": [6.0]}))
+    monkeypatch.setattr(
+        check, "tickets", lambda book: pl.DataFrame({"group": ["8:30 to 15:00"], "kind": ["bus"], "seen": [6.0]})
+    )
     none = pl.DataFrame(schema={"measure": pl.String, "group": pl.String, "seen": pl.Float64, "model": pl.Float64})
     for name in ("commutes", "cars"):
         monkeypatch.setattr(check, name, lambda project, run, work: none)

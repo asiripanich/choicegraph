@@ -29,6 +29,7 @@ prints the same options.
 | [`list`](#list) | each run's run.json | lists the project's saved runs |
 | [`prune`](#prune) | the runs | frees disk, only what you ask for |
 | [`status`](#status) | a saved run and the YAML | says which steps of a saved run an edit made stale |
+| [`validate`](#validate) | the saved base run | compares it with data that no calibration or estimation used |
 | [`compare`](#compare) | saved runs | puts the results of scenarios beside their base run's |
 | [`compare activitysim`](#compare-activitysim) | a finished ActivitySim run | lists the choices that differ from ActivitySim's, model by model |
 | [`calibrate`](#calibrate) | everything | moves coefficients until the summaries you name meet their targets |
@@ -126,6 +127,7 @@ Checks a project without its data, and with [`--data`](#check-the-data) its data
 | `--blocks` | also show the phase of each step in [a run in blocks](workers-memory-chunks.md#blocks-blocks), and what such a run cannot do |
 | `--calibration NAME` | also check [a calibration](calibration.md#2-check-it), print what it will do, and write its `parameters.csv`, a row for every cell that may move |
 | `--estimation NAME` | check [an estimation](estimation.md) and its survey project instead |
+| `--validation` | check [the validation file](validation.md) and its CSVs instead, with no run |
 | `--packages`, `--flow`, `--scenario`, `--option`, `--sample`, `--inputs-dir`, `--skims-dir` | check what a run with them would read ([shared flags](#every-command)). Without `--scenario`, each scenario's file is only read, and a line names them |
 
 What it checks:
@@ -223,6 +225,8 @@ my_project: 1 warning
 Every household is looked at, also when `sample:` in project.yaml takes fewer. `--sample` takes those you name. Loading runs the project's own `python:` and `data:`
 functions, as a run does. When the plain check finds a problem, the data is not loaded: fix that first.
 
+The app does the same from [Project › Input tables](ui-project.md#check-the-data).
+
 ## config
 
 Prints each setting of project.yaml as it resolves over the projects it [extends](concepts/changing-a-project.md#extending-another-project), and
@@ -296,13 +300,13 @@ agent skills (for writing specs and projects): choicegraph skills install my_cit
 ```console
 $ choicegraph new my_city --from brisbane
 $ cd my_city
-$ choicegraph fetch --all --run      # about 520 MB
+$ choicegraph fetch --all --run      # about 540 MB
 $ choicegraph run
 ```
 
 | example | what it is | download |
 |---|---|---|
-| `brisbane` | South East Queensland with road traffic, estimations and calibrations | 520 MB |
+| `brisbane` | South East Queensland with road traffic, estimations and calibrations | 540 MB |
 | `bay-area-roads` | MTC's small example with road traffic and transit lines | 22 MB |
 | `mtc-extended`, `arc`, `mwcog`, `semcog` | ActivitySim's examples: San Francisco with vehicles, Atlanta, Washington, Southeast Michigan | 60 MB |
 | `psrc` | ActivitySim's example of Seattle | 90 MB |
@@ -467,6 +471,7 @@ $ choicegraph estimate modes my_project --compare car_nest           # beside th
 
 | option | meaning |
 |---|---|
+| `--look [COLUMN]`, `--coefficients` | fit nothing: [where the saved base run is furthest from the survey](estimation.md#7-try-another-way-to-write-the-model), or what each group of a column chose; the coefficients, what each is of and worth in minutes of riding |
 | `--accept` | make the values of the last fit the project's own, without fitting again, and leave their errors in `estimations/NAME/covariance.csv` for a [study](studies.md#coefficients-that-you-estimated) |
 | `--bundle-only` | write what each model computes on the survey, and fit nothing |
 | `--new NAME` | make a [specification](compare-specifications.md), a copy of the project's model to change, or of the `--specification` that is named. `--model MODEL` says which model of the estimation, and can be given again |
@@ -561,6 +566,18 @@ and the steps it did not get to are stale (`did not run`). Without a checkpoint 
   stale too. When the code does not name the model outright, as with `f"{purpose}_location"`, an edit to any model does.
 
 </details>
+
+## validate
+
+Compares the saved base run with the data of `validation/validation.yaml`, and writes a report into the run's
+`validation/` folder. It runs no model. [Validation](validation.md) is the guide.
+
+```console
+$ choicegraph validate
+```
+
+It takes a project folder (default: the one here) and no option. It exits with 1 when a measure could not be compared, and
+with 0 when every one was, whether inside its limit or not.
 
 ## trace
 
@@ -850,6 +867,8 @@ $ choicegraph calibrate work_modes --accept        # make what it found the proj
 | `--passes N` | reruns at most (default: the file's `passes:`, or 6) |
 | `--resume` | [carry on](calibration.md#carry-on-a-calibration-that-stopped) from the last pass, with the options the run had. `--passes` counts the ones done too |
 | `--accept` | run nothing: write the moved cells into [the project's own coefficients](calibration.md#5-keep-it) and delete the scenario. Refused when one of those cells was edited since |
+| `--look [COLUMN]`, `--moves` | run nothing: [the targets and the survey beside the saved base run](calibration.md#look-before-you-calibrate), or what each group of a column chose; how far each shift may go, and what that is worth in minutes of travel |
+| `--compare [TRY [TRY]]` | run nothing: list the [tries](calibration.md#try-it-in-several-ways), and two of them row by row |
 | `--name RUN` | the saved run's name, instead of the calibration's |
 | `--sample`, `--inputs-dir`, `--skims-dir`, `--option`, `--cores` | for the passes and the saved run ([shared flags](#every-command)) |
 
@@ -1084,7 +1103,7 @@ same command by itself and talks to it over standard input and output. Nothing l
 | `coefficients` | the coefficients of one model, with their values and what each is of |
 | `write_scenario` | writes a new file of `scenarios/`, checked first, and says each number before and after. A change can be for [one group of people](one-group.md) |
 | `name_group` | adds a group of people to `segments.yaml`, by what is known of them before a run |
-| `run_scenario` | runs it, and the project as it is first where that has no run yet |
+| `run_scenario` | runs it, and the project as it is first where that has no run yet; [with several seeds](ai-chat.md#how-sure-is-it) when you ask how sure it is |
 | `run_status`, `stop_run` | how far a run is; stops one that the chat started |
 | `open_app` | opens [the app](ui.md) on this computer, on the results of a run or on [one of their maps](ai-chat.md#straight-to-a-map): a road, a transit line, or an area |
 | `network_map` | what the roads or the transit lines carry, or how that changes, on [a map in the chat](ai-chat.md#roads-and-lines-on-a-map) where the program can show one |

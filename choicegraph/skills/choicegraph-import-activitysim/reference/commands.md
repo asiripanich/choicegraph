@@ -9,13 +9,13 @@ Each command with its options, as `choicegraph COMMAND --help` prints them.
 ```text
 usage: choicegraph [-h] [--version]
                    {graph,ui,mcp,check,estimate,config,list,prune,compare,compare
-                   activitysim,calibrate,new,copy,promote,import,trace,fetch,status,compile,run,tune,benchmark,study,find,explain,coefficients,spec,tables,schema,skills}
+                   activitysim,calibrate,new,copy,promote,import,trace,fetch,status,validate,compile,run,tune,benchmark,study,find,explain,coefficients,spec,tables,schema,skills}
                    ...
 
 Declare, check, draw, run and explain choice models.
 
 positional arguments:
-  {graph,ui,mcp,check,estimate,config,list,prune,compare,compare activitysim,calibrate,new,copy,promote,import,trace,fetch,status,compile,run,tune,benchmark,study,find,explain,coefficients,spec,tables,schema,skills}
+  {graph,ui,mcp,check,estimate,config,list,prune,compare,compare activitysim,calibrate,new,copy,promote,import,trace,fetch,status,validate,compile,run,tune,benchmark,study,find,explain,coefficients,spec,tables,schema,skills}
     graph               draw the model system: entities, links, models, inputs and run order
     ui                  open the project in the app, in your browser: the run order, each model's
                         utilities and coefficients
@@ -49,6 +49,8 @@ positional arguments:
     fetch               download the data files that the project lacks, from the addresses in its
                         project.yaml
     status              which steps of a saved run an edit made stale; no data is loaded
+    validate            compare the saved base run with data that no calibration or estimation
+                        used, and write a report
     compile             build the kernels the project's models need, so that runs start warm; no
                         data is loaded
     run                 run the project in its run order
@@ -137,7 +139,7 @@ options:
 usage: choicegraph check [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME|FILE]
                          [--calibration NAME] [--option OPTION] [--data] [--sample N|PERCENT|IDS]
                          [--inputs-dir FOLDER] [--skims-dir FOLDER] [--blocks] [-v]
-                         [--estimation NAME]
+                         [--estimation NAME] [--validation]
                          [project]
 
 positional arguments:
@@ -175,6 +177,9 @@ options:
   --estimation NAME     check estimations/NAME/estimation.yaml and its survey project instead:
                         that each model can be computed alone, that the survey's files hold what
                         was observed, and which coefficients would be fitted
+  --validation          check validation/validation.yaml instead, from the files alone: its keys,
+                        its CSVs, the summaries and traffic counts it names. `choicegraph
+                        validate` compares a saved run with it
 ```
 
 ### choicegraph estimate
@@ -182,7 +187,8 @@ options:
 ```text
 usage: choicegraph estimate [-h]
                             [--bundle-only | --accept | --keep-as SCENARIO | --new SPECIFICATION | --compare [SPECIFICATION ...]]
-                            [--specification SPECIFICATION] [--model MODEL]
+                            [--specification SPECIFICATION] [--model MODEL] [--look [COLUMN]]
+                            [--coefficients]
                             name [project]
 
 positional arguments:
@@ -211,6 +217,11 @@ options:
                         kept as a specification
   --model MODEL         with --new: a model of the estimation to write another way; give it again
                         for more (default: the first)
+  --look [COLUMN]       run nothing: by which columns the saved base run is furthest from the
+                        survey; with a column, what its groups chose in the survey and in the run
+                        (distance is one)
+  --coefficients        run nothing: the coefficients of the models, what each is of and worth in
+                        minutes of travel
 ```
 
 ### choicegraph config
@@ -357,7 +368,7 @@ options:
 ```text
 usage: choicegraph calibrate [-h] [--option OPTION] [--sample N|PERCENT|IDS] [--inputs-dir FOLDER]
                              [--skims-dir FOLDER] [--passes N] [--resume] [--name NAME] [--accept]
-                             [--cores N]
+                             [--look [COLUMN]] [--moves] [--compare [TRY ...]] [--cores N]
                              NAME [project]
 
 positional arguments:
@@ -379,9 +390,19 @@ options:
   --resume              carry on from the last pass of this calibration, when it was stopped,
                         failed or used up its passes; --passes counts the ones done too, and the
                         run's options (--sample) are the ones it had
-  --name NAME           the run's name: saved to runs/NAME (default: the calibration's name)
+  --name NAME           the run's name: saved to runs/NAME (default: the calibration's name). With
+                        --look, the saved run to look at
   --accept              run nothing: make the coefficients the calibration found the project's
                         own, cell by cell, and take its scenario away
+  --look [COLUMN]       run nothing: the targets beside the saved base run (beside its own run,
+                        for a try that has one) and, where the calibration has a survey, by which
+                        columns the model is furthest from it; with a column, what its groups
+                        chose in the survey and in the run (distance is one)
+  --moves               run nothing: what may move and how far, and what that is worth in minutes
+                        of travel
+  --compare [TRY ...]   run nothing: list the tries of the calibration with what each found, and
+                        two that are named row by row (a try is calibrations/NAME/tries/TRY.yaml,
+                        and is run as NAME.TRY)
   --cores N             the cores the run may use in all: every thread pool (Numba, BLAS, OpenMP,
                         Polars) and every process (--workers, blocks at once, the shared phase,
                         kernel compiling) is held to N; --cores 1 is one process on one thread, on
@@ -536,6 +557,25 @@ options:
   --scenario NAME|FILE  the scenario to compare the run with (default: the scenario the run ran,
                         if any)
   --json                print the stale steps as JSON
+```
+
+### choicegraph validate
+
+```text
+usage: choicegraph validate [-h] [project]
+
+Compare the saved base run with the data of validation/validation.yaml: shares and totals of a
+survey or a census, and traffic counts. No model runs and no coefficient moves. It writes
+report.html, measures.csv and rows.csv into the run's validation/ folder. Data that a calibration
+or an estimation used is shown apart and not counted. Only a base run is validated, never a
+scenario's. `check` finds mistakes in files and `compare activitysim` compares choices with
+ActivitySim's; `validate` compares with the real world.
+
+positional arguments:
+  project     project folder (default: the project this folder is in)
+
+options:
+  -h, --help  show this help message and exit
 ```
 
 ### choicegraph compile

@@ -17,4 +17,7 @@ run:
 - activitysim.outputs
 skims: [../../project/inputs/skims.omx, ../../project/inputs/other_traffic.omx]
 inputs:
-  links: null    # the cars don't go on the roads here
+  links: null    # the cars don't go on the roads here, nor the riders on the lines
+  turns: null
+  transit_segments: null
+  walk_links: null

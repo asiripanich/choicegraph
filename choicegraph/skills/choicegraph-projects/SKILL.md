@@ -1,6 +1,6 @@
 ---
 name: choicegraph-projects
-description: Set up and run a choicegraph project - make one with `choicegraph new`, point it at data with `inputs:`, set constants and options, arrange the run order, run it, read and explain the results, compare scenarios, study uncertainty, calibrate or estimate coefficients, open it in the app, and deal with a run that is slow, runs out of memory or fails. Use when starting a project, wiring in data, running or rerunning one, asking why a result came out as it did, matching targets or a survey, or finding why a run failed.
+description: Set up and run a choicegraph project - make one with `choicegraph new`, point it at data with `inputs:`, set constants and options, arrange the run order, run it, read and explain the results, compare scenarios, study uncertainty, calibrate or estimate coefficients, validate the base run, open it in the app, and deal with a run that is slow, runs out of memory or fails. Use when starting a project, wiring in data, running or rerunning one, asking why a result came out as it did, matching targets or a survey, or finding why a run failed.
 ---
 
 # Set up and run a choicegraph project
@@ -24,6 +24,7 @@ Read a reference page when you need its rules, not all of them first:
   how sure one is, several models, a loop; `reference/calibration-file.md`: every key of `calibration.yaml`, and how it works.
 - `reference/estimation.md`: fit coefficients to a survey's choices with `choicegraph estimate` (experimental);
   `reference/estimation-models.md`: destinations, tour schedules, day patterns, joint tours, stops and vehicles; `reference/compare-specifications.md`: a model written in several ways, which one fits best, and making it the project's.
+- `reference/validation.md`: `choicegraph validate`, the base run beside data that no calibration or estimation used.
 - `reference/explain.md`: ask why choosers chose what they chose, what would change it, and what cannot be explained.
 - `reference/ui.md`: the app, `choicegraph ui` (experimental), and what it writes; `reference/ui-project.md`, `reference/ui-model.md`, `reference/ui-run.md`, `reference/ui-results.md`, `reference/ui-map.md`: its tabs, and a change on a map.
 
@@ -81,10 +82,7 @@ inputs:                         # which file of inputs/ fills which table
 sample: 10%                     # only when not all households: 5000, 10%, a list of ids or a file of them
 ```
 
-Leave out what has its default (`seed: 0`, `method: eet`; the ActivitySim starters set `method: monte_carlo`, to draw as
-ActivitySim does). This machine's settings go in `local.yaml`, which is not in Git, and nowhere else: its folders
-(`inputs_dir:`, `skims_dir:`, `runs_dir:`), `memory:`, `cores:`, `chunk_mb:` and `heartbeat:`. A key that `check` does not know stops it,
-with a message: do what it says.
+Leave out what has its default (`seed: 0`, `method: eet`; the ActivitySim starters set `method: monte_carlo`, to draw as ActivitySim does). This machine's settings go in `local.yaml`, which is not in Git, and nowhere else: its folders (`inputs_dir:`, `skims_dir:`, `runs_dir:`), `memory:`, `cores:`, `chunk_mb:` and `heartbeat:`. A key that `check` does not know stops it, with a message: do what it says.
 
 ### Change a model
 
@@ -112,13 +110,9 @@ Write `PACKAGE.STEP` when two packages have a step of that name. `check` says to
 
 ### The other keys
 
-- **The run order is `run:` in `project.yaml`** (packages, `package.stage`, `loop:`), never in a
-  `package.yaml`. It is the only list of packages: one it does not name does **not run**, and `choicegraph check` says
-  so when its folder is in `packages/`.
-- **Several run orders:** `run:` may be a mapping of names to lists; the first is the default and
-  `--flow NAME` picks another (`reference/loops.md` and `choicegraph run --help`).
-- **A demand and supply loop** is an entry of `run:` (`- loop: {name, max_iterations, until, steps}`);
-  `reference/loops.md` has every key.
+- **The run order is `run:` in `project.yaml`** (packages, `package.stage`, `loop:`), never in a `package.yaml`. It is the only list of packages: one it does not name does **not run**, and `choicegraph check` says so when its folder is in `packages/`.
+- **Several run orders:** `run:` may be a mapping of names to lists; the first is the default and `--flow NAME` picks another (`reference/loops.md` and `choicegraph run --help`).
+- **A demand and supply loop** is an entry of `run:` (`- loop: {name, max_iterations, until, steps}`); `reference/loops.md` has every key.
 - **What a run keeps** is `save:`, such as `save: {reasons: 1%, checkpoints: all}` (default: no reasons, and checkpoints after each stage of a run that scenarios start from). `state: false`
   there keeps the results only (`outputs/`, and shadow prices), which saves most of the disk, but that run can't be explained,
   resumed or loaded again, and no scenario's loop can start from its road times: keep the base run whole. `margin: true`
@@ -151,7 +145,7 @@ To compare shadow pricing methods, give a scenario `steps: {school_location: {sh
    **Report a change with its range. A line marked `?` may be chance: never report it as an effect of the scenario.** One marked `*` (traffic, transit
    riders) has no range: run both with `--seeds 4` for one (saved to `runs/base/seed_K/` and `runs/NAME/seed_K/`). The range holds chance alone, not how
    sure the coefficients and inputs are: say so, and see the next section. The tables are in `runs/NAME/compare/`. It stops when the two runs are of
-   another sample or seed. `--models` adds what every model chose, and `choicegraph compare A,B,C` puts several side by side, each beside the scenario that it `extends:`, else the project.
+   another sample or seed. `--models` adds what every model chose, and `choicegraph compare A,B,C` puts several side by side, each beside the scenario that it `extends:`, else the project. In a notebook or a script, `choicegraph.compare(".", ["A", "B"])` gives the same tables as Polars data frames (`found.totals`, `found.summaries[NAME]`, `found.models[NAME]`), with the remarks in `found.notes`.
 4. **Who gains from it:** `choicegraph compare NAME --benefits`, in money and minutes a day by income, or `--by persons.age` (`reference/who-gains.md`). It needs `method: eet` and a `benefits:` block in the trip mode choice. Report the minutes and the share of income beside the money, and what is left out: costs of the scenario, tolls and fares received, crashes, emissions.
 5. Whom does it help? Name a part of the population in `segments.yaml` (`low_income: {households: income < 50000}`) and add `--segment low_income`: no run is made again (`reference/segments.md`). `--parts` says how much each of its changes did, on average over their orders.
 6. What must a toll or a fare be to reach a goal? Don't try scenarios by hand: `choicegraph find costPerMile --between 18 73 --until 'trip_mode_choice[AUTO]' --is -5%` makes 4 to 10 runs, in the background (`reference/find-a-value.md`). Report the value **with its range**; on exit code 1 no value gives the goal: say the nearest.
@@ -178,40 +172,41 @@ vary:
 
 1. `choicegraph study NAME --plan` checks it and says how many runs it takes; `choicegraph study NAME --runs 5` tries it.
 2. `choicegraph study NAME` makes the runs. It is a long command: run it in the background, and don't edit the project
-   meanwhile. Stopped, it carries on when it is given again without `--again`; a higher `--runs` adds runs.
+   meanwhile. Stopped, it carries on when it is given again without `--again`; a higher `--runs` adds runs. In Python, `choicegraph.study(".", "NAME")` does the same and gives tables (`done.ranges["totals"]`); `choicegraph.load_study("runs/NAME")` opens one that ran.
 3. Report the range beside the project's own value, and what moves it most. **Never report `moved most by` for a line with a
    `?`**, and say which numbers were varied: what the study does not vary is not in the range.
 
-Ask the user for the ranges, or say that they are your own guess: they decide the answer. For coefficients that were fitted prefer `estimations:`, which reads the
-`estimations/NAME/covariance.csv` that `choicegraph estimate NAME --accept` writes.
+Ask the user for the ranges, or say that they are your own guess: they decide the answer. For coefficients that were fitted prefer `estimations:`, which reads the `estimations/NAME/covariance.csv` that `choicegraph estimate NAME --accept` writes.
 
-To see it, the Results tab of `choicegraph ui` puts several studies side by side: what each varies, the ranges, and each run behind a number.
+The Results tab of `choicegraph ui` puts several studies side by side, with each run behind a number.
 
 ## A calibration
 
 A calibration is one folder, `calibrations/NAME/`, with `calibration.yaml` and its target CSVs. `targets:` holds each target: a `summary:` written there with
-`file:` (a CSV beside it with the summary's group columns and `target`) and `tolerance:`, or the name of a summary that has a target in
-`models/summaries.yaml` (every run then prints `targets: NAME: N of M target rows inside`). With a survey project (the one an estimation reads), write
-`survey: ../../../survey` at the top and leave `file:` out: each target with a `tolerance:` is then worked out from the survey, `n` included (`survey:
-{project: ..., weights: {tours: COLUMN}}` with expansion weights, which a count or a sum needs). When you have only numbers from a survey, give the CSV an `n`
-column: all the observations of the row's group (every work tour of the car group, not the ones by bike). The row is then held no tighter than twice its
-sampling error, and `check` warns where that error is 25% of the target or more. **Tell the user about those rows and let them choose**: keep them, leave a row
-out with `no` in a `use` column, or take small groups together. A target that no probabilities give (a Python summary, a `min` or `max`, trips by the mode of
-their tour) needs `link: TARGET` on the entry of `parameters:` that moves it (`link: {target: TARGET, direction: down}` when a higher coefficient lowers it):
-each pass then reruns the models and counts it, with drawing noise, so keep its tolerance above that noise. Name columns under the summary's `reads:`, not
-whole tables, or a pass runs too far. `parameters:` names the coefficient cells to move (`rows: {model: "name[index/alt]"}` patterns with `*` and `a|b`, or
-`{re: "..."}`), with `group:`, `move:`, `bounds:` and `keep_sign:` (and `link:`, the target rows a parameter follows, for such a target and for `method:
-log_ratio`; else `newton`, the default, needs none). `run: {through: MODEL}` says where a pass stops; left out, it stops after the last model a target needs.
-Check it with `choicegraph check . --calibration NAME` (it writes every parameter to `calibrations/NAME/parameters.csv`), run `choicegraph calibrate NAME`,
-read `runs/NAME/calibration/report.html`. The result is the scenario `NAME`; nothing in the project changes until `choicegraph calibrate NAME --accept`, which
-writes the project's own coefficients CSV, or, for a parent's or an extension's CSV, `coefficients/<model>.csv` with the moved rows, named under
-`coefficients:` in project.yaml. Try one on a few households with `--sample 10%`; write counts for the whole population, as a sample's are held to its share.
-One that was stopped, or used up its passes, goes on with `choicegraph calibrate NAME --resume` (`--passes N` counts the ones done too), also after a target
-was changed. At the end it says how far each shift could be off before the targets showed it (`could_be_off` in `shifts.csv`), and warns of those the targets
-barely hold: **tell the user of these, even when every target is met**, as another value would meet them too. Add a target that tells them apart, or leave one
-out. Set `move:` and `bounds:` for a coefficient that is no constant (the default range, 5 either way, is made for constants; a nest's scale `mu[NEST]` keeps
-its valid range by itself), and leave time and cost as they were estimated. What each kind of model can be calibrated to is in
-`reference/calibration-targets.md`.
+`file:` (a CSV beside it with the summary's group columns and `target`) and `tolerance:`, or the name of a summary that has a target in `models/summaries.yaml`
+(every run then prints `targets: NAME: N of M target rows inside`). With a survey project (the one an estimation reads), write `survey: ../../../survey` at the
+top and leave `file:` out: each target with a `tolerance:` is then worked out from the survey, `n` included (`survey: {project: ..., weights: {tours: COLUMN}}`
+with expansion weights, which a count or a sum needs). When you have only numbers from a survey, give the CSV an `n` column: all the observations of the row's
+group (every work tour of the car group, not the ones by bike). The row is then held no tighter than twice its sampling error, and `check` warns where that
+error is 25% of the target or more. **Tell the user about those rows and let them choose**: keep them, leave a row out with `no` in a `use` column, or take
+small groups together. A target that no probabilities give (a Python summary, a `min` or `max`, trips by the mode of their tour) needs `link: TARGET` on the
+entry of `parameters:` that moves it (`link: {target: TARGET, direction: down}` when a higher coefficient lowers it): each pass then reruns the models and
+counts it, with drawing noise, so keep its tolerance above that noise. Name columns under the summary's `reads:`, not whole tables, or a pass runs too far.
+`parameters:` names the coefficient cells to move (`rows: {model: "name[index/alt]"}` patterns with `*` and `a|b`, or `{re: "..."}`), with `group:`, `move:`,
+`bounds:` and `keep_sign:` (and `link:`, the target rows a parameter follows, for such a target and for `method: log_ratio`; else `newton`, the default, needs
+none). `run: {through: MODEL}` says where a pass stops; left out, it stops after the last model a target needs. Check it with `choicegraph check . --calibration
+NAME` (it writes every parameter to `calibrations/NAME/parameters.csv`), run `choicegraph calibrate NAME`, read `runs/NAME/calibration/report.html`. The result
+is the scenario `NAME`; nothing in the project changes until `choicegraph calibrate NAME --accept`, which writes the project's own coefficients CSV, or, for a
+parent's or an extension's CSV, `coefficients/<model>.csv` with the moved rows, named under `coefficients:` in project.yaml. Try one on a few households with
+`--sample 10%`; write counts for the whole population, as a sample's are held to its share. **Explore with the user before the first run**: `choicegraph
+calibrate NAME --look [COLUMN]` (targets and survey beside the base run) and `--moves` (how far each shift may go), **search the web yourself** for what models in use by agencies and studies that pool many have, each with its link, as choicegraph does not say, then agree on targets, tolerances and
+ranges. Each other way is a try, `calibrations/NAME/tries/TRY.yaml` with the keys that differ, run as `NAME.TRY` and listed by `--compare`; of an estimation
+(`--look`, `--coefficients`) it is a specification. **Tell the user each line of `warnings.csv`**. In Python, `cg.Calibration(PROJECT, NAME)` and
+`cg.Estimation(PROJECT, NAME)` do the same. One that was stopped, or used up its passes, goes on with `choicegraph calibrate NAME --resume` (`--passes N` counts
+the ones done too), also after a target was changed. At the end it warns of shifts that the targets barely hold (`could_be_off` in `shifts.csv`): **tell the
+user of these, even when every target is met**. Add a target that tells them apart, or leave one out. Set `move:` and `bounds:` for a coefficient that is no
+constant (the default range, 5 either way, is made for constants; a nest's scale `mu[NEST]` keeps its valid range by itself), and leave time and cost as they
+were estimated. What each kind of model can be calibrated to is in `reference/calibration-targets.md`.
 
 **Traffic counts** are a target too, in a project with a road assignment: `counts: FILE.csv` in place of `summary:`, with `link_id`, `count` (vehicles in the
 whole period), optional `period`, `error` (`5%`) and your own columns, and `by: [line, period]` to add rows up. It needs `link: {target: TARGET, where:
@@ -240,6 +235,11 @@ and for tours "Tours in rounds" and for vehicles "Vehicles" in `reference/estima
 6. To try another term, nest or attribute, `choicegraph estimate NAME --new SPEC` copies the model to `estimations/NAME/specifications/SPEC/`. Edit it there, fit it with `--specification SPEC`, and read `--compare SPEC`: log-likelihood, BIC and a test beside the project's model. Look at the signs too.
    Only when the user asks: `--specification SPEC --accept` puts it in place of the project's model and lists what to fit, calibrate and run again, or `--keep-as SCENARIO` makes it a scenario (compare a policy only with a run of the same model).
 
+## Validating the base
+
+`choicegraph validate` compares the saved base run with data that no calibration or estimation used (`validation/validation.yaml`,
+with limits that the user sets: never pick them yourself). It runs no model; the app does all of it too (Run tab, Validate it). Check the file with `choicegraph check . --validation`; data that was used is shown apart and not counted (`reference/validation.md`).
+
 ## The app
 
 `choicegraph ui PROJECT` opens the project in the app, in your browser (experimental; `reference/ui.md`). In a folder without a project, its first page opens
@@ -251,7 +251,7 @@ changed, from a run that kept checkpoints. It works on the project's own files. 
 
 The command serves until it is stopped, so run it in the background, with `--no-open` if the user's browser is not on
 this machine, and give the user the whole address it prints, token included. It listens on 127.0.0.1 only: to use it from
-another machine, pick a port with `--port N` and forward that port over SSH. `choicegraph mcp PROJECT` gives a chat without a shell tools to write, run and read scenarios, and to say who gains and which change did what.
+another machine, pick a port with `--port N` and forward that port over SSH. `choicegraph mcp PROJECT` gives a chat without a shell tools to write, run and read scenarios, to say who gains and which change did what, and to calibrate and estimate what the project has set up.
 
 ## A big run
 

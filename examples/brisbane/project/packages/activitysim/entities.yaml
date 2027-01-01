@@ -242,6 +242,13 @@ entities:
         or trip_mode == 'SHARED3' or trip_mode == 'PARK_RIDE'), 1, 0))
       car_from: where(trip_mode == 'PARK_RIDE' and not outbound, station, origin)
       car_to: where(trip_mode == 'PARK_RIDE' and outbound, station, destination)
+      # where the trip's people board their first line and leave the last one (../../../calibrated's transit_trips.yaml): who parks or is driven
+      # does it at a station. A tour has one station for the car, and who is dropped off takes the best one for the trip
+      dropped_at: where(outbound, skim('STATION', 'MD', origin, destination), skim('STATION', 'MD', destination, origin))
+      boards_at: >-
+        where(outbound and trip_mode == 'PARK_RIDE', station, where(outbound and trip_mode == 'KISS_RIDE', dropped_at, origin))
+      leaves_at: >-
+        where(not outbound and trip_mode == 'PARK_RIDE', station, where(not outbound and trip_mode == 'KISS_RIDE', dropped_at, destination))
   ride_alts:   # who drives a child to school
     key: ride
     attrs:

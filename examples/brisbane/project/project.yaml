@@ -13,15 +13,15 @@ map:                             # what the maps of `choicegraph ui` draw; no ru
   id: zone_id
   credit: "Zones: Australian Bureau of Statistics, CC BY 4.0"
 fetch:                           # `choicegraph fetch` brings them, for ../calibrated too; ../survey has the survey. ../build.py makes them again
-  the zones, people and travel times:        # 289 MB
+  the zones, people and travel times:        # 287 MB
     files: [zones, school_times, households, persons, skims.omx, zones.geojson]
-    from: https://github.com/asiripanich/choicegraph-data/releases/download/brisbane-1/brisbane-run.tar.gz
-    sha256: 81358ec3da323333f17cb223991a173ece9d3c687a9ee84058fb30c9ff090e1f
+    from: https://github.com/asiripanich/choicegraph-data/releases/download/brisbane-2/brisbane-run.tar.gz
+    sha256: 0f730d1ff9cf58f8e93b195f2cd1283ccff1105afbb7021bcb6d5d24ee8a9fd9
     to: "{here}/inputs"
-  the roads and the other traffic on them:   # 223 MB
-    files: [road_links, other_traffic.omx]
-    from: https://github.com/asiripanich/choicegraph-data/releases/download/brisbane-1/brisbane-roads.tar.gz
-    sha256: 67494002b7246f10d04a6e5e24ad71391552e943a6b9186fe30564faf5c75ea3
+  the roads and the other traffic on them:   # 245 MB, with the transit lines
+    files: [road_links, road_turns, other_traffic.omx, transit_segments, walk_links]
+    from: https://github.com/asiripanich/choicegraph-data/releases/download/brisbane-2/brisbane-roads.tar.gz
+    sha256: ce1ebb011e24e0c2efb416e7894c5cdfae678f05d978b3ed501663c2a35210cc
     to: "{here}/inputs"
 coefficients:
   trip_destination: coefficients/trip_destination.csv

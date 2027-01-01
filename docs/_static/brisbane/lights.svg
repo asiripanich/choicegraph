@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 322" width="720" height="322" role="img" aria-label="Where two main roads cross, a car waits 18 seconds on average to go straight on and 51 to turn right. The lights go round once in 120 seconds (two main roads), 90 seconds (a main road and a smaller one), 60 seconds (two smaller roads), 60 seconds (any of them, from 19:00 to 6:00)" font-family="Inter, system-ui, sans-serif" font-size="13" fill="var(--cg-mid, #5e596b)">
+<rect width="720" height="322" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">What a car waits at traffic lights with nobody in front of it</text>
+<text x="16.0" y="52.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">Two main roads, in the middle of the day</text>
+<path d="M22,158H358V226H22Z M156,74H224V310H156Z" fill="var(--cg-edge, #c9c4d4)"/>
+<path d="M22,192L156,192" stroke="var(--cg-paper, #ffffff)" stroke-width="2" stroke-dasharray="7 6"/>
+<path d="M224,192L358,192" stroke="var(--cg-paper, #ffffff)" stroke-width="2" stroke-dasharray="7 6"/>
+<path d="M190,74L190,158" stroke="var(--cg-paper, #ffffff)" stroke-width="2" stroke-dasharray="7 6"/>
+<path d="M190,226L190,310" stroke="var(--cg-paper, #ffffff)" stroke-width="2" stroke-dasharray="7 6"/>
+<path d="M168,310V86" fill="none" stroke="var(--cg-rest, #9a96a6)" stroke-width="4"/>
+<path d="M-7,10L0,0L7,10Z" fill="var(--cg-rest, #9a96a6)" transform="translate(168,76) rotate(0)"/>
+<path d="M181,310V187Q181,175,193,175H318" fill="none" stroke="var(--cg-focus, #6d28e8)" stroke-width="4"/>
+<path d="M-7,10L0,0L7,10Z" fill="var(--cg-focus, #6d28e8)" transform="translate(328,175) rotate(90)"/>
+<text x="148.0" y="122.0" text-anchor="end" fill="var(--cg-ink, #17141f)" font-weight="600">18 seconds</text>
+<text x="148.0" y="139.0" text-anchor="end">straight on</text>
+<text x="232.0" y="254.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">51 seconds</text>
+<text x="232.0" y="271.0" text-anchor="start">to the right, which waits</text>
+<text x="232.0" y="288.0" text-anchor="start">for its own arrow</text>
+<text x="400.0" y="52.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">How long the lights take to go round once</text>
+<text x="400.0" y="84.0" text-anchor="start">Two main roads</text>
+<rect x="400" y="92" width="228" height="16" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+<text x="636.0" y="105.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">120 s</text>
+<text x="400.0" y="138.0" text-anchor="start">A main road and a smaller one</text>
+<rect x="400" y="146" width="171" height="16" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+<text x="579.0" y="159.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">90 s</text>
+<text x="400.0" y="192.0" text-anchor="start">Two smaller roads</text>
+<rect x="400" y="200" width="114" height="16" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+<text x="522.0" y="213.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">60 s</text>
+<text x="400.0" y="246.0" text-anchor="start">Any of them, from 19:00 to 6:00</text>
+<rect x="400" y="254" width="114" height="16" rx="3" fill="var(--cg-rest, #9a96a6)"/>
+<text x="522.0" y="267.0" text-anchor="start" fill="var(--cg-ink, #17141f)" font-weight="600">60 s</text>
+</svg>

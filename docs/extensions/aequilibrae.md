@@ -104,9 +104,13 @@ so a package with both steps writes the settings once and has the other step sta
 | --- | --- |
 | `matrices` | the `od_matrices` step to assign (`aequilibrae.assign` needs it; `aequilibrae.free_flow` takes none and writes the skims of the empty network) |
 | `classes` | the matrices' classes that drive. A class may also have `closed` (a column, true on links it can't use) and `pce` (how many cars its vehicles count as). Other classes are ignored |
+| `turns` | optional: [waits at turns, and banned turns](#turns) |
 | `skims` | for each class, the skims it writes: `time`, or a column of links added up along the path |
 | `trips` | for a class, matrices of vehicles to add to its own: [traffic the models don't make](#traffic-the-models-dont-make) |
 | `scale` | multiplies the trips the run made, when its households stand for more than themselves. A random sample of households is scaled up before this, by `od_matrices` |
+
+`{period}` in a column's name under `links:` (but not `distance`), `bpr:`, `turns:`, `cost` or `closed` is the time of day: with `time: "time_{period}"`, an
+empty road can be slower in the morning than at night, as where lights give it less green.
 
 There are no defaults for the delay curve, gap, iterations or cores: each changes the
 result or the run time, so the project states them.
@@ -116,6 +120,40 @@ follow AequilibraE's BPR curve, `time x (1 + alpha x (volume / capacity)^beta)`.
 with alpha 0 never slows. A time within a zone is half the time to the nearest other
 zone. A pair of zones with no open path stops the run, and an assignment that ends above
 its gap gives a warning.
+
+### Turns
+
+Waiting to turn across the traffic, and turns that nobody may make, go in a table of their own, `turns`:
+
+```{raw} html
+:file: ../_generated/showcase/road-turns.html
+```
+
+```{raw} html
+:file: ../_generated/showcase/video-turns-that-take-time.html
+```
+
+```yaml
+# packages/roads/entities.yaml
+entities:
+  turns:
+    key: turn_id                       # from_node, via_node and to_node are there already
+    attrs: [wait_AM, wait_PM, no_turn]
+```
+
+```yaml
+# packages/aequilibrae/models/assign.yaml
+with:
+  # ... the other settings
+  turns: {minutes: "wait_{period}", banned: no_turn}   # columns of turns: one of the two is enough
+```
+
+- The minutes count when drivers choose a path, and in the skims named `time`. They are no part of a link's own time, so neither
+  `links.parquet` nor a bus on a street has them. `vehicle_hours` in `log.loops` does.
+- They don't grow with the traffic. What does belongs in the links' delay curve.
+- A turn is for every class that may use both links.
+- With `turns:`, nobody turns back where they came from, unless a row says so (its `to_node` is its `from_node`).
+- It takes longer: with 14,500 turns on Greater Brisbane's 96,000 links, an assignment took about twice as long, in the same memory.
 
 ### In a loop
 
@@ -236,6 +274,9 @@ doubles the class's skim time; left out, `key_within` is 0. `access_by_type` let
 of some line types (MTC's scripts allow 1.1 miles to rail and ferry stops, 0.75 to buses).
 The waits are split between the first and the later ones by the lines a rider could board at each stop.
 
+<details>
+<summary>How the minutes feel to riders: perceived</summary>
+
 `perceived` sets how the minutes feel when riders pick their strategy: `walk` and `wait` multiply walking and waiting
 minutes, `ride` multiplies the minutes on each line type, and `transfer` adds minutes to every boarding after the first.
 A class's own `perceived` is laid over the step's (its `ride` factors merged by line type). Riders pick by the felt
@@ -244,6 +285,8 @@ penalty. `aequilibrae.transit_assign` takes the same `perceived`, `ride_share`, 
 so riders are assigned to the lines they would pick: a class's trips between zones where its skims are the key lines'
 ride those lines alone.
 
+</details>
+
 A piece of a line whose `road_link` names a link of the road network takes that link's time in the period plus its
 `delay` (the minutes a bus adds to a car's), so buses on streets slow down with the traffic; other pieces keep
 their `minutes`. Each class in each period is a run of optimal strategies to every zone, so the skims cost about
@@ -251,6 +294,9 @@ their `minutes`. Each class in each period is a run of optimal strategies to eve
 in five periods take about 7 minutes on the region, before the loop. A pass then works out only the periods whose buses changed
 (`skim_again`, below). Each class and period is written as soon as it is
 found, so the skims never sit in memory together (the region run peaks at 3.6 GB with 50,000 households).
+
+<details>
+<summary>Skim a period's lines again only when its buses have changed</summary>
 
 Only the buses that share roads with cars change from pass to pass, and in quiet periods and later passes they hardly do.
 With `skim_again: 1`, a period keeps the skims it has until some line takes over a minute more or less than when they were
@@ -267,6 +313,8 @@ The picture is of the Bay Area with 50,000 households: the four passes skim 9 pe
 
 With both, the start of the roads and the skims kept, the whole loop on that run takes 6 minutes with roads only, and 39 minutes with
 transit.
+
+</details>
 
 ## Transit assignment
 
@@ -318,7 +366,7 @@ tables that the extension declares and the project's `inputs:` fill:
 
 | table | a row is | columns |
 | --- | --- | --- |
-| `transit_segments` | a piece of a line between two nodes, in the line's order | `segment_id`, `line`, `type`, `seq` (from 0), `from_node`, `to_node`, `board` and `alight` (whether riders get on at `from_node` and off at `to_node`), `minutes`, and a `headway_<period>` (minutes between vehicles, 0 when it doesn't run) for each period, which the project declares; optionally `road_link` and `delay` (a bus on a street) |
+| `transit_segments` | a piece of a line between two nodes, in the line's order | `segment_id`, `line`, `type`, `seq` (from 0), `from_node`, `to_node`, `board` and `alight` (whether riders get on at `from_node` and off at `to_node`), `minutes`, and a `headway_<period>` (minutes between vehicles, 0 when it doesn't run) for each period, which the project declares; optionally `minutes_<period>`, where a ride takes longer at some times of day, and `road_link` and `delay` (a bus on a street) |
 | `walk_links` | a direction of a street or path people walk on | `walk_id`, `from_node`, `to_node`, `distance` (miles) |
 
 A zone is the node of its number. A rider walks from the zone to a stop within `access` miles, boards, rides, and
@@ -381,7 +429,7 @@ with: {matrices: drivers}
   `choicegraph compare` sums boardings, passenger hours and passenger distance from it.
 - With `by:`, `road_users.parquet` and `transit_users.parquet` hold who uses them: for each link or piece of a line, period, split (`by`) and group (`value`), the
   `vehicles`, or the `boardings` and `load`, and `sampled`, about how many trips of the run these are.
-- `paths.npz` holds the times that the paths of the last assignment were found at, which `road_users` reads.
+- `paths.npz` holds the times that the paths of the last assignment were found at. `road_users` reads them, and so does the app to draw [a household's car trips on the roads](../ui-roads.md#one-households-car-trips).
 
 `benchmarks/aequilibrae` runs ActivitySim's MTC example this way on MTC's 2015 roads, and
 `examples/mtc/loop` adds MTC's 2015 transit lines.

@@ -1,0 +1,9 @@
+# Who rides a bus, train, tram or ferry, from zone to zone in each period of the day. Who parks or is dropped off rides from the station, or to it.
+od_matrices:
+  from: trips
+  mode_column: trip_mode
+  weight: number_of_participants
+  origin: boards_at
+  destination: leaves_at
+  period: depart_period
+  classes: classes.yaml#transit

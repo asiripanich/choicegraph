@@ -240,28 +240,28 @@ NO_BUNDLE = " --bundle-only writes the bundles without it"  # an answer for the 
 
 
 # ---------------------------------------------------------------------------- what its last fit found
-def folder_of(ws: "Workspace", name: str) -> Path:
+def folder_of(ws: "Workspace", name: str, specification: str | None = None) -> Path:
     from ..core.estimation import estimation
-    from ..core.saved import runs
 
-    return runs.run_folder(ws.root, name) / estimation.OUT
+    return estimation.results(ws.root, name, specification)
 
 
-def _fit(ws: "Workspace", name: str) -> dict | None:
+def _fit(ws: "Workspace", name: str, specification: str | None = None) -> dict | None:
     from ..core.estimation import estimate
 
     try:
-        return json.loads((folder_of(ws, name) / estimate.FIT).read_text(encoding="utf-8"))
+        return json.loads((folder_of(ws, name, specification) / estimate.FIT).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return None
 
 
-def report(ws: "Workspace", loaded: "_Loaded", name: str) -> dict:
-    """What the last fit of an estimation found; `fit` is None when there was none."""
+def report(ws: "Workspace", loaded: "_Loaded", name: str, specification: str | None = None) -> dict:
+    """What the last fit of an estimation found; `fit` is None when there was none. specification: that of one of its
+    specifications, whose values no scenario of the project holds (`standing` and `scenario` are None)."""
     from ..core.estimation import estimate, estimation
     from ..core.settings.project_decl import ProjectDecl
 
-    folder, about, words = folder_of(ws, name), _fit(ws, name), loaded.words
+    folder, about, words = folder_of(ws, name, specification), _fit(ws, name, specification), loaded.words
     if about is None:
         return {"fit": None}
     rows = []
@@ -294,8 +294,8 @@ def report(ws: "Workspace", loaded: "_Loaded", name: str) -> dict:
         "fit": about,
         "when": (folder / estimate.FIT).stat().st_mtime,
         "changed": file is not None and file.stat().st_mtime > (folder / estimate.FIT).stat().st_mtime,
-        "standing": estimate.standing(decl, name, folder),
-        "scenario": estimate.scenario(ws.root, name).path.stem,
+        "standing": None if specification else estimate.standing(decl, name, folder),
+        "scenario": None if specification else estimate.scenario(ws.root, name).path.stem,
         "rows": rows,
         "shares": [{"model": m, "said": plain_name(m), "rows": those} for m, those in shares.items()],
         "file": (folder / "report.md").relative_to(Path(ws.root)).as_posix(),

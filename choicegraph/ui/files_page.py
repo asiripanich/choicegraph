@@ -38,6 +38,7 @@ SAYS = {
     "study": "a study",
     "calibration": "a calibration",
     "estimation": "an estimation",
+    "validation": "data to compare the base run with",
     "package": "a package and its steps",
     "entities": "tables and columns",
     "parameters": "coefficients to adjust",

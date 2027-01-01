@@ -5,6 +5,7 @@ settings:
     scale: {name: Trips times, says: "Multiplies the trips, for a run on some of the households.", standard: 1}
     periods: {says: "How many hours each time of day lasts."}
     links: {says: "The columns of links with the time on an empty road, the capacity and the distance."}
+    turns: {says: "Columns of the table turns: the minutes that a turn takes, and which are banned."}
     bpr: {says: "How a road slows down as it fills: a number, or a column of links."}
     classes: {name: Classes, says: "The kinds of vehicle: a file and the list in it.", empty: ""}
     algorithm: {name: Method, says: "How the assignment is solved. bfw needs the fewest rounds.", choices: [bfw, cfw, frank-wolfe, msa, all-or-nothing]}

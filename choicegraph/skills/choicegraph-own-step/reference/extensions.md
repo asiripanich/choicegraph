@@ -117,15 +117,16 @@ road assignment. It runs as a Python step:
 | `reads(options)` | what a Python step lists under `reads:`, from the settings |
 | `writes(options)` | what it lists under `writes:` |
 | `description` | one line for `check` and the graph |
-| `join` | for a step that writes files (to `step.outputs`) for the households it runs on: a run in blocks runs the step in every block and calls `join(options, saves, folder, partitioned, package)` in the combine phase to make the blocks' files the run's. A step that runs in the blocks and has no `join` is stopped when it asks for `step.outputs` |
+| `join` | for a step that writes files (to `step.outputs`) for the households it runs on: a run in blocks runs the step in every block and calls `join(options, saves, folder, partitioned, package)` in the combine phase to make the blocks' files the run's. Without it, such a step cannot use `step.outputs` |
 | `check(options, decl, known)` | what `check` reports about the names in the settings; `known(table)` is the columns the table has |
 | `skims(options)` | what it lists under `skims:`, the skims it reads through `step.skims` |
-| `meets(options)` | the reason households meet inside the step (`"a mean of all vehicles"`), or `None`, as a kind's `meets` does. Give it when the step works out a mean, a share or a total over households, persons, tours or trips: without it a run in blocks works each out on one block's households, and nothing says so (unless the project gives the step `blocks: 1`) |
-| `libraries` | the Python packages the step needs that choicegraph does not install, each a `Library(module, name, requirement)`, such as `Library("aequilibrae", "AequilibraE", "choicegraph[aequilibrae]")`: the module, its name in a message, and what `pip install` takes. When one is missing, `check`, a run and the app say so [before the first step](https://cg.amarin.dev/stable/cli.html#what-a-run-needs) |
+| `meets(options)` | the reason households meet inside the step (`"a mean of all vehicles"`), or `None`, as a kind's `meets` does. Give it when the step works out a mean, a share or a total over people or trips: without it each block uses only its own households, and nothing says so (unless the project gives the step `blocks: 1`) |
+| `libraries` | the Python packages the step needs that choicegraph does not install, each a `Library(module, name, requirement)`, such as `Library("aequilibrae", "AequilibraE", "choicegraph[aequilibrae]")`, whose last part is for `pip install`. When one is missing, a run stops [before the first step](https://cg.amarin.dev/stable/cli.html#what-a-run-needs) |
 | `follows` | for a step that assigns trips to a network: the table whose rows it loads (`links`, `transit_segments`), and the output it needs to follow trips again after the run. The app's [Where they live](https://cg.amarin.dev/stable/ui-roads.html#where-they-live) needs it |
-| `follow(step, measure, ids, period, demand)` | how often a trip between two zones uses the rows `ids` of that table. It returns, for each class of the matrices `demand` that is on them, a zones by zones array of how many times a trip uses them, and the number that turns trips into the run's `measure` (`volume`, `load` or `boardings`) |
+| `follow(step, measure, ids, period, demand)` | how often a trip between two zones uses the rows `ids` of that table. It returns a zones by zones array for each class of the matrices `demand` that is on them, and the number that turns trips into the run's `measure` (`volume`, `load` or `boardings`) |
+| `ways(step)` | for a step that assigns trips to roads: an object whose `split(class, period, origin, destination)` lists the ways its drivers took, each with its link ids and share, the largest first. [Car trips on roads](https://cg.amarin.dev/stable/ui-roads.html#one-households-car-trips) needs it |
 | `volumes` | the output of a road assignment with the vehicles on each link, for [traffic counts](https://cg.amarin.dev/stable/calibration-counts.html): `link_id`, `period`, `volume` |
-| `summed` | as a kind's: `True` when `run` adds up with `step.team.sum`, so that several processes can run it |
+| `summed` | as a kind's: `True` when `run` adds up with `step.team.sum` |
 | `runs_models` | `True` when `run` calls the models of other steps in a `step.sandbox()`: they read columns that `reads` does not name, so [`choicegraph status`](https://cg.amarin.dev/stable/cli.html#status) counts the step as reading every table, and the files of the models of the steps that its `with:` names (of every model when it names none) |
 | `micro` | as a kind's, a text: why the step needs one choice for each chooser |
 | `rest` | the name of the setting that the file's other keys make up, for a step whose settings are mostly one list: `write_tables.yaml` is its `tables` |
@@ -145,6 +146,7 @@ STEPS = {
         libraries=AEQUILIBRAE,
         follows=("links", start.PATHS),
         follow=follow.on_a_road,
+        ways=ways.Ways,
         volumes="links.parquet",
     ),
     "free_flow": ExtensionStep(
@@ -158,7 +160,7 @@ STEPS = {
     "road_users": ExtensionStep(
         users.road_users,
         _users_settings,
-        lambda opts: ["links", f"od_matrices.{opts['matrices']}"],
+        _reads,
         lambda opts: [],
         "split the volume of each road by who makes the trips, from the paths of the last road assignment",
         skims=_given_trips,

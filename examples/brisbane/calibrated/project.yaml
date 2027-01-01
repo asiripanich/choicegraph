@@ -8,6 +8,7 @@ run:
         max_iterations: 10
         until: {demand_change: 0.01}   # the share of car trips that moved since the last pass
         steps: [activitysim, aequilibrae.assign]
+    - aequilibrae.riders           # who is on each bus, train, tram and ferry
     - activitysim.outputs
   models: [activitysim]          # the models once, on the times there are: what a calibration repeats
 skims: [../../project/inputs/skims.omx, ../../project/inputs/other_traffic.omx]   # from calibrated/inputs/, which is there for these paths and stays empty
@@ -17,6 +18,9 @@ inputs:
   households: ../../project/inputs/households
   persons: ../../project/inputs/persons
   links: {file: ../../project/inputs/road_links}
+  turns: {file: ../../project/inputs/road_turns}
+  transit_segments: {file: ../../project/inputs/transit_segments}
+  walk_links: {file: ../../project/inputs/walk_links}
 map: {zones: ../project/inputs/zones.geojson}   # the parent's, written so that a copy says this with the data there or not
 
 coefficients:

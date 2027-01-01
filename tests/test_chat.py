@@ -249,6 +249,56 @@ def test_no_answer_holds_a_place_a_handful_of_people_or_a_path(ran):
     assert not results._few(few, {"values": {"": 3, "dearer": 20}}, "dearer")
 
 
+def only_mode(chat: Chat, run: str) -> str:
+    """The run that another is read beside, and the note of a pair that is not alike."""
+    told = chat.results(run).text
+    assert "not quite alike" not in told, told
+    return told.splitlines()[0]
+
+
+@pytest.mark.slow
+@shares_the_runs
+def test_several_seeds_are_run_in_folders_of_their_own_and_the_run_of_one_seed_stays(ran, tmp_path):
+    chat = Chat(shutil.copytree(ran[0].workspace.root, tmp_path / SECRET), wait=120)
+    root = chat.workspace.root
+    one = (root / "runs" / "dearer" / "run.json").read_text(encoding="utf-8")
+    for wrong, why in (({"seeds": 2}, "3 to 20"), ({"seeds": 3, "sample": "100"}, "leave sample out")):
+        with pytest.raises(ChoicegraphError, match=why):
+            chat.run_scenario("dearer", **wrong)
+    said = chat.run_scenario("dearer", seeds=3)
+    assert "Running base_seeds and dearer_seeds with 3 seeds each." in said and "dearer_seeds finished in " in (
+        chat.run_status("dearer_seeds")
+    )
+    assert (root / "runs" / "dearer" / "run.json").read_text(encoding="utf-8") == one
+    # each is read beside the one of as many seeds, though the newer run of the project as it is has several
+    assert "beside base_seeds (10% of households, 3 seeds)" in only_mode(chat, "dearer_seeds")
+    assert "beside base (" in only_mode(chat, "dearer")
+    assert "means of runs with several seeds, each of 300 households" in chat.results("dearer_seeds").text
+    assert "base_seeds: the project as it is, 3 seeds finished, a sample of 10%" in chat.about_project()
+    with pytest.raises(ChoicegraphError, match="already holds dearer with 3 seeds"):
+        chat.run_scenario("dearer", seeds=3)
+    chat.write_scenario("cheaper", "x", [{"id": "coefficients/tour_mode/b_cost", "value": "-50%"}])
+    assert "with 3 seeds beside base_seeds, which is there already" in chat.run_scenario("cheaper", seeds=3)
+    with pytest.raises(ChoicegraphError, match="from a run with one seed"):
+        chat.what_did_what("cheaper_seeds")
+
+
+@pytest.mark.slow
+def test_a_run_of_several_seeds_that_the_person_made_is_never_replaced(tmp_path):
+    chat = Chat(make(tmp_path, copy_loop), wait=120)
+    root = chat.workspace.root
+    assert main(["run", str(root), "--seeds", "3", "--sample", "300", "-q", "--no-compile"]) == 0
+    chat.write_scenario("dearer", "x", [{"id": "coefficients/tour_mode/b_cost", "value": "+100%"}])
+    assert "Running dearer_seeds with 3 seeds beside base" in chat.run_scenario("dearer")  # as many as the base has
+    assert sorted(p.name for p in (root / "runs" / "base").glob("seed*")) == [
+        "seed_42",
+        "seed_43",
+        "seed_44",
+        "seeds.json",
+    ]
+    assert not (root / "runs" / "base" / "run.json").exists()
+
+
 # --------------------------------------------------------------------------- the app
 @pytest.fixture
 def pages(tmp_path, monkeypatch) -> list[str]:
@@ -265,7 +315,7 @@ def test_the_app_opens_on_the_results_of_a_run(ran, pages):
     chat, _ = ran
     said = [chat.open_app("dearer"), chat.open_app("base"), chat.open_app()]
     chat.app.close()
-    assert "on the results of dearer beside base. It runs until this AI program is closed." in said[0]
+    assert "on the results of dearer beside base. It runs until this AI assistant is closed." in said[0]
     assert "on the results of base. " in said[1] and "browser. " in said[2]
     front = pages[2]
     assert pages[:2] == [f"{front}#results?base=base&runs=dearer", f"{front}#results?base=base"]  # one app
@@ -440,7 +490,7 @@ def test_an_app_that_already_runs_on_the_project_is_the_one_that_opens(chat, pag
         threading.Thread(target=there.serve_forever, daemon=True).start()
         [file] = folder.iterdir()
         assert sys.platform == "win32" or file.stat().st_mode & 0o077 == 0  # it holds the token
-        assert "until this AI program" not in chat.open_app()
+        assert "until this AI assistant" not in chat.open_app()
         assert running.address(root, flow="other") is None and running.address(root.parent) is None
         killed = folder / "1.json"
         killed.write_text(file.read_text(encoding="utf-8"), encoding="utf-8")
@@ -500,7 +550,18 @@ def test_the_server_answers_as_the_protocol_has_it(ran):
 
     tools, page, wrong, plain = asyncio.run(talk())
     writes = [name for name, tool in tools.items() if not tool.annotations.read_only_hint]
-    assert writes == ["what_did_what", "write_scenario", "name_group", "run_scenario", "stop_run", "open_app"]
+    assert writes == [
+        "what_did_what",
+        "write_scenario",
+        "name_group",
+        "run_scenario",
+        "write_calibration",
+        "write_estimation",
+        "calibrate",
+        "estimate",
+        "stop_run",
+        "open_app",
+    ]
     assert page.mime_type == "text/html;profile=mcp-app" and "ui/initialize" in page.text
     assert wrong.is_error and SECRET not in wrong.content[0].text
     assert plain.structured_content is None and "draw each change as a dot" in plain.content[0].text

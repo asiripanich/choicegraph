@@ -83,6 +83,11 @@ IN_THE_APP = [
     ("study", r".*", "#scenarios"),
     ("summaries", r"summaries(\.(?!python|reads|summaries).*)?", "#summary/NAME"),
     ("segments", r".*", "Results, a saved segment"),
+    (
+        "validation",
+        r"measures(\.(?!used|widen|warn|summary\.(description|python|reads|summaries)).*)?",
+        "#validation",
+    ),
 ]
 NOT = [
     ("project", r"name|extends", "shown on the page Settings files: another starter is another project"),
@@ -96,12 +101,15 @@ NOT = [
         "for who writes a package that others use, beside its code",
     ),
     ("extension_models", r".*", "the code of an extension, which is no file of a project"),
+    ("validation", r"description|run", "words for who reads the file, and what promote writes"),
+    ("validation", r"measures\.(used|widen)", "written by hand: what choicegraph can't tell of the data by itself"),
 ]
 LATER = [  # each goes from here with the pull request that gives it a place
     ("calibration", r"targets\.warn|targets\.summary\.(description|python|reads|summaries)", 729),
     ("calibration", r"parameters\.link\.(where|damping)", 729),
     ("summaries", r"summaries\.(python|reads|summaries)|targets.*", 729),
     ("parameters", r".*", 729),
+    ("validation", r"measures\.(warn|summary\.(description|python|reads|summaries))", 729),
 ]
 DATA = """
 inputs: {zones: {file: land_use.csv, python: data.py:build, args: {a: 1}}}
@@ -167,7 +175,7 @@ def test_no_list_names_a_key_that_is_gone():
 
 def test_the_only_keys_that_the_app_does_not_change_are_these():
     left = Counter(kind for kind, key in KEYS for kinds, keys, _ in NOT if named(kinds, keys, kind, key))
-    assert left == {"project": 4, "package": 8, "model": 1, "local": 1, "extension_models": 9}
+    assert left == {"project": 4, "package": 8, "model": 1, "local": 1, "extension_models": 9, "validation": 4}
 
 
 @pytest.fixture(scope="module")

@@ -83,6 +83,7 @@ activitysim-users
 videos
 agent-skills
 ai-chat
+ai-chat-fit
 ```
 
 ```{toctree}
@@ -129,6 +130,7 @@ explain
 :caption: Calibration
 
 Match observed targets <calibration>
+Validate the base run <validation>
 ```
 
 ```{toctree}

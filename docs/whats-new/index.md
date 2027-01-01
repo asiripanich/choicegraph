@@ -11,6 +11,7 @@ traffic in a browser, all of Brisbane in a browser, commands to time, tune and p
 
 | Release | In one line |
 | --- | --- |
+| [**0.8**](0.8.md), not released yet | Turns at traffic lights that take time, or are banned. `choicegraph validate` compares the base run with data that nothing was fitted to. |
 | [**0.7**](0.7.md), 1 January 2027 | A scenario runs only what it changes, and large runs carry on from checkpoints. Commands time your project, tune it and free its disk. [In your browser](../in-your-browser.md), an example with traffic on its roads, and Brisbane with all its zones. |
 | [**0.6**](0.6.md), 30 December 2026 | A change can be for one group of people, one number of a coefficient or one model alone. Compare several ways to write a model, and calibrate to counted traffic. In the Brisbane example a parent really drives the child to school, and the day counts in half hours. Seven examples in your browser. A dark look and quiet maps in the app, and your roads and lines on a map in an AI chat. |
 | [**0.5**](0.5.md), 29 December 2026 | Change the whole model in the app, see who gains from a scenario, and get a range on every forecast. Ask it from an AI chat. |
@@ -41,6 +42,7 @@ Watch what it is for in 90 seconds, then follow the [quickstart](../quickstart.m
 ```{toctree}
 :hidden:
 
+0.8 <0.8>
 0.7 <0.7>
 0.6 <0.6>
 0.5 <0.5>

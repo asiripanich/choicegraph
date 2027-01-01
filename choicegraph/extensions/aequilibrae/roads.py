@@ -9,6 +9,7 @@ times back into the skims.
         time: free_flow_time         # minutes
         capacity: capacity           # vehicles an hour
         distance: distance           # optional: written to links.parquet, for vehicle distance (VMT)
+      turns: {minutes: wait_{period}, banned: no_turn}   # optional: columns of turns, either or both
       bpr: {alpha: 0.15, beta: 4}    # numbers, or columns of links
       classes:                       # classes of the matrices
         car:
@@ -27,9 +28,13 @@ times back into the skims.
 
 The step reads links and od_matrices.<matrices> and writes each skim a class names; the package
 does not list them. classes: may be `file.yaml#key`, the file the od_matrices step reads its modes from.
-cost:, closed:, pce: and scale: may be left out. Each period is assigned on its own, with
+cost:, closed:, pce: and scale: may be left out. {period} may stand in any column but distance:. Each period is assigned on its own, with
 its classes together. A class's skims follow the cheapest path at the final times. Within
 a zone, a skim is half the one to the nearest other zone.
+
+turns: names columns of the table turns, whose rows are ways from one link onto the next (from_node, via_node, to_node).
+Its minutes count for the path and for the skims named time, not for the links' own times. With it, nobody turns back at a node,
+save where a row goes back to its from_node and isn't banned.
 
 trips: adds traffic that the models do not make (trucks, cars from outside the region). Its matrices are vehicles in
 each period of periods:, for everyone and not for the sample, so scale: leaves them alone. They are read from the
@@ -77,6 +82,7 @@ from .start import LOADS, Load, Start, assignment, cheapest, save_paths, spread,
 from .transit import (
     Skimmed,
     check_skims,
+    in_period,
     is_number,
     lines_and_walks,
     needs_aequilibrae,
@@ -88,7 +94,7 @@ from .transit import (
 
 MODES = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"  # AequilibraE's mode letters, one per class
 _SETTINGS = {"periods", "links", "bpr", "classes", "algorithm", "gap", "max_iterations", "cores"}
-_OPTIONAL = {"matrices", "scale", "transit"}
+_OPTIONAL = {"matrices", "scale", "transit", "turns"}
 ALGORITHMS = ("all-or-nothing", "msa", "frank-wolfe", "fw", "cfw", "bfw")  # AequilibraE's
 FIRST_PASS = 10  # times gap: is near enough in the first pass of a loop,
 FIRST_GAP = 0.01  # up to here: a wider gap leaves times that the second pass's trips should not be made on
@@ -106,6 +112,16 @@ class RoadClass:
 
 
 @dataclass
+class Turns:
+    """Ways from one link onto the next that take time or are banned, one entry per turn."""
+
+    from_node: np.ndarray
+    via_node: np.ndarray
+    to_node: np.ndarray
+    minutes: np.ndarray  # NaN where nobody may turn
+
+
+@dataclass
 class Roads:
     """The network in one period, one entry per link."""
 
@@ -116,6 +132,7 @@ class Roads:
     alpha: np.ndarray
     beta: np.ndarray
     zones: np.ndarray  # the nodes where trips start and end, in the skims' order
+    turns: Turns | None = None
 
     def network(self, classes: list[RoadClass], sums: dict[str, np.ndarray] | None = None):
         """AequilibraE's network. The i-th class is mode MODES[i], on the links it may use,
@@ -144,6 +161,29 @@ class Roads:
                 }
             ),
             centroids=self.zones.astype(np.int64),
+            turn_restrictions=self._turns(modes),
+        )
+
+    def _turns(self, modes: np.ndarray):
+        """The turns as AequilibraE takes them, each for the classes that may use a link before it and one after it."""
+        import pandas as pd
+
+        t = self.turns
+        if t is None or not len(t.minutes):
+            return None
+        open_to: dict[tuple[int, int], set[str]] = {}
+        at = np.isin(self.from_node, t.via_node) | np.isin(self.to_node, t.via_node)
+        for a, b, m in zip(self.from_node[at].tolist(), self.to_node[at].tolist(), modes[at].tolist(), strict=True):
+            open_to.setdefault((a, b), set()).update(m)
+        ways = zip(t.from_node.tolist(), t.via_node.tolist(), t.to_node.tolist(), strict=True)
+        return pd.DataFrame(
+            {
+                "modes": ["".join(sorted(open_to[a, v] & open_to[v, b])) for a, v, b in ways],
+                "from_node": t.from_node.astype(np.int64),
+                "via_node": t.via_node.astype(np.int64),
+                "to_node": t.to_node.astype(np.int64),
+                "penalty": t.minutes,
+            }
         )
 
 
@@ -156,6 +196,7 @@ class Loaded:
     gap: float = 0.0
     iterations: int = 0
     loads: list[Load] = field(default_factory=list)  # what the volumes are a mean of (start.py)
+    turning: dict[str, float] = field(default_factory=dict)  # by class, the minutes its vehicles spend at turns
 
 
 def equilibrium(
@@ -181,7 +222,8 @@ def equilibrium(
         volumes[c.name] = _by_link(out, i, n)
     report = a.assignment.convergence_report
     found = float(report["rgap"][-1]), int(report["iteration"][-1])
-    loaded = Loaded(np.array(a.congested_time), volumes, *found, a.assignment.loads())
+    turning = dict(zip((c.name for c in driven), a.assignment.turning(), strict=True))
+    loaded = Loaded(np.array(a.congested_time), volumes, *found, a.assignment.loads(), turning)
     del a, out
     gc.collect()  # AequilibraE's objects refer to each other, and would hold these matrices beside the next period's
     return loaded
@@ -199,27 +241,30 @@ def start_from(
         return None
     greatest = last.loads[:LOADS]
     volumes = [part * last.volumes[c.name] for c in driven]
+    turning = np.array([part * last.turning.get(c.name, 0.0) for c in driven])
     new = [np.maximum(c.demand - part * was(c.name), 0.0) for c in driven]
     whole = sum(load.share for load in greatest)
     for load, found in zip(greatest, _cheapest(roads, driven, new, greatest, cores), strict=True):
-        for i, v in enumerate(found):
+        for i, (v, minutes) in enumerate(found):
             volumes[i] += load.share / whole * v
-    return Start(volumes, spread(part, greatest))
+            turning[i] += load.share / whole * minutes
+    return Start(volumes, spread(part, greatest), turning)
 
 
 def _cheapest(
     roads: Roads, classes: list[RoadClass], trips: list[np.ndarray], loads: list[Load], cores: int
-) -> list[list[np.ndarray]]:
-    """For each load, the vehicles on each link when each class's `trips` take the paths that are cheapest at its times."""
+) -> list[list[tuple[np.ndarray, float]]]:
+    """For each load, the vehicles on each link, and their minutes at turns, when each class's `trips` take the paths that are
+    cheapest at its times."""
     some = [i for i, t in enumerate(trips) if t.any()]
-    found = [[np.zeros(len(roads.time)) for _ in classes] for _ in loads]
+    found = [[(np.zeros(len(roads.time)), 0.0) for _ in classes] for _ in loads]
     if some:
         made = cheapest([load.time for load in loads])
         a = _aequilibrae(made, roads, [classes[i] for i in some], [trips[i] for i in some], "all-or-nothing")
         a.execute(cores=cores, log_specification=False)
-        for each, volumes in zip(found, a.assignment.volumes, strict=True):
-            for i, v in zip(some, volumes, strict=True):
-                each[i] = v
+        for each, *of_load in zip(found, a.assignment.volumes, a.assignment.turning, strict=True):
+            for i, *of_class in zip(some, *of_load, strict=True):
+                each[i] = tuple(of_class)
         a.assignment = None  # the two refer to each other, which would hold their matrices beside the next ones
     return found
 
@@ -256,9 +301,12 @@ def _by_link(out, i: int, n: int) -> np.ndarray:
 
 
 def skim(roads: Roads, cls: RoadClass, time: np.ndarray, sums: dict[str, np.ndarray], cores: int) -> dict:
-    """Each of `sums` (link values) added up along the class's cheapest paths at `time`."""
-    g = roads.network([cls], sums).build_graph(MODES[0], "free_time", skimming=[f"sum_{k}" for k in sums])
-    g.set_costs(np.where(cls.closed, np.inf, time + cls.cost))  # an infinite cost closes a link
+    """Each of `sums` (link values) added up along the class's cheapest paths at `time`; one named time has the minutes at turns too."""
+    cost = time + cls.cost
+    turning = {"links alone": cost} if roads.turns is not None and "time" in sums else {}
+    fields = [f"sum_{k}" for k in (*sums, *turning)] + (["free_time"] if turning else [])
+    g = roads.network([cls], {**sums, **turning}).build_graph(MODES[0], "free_time", skimming=fields)
+    g.set_costs(np.where(cls.closed, np.inf, cost))  # an infinite cost closes a link
     skims = g.compute_skims(cores=cores).results.skims
     away = ~np.eye(len(roads.zones), dtype=bool)
     # a pair with no open path has infinite sums
@@ -269,6 +317,9 @@ def skim(roads: Roads, cls: RoadClass, time: np.ndarray, sums: dict[str, np.ndar
     out = {}
     for name in sums:
         m = np.array(skims[f"sum_{name}"])
+        if name == "time" and turning:  # only the cost that paths are chosen by, free_time's place, has the turns in it
+            with np.errstate(invalid="ignore"):  # a zone's way to itself may be infinite
+                m += np.maximum(skims["free_time"] - skims["sum_links alone"], 0.0)
         if len(m) > 1:
             np.fill_diagonal(m, np.where(away, m, np.inf).min(axis=1) / 2)
         out[name] = m
@@ -282,32 +333,60 @@ class _Links:
     table: pl.DataFrame
     opts: dict
     where: str  # what a message starts with
+    turns: pl.DataFrame | None = None  # with turns: in the settings
     given: dict[tuple[str, str], list[int]] = field(default_factory=dict)  # a checksum of each matrix of trips: read
 
     def mark(self) -> int:
-        """A checksum of the table."""
-        return zlib.crc32(np.ascontiguousarray(self.table.hash_rows().to_numpy()).data)
+        """A checksum of the links, and of the turns."""
+        mark = 0
+        for table in (self.table, self.turns):
+            if table is not None:
+                mark = zlib.crc32(np.ascontiguousarray(table.hash_rows().to_numpy()).data, mark)
+        return mark
 
-    def column(self, name, what: str) -> np.ndarray:
-        """A column of links, or one number for them all."""
+    def column(self, name, what: str, of: str = "links") -> np.ndarray:
+        """A column of links (or of turns), or one number for them all."""
+        table = self.table if of == "links" else self.turns
+        assert table is not None
         if isinstance(name, (int, float)) and not isinstance(name, bool):
-            return np.full(self.table.height, float(name))
-        if name not in self.table.columns:
-            raise DataError(f"{self.where}: {what}: links has no column {name!r}")
-        s = self.table[name]
+            return np.full(table.height, float(name))
+        if name not in table.columns:
+            raise DataError(f"{self.where}: {what}: {of} has no column {name!r}{near(str(name), table.columns)}")
+        s = table[name]
         if s.null_count():
-            raise DataError(f"{self.where}: {what}: {s.null_count()} links have no {name}")
+            raise DataError(f"{self.where}: {what}: {s.null_count()} {of} have no {name}")
         return s.to_numpy().astype(np.float64)
 
-    def roads(self, zones: np.ndarray) -> Roads:
-        """The empty network, with the capacity of an hour."""
+    def roads(self, zones: np.ndarray, period: str) -> Roads:
+        """The empty network in the period, with the capacity of an hour."""
         a, b = self.table["from_node"].to_numpy(), self.table["to_node"].to_numpy()
         missing = sorted(set(zones.tolist()) - set(a.tolist()) - set(b.tolist()))
         if missing:
             raise DataError(f"{self.where}: no link reaches zones {missing[:5]}")
-        time, capacity = (self.column(self.opts["links"][what], what) for what in ("time", "capacity"))
-        alpha, beta = (self.column(self.opts["bpr"][what], f"bpr {what}") for what in ("alpha", "beta"))
-        return Roads(a, b, time, capacity, alpha, beta, zones)
+        time, capacity = (self.column(_for(self.opts["links"][what], period), what) for what in ("time", "capacity"))
+        alpha, beta = (self.column(_for(self.opts["bpr"][what], period), f"bpr {what}") for what in ("alpha", "beta"))
+        return Roads(a, b, time, capacity, alpha, beta, zones, self._turns(period))
+
+    def _turns(self, period: str) -> Turns | None:
+        if self.turns is None:
+            return None
+        named = self.opts["turns"]
+        minutes = self.column(_for(named.get("minutes", 0), period), "turns minutes", "turns")
+        banned = self.column(_for(named.get("banned", 0), period), "turns banned", "turns") > 0
+        if not (np.isfinite(minutes) & (minutes >= 0))[~banned].all():
+            raise DataError(f"{self.where}: turns minutes: some turns have less than 0 minutes, or no number")
+        ways = self.turns.select("from_node", "via_node", "to_node")
+        if ways.is_duplicated().any():
+            raise DataError(f"{self.where}: turns: two rows are {_way(ways.filter(ways.is_duplicated()))}")
+        links = self.table.select("from_node", "to_node")
+        for leg in (["from_node", "via_node"], ["via_node", "to_node"]):
+            lost = ways.join(links, left_on=leg, right_on=["from_node", "to_node"], how="anti")
+            if lost.height:
+                raise DataError(
+                    f"{self.where}: turns: {lost.height} rows name two nodes that no link joins, such as {_way(lost)}"
+                )
+        a, via, b = (way.to_numpy() for way in ways)
+        return Turns(a, via, b, np.where(banned, np.nan, minutes))
 
     def classes(self, step: StepContext, period: str, demand: OdMatrices | None, n_zones: int) -> list[RoadClass]:
         """The classes in the period, with their trips (none without demand)."""
@@ -341,10 +420,21 @@ class _Links:
         return trips
 
 
+def _way(turns: pl.DataFrame) -> str:
+    """The first of these turns, in words."""
+    return "from {} by {} to {}".format(*turns.row(0))
+
+
+def links_of(step: StepContext, where: str) -> _Links:
+    """The links of the step's settings, and the turns when they name them."""
+    turns = step.table("turns") if "turns" in step.options else None
+    return _Links(step.table("links").sort("link_id"), step.options, where, turns)
+
+
 class _Last(NamedTuple):
     """What the step keeps of a pass of the loop, for the next one to start from."""
 
-    links: int  # a checksum of their table
+    links: int  # a checksum of their table, and of the turns
     given: dict[tuple[str, str], list[int]]
     demand: OdMatrices
     loaded: dict[str, Loaded]  # by period
@@ -369,7 +459,7 @@ def assign_roads(step: StepContext) -> None:
     where = f"{step.package.name}.{step.step.label}"
     opts = step.options
     needs_aequilibrae(where)
-    links = _Links(step.table("links").sort("link_id"), opts, where)
+    links = links_of(step, where)
     if not links.table.height:
         raise DataError(f"{where}: the links table is empty")
     demand = _demand(step, opts, where) if "matrices" in opts else None
@@ -389,8 +479,8 @@ def assign_roads(step: StepContext) -> None:
     written = transit is not None or any(c["skims"] for c in opts["classes"].values())
     # a version with no skims would hide the last one, which has the loop's road times
     with step.write_skims() if written else nullcontext() as w:
-        empty = links.roads(zones)
         for period, hours in opts["periods"].items():
+            empty = links.roads(zones, period)
             roads = replace(empty, capacity=empty.capacity * hours)
             for what, values in (("time", roads.time), ("capacity", roads.capacity)):
                 if not (values > 0).all():
@@ -417,7 +507,9 @@ def assign_roads(step: StepContext) -> None:
                     w.add(names[measure], period, m)
             if transit is not None:  # the lines on the roads as assigned: a bus on a road takes its time
                 segments, near = lines
-                timed = with_road_times(segments, links.table["link_id"].to_numpy(), done.time, where)
+                timed = with_road_times(
+                    in_period(segments, period), links.table["link_id"].to_numpy(), done.time, where
+                )
                 assert w is not None
                 if before.keeps(timed, period):
                     for skim_name in transit_skim_names(opts):
@@ -437,12 +529,13 @@ def assign_roads(step: StepContext) -> None:
     out.write_parquet(step.outputs / "links.parquet")
     save_paths(step.outputs, links.table["link_id"].to_numpy(), {k: r.loads for k, r in results.items()})
     if step.loop:
+        turning = sum(sum(r.turning.values()) for r in results.values())
         if keeps:
             step.keep(_Last(links.mark(), links.given, demand, results))
         step.report(
             gap=max(r.gap for r in results.values()),
             assignment_iterations=max(r.iterations for r in results.values()),
-            vehicle_hours=float((out["volume"] * out["time"]).sum()) / 60,
+            vehicle_hours=(float((out["volume"] * out["time"]).sum()) + turning) / 60,
         )
 
 
@@ -516,6 +609,10 @@ def check(where: str, opts: dict) -> dict:
         if not isinstance(opts[key], dict) or not want <= set(opts[key]) <= want | optional:
             more = f", and may have {sorted(optional)}" if optional else ""
             raise SpecError(f"{where}: {key}: is a mapping of {sorted(want)}{more}")
+    if "turns" in opts:
+        named = opts["turns"]
+        if not isinstance(named, dict) or not named or not set(named) <= {"minutes", "banned"}:
+            raise SpecError(f"{where}: turns: is a mapping of minutes, banned or both to columns of turns")
     for key in ("periods", "classes"):
         if not isinstance(opts[key], dict) or not opts[key]:
             raise SpecError(f"{where}: {key}: is a mapping with at least one entry")

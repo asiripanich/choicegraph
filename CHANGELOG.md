@@ -3,6 +3,60 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
+## Unreleased
+
+### The app
+
+- **Check the input data before a run.** **Check the data** on Project › Input tables and Skims does what `choicegraph check --data` does, and lists the problems, warnings and notes. A scenario with other data can be picked, and the Run tab leads there ([Check the data](docs/ui-project.md#check-the-data)).
+
+### Results that change
+
+- **The SANDAG starter's trip destination reads the times of day of its trips.** Its two mode choice logsums read the evening skims for every trip, because they took the period from a departure time that a trip does not have yet. **Results change** in SANDAG projects: with the 100,000 households of our test, 3% of the
+  stops move, and vehicle miles fall by 0.2%. A full copy of the starter needs the same change in its own `trip_mode_choice.yaml`: `chooser.trip_period` in `od:`, and that column under `prepare: derived:`. The MTC starter was right.
+- **People who work outside the SANDAG region no longer count as working downtown.** Their workplace is a station at the edge of the region, whose area type of 0 passed for downtown's. **Results change** in SANDAG projects, very little: of 54,000 work tours in the same test, 33 to 41 get another set of trips out from work.
+
+### Scenarios
+
+- **The app picks a scenario's shadow pricing method.** On Scenarios, press Change something else, then Shadow pricing, and pick the method in the scenario's column, with no file to edit ([Try another method](docs/models/shadow-pricing.md#try-another-method)).
+- **The app offers every shadow pricing method of the extension in a project that extends no starter.** Its step settings had Expected demand alone there.
+
+### The app and the AI chat
+
+- **An AI chat runs several seeds.** Ask how sure a forecast is, and `run_scenario` runs the model several times on each side with other random numbers, in `runs/base_seeds` and `runs/NAME_seeds`, and gives each change the range of those runs ([How sure is it?](docs/ai-chat.md#how-sure-is-it)).
+- **An AI chat keeps the runs of several seeds that you made.** When `runs/base` held several seeds, asking the chat for a scenario replaced it with one run. Now the scenario is run with the same seeds, and `about_project` says how many households such a run holds.
+
+### Roads and transit
+
+- **Explain can draw car trips on the roads.** In a run that assigns its trips, **Car trips on roads** puts a household's car trips on the most used roads between their zones, and a click on a trip shows the other ways with their shares of the drivers ([One household's car trips](docs/ui-roads.md#one-households-car-trips)).
+- **Turns can take time or be banned.** `turns: {minutes: ..., banned: ...}` in `aequilibrae.assign` and `aequilibrae.free_flow` names columns of a new table, `turns`, such as the wait to turn across the traffic. Drivers choose their paths by it, and the time skims have it ([Turns](docs/extensions/aequilibrae.md#turns)).
+- **A line can take other minutes in each period.** With a column `minutes_<period>` in `transit_segments`, the transit skims and the transit assignment use it in place of `minutes`.
+- **Brisbane's roads have traffic lights.** Cars wait at 2,561 junctions that OpenStreetMap says have lights, longer by day than in the evening, and 2,908 right turns wait for an arrow of their own. The waits come from a handbook. Buses take the minutes of their time of day, and a run now says who rides each line. **Results change** in this example ([Who waits at the lights](docs/brisbane-roads.md#who-waits-at-the-lights)).
+- **An empty road can take another time in each period.** `{period}` works in the column names of `links:` and `bpr:` too, such as `time: "time_{period}"`.
+
+### Calibrate and estimate
+
+- **Calibrate and estimate from Python.** `cg.Calibration("myregion", "work_modes")` and `cg.Estimation("myregion", "modes")` open one of the project or write a new one, and go through five steps, each with a table: `look` and `misses` set the survey beside the saved base run,
+  `moves` and `coefficients` say what may change, how far, and what it is worth in minutes of travel, `calibrate` and `estimate` run it, `compare` sets several tries beside each other, and `accept()` of a result keeps it ([Calibrate and estimate](docs/api/fit.md)).
+- **Calibrate and estimate with an AI chat.** `choicegraph mcp` has seven more tools for the same steps: `look`, `what_may_move`, `write_calibration`, `write_estimation`, `calibrate`, `estimate` and `compare_tries`. The AI is asked to look up published values by itself, each with its link, and to agree on targets, tolerances and ranges with the person before anything runs. Only the person can accept a result.
+  The chat gets no row of a survey, nothing by zone, road or id, and nothing that fewer than 20 people stand behind, and it is told why ([Calibrate and estimate with an AI chat](docs/ai-chat-fit.md)).
+- **A calibration can have tries**: `calibrations/NAME/tries/TRY.yaml` holds only what differs from `calibration.yaml`. `choicegraph calibrate NAME.TRY` runs one, and `choicegraph calibrate NAME --compare` lists them all ([Try it in several ways](docs/calibration.md#try-it-in-several-ways)).
+- **Look before you run.** `choicegraph calibrate NAME --look` and `choicegraph estimate NAME --look` say by which columns the saved base run is furthest from the survey, and `calibrate NAME --moves` and `estimate NAME --coefficients` what may change and what it is worth in minutes of travel.
+- **Warnings for numbers that make no sense.** A calibration and an estimation now say when a coefficient has an odd sign, a nest has a scale above 1, or a constant moved by more than an hour of travel, and write `warnings.csv`. A warning stops nothing ([When a number makes no sense](docs/ai-chat-fit.md#warnings)).
+- **A specification can say what is fitted.** `specification.yaml` takes `parameters:` and `fixed:`, in place of those of `estimation.yaml` ([Compare specifications](docs/compare-specifications.md#in-the-terminal)).
+
+### Python
+
+- **Compare runs and run a study from Python, with tables as the result.** `cg.compare("my_city", ["dearer_driving", "free_transit"])` puts saved runs beside their base and gives every table of `choicegraph compare` as a Polars data frame, all runs in one.
+  `cg.study("my_city", "fuel_and_time")` makes the runs of a study, or those that are missing, and gives its ranges, effects and values; `cg.load_study` opens one that ran ([Compare runs and run a study](docs/api/compare.md)).
+
+### Commands
+
+- **`choicegraph validate` compares the base run with data that nothing was fitted to.** You write, in `validation/validation.yaml`, shares from a census or a survey and traffic counts, each with your own limit: a tolerance, a share of rows inside it,
+  the RMSE of the counts or a GEH. It runs no model and writes a report that says how many independent measures are inside their limits. Data that a calibration or an estimation used is shown apart and not counted, and a
+  scenario's run is refused. `choicegraph check --validation` finds mistakes in the file, and `choicegraph promote` keeps the file reading the base year ([Validation](docs/validation.md)).
+- **The app sets up and shows a validation.** **Validate it** on the Run tab: add shares, totals, traffic counts or a survey project, by area too, set each limit, compare, and read **Validation** in Results. The page that sets it up shows no number of the model.
+  The tabs of the Run form are in the order of the work: Run the model, Estimate it, Calibrate it, Validate it.
+
 ## 0.7.0 (2027-01-01)
 
 ### Results that change

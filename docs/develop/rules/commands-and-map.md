@@ -36,6 +36,7 @@ uv run choicegraph import TOOL                                     # turn anothe
 uv run choicegraph trace COLUMN PROJECT                            # where a column comes from and which steps use it: trace tours.cars
 uv run choicegraph fetch PROJECT                                   # download the data files that the project lacks, from the addresses in its project.yaml
 uv run choicegraph status RUN PROJECT                              # which steps of a saved run an edit made stale; no data is loaded
+uv run choicegraph validate PROJECT                                # compare the saved base run with data that no calibration or estimation used, and write a report
 uv run choicegraph compile PROJECT                                 # build the kernels the project's models need, so that runs start warm; no data is loaded
 uv run choicegraph run PROJECT                                     # run the project in its run order
 uv run choicegraph tune PROJECT                                    # find how many blocks of households are best run at once on this machine, and save it as max_workers: in local.yaml
@@ -68,6 +69,7 @@ choicegraph/core/choices/                            # Running a choice model on
 choicegraph/core/dashboard/                          # The scenario dashboard: many saved runs beside a base, for everyone or for one part of the population.
 choicegraph/core/diary/                              # One household of a saved run: its people, their day, and every choice behind it.
 choicegraph/core/estimation/                         # Fitting the coefficients of a project's models to what the people of a survey chose.
+choicegraph/core/exploring/                          # What a developer looks at and tries on the way to a calibration or an estimation: the survey beside the model, what may move,
 choicegraph/core/packages/                           # What a package of a project declares, and the checks of it: tables, links, steps, extensions and the run order.
 choicegraph/core/panels/                             # What each model and each summary of a run shows as a table, for everyone or under any filter.
 choicegraph/core/parallel/                           # One run in blocks of households, on several processes: the plan, the phases, the processes and the memory budget.
@@ -76,6 +78,7 @@ choicegraph/core/saved/                              # Runs on disk: run.json, s
 choicegraph/core/settings/                           # What a project's own files set: project.yaml along `extends:`, local.yaml, scenarios, studies, calibrations and the
 choicegraph/core/steps/                              # The types of step, a package's files read into them, what a step sees (`StepContext`), and a model called alone.
 choicegraph/core/tables/                             # What is worked out from tables alone, with no knowledge of a project: formulas, named numbers, summaries and
+choicegraph/core/validation/                         # `choicegraph validate`: a saved base run beside data that no calibration or estimation used, in one report.
 choicegraph/core/world/                              # What a run holds: its tables, its skims and its choice log, how the inputs fill them, and where each lies on disk.
 choicegraph/extensions/                              # extensions that ship with choicegraph, one folder each
 choicegraph/extensions/activitysim/                  # the activitysim extension: models.yaml (every ActivitySim model) and its kinds

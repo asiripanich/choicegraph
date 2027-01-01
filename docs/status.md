@@ -16,7 +16,7 @@ The first row is choicegraph 0.7.0 on an Apple M3 Pro laptop, allowed up to 32 G
 
 - **ActivitySim models.** Every ActivitySim 1.6 step of prototype_mtc, and every resident model of SANDAG's ABM3 through parking
   location ([each step, and how it was checked](extensions/activitysim/coverage.md)). With ActivitySim's own random numbers every
-  choice that differs is due to a fault of ActivitySim's ([parity](parity.md)).
+  choice that differs is due to a fault of ActivitySim's, but for one worker with no income in SANDAG ([parity](parity.md)).
   [Telework](extensions/activitysim/telework.md) and [park and ride](extensions/activitysim/park-and-ride.md) too.
 - **Your own configs.** [`choicegraph import activitysim`](import-activitysim.md) converts every spec and preprocessor row of
   [six ActivitySim 1.6 examples](import-activitysim.md#which-activitysim-examples-import).

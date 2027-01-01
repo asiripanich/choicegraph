@@ -19,7 +19,7 @@ import polars as pl
 
 from choicegraph.extend import OdMatrices, StepContext
 
-from .roads import MODES, RoadClass, Roads, _Links
+from .roads import MODES, RoadClass, Roads, links_of
 from .start import cheapest
 from .transit import (
     BOARD,
@@ -28,6 +28,7 @@ from .transit import (
     Riding,
     _strategies,
     assigned_times,
+    in_period,
     lines_and_walks,
     needs_aequilibrae,
     riding,
@@ -49,14 +50,14 @@ def on_a_road(step: StepContext, measure: str, ids: list[int], period: str, dema
     where = f"{step.package.name}.{step.step.label}"
     needs_aequilibrae(where)
     opts = step.options
-    links = _Links(step.table("links").sort("link_id"), opts, where)
+    links = links_of(step, where)
     paths, volumes = _left(step.outputs, links.table["link_id"].to_numpy(), where)
     of_run = volumes.filter((pl.col("period") == period) & pl.col("link_id").is_in(ids))
     at = int(np.searchsorted(links.table["link_id"].to_numpy(), ids[0]))
     if f"time {period}" not in paths or not of_run.height:
         return {}
     zones = skim_zones(step, where)
-    roads, out = links.roads(zones), {}
+    roads, out = links.roads(zones, period), {}
     for c in links.classes(step, period, demand, len(zones)):
         volume = float(of_run[f"{measure}_{c.name}"].sum())
         if (c.name, period) not in demand or c.closed[at] or volume <= 0:
@@ -111,8 +112,11 @@ def _may_use(roads: Roads, cls: RoadClass, at: int, times: np.ndarray) -> np.nda
     """zones x zones: False where no cheapest path at any of the times can have the link on it. AequilibraE looks at every pair of
     zones with trips, and the trips of a file are between most of them: without these it takes a quarter of the time.
 
-    A zone whose own cheapest path to the end of the link does not use it has no path that does, and so for the zones it leads to.
+    A zone whose own cheapest path to the end of the link does not use it has no path that does, and so for the zones it leads to. Where turns take time
+    that is not so, and every pair is looked at.
     """
+    if roads.turns is not None:
+        return np.ones((len(roads.zones),) * 2, bool)
     from scipy.sparse import csr_matrix
     from scipy.sparse.csgraph import dijkstra
 
@@ -142,6 +146,7 @@ def on_lines(step: StepContext, measure: str, ids: list[int], period: str, deman
     opts, cores = step.options, int(step.options["cores"])
     zones = skim_zones(step, where).astype(np.int64)
     segments, near = lines_and_walks(step, where, [period], opts["walk"], zones)
+    segments = in_period(segments, period)
     if opts.get("buses") == "assigned":
         segments = with_road_times(segments, *assigned_times(step, where)[period], where)
     graph = transit_graph(segments, period, near, zones, float(opts["wait"]))

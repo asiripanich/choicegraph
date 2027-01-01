@@ -37,6 +37,9 @@ import subprocess
 import sys
 import textwrap
 import time
+import warnings
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, NoReturn
 
@@ -44,24 +47,20 @@ import polars as pl
 
 from . import __version__, schema
 from ._near import near
-from .core import agent_skills, examples, new, own_files, prune, status
+from .core import agent_skills, calibrating, estimating, examples, new, own_files, prune, status, validate
 from .core.calibration import calibrate, observed
-from .core.calibration.progress import GOES_ON, Progress
-from .core.calibration.solve import reason_text
 from .core.check import render, tables_page, trace
 from .core.check.graph import describe
 from .core.check.problems import Problem
 from .core.choices.models import overlay_coefficients, overlay_constants
-from .core.data_check import check_data
+from .core.data_check import REPORT, check_data
 from .core.estimation import estimate, estimation
 from .core.launch import (
     NotRun,
     RunRequest,
-    Saved,
     execute,
     option_pairs,
     package_list,
-    refuse_unready,
     say_extends,
     say_local,
 )
@@ -72,21 +71,17 @@ from .core.parallel import budget
 from .core.parallel.block_plan import make_plan
 from .core.project import Project
 from .core.reporting.colour import mark, show
-from .core.reporting.progress import FILE as EVENTS, working
-from .core.reporting.words import few, note, problem, said, signed, ticked, warnings_as_notes
-from .core.saved import passes, review, runs, seeds, study_runs, why, why_words
-from .core.saved.against import nearest, read_against
+from .core.reporting.words import few, note, problem, said, warnings_as_notes
+from .core.saved import passes, runs, seeds, why, why_words
 from .core.settings import calibration, extends, scenarios
 from .core.settings.options import check as check_options
 from .core.settings.project_decl import ProjectDecl
 from .core.side_by_side import listed, run_each
-from .core.tables import targets
 from .core.world.catalog import INPUTS_OPTION, SKIMS_OPTION
 from .engine import compile_model
 from .errors import ChoicegraphError, DataError, SpecError
 from .kernels import cache, worth
 from .machine import cores, files, interrupt, limits
-from .machine.memory import memory
 from .spec_files import load_spec
 
 CORES_HELP = (
@@ -261,44 +256,27 @@ def cmd_compare(args) -> int:
             )
     if args.by and not args.benefits:
         raise SpecError("--by says what the groups of --benefits are of: give both")
-    from .core.compare_many import compare_many, write
+    from .core.compare_many import write
+    from .core.compare_runs import choose
     from .core.compare_table import lines
-    from .core.dashboard.board import Board
 
-    folders: dict[Path, str] = {}
-    for text in [args.run] if Path(args.run).exists() else filter(None, (t.strip() for t in args.run.split(","))):
-        folders.setdefault(runs.resolve_run(text, args.project).resolve(), text)
-    if not folders:
-        raise SpecError("name the runs to compare, such as dearer_driving,fast_transit")
-    if args.base:
-        base = runs.resolve_run(args.base, args.project).resolve()
-        of = dict.fromkeys(folders, base)
-    else:
-        of = _own_bases(folders)
-        base = next((b for b in of.values() if b not in folders), next(iter(of.values())))
-    if base in folders:
-        raise SpecError(f"{base} is the run itself; give --base another run, or leave {folders[base]} out")
-    names = {folder: runs.called(folder) for folder in (base, *folders, *of.values())}
-    if len(set(names.values())) < len(names):  # runs of two projects may have one name
-        names = {folder: str(folder) for folder in names}
-    first = next(iter(seeds.finished(base).values()), base) if seeds.is_seeds(base) else base
-    root = args.project or runs.project_of(first, runs.read(first))
-    models = args.models or args.segment is not None or len(folders) > 1 or any(map(study_runs.is_study, folders))
-    board = Board(root, {name: folder for folder, name in names.items()}, models)
-    asked, own = [names[f] for f in folders], {names[f]: names[b] for f, b in of.items() if b != base}
-    for folder in dict.fromkeys((base, *of.values(), *folders)):
-        for finding in review.findings(folder):
-            show(note(f"{names[folder]}: {finding.text}", "warning"))
+    one = Path(args.run).exists()
+    asked = [args.run] if one else [t.strip() for t in args.run.split(",") if t.strip()]
+    chosen = choose(asked, args.project, args.base, True if args.models or args.segment is not None else None)
+    for name, text in chosen.findings:
+        show(note(f"{name}: {text}", "warning"))
     if args.benefits:
         from .core.compare_benefits import compare_benefits
 
-        told, cannot = compare_benefits(board, names[base], asked, args.segment, args.by, args.anyway, own)
+        told, cannot = compare_benefits(
+            chosen.board, chosen.base, chosen.runs, args.segment, args.by, args.anyway, chosen.own
+        )
         show("\n".join(told))
         return 1 if cannot else 0
-    found = compare_many(board, names[base], asked, args.segment, args.anyway, own)
+    found = chosen.compared(args.segment, args.anyway)
     write(found)
     show("\n".join(lines(found)))
-    if not models:
+    if not chosen.models:
         show(f"\n{mark('quiet', 'what every model chose too: add')} {mark('next', '--models')}")
     return 1 if found.view.said["refused"] or found.view.said["cannot"] else 0
 
@@ -409,20 +387,6 @@ def cmd_compare_activitysim(args) -> int:
     return int(found.unexplained)
 
 
-def _own_bases(folders: dict[Path, str]) -> dict[Path, Path]:
-    """The run that each of these runs, {folder: how it was given}, is compared with when nobody says which."""
-    out = {}
-    for folder, given in folders.items():
-        base = nearest(folder)
-        if base is None:
-            where = " or ".join(map(str, read_against(folder)))
-            raise SpecError(f"there is no base run at {where} to compare {given} with: run it, or give --base")
-        if base == folder:
-            raise SpecError(f"{folder} is the run itself; give --base another run, or leave {given} out")
-        out[folder] = base
-    return out
-
-
 def add_list(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser("list", help="list the project's saved runs: name, status, time, memory, households, disk")
     p.add_argument("project", nargs="?", help="the project folder (default: the one this folder is in)")
@@ -461,137 +425,124 @@ def add_calibrate(commands: argparse._SubParsersAction) -> None:
         help="carry on from the last pass of this calibration, when it was stopped, failed or used up its passes; --passes "
         "counts the ones done too, and the run's options (--sample) are the ones it had",
     )
-    p.add_argument("--name", help="the run's name: saved to runs/NAME (default: the calibration's name)")
+    p.add_argument(
+        "--name",
+        help="the run's name: saved to runs/NAME (default: the calibration's name). With --look, the saved run to look at",
+    )
     p.add_argument(
         "--accept",
         action="store_true",
         help="run nothing: make the coefficients the calibration found the project's own, cell by cell, and "
         "take its scenario away",
     )
+    _looks(
+        p,
+        "the targets beside the saved base run (beside its own run, for a try that has one) and, where the calibration has a "
+        "survey, by which columns the model is furthest from it",
+        "--moves",
+        "what may move and how far, and what that is worth in minutes of travel",
+    )
+    p.add_argument(
+        "--compare",
+        nargs="*",
+        metavar="TRY",
+        help="run nothing: list the tries of the calibration with what each found, and two that are named row by row "
+        "(a try is calibrations/NAME/tries/TRY.yaml, and is run as NAME.TRY)",
+    )
     p.add_argument("--cores", metavar="N", help=CORES_HELP)
     p.set_defaults(fn=cmd_calibrate, flow=None)
 
 
+def _looks(p: argparse.ArgumentParser, seen: str, flag: str, moves: str) -> None:
+    """The two flags that run nothing and say what to know first."""
+    p.add_argument(
+        "--look",
+        nargs="?",
+        const="",
+        metavar="COLUMN",
+        help=f"run nothing: {seen}; with a column, what its groups chose in the survey and in the run (distance is one)",
+    )
+    p.add_argument(
+        flag,
+        action="store_true",
+        help=f"run nothing: {moves}",
+    )
+
+
 def cmd_calibrate(args) -> int:
     """`choicegraph calibrate NAME`: move the coefficient rows a calibration file names until its targets are
-    met, and keep the result as the scenario of its name (core.calibration.calibrate)."""
-    # a mistake in what is asked is refused (exit code 2, said on stderr, as every command's: main)
-    cal = calibration.read(ProjectDecl.load(args.project).chain, args.calibration)
-    decl = ProjectDecl.load(args.project, flow=cal.flow)
-    name = args.name or cal.name
+    met, and keep the result as the scenario of its name (core.calibrating)."""
     if args.accept:
-        for line in calibrate.accept(decl, cal, runs.run_folder(decl.root, name)):
+        for line in calibrating.accept(args.project, args.calibration, args.name):
             show(line)
         return 0
+    if args.look is not None or args.moves or args.compare is not None:
+        return _first(args)
     options = option_pairs(args.option, "--option")
-    folder = runs.run_folder(decl.root, name)
-    done = Progress.read(folder) if args.resume else None
-    if args.resume and done is None:
-        raise SpecError(f"calibrate {cal.name} --resume: {folder} holds no pass of a calibration to carry on from")
-    if done is not None:
-        options = {**done.asked["options"], **options}
-    # everything the files say is checked first: a mistake in one leaves the earlier calibration's result as it is
-    calibration.scenario(decl.root, cal.name).free()
-    graph = describe(args.project, None, options, flow=cal.flow)
-    problems: list = graph.problems
-    if not problems:
-        cal = observed.worked_out(decl, cal)
-        light = Project(decl, None, options, build=False)
-        light.graph = graph
-        at, problems = calibrate.problems(light, cal)
-        if done is not None and at is not None:
-            done.check(at, options, args.passes or cal.passes)
-    if problems:
-        raise NotRun("check found problems, so nothing was run:", problems)
-    if done is None:  # one that carries on starts from a checkpoint
-        refuse_unready(graph)
-    saved = Saved(RunRequest(project=args.project, name=name, flow=cal.flow, options=options), decl)
-    try:  # the run this one replaces is set aside; a run of the name that is still going is refused
-        saved.begin()
-    except BaseException:
-        saved.end("failed")  # puts the run it was to replace back
-        raise
-    # the last result stays until this one is done: put back if this run is stopped or fails
-    previous = calibrate.Previous.keep(decl.root, cal.name, saved)
-    if previous.recovered:
-        print(f"the scenario of calibration {cal.name}, left aside by a run that was killed, was put back first")
-    assert saved.folder is not None
-    own = saved.folder / calibrate.FOLDER
-    shutil.rmtree(own, ignore_errors=True)  # an earlier calibration's, now replaced
-    work = own / "work"
-    if done is not None:  # what it did stays there also when this run is stopped before its first pass ends
-        done.write(own)
-    began, t = runs.now(), time.perf_counter()
-    try:
-        with working(None, events=saved.folder / EVENTS):  # its passes' steps, for programs that follow the run
-            result = calibrate.run(
-                decl, cal, work, passes=args.passes, run_id=name, into=saved.folder, keep=own, done=done, **options
-            )
-        project = result.project
-        project.name = saved.name
-        shutil.rmtree(saved.folder / runs.CONFIG, ignore_errors=True)  # save writes the calibrated project's own
-        project._save_over(saved.folder)
-        out = calibrate.write(result, saved.folder)
-        if not project.plan.loops:  # a loop's road times are files of the pass that made them: kept with it
-            shutil.rmtree(work, ignore_errors=True)
-        best = result.passes[result.kept - 1]
-        inside, rows = best.inside, best.rows  # of those not left out
-        took = mark("good", f"done in {time.perf_counter() - t:.1f} s")
-        met = mark("good" if inside == rows else "care", f"{inside} of {rows}")
-        show(f"{took} after {len(result.passes)} passes: {met} target rows inside ({reason_text(result.reason)})")
-        for shift, value in zip(result.plan.shifts, result.x):
-            at_limit = value <= shift.lo + 1e-9 or value >= shift.hi - 1e-9
-            show(
-                f"  {shift.name}: {signed(f'{value:+.4f}', value)}{mark('care', ' (at its limit)' if at_limit else '')}"
-            )
-        page = mark("next", str(out / "report.html"))
-        show(f"saved the calibrated run to {saved.folder}; what the calibration did is in {page}")
-        drawn = targets.lines_of(saved.folder)
-        if drawn:
-            show("as the saved run drew them (a drawn value differs from its expected one by drawing noise):")
-        for text in drawn:
-            show(f"  targets: {text}")
-        if result.scenario is not None:
-            where = result.scenario.relative_to(decl.root).as_posix()
-            show(
-                ticked(
-                    f"the shifts are the scenario {cal.name} ({where}): `choicegraph run --scenario {cal.name}` runs "
-                    f"them, `choicegraph calibrate {cal.name} --accept` makes them the project's own"
-                )
-            )
-        else:
-            print("no coefficient moved, so no scenario was written")
-        saved.end("finished", peak=memory().peak)
-        previous.drop()
-    except BaseException as exc:
-        with interrupt.held():  # pressed twice, or asked again by the app: the last result would be left half put back
-            try:
-                saved.over(exc)
-            finally:
-                saved.close()
-                kept = previous.kept
-                previous.restore()
-                if kept:
-                    print(f"the last result of calibration {cal.name} is put back as it was", flush=True)
-                _say_resume(folder, cal, name, began, args.passes)
-        return 1
-    finally:
-        saved.close()
+    done = calibrating.execute(args.project, args.calibration, args.name, options, args.passes, args.resume)
+    return 0 if done.error is None else 1
+
+
+def _first(args) -> int:
+    """What is looked at before a calibration runs, and its tries beside each other (choicegraph.fitting)."""
+    from .core.exploring import comparing, console, looking
+    from .fitting import Calibration
+
+    home, _, attempt = args.calibration.rpartition(".")
+    decl = ProjectDecl.load(args.project)
+    one = calibration.read(decl.chain, args.calibration)
+    its = Calibration(args.project, home if one.attempt else args.calibration)
+    attempt = attempt if one.attempt else None
+    if args.compare is not None:
+        if len(args.compare) > 2:
+            raise SpecError("--compare: name two tries, or one to set beside the calibration as it is set up")
+        listed = comparing.listing(args.project, its.name)
+        out = comparing.lines(listed)
+        if args.compare:
+            first, second = (comparing.of(listed, name) for name in ([comparing.ITSELF] * 2 + args.compare)[-2:])
+            out += ["", *comparing.pair_lines(first, second)]
+    elif args.moves:
+        out = console.moves(its.moves(attempt))
+    else:
+        run = _left(args.project, args.calibration, args.name) if attempt or args.name else None
+        with _warned():
+            if args.look:
+                out = console.look(its.look(args.look, run=run), args.look)
+            else:
+                out = console.targets(its.targets(attempt, run or looking.BASE))
+                out += ["", *console.misses(its.misses(run=run))] if one.survey is not None else []
+        out = [_beside(args.project, run or looking.BASE), *out]
+    _show_all(out)
     return 0
 
 
-def _say_resume(folder: Path, cal: calibration.Calibration, run: str, began: str, asked: int | None) -> None:
-    """After a calibration that began then has stopped: how to carry on, when a pass of it was done."""
-    try:
-        done = Progress.read(folder)
-    except SpecError:
-        return
-    if done is not None and done.reason in GOES_ON and done.when >= began:
-        how = f"choicegraph calibrate {cal.name} --resume" + (f" --name {run}" if run != cal.name else "")
-        if asked and done.passes >= cal.passes:  # without it, no pass would follow
-            how += f" --passes {asked}"
-        passes = "1 pass is" if done.passes == 1 else f"{done.passes} passes are"
-        show(f"its {passes} kept: {mark('next', how)} carries on from there")
+def _beside(root: str, run: str) -> str:
+    """What a look sets beside what was observed."""
+    there = runs.run_folder(root, run).is_dir()
+    return mark("quiet", f"beside the saved run {run}:" if there else "there is no saved run to set beside it yet:")
+
+
+def _left(root: str, name: str, asked: str | None) -> str | None:
+    """The saved run to look at: the one that --name says, or the one that a try left, where it has run."""
+    if asked:
+        return asked
+    folder = runs.run_folder(root, name)
+    return name if folder.is_dir() and runs.read(folder).get("status") == "finished" else None
+
+
+@contextmanager
+def _warned() -> Iterator[None]:
+    """What Python is warned of, such as a run from before the project changed, as a line."""
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", UserWarning)
+        yield
+    for text in dict.fromkeys(str(w.message) for w in caught):
+        show(mark("care", text))
+
+
+def _show_all(lines: list[str]) -> None:
+    for line in lines:
+        show(line)
 
 
 def add_new(commands: argparse._SubParsersAction) -> None:
@@ -908,6 +859,27 @@ def cmd_fetch(args) -> int:
     return 1 if left else 0
 
 
+def add_validate(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "validate",
+        help="compare the saved base run with data that no calibration or estimation used, and write a report",
+        description="Compare the saved base run with the data of validation/validation.yaml: shares and totals of a "
+        "survey or a census, and traffic counts. No model runs and no coefficient moves. It writes report.html, "
+        "measures.csv and rows.csv into the run's validation/ folder. Data that a calibration or an estimation used "
+        "is shown apart and not counted. Only a base run is validated, never a scenario's. `check` finds mistakes in "
+        "files and `compare activitysim` compares choices with ActivitySim's; `validate` compares with the real world.",
+    )
+    p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
+    p.set_defaults(fn=cmd_validate)
+
+
+def cmd_validate(args) -> int:
+    say_local(args.project)
+    out = validate.validate(args.project, say=show)
+    show("\n".join(validate.lines(out)))
+    return 1 if out.cannot else 0
+
+
 def add_status(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser("status", help="which steps of a saved run an edit made stale; no data is loaded")
     p.add_argument("run", nargs="?", default="base", help="a saved run: its folder or its name (default base)")
@@ -1017,6 +989,7 @@ def add_check(commands: argparse._SubParsersAction) -> None:
         "household, whatever sample: says, unless --sample is given. No model runs, but loading runs the project's "
         "python: and data: functions",
     )
+    p.add_argument("--report-line", action="store_true", help=argparse.SUPPRESS)  # what --data found, for the app
     _data_flags(p)
     p.add_argument(
         "--blocks",
@@ -1037,12 +1010,22 @@ def add_check(commands: argparse._SubParsersAction) -> None:
         help="check estimations/NAME/estimation.yaml and its survey project instead: that each model can be computed "
         "alone, that the survey's files hold what was observed, and which coefficients would be fitted",
     )
+    p.add_argument(
+        "--validation",
+        action="store_true",
+        help="check validation/validation.yaml instead, from the files alone: its keys, its CSVs, the summaries and "
+        "traffic counts it names. `choicegraph validate` compares a saved run with it",
+    )
     p.set_defaults(fn=cmd_check)
 
 
 def cmd_check(args) -> int:
     say_local(args.project)
     _say_skills(args.project)
+    if args.validation:
+        if args.data or args.estimation or args.calibration or args.scenario:
+            raise SpecError("--validation checks the validation file of the project alone: leave out the other flags")
+        return _check_validation(args)
     if args.estimation:
         if args.data:
             raise SpecError("--data loads the project's own data, not an estimation's: leave out one of the two flags")
@@ -1119,6 +1102,7 @@ def cmd_check(args) -> int:
     failed = _say_problems(g.name, g.problems)
     if args.data:
         show(mark("care", "the data is not loaded: fix these first"))
+        _report_line(args, problems=[str(p) for p in g.problems])
     return failed
 
 
@@ -1131,14 +1115,15 @@ def _check_data(args, decl: ProjectDecl, g) -> int:
     model could not use a value; warnings and notes alone are 0."""
     found, project = check_data(decl, package_list(args.packages), option_pairs(args.option, "--option"), g)
     name = mark("strong", f"{g.name}:")
+    loaded = {}
     if project is not None:
-        tables = [
-            f"{rows.height:,} {table}"
+        loaded = {
+            table: rows.height
             for table in decl.inputs
             if table in project.declarations.entities and (rows := project.world.snapshot().raw(table)) is not None
-        ]
-        if tables:
-            show(f"{name} " + mark("quiet", f"loaded {', '.join(tables)}"))
+        }
+        if loaded:
+            show(f"{name} " + mark("quiet", f"loaded {', '.join(f'{n:,} {table}' for table, n in loaded.items())}"))
     for lines, what, colour in (
         (found.errors, "problem in the data", "bad"),
         (found.warnings, "warning", "care"),
@@ -1153,7 +1138,17 @@ def _check_data(args, decl: ProjectDecl, g) -> int:
     if not found.errors:
         after = ", but read the warnings" if found.warnings else ""
         show(f"{name} {mark('good', 'no problems in the data')}{after}")
+    files = {table: str(decl.inputs[table].file) for table in loaded if decl.inputs[table].file}
+    _report_line(args, loaded=loaded, files=files, errors=found.errors, warnings=found.warnings, notes=found.notes)
     return 1 if found.errors else 0
+
+
+def _report_line(args, **found) -> None:
+    """With --report-line, what `check --data` found as one line of JSON. problems: those of the plain check, with which the
+    data is not loaded."""
+    if args.report_line:
+        said = {"problems": [], "loaded": {}, "files": {}, "errors": [], "warnings": [], "notes": [], **found}
+        print(REPORT + json.dumps(said), flush=True)
 
 
 def _check_estimation(args) -> int:
@@ -1175,6 +1170,19 @@ def _check_estimation(args) -> int:
     show(
         f"{mark('strong', f'{args.estimation}:')} {mark('good', 'no problems')} {checked}. {how} checks each observed choice"
     )
+    return 0
+
+
+def _check_validation(args) -> int:
+    """`check --validation`: what `validate` would compare, and the problems in the file that would stop it."""
+    decl = ProjectDecl.load(args.project, flow=args.flow)
+    found, compared = validate.problems(decl)
+    if found:
+        return _say_problems("validation", [Problem(p) for p in found])
+    for line in compared:
+        show(f"{mark('quiet', 'validation:')} {said(line)}")
+    checked = mark("quiet", "(the files alone; no data is read and no run)")
+    show(f"{mark('strong', 'validation:')} {mark('good', 'no problems')} {checked}")
     return 0
 
 
@@ -1204,7 +1212,8 @@ def _check_calibration(args, g) -> list[str]:
     table = calibration.table(found.shifts, calibrate.file_of(light, found), found.linked, found.link_shown)
     for line in calibration.table_lines(found.shifts, found.linked, found.link_shown):
         show(f"  {line}")
-    out = decl.root / calibration.FOLDER / cal.name / "parameters.csv"
+    home = decl.root / calibration.FOLDER / cal.home
+    out = home / ("parameters.csv" if cal.attempt is None else f"{calibration.TRIES}/{cal.attempt}.parameters.csv")
     out.parent.mkdir(parents=True, exist_ok=True)
     table.write_csv(out)
     file = mark("next", out.relative_to(decl.root).as_posix())
@@ -1279,12 +1288,20 @@ def add_estimate(commands: argparse._SubParsersAction) -> None:
         default=[],
         help="with --new: a model of the estimation to write another way; give it again for more (default: the first)",
     )
+    _looks(
+        p,
+        "by which columns the saved base run is furthest from the survey",
+        "--coefficients",
+        "the coefficients of the models, what each is of and worth in minutes of travel",
+    )
     p.set_defaults(fn=cmd_estimate)
 
 
 def cmd_estimate(args) -> int:
     """Write the bundle of every model of an estimation and fit its coefficients to them."""
     say_local(args.project)
+    if args.look is not None or args.coefficients:
+        return _before_a_fit(args)
     if args.new or args.keep_as or args.compare is not None or (args.accept and args.specification):
         return _specifications(args)
     if args.accept:
@@ -1306,6 +1323,8 @@ def cmd_estimate(args) -> int:
     except DataError as exc:
         _say_error("estimate", str(exc))
         return 1
+    if not args.bundle_only:
+        estimating.say_sense(found, done.folder)
     show(f"wrote {mark('next', str(done.folder if args.bundle_only else done.folder / 'report.md'))}")
     empty = [w.model for w in done.written if not w.written]
     if empty:
@@ -1327,6 +1346,22 @@ def cmd_estimate(args) -> int:
     elif not args.bundle_only and settled:
         show(f"{mark('care', 'no coefficient could be fitted')}, so there are no new values; report.md says why")
     return 1 if empty or not settled else 0
+
+
+def _before_a_fit(args) -> int:
+    """What is looked at before coefficients are fitted (choicegraph.fitting)."""
+    from .core.exploring import console, looking
+    from .fitting import Estimation
+
+    its = Estimation(args.project, args.name)
+    if args.coefficients:
+        out = console.coefficients(its.coefficients(specification=args.specification))
+    else:
+        with _warned():
+            out = console.look(its.look(args.look), args.look) if args.look else console.misses(its.misses())
+        out = [_beside(args.project, looking.BASE), *out]
+    _show_all(out)
+    return 0
 
 
 def _given(project: str) -> str:
@@ -2286,6 +2321,7 @@ def build_parser() -> argparse.ArgumentParser:
         add_trace,
         add_fetch,
         add_status,
+        add_validate,
         add_compile,
         add_run,
         add_tune,

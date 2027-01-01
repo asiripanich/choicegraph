@@ -26,6 +26,8 @@ $ choicegraph run my_project --scenario modes_estimated   # try the new values
 $ choicegraph estimate modes my_project --accept          # make them the project's own
 ```
 
+In a notebook, [`cg.Estimation`](https://cg.amarin.dev/stable/api/fit.html) does the same and returns every step as a table. So does [an AI chat](https://cg.amarin.dev/stable/ai-chat-fit.html).
+
 
 | To fit | Read first |
 | --- | --- |
@@ -201,6 +203,8 @@ This is a fit of tour modes to a made-up survey of 5,000 households, so the answ
 Before the fit the project has too many people walking and too few sharing a car. After it, each share is within half a
 percentage point of the survey's, and every purpose's 95% range has the 1.4 in it.
 
+**Warnings.** choicegraph also says which fitted numbers may [make no sense](https://cg.amarin.dev/stable/ai-chat-fit.html#warnings).
+
 ### 6. Try the new values, then keep them
 
 They are a [scenario](scenarios.md), so your project has not changed yet:
@@ -234,6 +238,14 @@ It refuses, and writes nothing, when:
 </details>
 
 ### 7. Try another way to write the model
+
+First see where the saved base run and the survey differ. These run nothing:
+
+```console
+$ choicegraph estimate modes my_project --look               # by which columns they are furthest apart
+$ choicegraph estimate modes my_project --look distance      # what each group chose
+$ choicegraph estimate modes my_project --coefficients       # what each one is of, and worth in minutes of riding
+```
 
 [Compare specifications](compare-specifications.md): copies of the model with other terms or nests, fitted to the same survey, and the best one written to your project.
 
@@ -355,6 +367,7 @@ entities:
 | --- | --- | --- |
 | `report.md` | | the fit, to read |
 | `estimates.csv` | number | the value before and after, its standard error, or why it is held. For one number of several cells, `before` is their mean; `before_lowest` and `before_highest` say how far they differ |
+| `warnings.csv` | warning | what may make no sense, and the coefficients that it is of |
 | `cells.csv` | cell of a coefficients file | the value before and after |
 | `shares.csv` | alternative of a model | how many chose it, and its share as observed, by the present values and by the fitted ones |
 | `covariance.csv` | number with a standard error | how it goes with the others of its fit, for a [study](studies.md#coefficients-that-you-estimated) |
