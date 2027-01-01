@@ -59,9 +59,9 @@ Any column of the zones that is a name, a code or a whole number can do this, su
 
 Two runs with the same households and seed draw the same random numbers, so most households do in both what they did before. A change is what the few others add up to.
 
-- **One run beside one:** the range comes from how differently the households changed, as [everywhere else](how-sure.md#chance-shown-by-itself). Six households that all
+- **One run beside one:** the range comes from how differently the households changed, as [everywhere else](https://cg.amarin.dev/stable/how-sure.html#chance-shown-by-itself). Six households that all
   change the same way are not enough for a clear change, and seven are.
-- **Three [seeds](scenarios.md#is-the-change-real-or-chance) or more on each side:** the range comes from the seeds, as in [the panels](ui-results.md#the-panels).
+- **Three [seeds](https://cg.amarin.dev/stable/scenarios.html#is-the-change-real-or-chance) or more on each side:** the range comes from the seeds, as in [the panels](ui-results.md#the-panels).
 
 A range holds the average change of many runs 95 times in 100. So of 100 areas where nothing really changes, about 5 look clear.
 
@@ -70,4 +70,4 @@ A range holds the average change of many runs 95 times in 100. So of 100 areas w
 - **Where the zones are.** Their [shapes](inputs.md#the-shapes-of-the-zones), or their coordinates: then each zone is a dot. Without both, you still get the list.
 - **The tables of both runs**, as every run keeps without `save: {state: false}`.
 - **Something to count.** A mean, a largest value and a summary made by your own Python code can't be added up zone by zone, so they are grey in the list, and a click says why. The runs of a
-  [study](studies.md) keep no tables: run its scenario on its own.
+  [study](https://cg.amarin.dev/stable/studies.html) keep no tables: run its scenario on its own.

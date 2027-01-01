@@ -9,13 +9,12 @@ A choice model is two files side by side: `NAME.yaml`, the spec (which terms com
 alternative's utility, which alternatives are available), and `NAME.csv`, its coefficients. The
 spec holds no numbers to estimate; the CSV holds no formulas.
 
-Read a reference page when you need its rules, not all of them first:
+Read a reference page when you need its rules, not all of them first (`choicegraph COMMAND --help` has every option of a command):
 
 - `reference/spec.md`: every key of a spec, the names an expression can read, nests, keys, sampling, probability tables.
 - `reference/coefficients.md`: the CSV, its `index` column, blank cells, which row wins.
 - `reference/prepare.md`: where a column that a model needs should be made.
 - `reference/shadow-pricing.md`: the `shadow_pricing:` block of a destination model: methods, supply, options.
-- `reference/commands.md`: every `choicegraph` command with its options.
 
 ## Steps
 
@@ -94,7 +93,7 @@ Read a reference page when you need its rules, not all of them first:
   scenario instead.
 - **Never invent an estimated value.** A new coefficient has no right value until the model is estimated
   or calibrated. Ask the user for it, or write `0` (the model is then unchanged), and tell the user that it
-  is a placeholder. With a survey, `choicegraph estimate` fits it (experimental); a `<spec>.parameters.yaml` beside the
+  is a placeholder. With a survey, `choicegraph estimate` fits it (the `choicegraph-calibrate` skill); a `<spec>.parameters.yaml` beside the
   spec lists what is fitted, so name the new coefficient there. A value that was in the file before and went missing may be in `runs/` or git.
 - **A parameter indexed by data** (`p.asc[hh.income_group, alt]`) needs a row for each value in the
   CSV's `index` column, joined with `/` for several keys; `*` matches any value. Name a key once under

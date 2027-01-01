@@ -181,5 +181,7 @@ a CSV (the `choicegraph-specs` skill).
 
 ## Tell the user
 
+Tell counts and ranges, not rows: households and persons can be records of real people, and what you print goes to the company that runs your model.
+
 Say which files you added or changed, what `check` said, what the small run made (rows and the new
 column's range), and whether you tried `--blocks 2`. A step that passes `check` has not been run.

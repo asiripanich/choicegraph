@@ -46,7 +46,7 @@ Give it a name and press **Save the summary**. It opens on the Results tab, for 
 
 ## Save a group
 
-Under **Who and what to count**, [set filters](ui-results.md#filters-and-segments), then **Save as segment** to give them a name. It shows the lines that it
+Under **Who and what to count**, [set filters](https://cg.amarin.dev/stable/ui-results.html#filters-and-segments), then **Save as segment** to give them a name. It shows the lines that it
 adds to `segments.yaml`, and **Save segment** writes them. Every table now counts these people only, and the name is in the list for next time.
 
 Pick a saved segment, and **Change** beside it opens its name and what it is:
@@ -58,4 +58,4 @@ To change who is in it, change its filters, press **Save as segment**, and keep 
 ## In the files
 
 A summary is one line of the package's `models/summaries.yaml`, and a segment is a few lines of `segments.yaml`. The app changes these lines only, and
-your comments stay. You can write both by hand: see [Summaries and targets](https://cg.amarin.dev/stable/models/summaries.html) and [Segments](segments.md).
+your comments stay. You can write both by hand: see [Summaries and targets](summaries.md) and [Segments](https://cg.amarin.dev/stable/segments.html).

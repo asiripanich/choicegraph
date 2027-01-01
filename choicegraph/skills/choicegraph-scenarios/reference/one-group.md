@@ -45,7 +45,7 @@ number there. The list has the groups of `segments.yaml` that a scenario can use
 
 The row also says who has the number of another group, and which steps of the run go on with everybody's.
 
-Once the scenario has run, the [Results tab](ui-results.md) names the group. **See these people** counts them alone:
+Once the scenario has run, the [Results tab](https://cg.amarin.dev/stable/ui-results.html) names the group. **See these people** counts them alone:
 
 ![The Results tab: under Who and what to count, the line free_over_65 changes something for over_65 alone, with the link See these people](https://cg.amarin.dev/stable/_images/ui-results-group.png)
 

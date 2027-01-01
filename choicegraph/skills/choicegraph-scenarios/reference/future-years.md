@@ -154,5 +154,5 @@ On the Results tab, tick the year and its policies, and each stands beside the o
 ## Read next
 
 - [Scenarios](scenarios.md): every key of the file, and how to run and compare.
-- [Input data](inputs.md): how a table's entry is read.
+- [Input data](https://cg.amarin.dev/stable/models/inputs.html): how a table's entry is read.
 - [How sure is a forecast?](how-sure.md): what the range holds, and what it doesn't.

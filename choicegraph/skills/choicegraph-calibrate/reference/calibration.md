@@ -2,7 +2,7 @@
 
 # Calibration
 
-**`choicegraph calibrate` moves the coefficients you name until the [summaries](https://cg.amarin.dev/stable/models/summaries.html) you name meet their
+**`choicegraph calibrate` moves the coefficients you name until the [summaries](summaries.md) you name meet their
 targets, all of them together and across models.** This page takes you from the first file to a result you keep. Nothing of the
 project changes until you accept it.
 
@@ -12,7 +12,7 @@ project changes until you accept it.
 coefficient does to every target, and moves them all at once. The adjustment by `ln(target / model)` is there too, as
 [a method](calibration-file.md#the-log-ratio-adjustment).
 
-Set it up [in the app](ui-run.md#set-one-up) with no file to write, or write one file, `calibrations/NAME/calibration.yaml`, with the target CSVs beside it, or the name of
+Set it up [in the app](https://cg.amarin.dev/stable/ui-run.html#set-one-up) with no file to write, or write one file, `calibrations/NAME/calibration.yaml`, with the target CSVs beside it, or the name of
 [your survey](calibration-targets.md#targets-from-a-survey). Then four commands:
 
 ```console
@@ -27,11 +27,11 @@ $ choicegraph calibrate work_modes --accept      # make the result the project's
 | [Targets, and how far to trust them](calibration-targets.md) | several targets at once, targets from a survey or from any number a run gives, and how sure a result is |
 | [Calibrate to traffic counts](calibration-counts.md) | the vehicles counted on the roads as targets, with a trial |
 | [The calibration file](calibration-file.md) | every key, row patterns, methods, how it works, all limitations, time and memory |
-| [The app](ui-run.md#a-calibration) | the same with buttons: set it up, follow each pass, read the report and accept its numbers |
+| [The app](https://cg.amarin.dev/stable/ui-run.html#a-calibration) | the same with buttons: set it up, follow each pass, read the report and accept its numbers |
 | [From Python](https://cg.amarin.dev/stable/api/fit.html) | `cg.Calibration`, for a notebook: every step as a table |
 | [With an AI chat](https://cg.amarin.dev/stable/ai-chat-fit.html) | the AI looks at the data with you, suggests and runs. You decide |
 
-[![A calibration running in the app: a bar for each pass, with 16, 23 and 24 of 27 target rows met, and pass 4 running](https://cg.amarin.dev/stable/_images/ui-calibrate.png)](ui-run.md#a-calibration)
+[![A calibration running in the app: a bar for each pass, with 16, 23 and 24 of 27 target rows met, and pass 4 running](https://cg.amarin.dev/stable/_images/ui-calibrate.png)](https://cg.amarin.dev/stable/ui-run.html#a-calibration)
 
 ## How to
 
@@ -40,7 +40,7 @@ rides and take transit less than the targets say. The targets are invented.
 
 ### 1. Write the calibration
 
-[The app writes these files for you](ui-run.md#set-one-up). By hand, they are:
+[The app writes these files for you](https://cg.amarin.dev/stable/ui-run.html#set-one-up). By hand, they are:
 
 ```text
 calibrations/work_modes/
@@ -150,7 +150,7 @@ two passes in a row got no nearer, or after `passes:` (6 unless given). It keeps
 
 ### 4. Look at what it did
 
-`choicegraph ui` shows the report on its [Results tab](ui-results.md#the-report-of-a-calibration): click a target row to see what moved it.
+`choicegraph ui` shows the report on its [Results tab](https://cg.amarin.dev/stable/ui-results.html#the-report-of-a-calibration): click a target row to see what moved it.
 
 `runs/work_modes/` is a full saved run with the shifts in. Its report is also a file, `runs/work_modes/calibration/report.html`:
 the picture below, then the shifts, the cells and the passes. This one is of a
@@ -182,7 +182,7 @@ In `runs/work_modes/calibration/`, which stays when the scenario is run again, u
 
 ### 5. Keep it
 
-The shifts are a [scenario](scenarios.md), `scenarios/work_modes.yaml`, with the moved rows in a CSV beside it. Compare it
+The shifts are a [scenario](https://cg.amarin.dev/stable/scenarios.html), `scenarios/work_modes.yaml`, with the moved rows in a CSV beside it. Compare it
 as any scenario, then make it the project's own:
 
 ```console
@@ -193,15 +193,15 @@ packages/activitysim/models/tour_mode_choice.csv: 41 cells written
 scenarios/work_modes.yaml taken away: the project itself is calibrated now
 ```
 
-A scenario that [started from](future-years.md) it starts from the project from then on, which has the same numbers.
+A scenario that [started from](https://cg.amarin.dev/stable/future-years.html) it starts from the project from then on, which has the same numbers.
 
 `--accept` runs nothing. It writes the moved numbers where they stand and leaves every other character as it was:
 
 | the number stands in | what `--accept` does |
 | --- | --- |
 | the model's own CSV | writes it there |
-| [`coefficients:`](changing-a-project.md#changing-a-few-coefficients) in `project.yaml`, as `coef_ivt[work]: -0.02`, or a CSV of changed rows that it names | writes it there |
-| a CSV of the project that yours [extends](changing-a-project.md#extending-another-project), or of an extension | writes only the moved rows to `coefficients/<model>.csv`, and names that file under `coefficients:` in `project.yaml`. The parent's file does not change |
+| [`coefficients:`](https://cg.amarin.dev/stable/concepts/changing-a-project.html#changing-a-few-coefficients) in `project.yaml`, as `coef_ivt[work]: -0.02`, or a CSV of changed rows that it names | writes it there |
+| a CSV of the project that yours [extends](https://cg.amarin.dev/stable/concepts/changing-a-project.html#extending-another-project), or of an extension | writes only the moved rows to `coefficients/<model>.csv`, and names that file under `coefficients:` in `project.yaml`. The parent's file does not change |
 
 **To drop a result**, delete `scenarios/work_modes.yaml` and its CSVs, or calibrate again: it starts over from the project's own
 coefficients.
@@ -302,7 +302,7 @@ model the shifts change.
 | allow more passes than the first time | `--resume --passes 10`: ten in all, the ones done included |
 | go on after a target, a tolerance or a limit was changed | `--resume`: it starts over, and tries the best shifts so far in its second pass |
 
-`--sample` and the other options of the run are the ones it had. In [the app](ui-run.md#a-calibration) the same is a
+`--sample` and the other options of the run are the ones it had. In [the app](https://cg.amarin.dev/stable/ui-run.html#a-calibration) the same is a
 button: **Carry on from pass 2**.
 
 A stopped or failed calibration puts the last result, its scenario and its saved run, back as it was, and you can still accept that
@@ -356,8 +356,8 @@ name puts the scenario back before it starts.
   [estimation](estimation.md).
 - **It can't look inside a demand and supply loop**, where travel times change with every pass. Calibrate
   [the demand alone](calibration-targets.md#a-project-with-a-demand-and-supply-loop), on the times that the loop settled on.
-- **It moves coefficients, not [constants](inputs.md)** (`c.name`), such as the price of fuel. To calibrate such a number, write it as a coefficient.
-- **It needs more memory than a run**, as it can't work in [blocks](workers-memory-chunks.md) or on several workers. Each pass holds all households and
+- **It moves coefficients, not [constants](https://cg.amarin.dev/stable/models/inputs.html)** (`c.name`), such as the price of fuel. To calibrate such a number, write it as a coefficient.
+- **It needs more memory than a run**, as it can't work in [blocks](https://cg.amarin.dev/stable/workers-memory-chunks.html) or on several workers. Each pass holds all households and
   [their choice log](calibration-file.md#time-and-memory) at once. If they don't fit, calibrate on a sample of the households.
 
 [All limitations](calibration-file.md#all-limitations) says which summaries of which models can be calibrated.
@@ -376,5 +376,5 @@ $ choicegraph check [PROJECT] --calibration NAME
 `NAME.TRY` is a [try](#try-it-in-several-ways) of it.
 
 [The command line](https://cg.amarin.dev/stable/cli.html#calibrate) explains each option. The settings of `project.yaml` and `local.yaml` hold for a calibration
-too, `cores:` and [`save:`](run-output.md#what-a-run-keeps) among them. `memory:` does not: a calibration runs in one piece.
+too, `cores:` and [`save:`](https://cg.amarin.dev/stable/run-output.html#what-a-run-keeps) among them. `memory:` does not: a calibration runs in one piece.
 

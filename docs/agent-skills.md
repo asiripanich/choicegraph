@@ -1,7 +1,7 @@
 # Agent skills
 
 **Ask an AI agent for what you want, and it knows how choicegraph works.** A skill is a folder of instructions that an agent, such
-as Claude Code, reads when your question needs it. choicegraph ships four, and one command puts them in your project:
+as Claude Code, reads when your question needs it. choicegraph ships six, and one command puts them in your project:
 
 ```console
 $ choicegraph skills install myregion
@@ -11,16 +11,36 @@ Then open the agent in that folder and ask in your own words. You don't have to 
 
 To ask questions of a project from a chat, with no files to edit, see [Ask from an AI chat](ai-chat.md).
 
-![Four questions, the skill that the agent reads for each, and what came back: a scenario with 1.7% fewer vehicle miles, a new term that takes the bike tours of people over 65 from 63 to 7, a new column in the households table, and an imported project where 24 of 25 models choose what ActivitySim chose](_static/agent-skills.svg)
+![Six questions, the skill that the agent reads for each, and what came back: two bad rows in new files, a scenario with 1.7% fewer vehicle miles, a calibration with 3 of 3 targets met and a warning, a new term that takes the bike tours of people over 65 from 63 to 7, a new column in the households table, and an imported project where 24 of 25 models choose what ActivitySim chose](_static/agent-skills.svg)
 
 ## What each one does
 
-An agent (Claude) worked these four examples with the skills, on ActivitySim's 25-zone San Francisco example (5,000 households).
+An agent (Claude) worked these six examples with the skills, on ActivitySim's 25-zone San Francisco example (5,000 households).
 The numbers are from its runs. The answers are shortened, and an agent words them differently each time.
 
 ### choicegraph-projects
 
-Makes a project, brings in your data, runs it and reads the results. It also writes scenarios and studies, calibrates and estimates.
+Makes a project, brings in and checks your data, runs it, reads the results, and finds why a run failed.
+
+> **You:** Are my new household and person files all right?
+>
+> **Agent:** Not yet, so I ran nothing. Two rows are wrong: person 26019 is **-3 years old**, and household 2098508 lives in **zone 99**, which
+> your zones don't have. Correct them where the files are made, or give me the right values.
+
+<details>
+<summary>What it ran</summary>
+
+```console
+$ choicegraph check . --data
+```
+
+The two errors were put in the files for this example. [Input tables](models/inputs.md) says what is checked.
+
+</details>
+
+### choicegraph-scenarios
+
+Answers what-if questions: it writes scenarios, compares runs, says who gains and how sure a change is, and makes studies.
 
 > **You:** What if driving cost 25 cents a mile?
 >
@@ -46,6 +66,47 @@ $ choicegraph compare dearer_driving
 ```
 
 [Scenarios](scenarios.md) explains the files and how to read the comparison.
+
+</details>
+
+### choicegraph-calibrate
+
+Makes a model match what was observed: it calibrates, estimates, and validates the base run. It goes through five steps with you, and runs nothing
+before you agree on the targets and what may move. choicegraph recommends no values: the agent searches the web for what others found, and gives the links.
+
+> **You:** Our model has too many households with cars, I think. Calibrate it to our survey.
+>
+> **Agent:** You are right: 68.8% of the survey's homes have no car, and 63.0% in the model. I suggest moving two constants. How close should it get?
+>
+> **You:** One point. Go on.
+>
+> **Agent:** All three targets are met: **68.6%** of homes now have no car. But the one for two or more cars rests on **6 homes** of your
+> survey, so don't read much into it. The result waits in the scenario `cars` until you accept it.
+
+<details>
+<summary>What it wrote and ran</summary>
+
+`calibrations/cars/calibration.yaml`, with the survey's shares in `cars.csv` beside it:
+
+```yaml
+description: cars owned, to the household survey
+targets:
+  cars:
+    summary: {from: households, value: auto_ownership, bins: [0, 0.5, 1.5, .inf]}   # 0, 1, 2 or more
+    file: cars.csv
+    tolerance: 0.01
+parameters:
+  - {rows: {auto_ownership: "coef_asc[1]"}, name: one car}
+  - {rows: {auto_ownership: "coef_asc[2|3|4]"}, name: two or more cars}
+```
+
+```console
+$ choicegraph check . --calibration cars
+$ choicegraph calibrate cars --look
+$ choicegraph calibrate cars
+```
+
+The survey is invented. [Calibration](calibration.md), [Estimation](estimation.md) and [Validation](validation.md) explain each.
 
 </details>
 
@@ -153,7 +214,18 @@ warning: the agent skills in .claude/skills are from choicegraph 0.6.0, this is 
          run `choicegraph skills install .`
 ```
 
-Installing again replaces the four and leaves your other skills alone.
+Installing again replaces the six and leaves your other skills alone.
+
+## Skills or the AI chat?
+
+| | Agent skills | [AI chat](ai-chat.md) |
+| --- | --- | --- |
+| For | changing a project, and all that the command line does | asking questions of a project that runs |
+| Works in | an agent that opens files and runs commands, such as Claude Code | a chat app too, such as the Claude desktop app |
+| People's records | the agent **can open every file** of the project. The skills ask it to read only the columns it needs and to show no rows, and can't stop it | never shown: choicegraph leaves them out |
+
+What an agent reads goes to the company behind it. Take names, phone numbers and addresses out of a survey first, and use the AI chat when an AI may not
+read your data. You can have both.
 
 ## What to check yourself
 

@@ -104,7 +104,7 @@ strong only outside your limit. The list beside the map has the furthest outside
 | Shares by area | `within:` is one column of a zone, such as `home_zone.district`, and `map: zones:` or `x` and `y` say where the zones are | One value at a time, first the one with the worst area |
 | Traffic counts | The run assigned the roads and `map: nodes:` says where the road nodes are | One period at a time. A counted road is as wide as its count. A screenline colours all its links alike |
 
-Adding places needs no new run: see what [the map of zones](ui-map.md#what-a-map-needs) and [the map of roads](ui-roads.md#what-the-map-needs) need.
+Adding places needs no new run: see what [the map of zones](https://cg.amarin.dev/stable/ui-map.html#what-a-map-needs) and [the map of roads](https://cg.amarin.dev/stable/ui-roads.html#what-the-map-needs) need.
 
 ## Read the report
 
@@ -148,7 +148,7 @@ with other rows, or a model fitted elsewhere. Write `used: true` on such a measu
 
 | | |
 | --- | --- |
-| Which run | `runs/base`, or the one that `run:` names. [`promote`](scenarios.md) writes `run:` for you when a scenario of another year becomes the project, so that the base year is still read |
+| Which run | `runs/base`, or the one that `run:` names. [`promote`](https://cg.amarin.dev/stable/scenarios.html) writes `run:` for you when a scenario of another year becomes the project, so that the base year is still read |
 | A sample of households | Shares scale. Counts are refused unless the assignment was expanded to everyone (`expand:` under `od_matrices`) |
 | Several seeds | The model's value is their mean |
 | An old run | A warning says so; `choicegraph status` says which steps changed |

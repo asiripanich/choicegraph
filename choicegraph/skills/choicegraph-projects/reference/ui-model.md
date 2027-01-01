@@ -273,7 +273,7 @@ The mark **input** is on each column that the input files must have, with the fi
 - **A loop** is a box around the stages it repeats, with [the two limits that end it](ui-run.md#the-limits-of-a-loop). It moves as one. **Take out the loop**
   leaves its stages in the run, each run once. **Put stages in a loop** makes a new one.
 - **Take out** a stage, and it is listed under **Not in this run**, with **Put in**.
-- **Add a flow** for another way to run the project, such as one without the loop for [a calibration](calibration-targets.md#a-project-with-a-demand-and-supply-loop).
+- **Add a flow** for another way to run the project, such as one without the loop for [a calibration](https://cg.amarin.dev/stable/calibration-targets.html#a-project-with-a-demand-and-supply-loop).
   It starts as a copy of the one that shows. Each flow is a tab, and the [Run tab](ui-run.md) runs any of them.
 
 `check` checks each new order: a stage that reads a column before it is written gets a mark in the run order at the left, and its step says what is missing.

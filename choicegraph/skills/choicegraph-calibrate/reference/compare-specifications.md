@@ -19,7 +19,7 @@ Open the estimation from **Estimate it** on the Run tab. **Specifications** is b
 
 **1. Make one.** **+ Another specification** asks for a name, and what it is a copy of: the project's model, or another specification.
 
-**2. Change its terms.** The page is the [model's own](ui-model.md), with the same buttons and the same way to type a formula. What you change there is changed in the copy alone.
+**2. Change its terms.** The page is the [model's own](https://cg.amarin.dev/stable/ui-model.html), with the same buttons and the same way to type a formula. What you change there is changed in the copy alone.
 
 ![the terms of the specification car_nest, on a page like that of the model, with a bar that says that these are the terms of the specification and the project's own stay](https://cg.amarin.dev/stable/_images/ui-specification-terms.png)
 
@@ -103,7 +103,7 @@ Which one it is comes from what the two compute, not from the names in their fil
 
 | | Replace the project's model | Keep it as a scenario |
 | --- | --- | --- |
-| What it does | the terms and the fitted values go into the project's files | they go into a [scenario with terms of its own](other-terms.md) |
+| What it does | the terms and the fitted values go into the project's files | they go into a [scenario with terms of its own](https://cg.amarin.dev/stable/other-terms.html) |
 | Your other scenarios | all have the new model | stay on the old one |
 | The old model | stays in the list as `before_NAME`, to compare or put back | is still the project's |
 | Use it for | the model that you go on with | a second opinion beside the project's |
@@ -114,7 +114,7 @@ Which one it is comes from what the two compute, not from the names in their fil
 The app shows every file that is written before you say yes. **Undo** takes all of it back.
 
 > **Compare a policy only with a run of the same model.** Another model changes the results by itself. If you keep one as a scenario, start the policy
-> [from that scenario](other-terms.md#compare-a-policy-on-one-model) too, or the change that you see has both in it.
+> [from that scenario](https://cg.amarin.dev/stable/other-terms.html#compare-a-policy-on-one-model) too, or the change that you see has both in it.
 
 **After the project's model is replaced**, some things were fitted or moved for the old one. The app and the command list them, and start nothing:
 
