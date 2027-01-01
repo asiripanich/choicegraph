@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/e6daed9a7659161d0f0f0bb6606a88cdd1d7291f">e6daed9</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/5a0b8a7256ffd4d403a9634e3705c7d9da4313a4">5a0b8a7</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -459,10 +459,20 @@
 <h1>Changelog<a class="headerlink" href="#changelog" title="Link to this heading">¶</a></h1>
 <p>All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.</p>
-<section id="id1">
-<span id="070-2027-01-01"></span><h2>0.7.0 (2027-01-01)<a class="headerlink" href="#id1" title="Link to this heading">¶</a></h2>
+<section id="unreleased">
+<h2>Unreleased<a class="headerlink" href="#unreleased" title="Link to this heading">¶</a></h2>
 <section id="results-that-change">
 <h3>Results that change<a class="headerlink" href="#results-that-change" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>The SANDAG starter's trip destination reads the times of day of its trips.</strong> Its two mode choice logsums read the evening skims for every trip, because they took the period from a departure time that a trip does not have yet. <strong>Results change</strong> in SANDAG projects: with the 100,000 households of our test, 3% of the
+stops move, and vehicle miles fall by 0.2%. A full copy of the starter needs the same change in its own <code class="docutils literal notranslate"><span class="pre">trip_mode_choice.yaml</span></code>: <code class="docutils literal notranslate"><span class="pre">chooser.trip_period</span></code> in <code class="docutils literal notranslate"><span class="pre">od:</span></code>, and that column under <code class="docutils literal notranslate"><span class="pre">prepare:</span> <span class="pre">derived:</span></code>. The MTC starter was right.</p></li>
+</ul>
+</section>
+</section>
+<section id="id1">
+<span id="070-2027-01-01"></span><h2>0.7.0 (2027-01-01)<a class="headerlink" href="#id1" title="Link to this heading">¶</a></h2>
+<section id="id2">
+<span id="results-that-change-1"></span><h3>Results that change<a class="headerlink" href="#id2" title="Link to this heading">¶</a></h3>
 <p>No starter chooses otherwise than with 0.6.0. A <code class="docutils literal notranslate"><span class="pre">method:</span></code> of shadow prices that a project names now starts from its own defaults, not from the settings of the spec's method, so such a project can choose otherwise.</p>
 </section>
 <section id="scenarios-and-large-runs">
@@ -585,10 +595,10 @@ changed no such file.</p></li>
 </ul>
 </section>
 </section>
-<section id="id2">
-<span id="060-2026-12-30"></span><h2>0.6.0 (2026-12-30)<a class="headerlink" href="#id2" title="Link to this heading">¶</a></h2>
 <section id="id3">
-<span id="results-that-change-1"></span><h3>Results that change<a class="headerlink" href="#id3" title="Link to this heading">¶</a></h3>
+<span id="060-2026-12-30"></span><h2>0.6.0 (2026-12-30)<a class="headerlink" href="#id3" title="Link to this heading">¶</a></h2>
+<section id="id4">
+<span id="results-that-change-2"></span><h3>Results that change<a class="headerlink" href="#id4" title="Link to this heading">¶</a></h3>
 <p>No starter chooses otherwise than with 0.5.0. This does:</p>
 <ul class="simple">
 <li><p><strong>The Brisbane example.</strong> A parent really drives the child to school, the day counts in half hours, the four ways by car are in one nest, and the mode of a trip knows what its tour is for. All its models are
@@ -728,8 +738,8 @@ and an attribute that switched it on. The coefficients <code class="docutils lit
 at its highest with Polars 2.2.0, and 7.2 GB with 1.36.1.</p></li>
 </ul>
 </section>
-<section id="id4">
-<span id="repairs-1"></span><h3>Repairs<a class="headerlink" href="#id4" title="Link to this heading">¶</a></h3>
+<section id="id5">
+<span id="repairs-1"></span><h3>Repairs<a class="headerlink" href="#id5" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><strong>A choice among tens of thousands of zones no longer takes more memory with each chunk of choosers.</strong> Each chunk kept a list of every zone until the step ended. The parking location of the
 whole of SANDAG has 24,333 zones and 14,000 chunks, so that came to 2.7 GB for each process, and the run stopped there.</p></li>
@@ -785,10 +795,10 @@ the box that a formula is written in offers the columns of the zones and the ski
 </ul>
 </section>
 </section>
-<section id="id5">
-<span id="050-2026-12-29"></span><h2>0.5.0 (2026-12-29)<a class="headerlink" href="#id5" title="Link to this heading">¶</a></h2>
 <section id="id6">
-<span id="results-that-change-2"></span><h3>Results that change<a class="headerlink" href="#id6" title="Link to this heading">¶</a></h3>
+<span id="050-2026-12-29"></span><h2>0.5.0 (2026-12-29)<a class="headerlink" href="#id6" title="Link to this heading">¶</a></h2>
+<section id="id7">
+<span id="results-that-change-3"></span><h3>Results that change<a class="headerlink" href="#id7" title="Link to this heading">¶</a></h3>
 <p>No starter chooses otherwise than with 0.4.0. These do:</p>
 <ul class="simple">
 <li><p><strong>A scenario with a <code class="docutils literal notranslate"><span class="pre">skims:</span> <span class="pre">times:</span></code> of its own</strong>, in a project that has one too: the project's own scaling holds for the skims that the scenario does not name.
@@ -1199,10 +1209,10 @@ the page changed.</p></li>
 </ul>
 </section>
 </section>
-<section id="id7">
-<span id="040-2026-12-28"></span><h2>0.4.0 (2026-12-28)<a class="headerlink" href="#id7" title="Link to this heading">¶</a></h2>
 <section id="id8">
-<span id="results-that-change-3"></span><h3>Results that change<a class="headerlink" href="#id8" title="Link to this heading">¶</a></h3>
+<span id="040-2026-12-28"></span><h2>0.4.0 (2026-12-28)<a class="headerlink" href="#id8" title="Link to this heading">¶</a></h2>
+<section id="id9">
+<span id="results-that-change-4"></span><h3>Results that change<a class="headerlink" href="#id9" title="Link to this heading">¶</a></h3>
 <p>No starter and no example but Brisbane chooses otherwise than with 0.3.1. These do:</p>
 <ul class="simple">
 <li><p><strong>A run on a skim store that was copied over an older one</strong>, or on two-zone skims after an edit to <code class="docutils literal notranslate"><span class="pre">pair_skims:</span></code> or <code class="docutils literal notranslate"><span class="pre">ignore_skims:</span></code>: run again.</p></li>
@@ -1255,8 +1265,8 @@ column with a name such as <code class="docutils literal notranslate"><span clas
 <li><p><strong>Lint says when a GeoJSON file for <code class="docutils literal notranslate"><span class="pre">map:</span></code> is not in degrees</strong>, as its map has no scale then.</p></li>
 </ul>
 </section>
-<section id="id9">
-<span id="runs-1"></span><h3>Runs<a class="headerlink" href="#id9" title="Link to this heading">¶</a></h3>
+<section id="id10">
+<span id="runs-1"></span><h3>Runs<a class="headerlink" href="#id10" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><strong>A chooser with no round number stops the run.</strong> With <code class="docutils literal notranslate"><span class="pre">sequence:</span> <span class="pre">{rounds:</span> <span class="pre">tour_num}</span></code>, a tour whose <code class="docutils literal notranslate"><span class="pre">tour_num</span></code> was empty made no choice, and nothing said so. The
 message names the column and for how many it is empty. A chooser that the model's <code class="docutils literal notranslate"><span class="pre">filter:</span></code> leaves out may have none.</p></li>
@@ -1351,8 +1361,8 @@ own to change them there. Before, it showed a Python error.</p></li>
 <li><p><strong>Codes that start with a zero show as they are in the Results tab.</strong> A summary by county showed <code class="docutils literal notranslate"><span class="pre">06075</span></code> as 6,075; the saved CSV was right.</p></li>
 </ul>
 </section>
-<section id="id10">
-<span id="calibration-and-estimation-1"></span><h3>Calibration and estimation<a class="headerlink" href="#id10" title="Link to this heading">¶</a></h3>
+<section id="id11">
+<span id="calibration-and-estimation-1"></span><h3>Calibration and estimation<a class="headerlink" href="#id11" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><strong>A target for a code such as <code class="docutils literal notranslate"><span class="pre">01</span></code> finds its row.</strong> A code of text that reads as a number (a county's <code class="docutils literal notranslate"><span class="pre">001</span></code>, a class called <code class="docutils literal notranslate"><span class="pre">1.50</span></code>, <code class="docutils literal notranslate"><span class="pre">True</span></code>) was read
 as that number, so every run set its rows beside a model value of 0, and a calibration left them out as misspelt.</p></li>
@@ -1434,16 +1444,16 @@ do not: only the chart adds them. The page now says so.</p></li>
 </ul>
 </section>
 </section>
-<section id="id11">
-<span id="031-2026-12-27"></span><h2>0.3.1 (2026-12-27)<a class="headerlink" href="#id11" title="Link to this heading">¶</a></h2>
+<section id="id12">
+<span id="031-2026-12-27"></span><h2>0.3.1 (2026-12-27)<a class="headerlink" href="#id12" title="Link to this heading">¶</a></h2>
 <ul class="simple">
 <li><p><strong>Compare, &quot;What they could choose&quot;, always shows the numbers of the button that is pressed.</strong> When a click was taken back just as its answer
 arrived, the table could take the answer of the other button and stay faded, until something else on the screen was changed. It was seen in WebKit, the
 engine of Safari, and could happen in any browser on a slow machine.</p></li>
 </ul>
 </section>
-<section id="id12">
-<span id="030-2026-12-27"></span><h2>0.3.0 (2026-12-27)<a class="headerlink" href="#id12" title="Link to this heading">¶</a></h2>
+<section id="id13">
+<span id="030-2026-12-27"></span><h2>0.3.0 (2026-12-27)<a class="headerlink" href="#id13" title="Link to this heading">¶</a></h2>
 <section id="a-new-example-brisbane">
 <h3>A new example: Brisbane<a class="headerlink" href="#a-new-example-brisbane" title="Link to this heading">¶</a></h3>
 <ul class="simple">
@@ -1454,8 +1464,8 @@ and warns and goes on when a file is newer. <a class="reference internal" href="
 cannot do yet.</p></li>
 </ul>
 </section>
-<section id="id13">
-<span id="runs-2"></span><h3>Runs<a class="headerlink" href="#id13" title="Link to this heading">¶</a></h3>
+<section id="id14">
+<span id="runs-2"></span><h3>Runs<a class="headerlink" href="#id14" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><strong>A smaller choice log</strong>, with the same choices: 59% less on the disk for the whole Bay Area under <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">eet</span></code> (3.26 GB, now 1.34 GB), and
 39% less under <code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">monte_carlo</span></code> (50,000 households). It keeps seven digits of <code class="docutils literal notranslate"><span class="pre">prob</span></code>, <code class="docutils literal notranslate"><span class="pre">logsum</span></code> and <code class="docutils literal notranslate"><span class="pre">margin</span></code>, and a run in blocks leaves
@@ -1686,8 +1696,8 @@ the first two as you type, a new <code class="docutils literal notranslate"><spa
 stops a run when the file has the table's own name for it, and <code class="docutils literal notranslate"><span class="pre">1e-3</span></code> is a number.</p></li>
 </ul>
 </section>
-<section id="id14">
-<span id="the-browser-app-1"></span><h3>The browser app<a class="headerlink" href="#id14" title="Link to this heading">¶</a></h3>
+<section id="id15">
+<span id="the-browser-app-1"></span><h3>The browser app<a class="headerlink" href="#id15" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><strong>The Households tab follows one household of a saved run through its day</strong>, on a map and a timeline, with the chance of every choice. Open
 a choice to see what else was available, why it was not taken, and what would have changed it. The list of households begins with the least
@@ -1735,8 +1745,8 @@ no line serves were assigned all the same. Such riders now ride a line or are co
 period in which none of a class's lines run. Of two walk links between the same nodes, riders take the shorter, not both.</p></li>
 </ul>
 </section>
-<section id="id15">
-<span id="coming-from-activitysim-1"></span><h3>Coming from ActivitySim<a class="headerlink" href="#id15" title="Link to this heading">¶</a></h3>
+<section id="id16">
+<span id="coming-from-activitysim-1"></span><h3>Coming from ActivitySim<a class="headerlink" href="#id16" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><strong>Park and ride.</strong> The import of ActivitySim configs now takes <code class="docutils literal notranslate"><span class="pre">park_and_ride_lot_choice.yaml</span></code> and all of its settings: who can use a lot, full
 lots, lots for tours from work, and lots in the logsums. On ActivitySim's example with made-up lots all 5,000 households choose
@@ -1865,8 +1875,8 @@ took 18 seconds, now 2. The time went with the square of the rows.</p></li>
 </ul>
 </section>
 </section>
-<section id="id16">
-<span id="020-2026-12-26"></span><h2>0.2.0 (2026-12-26)<a class="headerlink" href="#id16" title="Link to this heading">¶</a></h2>
+<section id="id17">
+<span id="020-2026-12-26"></span><h2>0.2.0 (2026-12-26)<a class="headerlink" href="#id17" title="Link to this heading">¶</a></h2>
 <p>Calibration, estimation, uncertainty studies, a browser app (experimental), <code class="docutils literal notranslate"><span class="pre">explain</span></code> in plain sentences, a comparison with
 ActivitySim choice by choice, Windows, a faster demand and supply loop, and a review of the whole code: bugs put right, faster
 start and lookups, and modules in folders. Models choose as they did in 0.1.0, except where a fix below says otherwise. The
@@ -2173,8 +2183,8 @@ lint. Lint warns when a project writes again a summary that a parent's Python su
 <code class="docutils literal notranslate"><span class="pre">extends:</span> <span class="pre">activitysim/mwcog</span></code> needs its files: make it from the import, or copy the starter from 0.1.0.</p></li>
 </ul>
 </section>
-<section id="id17">
-<span id="results-that-change-4"></span><h3>Results that change<a class="headerlink" href="#id17" title="Link to this heading">¶</a></h3>
+<section id="id18">
+<span id="results-that-change-5"></span><h3>Results that change<a class="headerlink" href="#id18" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>A demand and supply loop ends a little apart from where 0.1.0's did, within what the loop leaves open: each road assignment
 starts from the last one (<a class="reference internal" href="#roads-and-transit-in-a-loop">above</a>). On the Bay Area with 50,000 households 0.2% of the car
@@ -2345,8 +2355,8 @@ runs on.</p></li>
 </ul>
 </section>
 </section>
-<section id="id18">
-<span id="010-2026-12-25"></span><h2>0.1.0 (2026-12-25)<a class="headerlink" href="#id18" title="Link to this heading">¶</a></h2>
+<section id="id19">
+<span id="010-2026-12-25"></span><h2>0.1.0 (2026-12-25)<a class="headerlink" href="#id19" title="Link to this heading">¶</a></h2>
 <p>First release on PyPI. Python 3.11 and newer, tested on 3.11 to 3.14.</p>
 <section id="projects">
 <h3>Projects<a class="headerlink" href="#projects" title="Link to this heading">¶</a></h3>
@@ -2375,8 +2385,8 @@ the trips settle.</p></li>
 <li><p>Your own steps, in Python: a function in the project, or a pip package that imports from <code class="docutils literal notranslate"><span class="pre">choicegraph.extend</span></code>.</p></li>
 </ul>
 </section>
-<section id="id19">
-<span id="runs-3"></span><h3>Runs<a class="headerlink" href="#id19" title="Link to this heading">¶</a></h3>
+<section id="id20">
+<span id="runs-3"></span><h3>Runs<a class="headerlink" href="#id20" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">--memory</span> <span class="pre">16</span></code> keeps a run inside a memory budget by running households in blocks, and <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> runs N blocks at
 once. The choices are the same as in one piece.</p></li>
@@ -2470,8 +2480,12 @@ the steps depend on each other and what an edit made stale.</p></li>
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">Changelog</a><ul>
-<li><a class="reference internal" href="#id1">0.7.0 (2027-01-01)</a><ul>
+<li><a class="reference internal" href="#unreleased">Unreleased</a><ul>
 <li><a class="reference internal" href="#results-that-change">Results that change</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#id1">0.7.0 (2027-01-01)</a><ul>
+<li><a class="reference internal" href="#id2">Results that change</a></li>
 <li><a class="reference internal" href="#scenarios-and-large-runs">Scenarios and large runs</a></li>
 <li><a class="reference internal" href="#commands">Commands</a></li>
 <li><a class="reference internal" href="#the-app-and-the-ai-chat">The app and the AI chat</a></li>
@@ -2479,18 +2493,18 @@ the steps depend on each other and what an edit made stale.</p></li>
 <li><a class="reference internal" href="#repairs">Repairs</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#id2">0.6.0 (2026-12-30)</a><ul>
-<li><a class="reference internal" href="#id3">Results that change</a></li>
+<li><a class="reference internal" href="#id3">0.6.0 (2026-12-30)</a><ul>
+<li><a class="reference internal" href="#id4">Results that change</a></li>
 <li><a class="reference internal" href="#scenarios">Scenarios</a></li>
 <li><a class="reference internal" href="#estimation-and-calibration">Estimation and calibration</a></li>
 <li><a class="reference internal" href="#the-browser-app-and-the-ai-chat">The browser app and the AI chat</a></li>
 <li><a class="reference internal" href="#the-examples">The examples</a></li>
 <li><a class="reference internal" href="#installing">Installing</a></li>
-<li><a class="reference internal" href="#id4">Repairs</a></li>
+<li><a class="reference internal" href="#id5">Repairs</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#id5">0.5.0 (2026-12-29)</a><ul>
-<li><a class="reference internal" href="#id6">Results that change</a></li>
+<li><a class="reference internal" href="#id6">0.5.0 (2026-12-29)</a><ul>
+<li><a class="reference internal" href="#id7">Results that change</a></li>
 <li><a class="reference internal" href="#a-range-on-every-forecast">A range on every forecast</a></li>
 <li><a class="reference internal" href="#scenarios-and-future-years">Scenarios and future years</a></li>
 <li><a class="reference internal" href="#who-gains-what-did-what-and-which-value-meets-a-goal">Who gains, what did what, and which value meets a goal</a></li>
@@ -2508,37 +2522,37 @@ the steps depend on each other and what an edit made stale.</p></li>
 <li><a class="reference internal" href="#the-browser-app-on-a-phone-in-a-browser-tab-and-on-windows">The browser app on a phone, in a browser tab and on Windows</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#id7">0.4.0 (2026-12-28)</a><ul>
-<li><a class="reference internal" href="#id8">Results that change</a></li>
+<li><a class="reference internal" href="#id8">0.4.0 (2026-12-28)</a><ul>
+<li><a class="reference internal" href="#id9">Results that change</a></li>
 <li><a class="reference internal" href="#blocks-for-each-step">Blocks for each step</a></li>
 <li><a class="reference internal" href="#a-map-of-your-zones-and-a-model-in-a-browser-tab">A map of your zones, and a model in a browser tab</a></li>
-<li><a class="reference internal" href="#id9">Runs</a></li>
+<li><a class="reference internal" href="#id10">Runs</a></li>
 <li><a class="reference internal" href="#windows-and-speed">Windows, and speed</a></li>
 <li><a class="reference internal" href="#compare-and-studies">Compare and studies</a></li>
 <li><a class="reference internal" href="#the-browser-app">The browser app</a></li>
-<li><a class="reference internal" href="#id10">Calibration and estimation</a></li>
+<li><a class="reference internal" href="#id11">Calibration and estimation</a></li>
 <li><a class="reference internal" href="#settings-files-and-what-lint-finds">Settings files, and what <code class="docutils literal notranslate"><span class="pre">lint</span></code> finds</a></li>
 <li><a class="reference internal" href="#coming-from-activitysim">Coming from ActivitySim</a></li>
 <li><a class="reference internal" href="#the-brisbane-example">The Brisbane example</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#id11">0.3.1 (2026-12-27)</a></li>
-<li><a class="reference internal" href="#id12">0.3.0 (2026-12-27)</a><ul>
+<li><a class="reference internal" href="#id12">0.3.1 (2026-12-27)</a></li>
+<li><a class="reference internal" href="#id13">0.3.0 (2026-12-27)</a><ul>
 <li><a class="reference internal" href="#a-new-example-brisbane">A new example: Brisbane</a></li>
-<li><a class="reference internal" href="#id13">Runs</a></li>
+<li><a class="reference internal" href="#id14">Runs</a></li>
 <li><a class="reference internal" href="#python-steps">Python steps</a></li>
 <li><a class="reference internal" href="#calibration">Calibration</a></li>
 <li><a class="reference internal" href="#estimation">Estimation</a></li>
 <li><a class="reference internal" href="#settings-files">Settings files</a></li>
-<li><a class="reference internal" href="#id14">The browser app</a></li>
+<li><a class="reference internal" href="#id15">The browser app</a></li>
 <li><a class="reference internal" href="#transit">Transit</a></li>
-<li><a class="reference internal" href="#id15">Coming from ActivitySim</a></li>
+<li><a class="reference internal" href="#id16">Coming from ActivitySim</a></li>
 <li><a class="reference internal" href="#model-specs">Model specs</a></li>
 <li><a class="reference internal" href="#what-lint-finds">What <code class="docutils literal notranslate"><span class="pre">lint</span></code> finds</a></li>
 <li><a class="reference internal" href="#speed">Speed</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#id16">0.2.0 (2026-12-26)</a><ul>
+<li><a class="reference internal" href="#id17">0.2.0 (2026-12-26)</a><ul>
 <li><a class="reference internal" href="#studies-and-scenarios">Studies and scenarios</a></li>
 <li><a class="reference internal" href="#explain">Explain</a></li>
 <li><a class="reference internal" href="#roads-and-transit-in-a-loop">Roads and transit in a loop</a></li>
@@ -2547,17 +2561,17 @@ the steps depend on each other and what an edit made stale.</p></li>
 <li><a class="reference internal" href="#import-from-activitysim">Import from ActivitySim</a></li>
 <li><a class="reference internal" href="#windows">Windows</a></li>
 <li><a class="reference internal" href="#added">Added</a></li>
-<li><a class="reference internal" href="#id17">Results that change</a></li>
+<li><a class="reference internal" href="#id18">Results that change</a></li>
 <li><a class="reference internal" href="#fixed">Fixed</a></li>
 <li><a class="reference internal" href="#checks">Checks</a></li>
 <li><a class="reference internal" href="#faster">Faster</a></li>
 <li><a class="reference internal" href="#python">Python</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#id18">0.1.0 (2026-12-25)</a><ul>
+<li><a class="reference internal" href="#id19">0.1.0 (2026-12-25)</a><ul>
 <li><a class="reference internal" href="#projects">Projects</a></li>
 <li><a class="reference internal" href="#models">Models</a></li>
-<li><a class="reference internal" href="#id19">Runs</a></li>
+<li><a class="reference internal" href="#id20">Runs</a></li>
 <li><a class="reference internal" href="#checks-and-questions">Checks and questions</a></li>
 <li><a class="reference internal" href="#known-limits">Known limits</a></li>
 </ul>
