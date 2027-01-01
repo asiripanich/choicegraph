@@ -68,7 +68,7 @@ is for:
 | workers who are at home all week | 7.6% | 9.5% |
 | trips that leave between 8:00 and 8:30 | 11.1% | 8.8% |
 | trips that leave between 14:30 and 15:00, when many schools end | 6.4% | 5.0% |
-| half of the tours to work go further than | 12.4 km | 15.4 km |
+| half of the tours to work go further than | 12.2 km | 15.0 km |
 
 **The census** counted where people live and work in 2021.
 

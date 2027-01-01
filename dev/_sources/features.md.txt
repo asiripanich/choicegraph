@@ -111,7 +111,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | Compare several tries of a calibration | ✅ `Calibration.compare` | ✅ `calibrate --compare` | ○ | ✅ `compare_tries` |
 | Estimate from a survey | ✅ `Estimation.estimate`, `EstimationResult` | ✅ `estimate` | ✅ Run › Estimate | ✅ `estimate` |
 | Compare specifications | ✅ `Estimation.compare` | ✅ `estimate --compare` | ✅ Estimate | ✅ `compare_tries` |
-| Validate the base run against data that the calibration did not use | ○ | ✅ `validate` | ○ | ○ |
+| Validate the base run against data that the calibration did not use | ○ | ✅ `validate` | ✅ Run › Validate, Results | ○ |
 
 ## Tools around it
 

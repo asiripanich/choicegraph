@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/f63bee476a17b323afa969dd4290b97c4846208e">f63bee4</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/6e6472b619fbfa5b126de983c0cf411c44a01b6a">6e6472b</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -598,6 +598,44 @@ default limit.</p>
 </table>
 </div>
 </section>
+<section id="in-the-app">
+<h2>In the app<a class="headerlink" href="#in-the-app" title="Link to this heading">¶</a></h2>
+<p>The <strong>Run</strong> tab has <strong>Validate it</strong>, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> does all of this page without writing a file by hand.</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/validate-in-the-app.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/c2292fbe2afecf43892b759cb0a5d304b06bc5c1/videos/validate-in-the-app.mp4" aria-label="Video: Validate your base model in the app, 1:35"></video>
+<figcaption><strong>Video, 1:35.</strong> Type or paste the observed data, set each limit, and read which measures are inside, without writing a file. Recorded with the development version, January 2027; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="The page that sets up the observed data: a table of cars per household with a box for each observed share and the limit under it. The box at the top says what to press next" src="_images/ui-validate-setup.png" /></p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Step</p></th>
+<th class="head"><p>Where</p></th>
+<th class="head"><p>What you do</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Set up</p></td>
+<td><p><strong>Run</strong>, <strong>Validate it</strong>, <strong>Set up</strong></p></td>
+<td><p>Add shares or totals, traffic counts or a survey project. Type or paste what was observed, by area too, and set each limit</p></td>
+</tr>
+<tr class="row-odd"><td><p>Compare</p></td>
+<td><p>the box at the top</p></td>
+<td><p><strong>Run the base</strong> first if it is not saved, then <strong>Compare</strong>. No model runs again</p></td>
+</tr>
+<tr class="row-even"><td><p>Read</p></td>
+<td><p><strong>Results</strong>, <strong>Validation</strong></p></td>
+<td><p>How many measures are inside their limits, what is outside, and each measure's rows</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The page that sets up the data <strong>does not show the model's own values</strong>, so that a limit is not chosen to fit them. The app
+writes the same <code class="docutils literal notranslate"><span class="pre">validation.yaml</span></code> and CSVs as above, and keeps your comments in the file.</p>
+<p><img alt="The result in Results: a card that says how many measures are inside their limits, the ones outside, and one bar for each measure with the worst one opened" src="_images/ui-validate.png" /></p>
+</section>
 <section id="read-the-report">
 <h2>Read the report<a class="headerlink" href="#read-the-report" title="Link to this heading">¶</a></h2>
 <p>The command prints a line for each measure:</p>
@@ -724,6 +762,7 @@ with other rows, or a model fitted elsewhere. Write <code class="docutils litera
 <li><a class="reference internal" href="#">Validation</a><ul>
 <li><a class="reference internal" href="#write-the-file">Write the file</a></li>
 <li><a class="reference internal" href="#the-limits">The limits</a></li>
+<li><a class="reference internal" href="#in-the-app">In the app</a></li>
 <li><a class="reference internal" href="#read-the-report">Read the report</a></li>
 <li><a class="reference internal" href="#data-that-were-used">Data that were used</a></li>
 <li><a class="reference internal" href="#what-else-to-know">What else to know</a></li>

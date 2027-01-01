@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/f63bee476a17b323afa969dd4290b97c4846208e">f63bee4</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/6e6472b619fbfa5b126de983c0cf411c44a01b6a">6e6472b</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -564,13 +564,33 @@ that were not used, each with a limit that you set, and writes a report. It runs
 <img src="../_static/video/validate.jpg" alt="" width="1280" height="720" loading="lazy"></a>
 <figcaption><strong>Validate your base model</strong> <span>1:32</span></figcaption></figure>
 </div>
-<p><strong>Try it:</strong> write <a class="reference internal" href="../validation.html#write-the-file"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">validation/validation.yaml</span></code></span></a> and run <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">validate</span></code>.</p>
+<p>The app does it too: set up the data under <strong>Validate it</strong> on the Run tab, and read the result in Results.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../validation.html#in-the-app" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/c2292fbe2afecf43892b759cb0a5d304b06bc5c1/videos/validate-in-the-app.mp4" aria-label="Play the video: Validate your base model in the app, 1:35">
+<img src="../_static/video/validate-in-the-app.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Validate your base model in the app</strong> <span>1:35</span></figcaption></figure>
+</div>
+<p><img alt="The result of a validation in the app: how many measures are inside their limits, and one bar for each" src="../_images/ui-validate.png" /></p>
+<p><strong>Try it:</strong> open <strong>Validate it</strong> on the Run tab, or write <a class="reference internal" href="../validation.html#write-the-file"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">validation/validation.yaml</span></code></span></a> and run <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">validate</span></code>.</p>
 </section>
 <section id="ask-how-sure-a-forecast-is">
 <h2>Ask how sure a forecast is<a class="headerlink" href="#ask-how-sure-a-forecast-is" title="Link to this heading">¶</a></h2>
 <p>Ask your AI chat &quot;How sure is that?&quot; and it runs the model several times on each side with other random numbers, then gives each change a range from how much those runs
 differ. The range is of chance alone, not of errors in the coefficients or inputs.</p>
 <p><strong>Try it:</strong> <a class="reference internal" href="../ai-chat.html#id1"><span class="std std-ref">How sure is it?</span></a> in the AI chat.</p>
+</section>
+<section id="traffic-lights-for-brisbane">
+<h2>Traffic lights for Brisbane<a class="headerlink" href="#traffic-lights-for-brisbane" title="Link to this heading">¶</a></h2>
+<p>In the example of Brisbane, cars wait at the traffic lights of 2,561 junctions, and a right turn waits for its arrow. After the last pass, riders go on the lines of the timetable.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../brisbane-roads.html#who-waits-at-the-lights" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/936dbb4f5443dc466be8525dc151f350e7009f94/videos/brisbane-lights.mp4" aria-label="Play the video: Traffic lights for Brisbane, 0:49">
+<img src="../_static/video/brisbane-lights.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Traffic lights for Brisbane</strong> <span>0:49</span></figcaption></figure>
+</div>
+<p>Car trips take as long as people say for most of the day. The morning is still too slow, and trams and ferries get too few riders.</p>
+<p><strong>Try it:</strong> <a class="reference internal" href="../brisbane-roads.html#who-waits-at-the-lights"><span class="std std-ref">Its own traffic</span></a>.</p>
 </section>
 </section>
 
@@ -638,6 +658,7 @@ differ. The range is of chance alone, not of errors in the coefficients or input
 <li><a class="reference internal" href="#results-as-tables-in-your-notebook">Results as tables in your notebook</a></li>
 <li><a class="reference internal" href="#validate-your-base-model">Validate your base model</a></li>
 <li><a class="reference internal" href="#ask-how-sure-a-forecast-is">Ask how sure a forecast is</a></li>
+<li><a class="reference internal" href="#traffic-lights-for-brisbane">Traffic lights for Brisbane</a></li>
 </ul>
 </li>
 </ul>

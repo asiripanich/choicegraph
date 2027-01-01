@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/f63bee476a17b323afa969dd4290b97c4846208e">f63bee4</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/6e6472b619fbfa5b126de983c0cf411c44a01b6a">6e6472b</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -499,6 +499,8 @@ stops move, and vehicle miles fall by 0.2%. A full copy of the starter needs the
 <ul class="simple">
 <li><p><strong>Explain can draw car trips on the roads.</strong> In a run that assigns its trips, <strong>Car trips on roads</strong> puts a household's car trips on the most used roads between their zones, and a click on a trip shows the other ways with their shares of the drivers (<a class="reference internal" href="../ui-roads.html#one-household-s-car-trips"><span class="std std-ref">One household's car trips</span></a>).</p></li>
 <li><p><strong>Turns can take time or be banned.</strong> <code class="docutils literal notranslate"><span class="pre">turns:</span> <span class="pre">{minutes:</span> <span class="pre">...,</span> <span class="pre">banned:</span> <span class="pre">...}</span></code> in <code class="docutils literal notranslate"><span class="pre">aequilibrae.assign</span></code> and <code class="docutils literal notranslate"><span class="pre">aequilibrae.free_flow</span></code> names columns of a new table, <code class="docutils literal notranslate"><span class="pre">turns</span></code>, such as the wait to turn across the traffic. Drivers choose their paths by it, and the time skims have it (<a class="reference internal" href="../extensions/aequilibrae.html#turns"><span class="std std-ref">Turns</span></a>).</p></li>
+<li><p><strong>A line can take other minutes in each period.</strong> With a column <code class="docutils literal notranslate"><span class="pre">minutes_&lt;period&gt;</span></code> in <code class="docutils literal notranslate"><span class="pre">transit_segments</span></code>, the transit skims and the transit assignment use it in place of <code class="docutils literal notranslate"><span class="pre">minutes</span></code>.</p></li>
+<li><p><strong>Brisbane's roads have traffic lights.</strong> Cars wait at 2,561 junctions that OpenStreetMap says have lights, longer by day than in the evening, and 2,908 right turns wait for an arrow of their own. The waits come from a handbook. Buses take the minutes of their time of day, and a run now says who rides each line. <strong>Results change</strong> in this example (<a class="reference internal" href="../brisbane-roads.html#who-waits-at-the-lights"><span class="std std-ref">Who waits at the lights</span></a>).</p></li>
 <li><p><strong>An empty road can take another time in each period.</strong> <code class="docutils literal notranslate"><span class="pre">{period}</span></code> works in the column names of <code class="docutils literal notranslate"><span class="pre">links:</span></code> and <code class="docutils literal notranslate"><span class="pre">bpr:</span></code> too, such as <code class="docutils literal notranslate"><span class="pre">time:</span> <span class="pre">&quot;time_{period}&quot;</span></code>.</p></li>
 </ul>
 </section>
@@ -528,6 +530,8 @@ The chat gets no row of a survey, nothing by zone, road or id, and nothing that 
 <li><p><strong><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">validate</span></code> compares the base run with data that nothing was fitted to.</strong> You write, in <code class="docutils literal notranslate"><span class="pre">validation/validation.yaml</span></code>, shares from a census or a survey and traffic counts, each with your own limit: a tolerance, a share of rows inside it,
 the RMSE of the counts or a GEH. It runs no model and writes a report that says how many independent measures are inside their limits. Data that a calibration or an estimation used is shown apart and not counted, and a
 scenario's run is refused. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span> <span class="pre">--validation</span></code> finds mistakes in the file, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">promote</span></code> keeps the file reading the base year (<a class="reference internal" href="../validation.html"><span class="std std-doc">Validation</span></a>).</p></li>
+<li><p><strong>The app sets up and shows a validation.</strong> <strong>Validate it</strong> on the Run tab: add shares, totals, traffic counts or a survey project, by area too, set each limit, compare, and read <strong>Validation</strong> in Results. The page that sets it up shows no number of the model.
+The tabs of the Run form are in the order of the work: Run the model, Estimate it, Calibrate it, Validate it.</p></li>
 </ul>
 </section>
 </section>
