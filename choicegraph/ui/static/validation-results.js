@@ -4,6 +4,7 @@ import { html, useEffect, useState } from "./vendor/preact-htm.js";
 import { apart, value } from "./calibration.js";
 import { api, coded, first, focusNow } from "./common.js";
 import { Comparing, useValidating } from "./validating.js";
+import { AreaMap, CountsMap } from "./validation-maps.js";
 
 const OUTS = 5;  // the rows outside that the top names
 const LONG = 30;  // a table with more rows than this shows the furthest off
@@ -43,7 +44,8 @@ const limitOf = (r, m) => {
 const percent = (x) => `${(100 * x).toFixed(1).replace(/\.0$/, "")}%`;
 
 // ---------------------------------------------------------------------- the whole
-export function Validation({ found, again }) {
+// maps: the measures that show as a map, which the address keeps; show(name, on) changes them; go: goes to another page of Results
+export function Validation({ found, again, maps, go }) {
   const job = useValidating(again);
   const [open, setOpen] = useState(null);  // the measures that are open; null: as at first
   if (!found) return html`<p class="mut" aria-busy="true">Reading what was compared…</p>`;
@@ -53,7 +55,9 @@ export function Validation({ found, again }) {
   const good = own.filter((m) => m.inside).length;
   const all = own.length > 0 && good === own.length;
   const worst = own.filter((m) => !m.inside).sort((a, b) => far(b.gap_in_limits) - far(a.gap_in_limits))[0];
-  const shown = open || new Set(worst ? [worst.name] : []);
+  const shown = open || new Set([...(worst ? [worst.name] : []), ...maps]);  // those that show a map are open
+  const show = (name, on) => go({ maps: on ? [...maps, name] : maps.filter((n) => n !== name) });
+  const drawn = { run: found.run, made: found.when, roads: found.roads, maps, show, go };
   const toggle = (name) => setOpen(new Set(shown.has(name) ? [...shown].filter((n) => n !== name) : [...shown, name]));
   const see = (name) => {
     setOpen(new Set([...shown, name]));
@@ -75,8 +79,8 @@ export function Validation({ found, again }) {
     ${found.cannot.length || found.warnings.length ? html`<div class="cwarned" role="note">
       ${found.cannot.map((c) => html`<p key=${c.measure}><b>${c.said}</b> could not be compared, so it is not counted as inside: ${coded(c.why)}</p>`)}
       ${found.warnings.map((w) => html`<p key=${w}>${coded(w)}</p>`)}</div>` : null}
-    ${own.length ? html`<${Measures} title="Each measure" says="A bar that ends in the green is inside your limit. Click a measure to see its rows." these=${own} shown=${shown} toggle=${toggle} />` : null}
-    ${used.length ? html`<${Measures} title=${estimated ? "Used in estimation" : "Used in calibration"} says="The model was moved towards these data, so being inside says little. They are not counted above." these=${used} shown=${shown} toggle=${toggle} />` : null}
+    ${own.length ? html`<${Measures} title="Each measure" says="A bar that ends in the green is inside your limit. Click a measure to see its rows." these=${own} shown=${shown} toggle=${toggle} drawn=${drawn} />` : null}
+    ${used.length ? html`<${Measures} title=${estimated ? "Used in estimation" : "Used in calibration"} says="The model was moved towards these data, so being inside says little. They are not counted above." these=${used} shown=${shown} toggle=${toggle} drawn=${drawn} />` : null}
   </div>`;
 }
 
@@ -103,15 +107,15 @@ function Sentence({ o: { m, r } }) {
 }
 
 // ---------------------------------------------------------------------- one bar each
-function Measures({ title, says, these, shown, toggle }) {
+function Measures({ title, says, these, shown, toggle, drawn }) {
   return html`<section class="card wide" aria-label=${title}><h2>${title}</h2><p class="mut sm">${says}</p>
     <div class="va-chart">
       <div class="va-r va-head" aria-hidden="true"><span></span><span class="va-p"><span>your limit</span></span><span></span></div>
-      ${these.map((m) => html`<${Measure} key=${m.name} m=${m} open=${shown.has(m.name)} toggle=${() => toggle(m.name)} />`)}
+      ${these.map((m) => html`<${Measure} key=${m.name} m=${m} open=${shown.has(m.name)} toggle=${() => toggle(m.name)} drawn=${drawn} />`)}
     </div></section>`;
 }
 
-function Measure({ m, open, toggle }) {
+function Measure({ m, open, toggle, drawn }) {
   const x = m.gap_in_limits, over = x === null || x > REACH;
   return html`<div class="va-m" id=${`va-${m.name}`}>
     <div class="va-r" onClick=${toggle}>
@@ -120,22 +124,28 @@ function Measure({ m, open, toggle }) {
       <span class="va-p" aria-hidden="true"><em></em><i class=${m.inside ? "" : "bad"} style=${{ width: `${Math.min(x === null ? REACH : x, REACH) * LINE}%` }}></i></span>
       <span class=${m.inside ? "va-word mut" : "va-word va-bad"}>${m.inside ? "inside" : "outside"}${over ? html`<small>${x === null ? "no model value" : `${x.toFixed(1)} times the limit`}</small>` : null}</span>
     </div>
-    ${open ? html`<div class="va-open"><${Opened} m=${m} /></div>` : null}
+    ${open ? html`<div class="va-open"><${Opened} m=${m} drawn=${drawn} /></div>` : null}
   </div>`;
 }
 
 // how the counts of a measure are added up, which tells two measures of one file apart
 const howAdded = (m) => m.one_by_one ? "one by one" : `by ${m.columns.filter((c) => c !== "link_id").map((c) => c.replace(/_/g, " ")).join(" and ") || "nothing"}`;
 
-// what an open measure shows
-function Opened({ m }) {
+// what an open measure shows: its numbers, or, where it can be drawn, a map of them
+function Opened({ m, drawn }) {
   const across = m.area ? new Set(m.rows.map((r) => r.key[1])).size : 0;
   const grid = m.area && across <= ACROSS;
   const dots = m.one_by_one && m.pairs;
   const noun = m.kind === "counts" ? "counts" : "rows";
+  const mappable = !!m.map || m.kind === "counts" && drawn.roads && m.rows.some((r) => r.links);
+  const onMap = mappable && drawn.maps.includes(m.name);
+  const other = dots ? "Plot" : "Table";
   return html`<p class="va-src">${first(m.limit)}.${m.limits.rmse_limit !== null && m.rmse !== null ? ` It is ${percent(m.rmse)}.` : ""}${m.rows_inside !== null ? ` ${m.rows_inside} of ${m.rows_used}${grid ? "" : ` ${noun}`} inside.` : ""}
-      ${grid ? " In each cell: the model's share, and how far it is from the observed one." : dots ? " A dot is one count, and on the dashed line the model has as many vehicles as were counted." : ""}</p>
-    ${grid ? html`<${Grid} m=${m} />` : dots ? html`<${Scatter} m=${m} /><${Worst} m=${m} />` : html`<${Rows} m=${m} />`}
+      ${onMap ? "" : grid ? " In each cell: the model's share, and how far it is from the observed one." : dots ? " A dot is one count, and on the dashed line the model has as many vehicles as were counted." : ""}</p>
+    ${mappable ? html`<div class="cviews va-switch" role="group" aria-label=${`${other} or map`}><button aria-pressed=${!onMap} onClick=${() => onMap && drawn.show(m.name, false)}>${other}</button>
+      <button aria-pressed=${onMap} onClick=${() => onMap || drawn.show(m.name, true)}>Map</button></div>` : null}
+    ${onMap ? m.map ? html`<${AreaMap} m=${m} run=${drawn.run} made=${drawn.made} />` : html`<${CountsMap} m=${m} run=${drawn.run} made=${drawn.made} go=${drawn.go} />`
+      : grid ? html`<${Grid} m=${m} />` : dots ? html`<${Scatter} m=${m} /><${Worst} m=${m} />` : html`<${Rows} m=${m} />`}
     ${m.more ? html`<p class="mut sm">and ${m.more.toLocaleString()} more rows, in rows.csv</p>` : null}`;
 }
 

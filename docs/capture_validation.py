@@ -8,6 +8,8 @@ measures are inside their limits and some are not. It writes docs/validation.png
 docs/validation_output/: the files of the page and what the command prints. About a minute.
 """
 
+import json
+import math
 import re
 import subprocess
 import sys
@@ -81,6 +83,36 @@ def invented(city: Path) -> None:
     counts.write_csv(city / "validation/counts.csv")
     page = (OUT / "validation.yaml").read_text(encoding="utf-8")
     (city / "validation/validation.yaml").write_text(page, encoding="utf-8")
+
+
+def places(city: Path) -> None:
+    """Made-up places for the city, for the maps of the app: each zone is a wedge of a ring, in one of four districts, and
+    has a road node in its middle. Before the run, which saves the district of each zone."""
+    side = {k: ("East", "North", "West", "South")[int((k / 25 + 1 / 8) * 4) % 4] for k in range(25)}
+
+    def at(angle: float, radius: float) -> list[float]:
+        return [round(radius * math.cos(angle)), round(radius * math.sin(angle))]
+
+    wedges, nodes = [], ["node,x,y"]
+    for k in range(25):
+        start, middle, end = (2 * math.pi * (k + step) / 25 for step in (-0.5, 0.0, 0.5))
+        ring = [at(start, 2000), at(start, 4000), at(middle, 4000), at(end, 4000), at(end, 2000), at(middle, 2000)]
+        shape = {"type": "Polygon", "coordinates": [[*ring, ring[0]]]}
+        wedges.append({"type": "Feature", "properties": {"zone": 401 + k}, "geometry": shape})
+        x, y = at(middle, 3000)
+        nodes.append(f"{1000 + k},{x},{y}")
+    (city / "zones.geojson").write_text(json.dumps({"type": "FeatureCollection", "features": wedges}), "utf-8")
+    (city / "nodes.csv").write_text("\n".join(nodes) + "\n", "utf-8")
+    with (city / "project.yaml").open("a", encoding="utf-8") as file:
+        file.write("map: {zones: zones.geojson, id: zone, nodes: nodes.csv}\n")
+    data, was = city / "data.py", '"is_cbd": (ZONES == CBD).astype(np.int64),'
+    districts = f'{was} "district": np.array({list(side.values())}),'
+    data.write_text(data.read_text("utf-8").replace(was, districts), "utf-8")
+    entities = city / "packages/travel/entities.yaml"
+    text = entities.read_text("utf-8").replace(
+        "attrs: [parking_cost, is_cbd]", "attrs: [parking_cost, is_cbd, district]"
+    )
+    entities.write_text(text, "utf-8")
 
 
 def picture(report: Path, chromium: str | None) -> None:

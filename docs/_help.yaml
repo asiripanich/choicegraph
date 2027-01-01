@@ -49,6 +49,7 @@
 
 # ---- Scenarios
 - {at: scenarios, name: Read the scenarios side by side, says: ["A row is something that a scenario changes, and a column is a scenario.", "An empty cell is as the project has it."], video: scenarios-side-by-side, docs: ui-scenarios#read-it}
+- {at: scenarios, name: Compare a few of many scenarios, says: ["Tick the scenarios that you want side by side in the list at the left. On a phone, press Choose to open it.", "The triangle before a name folds the scenarios that start from it.", "Find a scenario looks in the names and in what each one is."], video: pick-scenarios-from-a-list, docs: ui-scenarios#many-scenarios}
 - {at: scenarios, name: Make a scenario and run it, says: ["Press New scenario and give it a name.", "Type in its column what it changes.", "Press Run it under its name."], video: scenarios-side-by-side, docs: ui-scenarios#make-copy-rename-and-delete}
 - {at: scenarios, name: Start a scenario from another, says: ["The new one has every change of the one that it starts from, and follows it.", "The tree above the columns shows which starts from which."], video: a-tree-of-scenarios, docs: ui-scenarios#read-it}
 - {at: scenarios, name: Make a future year, says: ["Put the files of the year in a folder of their own, such as inputs/2050/.", "Press New scenario, and pick that folder as its data.", "New scenario from it, in its ⋯ menu, makes a policy of that year."], video: future-years, docs: future-years#in-the-app}
@@ -85,6 +86,7 @@
 
 # ---- Validate
 - {at: run/validate, more: [validation, results/validation], name: Validate the base model, says: ["Add data that no calibration or estimation used, and say how far off the model may be.", "The box at the top says what to press next. Nothing in the model changes.", "Results then shows how many measures are inside your limits."], video: validate-in-the-app, docs: validation#in-the-app}
+- {at: results/validation, more: [run/validate], name: See where the model is off, says: ["Open a measure and press Map. Blue is too high, orange too low, strong only outside your limit.", "Shares need within: one column of a zone, and the places of the zones. Counts need map: nodes."], docs: validation#on-a-map}
 - {at: validation, more: [results/validation, run/validate], name: What RMSE and GEH mean, says: ["RMSE: the typical gap between model and count, as a percent of the mean count.", "GEH: a gap between two hourly flows that lets a busy road be further off. Smaller is closer.", "Both are for traffic counts. Shares use points: 42% against 40% is 2 points off."], docs: validation#the-limits}
 
 # ---- Results

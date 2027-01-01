@@ -17,6 +17,8 @@ from urllib.parse import urlencode
 
 from ..errors import SpecError
 from ..ui.words import plain_name
+from . import results
+from .limits import Withheld
 
 if TYPE_CHECKING:
     from ..ui.dashboard import Dashboard
@@ -151,6 +153,8 @@ def _table(dashboard: "Dashboard", base: str, run: str, asked: Asked) -> tuple[d
     if panel is None:
         have = ", ".join(p["name"] for p in panels if not p["by_zone"])
         raise SpecError(f"nothing to show called {asked.show!r}: {ROADS}, {TRANSIT}, or a table: {have}")
+    if asked.named and results._private(panel):  # its rows' names are places or ids
+        raise Withheld(f"the rows of the table {panel['name']} are places or ids", "Leave named out to open the table.")
     asks, found = {"run": run, "panel": panel["name"]}, {"show": "map", "open": panel["name"]}
     said = f"the map of {plain_name(panel['name'].removesuffix('_count')).lower()} by where people live"
     if asked.named:
@@ -158,6 +162,7 @@ def _table(dashboard: "Dashboard", base: str, run: str, asked: Asked) -> tuple[d
         rows = [(r, True) for r in panel["groups"]] + [
             (r, False) for r in panel["alternatives"] if r["said"] not in nests
         ]
+        rows = [(r, nest) for r, nest in rows if not results._few(panel, r, run)]
         names = [str(r["said"] or r["label"]) for r, _ in rows]
         at = _one(asked.named, names)
         key = json.dumps(rows[at][0]["key"], separators=(",", ":"), ensure_ascii=False)

@@ -78,6 +78,8 @@ class Look:
     """The saved run that is beside the survey; None where the project has none yet, and then `model` is empty."""
     choice: str
     where: str | None = None
+    behind: tuple[int, ...] = ()
+    """How many of the saved run are behind each row of the table, as `chose` is of the survey."""
 
     @property
     def misfit(self) -> float:
@@ -173,11 +175,12 @@ class Looking:
                 f"{self.of.label}: the survey and the run have no column {lacks} of {self.of.table}"
                 + near(str(lacks), many, f"; they can be told apart by {', '.join(many)}")
             ) from None
-        return Look(self._table(sides, by, together or {}), by, self.run, self.chosen, self.of.where)
+        table, behind = self._table(sides, by, together or {})
+        return Look(table, by, self.run, self.chosen, self.of.where, behind)
 
     def _table(
         self, sides: list[pl.DataFrame | None], by: str | None, together: Mapping[str, Sequence[str]]
-    ) -> pl.DataFrame:
+    ) -> tuple[pl.DataFrame, tuple[int, ...]]:
         there = [s for s in sides if s is not None]
         choices, at_choice = _cut([s["choice"] for s in there], whole=self.choice == self.of.choice, together=together)
         if by is None:
@@ -187,7 +190,7 @@ class Looking:
         counted = [_shares(s["__w"], g, c, len(groups), len(choices)) for s, g, c in zip(there, at_group, at_choice)]
         seen = counted[0]
         model = counted[1] if len(counted) > 1 else None
-        rows = []
+        rows, behind = [], list[int]()
         for g, group in enumerate(groups):
             for c, choice in enumerate(choices):
                 if not seen.n[g] or (not seen.k[g, c] and (model is None or not model.share[g, c])):
@@ -195,6 +198,7 @@ class Looking:
                 has = None if model is None or not model.n[g] else float(model.share[g, c])
                 gap = None if has is None else has - float(seen.share[g, c])
                 both = float(np.hypot(seen.error[g, c], 0.0 if model is None else model.error[g, c]))
+                behind.append(0 if model is None else int(model.k[g, c]))
                 rows.append(
                     {
                         "group": group,
@@ -211,11 +215,11 @@ class Looking:
                 )
         if not rows:
             raise SpecError(f"the survey has nobody that {self.of.table}.{self.chosen} says something of")
-        return pl.DataFrame(rows, schema=SCHEMA)
+        return pl.DataFrame(rows, schema=SCHEMA), tuple(behind)
 
-    def misses(self, told: Callable[[pl.DataFrame], pl.DataFrame] | None = None) -> pl.DataFrame:
+    def misses(self, told: Callable[[Look], pl.DataFrame] | None = None) -> pl.DataFrame:
         """Each column that the people can be told apart by, the one by which the model is furthest from the survey first.
-        told: of the table of a look, the rows that one may be named from; those of FEW people or more when not given."""
+        told: of a look, the rows of its table that one may be named from; those of FEW people or more when not given."""
         if self.model is None:
             raise SpecError("there is no saved run to set beside the survey: run the model first (`choicegraph run`)")
         all_ = self.at(None)
@@ -227,7 +231,7 @@ class Looking:
                 continue  # a column that one of the two does not have
         rows, had = [], set[tuple]()
         for name, one in found:
-            t = told(one.table) if told else one.table.filter(pl.col("chose") >= FEW)
+            t = told(one) if told else one.table.filter(pl.col("chose") >= FEW)
             if t["group"].n_unique() < 2 and name != EVERYONE or not t.height:
                 continue
             same = tuple(t["people"]), tuple(t["chose"])

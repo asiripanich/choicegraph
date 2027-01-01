@@ -19,6 +19,8 @@ can change between releases, and no compatibility shims are kept.
 
 - **Another shadow pricing method on a model's page starts from its own defaults.** It kept the settings before that both methods take, so MTC's 10 iterations of Simulation held Expected demand to 10 instead of 200. Values that you set yourself stay.
 - **The app picks a scenario's shadow pricing method.** On Scenarios, press Change something else, then Shadow pricing, and pick the method in the scenario's column, with no file to edit ([Try another method](docs/models/shadow-pricing.md#try-another-method)).
+- **Many scenarios fit on the Scenarios page.** From seven on, a list beside the sheet has the tree of all of them. It folds and can be searched, and only the scenarios that are ticked have a column. Rows that none of them changes are one line. With fewer, **Choose scenarios** opens the list ([Many scenarios](docs/ui-scenarios.md#many-scenarios)).
+- **On a phone, the first tap on Make it counts.** The button beside the name of a new scenario or study moved from under the tap.
 - **The app offers every shadow pricing method of the extension in a project that extends no starter.** Its step settings had Expected demand alone there.
 
 ### The app and the AI chat
@@ -26,6 +28,7 @@ can change between releases, and no compatibility shims are kept.
 - **The maps have less on them.** One layers button, at the top right, holds the base maps and **Car trips on roads**. The button that shows all of the map comes once you have moved it, and the credits take one line, with the rest behind **ⓘ**. Explain's map has no clock or hint any more, as the timeline under it says the time. On a phone, pinch or tap twice to come nearer.
 - **An AI chat runs several seeds.** Ask how sure a forecast is, and `run_scenario` runs the model several times on each side with other random numbers, in `runs/base_seeds` and `runs/NAME_seeds`, and gives each change the range of those runs ([How sure is it?](docs/ai-chat.md#how-sure-is-it)).
 - **An AI chat keeps the runs of several seeds that you made.** When `runs/base` held several seeds, asking the chat for a scenario replaced it with one run. Now the scenario is run with the same seeds, and `about_project` says how many households such a run holds.
+- **An AI chat is not told of single households, persons or places, and says why.** A group that goes by an id or a zone, a group of fewer than 20, a row, road or line with fewer than 20 behind it, a smallest or largest value and the folders of your computer stay on your computer. The answer says what was left out and why, the chart in the chat says it too, and the app shows all of it. Before, some of these reached the chat ([What the AI sees](docs/ai-chat.md#what-the-ai-sees)).
 
 ### Roads and transit
 
@@ -57,6 +60,7 @@ can change between releases, and no compatibility shims are kept.
   the RMSE of the counts or a GEH. It runs no model and writes a report that says how many independent measures are inside their limits. Data that a calibration or an estimation used is shown apart and not counted, and a
   scenario's run is refused. `choicegraph check --validation` finds mistakes in the file, and `choicegraph promote` keeps the file reading the base year ([Validation](docs/validation.md)).
 - **The app sets up and shows a validation.** **Validate it** on the Run tab: add shares, totals, traffic counts or a survey project, by area too, set each limit, compare, and read **Validation** in Results. The page that sets it up shows no number of the model.
+  A measure with shares by area or traffic counts has a **Map**: blue where the model is too high, orange where it is too low, strong only outside the limit, with a list of the furthest outside.
   The tabs of the Run form are in the order of the work: Run the model, Estimate it, Calibrate it, Validate it.
 
 ## 0.7.0 (2027-01-01)

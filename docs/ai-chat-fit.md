@@ -51,6 +51,7 @@ Shares and averages of the survey and the model, for groups that the project has
 
 - the rows of the survey, and any group picked by a zone, a road or an id
 - what fewer than 20 people of the survey did. The next smallest share goes with it where the others would give it away
+- in the same way, the model's share where fewer than 20 of the saved run are behind it. In a calibration's targets and results, a share is told when 20 or more people of the survey are behind it
 - why one failed, as the message could quote your data. The chat tells you the command that shows it
 
 When something is left out, the chat is told why, so that it can tell you. Everything else of an [AI chat](ai-chat.md#what-the-ai-sees) is the same here.

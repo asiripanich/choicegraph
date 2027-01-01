@@ -1,4 +1,5 @@
-"""Take the pictures of a validation in the app that docs/validation.md shows (docs/ui-validate*.png).
+"""Take the pictures of a validation in the app that docs/validation.md shows (docs/ui-validate*.png), with the maps of
+its results (ui-validate-map and ui-validate-counts-map).
 
     uv run --extra aequilibrae --group browser python docs/capture_validate_app.py OUT_DIR [CHROMIUM]
 
@@ -11,9 +12,36 @@ import sys
 import tempfile
 from pathlib import Path
 
+import polars as pl
 from capture_ui import Camera
-from capture_validation import command, invented, project
+from capture_validation import command, invented, places, project, shares
 from playwright.sync_api import sync_playwright
+
+from choicegraph.core.dashboard.board import Board
+from choicegraph.core.tables import summaries
+
+BY_DISTRICT = """  cars_by_district:
+    summary: {from: households, share_of: cars, within: [home_zone.district]}
+    file: cars_district.csv
+    tolerance: 0.02
+    source: census
+"""
+OFF = {"East": 0.07, "North": 0.035, "West": -0.005, "South": -0.03}  # of the households without a car
+
+
+def by_district(city: Path) -> None:
+    """A measure by district of the home zone, held against the run's own shares, moved by OFF."""
+    summary = {"from": "households", "share_of": "cars", "within": ["home_zone.district"]}
+    said = Board(city, models=False).worked_out("base", summaries._parse("shown", summary, "summary"))
+    column = said.columns[0]
+    tables = []
+    for district, off in OFF.items():
+        these = said.filter(pl.col(column).cast(pl.String) == district)
+        moved = shares(these, "cars", {"0": off, "1": -off})
+        tables.append(moved.with_columns(pl.lit(district).alias(column)).select(column, "cars", "target"))
+    pl.concat(tables).write_csv(city / "validation/cars_district.csv")
+    with (city / "validation/validation.yaml").open("a", encoding="utf-8") as file:
+        file.write(BY_DISTRICT)
 
 
 def main() -> None:
@@ -27,8 +55,11 @@ def main() -> None:
         travel = city / "packages/travel/package.yaml"  # the mode chosen as a column of the tours
         step = "model: models/tour_mode.yaml\n"
         travel.write_text(travel.read_text(encoding="utf-8").replace(step, f"{step}    as: tour_mode\n"), "utf-8")
+        places(city)
         command("run", str(city))
         invented(city)
+        counts = city / "validation/counts.csv"  # of the ring only: nobody counts what joins a zone to the roads
+        pl.read_csv(counts).filter(pl.col("link_id") <= 50).write_csv(counts)
         command("validate", str(city))
         browser = playwright.chromium.launch(executable_path=chromium)
         page = browser.new_page(viewport={"width": 1200, "height": 820})
@@ -41,6 +72,13 @@ def main() -> None:
         camera.go("results?base=base&show=validation", height=900)
         page.get_by_text(re.compile("^Each measure")).first.wait_for()
         camera.shoot("ui-validate")
+        by_district(city)
+        command("validate", str(city))
+        for measure, name in (("cars_by_district", "ui-validate-map"), ("sites", "ui-validate-counts-map")):
+            camera.go(f"results?base=base&show=validation&maps={measure}", height=900)
+            page.locator(f"#va-{measure} .cmap-box canvas").first.wait_for()
+            page.wait_for_timeout(1000)
+            page.locator(f"#va-{measure}").screenshot(path=out / f"{name}.png")
         browser.close()
 
 

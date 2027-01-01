@@ -129,7 +129,9 @@ GROUPS = {
         """ui-calibrate ui-calibrate-accepted ui-calibrate-moves ui-calibrate-new ui-calibrate-plan ui-calibrate-stopped ui-calibration
         ui-calibration-changed ui-calibration-row""",
     ),
-    "validate": Group((("capture_validate_app.py", "OUT"),), "ui-validate ui-validate-setup"),
+    "validate": Group(
+        (("capture_validate_app.py", "OUT"),), "ui-validate ui-validate-setup ui-validate-map ui-validate-counts-map"
+    ),
     "counts": Group(
         (("capture_counts.py", str(SMALL.parent), "OUT", "WORK/counts/roads"),),
         "ui-calibrate-counts",

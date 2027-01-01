@@ -1,7 +1,7 @@
 """Who gains from a scenario, for an AI chat: the numbers of `compare --benefits` for everyone and for each group of a column.
 
 They are those of the Results screen (ui.dashboard), and its words are those of the command (core.compare_benefits). Left out, as in
-results: groups of fewer than FEW, groups by a place or an id, and the map.
+results: groups of fewer than FEW, groups by a place or an id, and the map (chat.limits).
 
 The first answer about a run can take a minute, as the model is asked again. So it is worked out on a thread of its own, and an answer
 that is not there soon says to ask again (`Gains.of`).
@@ -16,8 +16,10 @@ from typing import TYPE_CHECKING
 from ..core import compare_benefits
 from ..core.dashboard.gains import THEIRS
 from ..core.reporting.colour import bare
+from ..core.settings import segments
 from ..errors import SpecError
-from . import results
+from . import limits, results
+from .limits import Withheld
 
 if TYPE_CHECKING:
     from ..ui.dashboard import Dashboard
@@ -59,9 +61,13 @@ class Gains:
             raise SpecError(
                 f"a benefit is of a change, and {run} stands beside no other run: give a scenario's run, or `against`"
             )
-        if by and by != THEIRS and results._PLACES.search(by.partition(".")[2]):
-            raise SpecError(f"no groups by {by}: a chat hears nothing of single places or of ids")
+        table, _, column = by.partition(".")
+        if by and by != THEIRS and results._PLACES.search(column):
+            raise Withheld(f"groups by {by} would be of single places or ids")
+        if column:
+            limits.columns(dashboard.workspace._loaded().declarations, by, segments.Segment(by, {table: column}))
         filters = results._filters(dashboard, segment) if segment else {}
+        limits.answer(dashboard, have, (run, base), segment)
         key = (base, run, by, segment, have[run]["ended"], have[base]["ended"])
         with self._lock:
             work = self._going.get(key)
@@ -83,7 +89,7 @@ def told(said: Mapping, segment: str = "") -> results.Told:
         raise SpecError(f"{said['run']}: {said['why']}")
     few = results.FEW
     if said["total"]["rows"] < few:
-        raise SpecError(f"fewer than {few} {said['unit']} are in this, too few to say anything of")
+        raise Withheld(f"fewer than {few} {said['unit']} are in this")
     by = said["by"]
     groups = [g for g in said["groups"] if g["rows"] >= few]
     if by:  # the words of the app for a group, such as $20,000 to $60,000
@@ -92,13 +98,15 @@ def told(said: Mapping, segment: str = "") -> results.Told:
         ]
     kept = {**said, "groups": groups}
     out = [bare(line) for line in compare_benefits.lines(kept, segment or None, few=few)]
-    if lost := len(said["groups"]) - len(groups):
-        out.append(f"Groups left out, as they hold fewer than {few}: {lost}.")
+    lost = len(said["groups"]) - len(groups)
+    why = f"{lost} group{'s' * (lost > 1)} not shown, to protect privacy: fewer than {few} {said['unit']} in each."
+    if lost:
+        out.append(f"{why} Tell the person.")
     others = [f"{c['table']}.{c['column']}" for c in said["can_by"] if not results._PLACES.search(c["column"])]
     others = [*([THEIRS] if said["theirs"] else []), *others]
     if others:
         out += ["", f"The groups can be by: {', '.join(others)} (give one as `by`)."]
-    return results.Told("\n".join(out), _chart(kept, segment))
+    return results.Told("\n".join(out), {**_chart(kept, segment), **({"note": why} if lost else {})})
 
 
 def _chart(said: Mapping, segment: str) -> dict:
