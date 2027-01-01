@@ -14,6 +14,7 @@
 # new one, add here:  kept: {at: "0.7", why: ...}
 readme_video:
   name: promo
+  kept: {at: "0.7", why: "its screens are of 0.6; the run times in it were drawn again for 0.7"}
 
 runs:
   release-bay-area:
@@ -64,6 +65,7 @@ runs:
     machine: Apple M3 Pro laptop, 11 cores, 36 GB, macOS
     draws: monte_carlo
     source: the MTC region with shadow pricing, two runs of each row
+    kept: {at: "0.7", why: "shows what --memory and --blocks do; not run again since"}
     figures:
       - {value: 15.7 GB, pages: [docs/performance.md, docs/why-faster.md]}
       - {value: 743 s, pages: [docs/performance.md]}
@@ -85,7 +87,7 @@ runs:
     machine: 4 virtual cores of an Intel Xeon at 2.6 GHz, 16.9 GB, Linux
     draws: monte_carlo
     source: the MTC and SANDAG starters on main of 28 and 29 December (commits 5f055d46 and c200a3c5), before 0.6.0
-    kept: {at: "0.6", why: measured while 0.6 was being made, and not run again for it}
+    kept: {at: "0.7", why: "measured before 0.6.0 and not run again; the page says what code it was"}
     figures:
       - {from: four_cores.bay_area.seconds, value: [16 min, 16 minutes], pages: [docs/performance.md, docs/_static/performance/region-cloud.svg]}
       - {from: four_cores.san_diego.seconds, value: [3 hours 27 minutes, 3 h 27 min, 207 min], pages: [docs/performance.md, docs/_static/performance/region-cloud.svg]}
@@ -103,7 +105,7 @@ runs:
     machine: GitHub's Windows and Linux machines, 4 cores, 16 GB
     draws: monte_carlo
     source: the MTC starter and examples/mtc/loop-region
-    kept: {at: "0.6", why: shows that Windows chooses as Linux does; not run again since}
+    kept: {at: "0.7", why: "shows that Windows chooses as Linux does; not run again since"}
     figures:
       - {value: 16 s, pages: [docs/performance.md]}
       - {value: 0.44 GB, pages: [docs/performance.md]}
@@ -129,7 +131,7 @@ runs:
     machine: a cloud machine, 4 cores, 16 GB
     draws: monte_carlo
     source: examples/mtc/loop-region with every household, partly beside other work
-    kept: {at: "0.6", why: the only whole-region run with the road loop to quote; not run again since}
+    kept: {at: "0.7", why: "the only whole-region run with the road loop to quote; not run again since"}
     figures:
       - {value: 76 minutes, pages: [docs/status.md]}
 
@@ -139,7 +141,7 @@ runs:
     date: 2026-12-26
     machine: a cloud machine, 4 cores
     source: the 34 kernels of the MTC starter
-    kept: {at: "0.6", why: depends on the models' formulas only; not timed again since}
+    kept: {at: "0.7", why: "depends on the models' formulas only; not timed again since"}
     figures:
       - {value: 55 seconds, pages: [docs/performance.md]}
 
@@ -150,7 +152,7 @@ runs:
     machine: an Intel Xeon of 2.1 GHz in the cloud, 4 cores
     draws: monte_carlo
     source: the MTC starter with shadow prices
-    kept: {at: "0.6", why: shows what --workers does; not run again since}
+    kept: {at: "0.7", why: "shows what --workers does; not run again since"}
     figures:
       - {value: 43 s, pages: [docs/performance.md]}
       - {value: 1.0 GB, pages: [docs/performance.md]}
@@ -172,7 +174,7 @@ runs:
     machine: a Mac
     draws: monte_carlo
     source: location choice with shadow prices, all households of the MTC region
-    kept: {at: "0.6", why: shows that location choice gains from processes too; not run again since}
+    kept: {at: "0.7", why: "shows that location choice gains from processes too; not run again since"}
     figures:
       - {value: 123 s, pages: [docs/performance.md]}
       - {value: 67 s, pages: [docs/performance.md]}
@@ -183,7 +185,7 @@ runs:
     date: 2026-12-19
     machine: a Mac
     source: what macOS keeps of a run of 5,000 households
-    kept: {at: "0.6", why: about macOS rather than about a release}
+    kept: {at: "0.7", why: "about macOS rather than about a release"}
     figures:
       - {value: 0.76 GB, pages: [docs/performance.md]}
       - {value: 0.38 GB, pages: [docs/performance.md]}

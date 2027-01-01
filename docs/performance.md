@@ -78,7 +78,7 @@ San Diego also has more zones: 24,333 small zones (MAZs) and 4,947 larger ones (
 
 **With 4 cores and 14 GB, the whole Bay Area takes 16 minutes and the whole of San Diego 3 hours 27 minutes.** Both starters ran with their
 shadow prices and every household, alone on the machine. ActivitySim did not run here: its figures are those that its developers have
-published. The choicegraph times in this section were measured on the code of 28 December 2026, shortly before 0.6.0, not on 0.6.0 itself; they will be measured again on the 0.7 release. This section compares on 4 cores, as ActivitySim's own documentation does, where it gives 254 min for the Bay Area and 310 min for
+published. The choicegraph times in this section were measured on the code of 28 December 2026, shortly before 0.6.0, not on 0.6.0 itself, and were not measured again for 0.7. This section compares on 4 cores, as ActivitySim's own documentation does, where it gives 254 min for the Bay Area and 310 min for
 San Diego. The figures at the top of this page use its fastest published runs instead (110 and 141.1 minutes), on more processes.
 
 ```{image} _static/performance/region-cloud.svg
