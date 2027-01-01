@@ -20,6 +20,8 @@ can change between releases, and no compatibility shims are kept.
 
 - **Calibrate and estimate from Python.** `cg.calibrate("myregion", "work_modes")` and `cg.estimate("myregion", "modes")` do what the two commands do, and return the targets, the coefficients and the fit as tables. The new coefficients wait in a scenario until `accept()`, and
   `load_calibration` and `load_estimation` open a result again. `compare_specifications` lists the specifications of an estimation ([Calibrate and estimate](docs/api/fit.md)).
+- **Calibrate and estimate from an AI chat.** `choicegraph mcp` has two more tools, `calibrate` and `estimate`. They start a calibration or an estimation that the project has set up, or tell the result that is there: how near the targets are, each coefficient and how sure it is, and how well the model fits. The new values wait in a scenario, and
+  only the person can accept them. The chat gets no row of a survey, no target by zone or road, and nothing that fewer than 20 people stand behind ([Calibrate and estimate](docs/ai-chat-fit.md)).
 
 ## 0.7.0 (2027-01-01)
 

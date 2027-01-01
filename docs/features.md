@@ -103,9 +103,9 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 
 | You want to | Python | Command line | App | AI chat |
 | --- | --- | --- | --- | --- |
-| Calibrate to targets | ✅ `cg.calibrate`, `load_calibration`, `CalibrationResult` | ✅ `calibrate` | ✅ Run › Calibrate | ○ |
-| Estimate from a survey | ✅ `cg.estimate`, `load_estimation`, `EstimationResult` | ✅ `estimate` | ✅ Run › Estimate | ○ |
-| Compare specifications | ✅ `compare_specifications` | ✅ `estimate --compare` | ✅ Estimate | ○ |
+| Calibrate to targets | ✅ `cg.calibrate`, `load_calibration`, `CalibrationResult` | ✅ `calibrate` | ✅ Run › Calibrate | ✅ `calibrate` |
+| Estimate from a survey | ✅ `cg.estimate`, `load_estimation`, `EstimationResult` | ✅ `estimate` | ✅ Run › Estimate | ✅ `estimate` |
+| Compare specifications | ✅ `compare_specifications` | ✅ `estimate --compare` | ✅ Estimate | ✅ `estimate` |
 
 ## Tools around it
 

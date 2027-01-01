@@ -83,6 +83,7 @@ activitysim-users
 videos
 agent-skills
 ai-chat
+ai-chat-fit
 ```
 
 ```{toctree}

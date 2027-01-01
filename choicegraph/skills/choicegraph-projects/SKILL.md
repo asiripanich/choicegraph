@@ -206,9 +206,7 @@ Check it with `choicegraph check . --calibration NAME` (it writes every paramete
 read `runs/NAME/calibration/report.html`. The result is the scenario `NAME`; nothing in the project changes until `choicegraph calibrate NAME --accept`, which
 writes the project's own coefficients CSV, or, for a parent's or an extension's CSV, `coefficients/<model>.csv` with the moved rows, named under
 `coefficients:` in project.yaml. Try one on a few households with `--sample 10%`; write counts for the whole population, as a sample's are held to its share.
-In Python, `cg.calibrate(PROJECT, NAME)` and `cg.estimate(PROJECT, NAME)` return the tables of what was found (`.targets`, `.coefficients`), and `.accept()` of
-the result is `--accept`: call it only when the user asks.
-One that was stopped, or used up its passes, goes on with `choicegraph calibrate NAME --resume` (`--passes N` counts the ones done too), also after a target
+In Python, `cg.calibrate(PROJECT, NAME)` and `cg.estimate(PROJECT, NAME)` return tables of what was found. One that was stopped, or used up its passes, goes on with `choicegraph calibrate NAME --resume` (`--passes N` counts the ones done too), also after a target
 was changed. At the end it says how far each shift could be off before the targets showed it (`could_be_off` in `shifts.csv`), and warns of those the targets
 barely hold: **tell the user of these, even when every target is met**, as another value would meet them too. Add a target that tells them apart, or leave one
 out. Set `move:` and `bounds:` for a coefficient that is no constant (the default range, 5 either way, is made for constants; a nest's scale `mu[NEST]` keeps
@@ -253,7 +251,7 @@ changed, from a run that kept checkpoints. It works on the project's own files. 
 
 The command serves until it is stopped, so run it in the background, with `--no-open` if the user's browser is not on
 this machine, and give the user the whole address it prints, token included. It listens on 127.0.0.1 only: to use it from
-another machine, pick a port with `--port N` and forward that port over SSH. `choicegraph mcp PROJECT` gives a chat without a shell tools to write, run and read scenarios, and to say who gains and which change did what.
+another machine, pick a port with `--port N` and forward that port over SSH. `choicegraph mcp PROJECT` gives a chat without a shell tools to write, run and read scenarios, to say who gains and which change did what, and to calibrate and estimate what the project has set up.
 
 ## A big run
 

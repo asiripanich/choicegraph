@@ -16,7 +16,7 @@ from ..ui.dashboard import Dashboard
 from ..ui.households import Households
 from ..ui.network import Roads
 from ..ui.workspace import Workspace, shorter
-from . import about, app, change, gains, maps, network, results, shares
+from . import about, app, change, fits, gains, maps, network, results, shares
 from .results import Told
 
 WAIT = 25.0  # seconds that run_scenario and run_status wait for a run to end: a chat gives a tool about a minute
@@ -41,6 +41,7 @@ class Chat:
         self.wait = wait
         self.app = app.Opened(self.workspace)
         self.gains = gains.Gains(self.dashboard, wait)
+        self.fits = fits.Fits(self.workspace, wait)
         self._failed: set[int] = set()  # the jobs of what did what whose failure the chat has heard of
 
     def clean(self, message: str) -> str:
@@ -50,7 +51,7 @@ class Chat:
 
     # ---------------------------------------------------------------- reading
     def about_project(self) -> str:
-        return about.project(self.workspace)
+        return "\n".join([about.project(self.workspace), "", *self.fits.listed()])
 
     def coefficients(self, model: str) -> str:
         return about.coefficients(self.workspace, model)
@@ -104,8 +105,7 @@ class Chat:
             or row["state"] != "running"
             and (row["state"] == "finished" or id(job) in self._failed)
         ):
-            if runner.status().get("going"):
-                raise SpecError("a run is still going, and one goes at a time: wait for it with run_status")
+            self.fits.refuse_beside()
             runner.start({"split": {"run": run, "base": base}})
         until = time.monotonic() + self.wait
         while self._goes(name) and time.monotonic() < until:
@@ -137,11 +137,7 @@ class Chat:
     def run_scenario(self, scenario: str = "", sample: str = "") -> str:
         """Run a scenario, or the project as it is, with the households and the seed of the run that it is read against."""
         ws, runner = self.workspace, self.workspace.runner
-        now = runner.status()
-        if now.get("going"):
-            raise SpecError(
-                f"the run {now['name']} is still going, and one goes at a time: wait for it with run_status"
-            )
+        self.fits.refuse_beside()
         have = scenarios.names(ws._loaded().decl.chain)
         if scenario and scenario not in have:
             raise SpecError(
@@ -173,17 +169,30 @@ class Chat:
         return self.run_status(name)
 
     def run_status(self, run: str) -> str:
-        """How a run goes. It waits a little for one that goes, so that a chat need not ask again and again."""
+        """How a run goes, a calibration or an estimation. It waits a little for one that goes, so that a chat need not ask again
+        and again."""
+        if fit := self.fits.status(run):
+            return fit
         until = time.monotonic() + self.wait
         while self._goes(run) and time.monotonic() < until:
             time.sleep(LOOK)
         return self._how(run)
 
+    def calibrate(self, calibration: str, sample: str = "", again: bool = False) -> str:
+        return self.fits.calibrate(calibration, sample, again)
+
+    def estimate(self, estimation: str, specification: str = "", again: bool = False) -> str:
+        return self.fits.estimate(estimation, specification, again)
+
     def stop_run(self, run: str) -> str:
         """Stop a run that this server started: not one that a person started in the app or in a shell."""
+        if self.fits.stop(run):
+            return f"Asked the estimation {run} to stop. What it found before is there as it was."
         if not any(run in job.command.makes and (job.going() or job.waits()) for job in self.workspace.runner.jobs):
             raise SpecError(f"no run {run} that this chat started is going")
         self.workspace.runner.stop()
+        if self.fits.calibrates(run):
+            return f"Asked the calibration {run} to stop. What it found before is there as it was."
         return f"Asked {run} to stop. It keeps nothing that results can read."
 
     # ---------------------------------------------------------------- the app
