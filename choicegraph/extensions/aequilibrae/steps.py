@@ -64,7 +64,8 @@ def _transit_settings(given: dict, find: Callable[[str], Path | None], where: st
 
 def _reads(opts: dict[str, Any]) -> list[str]:
     lines = ["transit_segments", "walk_links"] if "transit" in opts else []
-    return ["links", *lines] + ([f"od_matrices.{opts['matrices']}"] if "matrices" in opts else [])
+    turns = ["turns"] if "turns" in opts else []
+    return ["links", *turns, *lines] + ([f"od_matrices.{opts['matrices']}"] if "matrices" in opts else [])
 
 
 def _writes(opts: dict[str, Any]) -> list[str]:
@@ -107,7 +108,7 @@ STEPS = {
     "road_users": ExtensionStep(
         users.road_users,
         _users_settings,
-        lambda opts: ["links", f"od_matrices.{opts['matrices']}"],
+        _reads,
         lambda opts: [],
         "split the volume of each road by who makes the trips, from the paths of the last road assignment",
         skims=_given_trips,
