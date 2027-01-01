@@ -5,6 +5,11 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **Explain shows why a group chose an alternative more than others, for every model.** **A whole model** lists the share of each alternative and the groups that chose it most, by what the model goes by, such as income, cars or the hour. Click a group, and bars go from the share of everyone to its own, part by part of the utility, each with its coefficients.
+  It works for every kind of run, not only with `method: eet`. The slider that made one part count for more or less is gone from the app; `choicegraph explain --what-if` still answers it ([Explain a whole model](docs/ui-whole-model.md)).
+- **Explain draws the shares if only one thing changed.** The curve beside **Income**, or another number that the model goes by, gives everyone the same value, keeps all else as it was, and asks the model again. Rings show what each group chose in the run. One choice of one person has the same curve
+  ([If only one thing changed](docs/ui-whole-model.md#if-only-one-thing-changed)).
+- **A group of one whole number is called by it.** In Results, a first group with nobody but those with 0 said **Under 1**. It now says **0**.
 - **A scenario can find shadow prices by another method.** `steps: {school_location: {shadow_pricing: {method: expected}}}` in a scenario's file, as in project.yaml, so two methods can be compared in one project. Studies, blocks and scenarios that extend it follow. `choicegraph compare`, the app and the AI chat say that
   two runs used different methods, and Who gains refuses them. A scenario changes nothing else of a step, and the app shows the setting without editing it ([Try another method](docs/models/shadow-pricing.md#try-another-method)).
 - **A `method:` of shadow prices starts from its own defaults.** In `steps:`, a `shadow_pricing:` that names its method used to keep the settings of the spec's own method, so `method: expected` alone was refused in the MTC starter for its `fail_threshold`. **Results can differ** in a project that names the method the spec has and leaves out its other settings: write those too, or leave `method:` out.

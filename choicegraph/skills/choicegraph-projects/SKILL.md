@@ -245,8 +245,8 @@ and for tours "Tours in rounds" and for vehicles "Vehicles" in `reference/estima
 `choicegraph ui PROJECT` opens the project in the app, in your browser (experimental; `reference/ui.md`). In a folder without a project, its first page opens
 or makes one. Offer it for seeing or changing things: a model as a table with formulas in plain words, constants and settings, the run order, a run or a
 calibration as it goes, and saved runs side by side. Its Explain tab shows one household's day on a map and why each choice was made: offer it when the
-user asks if the days make sense. **A whole model** there says why many or few took an option, with a slider for a cost or a time that counts for less.
-Its Results tab shows how many could take each option beside how many did: offer it when a share looks wrong. After an edit, its Run tab runs only what
+user asks if the days make sense. **A whole model** there says which groups chose an alternative more, why, part by part of the utility,
+and the shares if only income or another number changed. Its Results tab shows how many could take each option beside how many did: offer it when a share looks wrong. After an edit, its Run tab runs only what
 changed, from a run that kept checkpoints. It works on the project's own files. For yourself, `check`, `spec show`, `compare` and `explain` say the same.
 
 The command serves until it is stopped, so run it in the background, with `--no-open` if the user's browser is not on

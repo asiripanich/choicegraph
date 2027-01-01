@@ -410,15 +410,15 @@ class Board:
 
     def columns(self, run: str, table: str) -> list[dict]:
         """What a filter on this table can be on, as the run has it: `Index.columns`."""
-        return self._of_table(run, table, lambda index: index.columns(table))
+        return self.of_table(run, table, lambda index: index.columns(table))
 
     def values(self, run: str, table: str, column: str, filters: Mapping[str, str] | None = None) -> dict:
         """What the column holds in the rows the filters keep: `Index.values`."""
-        return self._of_table(run, table, lambda i: i.values(table, column, i.masks(dict(filters or {}))))
+        return self.of_table(run, table, lambda i: i.values(table, column, i.masks(dict(filters or {}))))
 
     def rows(self, run: str, table: str, filters: Mapping[str, str] | None = None) -> tuple[int, int]:
         """How many rows of the table the filters keep in the run, and how many it has."""
-        return self._of_table(run, table, lambda i: i.rows(i.masks(dict(filters or {})))[table])
+        return self.of_table(run, table, lambda i: i.rows(i.masks(dict(filters or {})))[table])
 
     def kept(self, run: str, table: str, filters: Mapping[str, str]) -> tuple[pl.Series, pl.Series]:
         """The keys of the rows of the table that the filters keep in the run, and those of the households they are of."""
@@ -430,7 +430,7 @@ class Board:
             top = next(name for name, level in index.tree.items() if level.parent is None)
             return index.keys(table)[rows], index.keys(top)[homes[homes >= 0]]
 
-        return self._of_table(run, table, ask)
+        return self.of_table(run, table, ask)
 
     def notes(self, run: str, filters: Mapping[str, str]) -> list[str]:
         """What a person may not have meant in filters that can be read, as the run has it: `Index.notes`."""
@@ -606,7 +606,7 @@ class Board:
         with self._lock:
             return self._ask(self._run(run).first, ask)
 
-    def _of_table(self, run: str, table: str, question: Callable[[Index], T]) -> T:
+    def of_table(self, run: str, table: str, question: Callable[[Index], T]) -> T:
         """What the run (of several seeds, the first) answers about a table that filters reach."""
 
         def ask(index: Index) -> T:

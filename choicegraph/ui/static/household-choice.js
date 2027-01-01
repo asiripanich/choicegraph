@@ -6,6 +6,9 @@ import {
   amongSays, beside, classesOf, count, gapSays, half, halfSays, hourSays, levelsOf, nth, oddsSay, placeSays, REST, rivalOf, scaleOf, shortly, signed, spaceOf, zoneSays,
 } from "./choice-space.js";
 import { chanceSays, ended, goesHome, Icon, iconOf, lower, notDrawn, RARE, timeSays, whoseSays } from "./day-timeline.js";
+import { asks, useAnswer } from "./answer.js";
+import { Working } from "./compare-asked.js";
+import { amount, Changed, Curve, saidOf } from "./curve.js";
 import { onPage } from "./look.js";
 import { wholeAddress } from "./whole-model.js";
 import { drawnOf } from "./zone-areas.js";
@@ -269,9 +272,10 @@ export function HouseholdChoice({ h, choice: c, n, open, seen }) {
     ${c.now && known && known.all.keys.length > 1 ? html`<p class="mut">The rest is about the first choice, <b>${c.took}</b>.</p>` : null}
     ${known && known.all.keys.length > 1 ? html`<${Options} key=${c.id} ...${its} />
       <${Beside} ...${its} /><${Parts} ...${its} />` : null}
+    ${known && known.all.keys.length > 1 ? html`<${Moved} key=${`moved ${c.id}`} h=${h} c=${c} />` : null}
     ${known ? html`<${Known} ...${its} />` : null}
     ${known && known.notes.length ? html`<div class="hh-notes">${known.notes.map((text) => html`<p>${ended(text)}</p>`)}</div>` : null}
-    <p><a class="link" href=${`#${wholeAddress({ run: h.run, model: c.model, option: c.option })}`}>Who else ${c.now ? `chose ${c.took}` : "took this"}, and who did not</a></p>
+    <p><a class="link" href=${`#${wholeAddress({ run: h.run, model: c.model, option: c.zone === null ? c.option : "" })}`}>${c.zone === null ? `Who else ${c.now ? `chose ${c.took}` : "chose this"}, and why` : "What everybody chose, and why"}</a></p>
     <p class=${`hh-foot${seen.wait ? " hh-unseen" : ""}`}>From the choice log: <span class="mono">${c.model}</span>, key ${c.key}</p>
     <div class="hh-turn">${turn(list[at - 1], "‹ Earlier")}${turn(list[at + 1], "Next ›")}</div>`;
 }
@@ -507,6 +511,17 @@ function Parts({ c, seen }) {
 // a small map that is drawn again only when it shows something else
 const Small = ({ zones, fills, frame, ring }) => useMemo(() => html`<${MiniMap} zones=${zones} shade=${(i) => fills[i]} frame=${frame} ring=${ring}
   width=${104} height=${68} />`, [zones, fills, ring, JSON.stringify(frame)]);
+
+// how the probabilities would go if one thing about the person or the household were another
+function Moved({ h, c }) {
+  const [by, setBy] = useState("");
+  const got = useAnswer("moved", asks("choice/curve", { run: h.run, id: h.id, choice: c.id, by })), view = got.fresh ? got.answer : null;
+  if (got.error) return html`<section><p class="error">${ended(got.error)}</p></section>`;
+  if (!view) return html`<section aria-busy="true"><${Working}>Asking the model again, for one value after another…<//></section>`;
+  if (!view.columns.length || view.why) return null;  // the section above says why it can't be worked out again
+  return html`<section><${Changed} got=${view} set=${setBy} /><${Curve} got=${view} lines=${view.lines} picked=${Math.max(0, view.line)} />
+    <p class="wc-key mut"><span><i></i>only ${saidOf(view)} changed</span>${view.now === null ? null : html`<span><b class="wc-here"></b>as it is, ${amount(view.now, view.sign)}</span>`}</p></section>`;
+}
 
 // what the model knows of the zone that the person lives in, or works in, beside all the others
 function Known({ h, seen: { known, zones, row, layers, layer, setLayer, base } }) {

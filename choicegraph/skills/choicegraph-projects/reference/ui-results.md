@@ -116,7 +116,7 @@ study: how far the result goes when that input goes from low to high, and its sh
 Few people take the bus. Is there none for them, or do they prefer something else? Click a choice model at the left, then **Options**. The light
 bar is how many an alternative was **available** to, and the dark bar on it how many **chose** it.
 
-![tour_mode_choice by the kind of person: for each mode, a light bar for the tours it was available to and a dark one for those that chose it, for everyone and for each group](https://cg.amarin.dev/stable/_images/ui-could.png)
+![tour_mode_choice by person type: for each mode, a light bar for the tours it was available to and a dark one for those that chose it, for everyone and for each group](https://cg.amarin.dev/stable/_images/ui-could.png)
 
 - **A short light bar**: the alternative was not there for most of them. Look at its `availability:` in the model, or at the times and distances it reads.
 - **A long light bar with a short dark one**: they could, and chose something else. Look at the coefficients.
@@ -267,8 +267,9 @@ earlier choices. This woman works in zone 19, the 22nd likeliest of 25: click it
 ![Why zone 19 and not zone 2: a bar for each part of the utility and one for the random draw, then small maps of what the probability is made of, with distance on the large map](https://cg.amarin.dev/stable/_images/ui-household-why.png)
 
 - **Why this and not** another one: each bar is a part of the utility, and how far it favours one side. The jobs favour zone 2, and the random draw for
-  zone 19. The draw stands for all that the model does not know about the woman: this is a rare draw, and no fault of the model.
+  zone 19. The draw stands for all that the model does not know about the woman.
 - **What the probability is made of** has a small map for each part. Click one to see it on the large map.
+- **If only income changed** draws the probabilities for other incomes, or [another thing that you pick](ui-whole-model.md#if-only-one-thing-changed).
 
 A choice of **when** has a table of hours, and one of **how** a bar for each alternative.
 
