@@ -80,7 +80,9 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | Read every choice of a run | ✅ `ChoiceLog`, `LogQuery`, `Project.sample_rate` | ○ | ✅ Explain | ✕ never a household |
 | Follow a household through its day | ○ | ✕ needs a screen | ✅ Explain | ✕ never a household |
 | Ask why somebody chose something | ✅ `Project.explain`, `Explanation` | ✅ `explain` | ✅ Explain | ✕ never a household |
-| Explain a whole model, and ask what if | ✅ `Project.explain` | ✅ `explain --what-if` | ✅ Explain | ○ |
+| Explain a whole model | ✅ `Project.explain` | ✅ `explain` | ✅ Explain | ○ |
+| Ask what if a part of the utility counted more | ✅ `Project.explain` | ✅ `explain --what-if` | ○ | ○ |
+| See the shares if only income changed | ○ | ✕ needs a screen | ✅ Explain | ○ |
 | See what people could choose | ✅ `ModelCall` | ○ | ✅ Results | ○ |
 | Compute one model without a run | ✅ `Project.model`, `ModelCall` | ○ | ○ | ○ |
 | See the time and memory of a run | ○ | ✅ `compare`, `list` | ✅ Results › Run details | ○ |

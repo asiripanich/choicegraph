@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/b41a27f966e54fdc50857411a9497b83bb8ca7dd">b41a27f</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0dd37a0f291b1e342597edf777a8e7af5f16573e">0dd37a0</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -723,6 +723,25 @@ chooser's own; draws: also the random draws a run with explicit error terms made
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.core.steps.call.ModelCall.each">
+<span class="sig-name descname"><span class="pre">each</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">keys</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">make</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">terms</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/call.html#ModelCall.each"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.call.ModelCall.each" title="Link to this definition">¶</a></dt>
+<dd><p>make(bound) for each part of the model bound on the choosers with these keys, which may hold a few others too: those whose
+choices theirs go by. terms: False where make asks for no term of the utility, only for what they add up to.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>keys</strong> (<em>pl.Series</em>)</p></li>
+<li><p><strong>make</strong> (<em>Callable</em><em>[</em><em>[</em><a class="reference internal" href="engine.html#choicegraph.engine.BoundModel" title="choicegraph.engine.BoundModel"><em>BoundModel</em></a><em>]</em><em>, </em><em>T</em><em>]</em>)</p></li>
+<li><p><strong>terms</strong> (<em>bool</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>list[T]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.core.steps.call.ModelCall.options">
 <span class="sig-name descname"><span class="pre">options</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">of</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/call.html#ModelCall.options"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.call.ModelCall.options" title="Link to this definition">¶</a></dt>
 <dd><p>What the choice log stores for each option of the model, and the rows that say what they are, by the option in the
@@ -759,20 +778,19 @@ these chances, in percent (core.choices.sets).</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="choicegraph.core.steps.call.ModelCall.switches">
-<span class="sig-name descname"><span class="pre">switches</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">choices</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">change</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">turns</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">stops</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">(0.0,</span> <span class="pre">0.5,</span> <span class="pre">2.0)</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/call.html#ModelCall.switches"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.call.ModelCall.switches" title="Link to this definition">¶</a></dt>
+<span class="sig-name descname"><span class="pre">switches</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">choices</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">change</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">turns</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/core/steps/call.html#ModelCall.switches"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.core.steps.call.ModelCall.switches" title="Link to this definition">¶</a></dt>
 <dd><p>These choices of the log (key, option, prob, margin) made again with the run's own random draws and parts of the
 utility that count for more or less (core.choices.switch).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>choices</strong> (<em>pl.DataFrame</em>)</p></li>
+<li><p><strong>choices</strong> (<em>DataFrame</em>)</p></li>
 <li><p><strong>change</strong> (<em>dict</em><em>[</em><em>str</em><em>, </em><em>float</em><em>] </em><em>| </em><em>None</em>)</p></li>
 <li><p><strong>turns</strong> (<em>bool</em>)</p></li>
-<li><p><strong>stops</strong> (<em>Sequence</em><em>[</em><em>float</em><em>]</em>)</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p>Switches</p>
+<dd class="field-even"><p><em>Switches</em></p>
 </dd>
 </dl>
 </dd></dl>
@@ -932,6 +950,7 @@ of=&quot;logsum.&lt;name&gt;&quot; or &quot;sample&quot; gives those of a model 
 <li><a class="reference internal" href="#choicegraph.core.steps.call.ModelCall.terms"><code class="docutils literal notranslate"><span class="pre">ModelCall.terms()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.core.steps.call.ModelCall.reasons"><code class="docutils literal notranslate"><span class="pre">ModelCall.reasons()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.core.steps.call.ModelCall.weigh"><code class="docutils literal notranslate"><span class="pre">ModelCall.weigh()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.core.steps.call.ModelCall.each"><code class="docutils literal notranslate"><span class="pre">ModelCall.each()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.core.steps.call.ModelCall.options"><code class="docutils literal notranslate"><span class="pre">ModelCall.options()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.core.steps.call.ModelCall.sets"><code class="docutils literal notranslate"><span class="pre">ModelCall.sets()</span></code></a></li>
 <li><a class="reference internal" href="#choicegraph.core.steps.call.ModelCall.switches"><code class="docutils literal notranslate"><span class="pre">ModelCall.switches()</span></code></a></li>

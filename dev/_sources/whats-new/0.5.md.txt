@@ -280,12 +280,7 @@ Which income group takes the train more? Say which rows to count, and every run 
 
 ## Why so few take an option
 
-Press **A whole model** on the **Explain** tab: how many could have driven alone and did not, what sets them apart, and how many would if parking counted half.
-
-```{clips} explain-a-whole-model
-```
-
-**Try it:** `choicegraph ui`, then **Explain** ([more](../ui-whole-model.md)).
+Press **A whole model** on the **Explain** tab: how many could have driven alone and did not, what sets them apart, and how many would if parking counted half. Version 0.7 has a [new screen](0.7.md#see-why-a-group-chooses-otherwise) for it.
 
 ## Every trip's mode
 

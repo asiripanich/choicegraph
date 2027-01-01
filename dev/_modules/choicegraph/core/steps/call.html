@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/b41a27f966e54fdc50857411a9497b83bb8ca7dd">b41a27f</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/0dd37a0f291b1e342597edf777a8e7af5f16573e">0dd37a0</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -472,7 +472,7 @@
 <span class="kn">import</span><span class="w"> </span><span class="nn">warnings</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">replace</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span><span class="p">,</span> <span class="n">TypeVar</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">polars</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pl</span>
@@ -492,7 +492,7 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">..choices.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">ExtensionModel</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..choices.rounds</span><span class="w"> </span><span class="kn">import</span> <span class="n">Windowed</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..choices.sets</span><span class="w"> </span><span class="kn">import</span> <span class="n">sets</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">..choices.switch</span><span class="w"> </span><span class="kn">import</span> <span class="n">TIMES</span><span class="p">,</span> <span class="n">Switches</span><span class="p">,</span> <span class="n">switches</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">..choices.switch</span><span class="w"> </span><span class="kn">import</span> <span class="n">Switches</span><span class="p">,</span> <span class="n">switches</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..choices.weigh</span><span class="w"> </span><span class="kn">import</span> <span class="n">Weighed</span><span class="p">,</span> <span class="n">weigh</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..packages.decl</span><span class="w"> </span><span class="kn">import</span> <span class="n">STREAM_CHUNK_MB</span><span class="p">,</span> <span class="n">PackageDecl</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">..packages.extensions</span><span class="w"> </span><span class="kn">import</span> <span class="n">Kind</span><span class="p">,</span> <span class="n">find_kind</span>
@@ -500,10 +500,11 @@
 <span class="kn">from</span><span class="w"> </span><span class="nn">.steps</span><span class="w"> </span><span class="kn">import</span> <span class="n">ModelStep</span>
 
 <span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
-    <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Collection</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Sequence</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Collection</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Sequence</span>
 
     <span class="kn">from</span><span class="w"> </span><span class="nn">..project</span><span class="w"> </span><span class="kn">import</span> <span class="n">Project</span>
 
+<span class="n">T</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">"T"</span><span class="p">)</span>
 <span class="n">CHOICE</span> <span class="o">=</span> <span class="s2">"choice_id"</span>  <span class="c1"># numbers the choices of a model that chooses several times for one row (Kind.seen)</span>
 <span class="n">MAX_CELLS</span> <span class="o">=</span> <span class="mi">20_000_000</span>  <span class="c1"># chooser x zone cells utilities() or probabilities() will return in one table</span>
 
@@ -1335,6 +1336,14 @@
         <span class="k">return</span> <span class="n">Weighed</span><span class="o">.</span><span class="n">together</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_each</span><span class="p">(</span><span class="k">lambda</span> <span class="n">b</span><span class="p">:</span> <span class="n">weigh</span><span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="n">choices</span><span class="p">,</span> <span class="n">inside</span><span class="p">,</span> <span class="n">rivals</span><span class="p">,</span> <span class="n">stream</span><span class="p">),</span> <span class="n">keys</span><span class="p">))</span></div>
 
 
+<div class="viewcode-block" id="ModelCall.each">
+<a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call.ModelCall.each">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">each</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">keys</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">Series</span><span class="p">,</span> <span class="n">make</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">BoundModel</span><span class="p">],</span> <span class="n">T</span><span class="p">],</span> <span class="n">terms</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">T</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""make(bound) for each part of the model bound on the choosers with these keys, which may hold a few others too: those whose</span>
+<span class="sd">        choices theirs go by. terms: False where make asks for no term of the utility, only for what they add up to."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_each</span><span class="p">(</span><span class="n">make</span><span class="p">,</span> <span class="n">keys</span><span class="o">.</span><span class="n">implode</span><span class="p">(),</span> <span class="n">terms</span><span class="o">=</span><span class="n">terms</span><span class="p">)</span></div>
+
+
 <div class="viewcode-block" id="ModelCall.options">
 <a class="viewcode-back" href="../../../../api/model.html#choicegraph.core.steps.call.ModelCall.options">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="nf">options</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">of</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">Series</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
@@ -1373,7 +1382,6 @@
         <span class="n">choices</span><span class="p">:</span> <span class="n">pl</span><span class="o">.</span><span class="n">DataFrame</span><span class="p">,</span>
         <span class="n">change</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">turns</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
-        <span class="n">stops</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">TIMES</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Switches</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""These choices of the log (key, option, prob, margin) made again with the run's own random draws and parts of the</span>
 <span class="sd">        utility that count for more or less (core.choices.switch)."""</span>
@@ -1381,7 +1389,7 @@
             <span class="k">raise</span> <span class="n">SpecError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: a choice among entities cannot be made again"</span><span class="p">)</span>
         <span class="n">stream</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">project</span><span class="o">.</span><span class="n">streams</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">spec</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
         <span class="n">keys</span> <span class="o">=</span> <span class="n">choices</span><span class="p">[</span><span class="s2">"key"</span><span class="p">]</span><span class="o">.</span><span class="n">implode</span><span class="p">()</span>
-        <span class="k">return</span> <span class="n">Switches</span><span class="o">.</span><span class="n">together</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_each</span><span class="p">(</span><span class="k">lambda</span> <span class="n">b</span><span class="p">:</span> <span class="n">switches</span><span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="n">choices</span><span class="p">,</span> <span class="n">stream</span><span class="p">,</span> <span class="n">change</span><span class="p">,</span> <span class="n">turns</span><span class="p">,</span> <span class="n">stops</span><span class="p">),</span> <span class="n">keys</span><span class="p">))</span></div>
+        <span class="k">return</span> <span class="n">Switches</span><span class="o">.</span><span class="n">together</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_each</span><span class="p">(</span><span class="k">lambda</span> <span class="n">b</span><span class="p">:</span> <span class="n">switches</span><span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="n">choices</span><span class="p">,</span> <span class="n">stream</span><span class="p">,</span> <span class="n">change</span><span class="p">,</span> <span class="n">turns</span><span class="p">),</span> <span class="n">keys</span><span class="p">))</span></div>
 
 
 <div class="viewcode-block" id="ModelCall.with_coefficients">

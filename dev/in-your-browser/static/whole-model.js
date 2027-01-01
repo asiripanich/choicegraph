@@ -1,14 +1,16 @@
-// The other half of the Explain screen: every choice of one model of a saved run. One card sets those that took an option beside those that
-// could have and did not; the other makes the choices again, with the same random draws, while a part of the utility counts for more or
-// less. The slider asks nothing of the server, whose answer has every stop of it. What is picked stands in the address:
+// The other half of the Explain screen: every choice of one model of a saved run. How many chose each alternative, which groups chose one more
+// than others, and on the right why a group did, part by part of the utility; or how the shares would go if only one thing about everybody
+// changed (curve.js). What is picked stands in the address:
 //
-// #explain/RUN/model/MODEL/OPTION?part=PART&times=2&f.households=income < 50000      OPTION: its number in the choice log, or its name
-import { html, useEffect, useState } from "./vendor/preact-htm.js";
-import { first, kept } from "./common.js";
+// #explain/RUN/model/MODEL/OPTION?by=households.income&group=0&f.households=hhsize > 2      OPTION: its number in the choice log, or its name
+// #explain/RUN/model/MODEL/OPTION?curve=households.income
+import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
+import { kept } from "./common.js";
 import { asks, useAnswer } from "./answer.js";
 import { Working } from "./compare-asked.js";
 import { Filters } from "./compare-filters.js";
 import { rowsOf, whole } from "./compare-numbers.js";
+import { Changed, Curve, percent, points, saidOf } from "./curve.js";
 import { ended } from "./day-timeline.js";
 
 export const WHOLE = "model";  // what stands in the address where a household's number would
@@ -18,13 +20,12 @@ const AT = "explain.at";  // where the other half was left, for each: {household
 export function readWhole(run, model, option, query) {
   const p = new URLSearchParams(query || ""), filters = {};
   for (const [k, v] of p) if (k.startsWith("f.") && v.trim()) filters[k.slice(2)] = v;
-  const times = Number(p.get("times"));
-  return { screen: "explain", whole: true, run: run === "-" ? "" : run, model: model || "", option: option || "", filters, part: p.get("part") || "", times: p.get("times") && times >= 0 ? times : 2 };
+  return { screen: "explain", whole: true, run: run === "-" ? "" : run, model: model || "", option: option || "", filters, by: p.get("by") || "", group: p.get("group") || "", curve: p.get("curve") || "" };
 }
-export function wholeAddress({ run, model, option = "", filters = {}, part = "", times = 2 }) {
+export function wholeAddress({ run, model, option = "", filters = {}, by = "", group = "", curve = "" }) {
   const p = new URLSearchParams();
-  if (part) p.set("part", part);
-  if (times !== 2) p.set("times", times);
+  if (curve) p.set("curve", curve);
+  else if (by) { p.set("by", by); p.set("group", group); }
   for (const [t, e] of Object.entries(filters)) p.set(`f.${t}`, e);
   const said = p.toString();
   return ["explain", run || "-", WHOLE, model, model && String(option)].filter(Boolean).map(encodeURIComponent).join("/") + (said ? `?${said}` : "");
@@ -46,10 +47,9 @@ export function Halves({ place, visit }) {
 }
 
 // ---------------------------------------------------------------------- the screen
-// place: as readWhole has it; visit(place, replace); toRun(): the Run screen; toMethod(): where the project says how a choice is made;
-// signature: changes with the project's files
-export function WholeModel({ place, visit, toRun, toMethod, signature }) {
-  const { run, model, option, filters, part, times } = place;
+// place: as readWhole has it; visit(place, replace); toRun(): the Run screen; signature: changes with the project's files
+export function WholeModel({ place, visit, toRun, signature }) {
+  const { run, model, option, filters, curve } = place;
   const [back, setBack] = useState(0), again = `${back}|${signature}`;
   useEffect(() => {  // a run may have ended or been made again when the person comes back to the page
     const on = () => { if (!document.hidden) setBack((k) => k + 1); };
@@ -59,13 +59,8 @@ export function WholeModel({ place, visit, toRun, toMethod, signature }) {
   const under = JSON.stringify(filters);
   const top = useAnswer("whole", asks("model", { run, model, option, filters: under }), again);
   const its = top.answer, here = !!its && top.fresh && !its.refused && !!its.model;
-  const own = its && its.models ? its.options.find((o) => String(o.option) === option) || its.options.find((o) => o.says === option) || its.options[0] : null;
   const made = its ? (its.runs.find((r) => r.name === its.run) || {}).ended : "";
-  const query = { run: its && its.run, model: its && its.model, filters: under, made };
-  const ask = here && !its.wrong && its.of > 0;
-  const beside = useAnswer("apart", ask && own ? asks("model/apart", { ...query, option: own.option }) : null, again);
-  const moved = useAnswer("what-if", ask && its.draws ? asks("model/what-if", query) : null, again);
-  useEffect(() => {  // an address that does not say which: the newest run, the model that tells most, the option taken most
+  useEffect(() => {  // an address that does not say which: the newest run, and the model that tells most
     if (here && (its.run !== run || its.model !== model)) visit({ ...place, run: its.run, model: its.model }, true);
   }, [its, here]);
 
@@ -76,7 +71,7 @@ export function WholeModel({ place, visit, toRun, toMethod, signature }) {
   const failed = top.error || its && top.fresh && its.refused;
   const runs = its ? its.runs : [], names = runs.map((r) => r.name);
   const models = its && its.models || [], now = models.find((m) => m.name === (model || its.model));
-  const elsewhere = (name) => visit({ run: name, whole: true, model, filters, part, times });
+  const elsewhere = (name) => visit({ run: name, whole: true, model, option, filters, curve });
   const many = its && its.choosers ? rowsOf(its.choosers) : "";
   const some = Object.keys(filters).length > 0;
   return html`<main class="hh wm" aria-busy=${!top.fresh && !top.error}>
@@ -92,79 +87,83 @@ export function WholeModel({ place, visit, toRun, toMethod, signature }) {
     </div>
     ${failed ? html`<div class="notice" role="alert"><span>${ended(failed)}</span>${model || option ? html`<button class="link" onClick=${() => visit({ run, whole: true })}>Show another model</button>` : null}</div>` : null}
     ${its && its.model && !failed ? html`<div class="wm-page"><div class="wm-asks"><h2>${now ? now.says : its.says}</h2>
-        <${Filters} run=${its.run} made=${made} tables=${its.tables} filters=${filters} wrong=${top.fresh ? its.wrong : ""} setFilters=${(to) => go({ filters: to })} /></div>
+        <${Filters} run=${its.run} made=${made} tables=${its.tables} filters=${filters} wrong=${top.fresh ? its.wrong : ""} setFilters=${(to) => go({ filters: to, option: its.lines.length ? its.lines[its.line].key : option })} /></div>
       ${its.wrong ? null : !its.of ? html`<section class="ccard cstate"><h2>Nobody is left</h2><p class="mut">None of the ${many} that make this choice pass these filters.</p>
           <button class="btn strong" onClick=${() => go({ filters: {} })}>Clear filters</button></section>`
-        : html`<div class="wm-cards"><${Apart} its=${its} own=${own} got=${beside} many=${many} pick=${(to) => go({ option: to })} />
-          <${WhatIf} key=${its.model} its=${its} got=${moved} many=${many} part=${part} times=${times} set=${(to) => go(to, true)} toMethod=${toMethod} /></div>`}
+        : html`<div class=${top.fresh || top.error ? "" : "cdim"}><${Chosen} key=${its.model} its=${its} place=${place} go=${go} many=${many} query=${{ run: its.run, model: its.model, filters: under, made }} again=${again} /></div>`}
     </div>` : null}
   </main>`;
 }
 
-const Notes = ({ notes }) => notes && notes.length ? html`<div class="hh-notes">${notes.map((text) => html`<p key=${text}>${first(ended(text))}</p>`)}</div>` : null;
-const about = (got) => got.about ? "about " : "";
-// an answer about another model says nothing here, also while the next is on its way
-const mineOf = (got, its) => got.answer && got.answer.model === its.model ? got.answer : null;
-
-// ---------------------------------------------------------------------- who took an option, and who did not
-function Apart({ its, own, got, many, pick }) {
-  const view = mineOf(got, its), wait = !got.fresh && !got.error;
-  const picker = html`<label class="wm-pick"><span>Alternative</span><select value=${own.option} onChange=${(e) => pick(e.target.value)}>
-    ${its.options.map((o) => html`<option key=${o.option} value=${o.option}>${o.says}: ${whole(o.taken)}</option>`)}</select></label>`;
-  return html`<section class="ccard wm-card" aria-label="Who chose an alternative, and who did not">
-    <div class="wm-head"><h2>Who chose ${own.says}, and who did not</h2>${picker}</div>
-    ${its.more ? html`<p class="mut csmall">The ${its.options.length} alternatives that were chosen most are listed.</p>` : null}
-    ${got.error ? html`<p class="error" role="alert">${ended(got.error)}</p>` : null}
-    ${wait && !view ? html`<${Working}>Working out what each of them had to choose from…<//>` : null}
-    ${!view || got.error ? null : html`<div class=${wait ? "cdim" : ""}>${view.why ? html`<p>This can't be worked out again. ${ended(view.why)}</p>` : html`<${Told} view=${view} many=${many} />`}</div>`}
-  </section>`;
+// which group the right side is about: the one that the address says, else the one that chose the alternative most
+function groupOf(its, place) {
+  const theirs = its.groups.find((g) => g.by === place.by), asked = theirs && theirs.groups[place.group];
+  if (asked && asked.of) return [theirs, Number(place.group)];
+  const heads = its.groups[0];
+  return heads ? [heads, most(heads.groups, its.of)] : [null, 0];
 }
 
-function Told({ view, many }) {
-  const { took, others, parts } = view, most = parts.length ? parts[0].by : 1;
-  return html`
-    <p><b>${whole(took)}</b> ${many} chose <b>${view.says}</b>. The model expected ${about(view)}${whole(view.expected)}.
-      ${" "}${others ? html`It was available to another ${about(view)}<b>${whole(others)}</b>, who did not choose it.` : "All who had it available chose it."}</p>
-    ${!took || !others ? null : parts.length ? html`<h3>What sets them apart</h3>
-      <ol class="wm-parts">${parts.map((p, i) => html`<li key=${p.says} title=${p.side}><span>${p.says}</span><i style=${{ width: `${Math.max(1, 100 * p.by / most)}%` }}></i>
-        ${i ? null : html`<small class="mut">${p.side}</small>`}</li>`)}</ol>` : html`<p class="mut">Nothing in the utility stands out between the two.</p>`}
-    ${view.chance ? html`<p class="mut">The random draw decided ${view.chance === took ? "all of them" : `${about(view)}${whole(view.chance)} of the ${whole(took)}`}: another alternative had the highest probability for them, mostly ${view.favourite}.</p>` : null}
-    <${Notes} notes=${view.notes} />`;
+// the group that chose it most, past those with a few choosers, whose share says little
+const most = (groups, of) => groups.reduce((a, g, i) => g.of > of / 100 && g.share > (groups[a].of > of / 100 ? groups[a].share : -1) ? i : a, 0);
+
+const Line = () => html`<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M1.5 14.5h13M2 11l4-4 3 2 5-6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>`;
+
+function Chosen({ its, place, go, many, query, again }) {
+  const line = its.lines[its.line], [by, at] = groupOf(its, place), curve = place.curve;
+  const most = Math.max(...its.lines.map((l) => l.share)), top = Math.max(line.share, ...its.groups.flatMap((g) => g.groups.map((x) => x.share))) * 1.02 || 1;
+  const pick = (i) => go({ option: its.lines[i].key });
+  const side = useRef(null);
+  const show = (to) => {  // on a phone the answer is under the groups
+    go(to);
+    requestAnimationFrame(() => { const r = side.current && side.current.getBoundingClientRect(); if (r && r.top > innerHeight - 200) side.current.scrollIntoView({ behavior: "smooth" }); });
+  };
+  return html`<div class="wm-alts" role="group" aria-label="Alternative">${its.lines.map((l, i) => html`<button key=${l.key} class="wm-alt" aria-pressed=${i === its.line} title=${l.says} onClick=${() => pick(i)}>
+      <span>${l.says}</span><b>${percent(l.share)}</b><small>${whole(l.chosen)}</small><i style=${{ width: `${100 * l.share / most}%` }}></i></button>`)}</div>
+    ${!its.groups.length ? html`<section class="ccard wm-card"><h3>Who chose ${line.says}</h3><p class="mut">${line.share > 0.9995 ? `All ${many} chose it.` : line.share ? "No group of them chose it more than another." : `None of the ${many} chose it.`}</p></section>`
+    : html`<div class="wm-two"><section class="ccard wm-card"><h3>Who chose ${line.says}</h3><div class="wm-groups">${its.groups.map((g) => html`<div key=${g.by}>
+        ${g.moves ? html`<button class="wm-by" aria-pressed=${curve === g.by} title=${`If only ${g.says.toLowerCase()} changed`} onClick=${() => show(curve === g.by ? { curve: "" } : { curve: g.by, by: "", group: "" })}>${g.says}<${Line} /></button>` : html`<h4>${g.says}</h4>`}
+        ${g.groups.map((x, i) => x.of ? html`<button key=${i} class="wm-g" aria-pressed=${!curve && g === by && i === at} title=${`${x.says}: ${whole(x.of)} ${many}`} onClick=${() => show({ by: g.by, group: i, curve: "" })}>
+          <span>${x.says}${x.of < 100 ? html` <small class="mut">of ${whole(x.of)}</small>` : null}</span><span class="wm-track"><i style=${{ width: `${100 * x.share / top}%` }}></i><u style=${{ left: `${100 * line.share / top}%` }}></u>${curve === g.by ? html`<em style=${{ left: `${100 * x.share / top}%` }}></em>` : null}</span><span class="cnum">${percent(x.share)}</span></button>` : null)}</div>`)}</div>
+        <p class="wm-key mut"><u></u>everyone, ${percent(line.share)}</p></section>
+      <div class="wm-side" ref=${side}>${curve ? html`<${Moved} its=${its} line=${its.line} curve=${curve} query=${query} again=${again} go=${go} pick=${pick} />`
+      : html`<${Why} key=${`${line.key}|${by.by}|${at}`} its=${its} line=${line} by=${by} at=${at} query=${query} again=${again} />`}</div></div>`}`;
 }
 
-// ---------------------------------------------------------------------- what if a part of the utility counted for more
-const SAID = { 0: "nothing", 0.25: "a quarter", 0.5: "half", 0.75: "three quarters", 1: "as it does", 1.25: "1¼ times", 1.5: "1½ times", 2: "double", 3: "3 times" };
-const says = (times) => SAID[times] || `${times} times`;
-const signed = (n) => n > 0 ? `+${whole(n)}` : n < 0 ? `\u2212${whole(-n)}` : "0";
-
-function WhatIf({ its, got, many, part, times, set, toMethod }) {
-  const view = mineOf(got, its), wait = !got.fresh && !got.error;
-  const [over, setOver] = useState(null);  // where the slider is while it is dragged: the address follows once it is let go
-  const card = (body) => html`<section class="ccard wm-card" aria-label="What if"><div class="wm-head"><h2>What if a part of the utility counted for more, or less?</h2></div>${body}</section>`;
-  if (!its.draws) return card(html`<p>This run can't answer that. It drew its choices as ActivitySim does, and such random draws can't be made again.</p>
-    <p>Choose <b>Explicit error terms</b> under <button class="link" onClick=${toMethod}>How a choice is made</button> on the Project tab, and run again.</p>`);
+// ---------------------------------------------------------------------- why a group chose it more, or less
+function Why({ its, line, by, at, query, again }) {
+  const got = useAnswer("why", asks("model/why", { ...query, option: line.key, by: by.by, group: at }), again), why = got.fresh ? got.answer : null;
+  const [open, setOpen] = useState(-1), group = by.groups[at];
+  const card = (body) => html`<section class="ccard wm-card wm-why" aria-busy=${!why && !got.error}><h3>Why ${percent(group.share)}, not ${percent(line.share)}</h3>${body}</section>`;
   if (got.error) return card(html`<p class="error" role="alert">${ended(got.error)}</p>`);
-  if (!view) return card(wait ? html`<${Working}>Making the choices again…<//>` : null);
-  if (view.why) return card(html`<p>${ended(view.why)}</p>`);
-  if (!view.parts.length) return card(html`<p>Nobody would choose another alternative, whichever part counts for more or less.</p><${Notes} notes=${view.notes} />`);
-  const now = view.parts.find((p) => p.label === part) || view.parts[0];
-  const stops = [...view.stops, 1].sort((a, b) => a - b), asked = over === null ? times : over;
-  const near = stops.reduce((a, b) => Math.abs(b - asked) < Math.abs(a - asked) ? b : a), k = view.stops.indexOf(near), at = stops.indexOf(near);
-  const moved = k < 0 ? 0 : now.moved[k];
-  const most = Math.max(1, ...now.change.map((c) => Math.max(...c.by.map(Math.abs))));  // one scale at every stop, so that the bars grow with the slider
-  const save = (e) => { setOver(null); set({ part: now.label, times: stops[e.target.value] }); };
-  return card(html`<div class=${wait ? "cdim" : ""}>
-    <div class="wm-ask"><label><span class="sr-only">The part of the utility</span><select value=${now.label} onChange=${(e) => set({ part: e.target.value, times: near })}>
-        ${view.parts.map((p) => html`<option key=${p.label} value=${p.label}>${p.says}</option>`)}</select></label>
-      <label class="wm-slide"><span>counts</span><input type="range" min="0" max=${stops.length - 1} step="1" value=${at} aria-valuetext=${says(near)} aria-label=${`How much ${now.says} counts`}
-        onInput=${(e) => setOver(stops[e.target.value])} onChange=${save} /></label>
-      <output><b>${says(near)}</b></output></div>
-    <p aria-live="polite">${moved ? html`${first(about(view))}<b>${whole(moved)}</b> of the ${whole(view.of)} ${many} would choose another alternative.` : k < 0 ? "This is the run as it is. Move the slider." : "Nobody would choose another alternative."}</p>
-    <ul class="wm-change">${now.change.map((c) => {
-      const by = k < 0 ? 0 : c.by[k];
-      return html`<li key=${c.option} class=${by < 0 ? "less" : ""}><span>${c.says}</span>
-        <span class="hh-two" aria-hidden="true"><i style=${{ [by < 0 ? "right" : "left"]: "50%", width: `${50 * Math.abs(by) / most}%`, visibility: by ? null : "hidden" }}></i></span><span class="cnum">${signed(by)}</span></li>`;
-    })}</ul>
-    <p class="mut csmall">The same random draws, so every difference comes from this part. Only this model is made again, not the steps after it.</p>
-    <${Notes} notes=${view.notes} /></div>`);
+  if (!why) return card(html`<${Working}>Working out what each part of the utility adds…<//>`);
+  if (why.why) return card(html`<p>This can't be worked out again. ${ended(why.why)}</p>`);
+  const rows = [...why.parts, ...Math.abs(why.rest) >= 0.0005 ? [{ says: "Everything else", adds: why.rest, terms: [] }] : []];
+  let sum = why.all;
+  const from = rows.map((r) => { const was = sum; sum += r.adds; return was; });
+  const ends = [0, why.all, why.share, ...from, ...from.map((f, i) => f + rows[i].adds)], low = Math.min(...ends), wide = (Math.max(...ends) - low) * 1.02 || 1;
+  const X = (x) => 100 * (x - low) / wide, bar = (a, b) => html`<span class="wm-bar"><i style=${{ left: `${X(Math.min(a, b))}%`, width: `${Math.max(0.6, 100 * Math.abs(a - b) / wide)}%` }}></i></span>`;
+  return card(html`<ol class="wm-steps">
+    <li class="wm-end"><div class="wm-step"><span>Everyone</span>${bar(0, why.all)}<span class="cnum">${percent(why.all)}</span></div></li>
+    ${rows.map((r, i) => { const cells = html`<span>${r.says}</span>${bar(from[i], from[i] + r.adds)}<span class="cnum">${points(r.adds)}</span>`, side = r.adds < 0 ? " less" : "";
+      return html`<li key=${r.says}>${r.terms.length ? html`<button class=${`wm-step${side}`} aria-expanded=${open === i} title="Its coefficients" onClick=${() => setOpen(open === i ? -1 : i)}>${cells}</button>` : html`<div class=${`wm-step${side}`}>${cells}</div>`}
+        ${open === i ? html`<${Terms} r=${r} />` : null}</li>`; })}
+    <li class="wm-end wm-last"><div class="wm-step"><span>${by.says}: ${group.says}</span>${bar(0, why.share)}<span class="cnum">${percent(why.share)}</span></div></li></ol>`);
+}
+
+const more = (n) => n ? html`<span class="mut"> and ${whole(n)} more</span>` : null;
+const Terms = ({ r }) => html`<ul class="wm-terms">${r.terms.map((t) => html`<li key=${t.name}><p><span class="mono">${t.name || "no coefficient"}</span>${t.name ? html`<b>${t.value}</b>` : null}</p>
+    <p class="mut">times <span class="mono">${t.of}</span>${more(t.others)}</p>
+    ${t.in.length ? html`<p class="mut">in the utility of ${t.in.join("; ")}${more(t.in_others)}</p>` : null}</li>`)}
+  ${r.more ? html`<li class="mut">And ${whole(r.more)} more.</li>` : null}</ul>`;
+
+// ---------------------------------------------------------------------- if only one thing changed
+function Moved({ its, line, curve, query, again, go, pick }) {
+  const got = useAnswer("curve", asks("model/curve", { ...query, by: curve }), again), view = got.answer && got.answer.model === its.model ? got.answer : null, wait = !got.fresh && !got.error;
+  const card = (body) => html`<section class="ccard wm-card wm-why" aria-busy=${wait}>${body}</section>`;
+  if (got.error) return card(html`<p class="error" role="alert">${ended(got.error)}</p>`);
+  if (!view || wait && !view.x.length) return card(html`<${Working}>Asking the model again, for one value after another…<//>`);
+  const left = its.groups.some((g) => g.by === view.by);
+  return card(html`<${Changed} got=${view} set=${(to) => go({ curve: to })} />
+    ${view.why ? html`<p>This can't be worked out again. ${ended(view.why)}</p>` : html`<div class=${wait ? "cdim" : ""}><${Curve} got=${view} lines=${its.lines} picked=${line} pick=${pick} />
+      <p class="wc-key mut"><span><i></i>only ${saidOf(view)} changed</span><span><b></b>chosen by each group${left ? ", as on the left" : ""}</span></p></div>`}`);
 }
