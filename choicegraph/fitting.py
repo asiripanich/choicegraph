@@ -170,9 +170,7 @@ class Calibration(_Fitting):
         if target is not None and target not in names:
             raise SpecError(f"{self.name} has no target {target}{near(target, names, _it_has(names))}")
         if cal.survey is None:
-            raise SpecError(
-                f"{cal.label}: it has no survey:, so there is no one to look at beside the model: targets() says what it aims at"
-            )
+            raise SpecError(f"{cal.label}: it has no survey:, so there is no one to look at beside the model")
         packages = self.decl.declarations().packages.values()
         for goal in cal.targets:
             its = goal.summary or next(

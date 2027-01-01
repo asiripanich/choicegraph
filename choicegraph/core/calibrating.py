@@ -1,4 +1,4 @@
-"""`choicegraph calibrate` and `choicegraph.calibrate`: what is around the passes of a calibration (core.calibration). Its files
+"""`choicegraph.Calibration` and `choicegraph.calibrate`: what is around the passes of a calibration (core.calibration). Its files
 are checked, its run has a folder, the last result waits until this one is done, and what it found can be read back."""
 
 from __future__ import annotations

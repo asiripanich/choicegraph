@@ -1,57 +1,90 @@
 # Calibrate and estimate
 
-`choicegraph.calibrate` and `choicegraph.estimate` do what [`choicegraph calibrate`](../calibration.md) and
-[`choicegraph estimate`](../estimation.md) do, and return what they found as tables, for a notebook or a script of your own.
-They read the same files of the project: `calibrations/NAME/calibration.yaml` and `estimations/NAME/estimation.yaml`.
+`choicegraph.Calibration` and `choicegraph.Estimation` are for a notebook or a script of your own. Both go through the same five steps, and every step returns a table.
+
+![Five steps: choose a model and its targets or a survey, look at what people did beside the model, agree on what may change and how far, try several ways and compare them, and check whether the numbers make sense. The model runs in the fourth step only, and you may look again and try another way](../_static/five-steps.svg)
 
 ```python
 import choicegraph as cg
 
-done = cg.calibrate("myregion", "work_modes", sample=5000)
-done.met  # True when every target row is inside its tolerance
-done.targets  # each target row, before and after
-done.coefficients  # each coefficient that moved, before and after
+# 1 choose: open one of the project, or write a new one
+work = cg.Calibration(
+    "myregion",
+    "work_modes",
+    survey="survey",
+    targets={
+        "modes": {
+            "summary": {"from": "tours", "where": "tour_type == 'work'", "share_of": "tour_mode"},
+            "tolerance": 0.01,
+        }
+    },
+    parameters=[
+        {"rows": {"tour_mode_choice": "ASC_*[work/WALK|BIKE]"}, "group": "alt", "move": [-1, 1], "name": "active"}
+    ],
+)
 
-cg.run("myregion", scenario=done.scenario, sample=5000)  # try it
-done.accept()  # keep it: this changes the project's own files
+# 2 look: what the survey's people chose beside the saved base run
+work.misses()  # by which columns the model is furthest from them
+work.look("car_group")  # and by one of them
+
+# 3 agree on what may move
+work.targets()  # how far each target is now
+work.moves()  # how far each shift may go, also in minutes of travel
+work.ideas()  # what guidelines and other models say, each with its source
+
+# 4 try: each way has a name
+work.calibrate()
+work.calibrate("by_cars", parameters=[{"rows": {"tour_mode_choice": "ASC_*[work/WALK|BIKE]"}, "group": "name"}])
+work.compare()
+
+# 5 check, and keep one
+done = work.result("by_cars")
+done.warnings  # what makes no sense
+done.accept()  # this changes the project's own files
 ```
 
-**Nothing of the project changes until you call `accept()`.** Until then the new coefficients are a
-[scenario](../scenarios.md), which a new calibration of that name replaces.
+**Nothing runs before the fourth step, and nothing of the project changes until you call `accept()`.** Until then the new coefficients are a
+[scenario](../scenarios.md).
 
-An estimation goes the same way:
+An estimation goes the same way. A try is there a [specification](../compare-specifications.md), which you can write without touching its files:
 
 ```python
-fit = cg.estimate("myregion", "modes")
-fit.coefficients  # value, standard error and t of each, and why one was held
-fit.fits  # the log-likelihood before and after
-fit.shares  # each alternative: observed, before and fitted
+modes = cg.Estimation("myregion", "modes")
+modes.misses()  # where a new term has something to explain
+modes.coefficients()  # each one: its kind, its value, and what it is worth in minutes of riding
 
-cg.estimate("myregion", "modes", specification="no_nest")  # another way to write the model
-cg.compare_specifications("myregion", "modes")  # which one fits better
+modes.estimate()  # the project's own model
+modes.estimate(
+    "short_walk",
+    attributes={"short": "od.DIST < 1"},
+    add=["p.b_short[alt] * short"],
+    start={"b_short[WALK]": 0},
+)
+modes.compare()  # a lower BIC is better
+modes.compare("project", "short_walk")  # and how sure the survey is of it
 ```
 
 | To | Call |
 | --- | --- |
-| open a result again, without running | `cg.load_calibration("myregion/runs/work_modes")`, `cg.load_estimation("myregion/runs/modes")` |
+| open a result again, without running | `work.result()`, `work.result("by_cars")` |
 | open the calibrated run, with its tables and choices | `done.load()` |
-| carry on with a calibration that was stopped | `cg.calibrate("myregion", "work_modes", resume=True)` |
+| carry on with a calibration that was stopped | `work.calibrate(resume=True)` |
+| look at what a try left | `work.look("car_group", run="work_modes.by_cars")` |
 
 A calibration that misses some targets, or a fit that did not settle, is a result and no error: look at `done.met`, `done.reason` and
-`fit.settled`. A mistake in the files raises `NotRun` before anything starts.
+`fit.settled`. A mistake in what you write raises an error, and no file is left behind.
 
 The tables are [Polars](https://pola.rs) data frames. `.to_pandas()` makes one for pandas.
 
 ```{eval-rst}
-.. autofunction:: choicegraph.calibrate
+.. autoclass:: choicegraph.Calibration
+   :members:
 .. autoclass:: choicegraph.CalibrationResult()
    :members:
    :exclude-members: folder, seconds
-.. autofunction:: choicegraph.load_calibration
-.. autofunction:: choicegraph.estimate
+.. autoclass:: choicegraph.Estimation
+   :members:
 .. autoclass:: choicegraph.EstimationResult()
    :members:
    :exclude-members: folder, seconds
-.. autofunction:: choicegraph.load_estimation
-.. autofunction:: choicegraph.compare_specifications
 ```

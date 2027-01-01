@@ -18,10 +18,14 @@ can change between releases, and no compatibility shims are kept.
 
 ### Calibrate and estimate
 
-- **Calibrate and estimate from Python.** `cg.calibrate("myregion", "work_modes")` and `cg.estimate("myregion", "modes")` do what the two commands do, and return the targets, the coefficients and the fit as tables. The new coefficients wait in a scenario until `accept()`, and
-  `load_calibration` and `load_estimation` open a result again. `compare_specifications` lists the specifications of an estimation ([Calibrate and estimate](docs/api/fit.md)).
-- **Calibrate and estimate from an AI chat.** `choicegraph mcp` has two more tools, `calibrate` and `estimate`. They start a calibration or an estimation that the project has set up, or tell the result that is there: how near the targets are, each coefficient and how sure it is, and how well the model fits. The new values wait in a scenario, and
-  only the person can accept them. The chat gets no row of a survey, no target by zone or road, and nothing that fewer than 20 people stand behind ([Calibrate and estimate](docs/ai-chat-fit.md)).
+- **Calibrate and estimate from Python.** `cg.Calibration("myregion", "work_modes")` and `cg.Estimation("myregion", "modes")` open one of the project or write a new one, and go through five steps, each with a table: `look` and `misses` set the survey beside the saved base run,
+  `moves`, `coefficients` and `ideas` say what may change, how far, and what guidelines and other models have, `calibrate` and `estimate` run it, `compare` sets several tries beside each other, and `accept()` of a result keeps it ([Calibrate and estimate](docs/api/fit.md)).
+- **Calibrate and estimate with an AI chat.** `choicegraph mcp` has seven more tools for the same steps: `look`, `what_may_move`, `write_calibration`, `write_estimation`, `calibrate`, `estimate` and `compare_tries`. The AI is asked to agree on targets, tolerances and ranges with the person before anything runs, and only the person can accept a result.
+  The chat gets no row of a survey, nothing by zone, road or id, and nothing that fewer than 20 people stand behind, and it is told why ([Calibrate and estimate with an AI chat](docs/ai-chat-fit.md)).
+- **A calibration can have tries**: `calibrations/NAME/tries/TRY.yaml` holds only what differs from `calibration.yaml`. `choicegraph calibrate NAME.TRY` runs one, and `choicegraph calibrate NAME --compare` lists them all ([Try it in several ways](docs/calibration.md#try-it-in-several-ways)).
+- **Look before you run.** `choicegraph calibrate NAME --look` and `choicegraph estimate NAME --look` say by which columns the saved base run is furthest from the survey, and `--ideas` what may change, its usual range and what to try, each with its source.
+- **Warnings for numbers that make no sense.** A calibration and an estimation now say when a coefficient has an odd sign, is worth an odd number of minutes, or moved by more than an hour of travel, and write `warnings.csv`. A warning stops nothing ([When a number makes no sense](docs/ai-chat-fit.md#warnings)).
+- **A specification can say what is fitted.** `specification.yaml` takes `parameters:` and `fixed:`, in place of those of `estimation.yaml` ([Compare specifications](docs/compare-specifications.md#in-the-terminal)).
 
 ### Commands
 

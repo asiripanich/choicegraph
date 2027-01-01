@@ -1,40 +1,51 @@
-# Calibrate and estimate from an AI chat
+# Calibrate and estimate with an AI chat
 
-Connect your project to [an AI chat](ai-chat.md), ask for a [calibration](calibration.md) or an [estimation](estimation.md) that your project has, and the chat runs it and tells you what it found:
+Connect your project to [an AI chat](ai-chat.md), and explore a [calibration](calibration.md) or an [estimation](estimation.md) together. The AI looks at the observed data with you, suggests, writes and runs. You decide.
 
 ```{raw} html
 :file: _generated/showcase/video-calibrate-from-a-chat.html
 ```
 
-> **You:** Calibrate how people go to work. How near do we get?
->
-> **The chat:** 24 of 27 target rows are met, up from 16. People with a car each still share a ride with one other too often: 18.2%, and the
-> target is 16.8%. Be careful with shared rides of households without a car: that value rests on few people of the survey.
-> The new values wait in a scenario. To make them the project's own, press **Accept these coefficients** in the app.
+![Five steps: choose a model and its targets or a survey, look at what people did beside the model, agree on what may change and how far, try several ways and compare them, and check whether the numbers make sense. The model runs in the fourth step only, and you may look again and try another way](_static/five-steps.svg)
 
-The numbers are of a real calibration of the MTC starter, with 5,000 households and made-up targets. The words are the AI's own.
+| Step | You could say | The chat |
+| --- | --- | --- |
+| 1 Choose | *How people go to work is off. Help me calibrate it.* | asks where the targets come from, and which model |
+| 2 Look | *Where are we furthest from the survey?* | sets the survey beside your base run, and finds the groups where they differ most |
+| 3 Agree | *What could we change, and how far is sensible?* | lists the coefficients, what each is worth in minutes of travel, and what guidelines and other cities' models have, with the source |
+| 4 Try | *Try one constant for everybody, and one for each group of cars.* | writes both, runs them on your computer, and sets them beside each other |
+| 5 Check | *Would you trust it?* | tells each warning, such as a cost that people seem to like |
 
-![You set up targets or a survey in the app. You ask the chat to calibrate or estimate. It runs here, on your computer, and the new coefficients wait in a scenario. You look at them, and you alone accept them into the project](_static/chat-fits.svg)
+For an estimation, the chat can try other terms and nests in the fourth step.
 
-| You ask | The chat tells |
-| --- | --- |
-| Calibrate to the targets | which target rows are met, each coefficient before and after, and which of them the targets barely hold |
-| Estimate mode choice from the survey | each coefficient with its standard error, the log-likelihood, and the shares observed and fitted |
-| Does the richer specification fit better? | the same for [another way to write the model](compare-specifications.md) |
-| What else would these values change? | the [results](ai-chat.md#what-you-get) of the scenario that holds them |
-
-- **A result that is there is told, not made again.** Say "calibrate it again" for a new one, which takes its place.
-- **You set it up, and you accept it.** The chat starts what the project has, and neither writes targets nor changes the project.
+- **Nothing runs before you agree** on the targets, how near is near enough, and what may move.
+- **Only you accept a result.** What it finds waits in a scenario. Press **Accept these coefficients** in the app, or use the command that it tells you.
+- **It writes beside your files, never over them.** A new calibration, a try or a specification has a name of its own.
 - **It can take long**, as a calibration runs the model several times. Ask how far it is, or ask to stop it.
+- **A result that is there is told, not made again.** Say "calibrate it again" for a new one, which takes its place.
+
+(warnings)=
+## When a number makes no sense
+
+choicegraph itself looks at every result, so the chat, Python and the command line warn of the same things:
+
+| Warning | For example |
+| --- | --- |
+| a wrong sign | a higher cost makes a choice more likely |
+| odd minutes | a minute of walking counts as 12 minutes of riding |
+| a nest that can't be | its scale is above 1 |
+| a very large move | a constant moved by more than an hour of riding is worth |
+| a sign that changed | from below 0 to above it |
+| little to go on | the survey can't tell it from 0, or it stands at the end of its range |
+
+A warning stops nothing. There can be a good reason, and you know your region.
 
 ## What the AI sees
 
-What a target is of, the shares and totals of the survey and of the model, and the coefficients with their errors. These stay on your computer:
+Shares and averages of the survey and the model, for groups that the project has a column for, and the coefficients with their errors. These stay on your computer:
 
-- the rows of the survey
-- a target by zone, by road, or by another id. The chat only hears how many of its rows are met
-- a share that fewer than 20 people of the survey stand behind, if your targets [say how many were asked](calibration-targets.md#how-sure-is-a-target). The next
-  smallest share goes with it where the others would give it away
+- the rows of the survey, and any group picked by a zone, a road or an id
+- what fewer than 20 people of the survey did. The next smallest share goes with it where the others would give it away
 - why one failed, as the message could quote your data. The chat tells you the command that shows it
 
-Everything else of an [AI chat](ai-chat.md#what-the-ai-sees) is the same here.
+When something is left out, the chat is told why, so that it can tell you. Everything else of an [AI chat](ai-chat.md#what-the-ai-sees) is the same here.

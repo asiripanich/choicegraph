@@ -1,4 +1,4 @@
-"""`choicegraph.estimate`: `choicegraph estimate` from Python, and what a fit found as tables (core.estimation)."""
+"""`choicegraph.Estimation.estimate`: `choicegraph estimate` from Python, and what a fit found as tables (core.estimation)."""
 
 from __future__ import annotations
 
