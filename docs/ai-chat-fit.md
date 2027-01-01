@@ -60,6 +60,10 @@ When something is left out, the chat is told why, so that it can tell you. Every
 (records-of-a-survey)=
 ## Records of a survey, if you choose
 
+```{raw} html
+:file: _generated/showcase/video-chat-survey-records.html
+```
+
 Before an estimation, the AI can look for miscoded values or days that can't be. For that it needs records, not only shares. Name the
 survey (its folder, which the chat lists) where you connect the assistant:
 
