@@ -38,7 +38,7 @@ function judge(m) {
 }
 
 // the rows of a measure that a map can colour, each with its x, its limit and whether it is outside
-function judged(m, rows) {
+export function judged(m, rows) {
   const j = judge(m);
   return { ...j, rows: rows.filter((r) => r.use && r.gap !== null).map((r) => {
     const x = j.x(r), lim = j.lim(r);
@@ -46,7 +46,8 @@ function judged(m, rows) {
   }).filter((e) => e.x !== null) };
 }
 
-const strength = (e) => e.outside ? Math.abs(e.x) > 2 * e.lim ? 2 : 1 : 0;
+// 0 inside the limit, 1 outside it, 2 past twice the limit: how strong the colour of a row is
+export const strength = (e) => e.outside ? Math.abs(e.x) > 2 * e.lim ? 2 : 1 : 0;
 const worse = (a, b) => b.outside - a.outside || Math.abs(b.x) / (b.lim || 1) - Math.abs(a.x) / (a.lim || 1);
 
 // ---------------------------------------------------------------------- shares by area
@@ -58,10 +59,10 @@ export function AreaMap({ m, run, made }) {
   const [picked, pick] = useState(null);
   const value = picked ?? (worst ? worst.r.key[1] : values[0] && values[0][0]);
   const these = useMemo(() => all.rows.filter((e) => e.r.key[1] === value), [all, value]);
-  const entries = useMemo(() => these.map((e) => ({ name: first(e.r.said[0]), i: m.map.keys.indexOf(e.r.key[0]), was: e.r.observed, now: e.r.model, change: e.r.gap, x: e.x, clear: e.outside, lim: e.lim })), [these]);
+  const entries = useMemo(() => these.map((e) => ({ name: first(e.r.said[0]), i: m.map.keys.indexOf(e.r.key[0]), was: e.r.observed, now: e.r.model, change: e.r.gap, x: e.x, clear: e.outside, strength: strength(e) })), [these]);
   const lim = these.length ? these[0].lim : 0;
   const colouring = useMemo(() => ({
-    of: (e) => !e.clear ? e.change > 0 ? CHANCE.more : CHANCE.less : (e.change > 0 ? MORE : LESS)[Math.abs(e.x) > 2 * e.lim ? 2 : 1],
+    of: (e) => !e.strength ? e.change > 0 ? CHANCE.more : CHANCE.less : (e.change > 0 ? MORE : LESS)[e.strength],
     ends: [lim, 2 * lim], more: [CHANCE.more, MORE[1], MORE[2]], less: [CHANCE.less, LESS[1], LESS[2]], own: [], chance: true,
   }), [lim]);
   const view = useMemo(() => ({ by: m.columns[0], names: m.map.names.map(first), of: { zones: m.map.zones, area: m.map.area }, panel: m.name, at: value }), [m, value]);
@@ -123,7 +124,7 @@ function Roads({ m, view, ground, entries, suffix, digits, together, period, go 
   const rows = useMemo(() => [...entries].sort(worse).map((e, i) => {
     const links = e.r.links.map((id) => where.get(id)).filter((k) => k !== undefined);
     const name = m.one_by_one ? named(e.r.links[0]) : e.r.said.filter((_, k) => m.columns[k] !== "period").map(first).join(", ");
-    return { i, name, links, lost: e.r.links.length - links.length, id: e.r.links[0], was: e.r.observed, now: e.r.model, change: e.r.gap, x: e.x, clear: e.outside, lim: e.lim };
+    return { i, name, links, lost: e.r.links.length - links.length, id: e.r.links[0], was: e.r.observed, now: e.r.model, change: e.r.gap, x: e.x, clear: e.outside, strength: strength(e), lim: e.lim };
   }), [entries, where]);
   // what each road shows: of two lines that share one, the worse, which comes first
   const of = useMemo(() => {
@@ -131,7 +132,7 @@ function Roads({ m, view, ground, entries, suffix, digits, together, period, go 
     for (const row of rows) for (const link of row.links) if (!out.has(link)) out.set(link, row);
     return out;
   }, [rows]);
-  const colour = (e) => !e.clear ? INSIDE : (e.change > 0 ? MORE : LESS)[Math.abs(e.x) > 2 * e.lim ? 2 : 1];
+  const colour = (e) => !e.strength ? INSIDE : (e.change > 0 ? MORE : LESS)[e.strength];
   const top = rows.reduce((most, r) => Math.max(most, r.was), 1), lim = rows.length ? rows[0].lim : 0;
   const [pinned, setPinned] = useState(-1), [over, setOver] = useState(-1);
   const said = (e) => `${group(Math.round(e.now))} in the model, ${group(Math.round(e.was))} counted`;
