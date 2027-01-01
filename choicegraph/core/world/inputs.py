@@ -285,6 +285,7 @@ def load_inputs(
     options: dict,
     whole: bool = True,
     folders: Sequence[Path] | None = None,
+    repeated: list[str] | None = None,
 ) -> LeftOut:
     """Read every table inputs: names into the world, with its links, and say what it left out. A run of some of the
     project's packages (whole is False) leaves out the tables those do not declare. The data files are read from
@@ -330,6 +331,8 @@ def load_inputs(
         if entity.key not in df.columns:
             raise DataError(f"{at}: key column {entity.key!r} missing")
         df = df.with_columns(_ids(df[entity.key], at))
+        if repeated is not None:
+            df = _first_of_each(table, df, entity.key, repeated)
         had = df[entity.key]
         if table == HOUSEHOLDS:
             df = world._sampled(table, df, read_sample(options, root, entity.key))  # whole: `_mine` takes the share
@@ -364,6 +367,19 @@ def load_inputs(
             df, links = df.filter(mine), {name: ids.filter(mine) for name, ids in links.items()}
         world.add_rows(table, df.select(c for c in df.columns if c in entity.columns), links)
     return left
+
+
+def _first_of_each(table: str, df: pl.DataFrame, key: str, repeated: list[str]) -> pl.DataFrame:
+    """The rows of a table whose key no row before has, and a line in `repeated` for the rest."""
+    again = df[key].filter(~df[key].is_first_distinct())
+    if not again.len():
+        return df
+    twice = again.unique().sort()
+    shown = ", ".join(str(k) for k in twice.head(5).to_list()) + (", ..." if twice.len() > 5 else "")
+    repeated.append(
+        f"{table}: {again.len():,} row{'s' * (again.len() != 1)} with a {key} that a row before has, e.g. {key} {shown}"
+    )
+    return df.filter(df[key].is_first_distinct())
 
 
 def keep_share(world: World, left: LeftOut) -> dict[str, pl.Series]:
