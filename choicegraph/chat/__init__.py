@@ -1,9 +1,9 @@
 """`choicegraph mcp`: a project for an AI chat on the same computer, over the Model Context Protocol.
 
-An AI program (the Claude desktop app, Claude Code, an editor) starts the command and talks to it over its standard input and
+An AI assistant (the Claude desktop app, Claude Code, an editor) starts the command and talks to it over its standard input and
 output, so there is no address, no key and no sign-in. It gets a few tools, and each answers with a short text:
 
-    connect.py   what the command does when it starts: it serves the tools, or tells a person how to connect a program
+    connect.py   what the command does when it starts: it serves the tools, or tells a person how to connect an AI assistant
     server.py    the tools as the protocol wants them (the only module that needs choicegraph[mcp])
     chat.py      what is behind the tools, one method each, and what they share: the project as the app reads it
     about.py     what a scenario can change, the scenarios and runs that are there, the coefficients of a model

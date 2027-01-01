@@ -1,4 +1,4 @@
-"""What `choicegraph mcp` does when it starts: it answers the AI program that started it, or tells a person how to connect one."""
+"""What `choicegraph mcp` does when it starts: it answers the AI assistant that started it, or tells a person how to connect one."""
 
 from __future__ import annotations
 
@@ -14,18 +14,18 @@ from ..core.reporting.colour import mark, show
 from ..errors import SpecError
 from .chat import Chat
 
-NAME = "choicegraph"  # what the AI program calls the server
+NAME = "choicegraph"  # what the AI assistant calls the server
 # of a name: the names of the tools hold it, and some programs take only these characters, and 64 of them in all
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,23}")
 
 
 def called(name: str) -> str:
-    """What the AI program calls the server of the project that the person calls by this name, "" for the only one."""
+    """What the AI assistant calls the server of the project that the person calls by this name, "" for the only one."""
     return f"{NAME}-{name}" if name else NAME
 
 
 def serve(project: str | Path, flow: str | None = None, name: str = "") -> int:
-    """Answer an AI program until it closes the input; a person who starts the command in a terminal reads how to connect one."""
+    """Answer an AI assistant until it closes the input; a person who starts the command in a terminal reads how to connect one."""
     try:
         from .server import build
     except ImportError as exc:
@@ -47,7 +47,7 @@ def serve(project: str | Path, flow: str | None = None, name: str = "") -> int:
 
 
 def setup(root: Path, flow: str | None = None, name: str = "") -> str:
-    """How to connect an AI program: what a person sees who starts the command in a terminal."""
+    """How to connect an AI assistant: what a person sees who starts the command in a terminal."""
     own = shutil.which("choicegraph", path=str(Path(sys.executable).parent))
     command = [own] if own else [sys.executable, "-m", "choicegraph"]
     argv = [*command, "mcp", str(root), *(["--name", name] if name else []), *(["--flow", flow] if flow else [])]
@@ -55,7 +55,7 @@ def setup(root: Path, flow: str | None = None, name: str = "") -> str:
     entry = {"command": argv[0], "args": argv[1:]}
     return "\n".join(
         [
-            f"{mark('strong', 'choicegraph mcp')} lets an AI program on this computer use this project. The program starts it by itself:",
+            f"{mark('strong', 'choicegraph mcp')} lets an AI assistant on this computer use this project. The assistant starts it by itself:",
             "",
             mark("strong", "Claude desktop app")
             + ": Settings > Developer > Edit Config, put this in the file, and start the app again",
@@ -64,7 +64,7 @@ def setup(root: Path, flow: str | None = None, name: str = "") -> str:
             mark("strong", "Claude Code") + ": type this in the folder that you work in",
             f"claude mcp add {called(name)} -- {typed}",
             "",
-            mark("strong", "Another program") + ": add a local (stdio) server with this command",
+            mark("strong", "Another AI assistant") + ": add a local (stdio) server with this command",
             typed,
             "",
             mark("strong", "Several projects")

@@ -30,7 +30,7 @@ class Opened:
         self._serves: threading.Thread | None = None
 
     def address(self) -> tuple[str, bool]:
-        """Its address, and whether it is one that runs in here, which ends with the AI program."""
+        """Its address, and whether it is one that runs in here, which ends with the AI assistant."""
         with self._lock:
             if self._app is None:
                 if there := running.address(self.root, self.flow):
@@ -39,7 +39,7 @@ class Opened:
                 project = Workspace(self.root, flow=self.flow)
                 try:
                     self._app = App(project)
-                except OSError as exc:  # such as an AI program that lets what it starts open no port
+                except OSError as exc:  # such as an AI assistant that lets what it starts open no port
                     raise SpecError(
                         f"the app can't start from here, as no port of this computer can be opened ({exc.strerror}). {BY_HAND}"
                     ) from None

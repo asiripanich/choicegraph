@@ -124,7 +124,7 @@ It prints what to paste into your AI assistant, with the paths of your computer 
 | --- | --- |
 | Claude desktop app | Settings > Developer > Edit Config, paste the block, then quit the app and open it again |
 | Claude Code | type the `claude mcp add` line that it printed |
-| Another one, such as an editor | add a local (stdio) server with the command that it printed |
+| Another AI assistant, such as an editor | add a local (stdio) server with the command that it printed |
 
 From then on the AI assistant starts the command by itself. Your project needs its [inputs](models/inputs.md) in place, as for any run.
 

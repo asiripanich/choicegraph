@@ -1,6 +1,6 @@
 """What an AI chat is not told, and why: the limits of `choicegraph mcp` on telling of single households, people or places.
 
-An answer of a chat goes to the company behind the AI program, so it is of many: no group, row or number of fewer than FEW, no
+An answer of a chat goes to the company behind the AI assistant, so it is of many: no group, row or number of fewer than FEW, no
 group that is picked by an id or a zone, no smallest or largest value, and no folder of this computer. What is refused or left out
 says why, and asks the AI to tell the person. These limits keep the answers to totals. They are not a guarantee of privacy: the
 totals of two groups that differ by a few can still be taken from each other.

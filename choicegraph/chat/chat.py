@@ -299,7 +299,7 @@ class Chat:
         address, own = self.app.address()
         if not app.in_browser(address + place):
             raise SpecError(f"no browser could be opened from here. {app.BY_HAND}")
-        ends = " It runs until this AI program is closed." if own else ""
+        ends = " It runs until this AI assistant is closed." if own else ""
         return f"Opened the choicegraph app in the person's browser{where}.{ends} You can't see what they do there."
 
     # ---------------------------------------------------------------- how a run goes
