@@ -5,21 +5,27 @@
         specifications/car_nest/
             travel/models/tour_mode.yaml     the project's spec, with what this specification changes
             travel/models/tour_mode.csv      its coefficients, where the fit starts from
-                specification.yaml               not needed: description: what it is
+            specification.yaml               not needed: what it is, and what is fitted of it
 
 The folder is laid out as the project's `packages/` and holds only what differs, as the folder that `specs:` of a scenario
 names (core.settings.scenario_specs): the survey and the project are read with it laid over them, so every step, logsum and
 sample that reads the model gets it. `choicegraph estimate modes --specification car_nest` fits it.
 
 What is fitted is what the estimation says. A line of its `parameters:` or `fixed:` for a coefficient that the specification
-hasn't is left out (`there`), and one that only the specification has is fitted, each by itself (`only_here`).
+hasn't is left out (`there`), and one that only the specification has is fitted, each by itself (`only_here`). Where its
+specification.yaml has a `parameters:` or a `fixed:` of its own, that is read in place of the estimation's: the same model can
+so be tried with more or fewer of its coefficients fitted.
+
+    description: one coefficient of time for every purpose
+    parameters:
+      - {rows: {tour_mode: "b_time[*]"}, group: name}
 """
 
 from __future__ import annotations
 
 import re
 from collections.abc import Callable, Collection, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -40,6 +46,7 @@ if TYPE_CHECKING:
 
 FOLDER = "specifications"  # in the estimation's folder, and in runs/<estimation>/ for what each fit found
 FILE = "specification.yaml"
+OWN = ("parameters", "fixed")  # of estimation.yaml, that a specification may have of its own
 PROJECT = "project"  # what the project's own model is called beside them
 NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_-]*$")
 
@@ -53,6 +60,9 @@ class Specification:
     label: str  # the folder, as messages name it
     specs: scenario_specs.Specs
     description: str | None = None
+    own: Mapping[str, object] = field(
+        default_factory=dict
+    )  # parameters: and fixed: that it has in place of the estimation's
 
     def over(self, decl: ProjectDecl) -> ProjectDecl:
         """A project, ours or the survey's, with this specification's files in place of its own."""
@@ -97,12 +107,13 @@ def read(est: Estimation, name: str) -> Specification:
     where = f"{label}/{FILE}"
     with at_file(folder / FILE):
         raw = read_yaml(folder / FILE) or {}
-        if not isinstance(raw, dict) or not set(raw) <= {"description"}:
-            raise SpecError(f"{where}: holds the specification's description: and nothing else")
+        if not isinstance(raw, dict) or not set(raw) <= {"description", *OWN}:
+            raise SpecError(f"{where}: holds the specification's description:, and parameters: and fixed: of its own")
         text = raw.get("description")
         if text is not None and not isinstance(text, str):
             raise SpecError(f"{where}: description: is text")
-        return Specification(name, folder, label, specs, text)
+        own = {k: raw[k] for k in OWN if raw.get(k) is not None}
+        return Specification(name, folder, label, specs, text, own)
 
 
 # ---------------------------------------------------------------- what is fitted of one

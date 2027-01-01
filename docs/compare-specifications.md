@@ -59,6 +59,7 @@ estimations/modes/
 ```
 
 [Which coefficients are fitted](estimation.md#3-say-which-coefficients-to-fit) is what the estimation says. A coefficient that only the specification has is fitted too, by itself.
+To fit others, `specification.yaml` takes `parameters:` and `fixed:` too, written as in `estimation.yaml` and read in place of them.
 
 ## Read the comparison
 

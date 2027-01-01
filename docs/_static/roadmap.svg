@@ -1,31 +1,29 @@
-<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 316" role="img" aria-label="Four releases in order. 0.6 and 0.7 are out. 0.8 and 1.0 are to come, each with the test it has to pass before it goes out.">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 316" role="img" aria-label="Four releases in order. 0.7 is out. 0.8, 0.9 and 1.0 are to come, each with the test it has to pass before it goes out.">
   <defs><marker id="cg-rmhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
   <rect class="cg-box" x="6" y="10" width="196" height="176" rx="10"/>
-  <text class="cg-title" x="104" y="42" text-anchor="middle">0.6</text>
-  <text class="cg-name" x="104" y="68" text-anchor="middle">Finer scenarios, more maps</text>
-  <text class="cg-sub" x="104" y="94" text-anchor="middle">One group of people, one</text>
-  <text class="cg-sub" x="104" y="112" text-anchor="middle">number, one model at a time</text>
+  <text class="cg-title" x="104" y="42" text-anchor="middle">0.7</text>
+  <text class="cg-name" x="104" y="68" text-anchor="middle">Try more, rerun less</text>
+  <text class="cg-sub" x="104" y="94" text-anchor="middle">A scenario reruns only</text>
+  <text class="cg-sub" x="104" y="112" text-anchor="middle">what it changes</text>
   <path class="cg-arrow" d="M22,130 L186,130"/>
-  <text class="cg-label" x="104" y="160" text-anchor="middle">✓ Out, 30 December</text>
+  <text class="cg-label" x="104" y="160" text-anchor="middle">✓ Out, 1 January</text>
   <path class="cg-arrow" d="M204,72 L220.3,72" marker-end="url(#cg-rmhead)"/>
   <path class="cg-arrow" d="M104,188 L104,210"/>
   <path d="M104,210 l9,9 l-9,9 l-9,-9 z" fill="var(--cg-rest, #9a95a8)"/>
-  <text class="cg-label" x="104" y="252" text-anchor="middle">Every test passes, and the</text>
-  <text class="cg-label" x="104" y="270" text-anchor="middle">docs show no older version</text>
+  <text class="cg-label" x="104" y="252" text-anchor="middle">Every test passes</text>
+  <text class="cg-label" x="104" y="270" text-anchor="middle">on every system</text>
   <rect class="cg-box" x="223.3" y="10" width="196" height="176" rx="10"/>
-  <text class="cg-title" x="321.3" y="42" text-anchor="middle">0.7</text>
-  <text class="cg-name" x="321.3" y="68" text-anchor="middle">Try more, rerun less</text>
-  <text class="cg-sub" x="321.3" y="94" text-anchor="middle">A scenario reruns only</text>
-  <text class="cg-sub" x="321.3" y="112" text-anchor="middle">what it changes</text>
-  <path class="cg-arrow" d="M239.3,130 L403.3,130"/>
-  <text class="cg-label" x="321.3" y="160" text-anchor="middle">✓ Out, 1 January</text>
+  <text class="cg-title" x="321.3" y="42" text-anchor="middle">0.8</text>
+  <text class="cg-name" x="321.3" y="68" text-anchor="middle">Check and explore</text>
+  <text class="cg-sub" x="321.3" y="94" text-anchor="middle">Validate a model, calibrate</text>
+  <text class="cg-sub" x="321.3" y="112" text-anchor="middle">from Python and a chat</text>
   <path class="cg-arrow" d="M421.3,72 L437.6,72" marker-end="url(#cg-rmhead)"/>
   <path class="cg-arrow" d="M321.3,188 L321.3,210"/>
-  <path d="M321.3,210 l9,9 l-9,9 l-9,-9 z" fill="var(--cg-rest, #9a95a8)"/>
+  <path d="M321.3,210 l9,9 l-9,9 l-9,-9 z" fill="var(--cg-focus, #6d28e8)"/>
   <text class="cg-label" x="321.3" y="252" text-anchor="middle">Every test passes</text>
   <text class="cg-label" x="321.3" y="270" text-anchor="middle">on every system</text>
   <rect class="cg-box" x="440.7" y="10" width="196" height="176" rx="10"/>
-  <text class="cg-title" x="538.7" y="42" text-anchor="middle">0.8</text>
+  <text class="cg-title" x="538.7" y="42" text-anchor="middle">0.9</text>
   <text class="cg-name" x="538.7" y="68" text-anchor="middle">Ready to forecast</text>
   <text class="cg-sub" x="538.7" y="94" text-anchor="middle">Brisbane: census jobs,</text>
   <text class="cg-sub" x="538.7" y="112" text-anchor="middle">calibrated to counts</text>

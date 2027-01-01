@@ -81,7 +81,7 @@ from ..tables.summaries import Summary
 from ..tables.targets import COUNT, Target, against, as_in, few, lacking, one_target, scaled, used
 from ..world.log import choice_column
 from . import progress
-from .observed import as_last
+from .observed import as_last, made_in
 from .progress import Progress
 from .report import page
 from .solve import SMALL, Solved, SpsaState, leeway, log_ratio, loss, measure, reason_text, solve, spsa
@@ -1097,7 +1097,7 @@ def declare(project: Any, cal: Calibration, homes: dict[str, str] | None = None)
         if not file.is_file():
             raise SpecError(
                 f"{goal.where}: no file {goal.file} beside {calibration.FILE} "
-                f"({calibration.FOLDER}/{cal.name}/): file: is the target's CSV"
+                f"({calibration.FOLDER}/{cal.home}/): file: is the target's CSV"
             )
         body = {k: getattr(goal, k) for k in calibration.OF_FILE}
         target = one_target(goal.name, body, file, goal.where)
@@ -1160,7 +1160,7 @@ def _declare_counts(project: Any, cal: Calibration, goal: Goal, found: dict[str,
     file = cal.file.parent / goal.counts
     if not file.is_file():
         raise SpecError(
-            f"{goal.where}: no file {goal.counts} beside {calibration.FILE} ({calibration.FOLDER}/{cal.name}/): counts: "
+            f"{goal.where}: no file {goal.counts} beside {calibration.FILE} ({calibration.FOLDER}/{cal.home}/): counts: "
             f"is a CSV with {road_counts.LINK}, {road_counts.PERIOD} and {road_counts.COUNTED}"
         )
     roads = project._road_volumes()
@@ -1649,7 +1649,7 @@ def _leave_out(m: Matched, cal: Calibration) -> str:
     """How the modeler takes a row out of the target's CSV: of one a survey gives, out of a copy of it."""
     if not any(g.surveyed and g.name == m.name for g in cal.targets):
         return f"write no under a use column of {m.target.file.name}"
-    made = f"{calibration.FOLDER}/{cal.name}/{m.target.file.parent.name}/{m.target.file.name}"
+    made = (made_in(Path(), cal) / m.target.file.name).as_posix()
     return f"copy {made} beside {calibration.FILE}, write no under a use column of the copy and name it with file:"
 
 

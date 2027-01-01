@@ -69,6 +69,7 @@ choicegraph/core/choices/                            # Running a choice model on
 choicegraph/core/dashboard/                          # The scenario dashboard: many saved runs beside a base, for everyone or for one part of the population.
 choicegraph/core/diary/                              # One household of a saved run: its people, their day, and every choice behind it.
 choicegraph/core/estimation/                         # Fitting the coefficients of a project's models to what the people of a survey chose.
+choicegraph/core/exploring/                          # What a developer looks at and tries on the way to a calibration or an estimation: the survey beside the model, what may move,
 choicegraph/core/packages/                           # What a package of a project declares, and the checks of it: tables, links, steps, extensions and the run order.
 choicegraph/core/panels/                             # What each model and each summary of a run shows as a table, for everyone or under any filter.
 choicegraph/core/parallel/                           # One run in blocks of households, on several processes: the plan, the phases, the processes and the memory budget.

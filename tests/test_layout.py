@@ -14,6 +14,7 @@ FRONT = {
     "cli",
     "example_data",
     "extend",
+    "fitting",
     "testing",
 }  # of the package's own folder: these may use all of core
 

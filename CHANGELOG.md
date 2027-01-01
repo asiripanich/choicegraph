@@ -35,6 +35,17 @@ can change between releases, and no compatibility shims are kept.
 - **Brisbane's roads have traffic lights.** Cars wait at 2,561 junctions that OpenStreetMap says have lights, longer by day than in the evening, and 2,908 right turns wait for an arrow of their own. The waits come from a handbook. Buses take the minutes of their time of day, and a run now says who rides each line. **Results change** in this example ([Who waits at the lights](docs/brisbane-roads.md#who-waits-at-the-lights)).
 - **An empty road can take another time in each period.** `{period}` works in the column names of `links:` and `bpr:` too, such as `time: "time_{period}"`.
 
+### Calibrate and estimate
+
+- **Calibrate and estimate from Python.** `cg.Calibration("myregion", "work_modes")` and `cg.Estimation("myregion", "modes")` open one of the project or write a new one, and go through five steps, each with a table: `look` and `misses` set the survey beside the saved base run,
+  `moves` and `coefficients` say what may change, how far, and what it is worth in minutes of travel, `calibrate` and `estimate` run it, `compare` sets several tries beside each other, and `accept()` of a result keeps it ([Calibrate and estimate](docs/api/fit.md)).
+- **Calibrate and estimate with an AI chat.** `choicegraph mcp` has seven more tools for the same steps: `look`, `what_may_move`, `write_calibration`, `write_estimation`, `calibrate`, `estimate` and `compare_tries`. The AI is asked to look up published values by itself, each with its link, and to agree on targets, tolerances and ranges with the person before anything runs. Only the person can accept a result.
+  The chat gets no row of a survey, nothing by zone, road or id, and nothing that fewer than 20 people stand behind, and it is told why ([Calibrate and estimate with an AI chat](docs/ai-chat-fit.md)).
+- **A calibration can have tries**: `calibrations/NAME/tries/TRY.yaml` holds only what differs from `calibration.yaml`. `choicegraph calibrate NAME.TRY` runs one, and `choicegraph calibrate NAME --compare` lists them all ([Try it in several ways](docs/calibration.md#try-it-in-several-ways)).
+- **Look before you run.** `choicegraph calibrate NAME --look` and `choicegraph estimate NAME --look` say by which columns the saved base run is furthest from the survey, and `calibrate NAME --moves` and `estimate NAME --coefficients` what may change and what it is worth in minutes of travel.
+- **Warnings for numbers that make no sense.** A calibration and an estimation now say when a coefficient has an odd sign, a nest has a scale above 1, or a constant moved by more than an hour of travel, and write `warnings.csv`. A warning stops nothing ([When a number makes no sense](docs/ai-chat-fit.md#warnings)).
+- **A specification can say what is fitted.** `specification.yaml` takes `parameters:` and `fixed:`, in place of those of `estimation.yaml` ([Compare specifications](docs/compare-specifications.md#in-the-terminal)).
+
 ### Python
 
 - **Compare runs and run a study from Python, with tables as the result.** `cg.compare("my_city", ["dearer_driving", "free_transit"])` puts saved runs beside their base and gives every table of `choicegraph compare` as a Polars data frame, all runs in one.
