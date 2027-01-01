@@ -17,6 +17,7 @@ can change between releases, and no compatibility shims are kept.
 
 ### Scenarios
 
+- **Another shadow pricing method on a model's page starts from its own defaults.** It kept the settings before that both methods take, so MTC's 10 iterations of Simulation held Expected demand to 10 instead of 200. Values that you set yourself stay.
 - **The app picks a scenario's shadow pricing method.** On Scenarios, press Change something else, then Shadow pricing, and pick the method in the scenario's column, with no file to edit ([Try another method](docs/models/shadow-pricing.md#try-another-method)).
 - **The app offers every shadow pricing method of the extension in a project that extends no starter.** Its step settings had Expected demand alone there.
 

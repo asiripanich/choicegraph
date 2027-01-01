@@ -393,9 +393,9 @@ def _shadow(s: _Step) -> _Group:
         )
     ]  # fmt: skip
     standard = ways.get(method, {}).get("standard") or {}
+    theirs = given if given and str(given.get("method") or EXPECTED) == method else {}  # settings are of one method
     for key in dict.fromkeys([*standard, *(k for k in now if k != "method")]):
-        kept = key in standard or (given or {}).get("method") == method  # another method keeps those that it takes
-        below = (given or {}).get(key, GONE) if kept else GONE
+        below = theirs.get(key, GONE)
         how.append(
             _row(
                 s, (PRICES, key), schema._SOLVE.get(key, {}), PROJECT, (STEPS, s.id, PRICES, key), now.get(key, GONE), below, source,
@@ -962,8 +962,8 @@ def _set_with(s: _Step, row: _Row, value: Any) -> dict:
 
 
 def _set_prices(s: _Step, row: _Row, value: Any) -> dict:
-    """How shadow prices are found. Off is `shadow_pricing: null`. Another method keeps the settings that it takes too,
-    and the starter's method brings the starter's back."""
+    """How shadow prices are found. Off is `shadow_pricing: null`. Another method starts from its own defaults, and the
+    starter's method from the starter's; of the settings before, those that the user set stay where it takes them."""
     from .step_edits import flow
 
     given = s.ws._prices(s.loaded, s.package, s.step)[0]
@@ -974,9 +974,12 @@ def _set_prices(s: _Step, row: _Row, value: Any) -> dict:
         whole = given or {"method": EXPECTED}
     elif row.at[1] == "method":
         value = EXPECTED if value is GONE else value
-        takes = (_ways_to_find(s).get(value) or {}).get("standard") or {}
-        kept = {k: v for k, v in now.items() if k in takes}
-        whole = given if given and given.get("method") == value else {"method": value, **kept}
+        ways, before = _ways_to_find(s), str(now.get("method") or EXPECTED)
+        takes = (ways.get(value) or {}).get("standard") or {}
+        theirs = given if given and str(given.get("method") or EXPECTED) == before else None
+        started = theirs or (ways.get(before) or {}).get("standard") or {}
+        own = {k: v for k, v in now.items() if k in takes and v != started.get(k)}
+        whole = (given if given and given.get("method") == value else {"method": value}) | own
     else:
         whole = {k: v for k, v in now.items() if k != row.at[1]} | ({} if value is GONE else {row.at[1]: value})
     if whole == given:

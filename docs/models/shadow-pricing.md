@@ -45,7 +45,7 @@ steps:
 ```
 
 A setting alone goes over those that the model has. A `method:` starts from its own defaults, so nothing that was set for another
-method is left.
+method is left. Picking another method on the model's page in the app does the same, and keeps the settings that you set yourself.
 
 ## Try another method
 
