@@ -87,7 +87,7 @@ export function WholeModel({ place, visit, toRun, signature }) {
     </div>
     ${failed ? html`<div class="notice" role="alert"><span>${ended(failed)}</span>${model || option ? html`<button class="link" onClick=${() => visit({ run, whole: true })}>Show another model</button>` : null}</div>` : null}
     ${its && its.model && !failed ? html`<div class="wm-page"><div class="wm-asks"><h2>${now ? now.says : its.says}</h2>
-        <${Filters} run=${its.run} made=${made} tables=${its.tables} filters=${filters} wrong=${top.fresh ? its.wrong : ""} setFilters=${(to) => go({ filters: to })} /></div>
+        <${Filters} run=${its.run} made=${made} tables=${its.tables} filters=${filters} wrong=${top.fresh ? its.wrong : ""} setFilters=${(to) => go({ filters: to, option: its.lines.length ? its.lines[its.line].key : option })} /></div>
       ${its.wrong ? null : !its.of ? html`<section class="ccard cstate"><h2>Nobody is left</h2><p class="mut">None of the ${many} that make this choice pass these filters.</p>
           <button class="btn strong" onClick=${() => go({ filters: {} })}>Clear filters</button></section>`
         : html`<div class=${top.fresh || top.error ? "" : "cdim"}><${Chosen} key=${its.model} its=${its} place=${place} go=${go} many=${many} query=${{ run: its.run, model: its.model, filters: under, made }} again=${again} /></div>`}
@@ -100,8 +100,11 @@ function groupOf(its, place) {
   const theirs = its.groups.find((g) => g.by === place.by), asked = theirs && theirs.groups[place.group];
   if (asked && asked.of) return [theirs, Number(place.group)];
   const heads = its.groups[0];
-  return heads ? [heads, heads.groups.reduce((a, g, i) => g.of && g.share > (heads.groups[a].of ? heads.groups[a].share : -1) ? i : a, 0)] : [null, 0];
+  return heads ? [heads, most(heads.groups, its.of)] : [null, 0];
 }
+
+// the group that chose it most, past those with a few choosers, whose share says little
+const most = (groups, of) => groups.reduce((a, g, i) => g.of > of / 100 && g.share > (groups[a].of > of / 100 ? groups[a].share : -1) ? i : a, 0);
 
 const Line = () => html`<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M1.5 14.5h13M2 11l4-4 3 2 5-6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>`;
 
@@ -120,7 +123,7 @@ function Chosen({ its, place, go, many, query, again }) {
     : html`<div class="wm-two"><section class="ccard wm-card"><h3>Who chose ${line.says}</h3><div class="wm-groups">${its.groups.map((g) => html`<div key=${g.by}>
         ${g.moves ? html`<button class="wm-by" aria-pressed=${curve === g.by} title=${`If only ${g.says.toLowerCase()} changed`} onClick=${() => show(curve === g.by ? { curve: "" } : { curve: g.by, by: "", group: "" })}>${g.says}<${Line} /></button>` : html`<h4>${g.says}</h4>`}
         ${g.groups.map((x, i) => x.of ? html`<button key=${i} class="wm-g" aria-pressed=${!curve && g === by && i === at} title=${`${x.says}: ${whole(x.of)} ${many}`} onClick=${() => show({ by: g.by, group: i, curve: "" })}>
-          <span>${x.says}</span><span class="wm-track"><i style=${{ width: `${100 * x.share / top}%` }}></i><u style=${{ left: `${100 * line.share / top}%` }}></u>${curve === g.by ? html`<em style=${{ left: `${100 * x.share / top}%` }}></em>` : null}</span><span class="cnum">${percent(x.share)}</span></button>` : null)}</div>`)}</div>
+          <span>${x.says}${x.of < 100 ? html` <small class="mut">of ${whole(x.of)}</small>` : null}</span><span class="wm-track"><i style=${{ width: `${100 * x.share / top}%` }}></i><u style=${{ left: `${100 * line.share / top}%` }}></u>${curve === g.by ? html`<em style=${{ left: `${100 * x.share / top}%` }}></em>` : null}</span><span class="cnum">${percent(x.share)}</span></button>` : null)}</div>`)}</div>
         <p class="wm-key mut"><u></u>everyone, ${percent(line.share)}</p></section>
       <div ref=${side}>${curve ? html`<${Moved} its=${its} line=${its.line} curve=${curve} query=${query} again=${again} go=${go} pick=${pick} />`
       : html`<${Why} key=${`${line.key}|${by.by}|${at}`} its=${its} line=${line} by=${by} at=${at} query=${query} again=${again} />`}</div></div>`}`;
@@ -147,9 +150,11 @@ function Why({ its, line, by, at, query, again }) {
     <li class="wm-end wm-last"><div class="wm-step"><span>${by.says}: ${group.says}</span>${bar(0, why.share)}<span class="cnum">${percent(why.share)}</span></div></li></ol>`);
 }
 
-const Terms = ({ r }) => html`<div class="wm-terms"><table><thead><tr><th scope="col">Coefficient</th><th scope="col">Value</th><th scope="col">Times</th></tr></thead>
-  <tbody>${r.terms.map((t, i) => html`<tr key=${i}><td class="mono">${t.name || "none"}</td><td class="cnum">${t.value === null ? "differs" : t.value}</td><td><span class="mono">${t.of}</span>${t.others ? html`<span class="mut"> and ${whole(t.others)} more</span>` : null}</td></tr>`)}</tbody></table>
-  ${r.more ? html`<p class="mut">And ${whole(r.more)} more.</p>` : null}</div>`;
+const more = (n) => n ? html`<span class="mut"> and ${whole(n)} more</span>` : null;
+const Terms = ({ r }) => html`<ul class="wm-terms">${r.terms.map((t) => html`<li key=${t.name}><p><span class="mono">${t.name || "no coefficient"}</span>${t.name ? html`<b>${t.value}</b>` : null}</p>
+    <p class="mut">times <span class="mono">${t.of}</span>${more(t.others)}</p>
+    ${t.in.length ? html`<p class="mut">in the utility of ${t.in.join("; ")}${more(t.in_others)}</p>` : null}</li>`)}
+  ${r.more ? html`<li class="mut">And ${whole(r.more)} more.</li>` : null}</ul>`;
 
 // ---------------------------------------------------------------------- if only one thing changed
 function Moved({ its, line, curve, query, again, go, pick }) {

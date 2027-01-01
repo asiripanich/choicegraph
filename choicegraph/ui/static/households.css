@@ -342,11 +342,10 @@ button.wm-step:hover, button.wm-step[aria-expanded="true"] { background: var(--h
 .wm-end { font-weight: 600; }
 .wm-end .wm-bar i { background: var(--wm-still); }
 .wm-last .wm-bar i { background: var(--ink); }
-.wm-terms { margin: 2px 0 10px; max-height: 260px; overflow: auto; font-size: var(--t-small); }
-.wm-terms table { border-collapse: collapse; }
-.wm-terms th { text-align: left; font-weight: 500; color: var(--mut); }
-.wm-terms th, .wm-terms td { padding: 3px 12px 3px 0; vertical-align: top; }
-.wm-terms td.mono { overflow-wrap: anywhere; min-width: 90px; }
+.wm-terms { list-style: none; margin: 2px 0 10px; padding: 2px 6px; max-height: 260px; overflow: auto; font-size: var(--t-small); }
+.wm-terms li { padding: 5px 0; }
+.wm-terms p { margin: 0; overflow-wrap: anywhere; }
+.wm-terms b { margin-left: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* the shares, if only one thing changed (curve.js) */
 .wc { --wm-to: light-dark(#7d44ea, #a57bff); --wm-still: light-dark(#b9bbc7, #5d5f6e); min-height: 300px; touch-action: pan-y; }

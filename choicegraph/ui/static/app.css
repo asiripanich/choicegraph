@@ -1241,6 +1241,9 @@ details.summary summary { cursor: pointer; }
   .top { height: auto; min-height: 52px; flex-wrap: wrap; padding: 6px 12px; }
 }
 @media (max-width: 500px) {
+  .ceditor { grid-template-columns: minmax(0, 1fr); }  /* the columns above, what one holds below */
+  .ccols { border-right: 0; border-bottom: 1px solid var(--line); }
+  .ccols-list { height: 200px; }
   .look { display: none; }  /* else the header takes a row more: Help has the choice */
   /* two rows, whatever the project is called: its name gives way, and nothing is said when nothing is wrong */
   .brand, .right > .fits, .right > .mut, .nofit .found { display: none; }

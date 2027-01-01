@@ -59,7 +59,7 @@ export function Curve({ got, lines, picked, pick }) {
   const order = [...lines.keys()].sort((a, b) => (a === picked) - (b === picked));  // the one that stands out is drawn over the others
   const atNow = now === null || now === undefined ? null : x.reduce((a, b, j) => Math.abs(b - now) < Math.abs(x[a] - now) ? j : a, 0);
   const short = (says, n) => says.length > n ? `${says.slice(0, n - 1).trimEnd()}…` : says;
-  return html`<div class="wc" ref=${box} onPointerMove=${near} onPointerDown=${near} onPointerLeave=${() => setAt(null)}>${!W ? null : html`<svg width=${W} height=${HIGH} role="img" aria-label=${`${lines[picked].says}: ${percent(shares[0][picked])} at ${amount(low, got.sign)}, ${percent(last[picked])} at ${amount(high, got.sign)}`}>
+  return html`<div class="wc" ref=${box} onPointerMove=${near} onPointerDown=${near} onPointerLeave=${(e) => e.pointerType === "mouse" && setAt(null)}>${!W ? null : html`<svg width=${W} height=${HIGH} role="img" aria-label=${`${lines[picked].says}: ${percent(shares[0][picked])} at ${amount(low, got.sign)}, ${percent(last[picked])} at ${amount(high, got.sign)}`}>
     ${ys.map((v) => html`<line key=${v} class="wc-grid" x1=${LEFT} x2=${W - right} y1=${Y(v)} y2=${Y(v)} /><text key=${`t${v}`} x=${LEFT - 6} y=${Y(v) + 4} text-anchor="end">${+(100 * v).toFixed(1)}%</text>`)}
     ${steps(low, high, W < 520 ? 4 : 6).map((v) => html`<text key=${`x${v}`} x=${X(v)} y=${HIGH - 5} text-anchor="middle">${amount(v, got.sign)}</text>`)}
     ${here ? html`<line class="wc-at" x1=${X(x[at])} x2=${X(x[at])} y1=${TOP} y2=${HIGH - UNDER} />` : null}

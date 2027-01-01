@@ -92,9 +92,8 @@ def test_the_parts_add_up_to_what_sets_a_group_apart(screen, homes):
 def test_the_coefficients_under_a_part_are_told_once_each(screen):
     got = asked(screen, "model/why", option="1", by="households.home_zone.access", group=5)
     part = next(p for p in got["parts"] if p["says"] == "What is in reach")
-    assert part["terms"] == [
-        {"says": "Access", "name": "access", "value": "-0.4", "of": "orig.access", "others": 1}
-    ]  # twice as much for 2 cars
+    term = {"name": "access", "value": "-0.4", "of": "orig.access", "others": 1, "in": ["1", "2"], "in_others": 0}
+    assert part["terms"] == [term]  # twice as much for 2 cars
 
 
 def test_one_household_s_curve_goes_through_what_it_chose_with(screen, homes):

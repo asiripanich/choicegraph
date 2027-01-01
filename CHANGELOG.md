@@ -5,6 +5,11 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **Explain shows why a group chose an alternative more than others, for every model.** **A whole model** lists the share of each alternative and the groups that chose it most, by what the model goes by, such as income, cars or the hour. Click a group, and bars go from the share of everyone to its own, part by part of the utility, each with its coefficients.
+  It works for every kind of run, not only with `method: eet`. The slider that made one part count for more or less is gone from the app; `choicegraph explain --what-if` still answers it ([Explain a whole model](docs/ui-whole-model.md)).
+- **Explain draws the shares if only one thing changed.** The curve beside **Income**, or another number that the model goes by, gives everyone the same value, keeps all else as it was, and asks the model again. Rings show what each group chose in the run. One choice of one person has the same curve
+  ([If only one thing changed](docs/ui-whole-model.md#if-only-one-thing-changed)).
+- **A group of one whole number is called by it.** In Results, a first group with nobody but those with 0 said **Under 1**. It now says **0**.
 - **A run that looks wrong says so.** choicegraph finds people crowded into a few zones by shadow prices on a small sample, a loop that stopped before it settled and households left out, and says what to do. `run` and `compare` print it as a warning, Results shows a line under the title,
   and an AI chat is told it before the numbers. A run that finds nothing says nothing. `state/shadow_prices/` has a column `balance`, and `outputs/loop.parquet` a column `until` ([A run that looks wrong](docs/run-output.md#a-run-that-looks-wrong)).
 - **The app opens the folder of your project.** The folder button beside the project's name opens it in Finder, File Explorer or the file manager of Linux, from any screen. **Settings files** has **Open folder** too, beside the path. Where the app runs on another computer, it gives you the path to copy

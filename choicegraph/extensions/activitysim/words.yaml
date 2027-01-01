@@ -231,7 +231,7 @@ names:
   num_workers: Workers in the household
   HHT: Kind of household
   auto_ownership: Cars
-  auto_ownership_input: Cars in the input
+  auto_ownership_input: Cars in the input data
   vot_draw: Random draw for the value of time
   PNUM: Number in the household
   ptype: Person type

@@ -28,6 +28,7 @@ from .options import Options
 SHOWN = 6  # the columns whose groups differ most
 RANKED = 50_000  # the choosers, evenly picked, by which those are found
 FAR = "(distance)"  # in the place of a column: how far it is from where a chooser starts to where they go
+KEPT = 12  # splits of every chooser that are kept, a byte each
 ALIKE = 0.98  # two columns that put this many choosers in the same groups say the same
 
 Column = tuple[str, str]  # a table that the choosers belong to, or theirs, and a column of it
@@ -81,6 +82,7 @@ class Whole:
         zones, to = self.run.tables.zones, space.zone_of(self.spec, "dest")
         if zones is not None and info.alternatives != zones and to is not None and index.has(self.table, to):
             self._between = self._far(index, zones)
+        self._kept: dict[Column, Split] = {}
         self._ranked: list[Split] | None = None  # every column that says something, of RANKED choosers
 
     def __len__(self) -> int:
@@ -145,8 +147,12 @@ class Whole:
 
     # ------------------------------------------------------------------ the groups
     def split(self, index: Index, by: Column) -> Split:
-        """The choosers by one column."""
-        return self._split(index, by, slice(None))
+        """The choosers by one column. The last few are kept: another alternative is often shown by the same ones."""
+        found = self._kept.pop(by, None) or self._split(index, by, slice(None))
+        self._kept[by] = found
+        while len(self._kept) > KEPT:
+            del self._kept[next(iter(self._kept))]
+        return found
 
     def _split(self, index: Index, by: Column, some: slice | np.ndarray) -> Split:
         values = self.held(index, by, self.rows[some], self.keys[some])
@@ -163,7 +169,7 @@ class Whole:
             mean = np.bincount(at[fine], held[fine] * weight[fine], n) / np.maximum(
                 np.bincount(at[fine], weight[fine], n), 1e-9
             )
-        return Split(by, groups, at, of, took, mean)
+        return Split(by, groups, at.astype(np.int8), of, took, mean)
 
     def telling(self, index: Index, line: int, most: int = SHOWN) -> list[Column]:
         """The columns whose groups differ most in the share that took this line, the first the most."""

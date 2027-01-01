@@ -20,7 +20,6 @@ from ..errors import ChoicegraphError, SpecError
 from .choice import because, part_in_words
 from .dashboard import UNITS, _group, _hour, _place, areas_said
 from .day import asks, number, sentence, took_in_words
-from .words import plain_name
 
 if TYPE_CHECKING:
     from ..core.diary.choices import Choice
@@ -36,6 +35,7 @@ PARTS = 8  # the parts of the utility that are told one by one
 LEAST = 0.0015  # a part that adds less to a share is not one of them
 TRIED = 5  # columns that are tried for one chooser, until one makes a difference
 TELLS = 0.02  # the difference that it makes to a probability
+IN = 3  # alternatives that are named where a coefficient counts
 TERMS = 12  # of a part: the coefficients that are listed
 OTHERS = "others"  # in the address, the alternatives that have no line of their own
 
@@ -292,7 +292,10 @@ class WholeModel:
             return sentence(a if not several else f"{a.removesuffix(b[-3:])} to {b}")
         if line.nest:
             return sentence(self.words.name(line.nest, self.step))
-        return took_in_words(self.words, self.r.places, self.r.options.of(self.model, line.options[0]), self.step)
+        return self._says_option(line.options[0])
+
+    def _says_option(self, option: int) -> str:
+        return took_in_words(self.words, self.r.places, self.r.options.of(self.model, option), self.step)
 
     def _unit_of_distance(self) -> str:
         """Miles, where the project or its words say what its distances are in."""
@@ -349,23 +352,29 @@ class WholeModel:
 
     def _available(self, whole: Whole) -> str:
         if whole.lines.far is not None:
-            return "Zones nearby"
+            return "Number of zones nearby"
         return "Hours still free" if any(line.hours for line in whole.lines.lines) else "What was available"
 
     def _terms(self, terms: Sequence[Counts]) -> dict:
         """A part's coefficients. One that counts in several places, such as both ways of a trip, is told once."""
-        told: dict[str, dict] = {}
-        times: dict[str, set[str]] = {}
+        by_name: dict[str, list[Counts]] = {}
         for t in terms:
-            name = t.name.partition("[")[0].partition(" @ ")[0]
-            says = self.words.terms.get(f"{self.step}.{t.name}") or self.words.terms.get(t.name) or plain_name(name)
-            value = None if t.coefficient is None else number(t.coefficient)
-            one = told.setdefault(says, {"says": says, "name": name, "value": value, "of": t.value})
-            if one["value"] != value:
-                one["value"] = None
-            times.setdefault(says, set()).add(t.value)
-            one["others"] = len(times[says]) - 1
-        return {"terms": list(told.values())[:TERMS], "more": max(len(told) - TERMS, 0)}
+            by_name.setdefault(t.name.partition("[")[0].partition(" @ ")[0], []).append(t)
+        told = []
+        for name, its in list(by_name.items())[:TERMS]:
+            low, high = number(min(t.low for t in its)), number(max(t.high for t in its))
+            options = list(dict.fromkeys(t.option for t in its if t.option is not None))
+            told.append(
+                {
+                    "name": name,
+                    "value": low if low == high else f"{low} to {high}",
+                    "of": its[0].value,
+                    "others": len({t.value for t in its}) - 1,
+                    "in": [self._says_option(option) for option in options[:IN]],
+                    "in_others": max(len(options) - IN, 0),
+                }
+            )
+        return {"terms": told, "more": max(len(by_name) - TERMS, 0)}
 
 
 def _key(line: Line) -> str:

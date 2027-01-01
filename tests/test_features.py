@@ -62,7 +62,7 @@ SCREENS = {
     "summary": "Add a summary table of your own",
     "against": "Check it against an ActivitySim run",
     "explain": "Follow a household through its day",
-    "explain/model": "Explain a whole model, and ask what if",
+    "explain/model": "Explain a whole model",
 }
 
 

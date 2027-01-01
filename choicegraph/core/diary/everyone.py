@@ -62,8 +62,10 @@ class Counts:
     """A term of the utility: how much a value counts."""
 
     name: str  # of the coefficient; "": the value counts as it is
-    coefficient: float | None  # None: not the same for everyone
+    low: float  # the coefficient: one number, or from one to another where it is not the same for everyone
+    high: float
     value: str  # an expression
+    option: int | None  # the alternative that it is a term of; None where the alternatives are rows of a table
 
 
 @dataclass(frozen=True)
@@ -170,13 +172,16 @@ class Everyone:
             b, its = w.bound, (w.line == line).any(axis=0)
             if not b.n:
                 continue
+            options = np.broadcast_to(b.option_values(), w.line.shape)[0]
             for j, alternative in enumerate(b.spec.alternatives):
                 found = own if b.spec.alternatives_from or its[j] else others
+                option = None if b.spec.alternatives_from else int(options[j])
                 for term in alternative.terms:
-                    value = np.unique(b.coef(term.coef)) if term.coef is not None else np.ones(1)
-                    one = float(value[0]) if len(value) == 1 else None
+                    value = b.coef(term.coef) if term.coef is not None else np.ones(1)
+                    low, high = float(np.min(value)), float(np.max(value))
                     for part in parts_of(b.spec, term):
-                        found.setdefault(part.label, {})[Counts(term.coef or "", one, ast.unparse(part.data))] = None
+                        its_term = Counts(term.coef or "", low, high, ast.unparse(part.data), option)
+                        found.setdefault(part.label, {})[its_term] = None
         return {label: list(own.get(label, {}) | others.get(label, {})) for label in {**own, **others}}
 
     def _reasons(self, whole: Whole, sample: _Sample, line: int) -> Reasons:

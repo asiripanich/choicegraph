@@ -41,6 +41,7 @@ if TYPE_CHECKING:
 HOMES = 100_000  # households that are read: a model of them takes seconds, and one or two GB for a while
 LEASTS = (1, 5, 10, 20)  # percent: the lowest probabilities from which a reader may count an option
 GROUPS = 8  # the groups of a table; of a column with more values, the most common are named and the others put together
+FEWEST = 0.005  # the share of the choosers that the first and the last band of a number hold more than
 BANDS = 5  # the groups of a number that has many values
 SHARED = "this is a fractional run, where everybody takes a share of every option they have"
 NONE = -1  # the group of a row whose value is empty
@@ -308,7 +309,8 @@ def _ends(values: np.ndarray) -> list[float]:
     if np.array_equal(values, np.round(values)):
         step = max(step, 1.0)
     round_ = sorted({float(round(round(end / step) * step, 9)) for end in ends})
-    return [end for end in round_ if values.min() < end <= values.max()]
+    least = FEWEST * len(values)  # one household below 0 is no group of its own
+    return [end for end in round_ if min((values < end).sum(), (values >= end).sum()) > least]
 
 
 # --------------------------------------------------------------------------- counting

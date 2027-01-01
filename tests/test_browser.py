@@ -5725,11 +5725,11 @@ def test_a_click_on_a_zone_compares_it_and_the_map_shows_a_choice_in_three_ways(
     name = {15: "West, zone 15", 13: "South, zone 13", 16: "zone 16"}[zone]
     go(page, shaped, address("base", WORKERS, 1, choice["id"]))
     why, views = panel(page, "The choice"), page.get_by_role("group", name="What is shown of the zones")
-    options, chance = why.get_by_role("option"), f"{percent(every['chance'][at])} probability"
+    options, chance = why.get_by_role("listbox").get_by_role("option"), f"{percent(every['chance'][at])} probability"
     # it opens on the sampled zones, the highest total of utility and draw first: that is the one chosen
     totals = [u + e for u, e in zip(looked["utility"], looked["draw"], strict=True)]
     labels = lambda: options.evaluate_all("all => all.map((e) => e.getAttribute('aria-label'))")
-    why.get_by_role("option").first.wait_for()
+    why.get_by_role("listbox").get_by_role("option").first.wait_for()
     assert "the highest total, the one chosen" in labels()[0] and len(labels()) == len(looked["zone"])
     assert why.get_by_role("button", name="vs chosen").get_attribute("aria-pressed") == "true"
     why.get_by_role("button", name="prob.").click()
@@ -5742,7 +5742,10 @@ def test_a_click_on_a_zone_compares_it_and_the_map_shows_a_choice_in_three_ways(
     page.mouse.click(there["x"], there["y"])
     why.get_by_role("heading", name=f"Why this and not {every['says'][at]}").wait_for()
     assert options.count() == 6
-    assert why.get_by_role("option", selected=True).get_attribute("aria-label") == f"{name}: {chance}"
+    assert (
+        why.get_by_role("listbox").get_by_role("option", selected=True).get_attribute("aria-label")
+        == f"{name}: {chance}"
+    )
 
     sampled = views.get_by_role("button", name=f"The {len(looked['zone'])} sampled")
     told_of = views.get_by_role("tooltip", name=re.compile("drew for this choice"))
@@ -5843,11 +5846,14 @@ def test_the_keyboard_alone_moves_the_clock_and_gets_to_a_choice(days, page):
     page.keyboard.press("Enter")
     why.get_by_role("heading", name="What was available").wait_for()
     page.wait_for_function("document.activeElement.matches('.hh-panel')")  # what was pressed is not there any more
-    tab_to(page, why.get_by_role("option", selected=True))
+    tab_to(page, why.get_by_role("listbox").get_by_role("option", selected=True))
     page.keyboard.press("End")  # of the options, to compare the least likely one
     page.keyboard.press("Enter")
     page.wait_for_function("document.activeElement.getAttribute('aria-selected') === 'true'")
-    assert why.get_by_role("option", selected=True).inner_text() == why.get_by_role("option").last.inner_text()
+    assert (
+        why.get_by_role("listbox").get_by_role("option", selected=True).inner_text()
+        == why.get_by_role("option").last.inner_text()
+    )
 
 
 def test_the_labels_of_the_map_stay_where_they_are_while_the_day_plays(days, page):
