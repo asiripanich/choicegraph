@@ -1,8 +1,9 @@
 """What to agree on before anything runs: the targets and how far the base run is from each, the coefficients that may move and
-how far, what such a move is worth in minutes of travel, and what documents and other models say of it.
+how far, and what such a move is worth in minutes of travel.
 
 Nothing here runs a model or fits one. `targets` counts the saved base run as a calibration would, `moves` reads the ranges
-of a calibration's file, and `coefficients` lists what a model has, with the kind of each (coefficients.py).
+of a calibration's file, and `coefficients` lists what a model has, with the kind of each (coefficients.py). These are facts of the
+project: which values are usual elsewhere is for the developer to look up, or for the AI assistant that they talk to.
 """
 
 from __future__ import annotations
@@ -22,14 +23,11 @@ from ..settings.parameters import Group
 from ..settings.validation import Measure
 from ..tables.targets import COUNT, against, sample_scale
 from ..validation.measure import Saved, table_of
-from . import reference
 from .coefficients import CONSTANT, GROUP, MINUTES, NEST, TIME, Coefficient, in_minutes, minute, of_model
 from .looking import BASE
 
 if TYPE_CHECKING:
     from ..project import Project
-
-COST = "cost"
 
 
 def planned(project: Project, cal: Calibration) -> calibrate.Plan:
@@ -105,14 +103,13 @@ COEFFICIENTS: dict[str, Any] = {
     "minutes_lowest": pl.Float64,
     "minutes_highest": pl.Float64,
     "of": pl.String,
-    "elsewhere": pl.String,
 }
 
 
 def coefficients(project: Project, models: Collection[str]) -> pl.DataFrame:
     """The coefficients of some models: the `kind` of each, how many `values` it has and the `lowest` and `highest`, what these are
-    worth in minutes of riding (of walking or waiting: how many minutes of riding one of them counts for), what it is multiplied
-    by (`of`), and the range that documents give for such a number (`elsewhere`)."""
+    worth in minutes of riding (of walking or waiting: how many minutes of riding one of them counts for), and what it is
+    multiplied by (`of`)."""
     rows = []
     for model in models:
         all_ = of_model(project, model)
@@ -131,7 +128,6 @@ def coefficients(project: Project, models: Collection[str]) -> pl.DataFrame:
                     "minutes_lowest": min(worth, default=None),
                     "minutes_highest": max(worth, default=None),
                     "of": c.of,
-                    "elsewhere": "; ".join(f"{r.low:g} to {r.high:g}" for r in reference.ranges([c.kind])) or None,
                 }
             )
     return pl.DataFrame(rows, schema=COEFFICIENTS)
@@ -190,47 +186,3 @@ def _minutes(shift: Group, known: dict[str, list[Coefficient]]) -> float | None:
         if c.name == x.name and c.kind in (CONSTANT, GROUP) and (one := minute(x, known[x.model])) is not None
     ]
     return max(its, default=None)
-
-
-# ---------------------------------------------------------------------------- what is known elsewhere
-# what a line of `ideas` is
-RANGE, ANSWER, OTHER, IDEA = "usual range", "how people answer a change", "another model", "idea"
-IDEAS = {"about": pl.String, "says": pl.String, "source": pl.String, "link": pl.String}
-
-
-def ideas(project: Project, models: Collection[str], estimating: bool) -> pl.DataFrame:
-    """What documents and other published models say that bears on these models: the usual range of a number that they have, what
-    other models have for the same, and, for an estimation, what is worth trying. Each with its `source`."""
-    kinds = {c.kind for model in models for c in of_model(project, model)}
-    rows = [
-        {
-            "about": ANSWER if r.kind == "test" else RANGE,
-            "says": r.said().partition(f". {r.source.title}")[0],
-            "source": _from(r),
-            "link": r.source.url,
-        }
-        for r in reference.ranges()
-        if r.kind in kinds or r.kind not in {*MINUTES, NEST, "transfer"}
-    ]
-    if TIME in kinds:
-        rows += [
-            {
-                "about": OTHER,
-                "says": o.said(),
-                "source": f"{o.source.title}, {o.source.date}",
-                "link": o.source.url,
-            }
-            for o in reference.others()
-        ]
-    when = (
-        {"constants", "distance"}
-        | ({"time"} if TIME in kinds else set())
-        | ({COST, "income"} if COST in kinds else set())
-    )
-    only = when if estimating else {"constants", "distance"}
-    rows += [{"about": IDEA, "says": i.says, "source": _from(i), "link": i.source.url} for i in reference.ideas(only)]
-    return pl.DataFrame(rows, schema=IDEAS)
-
-
-def _from(one: reference.Range | reference.Idea) -> str:
-    return f"{one.source.title}, {one.source.date}, {one.place}"

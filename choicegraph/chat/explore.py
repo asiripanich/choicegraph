@@ -45,6 +45,14 @@ WHY = (
     f"Not told: what fewer than {FEW} people of the survey did, as it could say what one of them did, and a few more where the "
     "rest would give it away. Tell the person so if they ask for it; the app and Python on their computer show all of it"
 )
+LOOK_UP = (
+    "These are facts of this project alone. choicegraph does not say which values are usual elsewhere: look that up yourself before "
+    "you suggest a range, a value or a term. Search the web for models that agencies use in their work, best of this region and of this "
+    "purpose, and for studies that pool many others. An example model that comes with software is no evidence. Compare minutes of riding, "
+    "not coefficients, as the scale of utility differs between models. Give each value with its link, place and year, and say when you "
+    "found one source alone. If you can't search here, say so, say that what you remember is not checked, and ask the person for a "
+    "source. Put no name and no number of this project into a search"
+)
 NEXT = (
     "Nothing ran, and nothing of the project changed. Talk it over with the person before the next step: what would they like "
     "to look at or to change?"
@@ -165,7 +173,7 @@ class Explore:
         if name:
             its = self._calibration(name)
             with _told():
-                moves, aims, known = its.moves(attempt or None), self._aims(its, attempt), its.ideas()
+                moves, aims = its.moves(attempt or None), self._aims(its, attempt)
             out += [f"What may move in the calibration {name}{f', try {attempt}' if attempt else ''}", *_moves(moves)]
             out += ["", *aims]
         else:
@@ -174,16 +182,7 @@ class Explore:
             project = self.workspace._loaded().project()
             out += [f"The coefficients of {model}", *_coefficients(agreeing.coefficients(project, [model]))]
             out += _readable(project, model, skims_of(self.workspace._loaded())[0])
-            known = agreeing.ideas(project, [model], True)
-        links = [*dict.fromkeys(known["link"])]
-        out += ["", "What is known of such numbers elsewhere. Name the source when you tell the person one"]
-        out += [
-            f"- {r['about']}: {r['says']} [{links.index(r['link']) + 1}: {r['source']}]"
-            for r in known.iter_rows(named=True)
-        ]
-        out += [f"[{k}] {link}" for k, link in enumerate(links, 1)]
-        out += ["", "An idea of your own is welcome too: say that it is yours. " + NEXT]
-        return "\n".join(out)
+        return "\n".join([*out, "", LOOK_UP, NEXT])
 
     # ---------------------------------------------------------------- try
     def write_calibration(
@@ -569,8 +568,7 @@ def _coefficients(table: pl.DataFrame) -> list[str]:
         worth = (
             "" if low is None else f"; in minutes of riding {low:,.3g}" + ("" if low == high else f" to {high:,.3g}")
         )
-        usual = f"; usual {r['elsewhere']}" if r["elsewhere"] else ""
-        out.append(f"- {r['coefficient']}, a {r['kind']}: {now}{worth}{usual}. Times {r['of'][:120]}")
+        out.append(f"- {r['coefficient']}, a {r['kind']}: {now}{worth}. Times {r['of'][:120]}")
     return _few(out, 60)
 
 

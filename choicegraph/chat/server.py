@@ -32,6 +32,7 @@ RULES = """\
 A travel demand model on this computer: households, their tours and trips, and the choices behind them.
 Start with about_project. To answer "what if", write a scenario, run it, and read its results beside the run of the project as it is.
 - Every number that you tell the person comes from a tool's answer. Never work one out from what you know of other places.
+  Published values of other models, in step 3 below, are the exception: each comes with its link.
 - Say when a change could be chance, and say how many households the run holds.
 - A range is of chance alone: which random numbers were drawn, and which households are in the run. When you say how sure a
   forecast is, say that errors in the coefficients, the inputs and the model are in no range. A study varies the first two:
@@ -51,10 +52,13 @@ Start with about_project. To answer "what if", write a scenario, run it, and rea
   1 Choose the model, and the targets or the survey. Ask where the targets come from.
   2 look at what was observed beside the model, and at the columns by which they are furthest apart.
   3 what_may_move: agree on which coefficients may move and how far, or which terms and nests to try, and on how near is near enough.
-    Bring ideas from the sources that it names, and your own, and say which is which.
+    It tells what this model has, and nothing of other models: search the web yourself for what those in use by agencies have, best
+    of this region, and for studies that pool many. Give the link of each, and say when there is one source alone. If you can't
+    search, say so, and that what you remember is not checked. Say which ideas are your own.
   4 write_calibration or write_estimation, with a try or a specification for each way, run them with calibrate or estimate, and
     set them beside each other with compare_tries. Run nothing before targets, tolerances and ranges are agreed.
-  5 Tell each warning of choicegraph and what it may mean. Recommend one, or none.
+  5 Tell each warning of choicegraph and what it may mean, and where a number is far from what you found published. Recommend one,
+    or none.
   One that is set up already can be read or run at once when the person asks for just that.
 - What a calibration or an estimation finds waits in a scenario. No tool makes it the project's own: the person does. Say so, and
   never that the project is calibrated because a target is met in a scenario.
@@ -294,8 +298,8 @@ def build(chat: Chat, name: str = "") -> MCPServer:
         attempt: Annotated[str, Field(description="One of the tries of the calibration; empty: as it is set up")] = "",
     ) -> str:
         """What could be calibrated or fitted, to agree on with the person: the coefficients of a model, what kind of number each is and what it
-        is worth in minutes of travel; or of a calibration the range of each shift and how far each target is. With it the
-        usual ranges, what other published models have and ideas to try, each with its source. It runs nothing."""
+        is worth in minutes of travel; or of a calibration the range of each shift and how far each target is. It
+        does not say what other models have: search the web for that. It runs nothing."""
         return chat.explore.changes(model, calibration, attempt)
 
     @said

@@ -4,7 +4,8 @@ A result can meet every target, or fit a survey better than any other, and say t
 coefficients and says so, in words a developer can act on. It is counted here once, so that Python, the command line and the AI
 chat warn alike. A warning stops nothing: there are reasons for most of them, and the developer knows them.
 
-What a coefficient is of is read from its name and its term (coefficients.py), and the ranges are those of reference.yaml.
+What a coefficient is of is read from its name and its term (coefficients.py). It warns of what
+no model should have, such as a wrong sign, and of what the data hardly say, never of a value that is only unusual elsewhere.
 """
 
 from __future__ import annotations
@@ -18,8 +19,7 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
-from . import reference
-from .coefficients import CONSTANT, GROUP, NEST, TIME, Coefficient, goes_with, minute, of_model
+from .coefficients import CONSTANT, GROUP, NEST, TIME, Coefficient, minute, of_model
 
 if TYPE_CHECKING:
     from ..project import Project
@@ -29,7 +29,6 @@ FILE = "warnings.csv"  # beside what a calibration or an estimation found
 HOUR = 60.0  # minutes of riding that a constant may move by before it is doubted
 FAR = 10.0  # a coefficient of a constant this far from 0 all but decides the choice
 CLEAR = 1.96  # the t of a coefficient that the survey tells from 0
-MANY = 4.0  # minutes of riding for one of walking or waiting
 SOME = 6  # the coefficients that a line names
 BURDENS = (TIME, "walk", "wait", "transfer", "cost")
 _WHAT = {TIME: "time", "walk": "walking", "wait": "waiting", "transfer": "transfers", "cost": "cost"}
@@ -60,7 +59,7 @@ def doubts(all_: Sequence[Coefficient], before: Mapping[Key, float] | None = Non
     """What to doubt in the coefficients of a model. before: the cells that a result changed, and the value that each had: the
     others are then left alone, and how far these moved is looked at too."""
     its = [(c, x) for c in all_ for x in c.cells if before is None or key(x) in before]
-    out = [*_signs(its), *_ratios(all_, before), *_nests(its)]
+    out = [*_signs(its), *_nests(its)]
     return out + ([] if before is None else [*_flips(its, before), *_far(its, before, all_)])
 
 
@@ -87,42 +86,6 @@ def _signs(its) -> list[Doubt]:
                     "sign",
                     _named(odd),
                     f"More {_WHAT[kind]} make{'' if kind == 'transfer' else 's'} a choice more likely, and people avoid it: {numbers}",
-                )
-            )
-    return out
-
-
-def _ratios(all_: Sequence[Coefficient], before: Mapping[Key, float] | None) -> list[Doubt]:
-    """Minutes of walking and waiting beside those of riding."""
-    out = []
-    rides = [(c, x) for c in all_ if c.kind == TIME for x in c.cells if x.value]
-    for kind in ("walk", "wait"):
-        odd, said = [], []
-        for c in all_:
-            for x in c.cells if c.kind == kind else ():
-                beside = [r for of, r in rides if of.inside == c.inside and goes_with(x, r)]
-                if (
-                    not beside
-                    or not x.value
-                    or (before is not None and not {key(x), *map(key, beside)} & before.keys())
-                ):
-                    continue
-                ratio = x.value / (sum(r.value for r in beside) / len(beside))
-                if 0 < ratio < 1 or ratio > MANY:
-                    odd.append(x)
-                    said.append(f"{x.written} counts {ratio:.2g}")
-        if odd:
-            known = next((r for r in reference.ranges([kind])), None)
-            usual = (
-                f" ({known.low:g} to {known.high:g} in {known.source.title.partition(',')[0]}, {known.place})"
-                if known
-                else ""
-            )
-            out.append(
-                Doubt(
-                    "minutes",
-                    _named(odd),
-                    f"A minute of {_WHAT[kind]} in minutes of riding is unusual{usual}: {_list(said)}",
                 )
             )
     return out

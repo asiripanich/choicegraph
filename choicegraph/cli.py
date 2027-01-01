@@ -471,7 +471,8 @@ def add_calibrate(commands: argparse._SubParsersAction) -> None:
         p,
         "the targets beside the saved base run (beside its own run, for a try that has one) and, where the calibration has a "
         "survey, by which columns the model is furthest from it",
-        "what may move and how far, what that is worth in minutes of travel",
+        "--moves",
+        "what may move and how far, and what that is worth in minutes of travel",
     )
     p.add_argument(
         "--compare",
@@ -484,7 +485,7 @@ def add_calibrate(commands: argparse._SubParsersAction) -> None:
     p.set_defaults(fn=cmd_calibrate, flow=None)
 
 
-def _looks(p: argparse.ArgumentParser, seen: str, moves: str) -> None:
+def _looks(p: argparse.ArgumentParser, seen: str, flag: str, moves: str) -> None:
     """The two flags that run nothing and say what to know first."""
     p.add_argument(
         "--look",
@@ -494,9 +495,9 @@ def _looks(p: argparse.ArgumentParser, seen: str, moves: str) -> None:
         help=f"run nothing: {seen}; with a column, what its groups chose in the survey and in the run (distance is one)",
     )
     p.add_argument(
-        "--ideas",
+        flag,
         action="store_true",
-        help=f"run nothing: {moves}, and what documents and other models say of such numbers, each with its source",
+        help=f"run nothing: {moves}",
     )
 
 
@@ -507,7 +508,7 @@ def cmd_calibrate(args) -> int:
         for line in calibrating.accept(args.project, args.calibration, args.name):
             show(line)
         return 0
-    if args.look is not None or args.ideas or args.compare is not None:
+    if args.look is not None or args.moves or args.compare is not None:
         return _first(args)
     options = option_pairs(args.option, "--option")
     done = calibrating.execute(args.project, args.calibration, args.name, options, args.passes, args.resume)
@@ -532,8 +533,8 @@ def _first(args) -> int:
         if args.compare:
             first, second = (comparing.of(listed, name) for name in ([comparing.ITSELF] * 2 + args.compare)[-2:])
             out += ["", *comparing.pair_lines(first, second)]
-    elif args.ideas:
-        out = [*console.moves(its.moves(attempt)), "", *console.ideas(its.ideas())]
+    elif args.moves:
+        out = console.moves(its.moves(attempt))
     else:
         run = _left(args.project, args.calibration, args.name) if attempt or args.name else None
         with _warned():
@@ -1322,6 +1323,7 @@ def add_estimate(commands: argparse._SubParsersAction) -> None:
     _looks(
         p,
         "by which columns the saved base run is furthest from the survey",
+        "--coefficients",
         "the coefficients of the models, what each is of and worth in minutes of travel",
     )
     p.set_defaults(fn=cmd_estimate)
@@ -1330,7 +1332,7 @@ def add_estimate(commands: argparse._SubParsersAction) -> None:
 def cmd_estimate(args) -> int:
     """Write the bundle of every model of an estimation and fit its coefficients to them."""
     say_local(args.project)
-    if args.look is not None or args.ideas:
+    if args.look is not None or args.coefficients:
         return _before_a_fit(args)
     if args.new or args.keep_as or args.compare is not None or (args.accept and args.specification):
         return _specifications(args)
@@ -1384,12 +1386,8 @@ def _before_a_fit(args) -> int:
     from .fitting import Estimation
 
     its = Estimation(args.project, args.name)
-    if args.ideas:
-        out = [
-            *console.coefficients(its.coefficients(specification=args.specification)),
-            "",
-            *console.ideas(its.ideas()),
-        ]
+    if args.coefficients:
+        out = console.coefficients(its.coefficients(specification=args.specification))
     else:
         with _warned():
             out = console.look(its.look(args.look), args.look) if args.look else console.misses(its.misses())

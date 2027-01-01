@@ -188,7 +188,7 @@ options:
 usage: choicegraph estimate [-h]
                             [--bundle-only | --accept | --keep-as SCENARIO | --new SPECIFICATION | --compare [SPECIFICATION ...]]
                             [--specification SPECIFICATION] [--model MODEL] [--look [COLUMN]]
-                            [--ideas]
+                            [--coefficients]
                             name [project]
 
 positional arguments:
@@ -220,9 +220,8 @@ options:
   --look [COLUMN]       run nothing: by which columns the saved base run is furthest from the
                         survey; with a column, what its groups chose in the survey and in the run
                         (distance is one)
-  --ideas               run nothing: the coefficients of the models, what each is of and worth in
-                        minutes of travel, and what documents and other models say of such
-                        numbers, each with its source
+  --coefficients        run nothing: the coefficients of the models, what each is of and worth in
+                        minutes of travel
 ```
 
 ### choicegraph config
@@ -369,7 +368,7 @@ options:
 ```text
 usage: choicegraph calibrate [-h] [--option OPTION] [--sample N|PERCENT|IDS] [--inputs-dir FOLDER]
                              [--skims-dir FOLDER] [--passes N] [--resume] [--name NAME] [--accept]
-                             [--look [COLUMN]] [--ideas] [--compare [TRY ...]] [--cores N]
+                             [--look [COLUMN]] [--moves] [--compare [TRY ...]] [--cores N]
                              NAME [project]
 
 positional arguments:
@@ -399,9 +398,8 @@ options:
                         for a try that has one) and, where the calibration has a survey, by which
                         columns the model is furthest from it; with a column, what its groups
                         chose in the survey and in the run (distance is one)
-  --ideas               run nothing: what may move and how far, what that is worth in minutes of
-                        travel, and what documents and other models say of such numbers, each with
-                        its source
+  --moves               run nothing: what may move and how far, and what that is worth in minutes
+                        of travel
   --compare [TRY ...]   run nothing: list the tries of the calibration with what each found, and
                         two that are named row by row (a try is calibrations/NAME/tries/TRY.yaml,
                         and is run as NAME.TRY)

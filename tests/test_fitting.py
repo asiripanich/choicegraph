@@ -13,7 +13,7 @@ from choicegraph.chat import explore
 from choicegraph.chat.chat import Chat
 from choicegraph.cli import main
 from choicegraph.core.estimation import fit
-from choicegraph.core.exploring import reference, sense
+from choicegraph.core.exploring import sense
 from choicegraph.core.exploring.coefficients import of_model
 from choicegraph.core.project import Project
 from choicegraph.core.settings import calibration
@@ -102,7 +102,7 @@ def test_a_survey_is_found_from_the_project_and_beside_it(city, tmp_path, monkey
 
 
 @pytest.mark.slow
-def test_what_may_move_has_its_kind_its_range_and_its_sources(city):
+def test_what_may_move_has_its_kind_and_its_range(city):
     its = calibrated(city)
     targets = its.targets()
     assert targets["model"].null_count() == 0 and targets["off"].max() > 1
@@ -111,16 +111,6 @@ def test_what_may_move_has_its_kind_its_range_and_its_sources(city):
     kinds = dict(its.coefficients("tour_mode").select("coefficient", "kind").iter_rows())
     assert (kinds["asc"], kinds["b_cost"], kinds["wtp_ivt"], kinds["wtp_wait"]) == ("constant", "cost", "time", "wait")
     assert kinds["mu"] == "nest" and kinds["b_one_car"] == "constant of a group"
-    ideas = cg.Estimation(city, "modes").ideas()
-    assert {"usual range", "another model", "idea"} <= set(ideas["about"])
-    assert ideas["source"].str.len_chars().min() > 10 and ideas["link"].str.starts_with("https://").all()
-
-
-def test_each_line_of_the_reference_says_where_it_is_from():
-    for r in reference.ranges():
-        assert r.low < r.high and r.place and r.source.url.startswith("https://") and r.source.date
-    assert all(i.place and i.source.url.startswith("https://") for i in reference.ideas())
-    assert all(o.source.url.startswith("https://") for o in reference.others())
 
 
 # ---------------------------------------------------------------------------- try and compare
@@ -150,9 +140,9 @@ def test_a_calibration_is_tried_in_several_ways_and_compared(city, capsys):
     assert main(["calibrate", "modes_to_shares", str(city), "--compare", "tied"]) == 0
     out = capsys.readouterr().out
     assert "as set up" in out and "tied" in out and "how many tolerances" in out
-    for flag in (["--look"], ["--ideas"]):
+    for flag in (["--look"], ["--moves"]):
         assert main(["calibrate", "modes_to_shares.tied", str(city), *flag]) == 0
-    assert "one shift" not in (out := capsys.readouterr().out) and "sources:" in out and "may move" in out
+    assert "one shift" not in (out := capsys.readouterr().out) and "may move" in out
 
 
 @pytest.mark.slow
@@ -181,7 +171,7 @@ def test_a_specification_is_written_term_by_term_and_fitted(city, capsys):
     with pytest.raises(cg.SpecError, match="no term of the utilities reads b_none"):
         its.write("none", drop=["b_none"])
     assert "none" not in its.specifications
-    for flag in (["--look"], ["--look", "period"], ["--ideas"]):
+    for flag in (["--look"], ["--look", "period"], ["--coefficients"]):
         assert main(["estimate", "modes", str(city), *flag]) == 0
     assert "may be chance" in (out := capsys.readouterr().out) and "b_cost" in out
 
@@ -242,7 +232,6 @@ def mode_choice(tmp_path_factory):
     [
         ("b_cost", 0.2, "sign", "More cost makes a choice more likely"),
         ("wtp_ivt", -0.2, "sign", "More time makes a choice more likely"),
-        ("wtp_wait", 0.05, "minutes", "1.5 to 2.5"),
         ("mu", 1.3, "nest", "between 0 and 1"),
         ("b_bike_dist", 0.3, "flip", "from -0.35 to 0.3"),
         ("asc", 14, "large", "all but decides the choice"),

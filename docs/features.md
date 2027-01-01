@@ -104,7 +104,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | You want to | Python | Command line | App | AI chat |
 | --- | --- | --- | --- | --- |
 | Look at a survey beside the model | ✅ `Calibration.look`, `Estimation.look` | ✅ `calibrate --look`, `estimate --look` | ○ | ✅ `look` |
-| See what may change, usual ranges and ideas | ✅ `Calibration.ideas`, `Estimation.ideas` | ✅ `calibrate --ideas`, `estimate --ideas` | ○ | ✅ `what_may_move` |
+| See what may change, and its worth in minutes | ✅ `Calibration.moves`, `Estimation.coefficients` | ✅ `calibrate --moves`, `estimate --coefficients` | ○ | ✅ `what_may_move` |
 | Set up a calibration or an estimation | ✅ `Calibration`, `Estimation` | ✕ edit the files | ✅ Run › Calibrate, Estimate | ✅ `write_calibration`, `write_estimation` |
 | Calibrate to targets | ✅ `Calibration.calibrate`, `CalibrationResult` | ✅ `calibrate` | ✅ Run › Calibrate | ✅ `calibrate` |
 | Compare several tries of a calibration | ✅ `Calibration.compare` | ✅ `calibrate --compare` | ○ | ✅ `compare_tries` |

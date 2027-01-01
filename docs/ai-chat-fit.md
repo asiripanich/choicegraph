@@ -12,11 +12,14 @@ Connect your project to [an AI chat](ai-chat.md), and explore a [calibration](ca
 | --- | --- | --- |
 | 1 Choose | *How people go to work is off. Help me calibrate it.* | asks where the targets come from, and which model |
 | 2 Look | *Where are we furthest from the survey?* | sets the survey beside your base run, and finds the groups where they differ most |
-| 3 Agree | *What could we change, and how far is sensible?* | lists the coefficients, what each is worth in minutes of travel, and what guidelines and other cities' models have, with the source |
+| 3 Agree | *What could we change, and how far is sensible?* | lists the coefficients and what each is worth in minutes of travel, and looks up what other cities' models and studies have, with a link for each |
 | 4 Try | *Try one constant for everybody, and one for each group of cars.* | writes both, runs them on your computer, and sets them beside each other |
 | 5 Check | *Would you trust it?* | tells each warning, such as a cost that people seem to like |
 
 For an estimation, the chat can try other terms and nests in the fourth step.
+
+**The AI does the research, and choicegraph gives the facts of your model.** choicegraph ships no list of usual values. It asks the AI to search for models that agencies use, best of your region, and for studies that pool many
+others, and to say when it found one source alone. Open the links: an AI can misread a page. If your AI assistant can't search the web, it is asked to say so, and that what it remembers is not checked.
 
 - **Nothing runs before you agree** on the targets, how near is near enough, and what may move.
 - **Only you accept a result.** What it finds waits in a scenario. Press **Accept these coefficients** in the app, or use the command that it tells you.
@@ -34,7 +37,6 @@ choicegraph itself looks at every result, so the chat, Python and the command li
 | Warning | For example |
 | --- | --- |
 | a wrong sign | a higher cost makes a choice more likely |
-| odd minutes | a minute of walking counts as 12 minutes of riding |
 | a nest that can't be | its scale is above 1 |
 | a very large move | a constant moved by more than an hour of riding is worth |
 | a sign that changed | from below 0 to above it |

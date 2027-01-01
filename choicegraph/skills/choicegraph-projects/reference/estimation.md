@@ -244,7 +244,7 @@ First see where the saved base run and the survey differ. These run nothing:
 ```console
 $ choicegraph estimate modes my_project --look               # by which columns they are furthest apart
 $ choicegraph estimate modes my_project --look distance      # what each group chose
-$ choicegraph estimate modes my_project --ideas              # usual ranges and what to try, with sources
+$ choicegraph estimate modes my_project --coefficients       # what each one is of, and worth in minutes of riding
 ```
 
 [Compare specifications](compare-specifications.md): copies of the model with other terms or nests, fitted to the same survey, and the best one written to your project.

@@ -199,9 +199,9 @@ NAME` (it writes every parameter to `calibrations/NAME/parameters.csv`), run `ch
 is the scenario `NAME`; nothing in the project changes until `choicegraph calibrate NAME --accept`, which writes the project's own coefficients CSV, or, for a
 parent's or an extension's CSV, `coefficients/<model>.csv` with the moved rows, named under `coefficients:` in project.yaml. Try one on a few households with
 `--sample 10%`; write counts for the whole population, as a sample's are held to its share. **Explore with the user before the first run**: `choicegraph
-calibrate NAME --look [COLUMN]` (targets and survey beside the base run) and `--ideas` (usual ranges, with sources), then agree on targets, tolerances and
+calibrate NAME --look [COLUMN]` (targets and survey beside the base run) and `--moves` (how far each shift may go), **search the web yourself** for what models in use by agencies and studies that pool many have, each with its link, as choicegraph does not say, then agree on targets, tolerances and
 ranges. Each other way is a try, `calibrations/NAME/tries/TRY.yaml` with the keys that differ, run as `NAME.TRY` and listed by `--compare`; of an estimation
-(`--look`, `--ideas` too) it is a specification. **Tell the user each line of `warnings.csv`**. In Python, `cg.Calibration(PROJECT, NAME)` and
+(`--look`, `--coefficients`) it is a specification. **Tell the user each line of `warnings.csv`**. In Python, `cg.Calibration(PROJECT, NAME)` and
 `cg.Estimation(PROJECT, NAME)` do the same. One that was stopped, or used up its passes, goes on with `choicegraph calibrate NAME --resume` (`--passes N` counts
 the ones done too), also after a target was changed. At the end it warns of shifts that the targets barely hold (`could_be_off` in `shifts.csv`): **tell the
 user of these, even when every target is met**. Add a target that tells them apart, or leave one out. Set `move:` and `bounds:` for a coefficient that is no

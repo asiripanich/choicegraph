@@ -35,7 +35,6 @@ work.look("car_group")  # and by one of them
 # 3 agree on what may move
 work.targets()  # how far each target is now
 work.moves()  # how far each shift may go, also in minutes of travel
-work.ideas()  # what guidelines and other models say, each with its source
 
 # 4 try: each way has a name
 work.calibrate()
@@ -51,6 +50,9 @@ done.accept()  # this changes the project's own files
 
 **Nothing runs before the fourth step, and nothing of the project changes until you call `accept()`.** Until then the new coefficients are a
 [scenario](../scenarios.md).
+
+**choicegraph tells the facts of your model, not which values are usual elsewhere.** `moves()` and `coefficients()` give what a number is worth in minutes of riding, which you
+can compare with published models. An [AI chat](../ai-chat-fit.md) can look those up for you.
 
 **Look again after a try.** One that meets every target for all people can be further off for a group, such as homes without a car. A target `within` that
 group keeps it in sight.

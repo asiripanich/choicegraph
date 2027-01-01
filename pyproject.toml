@@ -81,7 +81,6 @@ choicegraph = ["py.typed"]   # type checkers read the package's own hints
 "choicegraph.core.check" = ["graph_page/*", "tables_page/*"]   # what `choicegraph graph -o page.html` and `tables -o page.html` are made of
 "choicegraph.skills" = ["*/SKILL.md", "*/reference/*.md"]   # the agent skills (scripts/update_skills.py writes reference/)
 "choicegraph.chat" = ["*.html"]   # what a chat app shows with an answer (`choicegraph mcp`)
-"choicegraph.core.exploring" = ["reference.yaml"]   # which values other models and guides have, with their sources
 "choicegraph.core" = ["examples.yaml"]   # what a new project can be made from, beside the starters
 "choicegraph.ui" = ["static/*", "static/vendor/*"]   # the page of `choicegraph ui`
 # Starter projects ship (about 1.9 MB of YAML and CSV), but only their tracked parts: the project file, its

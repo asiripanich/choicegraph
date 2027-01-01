@@ -233,7 +233,7 @@ With a saved base run, two flags tell what to aim at and what to move. They run 
 ```console
 $ choicegraph calibrate work_modes --look               # how far each target is, and by which columns the model is furthest from the survey
 $ choicegraph calibrate work_modes --look car_group     # what each group of a column chose, in the survey and in the run
-$ choicegraph calibrate work_modes --ideas              # how far each shift may go, and what guidelines and other models have
+$ choicegraph calibrate work_modes --moves              # how far each shift may go, and what that is worth in minutes of travel
 ```
 
 They look at the saved base run. Run it again first when you changed the project since: a line says so.
@@ -369,7 +369,7 @@ $ choicegraph calibrate NAME [PROJECT] [--passes N] [--name RUN] [--cores N]
               [--sample 10%] [--inputs-dir FOLDER] [--skims-dir PATH] [--option key=value]
 $ choicegraph calibrate NAME [PROJECT] --resume [--passes N] [--name RUN]
 $ choicegraph calibrate NAME [PROJECT] --accept [--name RUN]
-$ choicegraph calibrate NAME [PROJECT] --look [COLUMN] | --ideas | --compare [TRY TRY]
+$ choicegraph calibrate NAME [PROJECT] --look [COLUMN] | --moves | --compare [TRY TRY]
 $ choicegraph check [PROJECT] --calibration NAME
 ```
 

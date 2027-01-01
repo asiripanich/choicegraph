@@ -4,7 +4,7 @@ Each is a folder of the project, and five steps that are the same in both:
 
 1. choose the model and its targets, or the model and the survey
 2. `look` at what was observed beside the saved base run, and see where the model `misses`
-3. agree on what may move and how far (`moves`, `coefficients`, `ideas`)
+3. agree on what may move and how far (`moves`, `coefficients`)
 4. try it in several ways, each with a name, and `compare` them
 5. read the `warnings` of a result, and keep one with `accept`
 
@@ -205,10 +205,6 @@ class Calibration(_Fitting):
         """The coefficients of a model, to choose from what may move: the `kind` of each, its values, and what they are worth in
         minutes of riding. The models of its `parameters:` when none is named."""
         return agreeing.coefficients(self._project(), models or self._models())
-
-    def ideas(self, *models: str) -> pl.DataFrame:
-        """What documents and other published models say of numbers like these, each with its source."""
-        return agreeing.ideas(self._project(), models or self._models(), False)
 
     def _models(self) -> list[str]:
         return calibrations.read(self.decl.chain, self.name).models
@@ -420,15 +416,11 @@ class Estimation(_Fitting):
 
     # ------------------------------------------------------------------------ agree
     def coefficients(self, *models: str, specification: str | None = None) -> pl.DataFrame:
-        """The coefficients of its models, or of those named: the `kind` of each, its values, what they are worth in minutes of riding,
-        what it is multiplied by, and the range that documents give for such a number."""
+        """The coefficients of its models, or of those named: the `kind` of each, its values, what they are worth in minutes of riding
+        and what it is multiplied by."""
         found = self._survey(specification)
         names = models or [f"{m.package}.{m.model}" for m in found.models]
         return agreeing.coefficients(Project(found.project, build=False), names)
-
-    def ideas(self, *models: str) -> pl.DataFrame:
-        """What to try, from documents and other published models: each with its source."""
-        return agreeing.ideas(self._project(), models or [m.model for m in self._survey().models], True)
 
     def fitted(self, specification: str | None = None) -> pl.DataFrame:
         """What would be fitted: each number, its `model`, and how many `values` of the coefficients file it takes the place of: they all

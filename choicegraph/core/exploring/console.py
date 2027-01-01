@@ -1,12 +1,10 @@
-"""The tables of a look, of what may move and of what is known elsewhere, as lines for the console."""
+"""The tables of a look, and of what may move, as lines for the console."""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 
 import polars as pl
-
-from ..reporting.colour import mark
 
 MOST = 12  # columns or rows of a list
 
@@ -119,7 +117,7 @@ def moves(table: pl.DataFrame) -> list[str]:
 
 
 def coefficients(table: pl.DataFrame) -> list[str]:
-    rows: list[tuple[str, ...]] = [("coefficient", "kind", "values", "lowest", "highest", "in minutes", "usual")]
+    rows: list[tuple[str, ...]] = [("coefficient", "kind", "values", "lowest", "highest", "in minutes")]
     for r in table.iter_rows(named=True):
         low, high = r["minutes_lowest"], r["minutes_highest"]
         worth = "" if low is None else f"{low:,.3g}" if low == high else f"{low:,.3g} to {high:,.3g}"
@@ -131,22 +129,6 @@ def coefficients(table: pl.DataFrame) -> list[str]:
                 _number(r["lowest"]),
                 _number(r["highest"]),
                 worth,
-                r["elsewhere"] or "",
             )
         )
     return _table(rows, 2)
-
-
-def ideas(table: pl.DataFrame) -> list[str]:
-    """agreeing.ideas: what is said, under what it is, each with the place it is from, and where the documents are."""
-    out: list[str] = []
-    titles = list(
-        table.select("link", pl.col("source").str.splitn(",", 2).struct.field("field_0"))
-        .unique(maintain_order=True)
-        .iter_rows()
-    )
-    for (about,), part in table.group_by(["about"], maintain_order=True):
-        out.append(mark("strong", f"{about}:"))
-        for says, source in part.select("says", "source").iter_rows():
-            out.append(f"  - {says} " + mark("quiet", f"[{source}]"))
-    return [*out, mark("strong", "sources:"), *(f"  - {title}: {link}" for link, title in titles)]
