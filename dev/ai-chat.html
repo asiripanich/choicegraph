@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/efaf8347143636b96801900be49ae1dbcc842821">efaf834</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/59accd5aea43bf5a7224643508ddccbf5c2bea50">59accd5</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -462,8 +462,8 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="ask-from-an-ai-chat">
 <h1>Ask from an AI chat<a class="headerlink" href="#ask-from-an-ai-chat" title="Link to this heading">¶</a></h1>
-<p><strong>Ask your AI program what a change would do, and it runs your model and shows you the result.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">mcp</span></code> connects a project on
-your computer to the Claude desktop app, Claude Code, an editor or any other program that speaks the
+<p><strong>Ask your AI assistant what a change would do, and it runs your model and shows you the result.</strong> <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">mcp</span></code> connects a project on
+your computer to the Claude desktop app, Claude Code, an editor or any other AI assistant that speaks the
 <a class="reference external" href="https://modelcontextprotocol.io">Model Context Protocol</a>. There is no key to get and no website to sign in to.</p>
 <figure class="cg-video">
 <video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/ask-from-an-ai-chat.jpg"
@@ -617,6 +617,8 @@ The average hides people. Those with the lowest incomes gain 26 cents a day, and
 <p><img alt="The chart of who gains: on average a household loses 20,000 a year it gains 20,000 it gains 40,000 it loses: 0.17 and, from 0.19" src="_images/chat-gains.png" /></p>
 <p><strong>&quot;Which of the two changes did it?&quot;</strong> The dearer driving and the cheaper transit each take about half of the fall in vehicle miles. The new tours that drive to commuter rail are mostly the fares' doing:</p>
 <p><img alt="The chart of the effect of each change. Vehicle miles fall by 97,505 in all, 49,299 of them by the dearer driving and 48,206 by the half fares. Tours that drive to commuter rail rise by 192, of which the fares did 176" src="_images/chat-parts.png" /></p>
+<details>
+<summary>What each takes and needs</summary>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -645,7 +647,8 @@ The average hides people. Those with the lowest incomes gain 26 cents a day, and
 </tbody>
 </table>
 </div>
-<p>The numbers are those of <a class="reference internal" href="who-gains.html"><span class="std std-doc">Who gains</span></a> and <a class="reference internal" href="what-did-what.html"><span class="std std-doc">Effect of each change</span></a>, which say how they are worked out and what they leave out. A group under 20 is not shown, and the chat gets no map of who gains.</p>
+</details>
+<p>The numbers are those of <a class="reference internal" href="who-gains.html"><span class="std std-doc">Who gains</span></a> and <a class="reference internal" href="what-did-what.html"><span class="std std-doc">Effect of each change</span></a>, which say how they are worked out and what they leave out. A group under 20 is <a class="reference internal" href="#what-the-ai-sees">not shown</a>, and the chat gets no map of who gains.</p>
 </section>
 <section id="connect-it">
 <h2>Connect it<a class="headerlink" href="#connect-it" title="Link to this heading">¶</a></h2>
@@ -654,11 +657,11 @@ The average hides people. Those with the lowest incomes gain 26 cents a day, and
 <span class="gp">$ </span><span class="k">choicegraph</span> <span class="k">mcp</span> myregion
 </pre></div>
 </div>
-<p>It prints what to paste into your program, with the paths of your computer filled in:</p>
+<p>It prints what to paste into your AI assistant, with the paths of your computer filled in:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
-<tr class="row-odd"><th class="head"><p>Your program</p></th>
+<tr class="row-odd"><th class="head"><p>Your AI assistant</p></th>
 <th class="head"><p>What to do</p></th>
 </tr>
 </thead>
@@ -669,13 +672,13 @@ The average hides people. Those with the lowest incomes gain 26 cents a day, and
 <tr class="row-odd"><td><p>Claude Code</p></td>
 <td><p>type the <code class="docutils literal notranslate"><span class="pre">claude</span> <span class="pre">mcp</span> <span class="pre">add</span></code> line that it printed</p></td>
 </tr>
-<tr class="row-even"><td><p>Another one, such as an editor</p></td>
+<tr class="row-even"><td><p>Another AI assistant, such as an editor</p></td>
 <td><p>add a local (stdio) server with the command that it printed</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>From then on the program starts the command by itself. Your project needs its <a class="reference internal" href="models/inputs.html"><span class="std std-doc">inputs</span></a> in place, as for any run.</p>
+<p>From then on the AI assistant starts the command by itself. Your project needs its <a class="reference internal" href="models/inputs.html"><span class="std std-doc">inputs</span></a> in place, as for any run.</p>
 </section>
 <section id="several-projects">
 <h2>Several projects<a class="headerlink" href="#several-projects" title="Link to this heading">¶</a></h2>
@@ -805,7 +808,7 @@ whether it understood you.</p>
 <p><img alt="The app on the results of half_fares beside base: vehicle miles fall by 5.9%, and the runs and the choice models are listed on the left" src="_images/chat-open-app.png" /></p>
 <ul class="simple">
 <li><p><strong>It opens on the run that you talk about</strong>, beside the one it is read against. A run that has no results opens on its progress.</p></li>
-<li><p><strong>One app per project.</strong> If <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> already runs on the project, the chat opens that one. An app that the chat started ends when you quit your AI program.</p></li>
+<li><p><strong>One app per project.</strong> If <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">ui</span></code> already runs on the project, the chat opens that one. An app that the chat started ends when you quit your AI assistant.</p></li>
 <li><p><strong>The AI can't see the app or press anything in it.</strong> It is yours, and it can change the project itself.</p></li>
 </ul>
 <section id="straight-to-a-map">
@@ -843,7 +846,10 @@ whether it understood you.</p>
 </section>
 <section id="where-the-chart-shows">
 <h2>Where the chart shows<a class="headerlink" href="#where-the-chart-shows" title="Link to this heading">¶</a></h2>
-<p>The chart needs a program that supports <a class="reference external" href="https://github.com/modelcontextprotocol/ext-apps">MCP Apps</a>, a newer part of the protocol.</p>
+<p>The chart needs an AI assistant that supports <a class="reference external" href="https://github.com/modelcontextprotocol/ext-apps">MCP Apps</a>, a newer part of the protocol.
+Others get the same numbers as text.</p>
+<details>
+<summary>Which assistants show it</summary>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -852,20 +858,21 @@ whether it understood you.</p>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>A program with MCP Apps, such as VS Code with GitHub Copilot, Cursor or Goose</p></td>
+<tr class="row-even"><td><p>An AI assistant with MCP Apps, such as VS Code with GitHub Copilot, Cursor or Goose</p></td>
 <td><p>choicegraph's own chart and map, in the chat</p></td>
 </tr>
 <tr class="row-odd"><td><p>The Claude desktop app</p></td>
 <td><p>the same chart. If it is missing, update the app: some older versions <a class="reference external" href="https://github.com/anthropics/claude-ai-mcp/issues/1243">left it out</a> of an ordinary chat</p></td>
 </tr>
-<tr class="row-even"><td><p>A terminal, such as Claude Code, and every other program</p></td>
+<tr class="row-even"><td><p>A terminal, such as Claude Code, and every other assistant</p></td>
 <td><p>the same numbers as text</p></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>Which programs support it changes often, and choicegraph's chart has not been tried in each of them. Where there is no chart, ask the AI to draw one: choicegraph's answer tells
+<p>Which AI assistants support it changes often, and choicegraph's chart has not been tried in each of them. Where there is no chart, ask the AI to draw one: choicegraph's answer tells
 it how, with a dot and a range for each change, so it means the same everywhere. In place of a map, it can open the app.</p>
+</details>
 </section>
 <section id="what-it-can-t-do">
 <span id="what-it-cant-do"></span><h2>What it can't do<a class="headerlink" href="#what-it-can-t-do" title="Link to this heading">¶</a></h2>
@@ -879,17 +886,74 @@ use <a class="reference internal" href="ui.html"><span class="std std-doc">the a
 </ul>
 </section>
 <section id="what-the-ai-sees">
-<h2>What the AI sees<a class="headerlink" href="#what-the-ai-sees" title="Link to this heading">¶</a></h2>
-<p>The answers go to the company behind your AI program, like all that you type there. They hold totals, shares, and the names and
-values of the settings. A <a class="reference internal" href="#roads-and-lines-on-a-map">map</a> holds roads and lines with their names, places and what they carry in all. They never hold:</p>
+<span id="id2"></span><h2>What the AI sees<a class="headerlink" href="#what-the-ai-sees" title="Link to this heading">¶</a></h2>
+<p>The answers go to the company behind your AI assistant, like all that you type there. So choicegraph answers in totals: shares, counts,
+averages and money for groups, and the names and values of the settings. A <a class="reference internal" href="#roads-and-lines-on-a-map">map</a> holds roads and lines with
+their names and what they carry. Before an answer leaves your computer, choicegraph checks it:</p>
+<p><img alt="You ask in the chat. choicegraph checks on your computer whether 20 or more are behind the answer and no zone or id picks who is in it. If yes, the numbers go to your AI assistant. If no, it says Not shown and why, the AI is asked to tell you, and your app still shows it" src="_images/chat-not-shown.svg" /></p>
+<section id="when-the-chat-says-no">
+<h3>When the chat says no<a class="headerlink" href="#when-the-chat-says-no" title="Link to this heading">¶</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>You ask for</p></th>
+<th class="head"><p>The chat gets</p></th>
+<th class="head"><p>What you can do</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>one household or person, one zone, or a group picked by an id or a zone</p></td>
+<td><p>&quot;Not shown&quot;, and why</p></td>
+<td><p>see it in the app</p></td>
+</tr>
+<tr class="row-odd"><td><p>a group of fewer than 20 households or persons, or all but fewer than 20</p></td>
+<td><p>&quot;Not shown&quot;, and why</p></td>
+<td><p>ask for a larger group</p></td>
+</tr>
+<tr class="row-even"><td><p>a row of a table, or a road or a line, with fewer than 20 behind it in either run</p></td>
+<td><p>the rest, and that some are not shown</p></td>
+<td><p>see it in the app</p></td>
+</tr>
+<tr class="row-odd"><td><p>a smallest or largest value, or a table that does not say how many are behind each row</p></td>
+<td><p>&quot;Not shown&quot;, and why</p></td>
+<td><p>see it in the app</p></td>
+</tr>
+<tr class="row-even"><td><p>who gains, on a map</p></td>
+<td><p>no map</p></td>
+<td><p>see it in the app</p></td>
+</tr>
+<tr class="row-odd"><td><p>a row of <a class="reference internal" href="ai-chat-fit.html#what-the-ai-sees"><span class="std std-ref">a survey</span></a></p></td>
+<td><p>nothing of it: shares and averages of groups only</p></td>
+<td><p>Python or the app on your computer</p></td>
+</tr>
+<tr class="row-even"><td><p>why a run failed</p></td>
+<td><p>the step that it failed at</p></td>
+<td><p>read <code class="docutils literal notranslate"><span class="pre">runs/NAME/run.log</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>a folder of your computer</p></td>
+<td><p>the name of the file alone</p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>Say &quot;open it in the app&quot;</strong> to see what the chat does not: <a class="reference internal" href="#open-it-in-the-app">the app</a> runs on your computer and has none of these limits.
+Where your AI assistant shows charts and maps, they say so themselves. Elsewhere it is the AI that tells you: choicegraph asks it to, and
+can't make it.</p>
+<details>
+<summary>What else goes along, and what the limits don't do</summary>
+<p><strong>What goes along.</strong> The AI also reads what you wrote or named in your project: the descriptions of constants, scenarios, segments and summaries, the comments
+beside constants, the words of coefficients and steps, the labels and codes of your input columns, the formulas of segments, and the names
+of places on a map. Ask your organisation first if any of this is confidential. The AI knows a project only by the <code class="docutils literal notranslate"><span class="pre">--name</span></code> that you gave it.</p>
+<p><strong>What the limits don't do.</strong> They keep answers to totals. They are <strong>not a guarantee of privacy</strong>:</p>
 <ul class="simple">
-<li><p>a household, a person or a zone, or a table by zone</p></li>
-<li><p>a map of who gains</p></li>
-<li><p>a row of <a class="reference internal" href="ai-chat-fit.html#what-the-ai-sees"><span class="std std-ref">a survey</span></a></p></li>
-<li><p>a count under 20, or a road that fewer than 20 vehicles use</p></li>
-<li><p>the name of the project's folder or a path on your computer. The AI knows a project only by the <code class="docutils literal notranslate"><span class="pre">--name</span></code> that you gave it. When a run fails, the chat only learns at which step, as the message could quote your data</p></li>
+<li><p>Two groups that differ by a few people can be taken from each other, and a row that is not shown can sometimes be worked out from the others and the total.</p></li>
+<li><p>One number that your own Python summary works out is sent as it is, as choicegraph can't know what is behind it.</p></li>
+<li><p>Where a row of your data stands for several households or persons (a weight), the 20 counts those that it stands for.</p></li>
 </ul>
-<p>It does send the descriptions that you wrote for constants, scenarios and segments. Ask your organisation first if those are confidential.</p>
+<p>If nobody may learn anything of one record from totals, don't connect an AI chat to that project.</p>
+</details>
+</section>
 </section>
 <section id="check-what-it-says">
 <h2>Check what it says<a class="headerlink" href="#check-what-it-says" title="Link to this heading">¶</a></h2>
@@ -969,7 +1033,10 @@ This page is for asking questions of a project that already runs. You can have b
 </li>
 <li><a class="reference internal" href="#where-the-chart-shows">Where the chart shows</a></li>
 <li><a class="reference internal" href="#what-it-can-t-do">What it can't do</a></li>
-<li><a class="reference internal" href="#what-the-ai-sees">What the AI sees</a></li>
+<li><a class="reference internal" href="#what-the-ai-sees">What the AI sees</a><ul>
+<li><a class="reference internal" href="#when-the-chat-says-no">When the chat says no</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#check-what-it-says">Check what it says</a></li>
 </ul>
 </li>

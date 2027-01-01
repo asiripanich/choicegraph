@@ -42,15 +42,15 @@ export function bandOf(r, columns, k) {
   return `${own ? "own" : "theirs"} ${next ? "join" : "end"}${!own && at(k - 1) !== from ? " after" : ""}`;
 }
 
-// The lines over a head. depths: how deep each scenario stands, in the order of the sheet
-export function Lines({ depths, k }) {
+// The lines over a head. apart: the one that it starts from, when that has no column; depths: how deep each scenario stands, in the order of the sheet
+export function Lines({ depths, k, apart }) {
   const d = depths[k];
   const more = (level) => {  // whether another scenario further on hangs on the line of this level
     const next = depths.slice(k + 1).find((x) => x <= level + 1);
     return next === level + 1;
   };
   return html`${Array.from({ length: d }, (_, level) => more(level) ? html`<i class="scn-line" style=${`--l:${level}`}></i>` :
-    level === d - 1 ? html`<i class="scn-line last" style=${`--l:${level}`}></i>` : null)}<i class="scn-drop"></i>`;
+    level === d - 1 ? html`<i class="scn-line last" style=${`--l:${level}`}></i>` : null)}<i class=${`scn-drop${apart ? " apart" : ""}`} title=${apart ? `By way of ${apart}, which is not shown` : null}></i>`;
 }
 
 // What the colours of the cells say, beside the title
