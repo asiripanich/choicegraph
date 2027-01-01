@@ -18,29 +18,24 @@ choicegraph simulates the daily choices of every household, faster than Activity
 run many scenarios and get a range for each forecast, not a single number. Models are plain YAML and CSV files. Import one from
 ActivitySim, change it in the app, or ask it questions from an AI chat.
 
-<h3 align="center"><a href="https://cg.amarin.dev/">Read the documentation at cg.amarin.dev</a></h3>
-
 <p align="center">
+  <a href="https://cg.amarin.dev/app/"><b>Try it in your browser</b></a> ·
+  <a href="https://cg.amarin.dev/"><b>Documentation</b></a> ·
   <a href="https://cg.amarin.dev/dev/quickstart.html">Quickstart</a> ·
   <a href="https://cg.amarin.dev/dev/activitysim-users.html">Coming from ActivitySim</a> ·
   <a href="https://cg.amarin.dev/dev/examples.html">Examples</a> ·
   <a href="https://cg.amarin.dev/dev/videos.html">Videos</a>
 </p>
 
-> **Why I built this.** I work on strategic transport models and have used ActivitySim for several years. choicegraph is my personal experiment in what a platform like it could be: light enough to run often, with a model you can open and see as one connected graph.
->
-> With AI, one person can now build what once needed a funded team, and fast models are within everyone's reach. The harder question is what the platform should be.
->
-> Matching ActivitySim's results is one of its goals, but it is not meant for production models. My plan runs to version 1.0, which I hope will be complete. I have no plan yet to maintain it after that. 🤷‍♂️
-
-> **Written with AI.** Much of the code and documentation was written with Claude, an AI model, and
-> not all of it has been reviewed by a person. Tests and benchmarks were run, but check the results
-> against a model you trust before relying on them.
-
 <p align="center">
   <a href="https://cg.amarin.dev/"><img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/video/promo.jpg" alt="Watch: halve the fares and make driving dearer, who wins?" width="560"></a><br>
   <a href="https://cg.amarin.dev/">Watch choicegraph in 90 seconds: who wins?</a>
 </p>
+
+> **An experiment, not for production.** Much of it was written with AI, so check the results against a model you trust.
+> [Why I built this, and what to expect](#about-this-project).
+
+## What it does
 
 <!-- feature grid -->
 <p align="center"><a href="https://cg.amarin.dev/dev/explain.html"><picture><source
@@ -108,7 +103,7 @@ ActivitySim, change it in the app, or ask it questions from an AI chat.
 
 ## Faster than ActivitySim, in less memory
 
-choicegraph 0.7 runs the whole MTC region, 2.9 million households, in **4.6 minutes and 25.3 GB** on an Apple M3 Pro laptop, and San Diego, 1.3 million, in **30.0 minutes and 27.6 GB**. Each run was allowed up to 32 GB of memory. The memory shown leaves out the skims, which all processes share. San Diego is most likely slower because its skims, 57.9 GB, do not fit in the Mac's 36 GB of memory, so the run reads them from disk: [why](https://cg.amarin.dev/dev/performance.html#why-san-diego-takes-longer-than-the-bay-area-on-the-mac). ActivitySim's fastest published times are **110 minutes** on 24 processes (the Bay Area) and **141.1 minutes** on 40 processes (San Diego), and its memory **about 145 GB** and **about 540 GB**, from other runs on one process.
+choicegraph 0.7 runs the whole MTC region, 2.9 million households, in **4.6 minutes and 25.3 GB** on an Apple M3 Pro laptop, and San Diego, 1.3 million, in **30.0 minutes and 27.6 GB**.
 
 <p align="center">
   <picture>
@@ -116,6 +111,8 @@ choicegraph 0.7 runs the whole MTC region, 2.9 million households, in **4.6 minu
     <img src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/performance/readme-light.svg" alt="Two whole regions, choicegraph 0.7 on a laptop beside ActivitySim's fastest published runs. Bay Area: 4.6 minutes and 25.3 GB, ActivitySim 110 minutes on 24 processes, and about 145 GB on one process. San Diego: 30.0 minutes and 27.6 GB, ActivitySim 141.1 minutes on 40 processes, and about 540 GB on one process. The machines differ, so read this as a rough guide." width="760">
   </picture>
 </p>
+
+Each run was allowed up to 32 GB of memory. The memory shown leaves out the skims, which all processes share. San Diego is most likely slower because its skims, 57.9 GB, do not fit in the Mac's 36 GB of memory, so the run reads them from disk: [why](https://cg.amarin.dev/dev/performance.html#why-san-diego-takes-longer-than-the-bay-area-on-the-mac). ActivitySim's fastest published times are **110 minutes** on 24 processes (the Bay Area) and **141.1 minutes** on 40 processes (San Diego), and its memory **about 145 GB** and **about 540 GB**, from other runs on one process.
 
 [All the numbers and how they were measured](https://cg.amarin.dev/dev/performance.html).
 
@@ -160,21 +157,33 @@ The rest is in the app:
 | You want to | Start at |
 | --- | --- |
 | a step-by-step first run | [Quickstart](https://cg.amarin.dev/dev/quickstart.html) |
-| let an AI agent do it with you | [Agent skills](https://cg.amarin.dev/dev/agent-skills.html): `choicegraph skills install` |
-| ask from an AI chat what a change would do | [Ask from an AI chat](https://cg.amarin.dev/dev/ai-chat.html): `choicegraph mcp` |
-| install, or get the road assignment (AequilibraE) | [Install](https://cg.amarin.dev/dev/install.html) |
-| run a demand and supply loop | [Run the MTC loop example](https://cg.amarin.dev/dev/mtc-loop.html) |
-| bring your own ActivitySim configs | [Import](https://cg.amarin.dev/dev/import-activitysim.html): `choicegraph import activitysim` |
 | see what a policy changes | [Scenarios](https://cg.amarin.dev/dev/scenarios.html): `choicegraph compare` |
-| run a whole region on every core, in a fixed amount of memory | [Workers, memory and chunks](https://cg.amarin.dev/dev/workers-memory-chunks.html): nothing to set, or `--memory 16` for a limit; `choicegraph tune` finds the best number of blocks for your computer |
+| ask from an AI chat what a change would do | [Ask from an AI chat](https://cg.amarin.dev/dev/ai-chat.html): `choicegraph mcp` |
+| let an AI agent do it with you | [Agent skills](https://cg.amarin.dev/dev/agent-skills.html): `choicegraph skills install` |
+| read and edit a project in the app (experimental) | [The app](https://cg.amarin.dev/dev/ui.html): `choicegraph ui`, or [in your browser](https://cg.amarin.dev/app/) |
+| bring your own ActivitySim configs | [Import](https://cg.amarin.dev/dev/import-activitysim.html): `choicegraph import activitysim` |
 | change a setting, a coefficient or a model | [Make it yours](https://cg.amarin.dev/dev/quickstart.html#make-it-yours) |
 | write a model | [Writing a model](https://cg.amarin.dev/dev/models/) |
 | make a model match what was observed | [Calibration](https://cg.amarin.dev/dev/calibration.html), [Estimation](https://cg.amarin.dev/dev/estimation.html) (experimental) |
-| read and edit a project in the app (experimental) | [The app](https://cg.amarin.dev/dev/ui.html): `choicegraph ui`, or [in your browser](https://cg.amarin.dev/app/) |
+| run a whole region on every core, in a fixed amount of memory | [Workers, memory and chunks](https://cg.amarin.dev/dev/workers-memory-chunks.html): nothing to set, or `--memory 16` for a limit; `choicegraph tune` finds the best number of blocks for your computer |
+| install, or get the road assignment (AequilibraE) | [Install](https://cg.amarin.dev/dev/install.html) |
+| run a demand and supply loop | [Run the MTC loop example](https://cg.amarin.dev/dev/mtc-loop.html) |
 | change choicegraph's own code | [Developer guide](https://cg.amarin.dev/dev/develop/) |
 
 Starters for ActivitySim's MTC and SANDAG examples ship with the package
 (`choicegraph new myregion --from sandag`). The documentation at <https://cg.amarin.dev> is built from `docs/` with Sphinx.
+
+## About this project
+
+**Why I built this.** I work on strategic transport models and have used ActivitySim for several years. choicegraph is my personal experiment in what a platform like it could be: light enough to run often, with a model you can open and see as one connected graph.
+
+With AI, one person can now build what once needed a funded team, and fast models are within everyone's reach. The harder question is what the platform should be.
+
+Matching ActivitySim's results is one of its goals, but it is not meant for production models. My plan runs to version 1.0, which I hope will be complete. I have no plan yet to maintain it after that. 🤷‍♂️
+
+**Written with AI.** Much of the code and documentation was written with Claude, an AI model, and
+not all of it has been reviewed by a person. Tests and benchmarks were run, but check the results
+against a model you trust before relying on them.
 
 ## Licence
 
