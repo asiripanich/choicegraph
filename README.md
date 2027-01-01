@@ -70,11 +70,11 @@ ActivitySim, change it in the app, or ask it questions from an AI chat.
   media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/how-sure-phone-dark.svg" width="50%"><source
   media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/how-sure-phone-light.svg" width="50%"><source
   media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/how-sure-dark.svg" width="31%"><img
-  src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/how-sure-light.svg" alt="How sure: a range on every change." width="31%" align="top"></picture></a><a href="https://cg.amarin.dev/dev/extensions/aequilibrae.html"><picture><source
-  media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/aequilibrae-phone-dark.svg" width="100%"><source
-  media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/aequilibrae-phone-light.svg" width="100%"><source
-  media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/aequilibrae-dark.svg" width="38%"><img
-  src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/aequilibrae-light.svg" alt="Demand and supply, a loop with AequilibraE: it assigns the trips to roads and transit, and its travel times come back." width="38%" align="top"></picture></a><a href="https://cg.amarin.dev/dev/validation.html"><picture><source
+  src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/how-sure-light.svg" alt="How sure: a range on every change." width="31%" align="top"></picture></a><a href="https://cg.amarin.dev/dev/ui-run.html#the-graph"><picture><source
+  media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/graph-phone-dark.svg" width="100%"><source
+  media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/graph-phone-light.svg" width="100%"><source
+  media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/graph-dark.svg" width="38%"><img
+  src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/graph-light.svg" alt="See the whole model: every step in one graph, and what feeds each." width="38%" align="top"></picture></a><a href="https://cg.amarin.dev/dev/validation.html"><picture><source
   media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/validate-phone-dark.svg" width="50%"><source
   media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/validate-phone-light.svg" width="50%"><source
   media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/validate-dark.svg" width="31%"><img
@@ -87,18 +87,22 @@ ActivitySim, change it in the app, or ask it questions from an AI chat.
   media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/import-phone-light.svg" width="100%"><source
   media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/import-dark.svg" width="38%"><img
   src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/import-light.svg" alt="Import from ActivitySim: your configs, in one command, choicegraph import activitysim." width="38%" align="top"></picture></a><a href="https://cg.amarin.dev/dev/calibration.html"><picture><source
-  media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/calibrate-phone-dark.svg" width="33%"><source
-  media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/calibrate-phone-light.svg" width="33%"><source
-  media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/calibrate-dark.svg" width="33%"><img
-  src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/calibrate-light.svg" alt="Calibrate to what was observed." width="33%" align="top"></picture></a><a href="https://cg.amarin.dev/dev/estimation.html"><picture><source
-  media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/estimate-phone-dark.svg" width="34%"><source
-  media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/estimate-phone-light.svg" width="34%"><source
-  media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/estimate-dark.svg" width="34%"><img
-  src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/estimate-light.svg" alt="Estimate coefficients from a survey." width="34%" align="top"></picture></a><a href="https://cg.amarin.dev/dev/find-a-value.html"><picture><source
-  media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/goal-seek-phone-dark.svg" width="33%"><source
-  media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/goal-seek-phone-light.svg" width="33%"><source
-  media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/goal-seek-dark.svg" width="33%"><img
-  src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/goal-seek-light.svg" alt="Goal seek." width="33%" align="top"></picture></a></p>
+  media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/calibrate-phone-dark.svg" width="50%"><source
+  media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/calibrate-phone-light.svg" width="50%"><source
+  media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/calibrate-dark.svg" width="25%"><img
+  src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/calibrate-light.svg" alt="Calibrate to what was observed." width="25%" align="top"></picture></a><a href="https://cg.amarin.dev/dev/estimation.html"><picture><source
+  media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/estimate-phone-dark.svg" width="50%"><source
+  media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/estimate-phone-light.svg" width="50%"><source
+  media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/estimate-dark.svg" width="25%"><img
+  src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/estimate-light.svg" alt="Estimate coefficients from a survey." width="25%" align="top"></picture></a><a href="https://cg.amarin.dev/dev/find-a-value.html"><picture><source
+  media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/goal-seek-phone-dark.svg" width="50%"><source
+  media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/goal-seek-phone-light.svg" width="50%"><source
+  media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/goal-seek-dark.svg" width="25%"><img
+  src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/goal-seek-light.svg" alt="Goal seek." width="25%" align="top"></picture></a><a href="https://cg.amarin.dev/dev/extensions/aequilibrae.html"><picture><source
+  media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/aequilibrae-phone-dark.svg" width="50%"><source
+  media="(max-width: 600px)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/aequilibrae-phone-light.svg" width="50%"><source
+  media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/aequilibrae-dark.svg" width="25%"><img
+  src="https://raw.githubusercontent.com/asiripanich/choicegraph/main/docs/_static/readme-grid/aequilibrae-light.svg" alt="AequilibraE loop: it assigns the trips to roads and transit, and its travel times come back." width="25%" align="top"></picture></a></p>
 <!-- end of the feature grid -->
 
 ## Faster than ActivitySim, in less memory

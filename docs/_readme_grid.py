@@ -2,13 +2,15 @@
 
     uv run --with uharfbuzz --with "fonttools[woff]" --with pyyaml python docs/_readme_grid.py
 
-It writes `_static/readme-grid/`, which the docs' front page shows too (`for_docs`), and the part of README.md between its two comments. GitHub allows no style sheet, so each tile is a
-picture with a link of its own, its width a share of the page, and the shares of a row add up to 100. No white space may stand
-between the tags: one space breaks a row. Letters are drawn as shapes, as a picture in a README can't load a font. A tile that
-moves starts at its finished picture, and has a still one for a reader who asks for less motion.
+It writes `_static/readme-grid/`, which the docs' front page shows too (`for_docs`), and the part of README.md
+between its two comments. GitHub allows no style sheet, so each tile is a picture with a link of its own, its width a share of
+the page, and the shares of a row add up to 100. No white space may stand between the tags: one space breaks a row. Letters are
+drawn as shapes, as a picture in a README can't load a font. A tile that moves starts at its finished picture, and has a still
+one for a reader who asks for less motion.
 
 The run time and the memory are the Bay Area's of `_figures.yaml`, so a new benchmark needs the grid drawn again, which
-tests/test_docs_readme_grid.py asks for. `_readme_grid.json` holds the map's streets, (c) OpenStreetMap contributors, and the numbers of the card on it.
+tests/test_docs_readme_grid.py asks for. `_readme_grid.json` holds the map's streets, (c) OpenStreetMap contributors, the numbers
+of the card on it, and the steps and wires of the graph.
 """
 
 from __future__ import annotations
@@ -583,28 +585,31 @@ def _sure(c: Colours, W: float, H: float, phone: bool, dark: bool) -> str:
     return "".join(o)
 
 
-@tile("aequilibrae", 38, 190, 100, 180)
-def _loop(c: Colours, W: float, H: float, phone: bool, dark: bool) -> str:
-    m, y, fs = 20, 62, 12
-    o = [rect(0, 0, W, H, c["tile"])]
-    ends = []
-    for said, right in (("choicegraph", False), ("AequilibraE", True)):
-        w = wide(said, fs, "inter", 600) + 22
-        x = W - m - w if right else m
-        fill, ink = (c["chip"], c["ink"]) if right else (c["focus"], "#fff" if not dark else "#17141f")
-        o += [rect(x, y - 13, w, 26, fill, 13), t(x + 11, y + 4.3, said, fs, ink, "inter", 600)]
-        ends.append(x + w / 2)
-    a, b = ends
-    style = 'fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"'
+@tile("graph", 38, 190, 100, 188)
+def _graph(c: Colours, W: float, H: float, phone: bool, dark: bool) -> str:
+    # every step of a model as a dot, in run order, with a wire from each to the ones it feeds; one step is picked, as in the app
+    m, y = 22, 94
+    steps, pick, wires = (DATA["graph"][k] for k in ("steps", "pick", "wires"))
+    gap = (W - 2 * m) / (steps - 1)
+    at = lambda n: m + n * gap
+
+    def arcs(some: list, colour: str, width: float, high: float = 76) -> str:
+        d = "".join(
+            f"M{at(a):.1f} {y}A{(b - a) * gap / 2:.1f} {max(3, high * ((b - a) / steps) ** 0.6):.1f} 0 0 1 {at(b):.1f} {y}"
+            for a, b in some
+        )
+        return f'<path d="{d}" fill="none" stroke="{colour}" stroke-width="{width}"/>'
+
+    into, out = [w for w in wires if w[1] == pick], [w for w in wires if w[0] == pick]
+    o = [rect(0, 0, W, H, c["tile"]), arcs(wires, c["line"], 0.6)]
+    o += [arcs(into, c["focus"], 1.3), arcs(out, c["second"], 1.3)]
+    fed = {a: c["focus"] for a, _ in into} | {b: c["second"] for _, b in out}
+    o += [dot(at(n), y, 2.3, fed.get(n, c["rest"])) for n in range(steps) if n != pick]
+    o.append(dot(at(pick), y, 5, c["tile"], c["ink"], 2.4))
+    o.append(t(at(pick), y + 18, "Tour mode choice", 11.5, c["ink"], weight=550, anchor="middle"))
     o.append(
-        f'<path d="M{a:.1f} 43C{a + 30:.1f} 23 {b - 30:.1f} 23 {b:.1f} 43M{b - 8:.1f} 41.5L{b:.1f} 43L{b - 1.5:.1f} 35" stroke="{c["focus"]}" {style}/>'
+        words(c, 20, H - 20, "See the whole model", "What feeds each step, in one graph", 25, 14 if not phone else 13)
     )
-    o.append(
-        f'<path d="M{b:.1f} 81C{b - 30:.1f} 101 {a + 30:.1f} 101 {a:.1f} 81M{a + 8:.1f} 82.5L{a:.1f} 81L{a + 1.5:.1f} 89" stroke="{c["rest"]}" {style}/>'
-    )
-    o.append(t((a + b) / 2, 22, "Trips", 11.5, c["mid"], anchor="middle"))
-    o.append(t((a + b) / 2, 111, "Travel times", 11.5, c["mid"], anchor="middle"))
-    o.append(words(c, m, H - 20, "Demand and supply", "A loop with AequilibraE", 25, 14 if not phone else 13))
     return "".join(o)
 
 
@@ -679,8 +684,8 @@ def _imp(c: Colours, W: float, H: float, phone: bool, dark: bool) -> str:
     return "".join(o)
 
 
-def small(name: str, said: str, draw: Callable[[Colours], str], share: int = 33) -> None:
-    @tile(name, share, 92, share, 86)
+def small(name: str, said: str, draw: Callable[[Colours], str]) -> None:
+    @tile(name, 25, 92, 50, 86)
     def _s(c: Colours, W: float, H: float, phone: bool, dark: bool) -> str:
         o = [
             rect(0, 0, W, H, c["tile"]),
@@ -712,13 +717,20 @@ small(
     lambda c: (
         f'<path stroke="{c["rest"]}" d="M-21 11L21-11"/><g fill="{c["focus"]}" stroke="none"><circle cx="-16" cy="2" r="3"/><circle cx="-8" cy="11" r="3"/><circle cx="-3" cy="-5" r="3"/><circle cx="6" cy="4" r="3"/><circle cx="9" cy="-11" r="3"/><circle cx="18" cy="-3" r="3"/></g>'
     ),
-    34,
 )
 small(
     "goal-seek",
     "Goal seek",
     lambda c: (
         f'<path stroke="{c["rest"]}" stroke-dasharray="1 5" d="M-22 1H22"/><path d="M-20-12C-8-9 4-1 20 12"/><circle cx="1.5" cy="1" r="5" fill="{c["tile"]}"/>'
+    ),
+)
+small(
+    "aequilibrae",
+    "AequilibraE loop",
+    lambda c: (
+        f'<path stroke="{c["rest"]}" d="M12 3A12.4 12.4 0 0 1-10.5 6.6M-11 12.5V6H-4.5"/>'
+        '<path d="M-12-3A12.4 12.4 0 0 1 10.5-6.6M11-12.5V-6H4.5"/>'
     ),
 )
 
@@ -767,11 +779,7 @@ LINKS = [
     ),
     ("who-gains", "who-gains.html", "Who gains, by income or by place."),
     ("how-sure", "how-sure.html", "How sure: a range on every change."),
-    (
-        "aequilibrae",
-        "extensions/aequilibrae.html",
-        "Demand and supply, a loop with AequilibraE: it assigns the trips to roads and transit, and its travel times come back.",
-    ),
+    ("graph", "ui-run.html#the-graph", "See the whole model: every step in one graph, and what feeds each."),
     ("validate", "validation.html", "Validate the model on data it has not seen."),
     ("no-install", "https://cg.amarin.dev/app/", "Nothing to install: try it in your browser, at cg.amarin.dev/app."),
     (
@@ -782,6 +790,11 @@ LINKS = [
     ("calibrate", "calibration.html", "Calibrate to what was observed."),
     ("estimate", "estimation.html", "Estimate coefficients from a survey."),
     ("goal-seek", "find-a-value.html", "Goal seek."),
+    (
+        "aequilibrae",
+        "extensions/aequilibrae.html",
+        "AequilibraE loop: it assigns the trips to roads and transit, and its travel times come back.",
+    ),
 ]
 
 MOVES = ("why", "ai-chat")
