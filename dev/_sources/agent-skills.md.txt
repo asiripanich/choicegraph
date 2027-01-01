@@ -149,7 +149,7 @@ version:
 
 ```console
 $ choicegraph check .
-warning: the agent skills in .claude/skills are from choicegraph 0.5.0, this is 0.6.0:
+warning: the agent skills in .claude/skills are from choicegraph 0.6.0, this is 0.7.0:
          run `choicegraph skills install .`
 ```
 

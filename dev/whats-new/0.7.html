@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/44642e549296874778c5eaffc421bc8eac1af4f2">44642e5</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/e6daed9a7659161d0f0f0bb6606a88cdd1d7291f">e6daed9</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -457,8 +457,7 @@
         <article role="main" id="furo-main-content">
           <section class="tex2jax_ignore mathjax_ignore" id="what-s-new-in-0-7">
 <span id="whats-new-in-07"></span><h1>What's new in 0.7<a class="headerlink" href="#what-s-new-in-0-7" title="Link to this heading">¶</a></h1>
-<p><strong>A model with traffic on its roads runs in the no-install version, and so does Brisbane with all its zones.</strong> Version 0.7 is not released yet: all of this is on the main branch, and the
-<a class="reference internal" href="../roadmap.html"><span class="std std-doc">roadmap</span></a> says what else comes with it. <a class="reference internal" href="changelog.html"><span class="std std-doc">Every change</span></a> says which results can differ.</p>
+<p><strong>A model with traffic on its roads runs in the no-install version, and so does Brisbane with all its zones.</strong> Version 0.7 came out on 1 January 2027. <a class="reference internal" href="changelog.html"><span class="std std-doc">Every change</span></a> says which results can differ.</p>
 <section id="a-run-that-looks-wrong-says-so">
 <h2>A run that looks wrong says so<a class="headerlink" href="#a-run-that-looks-wrong-says-so" title="Link to this heading">¶</a></h2>
 <p>Long school trips in a run of a sample? choicegraph now says that people are crowded into a few zones, and what to do. It also says when a loop stopped before it settled and when households were left out.</p>
@@ -601,6 +600,12 @@ saved run and starts none. The traffic is made up, to learn from, so it says not
 </div>
 <p>A run takes about 2 minutes, and <strong>Who gains</strong> says in 15 seconds who a policy helps. Your browser keeps the 57 MB of data for the next visit. A phone gets the small Brisbane.</p>
 <p><strong>Try it:</strong> <a class="reference internal" href="../in-your-browser.html#brisbane-all-zones"><span class="std std-ref">Brisbane with all its zones</span></a>.</p>
+</section>
+<section id="large-regions-wait-less-for-the-disk">
+<h2>Large regions wait less for the disk<a class="headerlink" href="#large-regions-wait-less-for-the-disk" title="Link to this heading">¶</a></h2>
+<p>Does your region have more travel times than your computer has memory, as San Diego has on a 36 GB laptop? A step now reads each table of them once and keeps what its own trips need, so scheduling and mode choice wait far less. The choices are the same.</p>
+<p>It takes up to <code class="docutils literal notranslate"><span class="pre">chunk_mb</span></code> more memory for each block that runs at once.</p>
+<p><strong>Try it:</strong> nothing to set (<a class="reference internal" href="../workers-memory-chunks.html#chunks-chunk-mb"><span class="std std-ref">Chunks</span></a>).</p>
 </section>
 <section id="set-up-a-big-computer-once">
 <h2>Set up a big computer once<a class="headerlink" href="#set-up-a-big-computer-once" title="Link to this heading">¶</a></h2>
@@ -910,6 +915,7 @@ change. The group that you count stays when you go from one to the next.</p>
 <li><a class="reference internal" href="#traffic-on-the-roads-in-your-browser">Traffic on the roads, in your browser</a></li>
 <li><a class="reference internal" href="#several-seeds-in-your-browser">Several seeds, in your browser</a></li>
 <li><a class="reference internal" href="#brisbane-with-all-its-zones-in-your-browser">Brisbane with all its zones, in your browser</a></li>
+<li><a class="reference internal" href="#large-regions-wait-less-for-the-disk">Large regions wait less for the disk</a></li>
 <li><a class="reference internal" href="#set-up-a-big-computer-once">Set up a big computer once</a></li>
 <li><a class="reference internal" href="#know-what-a-run-takes">Know what a run takes</a></li>
 <li><a class="reference internal" href="#scenarios-run-only-what-they-change">Scenarios run only what they change</a></li>
@@ -939,7 +945,7 @@ change. The group that you count stays when you go from one to the next.</p>
       
     </aside>
   </div>
-</div><script src="../_static/documentation_options.js?v=8fa8b3e9"></script>
+</div><script src="../_static/documentation_options.js?v=fe7df9b0"></script>
     <script src="../_static/doctools.js?v=fd6eb6e6"></script>
     <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
     <script src="../_static/scripts/furo.js?v=46bd48cc"></script>

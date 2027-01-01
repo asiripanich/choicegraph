@@ -2,34 +2,34 @@
 <rect width="760" height="490" rx="8" fill="#131416"/>
 <text class="cg-title" x="20" y="28" font-size="15" font-weight="600">Two whole regions, choicegraph beside ActivitySim</text>
 <text x="20" y="56" font-weight="600">Run time (shorter is faster)</text>
-<text x="220" y="86" text-anchor="end">Bay Area, choicegraph 0.6</text>
-<rect x="230" y="70" width="10.5" height="22" rx="4" fill="#a384f7"/>
-<text x="250.5" y="86"><tspan font-weight="600" font-size="14">5.1 minutes</tspan></text>
+<text x="220" y="86" text-anchor="end">Bay Area, choicegraph 0.7</text>
+<rect x="230" y="70" width="9.5" height="22" rx="4" fill="#a384f7"/>
+<text x="249.5" y="86"><tspan font-weight="600" font-size="14">4.6 minutes</tspan></text>
 <text x="220" y="116" text-anchor="end">Bay Area, ActivitySim</text>
 <rect x="230" y="100" width="226.1" height="22" rx="4" fill="#7f7a8f"/>
 <text x="466.1" y="116"><tspan font-weight="600" font-size="14">110 minutes</tspan> · 24 processes</text>
-<text x="220" y="162" text-anchor="end">San Diego, choicegraph 0.6</text>
-<rect x="230" y="146" width="224.0" height="22" rx="4" fill="#a384f7"/>
-<text x="464.0" y="162"><tspan font-weight="600" font-size="14">109 minutes</tspan></text>
+<text x="220" y="162" text-anchor="end">San Diego, choicegraph 0.7</text>
+<rect x="230" y="146" width="61.7" height="22" rx="4" fill="#a384f7"/>
+<text x="301.7" y="162"><tspan font-weight="600" font-size="14">30.0 minutes</tspan></text>
 <text x="220" y="192" text-anchor="end">San Diego, ActivitySim</text>
 <rect x="230" y="176" width="290.0" height="22" rx="4" fill="#7f7a8f"/>
 <text x="530.0" y="192"><tspan font-weight="600" font-size="14">141.1 minutes</tspan> · 40 processes</text>
 <text x="20" y="220" font-weight="600">Peak memory (shorter is smaller)</text>
-<text x="220" y="250" text-anchor="end">Bay Area, choicegraph 0.6</text>
-<rect x="230" y="234" width="6.4" height="22" rx="4" fill="#a384f7"/>
-<text x="246.4" y="250"><tspan font-weight="600" font-size="14">12.0 GB</tspan> · without the skims</text>
+<text x="220" y="250" text-anchor="end">Bay Area, choicegraph 0.7</text>
+<rect x="230" y="234" width="13.6" height="22" rx="4" fill="#a384f7"/>
+<text x="253.6" y="250"><tspan font-weight="600" font-size="14">25.3 GB</tspan> · without the skims</text>
 <text x="220" y="280" text-anchor="end">Bay Area, ActivitySim</text>
 <rect x="230" y="264" width="77.9" height="22" rx="4" fill="#7f7a8f"/>
 <text x="317.9" y="280"><tspan font-weight="600" font-size="14">about 145 GB</tspan> · one process</text>
-<text x="220" y="326" text-anchor="end">San Diego, choicegraph 0.6</text>
-<rect x="230" y="310" width="9.2" height="22" rx="4" fill="#a384f7"/>
-<text x="249.2" y="326"><tspan font-weight="600" font-size="14">17.1 GB</tspan> · without the skims</text>
+<text x="220" y="326" text-anchor="end">San Diego, choicegraph 0.7</text>
+<rect x="230" y="310" width="14.8" height="22" rx="4" fill="#a384f7"/>
+<text x="254.8" y="326"><tspan font-weight="600" font-size="14">27.6 GB</tspan> · without the skims</text>
 <text x="220" y="356" text-anchor="end">San Diego, ActivitySim</text>
 <rect x="230" y="340" width="290.0" height="22" rx="4" fill="#7f7a8f"/>
 <text x="530.0" y="356"><tspan font-weight="600" font-size="14">about 540 GB</tspan> · one process</text>
 <text x="20" y="388" font-size="12" font-weight="600">The machines differ, so read this as a rough guide.</text>
-<text x="20" y="406" font-size="12">choicegraph 0.6.0, 31 December 2026: Apple M3 Pro laptop, 36 GB, 8 workers. Bay Area: the middle of three runs.</text>
-<text x="20" y="424" font-size="12">Memory is without the skims. San Diego: one run; with the skims macOS kept cached, its highest sum was 37.9 GB.</text>
+<text x="20" y="406" font-size="12">choicegraph 0.7.0, 1 January 2027: Apple M3 Pro laptop, 36 GB, 8 workers, allowed up to 32 GB of memory.</text>
+<text x="20" y="424" font-size="12">Memory is without the skims. Bay Area: the middle of three runs. San Diego: one run.</text>
 <text x="20" y="442" font-size="12">ActivitySim's fastest published times: the Bay Area on 24 processes; San Diego on 40 processes, on 64 cores.</text>
 <text x="20" y="460" font-size="12">ActivitySim's memory is from other runs, on one process.</text>
 </svg>

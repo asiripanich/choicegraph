@@ -5,10 +5,10 @@ know of. This page lists what works today, what is experimental and what is miss
 
 | How fast | Households | Machine | Time |
 | --- | --- | --- | --- |
-| the models alone | the whole Bay Area, 2.9 million | 8 cores | 5.1 minutes |
+| the models alone | the whole Bay Area, 2.9 million | 8 cores | 4.6 minutes |
 | with the road assignment loop, until the car trips settle | the whole Bay Area | 4 cores, 16 GB | 76 minutes |
 
-The first row is choicegraph 0.6.0 on an Apple M3 Pro laptop, 31 December 2026. The second is choicegraph 0.1 on a 4-core cloud machine, kept from 25 December, so the two are not one comparison. [Performance](performance.md) has how each was measured.
+The first row is choicegraph 0.7.0 on an Apple M3 Pro laptop, allowed up to 32 GB of memory, 1 January 2027. The second is choicegraph 0.1 on a 4-core cloud machine, kept from 25 December, so the two are not one comparison. [Performance](performance.md) has how each was measured.
 
 ## Works
 

@@ -1,4 +1,4 @@
-<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 316" role="img" aria-label="Four releases in order. 0.6 is out. 0.7, 0.8 and 1.0 are to come, each with the test it has to pass before it goes out.">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 316" role="img" aria-label="Four releases in order. 0.6 and 0.7 are out. 0.8 and 1.0 are to come, each with the test it has to pass before it goes out.">
   <defs><marker id="cg-rmhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
   <rect class="cg-box" x="6" y="10" width="196" height="176" rx="10"/>
   <text class="cg-title" x="104" y="42" text-anchor="middle">0.6</text>
@@ -18,11 +18,10 @@
   <text class="cg-sub" x="321.3" y="94" text-anchor="middle">A scenario reruns only</text>
   <text class="cg-sub" x="321.3" y="112" text-anchor="middle">what it changes</text>
   <path class="cg-arrow" d="M239.3,130 L403.3,130"/>
-  <text class="cg-sub" x="321.3" y="150" text-anchor="middle">Road traffic and all of</text>
-  <text class="cg-sub" x="321.3" y="168" text-anchor="middle">Brisbane in a browser</text>
+  <text class="cg-label" x="321.3" y="160" text-anchor="middle">✓ Out, 1 January</text>
   <path class="cg-arrow" d="M421.3,72 L437.6,72" marker-end="url(#cg-rmhead)"/>
   <path class="cg-arrow" d="M321.3,188 L321.3,210"/>
-  <path d="M321.3,210 l9,9 l-9,9 l-9,-9 z" fill="var(--cg-focus, #6d28e8)"/>
+  <path d="M321.3,210 l9,9 l-9,9 l-9,-9 z" fill="var(--cg-rest, #9a95a8)"/>
   <text class="cg-label" x="321.3" y="252" text-anchor="middle">Every test passes</text>
   <text class="cg-label" x="321.3" y="270" text-anchor="middle">on every system</text>
   <rect class="cg-box" x="440.7" y="10" width="196" height="176" rx="10"/>
