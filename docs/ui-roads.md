@@ -102,6 +102,24 @@ The numbers add up to the traffic of residents on the road, or to the boardings 
 
 [Filters and segments](ui-results.md#filters-and-segments) do not reach these maps.
 
+## One household's car trips
+
+```{raw} html
+:file: _generated/showcase/video-car-trips-on-roads.html
+```
+
+![The day of two women in San Francisco, with Car trips on roads pressed: their car trips follow the streets from home to the shops and to friends, and one walk is a straight dotted line](ui-household-roads.png)
+
+In the **Explain** tab, press **Car trips on roads**. The car trips of the [household](ui-results.md#explain) then follow the roads of the run, and its people move along them when
+you play the day. Press it again for straight lines.
+
+**These are the most used roads, not the trip's own.** An assignment shares out all the drivers between two zones over several ways, and does not say who took which. The map draws the way
+that had the most drivers at that time of day. Click a trip on the map to see the others:
+
+![The trip of a girl from school to her home: 54% of the drivers between the two zones took the way in green, and 46% another one, in grey](ui-household-ways.png)
+
+Trips on foot, by bike, by transit and by taxi stay straight lines, and so does a car trip that the run did not assign.
+
 ## Chance
 
 A few percent on a small road can be chance, as the trips are those of the sampled households. The large roads and lines tell more. A run of several
@@ -112,6 +130,7 @@ A few percent on a small road can be chance, as the trips are those of the sampl
 - **A run that assigns its trips**, with the [AequilibraE extension](extensions/aequilibrae.md). Without one, the part is not there.
 - **Where the nodes are.** Name a file with a point for each node of the network, under `map:` in `project.yaml`
   ([The places of the roads](models/inputs.md#the-places-of-the-roads)). No run reads it, so runs that you have show the map too.
+- **The run's skims**, for **Car trips on roads**. It is there when the run assigned the trips of its households.
 - **Who makes the trips**, for **Who uses it**: a run made with `by:`, as above.
 - **Where the zones are**, for **Where they live**: [the shapes of your zones, or their places](models/inputs.md#the-shapes-of-the-zones).
 - **Names, if you have them.** A column `name` in the file of your links, or in that of your transit lines, says what the list calls a road or a line. Without it,

@@ -43,6 +43,7 @@ first page, which opens and makes projects, has answers of its own (start.py).
                              the report of a calibration (calibration.py)
     GET against         a comparison with an ActivitySim run: what the last one found, and the one that goes (against.py)
     GET against/model?name=   why the first choices of one model that differ came out as they did
+    GET data/check      the check of the input data: the one that goes, and what the last one found (checking.py)
     GET get             the command that brings missing files that the app started last: how it goes, or went (getting.py)
     GET dashboard?base=&runs=a,b&filters={table: expression}&anyway=a   runs beside a base, for the Results screen
     GET dashboard/...   runs, reading, columns, values, rows, spread, could, map, beside: what else that screen asks (dashboard.py)
@@ -77,6 +78,7 @@ first page, which opens and makes projects, has answers of its own (start.py).
     POST own            save a scenario as a project of its own, beside this one: {name, as, along: with those that start from
                              it, inputs: with a copy of the input files} (own_project.py)
     POST against        start `choicegraph compare activitysim` ({output, base_seed, model}); {stop: true} stops it
+    POST data/check     start `choicegraph check --data` ({scenario}: whose data, none for the project's); {stop: true} stops it
     POST get            start the project's command for missing files ({name, command}: as the page showed it); {stop: true} stops
                              it; {close: true} forgets the one that ended, and {close: true, remove: true} removes what it left
     POST folder         open the project's folder in Finder, or what the computer has for it (own_folder.py)
@@ -109,6 +111,7 @@ from . import (
     calibration_edit,
     calibration_setup,
     carry,
+    checking,
     dashboard,
     disk_page,
     estimation_edit,
@@ -245,6 +248,8 @@ class Answers:
                 return files_page.text_of(ws, name)
             case "against":
                 return against.shown(ws)
+            case "data/check":
+                return checking.shown(ws)
             case "get":
                 return ws.getting.status()
             case "against/model":
@@ -316,6 +321,8 @@ class Answers:
                 return own_folder.opened(ws.root)
             case "against":
                 return ws.against.stop() if body.get("stop") else ws.against.start(body)
+            case "data/check":
+                return ws.checking.stop() if body.get("stop") else ws.checking.start(body)
             case "get":
                 if body.get("close"):
                     return ws.getting.close(remove=bool(body.get("remove")))

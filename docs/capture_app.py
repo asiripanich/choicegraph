@@ -162,7 +162,7 @@ GROUPS = {
     ),
     "roads": Group(
         (("capture_roads.py", "WORK/roads/project", "OUT"), ("capture_chat_map.py", "WORK/roads/project", "OUT")),
-        "_static/chat-map ui-roads ui-roads-homes ui-roads-link ui-roads-who ui-roads-who-link",
+        "_static/chat-map ui-roads ui-roads-homes ui-roads-link ui-roads-who ui-roads-who-link ui-household-roads ui-household-ways",
         bay_area,
     ),
     "brisbane": Group(
