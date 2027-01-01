@@ -7,6 +7,7 @@ is for tools, notebooks and the Python steps a package declares.
 | I want to | Go to |
 | --- | --- |
 | open a project, run it, reopen a saved run, read the choice log | [Run and read a project](run.md) |
+| calibrate or estimate, and read what came out as tables | [Calibrate and estimate](fit.md) |
 | compute one model on the tables as they stand | [Compute one model](model.md) |
 | write my own Python step | [Write your own step](step.md) |
 | write an extension: a kind or a `use:` step | [Write an extension](extend.md) |
@@ -18,6 +19,7 @@ is for tools, notebooks and the Python steps a package declares.
 :maxdepth: 1
 
 run
+fit
 model
 step
 extend

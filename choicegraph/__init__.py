@@ -10,6 +10,8 @@ except _NotInstalled:  # run from a source tree that is not installed
 from .kernels import cache as _cache  # noqa: F401  first: it points Numba at its cache before any kernel is defined
 
 # isort: split
+from .core.calibrating import CalibrationResult, calibrate, load_calibration
+from .core.estimating import EstimationResult, compare_specifications, estimate, load_estimation
 from .core.launch import NotRun, RunResult, run
 from .core.project import (
     Project,
@@ -35,7 +37,14 @@ __all__ = [
     "ChoiceLog",
     "Project",
     "RunResult",
+    "CalibrationResult",
+    "EstimationResult",
+    "calibrate",
+    "compare_specifications",
+    "estimate",
     "load",
+    "load_calibration",
+    "load_estimation",
     "resume",
     "run",
 ]

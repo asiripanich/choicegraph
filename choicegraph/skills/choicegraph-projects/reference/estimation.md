@@ -26,6 +26,8 @@ $ choicegraph run my_project --scenario modes_estimated   # try the new values
 $ choicegraph estimate modes my_project --accept          # make them the project's own
 ```
 
+In a notebook, [`cg.estimate`](https://cg.amarin.dev/stable/api/fit.html) does the same and returns the coefficients and the fit as tables.
+
 
 | To fit | Read first |
 | --- | --- |

@@ -44,10 +44,8 @@ import polars as pl
 
 from . import __version__, schema
 from ._near import near
-from .core import agent_skills, examples, new, own_files, prune, status
+from .core import agent_skills, calibrating, examples, new, own_files, prune, status
 from .core.calibration import calibrate, observed
-from .core.calibration.progress import GOES_ON, Progress
-from .core.calibration.solve import reason_text
 from .core.check import render, tables_page, trace
 from .core.check.graph import describe
 from .core.check.problems import Problem
@@ -57,11 +55,9 @@ from .core.estimation import estimate, estimation
 from .core.launch import (
     NotRun,
     RunRequest,
-    Saved,
     execute,
     option_pairs,
     package_list,
-    refuse_unready,
     say_extends,
     say_local,
 )
@@ -72,21 +68,18 @@ from .core.parallel import budget
 from .core.parallel.block_plan import make_plan
 from .core.project import Project
 from .core.reporting.colour import mark, show
-from .core.reporting.progress import FILE as EVENTS, working
-from .core.reporting.words import few, note, problem, said, signed, ticked, warnings_as_notes
+from .core.reporting.words import few, note, problem, said, warnings_as_notes
 from .core.saved import passes, review, runs, seeds, study_runs, why, why_words
 from .core.saved.against import nearest, read_against
 from .core.settings import calibration, extends, scenarios
 from .core.settings.options import check as check_options
 from .core.settings.project_decl import ProjectDecl
 from .core.side_by_side import listed, run_each
-from .core.tables import targets
 from .core.world.catalog import INPUTS_OPTION, SKIMS_OPTION
 from .engine import compile_model
 from .errors import ChoicegraphError, DataError, SpecError
 from .kernels import cache, worth
 from .machine import cores, files, interrupt, limits
-from .machine.memory import memory
 from .spec_files import load_spec
 
 CORES_HELP = (
@@ -474,124 +467,14 @@ def add_calibrate(commands: argparse._SubParsersAction) -> None:
 
 def cmd_calibrate(args) -> int:
     """`choicegraph calibrate NAME`: move the coefficient rows a calibration file names until its targets are
-    met, and keep the result as the scenario of its name (core.calibration.calibrate)."""
-    # a mistake in what is asked is refused (exit code 2, said on stderr, as every command's: main)
-    cal = calibration.read(ProjectDecl.load(args.project).chain, args.calibration)
-    decl = ProjectDecl.load(args.project, flow=cal.flow)
-    name = args.name or cal.name
+    met, and keep the result as the scenario of its name (core.calibrating)."""
     if args.accept:
-        for line in calibrate.accept(decl, cal, runs.run_folder(decl.root, name)):
+        for line in calibrating.accept(args.project, args.calibration, args.name):
             show(line)
         return 0
     options = option_pairs(args.option, "--option")
-    folder = runs.run_folder(decl.root, name)
-    done = Progress.read(folder) if args.resume else None
-    if args.resume and done is None:
-        raise SpecError(f"calibrate {cal.name} --resume: {folder} holds no pass of a calibration to carry on from")
-    if done is not None:
-        options = {**done.asked["options"], **options}
-    # everything the files say is checked first: a mistake in one leaves the earlier calibration's result as it is
-    calibration.scenario(decl.root, cal.name).free()
-    graph = describe(args.project, None, options, flow=cal.flow)
-    problems: list = graph.problems
-    if not problems:
-        cal = observed.worked_out(decl, cal)
-        light = Project(decl, None, options, build=False)
-        light.graph = graph
-        at, problems = calibrate.problems(light, cal)
-        if done is not None and at is not None:
-            done.check(at, options, args.passes or cal.passes)
-    if problems:
-        raise NotRun("check found problems, so nothing was run:", problems)
-    if done is None:  # one that carries on starts from a checkpoint
-        refuse_unready(graph)
-    saved = Saved(RunRequest(project=args.project, name=name, flow=cal.flow, options=options), decl)
-    try:  # the run this one replaces is set aside; a run of the name that is still going is refused
-        saved.begin()
-    except BaseException:
-        saved.end("failed")  # puts the run it was to replace back
-        raise
-    # the last result stays until this one is done: put back if this run is stopped or fails
-    previous = calibrate.Previous.keep(decl.root, cal.name, saved)
-    if previous.recovered:
-        print(f"the scenario of calibration {cal.name}, left aside by a run that was killed, was put back first")
-    assert saved.folder is not None
-    own = saved.folder / calibrate.FOLDER
-    shutil.rmtree(own, ignore_errors=True)  # an earlier calibration's, now replaced
-    work = own / "work"
-    if done is not None:  # what it did stays there also when this run is stopped before its first pass ends
-        done.write(own)
-    began, t = runs.now(), time.perf_counter()
-    try:
-        with working(None, events=saved.folder / EVENTS):  # its passes' steps, for programs that follow the run
-            result = calibrate.run(
-                decl, cal, work, passes=args.passes, run_id=name, into=saved.folder, keep=own, done=done, **options
-            )
-        project = result.project
-        project.name = saved.name
-        shutil.rmtree(saved.folder / runs.CONFIG, ignore_errors=True)  # save writes the calibrated project's own
-        project._save_over(saved.folder)
-        out = calibrate.write(result, saved.folder)
-        if not project.plan.loops:  # a loop's road times are files of the pass that made them: kept with it
-            shutil.rmtree(work, ignore_errors=True)
-        best = result.passes[result.kept - 1]
-        inside, rows = best.inside, best.rows  # of those not left out
-        took = mark("good", f"done in {time.perf_counter() - t:.1f} s")
-        met = mark("good" if inside == rows else "care", f"{inside} of {rows}")
-        show(f"{took} after {len(result.passes)} passes: {met} target rows inside ({reason_text(result.reason)})")
-        for shift, value in zip(result.plan.shifts, result.x):
-            at_limit = value <= shift.lo + 1e-9 or value >= shift.hi - 1e-9
-            show(
-                f"  {shift.name}: {signed(f'{value:+.4f}', value)}{mark('care', ' (at its limit)' if at_limit else '')}"
-            )
-        page = mark("next", str(out / "report.html"))
-        show(f"saved the calibrated run to {saved.folder}; what the calibration did is in {page}")
-        drawn = targets.lines_of(saved.folder)
-        if drawn:
-            show("as the saved run drew them (a drawn value differs from its expected one by drawing noise):")
-        for text in drawn:
-            show(f"  targets: {text}")
-        if result.scenario is not None:
-            where = result.scenario.relative_to(decl.root).as_posix()
-            show(
-                ticked(
-                    f"the shifts are the scenario {cal.name} ({where}): `choicegraph run --scenario {cal.name}` runs "
-                    f"them, `choicegraph calibrate {cal.name} --accept` makes them the project's own"
-                )
-            )
-        else:
-            print("no coefficient moved, so no scenario was written")
-        saved.end("finished", peak=memory().peak)
-        previous.drop()
-    except BaseException as exc:
-        with interrupt.held():  # pressed twice, or asked again by the app: the last result would be left half put back
-            try:
-                saved.over(exc)
-            finally:
-                saved.close()
-                kept = previous.kept
-                previous.restore()
-                if kept:
-                    print(f"the last result of calibration {cal.name} is put back as it was", flush=True)
-                _say_resume(folder, cal, name, began, args.passes)
-        return 1
-    finally:
-        saved.close()
-    return 0
-
-
-def _say_resume(folder: Path, cal: calibration.Calibration, run: str, began: str, asked: int | None) -> None:
-    """After a calibration that began then has stopped: how to carry on, when a pass of it was done."""
-    try:
-        done = Progress.read(folder)
-    except SpecError:
-        return
-    if done is not None and done.reason in GOES_ON and done.when >= began:
-        how = f"choicegraph calibrate {cal.name} --resume" + (f" --name {run}" if run != cal.name else "")
-        if asked and done.passes >= cal.passes:  # without it, no pass would follow
-            how += f" --passes {asked}"
-        passes = "1 pass is" if done.passes == 1 else f"{done.passes} passes are"
-        show(f"its {passes} kept: {mark('next', how)} carries on from there")
+    done = calibrating.execute(args.project, args.calibration, args.name, options, args.passes, args.resume)
+    return 0 if done.error is None else 1
 
 
 def add_new(commands: argparse._SubParsersAction) -> None:

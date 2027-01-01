@@ -16,6 +16,11 @@ can change between releases, and no compatibility shims are kept.
 - **Turns can take time or be banned.** `turns: {minutes: ..., banned: ...}` in `aequilibrae.assign` and `aequilibrae.free_flow` names columns of a new table, `turns`, such as the wait to turn across the traffic. Drivers choose their paths by it, and the time skims have it ([Turns](docs/extensions/aequilibrae.md#turns)).
 - **An empty road can take another time in each period.** `{period}` works in the column names of `links:` and `bpr:` too, such as `time: "time_{period}"`.
 
+### Calibrate and estimate
+
+- **Calibrate and estimate from Python.** `cg.calibrate("myregion", "work_modes")` and `cg.estimate("myregion", "modes")` do what the two commands do, and return the targets, the coefficients and the fit as tables. The new coefficients wait in a scenario until `accept()`, and
+  `load_calibration` and `load_estimation` open a result again. `compare_specifications` lists the specifications of an estimation ([Calibrate and estimate](docs/api/fit.md)).
+
 ## 0.7.0 (2027-01-01)
 
 ### Results that change

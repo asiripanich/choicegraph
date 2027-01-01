@@ -29,6 +29,8 @@ $ choicegraph run my_project --scenario modes_estimated   # try the new values
 $ choicegraph estimate modes my_project --accept          # make them the project's own
 ```
 
+In a notebook, [`cg.estimate`](api/fit.md) does the same and returns the coefficients and the fit as tables.
+
 (tours-in-rounds)=
 (vehicles)=
 (choices-made-together)=

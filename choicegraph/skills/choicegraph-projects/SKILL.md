@@ -206,6 +206,8 @@ Check it with `choicegraph check . --calibration NAME` (it writes every paramete
 read `runs/NAME/calibration/report.html`. The result is the scenario `NAME`; nothing in the project changes until `choicegraph calibrate NAME --accept`, which
 writes the project's own coefficients CSV, or, for a parent's or an extension's CSV, `coefficients/<model>.csv` with the moved rows, named under
 `coefficients:` in project.yaml. Try one on a few households with `--sample 10%`; write counts for the whole population, as a sample's are held to its share.
+In Python, `cg.calibrate(PROJECT, NAME)` and `cg.estimate(PROJECT, NAME)` return the tables of what was found (`.targets`, `.coefficients`), and `.accept()` of
+the result is `--accept`: call it only when the user asks.
 One that was stopped, or used up its passes, goes on with `choicegraph calibrate NAME --resume` (`--passes N` counts the ones done too), also after a target
 was changed. At the end it says how far each shift could be off before the targets showed it (`could_be_off` in `shifts.csv`), and warns of those the targets
 barely hold: **tell the user of these, even when every target is met**, as another value would meet them too. Add a target that tells them apart, or leave one
