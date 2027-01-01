@@ -28,7 +28,7 @@ CITY = (0.51, 0.57)  # where the city is on the map of the whole region, as shar
 
 def lay_under(page: Page, ground: str) -> None:
     """Pick the map under the zones."""
-    page.get_by_role("button", name="Base map").click()
+    page.get_by_role("button", name="Map layers").click()
     page.get_by_role("radio", name=ground, exact=True).check()
     page.keyboard.press("Escape")
 
@@ -56,7 +56,7 @@ def main(project: Path, run: str, out: Path, chromium: str | None = None) -> Non
         page.locator("main").screenshot(path=path)
         smaller(path)
         card = page.locator(".cmap-both")
-        page.get_by_role("button", name="Base map").click()
+        page.get_by_role("button", name="Map layers").click()
         card.screenshot(path=out / "ui-base-map.png")
         smaller(out / "ui-base-map.png")
         page.get_by_role("radio", name="Quiet, dark").check()

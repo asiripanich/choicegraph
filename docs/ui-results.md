@@ -218,7 +218,7 @@ In a terminal, use [`choicegraph explain`](explain.md).
 ```
 
 - **The bar** counts adults and, by the child with a balloon, children. Point at it for words.
-- **The map** has a line for each trip, in its person's colour, and can put [car trips on roads](ui-roads.md#one-households-car-trips).
+- **The map** has a line for each trip, in its person's colour, and the layers button can put [car trips on roads](ui-roads.md#one-households-car-trips). On a phone, pinch or tap twice to come nearer.
 - **The timeline** has a row for each person: a dark block is a trip, a pale one a stay, and an upright line joins those who go out together. **Play the day** moves everybody.
 - **The panel** says what each person does at that time, and which choices were the least likely.
 - **Click a person** for their day alone, and a place or a trip to see why it was chosen.

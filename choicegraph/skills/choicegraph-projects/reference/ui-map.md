@@ -18,7 +18,7 @@ they live.
 | pale blue or orange | the change could be chance |
 | white | no change, or nobody there |
 
-A quiet map of the place lies under the colours, as in the picture. **Base map** has others: a dark one, OpenStreetMap, your own, or none ([A map under the results](https://cg.amarin.dev/stable/ui-base-map.html)).
+A quiet map of the place lies under the colours, as in the picture. **Base map**, in the layers button, has others: a dark one, OpenStreetMap, your own, or none ([A map under the results](https://cg.amarin.dev/stable/ui-base-map.html)).
 
 ## Pick what it shows
 

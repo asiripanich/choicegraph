@@ -303,7 +303,7 @@ has no file of its own at that path. The [MTC starter](quickstart.md) has a `map
 
 ### A map under the zones
 
-**Base map**, a button on every map of the app, lays a map of the place under the zones: a quiet one, light or dark, OpenStreetMap, or one from an
+**Base map**, in the layers button of every map of the app, lays a map of the place under the zones: a quiet one, light or dark, OpenStreetMap, or one from an
 address of your own ([A map under the results](https://cg.amarin.dev/stable/ui-base-map.html)). For that the app needs to know where on the earth the zones are. A file in degrees, or in the
 coordinates of web maps, says it by itself. For other flat maps, such as UTM or State Plane, install pyproj beside choicegraph: `pip install pyproj`.
 
