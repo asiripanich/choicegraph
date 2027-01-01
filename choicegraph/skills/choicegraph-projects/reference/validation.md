@@ -6,6 +6,7 @@
 [calibration](calibration.md) nor [estimation](estimation.md) used.** You say what to compare and how far off it may be. It
 runs no model and moves no coefficient.
 
+
 ![Data A sets the coefficients by estimation and calibration. Then the base is run, and choicegraph validate compares it with data B, which was not used, against your limits](https://cg.amarin.dev/stable/_images/validation.svg)
 
 Only the base model is validated. A scenario is a forecast that no observed data describe, so its run is refused.

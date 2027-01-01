@@ -358,6 +358,15 @@ VIDEOS = (
         commit="41a3e113249c5bee45f53a2967ff2cff201151d6",
     ),
     Video(
+        "validate",
+        "Validate your base model",
+        "1:32",
+        "validation",
+        "Compare the base run with shares and traffic counts that no calibration used, each with a limit of your own.",
+        recorded="Recorded with the development version, January 2027",
+        commit="f6803b106e77f7cc97155e0435cc3b8c2cf8fc3c",
+    ),
+    Video(
         "carry-on-a-calibration",
         "Carry on a calibration that stopped",
         "1:05",
