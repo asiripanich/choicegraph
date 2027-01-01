@@ -50,8 +50,8 @@ VIDEOS = (
         "1:32",
         "index",
         "Halve the fares and make driving dearer across the Bay Area: how fast it runs, who gains, how sure that is.",
-        "Made in December 2026, with choicegraph 0.6",
-        commit="c2708471dc0a9e60ac0d89bb3098634d0853859e",
+        "Made in December 2026 with choicegraph 0.6; run times of choicegraph 0.7",
+        commit="e1d60a6de2934e3a9e22a43001c369a9c2bdb0da",
     ),
     Video(
         "getting-started",

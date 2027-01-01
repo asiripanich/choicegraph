@@ -14,7 +14,7 @@
 # new one, add here:  kept: {at: "0.7", why: ...}
 readme_video:
   name: promo
-  kept: {at: "0.7", why: "its screens are of 0.6; the run times in it were drawn again for 0.7"}
+  kept: {at: "0.7", why: "its screens are of 0.6; only the scene with run times was drawn again for 0.7"}
 
 runs:
   release-bay-area:
