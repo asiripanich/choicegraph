@@ -6,6 +6,7 @@ import { first, plural } from "./common.js";
 import { CalibrateForm } from "./calibrate.js";
 import { EstimateForm } from "./estimate.js";
 import { Got, ToGet, useGetting } from "./getting.js";
+import { CheckFirst } from "./data-check.js";
 import { Problems } from "./problems.js";
 import { CHECKPOINTS, COLD, given, Rare } from "./run-rare.js";
 import { OnlyChanged, StartAt, withPlaces } from "./run-from.js";
@@ -124,6 +125,7 @@ function Runs({ data, form, setForm, flows, chosen, choose, reads, send, toStudy
     ${asks ? html`<div class="fit bad" role="alert">The results saved in ${listed} are deleted once the new ${way.length > 1 ? "runs finish" : "run finishes"}.
       ${alone ? html` To keep them, give the new run another name, such as <span class="mono">${would.free}</span>.` : " To keep one of them, run that one by itself, under another name."}${" "}
       <button class="slink" onClick=${() => setAsking(null)}>Keep ${way.length > 1 ? "them all" : "them"}</button></div>` : null}
+    <${CheckFirst} things=${form.things} />
     <div class="run-tools"><button class="btn strong" disabled=${off} onClick=${press}>${
       !ask ? "Tick what to run" : asks ? way.length > 1 ? `Replace these ${way.length} runs` : `Replace ${run(way[0])}` : !would || would.runs === 1 ? "Start the run" : would.runs ? `Start ${would.runs.toLocaleString("en")} runs` : "All its runs are there"}</button></div>
     ${would && would.expected && ask && !wrong ? html`<${Expected} ...${would.expected} runs=${would.runs} />` : null}
