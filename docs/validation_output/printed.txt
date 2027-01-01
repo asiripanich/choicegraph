@@ -1,0 +1,9 @@
+$ choicegraph validate
+validation: 3 of 4 independent measures inside their limits
+  outside  cars         1.52 of its limit
+  inside   screenlines  0.51 of its limit
+  inside   sites        0.99 of its limit
+  inside   hourly       0.10 of its limit
+used in calibration or estimation, not counted above:
+  inside   work_modes   0.02 of its limit
+report: runs/base/validation/report.html
