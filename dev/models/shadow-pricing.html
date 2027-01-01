@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/6690de9e969106a50e1a79c11708b657b0b37f31">6690de9</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/b41a27f966e54fdc50857411a9497b83bb8ca7dd">b41a27f</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -462,6 +462,12 @@ workers than jobs, more pupils than school places. Shadow pricing fixes that wit
 number per zone and segment, the shadow price, added to each zone's utility as the
 term <code class="docutils literal notranslate"><span class="pre">shadow_price</span></code>. A negative price makes a full zone less attractive; the method
 finds the prices that bring each zone's choosers in line with its supply.</p>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="../_static/video/shadow-pricing.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/b7ea06151f20fbf534f35b90952246ffdfbe04fd/videos/shadow-pricing.mp4" aria-label="Video: Shadow pricing: four ways to fill a school, 5:21"></video>
+<figcaption><strong>Video, 5:21.</strong> How ctramp, daysim, simulation and expected find their prices, on a made-up town and on 10,000 Bay Area households, and which to use. Recorded with choicegraph 0.6.0, January 2027, with a made-up town and ActivitySim&#x27;s example data; the voice is computer-generated,
+and every sentence is also on screen. <a href="../videos.html">All videos</a></figcaption>
+</figure>
 <p><strong>Coming from ActivitySim:</strong> ActivitySim's three methods (<code class="docutils literal notranslate"><span class="pre">ctramp</span></code>, <code class="docutils literal notranslate"><span class="pre">daysim</span></code> and <code class="docutils literal notranslate"><span class="pre">simulation</span></code>) are here, set in a
 <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> block of the location model's own spec in place of <code class="docutils literal notranslate"><span class="pre">shadow_pricing.yaml</span></code>, which the
 <a class="reference internal" href="../import-activitysim.html#shadow-prices"><span class="std std-ref">import</span></a> writes for you. A fourth,
