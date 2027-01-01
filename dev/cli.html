@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/30e14801dc72ff9059af7ab92887c828422dcf1b">30e1480</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3c722de879147b998d2ddeaade8d57d8db4e6fcd">3c722de</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -1699,6 +1699,32 @@ and builds the skim store if it is not there yet.</p>
 </div>
 <p>In a file or a pipe it prints <a class="reference internal" href="run-output.html#the-time-and-memory-of-each-step"><span class="std std-ref">a row for each step</span></a> instead. Either way those rows are in
 <code class="docutils literal notranslate"><span class="pre">run.log</span></code>, in <a class="reference internal" href="run-output.html"><span class="std std-doc">the run's folder</span></a>.</p>
+<p><strong>Compiled kernels.</strong> Before its first step, a run makes sure that the <a class="reference internal" href="performance.html#compiled-kernels"><span class="std std-ref">compiled kernels</span></a> of its models are
+ready. It only compiles the ones that the cache lacks:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>the run</p></th>
+<th class="head"><p>what happens to the kernels</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>the first run, or after a model's rules change</p></td>
+<td><p>the missing kernels compile in the background while the data loads; the run waits for them before its first step</p></td>
+</tr>
+<tr class="row-odd"><td><p>any later run</p></td>
+<td><p>they are loaded from the cache, and nothing compiles</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--from</span></code> (carrying on from a checkpoint)</p></td>
+<td><p>the same as any run</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--no-compile</span></code></p></td>
+<td><p>nothing compiles ahead; a kernel compiles when a step first needs it</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><a class="reference internal" href="#compile"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compile</span></code></a> does the compiling ahead of time, without a run.</p>
 <p><strong>What to run</strong></p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
