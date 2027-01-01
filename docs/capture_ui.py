@@ -1,5 +1,5 @@
-"""Take the pictures of the browser app that docs/ui.md, docs/ui-start.md, docs/ui-model.md, docs/ui-scenarios.md, docs/ui-studies.md, docs/ui-run.md, docs/ui-results.md,
-docs/ui-whole-model.md, docs/import-check.md and docs/cli.md show. docs/capture_app.py says which these are, and which script takes the others.
+"""Take the pictures of the app that docs/ui.md, docs/ui-start.md, docs/ui-model.md, docs/ui-scenarios.md, docs/ui-studies.md, docs/ui-run.md, docs/ui-results.md,
+docs/import-check.md and docs/cli.md show. docs/capture_app.py says which these are, and which script takes the others.
 
     uv run --group browser python docs/capture_ui.py DATA OUT_DIR [CHROMIUM]
 
@@ -28,6 +28,7 @@ from pathlib import Path
 import polars as pl
 from playwright.sync_api import Page, sync_playwright
 
+from choicegraph.ui import own_folder
 from choicegraph.ui.server import App
 from choicegraph.ui.workspace import Workspace
 
@@ -70,7 +71,7 @@ class Camera:
         self.page.set_viewport_size({"width": self.width, "height": height})
         self.page.goto("about:blank")
         self.page.goto(self.address + place)
-        self.page.get_by_text(re.compile("Every step fits|problems? found")).first.wait_for()
+        self.page.get_by_text(re.compile("problems? found")).first.wait_for()
 
     def screen(self) -> bytes:
         self.page.get_by_text(re.compile("^Checking")).first.wait_for(state="hidden")
@@ -91,6 +92,25 @@ class Camera:
         print(name)
 
 
+def disk_space(camera: "Camera", data: Path, folder: Path) -> None:
+    """The Disk space page of a project with a base run that keeps its checkpoints, a scenario's run, and a run that failed."""
+    folder.mkdir()
+    project = new(folder, "disk_region", data, settings="")
+    (project / "scenarios").mkdir(exist_ok=True)
+    (project / "scenarios" / "dearer_fuel.yaml").write_text("constants: {costPerMile: 30}\n", encoding="utf-8")
+    for words in (("--checkpoint", "all"), ("--scenario", "dearer_fuel"), ("--name", "first_try")):
+        command(project, "run", *words).wait()
+    record = project / "runs" / "first_try" / "run.json"
+    meta = json.loads(record.read_text(encoding="utf-8"))
+    record.write_text(json.dumps({**meta, "status": "failed"}), encoding="utf-8")
+    camera.serve(project)
+    camera.go("project/disk", height=760)
+    camera.page.get_by_role("checkbox", name=re.compile("failed or stopped")).check()
+    camera.page.get_by_role("checkbox", name=re.compile("Tables and choices")).check()
+    camera.page.get_by_role("button", name=re.compile(r"Free (about )?\d")).wait_for()
+    camera.shoot("ui-project-disk")
+
+
 def type_number(page: Page, label: str, number: str) -> None:
     page.wait_for_timeout(500)  # the page may still be reading the files again after the last edit
     page.get_by_role("textbox", name=label).first.fill(number)
@@ -104,6 +124,11 @@ def models(camera: Camera) -> None:
     camera.go("activitysim.tour_mode_choice")
     page.get_by_role("button", name=re.compile("^A car for every worker")).click()
     camera.shoot("ui")
+    page.emulate_media(color_scheme="dark")
+    camera.go("activitysim.tour_mode_choice")
+    page.get_by_role("button", name="Light or dark").click()
+    camera.shoot("ui-dark")
+    page.emulate_media(color_scheme="light")
     camera.go("activitysim.tour_mode_choice")
     page.get_by_role("button", name=re.compile("^Travel time and cost")).click()
     page.get_by_role("button", name="ivt: show what it is", exact=True).click()
@@ -113,6 +138,9 @@ def models(camera: Camera) -> None:
     camera.go("activitysim.tour_mode_choice", height=850)
     page.get_by_role("button", name=re.compile(r"^Nests")).click()
     camera.shoot("ui-nests")
+    camera.go("activitysim.auto_ownership")
+    page.get_by_role("button", name=re.compile(r"^Alternatives")).click()
+    camera.shoot("ui-option-formula")
     camera.go("activitysim.mandatory_tour_scheduling_work")
     camera.shoot("ui-hours")
     camera.go("activitysim.trip_purpose")
@@ -138,7 +166,7 @@ def edits(camera: Camera) -> None:
     page.get_by_role("button", name="1 problem found").wait_for()
     camera.go("activitysim.school_location")
     page.get_by_role("button", name=re.compile("^Settings")).click()
-    type_number(page, "Rounds at most", "20")
+    type_number(page, "Iterations at most", "20")
     page.get_by_text("2 things changed").wait_for(timeout=5000)
     page.get_by_role("button", name="More about this step").click()
     camera.shoot("ui-steps")
@@ -152,9 +180,9 @@ def edits(camera: Camera) -> None:
     page.get_by_role("button", name="Revert all").click()
     page.get_by_text("Everything is back as it was").wait_for()
     camera.go("activitysim.cdap", height=760)
-    page.get_by_role("button", name=re.compile("^Together")).click()
-    page.get_by_role("button", name="Add a number").click()
-    new = page.get_by_role("group", name="A new number")
+    page.get_by_role("button", name=re.compile("^Interactions")).click()
+    page.get_by_role("button", name="Add a coefficient").click()
+    new = page.get_by_role("group", name="A new coefficient")
     new.get_by_label("All of them choose").select_option("H")
     for n, who in enumerate(("1", "7", "8"), start=1):  # a worker, a school child and a preschool child
         new.get_by_label(f"Person {n}").select_option(who)
@@ -191,28 +219,31 @@ def settings(camera: Camera, project: Path) -> None:
     page.evaluate("document.activeElement.blur()")
     camera.shoot("ui-project-data")
     page.get_by_role("button", name="Undo Households").click()
-    camera.go("project/constants", height=770)
+    camera.go("project/constants", height=800)
     type_number(page, "costPerMile", "21")
     camera.shoot("ui-project")
-    camera.go("project/run", height=600)
+    camera.go("project/simulation", height=660)
     page.get_by_role("button", name="Explicit error terms").click()
     page.get_by_text("was Monte Carlo draws").wait_for()
-    camera.shoot("ui-project-run")
-    camera.go("project/keep", height=560)
-    page.get_by_role("button", name="The latest step").click()
-    page.get_by_text("was None", exact=True).wait_for()
+    camera.shoot("ui-project-simulation")
+    camera.go("project/keep", height=760)
+    page.get_by_label("Checkpoints").select_option(label="The latest step")
+    page.get_by_text("was Automatic", exact=True).wait_for()
     camera.shoot("ui-project-keep")
-    camera.go("project/machine", height=930)
+    camera.go("project/size", height=760)
     type_number(page, "Memory a run may use", "80%")
-    page.get_by_label("Households").first.select_option(label="A number")
-    camera.shoot("ui-project-machine")
-    camera.go("project/run")
+    page.get_by_label("Households here").first.select_option(label="A number")
+    page.get_by_role("button", name="Undo Households here").wait_for()
+    camera.shoot("ui-project-size")
     page.get_by_label("Households", exact=True).last.fill("1000")
     page.keyboard.press("Enter")
     page.get_by_role("button", name="Undo Households").wait_for()
     camera.go("project/files/project.yaml", height=760)
     page.get_by_role("button", name="Next change").click()
     camera.shoot("ui-project-files")
+    page.get_by_role("banner").get_by_role("button", name="Open folder").hover()
+    shown = {"x": 0, "y": 0, "width": 760, "height": 52}
+    page.screenshot(path=camera.out / "ui-open-folder.png", clip=shown)
     page.get_by_role("button", name="Edit as text").click()
     text = page.get_by_label("The text of project.yaml")
     text.fill(text.input_value().replace("method: eet", "method: explicit"))
@@ -260,7 +291,7 @@ def term_lines(camera: Camera) -> None:
     page.get_by_role("button", name="Switch on: 2 drivers").wait_for()
     page.get_by_role("button", name="3 drivers", exact=True).click()
     page.get_by_role("button", name="Copy term 1").click()
-    page.get_by_text("Gets a number of its own").wait_for()
+    page.get_by_text("Gets a coefficient of its own").wait_for()
     page.keyboard.type("5")
     page.mouse.move(0, 0)
     camera.shoot("ui-term-lines")
@@ -378,11 +409,11 @@ def few_need(camera: Camera, project: Path, data: Path) -> None:
         command(project, "run", ".", "--mode", "fractional", "--name", name).wait()
     camera.serve(project)
     camera.go("run", height=850)
-    page.get_by_role("button", name="Rarely needed").click()
+    page.get_by_role("button", name="More settings").click()
     page.get_by_role("checkbox", name="The project as it is").uncheck()
     page.get_by_role("checkbox", name="dearer_second_car").check()
     page.get_by_label("Scenarios start from").select_option("last_week")
-    page.get_by_label("Choices").select_option("shares")
+    page.get_by_label("Result").select_option("probabilities")
     page.get_by_text("--base last_week --mode fractional").wait_for()
     page.get_by_role("button", name="Start the run").scroll_into_view_if_needed()
     camera.shoot("ui-run-rare")
@@ -481,8 +512,10 @@ def first_page(camera: Camera, home: Path) -> None:
             held = app.start.recent.all()
             app.start.recent.file.write_text(json.dumps([{**held[0], "when": time.time() - days * 86400}, *held[1:]]))
         threading.Thread(target=app.serve_forever, daemon=True).start()
-        page.set_viewport_size({"width": 1360, "height": 860})
+        page.set_viewport_size({"width": 1360, "height": 1035})  # tall enough for the list of examples
         page.goto(app.url)
+        page.get_by_role("radio", name=re.compile("^Brisbane")).check()
+        page.get_by_role("form", name="From a starter").get_by_label("Name").fill("my_brisbane")
         asim = page.get_by_role("form", name="From ActivitySim")
         asim.get_by_label("Configs folder", exact=True).fill("~/asim/configs")
         asim.get_by_label("Name").fill("our_region")
@@ -521,17 +554,6 @@ def against_activitysim(camera: Camera, folder: Path) -> None:
     why.wait_for(timeout=120_000)
     page.wait_for_timeout(500)
     why.screenshot(path=camera.out / "ui-against-model.png")
-
-
-def whole_model(camera: Camera, project: Path) -> None:
-    """The Explain tab on a whole model: who drives alone and who does not, and what it takes for more of them to."""
-    page = camera.page
-    command(project, "run", ".").wait()
-    camera.serve(project)
-    camera.go("explain/base/model/tour_mode_choice/0?part=parking&times=0.5", height=700)
-    page.get_by_text("would take another option").wait_for()
-    page.get_by_text("What sets them apart").wait_for()
-    camera.shoot("ui-whole-model")
 
 
 FASTER = """description: trains and buses 20% quicker
@@ -606,7 +628,7 @@ def study(camera: Camera, project: Path) -> None:
     (project / "project.yaml").write_text(of_all, encoding="utf-8")
     camera.serve(project)
     camera.go("scenarios", height=740)
-    page.get_by_role("button", name="New study").click()
+    page.get_by_role("button", name="New uncertainty study").click()
     page.get_by_label("Name of the study").fill("fuel_and_time")
     page.get_by_role("button", name="Make it").click()
     type_number(page, "costPerMile in fuel_and_time", "-20% to +50% called fuel")
@@ -636,6 +658,7 @@ def study(camera: Camera, project: Path) -> None:
 
 def main(data: Path, out: Path, chromium: str | None = None) -> None:
     folder = Path(tempfile.mkdtemp())
+    own_folder._why_not = lambda: ""  # as on a computer with a desktop
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=chromium)
         page = browser.new_context(device_scale_factor=2).new_page()
@@ -659,11 +682,11 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         edits(camera)
         settings(camera, project)
         saved_tables(camera, project)
+        disk_space(camera, data, folder / "disk")
         only_what_changed(camera, project)
         few_need(camera, folder / "segments", data)
         phone = browser.new_context(device_scale_factor=2, has_touch=True, is_mobile=True).new_page()
         on_a_phone(Camera(phone, out, width=402), project)
-        whole_model(camera, new(folder, "explained", data, "sample: 100%\nmethod: eet\n"))
         scenarios(camera, folder / "bay_area")
         runs(camera, folder / "loop")
         study(camera, project)

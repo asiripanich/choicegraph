@@ -200,7 +200,7 @@ def _ordinals(step, model, rows: pl.DataFrame) -> np.ndarray | None:
 
 
 def writes(model, options) -> list[str]:
-    """New rows of the table it makes, for lint and the graph."""
+    """New rows of the table it makes, for check and the graph."""
     return [options["makes"]]
 
 

@@ -13,7 +13,7 @@ your region, or see how another agency solved what you are about to model.
 The seconds are for a run of 2,000 households on 4 cores of a cloud machine, in less than 1 GB of memory. The first run of a model also compiles its
 kernels, which takes about a minute.
 
-**Without installing anything:** [five of them run in your browser](in-your-browser.md#activitysims-examples), with some of their homes.
+**Without installing anything:** [five of them run in the no-install version](in-your-browser.md#activitysims-examples), with some of their homes.
 
 ## Get one and run it
 
@@ -32,7 +32,7 @@ $ uv run choicegraph run WORK/NAME --sample 2000
 - **The others** go through [`choicegraph import activitysim`](import-activitysim.md), as your own configs would. `import_report.md` in the project
   says what became of each ActivitySim model.
 
-Leave `--sample 2000` out to run every household. `choicegraph ui WORK/NAME` opens the project in [the browser app](ui.md).
+Leave `--sample 2000` out to run every household. `choicegraph ui WORK/NAME` opens the project in [the app](ui.md).
 
 ## Read a model without building it
 
@@ -94,6 +94,21 @@ $ uv run choicegraph run WORK/NAME-larger --sample 100000
 | working from home and transit passes | [MWCOG](activitysim-models/mwcog.md), [SEMCOG](activitysim-models/semcog.md), [SANDAG](activitysim-models/sandag.md) |
 | [small zones within large ones](two-zone.md) | [PSRC](activitysim-models/psrc.md), [SEMCOG](activitysim-models/semcog.md), [SANDAG](activitysim-models/sandag.md) |
 | travel out of the region, and self-driving cars | [SANDAG](activitysim-models/sandag.md) |
+
+## Where the maps come from
+
+ActivitySim's data give each zone a number and no place. `build.py` gets the shapes from the agency that drew them, and checks them against
+the sizes that the zones table has.
+
+| Model | Shapes from | Zones here |
+| --- | --- | --- |
+| MTC, MTC extended | [Metropolitan Transportation Commission](https://github.com/BayAreaMetro/travel-model-one) | 25 |
+| ARC | [Atlanta Regional Commission](https://www.arcgis.com/home/item.html?id=19ff581cec8340bebc12f6ebb23c98d1), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), cut to these zones | 36 |
+| MWCOG | [District of Columbia](https://www.arcgis.com/home/item.html?id=c07b6b2053ed4ba8b939b581e3288a4d), the zones of the Metropolitan Washington Council of Governments, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), cut to these zones | 53 |
+| PSRC | [U.S. Census Bureau](https://www2.census.gov/geo/tiger/TIGER2010/TABBLOCK/2010/): its small zones are the census blocks of 2010 | 487 |
+| SEMCOG | [U.S. Census Bureau](https://www2.census.gov/geo/tiger/TIGER2010/TAZ/2010/), which has the agency's traffic analysis zones of 2010 | 51 large ones, for 184 small |
+
+Nobody publishes the shapes of the small zones that people choose among in SEMCOG's model. So its maps [draw the large zones](models/inputs.md#the-shapes-of-the-zones), and say so. SANDAG's model has no map yet.
 
 ## What the numbers are, and are not
 

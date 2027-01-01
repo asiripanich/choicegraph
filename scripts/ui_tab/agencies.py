@@ -2,8 +2,8 @@
 
     data      a part of the homes, always the same ones, and only the files that the model reads
     skims     the store alone, which a run would make first, as it is smaller than the files it is made from
-    map       San Francisco has the shapes of the Bay Area example, and Washington a point for each zone, from its own table. The data
-              of the others don't say where their zones are
+    map       the shapes of the zones, as examples/activitysim/zone_maps.py gets them. Those of Michigan are of its large zones. Washington
+              has a point for each zone too, from its own table, for when the server with the shapes does not answer
 
 SANDAG's is not here, since its skims alone would be a download of 180 MB, nor plain MTC, which myregion is.
 """
@@ -14,7 +14,6 @@ import importlib.util
 import re
 import shutil
 import sys
-from collections.abc import Iterable
 from pathlib import Path
 from types import ModuleType
 
@@ -74,8 +73,8 @@ def source(cache: Path, to: Path) -> Path:
     return _builder().activitysim_examples(cache, to, HOMES)
 
 
-def make(name: str, folder: Path, examples: Path, shapes: Iterable[Path] = ()) -> None:
-    """The project of a model from ActivitySim's `examples`, ready to run. shapes: the files of the Bay Area's zones."""
+def make(name: str, folder: Path, examples: Path, cache: Path) -> None:
+    """The project of a model from ActivitySim's `examples`, ready to run. cache: where the shapes of the zones are kept."""
     builder = _builder()
     builder.make_project(name, folder, examples)
     settings, inputs = folder / "project.yaml", folder / "inputs"
@@ -83,7 +82,7 @@ def make(name: str, folder: Path, examples: Path, shapes: Iterable[Path] = ()) -
     text = _once(
         text,
         "method: monte_carlo\n",
-        "method: eet  # keeps the draw of each option: what would have changed a choice\n",
+        "method: eet  # keeps the draw of each option: so that Explain shows each total utility\n",
     )
     tables = yaml.safe_load(text)["inputs"]
     _cut(inputs, tables, HOMES[name])
@@ -96,20 +95,13 @@ def make(name: str, folder: Path, examples: Path, shapes: Iterable[Path] = ()) -
         (folder / "adapters.py").unlink()
     else:
         convert_omx(omx, inputs / "skims")
-    if name == "mtc-extended":
-        shapes = list(shapes)
-        for file in shapes:
-            shutil.copy(file, inputs)
-        (shp,) = (file.name for file in shapes if file.suffix == ".shp")
-        text += (
-            f'\nmap:\n  zones: inputs/{shp}\n  id: TAZ1454\n  credit: "Zones: Metropolitan Transportation Commission"\n'
-        )
     if name == "mwcog":
         # its models can leave the sixth person of a home nothing to choose, and ActivitySim passes over such a home too
         text += "\nskip_failed_households: 1%\n"
         _on_the_earth(inputs / f"{tables['zones']['file']}.csv")
     settings.write_text(text, encoding="utf-8")
-    kept = {f"{table['file']}.csv" for table in tables.values()} | {Path(file).name for file in shapes}
+    builder.zone_maps.add(name, folder, cache)
+    kept = {f"{table['file']}.csv" for table in tables.values()} | {builder.zone_maps.FILE}
     for file in inputs.iterdir():
         if file.is_file() and file.name not in kept:
             file.unlink()

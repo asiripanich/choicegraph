@@ -2,13 +2,14 @@
 // filter's expression taken apart and put together again. Nothing here touches the page or the server.
 import { html } from "./vendor/preact-htm.js";
 import { first } from "./common.js";
+import { onPage } from "./look.js";
 import { group, MINUS, signed, whole } from "./numbers.js";
 
 // ---------------------------------------------------------------------- runs
 // Four colours that a colour-blind reader can tell apart, in this order. The fifth to eighth run have them again with
 // another shape, and so on, so no two runs of up to sixteen look the same.
-export const COLORS = ["#1f5fb0", "#d97706", "#8a2f86", "#10a37f"];
-export const BASE = "#5b616e";
+export const COLORS = ["#1f5fb0", "#d97706", "#8a2f86", "#10a37f"].map(onPage);
+export const BASE = onPage("#5b616e");
 const SHAPES = [
   html`<circle cx="6" cy="6" r="4.1" />`,
   html`<rect x="2.2" y="2.2" width="7.6" height="7.6" />`,
@@ -23,7 +24,7 @@ export function Mark({ slot, hollow, size = 12 }) {
   if (slot < 0) return html`<span class="cbase" aria-hidden="true"></span>`;
   const color = colorOf(slot);
   return html`<svg class="cmark" width=${size} height=${size} viewBox="0 0 12 12" aria-hidden="true">
-    <g fill=${hollow ? "#fff" : color} stroke=${color} stroke-width="2" stroke-linejoin="round">${shapeOf(slot)}</g></svg>`;
+    <g fill=${hollow ? "var(--page)" : color} stroke=${color} stroke-width="2" stroke-linejoin="round">${shapeOf(slot)}</g></svg>`;
 }
 
 // ---------------------------------------------------------------------- numbers
@@ -52,7 +53,7 @@ export function delta(panel, row, name) {
   const at = (v) => scale === null ? null : v * scale;
   return {
     x: c.change === 0 ? 0 : at(c.change), lo: ranged ? at(c.low) : null, hi: ranged ? at(c.high) : null, ranged,
-    clear: ranged && (c.low > 0 || c.high < 0), still: ranged && !c.low && !c.high, by: c.moved_by || null, unit: isShare(panel) ? " pts" : "%",
+    clear: ranged && !c.nobody && (c.low > 0 || c.high < 0), still: ranged && !c.low && !c.high, nobody: !!c.nobody, by: c.moved_by || null, unit: isShare(panel) ? " pts" : "%",
     plain: `${c.change > 0 ? "+" : MINUS}${shown(Math.abs(c.change), panel)}`, at,
   };
 }
@@ -84,6 +85,7 @@ function note(d, column) {
 export function words(d, column) {
   if (!d) return { text: "none", range: "", note: "not in both runs" };
   if (d.x === null) return { text: d.plain, range: "from 0", note: note(d, column) };
+  if (d.nobody) return { text: d.x === 0 ? "0" + d.unit : signed(d.x, digits(d)) + d.unit, range: "no household changed", note: "" };
   if (d.lo === null) return { text: signed(d.x) + d.unit, range: "no range", note: note(d, column) };
   const k = digits(d);
   const range = d.still ? "no change" : `${signed(d.lo, k)} to ${signed(d.hi, k)}`;

@@ -50,7 +50,7 @@ The left column is what you write today. The right column is where the same thin
 | `output_tables` (the `final_*` tables) | the `write_tables` step, with the same table names | [Final tables](extensions/activitysim/final-tables.md) |
 | `summarize.csv` | `models/summaries.yaml` | [Summaries](models/summaries.md) |
 | two output folders set side by side by hand | `choicegraph compare NAME`, each change with its range | [Scenarios](scenarios.md#compare-it-with-the-base) |
-| no screen | `choicegraph ui`: the models, the runs and a household's day in the browser | [The browser app](ui.md) |
+| no screen | `choicegraph ui`: the models, the runs and a household's day in the browser | [The app](ui.md) |
 | `write_trip_matrices` | the same step, with the same OMX matrix names | [Coverage](extensions/activitysim/coverage.md) |
 | the `output/` folder and the pipeline file | `runs/NAME/outputs/` to open in other tools, `runs/NAME/state/` for choicegraph | [What a run keeps](run-output.md#what-a-run-keeps) |
 
@@ -76,10 +76,10 @@ configs folder into a project and lists what it could not convert.
 Each point is one choice made to fix something ActivitySim users run into.
 
 1. **A model is YAML, and it is checked before it runs.** A spec's terms are formulas, not Python. So
-   `choicegraph lint` checks every model, link and column without loading data, at once, and a typo stops
+   `choicegraph check` checks every model, link and column without loading data, at once, and a typo stops
    the run before the first model instead of an hour in.
-2. **It is faster and uses less memory.** 3 to 7 times faster than ActivitySim 1.6 with sharrow, with a
-   half to a fifth of its peak memory ([why](why-faster.md)). The whole MTC region runs in one go on a laptop.
+2. **It is faster and uses less memory.** The whole MTC region runs on a laptop in 4.6 minutes and 25.3 GB, when it may use up to 32 GB. ActivitySim's
+   fastest published time is 110 minutes on 24 processes, and its memory about 145 GB, from another run ([sources](performance.md#against-activitysim)).
 3. **Memory needs no setting.** A run looks at the free memory and the cores, and works out how to split the households.
    `--memory 16` holds it to less. There is no chunk training, and the choices are the same however the run is split.
 4. **A choice does not move unless its options changed.** By default each chooser keeps its own random error

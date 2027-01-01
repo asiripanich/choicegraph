@@ -10,7 +10,7 @@ the same thing in writing. [What's new](whats-new/index.md) has the same videos 
 New to choicegraph? Watch *Getting started*, then follow the [quickstart](quickstart.md). If you come from ActivitySim, watch
 *Bring your ActivitySim model*, *Does it choose the same?*, *Shadow prices come over too* and *Two telework models*.
 
-## The browser app
+## The app
 
 [`choicegraph ui`](ui.md) opens a project in your browser. Each video shows one part of it, about a minute each.
 

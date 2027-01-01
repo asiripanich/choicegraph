@@ -117,6 +117,23 @@ def test_households_are_found_by_their_number_or_the_place_they_live_in(app, roo
             assert said["of"] == sum(z in its for z in lives), find
 
 
+def test_a_random_household_is_any_of_the_run_but_the_one_on_the_screen(app, monkeypatch):
+    ids = [row["id"] for page in range(3) for row in ask(app, "households", sort="id", page=page)["rows"]]
+    draws, of = [], []
+
+    def drawn(n: int) -> int:
+        of.append(n)
+        return draws.pop(0)
+
+    monkeypatch.setattr("choicegraph.ui.households.random.randrange", drawn)
+    draws[:] = range(46)
+    assert sorted(ask(app, "random", run="")["id"] for _ in ids) == ids and set(of) == {46}  # those without trips too
+    draws[:] = [5]
+    its = ask(app, "random")["id"]
+    draws[:] = [5, 5, 6]
+    assert ask(app, "random", but=its)["id"] not in (its, None) and not draws
+
+
 # --------------------------------------------------------------------------- one household
 def test_a_household_in_plain_words(app):
     said = ask(app, "household", id=FAMILY)
@@ -173,7 +190,7 @@ def test_the_choices_of_a_household_in_words(app):
     )
     assert (work["kind"], work["title"], work["took"], work["zone"], work["who"]) == (
         "where",
-        "Where to work",
+        "Workplace location",
         "Centre",
         12,
         [1],
@@ -182,7 +199,7 @@ def test_the_choices_of_a_household_in_words(app):
     assert (hours["kind"], hours["took"], hours["hours"], hours["tour"]) == ("when", "8:00 to 17:00", [8.0, 17.0], 710)
     assert (mode["kind"], mode["title"], mode["took"], mode["look"]) == (
         "how",
-        "How to make this trip",
+        "Trip mode choice",
         "By car",
         "car",
     )
@@ -245,6 +262,9 @@ def test_every_choice_of_a_household_opens(app, household):
             assert options["says"][options["took"]] == c["took"] and sum(options["chance"]) == pytest.approx(
                 1, abs=1e-3
             )
+            if options["draw"] is not None:  # what the run chose had the highest of utility and draw
+                totals = [u + e for u, e in zip(options["utility"], options["draw"], strict=True)]
+                assert totals[options["took"]] == max(totals) and not options["lost"]
             each = [options[name] for name in ("chance", "utility", "draw", "zone", "hours", "look")]
             assert {len(values) for values in each if values is not None} == {n}
             assert all(len(part["adds"]) == n and any(part["adds"]) for part in options["parts"])
@@ -252,19 +272,17 @@ def test_every_choice_of_a_household_opens(app, household):
                 *(c["kind"] != "where", c["kind"] != "when", c["kind"] != "how"),
             )
         assert (said["every"] is not None) == (said["neighbours"] is not None) == (c["kind"] == "where")
-        assert all(0 <= turn["then"] < len(said["options"]["says"]) for turn in said["turns"]["moved"])
-        assert all(turn["then"] != said["options"]["took"] for turn in said["turns"]["moved"])
 
 
-def test_a_mode_with_its_parts_and_what_would_have_changed_it(app):
+def test_a_mode_with_its_parts_and_its_draws(app):
     said = ask(app, "choice", id=MADE_UP + 3, choice="trip_mode_choice:103101")
     options = said["options"]
     assert options["says"] == ["By car", "By bus", "On foot"] and options["look"] == ["car", "transit", "walk"]
     assert options["says"][options["took"]] == "On foot" and options["draw"] is not None
     # a label of the spec, the words for a coefficient, and its name
     assert [part["says"] for part in options["parts"]] == ["The way", "A car of one's own", "Bus"]
-    [turn] = said["turns"]["moved"]
-    assert (turn["part"], options["says"][turn["then"]]) == ("The way", "By car") and turn["times"] > 1
+    # to six decimals, not digits, as the page adds them up
+    assert all(round(v, 6) == v for v in (*options["utility"], *options["draw"]))
 
 
 def test_a_place_with_every_zone_and_where_the_neighbours_went(app, root):
@@ -320,6 +338,8 @@ def test_a_question_without_an_answer_says_why(app):
         ("households", {"run": "none"}, "there is no saved run 'none'"),
         ("households", {"run": "base", "sort": "size"}, "sort is one of rare, trips, id, not 'size'"),
         ("households", {"run": "base", "page": "two"}, "page is a whole number, not 'two'"),
+        ("random", {"run": "none"}, "there is no saved run 'none'"),
+        ("random", {"run": "base", "but": "seven"}, "but is a whole number, not 'seven'"),
         ("map", {"run": "none"}, "there is no saved run 'none'"),
         ("choice", {"run": "base", "id": 7}, "household 7 of base made no choice ''"),
         ("choice", {"run": "base", "id": 7, "choice": "auto_ownership:103"}, "household 7 of base made no choice"),
@@ -391,4 +411,4 @@ def test_a_step_that_chooses_several_times_asks_something_else_each_time():
     """Which car a tour takes, for one person, for two and for more: the answers may differ."""
     words = words_for([Path(choicegraph.__file__).parent / "extensions" / "activitysim"])
     asked = [asks(words, "vehicle_allocation", f"vehicle_allocation_{n}") for n in ("1", "2", "3_5", "9")]
-    assert len(set(asked)) == 4 and asked[-1] == asks(words, "vehicle_allocation") == "Which car to take"
+    assert len(set(asked)) == 4 and asked[-1] == asks(words, "vehicle_allocation") == "Vehicle allocation"

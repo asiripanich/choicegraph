@@ -8,26 +8,29 @@ Each command with its options, as `choicegraph COMMAND --help` prints them.
 
 ```text
 usage: choicegraph [-h] [--version]
-                   {graph,ui,mcp,lint,estimate,config,list,compare,compare
-                   activitysim,calibrate,new,copy,promote,import,trace,status,compile,run,study,find,explain,coefficients,spec,tables,schema,skills}
+                   {graph,ui,mcp,check,estimate,config,list,prune,compare,compare
+                   activitysim,calibrate,new,copy,promote,import,trace,fetch,status,compile,run,tune,benchmark,study,find,explain,coefficients,spec,tables,schema,skills}
                    ...
 
 Declare, check, draw, run and explain choice models.
 
 positional arguments:
-  {graph,ui,mcp,lint,estimate,config,list,compare,compare activitysim,calibrate,new,copy,promote,import,trace,status,compile,run,study,find,explain,coefficients,spec,tables,schema,skills}
+  {graph,ui,mcp,check,estimate,config,list,prune,compare,compare activitysim,calibrate,new,copy,promote,import,trace,fetch,status,compile,run,tune,benchmark,study,find,explain,coefficients,spec,tables,schema,skills}
     graph               draw the model system: entities, links, models, inputs and run order
-    ui                  open the project in a local browser app: the run order, each model's
+    ui                  open the project in the app, in your browser: the run order, each model's
                         utilities and coefficients
     mcp                 let an AI program on this computer, such as the Claude desktop app, read a
                         project's totals, write scenarios and run them (Model Context Protocol;
                         needs choicegraph[mcp])
-    lint                check declarations, models, links and measures without loading data
+    check               check declarations, models, links and measures; --data checks the input
+                        tables and skims too
     estimate            experimental: fit a model's coefficients to what a survey's people chose
     config              print what project.yaml resolves to, each value with the file it came from
                         (no run)
     list                list the project's saved runs: name, status, time, memory, households,
                         disk
+    prune               free the disk that the runs take: lists what can go, and deletes only what
+                        you ask for
     compare             scenarios' runs beside their base run: summaries, trips, roads, time and
                         memory
     compare activitysim
@@ -43,10 +46,17 @@ positional arguments:
                         scenario: every one keeps its numbers
     import              turn another tool's configs into a project: import activitysim CONFIGS OUT
     trace               where a column comes from and which steps use it: trace tours.cars
+    fetch               download the data files that the project lacks, from the addresses in its
+                        project.yaml
     status              which steps of a saved run an edit made stale; no data is loaded
     compile             build the kernels the project's models need, so that runs start warm; no
                         data is loaded
     run                 run the project in its run order
+    tune                find how many blocks of households are best run at once on this machine,
+                        and save it as max_workers: in local.yaml
+    benchmark           time the project on this computer: how long a run takes and how much
+                        memory it needs (tune, not this, finds and saves how many blocks to run at
+                        once)
     study               run the project many times with uncertain numbers drawn, and say how far
                         its results can move and why
     find                find the value of one number at which a result is what you want, by
@@ -121,14 +131,14 @@ options:
                the AI sees it
 ```
 
-### choicegraph lint
+### choicegraph check
 
 ```text
-usage: choicegraph lint [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME|FILE]
-                        [--calibration NAME] [--option OPTION] [--sample N|PERCENT|IDS]
-                        [--inputs-dir FOLDER] [--skims-dir FOLDER] [--blocks] [-v]
-                        [--estimation NAME]
-                        [project]
+usage: choicegraph check [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME|FILE]
+                         [--calibration NAME] [--option OPTION] [--data] [--sample N|PERCENT|IDS]
+                         [--inputs-dir FOLDER] [--skims-dir FOLDER] [--blocks] [-v]
+                         [--estimation NAME]
+                         [project]
 
 positional arguments:
   project               project folder (default: the project this folder is in)
@@ -146,6 +156,10 @@ options:
                         may move with its file, value, bounds, group and the targets it is linked
                         to
   --option OPTION       one of the project's own options, name=value (repeatable)
+  --data                also load the data and check it: every table against entities.yaml, and
+                        the skims that steps read. Every household, whatever sample: says, unless
+                        --sample is given. No model runs, but loading runs the project's python:
+                        and data: functions
   --sample N|PERCENT|IDS
                         the households to use: a number or a share of them at random (1000, 10%),
                         ids ('[12, 15]'), a CSV or parquet file of ids, or all (over sample: in
@@ -234,6 +248,28 @@ positional arguments:
 
 options:
   -h, --help  show this help message and exit
+```
+
+### choicegraph prune
+
+```text
+usage: choicegraph prune [-h] [--failed] [--checkpoints] [--detail] [--run NAME] [--yes] [project]
+
+With none of --failed, --checkpoints, --detail and --run it lists what can go and deletes nothing.
+It never touches inputs, skims or models, nor a run that is going.
+
+positional arguments:
+  project        the project folder (default: the one this folder is in)
+
+options:
+  -h, --help     show this help message and exit
+  --failed       delete the runs that failed or were stopped
+  --checkpoints  delete the checkpoints of runs; of a run that others start from, only with --run
+  --detail       delete the tables and choices of finished runs; their results stay, but Explain
+                 and new filters do not
+  --run NAME     this run: alone, all of it; with --failed, --checkpoints or --detail, that of it.
+                 Can be given again
+  --yes          delete without asking first
 ```
 
 ### choicegraph compare
@@ -366,7 +402,8 @@ positional arguments:
 
 options:
   -h, --help         show this help message and exit
-  --from STARTER     copy every file of this starter (mtc, sandag) or project folder (default mtc)
+  --from STARTER     copy every file of this starter (mtc, sandag), example (brisbane, arc, ...)
+                     or project folder (default mtc)
   --extends STARTER  hold only what you change: the rest is read from this starter or project
                      folder, with its later fixes
   --scenario NAME    with --from: the project as this scenario of it is, with the scenarios that
@@ -458,6 +495,31 @@ options:
   --json               print the steps as JSON
 ```
 
+### choicegraph fetch
+
+```text
+usage: choicegraph fetch [-h] [--only NAME] [--all] [--run] [--again] [--file ARCHIVE]
+                         [--option OPTION] [--inputs-dir FOLDER] [--skims-dir FOLDER]
+                         [project]
+
+positional arguments:
+  project              project folder (default: the project this folder is in)
+
+options:
+  -h, --help           show this help message and exit
+  --only NAME          one entry of fetch:, by its name, also when no run needs its files
+  --all                every entry of fetch: whose files are not there, needed or not
+  --run                run the commands under fetch: too: they are the project's own code, so
+                       trust who wrote it
+  --again              bring files that are there too, and write over them
+  --file ARCHIVE       take the archive from this file and download nothing (with --only NAME)
+  --option OPTION      one of the project's own options, name=value (repeatable)
+  --inputs-dir FOLDER  the folder of the input files (default: inputs/ in the project; inputs_dir:
+                       in local.yaml keeps another)
+  --skims-dir FOLDER   the folder of the skim stores (default: the inputs folder; skims_dir: in
+                       local.yaml keeps another)
+```
+
 ### choicegraph status
 
 ```text
@@ -544,13 +606,13 @@ options:
   --seeds N             run the project, or each scenario of --scenario, N times, with the seed
                         and the ones after it, each saved to runs/NAME/seed_K. Run the base and a
                         scenario with the same --seeds, and compare gives the range of each change
-  --cold                start a scenario's loop from the project's skims and its shadow prices
-                        afresh, as the base run did, instead of from the base run's final road
-                        times and prices
-  --base RUN            the base run whose final road times and shadow prices a scenario starts
-                        from: a run's name or its folder (default: the run of the scenario that it
-                        starts from, else the run of its flow without a scenario, base). compare
-                        then puts the run beside that one
+  --cold                run every step of a scenario, its loop from the project's skims and its
+                        shadow prices afresh, as the base run did, instead of taking the steps
+                        before its change, the final road times and the prices from the base run
+  --base RUN            the run that a scenario takes the steps before its change from, and starts
+                        from the final road times and shadow prices of: a run's name or its folder
+                        (default: the run of the scenario that it starts from, else the run of its
+                        flow without a scenario, base). compare then puts the run beside that one
   --mode {micro,fractional}
                         default micro
   --sample N|PERCENT|IDS
@@ -570,8 +632,9 @@ options:
   --until STEP          stop before this step and save a checkpoint to the run's folder, to carry
                         on from with --from
   --checkpoint STEPS    save a checkpoint to the run's state/checkpoints/ folder after these steps
-                        as the run goes: all, none or step names a,b (default: checkpoints: under
-                        save: in project.yaml, else none)
+                        as the run goes: all, stages (the last step of each stage), none or step
+                        names a,b (default: checkpoints: under save: in project.yaml, else stages
+                        for a run that scenarios start from)
   --checkpoint-keep {all,latest}
                         latest leaves only the newest checkpoint folder, for tight disks
   --resume-after STEP   with --from a run's folder: carry on from the checkpoint made after this
@@ -581,11 +644,12 @@ options:
                         of the run or of one checkpoint), through the rest of the run; --name (or
                         --out) then gets the finished run and the checkpoint is left as it was
   --workers N           run N blocks of households at the same time (a number; 1: one after
-                        another; auto: as many as the cores, in blocks however small the run). The
-                        shared phase (steps where households meet) runs on N processes too when
-                        shadow prices are the only place they meet, else on one. The choices are
-                        the same as in one piece. Default: as many as the cores and the memory
-                        allow, and one piece for a run so small that blocks would save little time
+                        another; auto: as many as the cores, up to 8 or half of them, in blocks
+                        however small the run). The shared phase (steps where households meet)
+                        runs on N processes too when shadow prices are the only place they meet,
+                        else on one. The choices are the same as in one piece. Default: as many as
+                        the cores (up to 8, or half of them) and the memory allow, and one piece
+                        for a run so small that blocks would save little time
   --blocks B            the number of blocks of households, instead of the one --memory (or
                         --workers) picks; the peak memory is set by the size of a block. Rarely
                         needed
@@ -613,6 +677,87 @@ options:
   --no-compile          do not compile the kernels the cache lacks before the run starts (they
                         compile when a step first needs them; for tests and quick small runs).
                         `choicegraph compile` does it without a run
+```
+
+### choicegraph tune
+
+```text
+usage: choicegraph tune [-h] [--packages PACKAGES] [--flow FLOW] [--option OPTION]
+                        [--sample N|PERCENT|IDS] [--inputs-dir FOLDER] [--skims-dir FOLDER]
+                        [--memory GB] [--cores N] [--dry-run]
+                        [project]
+
+positional arguments:
+  project               project folder (default: the project this folder is in)
+
+options:
+  -h, --help            show this help message and exit
+  --packages PACKAGES   comma-separated subset of packages
+  --flow FLOW           the flow of run: to time, by name (default: the first one in project.yaml)
+  --option OPTION       one of the project's own options, name=value (repeatable)
+  --sample N|PERCENT|IDS
+                        the households to use: a number or a share of them at random (1000, 10%),
+                        ids ('[12, 15]'), a CSV or parquet file of ids, or all (over sample: in
+                        project.yaml and local.yaml)
+  --inputs-dir FOLDER   the folder of the input files (default: inputs/ in the project;
+                        inputs_dir: in local.yaml keeps another)
+  --skims-dir FOLDER    the folder of the skim stores (default: the inputs folder; skims_dir: in
+                        local.yaml keeps another)
+  --memory GB           the memory a run may use, as for run (16, 16GB or 80%)
+  --cores N             the cores the run may use in all: every thread pool (Numba, BLAS, OpenMP,
+                        Polars) and every process (--workers, blocks at once, the shared phase,
+                        kernel compiling) is held to N; --cores 1 is one process on one thread, on
+                        macOS too. --workers above N is cut to N, and each of W workers gets N//W
+                        threads. The command starts itself again once with the pools sized, a
+                        second or two. Default: cores: in local.yaml, else every core
+  --dry-run             time and say, and save nothing
+```
+
+### choicegraph benchmark
+
+```text
+usage: choicegraph benchmark [-h] [--runs N] [-o FOLDER] [--anyway] [--packages PACKAGES]
+                             [--flow FLOW] [--scenario NAME|FILE] [--seed K]
+                             [--sample N|PERCENT|IDS] [--inputs-dir FOLDER] [--skims-dir FOLDER]
+                             [--option OPTION] [--memory GB] [--cores N] [--workers N]
+                             [--blocks B] [--no-compile]
+                             [project]
+
+positional arguments:
+  project               project folder (default: the project this folder is in)
+
+options:
+  -h, --help            show this help message and exit
+  --runs N              timed runs; the middle one counts (default 3)
+  -o FOLDER, --out FOLDER
+                        where benchmark.json and each run's output go (default:
+                        PROJECT/benchmarks/DATE-TIME). With a folder of an earlier benchmark of
+                        the same flags, the runs that are done are kept
+  --anyway              time the runs although the computer is on battery or busy; benchmark.json
+                        says so
+  --packages PACKAGES   comma-separated subset of packages
+  --flow FLOW           the flow of run: to time, by name (default: the first one in project.yaml)
+  --scenario NAME|FILE  time the project with this scenario, as for run
+  --seed K              the seed of the random draws, instead of project.yaml's seed:
+  --sample N|PERCENT|IDS
+                        the households to use: a number or a share of them at random (1000, 10%),
+                        ids ('[12, 15]'), a CSV or parquet file of ids, or all (over sample: in
+                        project.yaml and local.yaml)
+  --inputs-dir FOLDER   the folder of the input files (default: inputs/ in the project;
+                        inputs_dir: in local.yaml keeps another)
+  --skims-dir FOLDER    the folder of the skim stores (default: the inputs folder; skims_dir: in
+                        local.yaml keeps another)
+  --option OPTION       one of the project's own options, name=value (repeatable)
+  --memory GB           the memory a run may use, as for run (16, 16GB or 80%)
+  --cores N             the cores the run may use in all: every thread pool (Numba, BLAS, OpenMP,
+                        Polars) and every process (--workers, blocks at once, the shared phase,
+                        kernel compiling) is held to N; --cores 1 is one process on one thread, on
+                        macOS too. --workers above N is cut to N, and each of W workers gets N//W
+                        threads. The command starts itself again once with the pools sized, a
+                        second or two. Default: cores: in local.yaml, else every core
+  --workers N           blocks of households run at the same time, as for run
+  --blocks B            the number of blocks of households, as for run
+  --no-compile          time runs that do not compile their kernels, as for run
 ```
 
 ### choicegraph study
@@ -716,8 +861,8 @@ options:
 ### choicegraph explain
 
 ```text
-usage: choicegraph explain [-h] [--where WHERE] [--top TOP] [--detail] [--what-if [PART=TIMES]]
-                           [--shares] [--analytic] [--by BY]
+usage: choicegraph explain [-h] [--pass K] [--where WHERE] [--top TOP] [--detail]
+                           [--what-if [PART=TIMES]] [--shares] [--analytic] [--by BY]
                            run model
 
 positional arguments:
@@ -726,6 +871,8 @@ positional arguments:
 
 options:
   -h, --help            show this help message and exit
+  --pass K              explain pass K of the loop, not the last one (of a run made with save:
+                        {passes: ...})
   --where WHERE         filter, e.g. chosen_zone=412 or option=bus (repeatable)
   --top TOP             how many reasons to name for and against (default 3)
   --detail              a table of every term, side by side with the best rivals

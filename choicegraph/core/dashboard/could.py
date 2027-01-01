@@ -37,14 +37,18 @@ CANNOT = (ChoicegraphError, KeyError, pl.exceptions.PolarsError)  # what a model
 
 
 def could(
-    index: Index, about: About, panel: str, filters: Mapping[str, str], by: tuple[str, str] | None, likely: bool
+    index: Index, about: About, panel: str, filters: Mapping[str, str], by: tuple[str, str] | None, likely: int
 ) -> dict:
     """panel: "" for the one to look at first. by: None for the column whose groups differ most."""
     if index.project._mode != "micro":
-        raise SpecError("this is a fractional run, where everybody takes a share of every option they have")
-    shown = [p for p in index.shown.shown.values() if p.step is not None]
-    whys = {p.name: choice_sets.why_not(index.decl, p) for p in shown}
-    name = panel or choice_sets.first(index.decl, shown)
+        raise SpecError(choice_sets.SHARED)
+    if likely and likely not in choice_sets.LEASTS:
+        raise SpecError(
+            f"a probability to count from is one of {', '.join(map(str, choice_sets.LEASTS))} (%), and not {likely}"
+        )
+    shown = {n: p for n, p in index.shown.shown.items() if p.step is not None}
+    whys = {n: why for n, why in index.no_choice_sets().items() if n in shown}
+    name = panel or choice_sets.first(index.decl, [p for n, p in shown.items() if not whys[n]])
     if name not in whys:
         raise SpecError(
             f"there is no decision {name!r} in this run" if name else "no model of this run chooses from a list"
@@ -104,7 +108,10 @@ def group_said(group: Group, says: Mapping[object, str]) -> dict:
         return {"others": group.others}
     if group.low is not None or group.high is not None:
         return {"low": group.low, "high": group.high, "whole": group.whole}
-    return {"value": group.value, "label": says.get(group.value, str(group.value))}
+    value = group.value
+    if isinstance(value, float) and value.is_integer() and value not in says:
+        value = int(value)
+    return {"value": value, "label": says.get(value, str(value))}
 
 
 def _shares(counted: Sequence[Counted], k: int) -> dict[str, list[float | None]]:

@@ -4,13 +4,15 @@
 // Here too is what the map, the timeline and the panel say alike: a person's colour, an icon, a time and a chance.
 import { html, useEffect, useLayoutEffect, useMemo, useRef, useState } from "./vendor/preact-htm.js";
 import { first } from "./common.js";
+import { onPage } from "./look.js";
+import { lineOf } from "./zone-map.js";
 
 // ---------------------------------------------------------------------- what every part of the screen shows alike
 // by the number of a person, which always stands beside it; 0 is the household as one, and what a number without a colour of its own gets
 const COLOURS = ["#5d5f6b", "#1f62cc", "#cd3b80", "#0a6b43", "#a86800", "#0080a0"];
-const PALE = ["#e9e9ef", "#dfe9fa", "#f9e1ec", "#d9ece3", "#f5e8d0", "#d6ecf2"];
+const PALE = ["#e9e9ef", "#dfe9fa", "#f9e1ec", "#d9ece3", "#f5e8d0", "#d6ecf2"].map((pale, n) => `light-dark(${pale}, ${["#2f3039", "#1a2f52", "#4a2036", "#143828", "#43300f", "#113a47"][n]})`);
 export const colourOf = (n) => COLOURS[n] || COLOURS[0];
-export const Disc = ({ n, small }) => html`<span class=${small ? "hh-n hh-small" : "hh-n"} style=${{ background: colourOf(n) }}>${n}</span>`;
+export const Disc = ({ n, small }) => html`<span class=${small ? "hh-n hh-small" : "hh-n"} style=${{ background: onPage(colourOf(n)) }}>${n}</span>`;
 
 const LOOKS = { car: "car", taxi: "taxi", transit: "bus", bike: "bike", walk: "walk" };  // how a mode is drawn -> its icon
 export const iconOf = (look) => LOOKS[look] || "dot";
@@ -23,7 +25,7 @@ export function hm(t) {
 // a time in a sentence, and from one to another: "0:36 to 8:29 the next day"
 export const timeSays = (t) => Math.floor(t) > 1440 ? `${hm(t)} the next day` : hm(t);
 export const span = (a, b) => `${hm(a)} to ${timeSays(b)}`;
-export const ONLY = 0.9995;  // a chance above this is as good as certain, whatever else was available
+export const ONLY = 0.9995;  // a chance above this is no real alternative, whatever else was available
 export const RARE = 0.99;  // in the least likely 1% of its kind: the share of the run's choices of that kind that were more likely
 export function chanceSays(p) {
   const q = p * 100;
@@ -268,7 +270,7 @@ export function Timeline({ h, n, choice, clock, open, skip }) {
     const px = wide * ((b.clear || b.to) - b.from) / (to - from), trip = b.kind === "trip";
     const go = b.choice ? () => open({ choice: b.choice }) : n ? null : () => open({ n: b.n });
     const props = { key: `${b.kind}${b.from}`, title: b.says, class: `hh-b hh-${b.kind}${marked.has(b) ? " hh-sel" : later(b) ? " hh-later" : ""}`,
-      style: { left: at(b.from), width: `${(100 * ((trip ? Math.max(b.to, b.from + SHORT) : b.to) - b.from) / (to - from)).toFixed(3)}%`, [trip ? "background" : "--hh-own"]: colourOf(b.n), "--hh-pale": PALE[b.n] || PALE[0] } };
+      style: { left: at(b.from), width: `${(100 * ((trip ? Math.max(b.to, b.from + SHORT) : b.to) - b.from) / (to - from)).toFixed(3)}%`, [trip ? "background" : "--hh-own"]: onPage(colourOf(b.n)), "--hh-pale": PALE[b.n] || PALE[0] } };
     const body = trip ? px > 17 && !laned ? html`<${Icon} is=${iconOf(b.look)} />` : null : fit(px, ...b.text);
     return go ? html`<button ...${props} aria-label=${b.says} aria-current=${marked.has(b) ? "true" : null} onClick=${go}>${body}</button>` : html`<span ...${props}>${body}</span>`;
   };
@@ -282,16 +284,23 @@ export function Timeline({ h, n, choice, clock, open, skip }) {
   };
   return html`<section class=${`hh-time${n ? " hh-single" : rows.length > 6 ? " hh-many" : ""}`} aria-label="The day, hour by hour">
     <button class="skip" onClick=${skip}>Skip to the ${choice ? "choice" : "choices"}</button>
-    <div class="hh-hours"><div class="hh-lab">${choice ? n ? html`<i class="hh-faded" style=${{ background: colourOf(n) }}></i><span class="mut"><span class="unseen">Faded: </span>chosen later</span>` : html`<span class="mut">Faded: chosen later</span>` : n && !h.people[n - 1].trips.length ? null : html`<${Play} clock=${clock} />`}</div>
+    <div class="hh-hours"><div class="hh-lab">${choice ? n ? html`<i class="hh-faded" style=${{ background: onPage(colourOf(n)) }}></i><span class="mut"><span class="unseen">Faded: </span>chosen later</span>` : html`<span class="mut">Faded: chosen later</span>` : n && !h.people[n - 1].trips.length ? null : html`<${Play} clock=${clock} />`}</div>
       <${Axis} clock=${clock} still=${!!choice} from=${from} to=${to} at=${at} marks=${marks} near=${36 * (to - from) / wide} /></div>
     <div class="hh-rows">
       ${rows.map((row) => html`<div class=${row.thin ? "hh-row hh-lane" : "hh-row"} key=${row.person ? row.person.n : row.id || row.name}>${label(row)}
-        <div class="hh-track">${grid}${row.line ? html`<i class="hh-line"></i>` : null}${named(row)}${row.blocks.map((b) => block(b, !!row.mode))}${row.person ? frame(row.person) : null}</div></div>`)}
+        <div class="hh-track">${grid}${row.mode ? html`<${Way} look=${row.mode.look} />` : row.line ? html`<i class="hh-line"></i>` : null}${named(row)}${row.blocks.map((b) => block(b, !!row.mode))}${row.person ? frame(row.person) : null}</div></div>`)}
       ${!n && h.cars ? html`<${Cars} cars=${h.cars} at=${at} room=${[(t) => wide * (t - from) / (to - from), (t) => wide * (to - t) / (to - from)]} faded=${!!choice}>${grid}<//>` : null}
       <div class="hh-over" ref=${track}>${n || choice ? null : h.tours.filter((x) => x.who.length > 1).map((x) => html`<${Tie} h=${h} tour=${x} at=${at} />`)}
         ${choice ? null : html`<i class="hh-now" ref=${line}></i>`}</div>
     </div>
   </section>`;
+}
+
+// the line of a mode's row, as the map draws a trip by it: what the map's lines mean can be read off these
+function Way({ look }) {
+  const { width, dash, inner } = lineOf(look);
+  const stroke = (thick, more) => html`<line x1=${width / 2} y1="50%" x2="100%" y2="50%" stroke-width=${thick} ...${more} />`;
+  return html`<svg class="hh-way" aria-hidden="true">${stroke(width, { "stroke-dasharray": dash.join(" ") || null })}${inner ? stroke(inner, { class: "hh-inner-line" }) : null}</svg>`;
 }
 
 // the people of a tour made together, tied where it begins
@@ -310,7 +319,7 @@ function Cars({ cars, at, room: [before, after], faded, children }) {
   const a = Math.min(...cars.out.map(([x]) => x)), b = Math.max(...cars.out.map(([, y]) => y));
   const beside = !over ? null : after(b) > need ? { left: `calc(${at(b)} + 6px)` } : before(a) > need ? { right: `calc(100% - ${at(a)} + 6px)` } : null;
   const piece = ([x, y, k]) => html`<i class=${`hh-car${k > cars.owned ? " hh-more" : ""}${faded ? " hh-later" : ""}`} title=${`${many(k)}, ${span(x, y)}`} style=${{ left: at(x), width: `calc(${at(y)} - ${at(x)})` }}></i>`;
-  return html`<div class="hh-row"><span class=${`hh-lab ${over && !beside ? "hh-bad" : "mut"}`}>${over && !beside ? says : "Cars out"}</span>
+  return html`<div class="hh-row"><span class=${`hh-lab ${over && !beside ? "hh-bad" : "mut"}`}>${over && !beside ? says : "Cars in use"}</span>
     <div class="hh-track">${children}<i class="hh-line"></i><span class="unseen">${most ? `At most ${says}.` : "None."}</span>
       ${cars.out.map(piece)}${beside ? html`<span class="hh-carsay hh-bad" aria-hidden="true" style=${beside}>${says}</span>` : null}</div></div>`;
 }

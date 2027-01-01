@@ -32,7 +32,7 @@ commuters:
   tours: tour_type == 'work'
 ```
 
-The browser app writes the same file: set the filters on the **Results** tab, then [save them with a name](ui-summaries.md#save-a-group).
+The app writes the same file: set the filters on the **Results** tab, then [save them with a name](ui-summaries.md#save-a-group).
 
 A filter is written like the `where:` of a [summary](https://cg.amarin.dev/stable/models/summaries.html), over the columns of its table, those that a model
 made too (`trips: trip_mode == 'WALK'`). It may follow links to one row: `home_zone_id.county_id` is the county a household
@@ -48,10 +48,10 @@ kept when one of its participants is.
 A project that [extends](changing-a-project.md#extending-another-project) another has its segments too. Of two with the same name the project's own
 counts, whole. The Results screen writes a segment into this file for you.
 
-`choicegraph lint` checks the filters:
+`choicegraph check` checks the filters:
 
 ```console
-$ choicegraph lint .
+$ choicegraph check .
 region: 2 problems
   - segments.yaml:2: low_income: households: households has no column 'incme'; did you mean 'income'?
   - segments.yaml:4: east_bay: households: compares home_zone_id.county_id with 55, which is not one of the codes of zones.county_id (1, 2, 3, 4, 5, 6, 7, 8, 9)
@@ -135,3 +135,4 @@ Each run gets a folder of its own for the segment, `runs/<run>/compare/<segment>
   them.
 - A run that keeps its results only (`save: {state: false}`), and the runs of a [study](studies.md): their rows are gone. They work out
   their tables for the segments that are in `segments.yaml` when they run, so write the segment first.
+

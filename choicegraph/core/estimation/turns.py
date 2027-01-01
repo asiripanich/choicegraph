@@ -238,7 +238,7 @@ def _own_alternatives(project: Project, model: ChoiceModel, columns: list[str]) 
     if name not in world._rows:
         if name not in (model.files or {}):
             return None
-        world = World(project.declarations)  # of its own, for lint: with no skims to open
+        world = World(project.declarations)  # of its own, for check: with no skims to open
         read_model_files(world, model_files([(model.name, model)]), whole=False)
     derived = set(project.declarations.entities[name].derived)
     return world.snapshot().columns(name, derived.intersection(columns))

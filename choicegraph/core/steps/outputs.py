@@ -152,7 +152,7 @@ def reads_of(tables: dict[str, dict[str, Any]]) -> list[str]:
 def problems_of(
     tables: dict[str, dict[str, Any]], decl: Any, known: Callable[[str], set[str]], models: set[str] | None = None
 ) -> list[str]:
-    """What is wrong with the names in a file of tables, for lint: a table that is not declared, a column
+    """What is wrong with the names in a file of tables, for check: a table that is not declared, a column
     the table does not have, a link path that does not follow the links, a logsum of a model not in the run."""
     found: list[str] = []
     for t in tables.values():

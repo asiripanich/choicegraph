@@ -88,8 +88,11 @@ def _changed(
     before, after = (resume.noted((p._read_back or {}).get("state") or {}) for p in (base, run))
     files: dict[str, set[str]] = {}
     for key in ids.keys() & before.keys() & after.keys():
+        was = before[key].reads
         for file, digest in after[key].reads.items():
-            if before[key].reads.get(file) != digest:
+            # a run of another computer, or of the page in a browser tab, has the same file under another path
+            named = [was[file]] if file in was else [d for f, d in was.items() if Path(f).name == Path(file).name]
+            if digest not in named:
                 files.setdefault(Path(file).name, set()).add(ids[key])
     yield from sorted(files.items())
 

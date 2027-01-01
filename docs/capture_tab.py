@@ -4,7 +4,7 @@
 
 DATA is the folder with the inputs of examples/mtc/loop (its README fetches them), and CHROMIUM a browser to use instead of Playwright's own. The page
 is made as the docs make it (scripts/ui_tab/build.py), and Python comes from its address on the web, about 40 MB. Two runs are made in the tab, in
-about 3 minutes.
+about 5 minutes, one of them with the roads.
 """
 
 import json
@@ -22,7 +22,7 @@ from playwright.sync_api import Browser, Page, sync_playwright
 
 BUILD = Path(__file__).parents[1] / "scripts/ui_tab/build.py"
 COUPLE = 223096  # a household of Brisbane, where both work in the city
-RELEASES = ("0.5.0", "0.4.0")  # that have the page, the newest first
+RELEASES = ("0.6.0", "0.5.0")  # that have the page, the newest first
 
 
 class Quiet(SimpleHTTPRequestHandler):
@@ -33,7 +33,9 @@ class Quiet(SimpleHTTPRequestHandler):
 def opened(page: Page, address: str) -> None:
     page.goto(address)
     page.locator(".in-tab", has_text="Everything runs in this tab").wait_for(timeout=180_000)
-    page.get_by_text("✓ Every step fits").first.wait_for(timeout=180_000)
+    page.get_by_text("✓ No problems found").first.wait_for(
+        state="attached", timeout=180_000
+    )  # a phone has it out of sight
 
 
 def started(page: Page, name: str) -> None:
@@ -123,10 +125,64 @@ def washington(browser: Browser, address: str, out: Path) -> None:
     page.evaluate("location.hash = 'results?base=base&runs=more_home_working&show=map&open=work_from_home'")
     page.locator("label:has(> span:text-is('Count')) select").select_option(label="Yes")
     page.get_by_role("application", name="Map of People: Yes").wait_for()
+    page.get_by_text("OpenStreetMap").first.scroll_into_view_if_needed()  # the whole map, down to whose it is
     page.mouse.move(2, 855)
     page.wait_for_timeout(2500)
     page.screenshot(path=out / "_static/in-your-browser-washington.png")
     print("in-your-browser-washington")
+    page.close()
+
+
+def every_zone(browser: Browser, address: str, out: Path) -> None:
+    """Brisbane with all its zones: who gains from quicker buses and trains."""
+    page = browser.new_page(viewport={"width": 1440, "height": 860}, device_scale_factor=2)
+    page.set_default_timeout(60_000)
+    opened(page, f"{address}?example=brisbane-all-zones")
+    page.evaluate("location.hash = 'run'")
+    page.get_by_label("faster_transit").check()
+    page.get_by_label("The project as it is").uncheck()
+    page.get_by_role("button", name="Start the run").click()
+    ended(page, "faster_transit")
+    page.evaluate("location.hash = 'results?base=base&runs=faster_transit&show=gains'")
+    page.get_by_role("heading", name="Households gain").wait_for(timeout=180_000)
+    page.mouse.move(2, 855)
+    page.wait_for_timeout(1000)
+    page.screenshot(path=out / "_static/in-your-browser-gains.png")
+    print("in-your-browser-gains")
+    page.close()
+
+
+def michigan(browser: Browser, address: str, out: Path) -> None:
+    """Another of them, whose map is of larger zones than the model's: where people work."""
+    page = browser.new_page(viewport={"width": 1440, "height": 860}, device_scale_factor=2)
+    page.set_default_timeout(60_000)
+    opened(page, f"{address}?example=semcog")
+    page.evaluate("location.hash = 'results?base=base&show=map&open=workplace_location'")
+    page.get_by_role("article", name="Map").wait_for()
+    page.get_by_text("Shapes and colours are of a whole TAZ").scroll_into_view_if_needed()
+    page.mouse.move(2, 855)
+    page.wait_for_timeout(2500)
+    page.screenshot(path=out / "_static/in-your-browser-michigan.png")
+    print("in-your-browser-michigan")
+    page.close()
+
+
+def with_roads(browser: Browser, address: str, out: Path) -> None:
+    """The example with road traffic: what dearer driving takes off the roads in the morning."""
+    page = browser.new_page(viewport={"width": 1440, "height": 860}, device_scale_factor=2)
+    page.set_default_timeout(60_000)
+    opened(page, f"{address}?example=bay-area-roads")
+    page.evaluate("location.hash = 'run'")
+    page.get_by_label("dearer_driving").check()
+    page.get_by_label("The project as it is").uncheck()
+    page.get_by_role("button", name="Start the run").click()
+    ended(page, "dearer_driving")
+    page.evaluate("location.hash = 'results?base=base&runs=dearer_driving&show=roads&see=change&time=AM'")
+    page.get_by_role("button", name="Change from base").wait_for()
+    page.mouse.move(2, 855)
+    page.wait_for_timeout(2500)
+    page.screenshot(path=out / "_static/in-your-browser-roads.png")
+    print("in-your-browser-roads")
     page.close()
 
 
@@ -162,6 +218,9 @@ def main(data: Path, out: Path, chromium: str | None = None) -> None:
         versions(browser, address, out)
         brisbane(browser, address, out)
         washington(browser, address, out)
+        every_zone(browser, address, out)
+        michigan(browser, address, out)
+        with_roads(browser, address, out)
         more_bikes(browser, address, out)
         on_a_phone(browser, address, out)
         browser.close()

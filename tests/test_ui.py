@@ -78,8 +78,8 @@ def test_rows_know_the_terms_that_use_them_and_terms_know_their_missing_rows(tmp
     assert view.terms[2].missing == ["b_y"] and not view.terms[0].missing
 
 
-def test_the_run_order_is_lints_plan(ws):
-    from choicegraph.core.lint.graph import describe
+def test_the_run_order_is_checks_plan(ws):
+    from choicegraph.core.check.graph import describe
 
     got = ws.steps()
     plan = describe(ws.root).plan
@@ -128,8 +128,8 @@ def test_a_problem_of_a_spec_that_several_steps_read_is_listed_once_at_the_steps
 
 
 def test_the_graph_screen_gets_what_the_exported_page_draws_and_which_step_has_a_problem(tmp_path):
-    from choicegraph.core.lint.graph import describe
-    from choicegraph.core.lint.render import as_dict
+    from choicegraph.core.check.graph import describe
+    from choicegraph.core.check.render import as_dict
 
     root = copy_city(tmp_path / "city")
     ws = Workspace(root)
@@ -191,6 +191,8 @@ def test_the_page_and_the_api_need_the_token(app):
 def test_another_host_name_and_paths_outside_static_are_refused(app):
     assert get(app, "/api/steps", host="evil.example:80")[0] == 403  # a name that points here
     assert get(app, "/static/../server.py")[0] == 404
+    for name in ("//evil.example/share/x.js", "/etc/hosts", "c:/x.js", "a%5Cb.js", "vendor/../app.js"):
+        assert get(app, f"/static/{name}")[0] == 404
     assert get(app, "/static/app.js")[0] == 200
     assert get(app, "/static/graph/page.html")[0] == 404  # of the shared folder only what the app uses
 
@@ -275,6 +277,44 @@ def test_a_browser_that_hangs_up_is_not_an_error_on_the_console(app, capfd):
         except Exception:
             app.handle_error(None, ("127.0.0.1", 1))
         assert bool(capfd.readouterr().err) is said
+
+
+@pytest.mark.parametrize("icon, mark", [("icon.svg", "mark-light.svg"), ("icon-dark.svg", "mark-dark.svg")])
+def test_the_app_has_the_mark_of_the_docs_logo(icon, mark):
+    docs = STATIC.parents[2] / "docs" / "_static" / "logo" / mark
+    assert (STATIC / icon).read_text(encoding="utf-8") == docs.read_text(encoding="utf-8")
+
+
+COLOUR = r"#[\da-fA-F]{3,8}\b|\brgba?\([^)]*\)"
+
+
+def test_every_colour_has_one_for_a_dark_page():
+    """light-dark(LIGHT, DARK), or a name such as var(--ink) that is said so. One alone is for what is the same on both."""
+    alone = {
+        "#000": "a mask, and what lies behind a film",
+        "rgb(23 23 28 / .6)": "the page behind a film",
+        "rgba(23, 23, 28, .38)": "the page behind a question",
+        "#1b1d24": "the land of a dark map",
+    }
+    left = []
+    for sheet in STATIC.glob("*.css"):
+        text = re.sub(r"/\*.*?\*/|url\([^)]*\)", "", sheet.read_text(encoding="utf-8"), flags=re.DOTALL)
+        text = re.sub(rf"light-dark\((?:{COLOUR}), (?:{COLOUR})\)", "", text)
+        left += [
+            f"{sheet.name}: {colour}" for colour in re.findall(COLOUR, text) if not any(colour in one for one in alone)
+        ]
+    assert left == []
+
+
+def test_a_script_gives_the_page_no_colour_without_one_for_a_dark_page():
+    """onPage(colour) of look.js does it."""
+    raw = re.compile(rf"""(?:background|color|fill|stroke)\s*[:=]\s*[`"'{{$]*(?:{COLOUR})""")
+    found = [
+        f"{script.name}: {one}"
+        for script in STATIC.glob("*.js")
+        for one in raw.findall(script.read_text(encoding="utf-8"))
+    ]
+    assert found == []
 
 
 def test_every_text_has_one_of_the_shared_sizes():

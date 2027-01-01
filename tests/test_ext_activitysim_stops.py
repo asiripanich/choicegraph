@@ -4,7 +4,7 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.errors import SpecError
 from choicegraph.no_alternative import BlankUtilities
 from stops_project import make
@@ -50,7 +50,7 @@ def test_failed_stops_need_a_failed_column(tmp_path):
         choicegraph.open(make(tmp_path, open3=False, attrs="[tour, outbound, trip_num, trip_count]")).simulate()
 
 
-def test_lint_says_which_columns_the_settings_name_are_not_there(tmp_path):
+def test_check_says_which_columns_the_settings_name_are_not_there(tmp_path):
     root = make(tmp_path, with_="{round: trip_nm, leg: [tour, half], next: origin}")
     package = root / "packages" / "travel" / "package.yaml"
     assert [p.partition("with: ")[2] for p in describe(root).problems] == [

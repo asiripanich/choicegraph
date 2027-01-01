@@ -2,7 +2,7 @@
 // since then made out of date, the time of every step, and the summaries as the runs wrote them. One run reads as a page about
 // that run; several have a column each.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { api, labelOf, plural, soft } from "./common.js";
+import { api, kept, labelOf, plural, soft } from "./common.js";
 import { Mark } from "./compare-numbers.js";
 import { chipOf, fmtSeconds, passOf, PEAK, Table } from "./runs.js";
 
@@ -35,7 +35,16 @@ export function Since({ names, views, see }) {
     ${" "}<button class="link" onClick=${see}>See which</button></p>`;
 }
 
-// again: runs only these steps again, null for a run that kept no places to carry on from
+// what looks wrong in each run that is ticked, under the title: nothing where nothing does
+export function Found({ names, views, open }) {
+  const all = names.flatMap((n) => ((views[n] || {}).found || []).map((f) => ({ n, ...f })));
+  if (!all.length) return null;
+  const prices = (step) => { kept.set(`${step}|want`, "Shadow prices"); open(step); };
+  return html`<div class="cwarned" role="note">${all.map(({ n, says, do: todo, open: step }) => html`<p key=${n + says}>${names.length > 1 ? html`<span class="mono">${n}</span>: ` : null}${says} ${todo}
+    ${step ? html`${" "}<button class="link" onClick=${() => prices(step)} aria-label=${`Change shadow pricing of ${labelOf(step).replaceAll("_", " ")}`}>Change shadow pricing</button>` : null}</p>`)}</div>`;
+}
+
+// again: runs only these steps again, null for a run that kept no checkpoints
 function Stale({ v, open, again }) {
   if (v.error) return html`<p class="error">${v.error}</p>`;
   if (!outOfDate(v)) return html`<div class="fit good">Nothing changed since: the files and settings of every step are as they were.</div>`;
@@ -44,7 +53,7 @@ function Stale({ v, open, again }) {
     <ul class="links">${v.stale.map((s) => html`<li><button onClick=${() => open(s.step)}>${labelOf(s.step)}</button><span class=${s.own ? "" : "mut"}> ${s.reason}</span></li>`)}
       ${v.gone.map((g) => html`<li class="mut">${g}: no longer in the project</li>`)}</ul>
     ${n ? again ? html`<div class="run-tools"><button class="btn strong" onClick=${again}>Run only what changed</button></div>` :
-      html`<p class="mut sm">This run kept no places to carry on from, so a rerun starts at the beginning. The Run form can have the next run keep them.</p>` : null}`;
+      html`<p class="mut sm">This run kept no checkpoints, so a rerun starts at the beginning. The Run form can have the next run keep them.</p>` : null}`;
 }
 
 const when = (m) => m.started ? m.started.replace("T", " ").slice(0, 16) : "";

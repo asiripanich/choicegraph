@@ -113,7 +113,7 @@ utilities:
 labels:
   time of day: [start, end]
   duration: [duration]
-  ease of travel: [mode_logsum]
+  mode choice logsum: [mode_logsum]
 # Who takes a child along leaves home, or leaves work, in the child's half hour. Who drives only for it is not at work then
 availability: >-
   tt.fits

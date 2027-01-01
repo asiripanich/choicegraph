@@ -23,5 +23,5 @@ trips_per_household_count      9.77        9.73  [31m-0.0375 (-0.4%)[0m     [
   WALK_LOC                     78.5        85.5       [32m+7 (+8.9%)[0m     [2m+5.2% to +12.6%  [0m
 [2m  and 12 rows that changed less[0m
 
-[2mmeans over 4 seeds; ? marks a change that may be chance: the range that holds it 95 times in 100 has[0m
-[2m  0 in it[0m
+[2mmeans over 4 seeds; ? marks a change that may be chance: its range has 0 in it. The range holds the[0m
+[2m  average change of many more seeds 95 times in 100[0m

@@ -22,7 +22,7 @@ from ..machine.limits import most_processes
 from ..machine.memory import memory, parse_memory
 from ..machine.shared_log import Log
 from .calibration.calibrate import killed_trial
-from .lint.graph import SystemGraph, describe
+from .check.graph import SystemGraph, describe
 from .packages.runplan import LoopEntry
 from .panels.kept import left_to_combine, to_keep
 from .parallel import blocks, budget
@@ -34,11 +34,13 @@ from .reporting.colour import mark, show
 from .reporting.progress import FILE as EVENTS, parse_heartbeat, rows_to, working
 from .reporting.screen import wanted
 from .reporting.words import note, said
-from .saved import checkpoints, runs, seeds, state, warm
-from .settings import calibration, coefficient_rows, extends, fitted, local, segments
+from .reuse import Taken, take
+from .saved import checkpoints, resume, review, runs, seeds, state, warm
+from .settings import calibration, coefficient_rows, extends, fitted, local, scenarios, segments
 from .settings.options import STATE_OPTION, given as given_options
 from .settings.project_decl import ProjectDecl
-from .settings.save import Checkpoint, parse_checkpoints
+from .settings.save import AUTO, Checkpoint, Passes, parse_checkpoints
+from .settings.scenarios import children
 from .status import checkpoint_before_stale, format_text, status
 from .steps.steps import ModelStep
 from .tables.targets import lines_of
@@ -88,7 +90,7 @@ def starts_warm(decl: ProjectDecl) -> bool:
 
 
 class NotRun(SpecError):
-    """A run that was refused before anything ran. `problems`: what lint, or the plan for blocks, found."""
+    """A run that was refused before anything ran. `problems`: what check, or the plan for blocks, found."""
 
     def __init__(self, text: str, problems: Sequence[str] = ()):
         super().__init__("\n  - ".join([text, *problems]))
@@ -130,10 +132,13 @@ class RunRequest:
     heartbeat: float | str | None = None
     cold: bool = False
     base: str | Path | None = None  # the run a scenario starts from, by name or folder, instead of runs/base
+    steps_from: str | Path | None = (
+        None  # the folder of the run that it takes steps from, where that is another (core.reuse)
+    )
     compile: bool = True
     quiet: bool = False
     verbose: bool = False
-    # what lint found the run cannot work out of the summaries of the projects it extends (core.lint.graph)
+    # what check found the run cannot work out of the summaries of the projects it extends (core.check.graph)
     dropped: dict[str, dict[str, str]] = field(default_factory=dict)
 
     @classmethod
@@ -179,6 +184,10 @@ class RunRequest:
                 )
         if self.base is not None and not self.scenario:
             raise NotRun("--base gives the run that a scenario starts from, so it goes with --scenario")
+        if self.steps_from is not None and self.base is None:
+            raise NotRun(
+                "--steps-from goes with --base, the run whose shadow prices and road times the scenario starts from"
+            )
         if self.base is not None and self.cold:
             raise NotRun("--base gives the run to start from and --cold starts from none, so give one of them")
         if not self.save:
@@ -219,26 +228,52 @@ def execute(request: RunRequest) -> RunResult:
     memory, workers = _asked(request)
     if request.base is not None:
         request = replace(request, base=base_folder(request.base, request.project))
+    checkpoint, carry_out, taken = None, _carry_out, None
     if source := request.resume_from:
         found = _checkpoint(request)
         if found is None:
             return RunResult("nothing to rerun")
-        request, checkpoint = found
-        body = partial(_resumed, checkpoint=checkpoint)
-        return _carry_out(request, body, (Path(source),), checkpoints.origin(checkpoint))
-    request, graph = _lint(request)
-    _check_mode(request, graph)
-    _check_segments(request)
-    split = _split(request, memory, workers, graph)
+        request, checkpoint, graph = found
+        carry_out = partial(_carry_out, protect=(Path(source),), carried_on=checkpoints.origin(checkpoint))
+    else:
+        request, graph = _check(request)
+        _check_mode(request, graph)
+        _check_segments(request)
+    _check_steps(request, graph)
+    if request.scenario and not source:
+        taken = _taken(request, graph)
+    if taken is not None:
+        checkpoint = taken.checkpoint
+        carry_out = partial(_carry_out, protect=(checkpoint,), carried_on=checkpoints.origin(checkpoint))
+    split = _split(request, memory, workers, graph, checkpoint)
     if split is not None:
         _say_own_numbers(split)
-        done = _carry_out(request, partial(_in_blocks, split=split))
+        done = carry_out(request, partial(_in_blocks, split=split, checkpoint=checkpoint, taken=taken))
         if not (split.chosen and isinstance(done.error, BlocksError)):
             return done
         runlog.forget()
         show(note("the run was in blocks to use the cores, and this project cannot be: it starts again in one piece"))
-    _check_steps(request, graph)
-    return _carry_out(request, partial(_in_one_piece, graph=graph))
+    if checkpoint is not None:
+        return carry_out(request, partial(_resumed, checkpoint=checkpoint, taken=taken))
+    return carry_out(request, partial(_in_one_piece, graph=graph))
+
+
+def _taken(request: RunRequest, graph: SystemGraph) -> Taken | None:
+    """What the run of a scenario takes from the run that it starts from (core.reuse), and the line that says so or why it
+    runs every step."""
+    decl = request.decl()
+    into = Saved.folder_of(request, decl)
+    found, why = None, ""
+    if request.cold:
+        why = "--cold asks for it"
+    elif request.until or (request.checkpoint and _checkpoints(request, decl).on):
+        why = "--until stops it on the way" if request.until else "it saves the checkpoints that --checkpoint asks for"
+    else:
+        beside = Path(request.steps_from) if request.steps_from else None
+        mode = request.mode or "micro"
+        found, why = take(decl, graph, request.packages, request.options, mode, request.base, into, beside)
+    runlog.say(found.line() if found is not None else mark("quiet", f"{runs.EVERY_STEP}{why}"))
+    return found
 
 
 def base_folder(base: str | Path, project: str | Path | None) -> Path:
@@ -252,15 +287,15 @@ def base_folder(base: str | Path, project: str | Path | None) -> Path:
     return folder.absolute()
 
 
-def _lint(request: RunRequest) -> tuple[RunRequest, SystemGraph]:
-    """The project checked before it runs, and the request with what lint left out of the parents' summaries,
+def _check(request: RunRequest) -> tuple[RunRequest, SystemGraph]:
+    """The project checked before it runs, and the request with what check left out of the parents' summaries,
     which is said (it is in the run's log too)."""
     assert request.project is not None
     options = None if request.resume_from else request.options  # a checkpoint's were checked when it ran
     graph = describe(request.project, request.packages, options, flow=request.flow, scenario=request.scenario)
     aside = [] if _leaves_tables(request) else [p for p in graph.problems if Path(p.file or "").name == segments.FILE]
     if len(aside) < len(graph.problems):  # what is missing is said too: a problem may come of it
-        raise NotRun("lint found problems, so nothing was run:", [*graph.problems, *map(str, graph.to_get)])
+        raise NotRun("check found problems, so nothing was run:", [*graph.problems, *map(str, graph.to_get)])
     if not request.resume_from:  # a checkpoint holds the tables, and was made with the files there
         refuse_unready(graph, _last_step(request, graph))
     for problem in aside:
@@ -302,7 +337,7 @@ def _leaves_tables(request: RunRequest) -> bool:
 
 
 def _check_segments(request: RunRequest) -> None:
-    """The segments of a run that leaves its tables are right, also when it runs some of the packages, which lint does not
+    """The segments of a run that leaves its tables are right, also when it runs some of the packages, which check does not
     check the segments of."""
     if not _leaves_tables(request):
         return
@@ -334,7 +369,10 @@ def _check_steps(request: RunRequest, graph: SystemGraph) -> None:
     decl = request.decl()
     named = [("--until", request.until)] if request.until else []
     try:
-        named += [("--checkpoint", name) for name in _checkpoints(request, decl).names]
+        every = _checkpoints(request, decl)
+        if request.checkpoint and every.on and not decl.save.keeps_state(request.options.get(STATE_OPTION)):
+            raise SpecError("--checkpoint needs the tables and the choices, so not save: {state: false}")
+        named += [("--checkpoint", name) for name in every.names]
         if named:
             project = Project(decl, request.packages, request.options, build=False, graph=graph)
             for flag, name in named:
@@ -346,7 +384,22 @@ def _check_steps(request: RunRequest, graph: SystemGraph) -> None:
 def _checkpoints(request: RunRequest, decl: ProjectDecl) -> Checkpoint:
     """The checkpoints asked for: --checkpoint and --checkpoint-keep, else save: in project.yaml."""
     every = parse_checkpoints(request.checkpoint, "--checkpoint") if request.checkpoint else decl.save.checkpoints
+    if every.steps == AUTO:
+        every = replace(every, steps="stages" if _others_start_from(request, decl) else "none")
     return replace(every, keep=request.checkpoint_keep) if request.checkpoint_keep else every
+
+
+def _others_start_from(request: RunRequest, decl: ProjectDecl) -> bool:
+    """Whether scenarios take steps from this run when nobody says another (core.saved.warm.bases): the project's own run under
+    its own name, or that of a scenario that another one starts from."""
+    if not request.save or request.until or not decl.save.keeps_state(request.options.get(STATE_OPTION)):
+        return False
+    folder = Path(request.out) if request.out else runs.run_folder(decl.root, request.name or runs.default_name(decl))
+    folder = seeds.set_of(folder) or folder
+    if folder.resolve() != runs.run_folder(decl.root, runs.default_name(decl)).resolve():
+        return False
+    name = None if decl.scenario is None else decl.scenario.name
+    return name is None or any(children(layer.folder / scenarios.FOLDER, name) for layer in decl.chain)
 
 
 @dataclass
@@ -355,6 +408,7 @@ class _Done:
 
     status: str
     peak_gb: float | None
+    block: dict | None = None  # the busiest block of a run in blocks: gb, households, platform, packages
 
 
 def _carry_out(
@@ -373,7 +427,7 @@ def _carry_out(
         raise NotRun(str(exc)) from None
     except OSError as exc:  # a full disk, a folder that cannot be written
         raise NotRun(f"the run cannot be written to {saved.folder}, so nothing was run: {exc}") from None
-    background = None if not request.compile or request.resume_from else compile_ahead(request)
+    background = compile_ahead(request) if request.compile else None
 
     def kernels_ready() -> None:
         nonlocal background
@@ -384,7 +438,9 @@ def _carry_out(
 
     try:
         done = body(request, decl, saved, kernels_ready)
-        saved.end(done.status, peak=None if done.peak_gb is None else done.peak_gb * 1e9)
+        saved.end(done.status, peak=None if done.peak_gb is None else done.peak_gb * 1e9, block=done.block)
+        if done.status == "finished" and saved.folder is not None:
+            _say_findings(saved.folder)
         return RunResult(done.status, saved.folder, saved.seconds(), done.peak_gb)
     except BaseException as exc:  # whatever stopped the run is said, and kept in run.json and run.log
         saved.over(exc)
@@ -407,7 +463,7 @@ def _in_one_piece(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_
             request.options,
             run_id=request.name or runs.default_name(decl),
             run_dir=saved.folder if saved.folder is not None else folder / "run",  # skim versions and matrices
-            graph=graph,  # the one lint made: the run's cache keeps the columns it says later steps read
+            graph=graph,  # the one check made: the run's cache keeps the columns it says later steps read
         )
         if saved.folder is not None and project._save_state:
             saving = Layout(saved.folder, flat=bool(request.until))  # --until saves a checkpoint
@@ -425,12 +481,16 @@ def _in_one_piece(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_
         return _walk(request, project, saved, partial(project.simulate, mode=mode))
 
 
-def _resumed(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready, *, checkpoint: Path) -> _Done:
-    """The rest of a run, from a checkpoint of it."""
-    project = Project._resume(checkpoint, saved.folder, cold=request.cold)
+def _resumed(
+    request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready, *, checkpoint: Path, taken: Taken | None
+) -> _Done:
+    """The rest of a run, from a checkpoint of it, or of the run that this one takes steps from."""
+    kernels_ready()
+    under = None if taken is None else taken.under
+    project = Project._resume(checkpoint, saved.folder, cold=request.cold, under=under)
     project._carried_on = saved.carried_on
     try:
-        show(f"{mark('strong', f'resuming {project.decl.name}')} from {checkpoint}")
+        show(_header(project.decl.name, project._mode, None if taken else checkpoint))
         _say_start(project.warm)
         return _walk(request, project, saved, project.finish)
     finally:
@@ -449,6 +509,9 @@ def _walk(request: RunRequest, project: Project, saved: Saved, go: Callable[[], 
             project.checkpoint_to(Layout(saved.folder).checkpoints, every.steps, every.keep)
         else:
             show(note("project.yaml asks for checkpoints, which a run with --no-save does not make"))
+    if saved.folder is None and project._keep_passes.on:
+        show(note("save: passes asks for the passes of the loop, which a run with --no-save does not keep"))
+        project._keep_passes = Passes()
     board = saved.board()
     with (
         contextlib.nullcontext() if request.quiet or board.live else rows_to(runlog.terminal(), coloured=True),
@@ -506,15 +569,22 @@ def _say_targets(folder: Path) -> None:
         show(f"{mark('quiet', 'targets:')} {text}")
 
 
+def _say_findings(folder: Path) -> None:
+    """What looks wrong in the run, a warning each (core.saved.review). The households left out are said already."""
+    for found in review.findings(folder):
+        if found.code != review.LEFT_OUT:
+            show(note(found.text, "warning"))
+
+
 def _say_skipped(n: dict, saved: Saved) -> None:
     where = f": {Layout(saved.folder).skipped}" if saved.folder else " (--no-save keeps no list of them)"
-    skipped = mark("care", f"skipped {n['households']:,} households")
-    show(f"{skipped} ({n['share']:.4%}) with no available alternative{where}")
+    skipped = f"skipped {n['households']:,} households ({n['share']:.4%}) with no available alternative{where}"
+    show(f"{mark('care', 'warning:')} {skipped}")
 
 
-def _checkpoint(request: RunRequest) -> tuple[RunRequest, Path] | None:
-    """The checkpoint to carry on from, and the request with the project, flow and scenario its run ran. None when it
-    is to start at the first stale step and nothing is stale (it says so)."""
+def _checkpoint(request: RunRequest) -> tuple[RunRequest, Path, SystemGraph] | None:
+    """The checkpoint to carry on from, and the request with what its run ran: the project, its flow, scenario, packages and
+    options. None when it is to start at the first stale step and nothing is stale (it says so)."""
     source = Path(request.resume_from or "")
     try:
         if request.save:
@@ -534,10 +604,19 @@ def _checkpoint(request: RunRequest) -> tuple[RunRequest, Path] | None:
         project = runs.project_of(found)
     except (ValueError, SpecError) as exc:
         raise NotRun(str(exc)) from None
-    scenario = runs.scenario_of(found, ran, project)
-    request = replace(request, project=project, flow=ran.get("flow"), scenario=scenario, seed=ran.get("seed"))
-    request, _ = _lint(request)
-    return request, found
+    saved = ran.get("state") or {}  # as Project._open has them
+    request = replace(
+        request,
+        project=project,
+        flow=ran.get("flow"),
+        scenario=runs.scenario_of(found, ran, project),
+        seed=ran.get("seed"),
+        packages=saved.get("packages", ran["packages"]),
+        options={**ran["options"], **saved.get("given", {})},
+        mode=saved.get("mode"),
+    )
+    request, graph = _check(request)
+    return request, found, graph
 
 
 def _before_stale(run: Path) -> Path | None:
@@ -598,21 +677,21 @@ def _asked(request: RunRequest) -> tuple[float | None, int | str | None]:
         workers = most
     asked = {"--workers": None if workers == 1 else workers, "--blocks": request.blocks, "--memory": memory}
     flags = [flag for flag, value in asked.items() if value is not None]
-    others = request.given("resume_from", *ONE_PIECE)
-    if flags and others:
-        raise NotRun(
-            f"{', '.join(others)} cannot go with {', '.join(flags)}: blocks run to the end and save their part"
-        )
+    if flags and request.until:
+        raise NotRun(f"--until cannot go with {', '.join(flags)}: a run in blocks goes to its end")
     return memory, workers
 
 
-ONE_PIECE = ("until", "checkpoint", "checkpoint_keep")  # what only a run in one piece does
-
-
-def _split(request: RunRequest, memory: float | None, workers: int | str | None, graph: SystemGraph) -> _Split | None:
+def _split(
+    request: RunRequest,
+    memory: float | None,
+    workers: int | str | None,
+    graph: SystemGraph,
+    checkpoint: Path | None = None,
+) -> _Split | None:
     """Whether the run goes in blocks, by its cores and the memory it may use (core.parallel.budget): None to run in one
     piece. `--workers N` runs N blocks at once, in blocks even when that is no faster, and `--workers 1` one at a time;
-    `--blocks` overrides the number of blocks."""
+    `--blocks` overrides the number of blocks. checkpoint: the one that it carries on from."""
     if request.blocks is not None and request.blocks < 1:
         raise NotRun("--blocks is at least 1")
     try:
@@ -623,7 +702,7 @@ def _split(request: RunRequest, memory: float | None, workers: int | str | None,
             return None  # the run reports it
         raise NotRun(str(exc)) from None
     limit = budget.settle(memory, decl)
-    if request.given(*ONE_PIECE):  # these run in one piece; still say the memory the run has
+    if request.until:  # it runs in one piece; still say the memory the run has
         if limit is not None:
             count = f"; {households:,} households" if households is not None else ""
             runlog.say(mark("quiet", f"memory: {limit.gb:.1f} GB ({limit.how}){count}; this run goes in one piece"))
@@ -639,11 +718,14 @@ def _split(request: RunRequest, memory: float | None, workers: int | str | None,
                 )
             return None
         one_piece = budget.one_piece_gb(households, loop=has_loop(decl))
-        if one_piece <= limit.gb and (why := budget.why_whole(households, budget.cores_at_once())):
+        if one_piece <= limit.gb and (
+            why := budget.why_whole(households, _cores.available(), budget.ceiling(*decl.tuned)[0])
+        ):
             fit = f"{households:,} households in one piece (about {one_piece:.1f} GB): {why}"
             runlog.say(mark("quiet", f"memory: {limit.gb:.1f} GB ({limit.how}); {fit}"))
             return None
-    return _divide(request, decl, workers, households, limit, graph)
+    with budget.learnt(runs.busiest_block(decl.root, list(request.packages or decl.packages))):
+        return _divide(request, decl, workers, households, limit, graph, checkpoint)
 
 
 def _divide(
@@ -653,6 +735,7 @@ def _divide(
     households: int | None,
     limit: budget.Budget | None,
     graph: SystemGraph,
+    checkpoint: Path | None,
 ) -> _Split | None:
     """How many blocks, and how many at once: as --workers or --blocks asks, else as the cores and the budget allow. None:
     blocks cannot split the plan, or would not help, so the run goes on in one piece."""
@@ -669,14 +752,23 @@ def _divide(
         return None
     if plan.problems and (request.blocks is not None or workers is not None):
         raise NotRun("blocks cannot run this project, so nothing was run:", plan.problems)
+    if checkpoint is not None and not _goes_on_in_blocks(plan, checkpoint):
+        divided = request.blocks is not None or workers is not None or alone
+        if divided and plan.split is not None and plan.left_from < len(plan.steps):
+            step = plan.steps[plan.left_from]
+            show(note(f"the run goes on in one piece: a run in blocks can start from no checkpoint after {step}"))
+        return None
+    plan = _with_checkpoints(request, decl, project, plan)
     asked = to_keep(decl, project.declarations, request.options) if request.save else None
     if asked is not None and (n := left_to_combine(project.declarations, project.packages, asked)):
         plan.whole_summaries["the dashboard"] = f"{n} of the tables it keeps read skims or whole columns"
     if workers is not None:
-        return _by_workers(request, plan, workers, households, limit)
+        return _by_workers(request, plan, workers, households, limit, decl.tuned)
     picked = None  # what the budget says of the plan, when the households and the budget are known
     if households is not None and limit is not None:
-        picked = budget.pick(households, limit, plan=plan, cores=1 if alone else None, blocks=request.blocks)
+        picked = budget.pick(
+            households, limit, plan=plan, cores=1 if alone else None, blocks=request.blocks, tuned=decl.tuned
+        )
     if request.blocks is not None:
         _say_plan(request, plan)
         if plan.split is None:  # every step meets: one piece, as without the flag
@@ -693,8 +785,41 @@ def _divide(
     return _Split(plan, picked.blocks, picked.at_once, picked, chosen=picked.one_piece_gb <= picked.budget.gb)
 
 
+def _goes_on_in_blocks(plan: Plan, checkpoint: Path) -> bool:
+    """Whether a run in blocks can carry on from a checkpoint (Plan.left_from). One that no run can carry on from is not
+    one either: the run in one piece says why."""
+    upto = (runs.read(checkpoint).get("state") or {}).get("upto")
+    return upto is not None and not upto[1] and upto[0] <= plan.left_from
+
+
+def _with_checkpoints(request: RunRequest, decl: ProjectDecl, project: Project, plan: Plan) -> Plan:
+    """The plan, with a note when a run in blocks makes fewer checkpoints than are asked for. Without one that is named, a
+    run that nobody asked to divide stays in one piece."""
+    every = _checkpoints(request, decl)
+    if not request.checkpoint and decl.save.checkpoints.steps == AUTO:
+        return plan  # nobody asked
+    if not every.on or not request.save or plan.split is None or plan.left_from == len(plan.steps):
+        return plan
+    last = plan.left_from
+    late = [
+        name for name in every.names if (project.plan.position(*project._in_run(name, "--checkpoint")) or 0) >= last
+    ]
+    if every.names and not late:
+        return plan
+    why = f"a run in blocks makes no checkpoint after {plan.steps[last]}, which leaves work for the end of the run"
+    if project.plan.loop_of(last) is not None:
+        why = f"a run in blocks makes no checkpoint in or after a loop, and {plan.steps[last]} is in one"
+    because = f"{why}, as asked for {' and '.join(late)}" if late else ""
+    return replace(plan, notes=[*plan.notes, why], whole_because=plan.whole_because or because)
+
+
 def _by_workers(
-    request: RunRequest, plan: Plan, workers: int | str, households: int | None, limit: budget.Budget | None
+    request: RunRequest,
+    plan: Plan,
+    workers: int | str,
+    households: int | None,
+    limit: budget.Budget | None,
+    tuned: tuple[int | None, int | None],
 ) -> _Split | None:
     """`--workers N`: N blocks at once, even when one piece would be as fast. `--workers auto`: what the cores and the budget
     allow, and as many as the cores for a run that would go in one piece."""
@@ -709,14 +834,13 @@ def _by_workers(
         return None
     picked = None
     notes: list[str] = []
-    cores = budget.cores_at_once()
     if households is not None and limit is not None and workers == "auto":  # which asks for as many at once as fit
         asked = replace(limit, asked=True)
-        picked = budget.pick(households, asked, plan=plan, cores=cores, blocks=request.blocks)
+        picked = budget.pick(households, asked, plan=plan, blocks=request.blocks, tuned=tuned)
     if picked is not None and picked.blocks is not None:
         blocks, at_once = picked.blocks, picked.at_once
     else:
-        want = workers if isinstance(workers, int) else cores
+        want = workers if isinstance(workers, int) else budget.cores_at_once(tuned)
         shared = not plan.shared_alone
         blocks, at_once, notes = budget.for_workers(households, limit, want, request.blocks, shared=shared)
     if households is not None and limit is not None:
@@ -745,23 +869,40 @@ def _say_pick(request: RunRequest, picked: budget.Pick) -> None:
         runlog.say(shown, request.verbose or not line.startswith(picked.ESTIMATE))
 
 
-def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready, *, split: _Split) -> _Done:
-    """The project in phases (core.parallel.blocks), each in processes of its own."""
+def _in_blocks(
+    request: RunRequest,
+    decl: ProjectDecl,
+    saved: Saved,
+    kernels_ready,
+    *,
+    split: _Split,
+    checkpoint: Path | None,
+    taken: Taken | None,
+) -> _Done:
+    """The project in phases (core.parallel.blocks), each in processes of its own, or what a checkpoint leaves of them."""
     kernels_ready()  # compiled before the blocks start, so that they do not all compile
     mode = request.mode or "micro"
-    show(f"{mark('strong', f'running {decl.name}')} ({mode}) in {split.blocks} blocks, {split.at_once} at once")
+    how = f"in {split.blocks} blocks, {split.at_once} at once"
+    show(f"{_header(decl.name, mode, None if taken else checkpoint)}, {how}")
     if saved.folder:
         show(f"{mark('quiet', 'every step of every block:')} {mark('next', str(saved.folder / runlog.FILE))}")
     probe = Project(decl, request.packages, request.options, build=False)
     probe.world.skim_catalog.build_stores()  # here, once, and not by the first block that needs it
-    start = warm.find(probe, mode, cold=request.cold, base=request.base, into=saved.folder)
+    ran = None if checkpoint is None else runs.read(checkpoint)
+    ahead = ["shared", *(p.name for p in split.plan.parts()), "combine"] if split.plan.loop is None else []
+    if ran is not None:
+        assert checkpoint is not None
+        probe._upto = tuple(ran["state"]["upto"])
+        if taken is None:  # which was checked (core.reuse)
+            resume.check(probe, ran["state"], checkpoint)  # here, once, and not in every block
+        ahead = [name for name in ahead if name in _phases_left(split.plan, probe._upto[0])]
+    before = None if taken else ran
+    start = warm.find(probe, mode, cold=request.cold, base=request.base, into=saved.folder, ran=before)
     _say_start(start)
-    if decl.save.checkpoints.on:
-        show(note("project.yaml asks for checkpoints, which a run in blocks does not make"))
     board = saved.board(
-        f"{split.blocks} blocks, {split.at_once} at once",
+        how.removeprefix("in "),
         budget=None if split.picked is None else split.picked.budget.gb,
-        ahead=() if split.plan.loop is not None else ("shared", *(p.name for p in split.plan.parts()), "combine"),
+        ahead=ahead,
     )
     with board:
         outcome = blocks.run(
@@ -774,6 +915,10 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
             warm=start,
             board=board,
             own=None if split.picked is None else split.picked.own,
+            checkpoints=_checkpoints(request, decl),
+            checkpoint=checkpoint,
+            carried_on=saved.carried_on,
+            under=None if taken is None else taken.under,
         )
     show(f"{mark('good', f'done in {saved.seconds():.1f} s')}: {blocks.describe(outcome)}")
     report = budget.report(split.picked, outcome.phase_peaks_gb, outcome.block_peaks_gb, outcome.block_households)
@@ -784,10 +929,35 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
     if saved.folder:
         show(f"saved the run to {mark('next', str(saved.folder))}")
         _say_targets(saved.folder)
-    return _Done("finished", max((v for v in outcome.phase_peaks_gb.values() if v is not None), default=None))
+    peak = max((v for v in outcome.phase_peaks_gb.values() if v is not None), default=None)
+    return _Done("finished", peak, _busiest(request, decl, outcome))
+
+
+def _header(name: str, mode: str, checkpoint: Path | None) -> str:
+    """The first line of a run. checkpoint: the one that it is the rest of a run from."""
+    if checkpoint is None:
+        return f"{mark('strong', f'running {name}')} ({mode})"
+    return f"{mark('strong', f'resuming {name}')} from {checkpoint}"
+
+
+def _phases_left(plan: Plan, position: int) -> set[str]:
+    """The names of the phases that a run which carries on at this position of the plan still has."""
+    assert plan.split is not None
+    parts = {p.name for p in plan.parts() if p.stop > position}
+    return parts | {"combine"} | ({"shared"} if position < plan.split.position else set())
 
 
 # ----------------------------------------------------------------------------------------- shared pieces
+def _busiest(request: RunRequest, decl: ProjectDecl, outcome) -> dict | None:
+    """What the busiest block took, for the next run's estimate (saved.runs.busiest_block)."""
+    peaks = [(gb, n) for gb, n in zip(outcome.block_peaks_gb, outcome.block_households) if gb and n]
+    if not peaks:
+        return None
+    gb, households = max(peaks)
+    packages = list(request.packages or decl.packages)
+    return {"gb": round(gb, 3), "households": households, "platform": sys.platform, "packages": packages}
+
+
 def _say_start(start: warm.Warm) -> None:
     """Where a scenario's loop and its shadow prices start, on the run's first lines."""
     for line in start.lines:
@@ -840,13 +1010,7 @@ class Saved:
     ):
         if request.name:
             runs.check_name(request.name)
-        self.folder: Path | None = (
-            None
-            if not request.save
-            else Path(request.out)
-            if request.out
-            else runs.run_folder(decl.root, runs.saved_as(decl, request.name))
-        )
+        self.folder = self.folder_of(request, decl)
         self.name = request.name or (self.folder.name if request.out and self.folder else runs.default_name(decl))
         if request.out and self.folder and seeds.set_of(self.folder):  # one seed of runs/NAME: NAME/seed_K
             self.name = f"{self.folder.parent.name}/{self.name}"
@@ -860,6 +1024,13 @@ class Saved:
         self.log: Log | None = None  # run.log, while the run goes
         self._logging: contextlib.AbstractContextManager | None = None
         self._t = time.perf_counter()
+
+    @staticmethod
+    def folder_of(request: RunRequest, decl: ProjectDecl) -> Path | None:
+        """The folder that a run is saved to; None for one that is not saved."""
+        if not request.save:
+            return None
+        return Path(request.out) if request.out else runs.run_folder(decl.root, runs.saved_as(decl, request.name))
 
     def seconds(self) -> float:
         """How long the run has taken."""
@@ -916,7 +1087,9 @@ class Saved:
         """Whether a step has started."""
         return self._board is not None and self._board.began
 
-    def end(self, status: str, message: str | None = None, peak: float | None = None) -> None:
+    def end(
+        self, status: str, message: str | None = None, peak: float | None = None, block: dict | None = None
+    ) -> None:
         """Write how the run ended, and settle the run it was to replace: deleted when this one finished, back in its
         place when no step of this one started, and else kept beside it."""
         if self.record is None:
@@ -926,7 +1099,7 @@ class Saved:
             self.record = self.replaced = self.folder = None
             return
         failed = status in ("failed", "stopped")
-        self.record.end(status, message, peak, no_step=failed and not self.began)
+        self.record.end(status, message, peak, no_step=failed and not self.began, block=block)
         self.record = None
         replaced, self.replaced = self.replaced, None
         if replaced is None:
@@ -1043,7 +1216,7 @@ def run(
 
 
 def say_local(root) -> None:
-    """The first line of a run or lint: what this machine's local.yaml sets."""
+    """The first line of a run or check: what this machine's local.yaml sets."""
     here = local.read(root)
     if sets := {**here.options, **here.given}:
         show(mark("quiet", f"local.yaml sets {', '.join(f'{k}={v}' for k, v in sets.items())}"))
@@ -1052,6 +1225,8 @@ def say_local(root) -> None:
 
 
 def say_extends(decl, say: Callable[[str], None] = print) -> None:
-    """The first lines of a run or lint about extends: the chain, and every file the project replaces or adds."""
-    for line in extends.report(decl.chain, decl.packages, decl.step_changes) + coefficient_rows.said(decl.changed_rows):
+    """The first lines of a run or check about extends: the chain, and every file the project replaces or adds."""
+    for line in extends.report(decl.chain, decl.packages, decl.without_scenario().step_changes) + coefficient_rows.said(
+        decl.changed_rows
+    ):
         say(line)

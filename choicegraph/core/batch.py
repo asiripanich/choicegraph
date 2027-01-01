@@ -159,7 +159,7 @@ class Batch:
         self.start = there[START]
         if starts_warm(self.decl, self.base):
             text = yaml.safe_dump({"description": "the project as it is, from where its run ended"})
-            once_more = _Run(AGAIN, {f"{AGAIN}{SUFFIX}": text}, False, "")
+            once_more = _Run(AGAIN, {f"{AGAIN}{SUFFIX}": text}, True, "")
             if self._known.finished(AGAIN) is None:
                 show(f"{mark('strong', AGAIN)}: the project as it is once more, from where its run ended")
                 self._make([once_more])
@@ -242,12 +242,15 @@ class Batch:
     def _make(self, todo: Sequence[_Run]) -> None:
         changes = self.folder / batches.CHANGES
         planned, each = {}, []
+        again = self._known.finished(AGAIN) if starts_warm(self.decl, self.base) else None
         for run in todo:
             run.write(changes)
             folder = batches.run_folder(self.folder, run.name).absolute()
             file = (changes / f"{run.name}{SUFFIX}").absolute()
             planned[run.name] = run
-            each.append(side_by_side.Run(run.name, [*self.argv, "--scenario", str(file), "--out", str(folder)], folder))
+            argv = [*self.argv, "--scenario", str(file), "--out", str(folder), *side_by_side.keeps(run.name == AGAIN)]
+            argv += ["--steps-from", str(again)] if again is not None and run.name != AGAIN else []
+            each.append(side_by_side.Run(run.name, argv, folder))
 
         def began(made: side_by_side.Run) -> None:
             self.record.set(made.what, planned[made.what].digest, "running")
@@ -379,14 +382,16 @@ class _Known:
             said, files = _read(run, self.decl)
             if _said(scenario) != said:
                 return False
-            if any(meta.get(k) != start.meta.get(k) for k in ("warm_start", "warm_prices")) and starts_warm(
-                self.decl, self.base
-            ):
-                return False
+            if starts_warm(self.decl, self.base):
+                # steps that it took from another run were not started from where the base ended
+                if any(meta.get(k) != start.meta.get(k) for k in ("warm_start", "warm_prices")) or "carried_on" in meta:
+                    return False
             began = datetime.fromisoformat(str(meta["started"])).timestamp()
             if any(f.stat().st_mtime > began for f in files):  # another file by now
                 return False
-            return not other_people(start, saved) and not told_differently(Results.of(self.base, READER), saved)
+            return not other_people(start, saved) and not told_differently(
+                Results.of(self.base, READER), saved, prices=False
+            )
         except (SpecError, OSError, ValueError, KeyError):
             return False
 
@@ -564,5 +569,6 @@ def _said(scenario: Scenario) -> str:
         scenario.options,
         own,
         *([specs] if specs else []),
+        *([steps] if (steps := [layer.steps for layer in scenario.layers if layer.steps]) else []),
     ]
     return json.dumps([number(p) if isinstance(p, dict) else p for p in parts], sort_keys=True, default=str)

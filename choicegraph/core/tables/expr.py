@@ -10,7 +10,7 @@ into Polars expressions so filters and derived columns run inside Polars:
     skim('DIST', 'MD', household.home_zone, school_zone)
 
 `skim(name, period, orig, dest)` reads one skim per row; the name and period
-are written out, so lint, the graph and the skim store see every skim a table
+are written out, so check, the graph and the skim store see every skim a table
 reads. A row with no origin or destination (null or negative) gets null.
 
 Bare names are columns of the table the expression runs on (a record that needs an
@@ -139,7 +139,43 @@ def _constant_expr(node: ast.AST, go, constants: "Constants | None") -> pl.Expr:
         return go(node.slice).map_batches(_lookup_table(f"c.{name}", value), return_dtype=_table_type(value))
     if isinstance(value, dict):
         raise SpecError(f"{shown}: c.{name} is a table by code; read one with c.{name}[column]")
+    if isinstance(value, list):
+        raise SpecError(f"{shown}: c.{name} is a list, so it is read only after 'in' and 'not in'")
     return _literal(value)
+
+
+def _written_lists(node: ast.Compare, constants: "Constants | None") -> ast.Compare:
+    """node with the members of the list constants after its `in` and `not in` written out."""
+    comparators, changed = [], False
+    for op, right in zip(node.ops, node.comparators, strict=True):
+        if isinstance(op, ast.In | ast.NotIn) and _is_constant(right):
+            name = cast(ast.Attribute, right).attr
+            if constants is not None and name in constants.values:
+                members = constants.members(name)
+                if members is None:
+                    raise SpecError(f"{ast.unparse(node)}: after 'in' c.{name} must be a list in constants.yaml")
+                right, changed = ast.List([ast.Constant(m) for m in members], ast.Load()), True
+        comparators.append(right)
+    return ast.Compare(node.left, node.ops, comparators) if changed else node
+
+
+def list_misused(tree: ast.AST, constants: "Constants") -> str:
+    """What is wrong with how a formula reads the constants that are lists, or "" when nothing is: a list is read
+    after `in` and `not in`, and nothing else is."""
+    listed = set()
+    for n in _walk(tree):
+        if not isinstance(n, ast.Compare):
+            continue
+        for op, right in zip(n.ops, n.comparators, strict=True):
+            if isinstance(op, ast.In | ast.NotIn) and _is_constant(right):
+                listed.add(id(right))
+                name = cast(ast.Attribute, right).attr
+                if name in constants and constants.members(name) is None:
+                    return f"after 'in' c.{name} must be a list in constants.yaml"
+    for n in _walk(tree):
+        if isinstance(n, ast.Attribute) and _is_constant(n) and id(n) not in listed and constants.members(n.attr):
+            return f"c.{n.attr} is a list, so it is read only after 'in' and 'not in'"
+    return ""
 
 
 def _literal(value) -> pl.Expr:
@@ -236,7 +272,7 @@ def paths(tree: ast.AST) -> set[str]:
 
 
 def _walk(tree: ast.AST) -> list[ast.AST]:
-    """The nodes of ast.walk in its order, without the Load/Store contexts: lint asks this of every term of a big
+    """The nodes of ast.walk in its order, without the Load/Store contexts: check asks this of every term of a big
     spec, and the generators of ast.walk were most of that time."""
     out = [tree]
     i = 0
@@ -326,6 +362,8 @@ def to_polars(
             return _constant_expr(n, go, constants)
         if isinstance(n, ast.Attribute):
             return column(ast.unparse(n))  # link path, materialised by the store
+        if isinstance(n, ast.Compare):
+            n = _written_lists(n, constants)
         if isinstance(n, ast.BinOp | ast.UnaryOp | ast.BoolOp | ast.Compare):
             return apply_polars(n, go, ast.literal_eval, flag)
         if called in AGGREGATES:

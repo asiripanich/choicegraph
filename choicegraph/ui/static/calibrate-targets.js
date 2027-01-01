@@ -44,8 +44,8 @@ export function PickTarget({ offers, taken, read, add, close }) {
   const group = (name, those) => those.length ? html`<h4>${name}</h4><ul>${those.map(row)}</ul>` : null;
   const shown = offers.filter(match);
   return html`<div class="cs-pick" role="group" aria-label="Add a target">
-    <div class="cs-pick-head"><b>What should the model match?</b>${offers.length > 8 ? html`<input type="search" placeholder="Find" aria-label="Find a decision" value=${find} onInput=${(e) => setFind(e.target.value)} />` : null}${close ? html`<button class="link right" onClick=${close}>Close</button>` : null}</div>
-    <div class="cs-list">${group("Decisions of the model", shown.filter((o) => o.step))}${group("Summaries of the project", shown.filter((o) => !o.step))}${shown.length ? null : html`<p class="mut">Nothing of that name.</p>`}</div>
+    <div class="cs-pick-head"><b>What should the model match?</b>${offers.length > 8 ? html`<input type="search" placeholder="Find" aria-label="Find a target" value=${find} onInput=${(e) => setFind(e.target.value)} />` : null}${close ? html`<button class="link right" onClick=${close}>Close</button>` : null}</div>
+    <div class="cs-list">${group("Choice models", shown.filter((o) => o.step))}${group("Summaries of the project", shown.filter((o) => !o.step))}${shown.length ? null : html`<p class="mut">Nothing of that name.</p>`}</div>
     ${offer ? html`<div class="cs-rows">
       ${offer.given ? html`<p class="mut">Its target is in <span class="mono">models/summaries.yaml</span>, for every calibration.</p>` : html`
       <label><span>Only where<small>Some of the rows, as the settings files write it. Empty: all of them.</small></span><input class="cbox wide mono" placeholder="tour_type == 'work'" value=${where} onInput=${(e) => setWhere(e.target.value)} /></label>

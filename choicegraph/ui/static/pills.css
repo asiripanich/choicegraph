@@ -1,17 +1,17 @@
 /* A formula: its names as pills (pills.js), and the box that it is written in (write.js). Whose data a name is gives its colour:
    the tables of the project are 1 to 6, the rest is the same in every project. A pill has its picture too, so no colour is
    needed to tell them apart. */
-.w-1 { --w: #0b5f8f; --wb: #e3f0f8; --wl: #b9d8ea; }
-.w-2 { --w: #0c6a5f; --wb: #dcf2ee; --wl: #aedcd3; }
-.w-3 { --w: #3a49b0; --wb: #e8eafb; --wl: #c3c9f2; }
-.w-4 { --w: #8a4b06; --wb: #fbeedb; --wl: #efd2a5; }
-.w-5 { --w: #94323a; --wb: #fbe9ea; --wl: #f0c4c7; }
-.w-6 { --w: #5d5a0b; --wb: #f3f2d6; --wl: #dcd99b; }
-.w-zone { --w: #3e6413; --wb: #eaf4db; --wl: #c9e0a8; }
-.w-travel, .w-option { --w: #9c1f57; --wb: #fce7f0; --wl: #f2bfd5; }
-.w-constant { --w: #6b5a43; --wb: #f3eee6; --wl: #ddd0bb; }
-.w-here { --w: #4d4f5c; --wb: #ededf2; --wl: #cfd0d9; }
-.w-coef { --w: #6420d8; --wb: #f1eafd; --wl: #d5c2f7; }
+.w-1 { --w: light-dark(#0b5f8f, #7cc3ec); --wb: light-dark(#e3f0f8, #12293a); --wl: light-dark(#b9d8ea, #23495f); }
+.w-2 { --w: light-dark(#0c6a5f, #6fd0c1); --wb: light-dark(#dcf2ee, #0f2e2a); --wl: light-dark(#aedcd3, #1f5148); }
+.w-3 { --w: light-dark(#3a49b0, #a3b0ff); --wb: light-dark(#e8eafb, #20254a); --wl: light-dark(#c3c9f2, #3a4380); }
+.w-4 { --w: light-dark(#8a4b06, #eaa862); --wb: light-dark(#fbeedb, #38260f); --wl: light-dark(#efd2a5, #64461f); }
+.w-5 { --w: light-dark(#94323a, #f39aa1); --wb: light-dark(#fbe9ea, #3d1c20); --wl: light-dark(#f0c4c7, #6d343a); }
+.w-6 { --w: light-dark(#5d5a0b, #d3cf6b); --wb: light-dark(#f3f2d6, #2c2b10); --wl: light-dark(#dcd99b, #504e20); }
+.w-zone { --w: light-dark(#3e6413, #a9d672); --wb: light-dark(#eaf4db, #1f2e10); --wl: light-dark(#c9e0a8, #3b5520); }
+.w-travel, .w-option { --w: light-dark(#9c1f57, #f78fbb); --wb: light-dark(#fce7f0, #3e1829); --wl: light-dark(#f2bfd5, #6e2f4b); }
+.w-constant { --w: light-dark(#6b5a43, #cdb999); --wb: light-dark(#f3eee6, #2d2820); --wl: light-dark(#ddd0bb, #4f4638); }
+.w-here { --w: light-dark(#4d4f5c, #b4b6c4); --wb: light-dark(#ededf2, #26272e); --wl: light-dark(#cfd0d9, #484a56); }
+.w-coef { --w: light-dark(#6420d8, #b592ff); --wb: light-dark(#f1eafd, #2a2140); --wl: light-dark(#d5c2f7, #59418c); }
 
 .fx, .fline { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 5px; min-width: 0; font-size: var(--t-small); line-height: 1.3; }
 .tied { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px 5px; min-width: 0; max-width: 100%; }
@@ -25,7 +25,7 @@
 .k-code { padding: 1px 7px; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--wl); color: var(--w); font-weight: 500; overflow-wrap: anywhere; }
 .k-num { font-variant-numeric: tabular-nums; font-weight: 500; overflow-wrap: anywhere; }
 .k-op, .k-word, .k-comma { color: var(--mut); }
-.k-shut { color: #85879a; margin-right: -2px; }
+.k-shut { color: light-dark(#85879a, #85879a); margin-right: -2px; }
 .k-fn { color: var(--good); font-weight: 500; }
 .k-fn + .k-shut, .k-comma { margin-left: -4px; }
 .k-loose { font: 500 var(--t-code)/1.3 var(--mono); overflow-wrap: anywhere; }
@@ -42,41 +42,43 @@
 .ft { padding: 0 10px 7px 8px; cursor: text; }
 .ft .fx, .ft .raw { border-radius: 6px; }
 .moreterms { margin-top: -5px; padding: 0 10px 7px 8px; cursor: pointer; font-size: var(--t-small); color: var(--mut); }
-.ft:hover .fx, .ft:hover .raw { outline: 1px solid var(--edge); outline-offset: 3px; background: #fff; }
+.ft:hover .fx, .ft:hover .raw { outline: 1px solid var(--edge); outline-offset: 3px; background: var(--page); }
 
-/* under it, the formulas of the names that the spec works out: two lines of each at most, as text, so that a long one ends in … */
-.made { display: flex; flex-direction: column; gap: 3px; padding: 0 10px 7px 8px; margin-top: -3px; font-size: var(--t-small); cursor: pointer; }
-.mline { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.5; color: var(--mut); overflow-wrap: anywhere; }
-.mline:has(.pill, .fx), .names > span:has(.fx) { line-height: 23px; }
-.mline .raw { line-height: inherit; white-space: normal; }
-.mline .fx, .names .fx { display: inline; line-height: inherit; color: var(--ink); }
-.mline .fx > *, .names .fx > * { margin-right: 5px; }
-.mline > *, .names > span:has(.fx) > *, .mline .fx > *, .names .fx > * { vertical-align: middle; }
-.mline > .fx, .names > span > .fx { vertical-align: baseline; }
-@media (max-width: 760px) { .mline { -webkit-line-clamp: 3; } }
-.offr .made { cursor: default; filter: grayscale(1); opacity: .85; }
+/* a name that the model works out: its formula shows beside it when it is pointed at */
+.pill.made > :last-child, .raw .made { text-decoration: underline dotted 1.2px; text-underline-offset: 3px; }
+.madebox { position: fixed; z-index: 20; pointer-events: none; width: max-content; max-width: min(480px, calc(100vw - 16px)); padding: 9px 12px; border-radius: 9px; background: var(--page); box-shadow: 0 0 0 1px var(--edge), 0 10px 26px light-dark(rgba(20, 20, 40, .14), rgba(0, 0, 0, .6)); font-size: var(--t-small); line-height: 1.5; overflow-wrap: anywhere; }
+.madehead { margin-bottom: 2px; }
+.madehead .mono { margin-left: 5px; }
+.madeby { display: grid; grid-template-columns: fit-content(150px) minmax(0, 1fr); gap: 0 12px; padding: 2px 0; }
+.plainly .fx, .plainly .tied { display: inline; line-height: inherit; }
+.plainly .fx > *, .plainly .tied > * { margin-right: 4px; }
+.plainly .fx > :last-child, .plainly .tied > :last-child { margin-right: 0; }
+.plainly .pill, .plainly .pill > span, .plainly .k-code { display: inline; padding: 0; background: none; box-shadow: none; color: inherit; font-weight: 400; }
+.plainly .pic, .plainly .beta { display: none; }
+.plainly .k-fn, .plainly .k-num { color: inherit; font-weight: 400; }
+.plainly .raw { color: inherit; white-space: normal; }
 
 /* the box that a formula is written in: over the row, as wide as it needs, like a cell of a spreadsheet that is typed in */
 .row > .rh.writes { z-index: 2; background: transparent; }
-.wr { position: relative; width: max(100% - 8px, 460px); max-width: min(980px, calc(100vw - 60px)); margin: 2px 6px 6px 2px; padding: 4px 6px 6px; border-radius: 9px; background: #fff; box-shadow: 0 0 0 1.5px var(--acc), 0 8px 24px rgba(20, 20, 40, .13); }
+.wr { position: relative; width: max(100% - 8px, 460px); max-width: min(980px, calc(100vw - 60px)); margin: 2px 6px 6px 2px; padding: 4px 6px 6px; border-radius: 9px; background: var(--page); box-shadow: 0 0 0 1.5px var(--acc), 0 8px 24px light-dark(rgba(20, 20, 40, .13), rgba(0, 0, 0, .56)); }
 .wname { display: block; width: calc(100% + 5px); margin: -1px 0 2px -5px; border: 0; border-radius: 5px; background: transparent; padding: 1px 5px; font: 500 var(--t-body)/1.45 var(--sans); box-shadow: inset 0 0 0 1px transparent; }
 .wname:hover { box-shadow: inset 0 0 0 1px var(--edge); }
 .wname:focus { outline: 0; box-shadow: inset 0 0 0 1.5px var(--acc); }
-.wname::placeholder { color: #85879a; font-weight: 400; }
+.wname::placeholder { color: light-dark(#85879a, #85879a); font-weight: 400; }
 .fline { cursor: text; min-height: 24px; max-height: 40vh; overflow: auto; }
 .fline [data-at] { cursor: pointer; }
 .fline .k-op, .fline .k-word, .fline .k-shut, .fline .k-comma { cursor: text; }
 .fline .pill:hover, .fline .k-code:hover { box-shadow: inset 0 0 0 1px var(--wl); }
 .fline .bad { text-decoration: underline wavy var(--bad) 1px; text-underline-offset: 3px; }
 .fline .fresh { box-shadow: inset 0 0 0 1px var(--w); }
-.fline .chosen { background: #cfe0ff; border-radius: 4px; }
+.fline .chosen { background: light-dark(#cfe0ff, #26406e); border-radius: 4px; }
 .fline .pill.chosen { border-radius: 10px; }
 /* the draft is as wide as its letters, which stand in it once more and are not seen */
 .wdraft { display: inline-grid; align-items: center; min-width: 3px; max-width: 100%; border-radius: 10px; scroll-margin: 44px 0 8px; }
 .wdraft::after, .wdraft input { grid-area: 1 / 1; font: 500 var(--t-code)/20px var(--mono); font-variant-ligatures: none; }
 .wdraft::after { content: attr(data-v); visibility: hidden; white-space: pre; padding: 0 2px; }
 .wdraft input { width: 0; min-width: 100%; height: 20px; border: 0; margin: 0; padding: 0 1px; background: transparent; outline: 0; caret-color: var(--acc); }
-.wdraft:not(.some)::after, .wdraft input::placeholder { color: #85879a; font: 400 var(--t-small)/20px var(--sans); }
+.wdraft:not(.some)::after, .wdraft input::placeholder { color: light-dark(#85879a, #85879a); font: 400 var(--t-small)/20px var(--sans); }
 .wdraft.some[class*="w-"] { background: var(--wb); padding: 0 7px; box-shadow: inset 0 0 0 1.5px var(--wl); }
 .wdraft.some[class*="w-"] input { color: var(--w); }
 .fline .wdraft.bad { text-decoration: none; }
@@ -95,7 +97,7 @@
 .wdone .btn { padding: 3px 10px; font-size: var(--t-small); }
 
 /* the list of what can come next */
-.wlist { inset: auto; margin: 0; padding: 0; position: fixed; z-index: 30; display: flex; max-width: calc(100vw - 16px); overflow: hidden; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 34px rgba(20, 20, 40, .18); font-size: var(--t-body); }
+.wlist { inset: auto; margin: 0; padding: 0; position: fixed; z-index: 30; display: flex; max-width: calc(100vw - 16px); overflow: hidden; color: var(--ink); background: var(--page); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 34px light-dark(rgba(20, 20, 40, .18), rgba(0, 0, 0, .66)); font-size: var(--t-body); }
 .wopts { width: 380px; max-width: 100%; max-height: var(--tall, 320px); overflow: auto; padding: 5px; overscroll-behavior: contain; }
 .wpart > p { font-size: var(--t-small); color: var(--mut); padding: 6px 9px 3px; }
 .wpart + .wpart { border-top: 1px solid var(--thin); margin-top: 4px; padding-top: 2px; }
@@ -112,13 +114,13 @@
 .wmore { flex: 1; min-width: 0; color: var(--mut); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t-small); }
 .wmore.end { flex: none; max-width: 40%; font-variant-numeric: tabular-nums; }
 .wcells { flex: none; display: inline-flex; gap: 1px; }
-.wcells i { width: 11px; height: 13px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(20, 20, 40, .12); }
+.wcells i { width: 11px; height: 13px; border-radius: 3px; box-shadow: inset 0 0 0 1px light-dark(rgba(20, 20, 40, .12), rgba(0, 0, 0, .54)); }
 .wpart.few > div { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 4px 4px; }
 .wpart.few .wopt { border: 1px solid var(--line); padding: 2px 10px; min-height: 28px; max-width: 100%; }
-.wpart.few .wopt.on { border-color: #d5c2f7; }
+.wpart.few .wopt.on { border-color: light-dark(#d5c2f7, #59418c); }
 .wpart.few .wdot { margin-left: -6px; }
 .wpart.few .wword { max-width: none; }  /* a button is as wide as its word: a part of that would cut the word */
-.wabout { width: 250px; flex: none; border-left: 1px solid var(--line); background: #fbfbfd; padding: 12px 14px; font-size: var(--t-small); display: flex; flex-direction: column; gap: 7px; max-height: var(--tall, 320px); overflow: auto; }
+.wabout { width: 250px; flex: none; border-left: 1px solid var(--line); background: light-dark(#fbfbfd, #1b1c22); padding: 12px 14px; font-size: var(--t-small); display: flex; flex-direction: column; gap: 7px; max-height: var(--tall, 320px); overflow: auto; }
 .wabout p { overflow-wrap: anywhere; }
 .wabout .mono { font-size: var(--t-code); font-variant-ligatures: none; }
 .wvals, .wcodes { display: grid; gap: 2px 12px; font-variant-numeric: tabular-nums; }
@@ -139,7 +141,7 @@
 .wpage > .wbox > * { flex: none; }
 .wpage .fline { padding: 7px 9px; min-height: 40px; max-height: 34%; overflow: auto; border-radius: 7px; box-shadow: inset 0 0 0 1.5px var(--acc); }
 .wkeys { display: flex; gap: 5px; overflow-x: auto; margin: 8px -14px 0; padding: 2px 14px 7px; scrollbar-width: none; }
-.wkeys button { flex: none; min-width: 38px; height: 38px; border: 1px solid var(--edge); background: #fff; border-radius: 8px; padding: 0 9px; font: 500 var(--t-head) var(--mono); }
+.wkeys button { flex: none; min-width: 38px; height: 38px; border: 1px solid var(--edge); background: var(--page); border-radius: 8px; padding: 0 9px; font: 500 var(--t-head) var(--mono); }
 .wpage > .wbox > .wlist { position: static; flex: 1; min-height: 0; margin: 0 -14px; max-width: none; border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
 .docked .wopts { width: 100%; max-height: none; }
 .docked .wopt { min-height: 42px; }
@@ -158,3 +160,11 @@
 .det .tools { display: flex; gap: 14px; margin-top: 8px; }
 .dl .tools { margin-top: 0; }
 .dl + .dl { margin-top: 6px; }
+
+/* the whole utility of an option, under its name (option-formula.js) */
+.whole { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; padding: 4px 0 3px; font-size: var(--t-small); }
+.wl { color: var(--mut); }
+.wt { display: flex; align-items: baseline; gap: 6px; min-width: 0; max-width: 100%; }
+.wt > .fx { flex: 1 1 auto; }
+.whole.open .wt { flex-basis: 100%; }
+.whole.open .wl { flex-basis: 100%; }

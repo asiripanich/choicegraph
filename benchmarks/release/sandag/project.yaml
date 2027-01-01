@@ -1,0 +1,5 @@
+# The whole of San Diego (SANDAG), for the release benchmark: the starter, with the skim stores made beforehand
+# (../sandag_data.py) instead of in the run. Every step, shadow prices, Monte Carlo draws, seed 0, all households.
+extends: activitysim/sandag
+inputs:
+  zones: {file: land_use, python: null, args: null}

@@ -8,7 +8,7 @@ import pytest
 from polars.testing import assert_frame_equal
 
 import choicegraph
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.errors import SpecError
 from choicegraph.testing import LOG_DIGITS
 from generation_project import ALTS, COUNTS, DATA, ENTITIES, SPEC, WITH, make

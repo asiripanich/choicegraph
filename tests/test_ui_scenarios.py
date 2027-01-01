@@ -612,5 +612,13 @@ def test_a_scenario_with_its_own_copy_of_a_model_has_no_cell_for_the_projects_nu
     (city / "scenarios/onward.yaml").write_text("extends: own\n", encoding="utf-8")
     rows = scenario_sheet.sheet(Workspace(city))["rows"]
     row = next(r for r in rows if r["id"] == "coefficients/tour_mode/b_cost")
-    why = "own has its own copy of this model: change the number in scenarios/own/travel/models/tour_mode.csv"
+    why = "own has its own copy of this model: change the coefficient in scenarios/own/travel/models/tour_mode.csv"
     assert {c: w for c, w in row["not"].items() if w} == {"scenario/own": why, "scenario/onward": why}
+
+
+def test_a_cell_of_a_list_takes_it_without_brackets(city):
+    constants = city / "constants.yaml"
+    constants.write_text(constants.read_text(encoding="utf-8") + "active: [WALK, BIKE]\n", encoding="utf-8")
+    for typed, means in (("WALK, TAXI", ["WALK", "TAXI"]), ("BIKE", ["BIKE"]), ("[TAXI]", ["TAXI"])):
+        put(city, "dearer", "constants/active", typed)
+        assert yaml.safe_load(text(city, "dearer.yaml"))["constants"]["active"] == means

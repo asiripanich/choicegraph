@@ -7,7 +7,7 @@ import pytest
 import yaml
 
 from choicegraph.cli import main
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.packages.extensions import starters
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.schema import schema
@@ -79,7 +79,7 @@ def test_what_new_refuses(tmp_path, capsys):
     assert not (tmp_path / "x").exists()
 
 
-@pytest.mark.slow  # the lint of a whole starter
+@pytest.mark.slow  # the check of a whole starter
 @pytest.mark.parametrize("starter, kind", [("mtc", "--from"), ("mtc", "--extends"), ("sandag", "--from")])
 def test_the_settings_that_a_new_project_lists_as_comments_work(tmp_path, starter, kind):
     root = tmp_path / "mine"
@@ -88,7 +88,9 @@ def test_the_settings_that_a_new_project_lists_as_comments_work(tmp_path, starte
     file.write_text(without_hashes(file.read_text()))
     listed = yaml.safe_load(file.read_text())
     assert listed.keys() >= {"sample", "seed", "save", "inputs", "skims", "steps", "coefficients"}
-    data = {"inputs_dir": str(CITY.parent / "mtc")} if starter == "mtc" else {}  # lint reads the columns that are there
+    data = (
+        {"inputs_dir": str(CITY.parent / "mtc")} if starter == "mtc" else {}
+    )  # check reads the columns that are there
     assert describe(root, options=data).problems == []
     # the files and columns it shows are the starter's own
     theirs = yaml.safe_load((starters()[f"activitysim/{starter}"] / "project.yaml").read_text())

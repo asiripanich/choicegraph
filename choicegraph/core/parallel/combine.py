@@ -168,6 +168,8 @@ def _finish(job: Job, before: list[list[Path]], parts: Parts, looped: Looped | N
         runs.write_config(decl, folder)
     meta["name"] = job.name
     meta.update(job.warm.record())
+    if job.carried_on is not None:
+        meta["carried_on"] = job.carried_on
     # merge reads a block's times: the run began before its blocks, and has no end yet
     began = runs.read(folder) if runs.is_run(folder) else {}
     meta["git"] = began["git"] if "git" in began else runs.git_state(decl.root)

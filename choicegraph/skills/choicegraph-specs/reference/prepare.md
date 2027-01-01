@@ -44,7 +44,7 @@ utilities:
   link [to many rows](https://cg.amarin.dev/stable/concepts/entities.html#links-to-many-rows). After the comma stands a formula over those rows' own columns and links, not over the block's columns.
 - **A column with the name of one the table has hides it** from this model, and only from this model: `income: hh.income / 1000`
   is what `chooser.income` reads here, and the table keeps its own `income`. The block can't make the table's key, a link or `weight`,
-  and a formula can't read the column it hides (`age: age + 1`): give the new one another name. `lint` says so.
+  and a formula can't read the column it hides (`age: age + 1`): give the new one another name. `check` says so.
 - A formula can call `log`, `log1p`, `isnull`, `exp`, `abs`, `sqrt`, `sin`, `cos`, `min`, `max`,
   `clip`, `where`, `boxcox`, `left`, `to_number` and `skim(...)`; the functions are the ones specs use
   (`choicegraph/expressions.py`).
@@ -58,7 +58,7 @@ utilities:
   next to it. A model that chooses in rounds (`sequence:`) prepares one round's rows a chunk at a
   time as well; the Python function runs once for the step with a timetable, and once for each
   round without one (which stores its `keep:` columns after every round).
-- `choicegraph lint` checks every name and path a formula reads, and that the
+- `choicegraph check` checks every name and path a formula reads, and that the
   function exists.
 - The spec's [`attributes:`](spec.md#attributes) block is different: it names values the
   utilities read, which can differ by alternative, so it can read `dest.`, `od.` and `alt.`.

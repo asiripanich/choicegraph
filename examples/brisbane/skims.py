@@ -6,13 +6,14 @@ the survey has a sample's. A car's time is its time on empty roads times what dr
 from __future__ import annotations
 
 import time
+from collections.abc import Iterator
 from pathlib import Path
 
-import h5py
 import numpy as np
 import polars as pl
 
 from choicegraph.extensions.aequilibrae import roads as r, transit as t
+from choicegraph.omx import write_omx
 
 CORES = 4
 PERIODS = "EA", "AM", "MD", "PM", "EV"
@@ -102,37 +103,41 @@ def through(drive: np.ndarray, ride: dict[str, np.ndarray], at: np.ndarray, back
 
 
 def make(zones: pl.DataFrame, links: pl.DataFrame, segments: pl.DataFrame, walks: pl.DataFrame, out: Path):
-    """Write the skims."""
-    ids, began = zones["zone_id"].to_numpy(), time.time()
+    """Write the skims, compressed: a fifth of their size, with every number as it is."""
+    ids = zones["zone_id"].to_numpy()
+    tables = ((name, np.round(m, 2).astype(np.float32)) for name, m in between(ids, links, segments, walks))
+    write_omx(out, ids.astype(np.int32), tables, mapping="zone_id")
+
+
+def between(
+    ids: np.ndarray, links: pl.DataFrame, segments: pl.DataFrame, walks: pl.DataFrame
+) -> Iterator[tuple[str, np.ndarray]]:
+    """Every table between the zones `ids`, by its name, one after another."""
+    began = time.time()
     say = lambda what: print(f"  {time.time() - began:5.0f} s  {what}", flush=True)
-    out.unlink(missing_ok=True)
-    with h5py.File(out, "w") as f:
-        f.attrs["OMX_VERSION"], f.attrs["SHAPE"] = np.bytes_(b"0.2"), np.array([len(ids)] * 2, np.int32)
-        f.create_dataset("lookup/zone_id", data=ids.astype(np.int32))
-        put = lambda name, m: f.create_dataset(f"data/{name}", data=np.round(m, 2).astype(np.float32))
-        by_car = car(links, ids)
-        put("CAR_DIST", by_car["distance"])
-        say("cars")
-        put("WALK_DIST", on_foot(walks, ids))
-        say("feet")
-        trains = segments.filter(pl.col("type").is_in(STATIONS))
-        stops = np.union1d(trains["from_node"].to_numpy(), trains["to_node"].to_numpy())
-        near = t.walks(walks, ids, stops, 60.0, 1.0, 0.0).access[0]  # zones with a station within a kilometre's walk
-        stations = np.searchsorted(ids, np.unique(near))
-        drive = {period: by_car["time"] * slower for period, slower in SLOWER.items()}
-        rides = {}
-        for period, m in lines(segments, walks, ids):
-            put(f"CAR_TIME__{period}", drive[period])
-            ride = {"ride": m["in_vehicle"], "wait": m["first_wait"] + m["transfer_wait"],
-                    "walk": m["access"] + m["egress"] + m["transfer_walk"], "boards": m["boardings"]}  # fmt: skip
-            rides[period] = {k: v.astype(np.float32) for k, v in ride.items()}
-            for k, v in ride.items():
-                put(f"TRANSIT_{k.upper()}__{period}", v)
-            say(f"transit {period}: {(ride['boards'] > 0).mean():.0%} of zone pairs")
-        at = best_station(drive, rides, stations)
-        put("STATION", np.where(at >= 0, ids[at], 0))  # the zone to leave the car in, 0 for none
-        for period in PERIODS:
-            for name, back in (("PARK_OUT", False), ("PARK_BACK", True)):
-                for k, v in through(drive[period], rides[period], at, back).items():
-                    put(f"{name}_{k}__{period}", v)
-        say(f"park and ride at {len(stations)} zones with a station: {(at >= 0).mean():.0%} of zone pairs")
+    by_car = car(links, ids)
+    yield "CAR_DIST", by_car["distance"]
+    say("cars")
+    yield "WALK_DIST", on_foot(walks, ids)
+    say("feet")
+    trains = segments.filter(pl.col("type").is_in(STATIONS))
+    stops = np.union1d(trains["from_node"].to_numpy(), trains["to_node"].to_numpy())
+    near = t.walks(walks, ids, stops, 60.0, 1.0, 0.0).access[0]  # zones with a station within a kilometre's walk
+    stations = np.searchsorted(ids, np.unique(near))
+    drive = {period: by_car["time"] * slower for period, slower in SLOWER.items()}
+    rides = {}
+    for period, m in lines(segments, walks, ids):
+        yield f"CAR_TIME__{period}", drive[period]
+        ride = {"ride": m["in_vehicle"], "wait": m["first_wait"] + m["transfer_wait"],
+                "walk": m["access"] + m["egress"] + m["transfer_walk"], "boards": m["boardings"]}  # fmt: skip
+        rides[period] = {k: v.astype(np.float32) for k, v in ride.items()}
+        for k, v in ride.items():
+            yield f"TRANSIT_{k.upper()}__{period}", v
+        say(f"transit {period}: {(ride['boards'] > 0).mean():.0%} of zone pairs")
+    at = best_station(drive, rides, stations)
+    yield "STATION", np.where(at >= 0, ids[at], 0)  # the zone to leave the car in, 0 for none
+    for period in PERIODS:
+        for name, back in (("PARK_OUT", False), ("PARK_BACK", True)):
+            for k, v in through(drive[period], rides[period], at, back).items():
+                yield f"{name}_{k}__{period}", v
+    say(f"park and ride at {len(stations)} zones with a station: {(at >= 0).mean():.0%} of zone pairs")

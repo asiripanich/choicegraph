@@ -85,7 +85,7 @@ function Picked({ model, tree, chosen, move, edit, clear }) {
   const [name, setName] = useState("");
   const sent = useDraft(name.trim() || null, "nest");
   const nests = nestsIn(tree);
-  if (!chosen.length) return html`<p class="nbar mut sm">Click an option or a nest to move it, or drag it onto a nest. Click several to make a nest of them.</p>`;
+  if (!chosen.length) return html`<p class="nbar mut sm">Click an alternative or a nest to move it, or drag it onto a nest. Click several to make a nest of them.</p>`;
   const nameOf = (code) => (nests.find((n) => n.code === code) || model.options.find((o) => o.code === code)).name;
   const parentOf = (code) => [tree, ...nests].find((n) => n.children.some((c) => c.code === code)).code;
   const around = new Set(chosen.map(parentOf));

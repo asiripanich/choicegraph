@@ -8,7 +8,7 @@ It needs what build.py made. OUT has the inputs of a run and the tables of the s
               those, and 5,000 of the 1.5 million homes of the region with their people
     survey/   5,000 homes of the travel survey, with their people, tours and trips
 
-There is no model in it: scripts/ui_tab/brisbane.py puts these next to the models of calibrated/. Its tables are CSV, as
+There is no model in it: scripts/ui_tab/build.py puts these next to the models of calibrated/. Its tables are CSV, as
 Python in a tab reads no Parquet. The same inputs give the same file, byte for byte.
 """
 
@@ -128,8 +128,11 @@ def of(rows: pl.DataFrame, others: pl.DataFrame, by: str) -> pl.DataFrame:
     return rows.join(others, on=by, how="semi", maintain_order="left")
 
 
-def in_suburbs(table: pl.DataFrame, joined: Joined) -> pl.DataFrame:
-    """The table with suburbs in place of zones. -1 says that somebody has no such place, and nothing that it is not known."""
+def in_suburbs(table: pl.DataFrame, joined: Joined | None) -> pl.DataFrame:
+    """The table with suburbs in place of zones, or as it is when none are joined. -1 says that somebody has no such place, and nothing
+    that it is not known."""
+    if joined is None:
+        return table
     to = {zone + 1: int(suburb) for zone, suburb in enumerate(joined.of)} | {-1: -1}
     here = [c for c in PLACES if c in table.columns]
     return table.with_columns(pl.col(here).replace_strict(to, return_dtype=pl.Int64))
@@ -146,9 +149,9 @@ def run_inputs(source: Path, out: Path, joined: Joined, homes: int) -> None:
         shutil.copyfile(source / f"{name}.csv", out / f"{name}.csv")
 
 
-def survey_tables(source: Path, out: Path, joined: Joined, homes: int) -> None:
+def survey_tables(source: Path, out: Path, joined: Joined | None, homes: int) -> None:
     all_of = {name: pl.read_parquet(source / f"{name}.parquet") for name in ANSWERS}
-    part = {"households": sample(all_of["households"].drop("home_sa1"), homes)}
+    part = {"households": sample(all_of["households"].drop("home_sa1", strict=False), homes)}
     part["persons"] = of(all_of["persons"], part["households"], "household_id")
     part["tours"] = of(all_of["tours"], part["persons"], "person_id")
     for name in ("trips", "joint_tour_participants"):

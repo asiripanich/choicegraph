@@ -4,8 +4,8 @@ Every way of finding the prices (`core.choices.expected`, the activitysim locati
 and ends in the same table, and `ShadowTargets` holds them. It hides how the processes of a split run agree on the
 segments and their targets, where saved prices come from (the loop's iteration before, the shadow_prices option's
 folder, a scenario's base run), and the columns of the saved table (a result's `shadow`,
-`state/shadow_prices/<model>.parquet`): segment, zone, method, target, modelled, value, iterations and converged. A
-method keeps its own rule for moving a price and for when the fit is good enough.
+`state/shadow_prices/<model>.parquet`): segment, zone, method, balance, target, modelled, value, iterations and
+converged. A method keeps its own rule for moving a price and for when the fit is good enough.
 """
 
 from __future__ import annotations
@@ -125,15 +125,23 @@ class ShadowTargets:
         return saved
 
     def table(
-        self, values: np.ndarray, target: np.ndarray, modelled: np.ndarray, rounds: int, converged: bool
+        self,
+        values: np.ndarray,
+        target: np.ndarray,
+        modelled: np.ndarray,
+        rounds: int,
+        converged: bool,
+        balance: str = "match",
     ) -> pl.DataFrame:
-        """The prices and the fit, by segment and zone, as a run saves them. target: what the method aimed at."""
+        """The prices and the fit, by segment and zone, as a run saves them. target: what the method aimed at; balance:
+        whether it is a share to meet (match) or a cap (ceiling)."""
         S, Z = self.target.shape
         return pl.DataFrame(
             {
                 "segment": np.repeat(np.asarray(self.segments, dtype=object), Z).astype(str),
                 "zone": np.tile(self.zone_ids, S),
                 "method": np.full(S * Z, self.method),
+                "balance": np.full(S * Z, balance),
                 "target": target.ravel(),
                 "modelled": modelled.ravel(),
                 "value": values.ravel(),

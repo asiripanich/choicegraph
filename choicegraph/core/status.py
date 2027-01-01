@@ -20,7 +20,8 @@ state.reads). Status hashes those files again, without loading any data, and mar
 A step in a loop that is stale makes the whole loop stale, since the iterations feed each other. A run that choicegraph
 0.2.0 saved has a hash of each entities.yaml in place of what each step read of it: an edit to one marks every step that
 may have read it (resume.ByFile), and what such a run kept no record of at all is said (Status.unseen).
-Not hashed: the input data and the skims, so a change to them is not seen. A run that another version of choicegraph
+Not hashed: the input data and the skims, so a change to them is not seen here (core.saved.fingerprint sees it, for a scenario
+that takes steps by itself). A run that another version of choicegraph
 made is not stale for that, and the text says so.
 
     stale = status("runs/base")        # a list of Stale, in run order
@@ -47,7 +48,7 @@ from .saved.checkpoints import checkpoints_of
 from .steps.step_checks import these
 
 if TYPE_CHECKING:
-    from .lint.graph import SystemGraph
+    from .check.graph import SystemGraph
 
 
 @dataclass
@@ -79,20 +80,22 @@ class Status:
         return out
 
 
-@no_garbage_collection()  # it keeps nearly all it makes: the models of the lint and its own
+@no_garbage_collection()  # it keeps nearly all it makes: the models of the check and its own
 def status(
     run: str | Path,
     project: str | Path | None = None,
     flow: str | None = None,
     scenario: str | Path | None = None,
     graph: "SystemGraph | None" = None,
+    of_scenario: bool = False,
 ) -> Status:
     """Compare a saved run with the project as it is now. flow: the flow of run: to compare with (None: the flow
     the run ran, so an edit that moves a stage to another flow shows as a changed run order). scenario: the
     scenario to compare with (None: the one the run ran, if any; of a file given by its path, that file, or the run's own
     copy once it is gone). graph: what `describe` gives for the project as it is now, without a scenario, from who has it
-    already; it takes the most time here, and is made again when the run is of another flow or packages, or of a scenario."""
-    from .lint.graph import describe
+    already; it takes the most time here, and is made again when the run is of another flow or packages, or of a scenario.
+    of_scenario: it is of the project with this scenario."""
+    from .check.graph import describe
     from .settings.project_decl import ProjectDecl
 
     folder = Path(run)
@@ -118,7 +121,7 @@ def status(
     named = saved.get("packages", kept["packages"])  # by the command; None: all of the project's, as they are now
     packages = list(named or decl.packages)
     models = Models(decl, decl.declarations(packages))
-    if graph is None or scenario or (graph.flow, graph.packages) != (decl.flow, packages):
+    if graph is None or (scenario and not of_scenario) or (graph.flow, graph.packages) != (decl.flow, packages):
         graph = describe(root, packages, flow=flow, scenario=scenario)
 
     declared = models.declarations.packages

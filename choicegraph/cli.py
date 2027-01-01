@@ -1,14 +1,15 @@
 """The choicegraph command.
 
 choicegraph graph   examples/mtc/loop                  # Mermaid text to stdout
-choicegraph graph   examples/mtc/loop -o loop.html         # an interactive page, with lint and Mermaid
+choicegraph graph   examples/mtc/loop -o loop.html         # an interactive page, with check and Mermaid
 choicegraph graph   examples/mtc/loop -o loop.svg          # also .dot, .json, .mmd, .md
-choicegraph lint    examples/mtc/loop
+choicegraph check    examples/mtc/loop
 choicegraph config  examples/mtc/loop                  # what project.yaml resolves to, and which file each value came from
 choicegraph compile examples/mtc/loop                  # build the kernels the models need, before the runs
 choicegraph run     examples/mtc/loop              # the run order in project.yaml; saved to examples/mtc/loop/runs/base
 choicegraph run     examples/mtc/loop --mode fractional
 choicegraph new     my_project --from mtc              # a project with all the files of the MTC starter, yours to edit
+choicegraph new     my_city --from brisbane            # or of an example: `choicegraph fetch --all --run` brings its data
 choicegraph copy    tour_mode_choice                   # one step's files, into the project this folder is in
 choicegraph list                                       # the saved runs of the project this folder is in
 choicegraph estimate mode_2023                         # fit coefficients to what a survey's people chose
@@ -34,6 +35,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import textwrap
 import time
 from pathlib import Path
 from typing import Any, NoReturn
@@ -42,11 +44,15 @@ import polars as pl
 
 from . import __version__, schema
 from ._near import near
-from .core import agent_skills, new, own_files, status
+from .core import agent_skills, examples, new, own_files, prune, status
 from .core.calibration import calibrate, observed
 from .core.calibration.progress import GOES_ON, Progress
 from .core.calibration.solve import reason_text
+from .core.check import render, tables_page, trace
+from .core.check.graph import describe
+from .core.check.problems import Problem
 from .core.choices.models import overlay_coefficients, overlay_constants
+from .core.data_check import check_data
 from .core.estimation import estimate, estimation
 from .core.launch import (
     NotRun,
@@ -59,9 +65,6 @@ from .core.launch import (
     say_extends,
     say_local,
 )
-from .core.lint import render, tables_page, trace
-from .core.lint.graph import describe
-from .core.lint.problems import Problem
 from .core.packages.columns import to_markdown
 from .core.packages.extensions import package_roots
 from .core.packages.phases import BLOCKS, PHASES
@@ -71,7 +74,7 @@ from .core.project import Project
 from .core.reporting.colour import mark, show
 from .core.reporting.progress import FILE as EVENTS, working
 from .core.reporting.words import few, note, problem, said, signed, ticked, warnings_as_notes
-from .core.saved import runs, seeds, study_runs, why, why_words
+from .core.saved import passes, review, runs, seeds, study_runs, why, why_words
 from .core.saved.against import nearest, read_against
 from .core.settings import calibration, extends, scenarios
 from .core.settings.options import check as check_options
@@ -176,8 +179,8 @@ def cmd_graph(args) -> int:
     else:
         sys.stdout.write(text)
     if g.problems:
-        many = mark("bad", f"{len(g.problems)} lint problem{'' if len(g.problems) == 1 else 's'}")
-        show(f"{many}; run {mark('next', f'choicegraph lint {args.project}')}", sys.stderr)
+        many = mark("bad", f"{len(g.problems)} problem{'' if len(g.problems) == 1 else 's'}")
+        show(f"{many}; run {mark('next', f'choicegraph check {args.project}')}", sys.stderr)
     return 0
 
 
@@ -283,6 +286,9 @@ def cmd_compare(args) -> int:
     models = args.models or args.segment is not None or len(folders) > 1 or any(map(study_runs.is_study, folders))
     board = Board(root, {name: folder for folder, name in names.items()}, models)
     asked, own = [names[f] for f in folders], {names[f]: names[b] for f, b in of.items() if b != base}
+    for folder in dict.fromkeys((base, *of.values(), *folders)):
+        for finding in review.findings(folder):
+            show(note(f"{names[folder]}: {finding.text}", "warning"))
     if args.benefits:
         from .core.compare_benefits import compare_benefits
 
@@ -496,7 +502,7 @@ def cmd_calibrate(args) -> int:
         if done is not None and at is not None:
             done.check(at, options, args.passes or cal.passes)
     if problems:
-        raise NotRun("lint found problems, so nothing was run:", problems)
+        raise NotRun("check found problems, so nothing was run:", problems)
     if done is None:  # one that carries on starts from a checkpoint
         refuse_unready(graph)
     saved = Saved(RunRequest(project=args.project, name=name, flow=cal.flow, options=options), decl)
@@ -598,7 +604,8 @@ def add_new(commands: argparse._SubParsersAction) -> None:
         "--from",
         dest="source",
         metavar="STARTER",  # no default=: Python 3.11 lets a value that is the default stand beside --extends
-        help="copy every file of this starter (mtc, sandag) or project folder (default mtc)",
+        help="copy every file of this starter (mtc, sandag), example (brisbane, arc, ...) or project "
+        "folder (default mtc)",
     )
     of.add_argument(
         "--extends",
@@ -634,8 +641,13 @@ def cmd_new(args) -> int:
         folder = new.make(args.name, args.extends, extend=True)
         about = f"extends {args.extends}, and holds only what you change"
     show(f"{mark('good', f'made {folder}')}: {about}")
-    go, lint = mark("next", f"cd {folder}"), mark("next", "choicegraph lint")
-    show(f"next: put the input files in {folder / 'inputs'} (see its README.md), then {go} and run {lint}")
+    go, check = mark("next", f"cd {folder}"), mark("next", "choicegraph check")
+    if args.source in examples.examples() and not (Path(args.source) / "project.yaml").is_file():
+        bring = mark("next", "choicegraph fetch --all --run")
+        size = examples.examples()[args.source].mb
+        show(f"next: {go} and run {bring} to download its data (about {size} MB), then {check}")
+    else:
+        show(f"next: put the input files in {folder / 'inputs'} (see its README.md), then {go} and run {check}")
     install = mark("next", f"choicegraph skills install {folder}")
     show(f"agent skills (for writing specs and projects): {install} copies them to match this version")
     return 0
@@ -787,8 +799,8 @@ def cmd_import(args) -> int:
     page = mark("next", str(out / "import_report.md"))
     show(f"{mark('good', f'made {out}')}: {steps} steps; {rows}, {models}; see {page}")
     if report.unfinished:
-        lint = mark("next", "choicegraph lint")
-        show(f"{lint} fails until you write what is left: the project names it under not_imported:")
+        check = mark("next", "choicegraph check")
+        show(f"{check} fails until you write what is left: the project names it under not_imported:")
     return 0
 
 
@@ -813,6 +825,87 @@ def cmd_trace(args) -> int:
     else:
         show(trace.format_text(t))
     return 0
+
+
+def add_fetch(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "fetch", help="download the data files that the project lacks, from the addresses in its project.yaml"
+    )
+    p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
+    p.add_argument("--only", metavar="NAME", help="one entry of fetch:, by its name, also when no run needs its files")
+    p.add_argument("--all", action="store_true", help="every entry of fetch: whose files are not there, needed or not")
+    p.add_argument(
+        "--run",
+        action="store_true",
+        help="run the commands under fetch: too: they are the project's own code, so trust who wrote it",
+    )
+    p.add_argument("--again", action="store_true", help="bring files that are there too, and write over them")
+    p.add_argument(
+        "--file", metavar="ARCHIVE", help="take the archive from this file and download nothing (with --only NAME)"
+    )
+    p.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
+    _folder_flags(p)
+    p.set_defaults(fn=cmd_fetch)
+
+
+def cmd_fetch(args) -> int:
+    """Download what fetch: has an address for. A command under fetch: is the project's own code, so it is shown, and run
+    only with --run."""
+    from .core.check.ready import files_to_get, map_says
+    from .core.settings import archive
+    from .core.settings.fetch import run_command
+    from .core.world.catalog import inputs_folder
+
+    decl = ProjectDecl.load(args.project)
+    given = option_pairs(args.option, "--option")
+    check_options(given, decl, "--option")
+    options = {**decl.options, **given}
+    inputs = inputs_folder(decl.root, options)
+    if args.file and not args.only:
+        raise SpecError("--file ARCHIVE needs --only NAME, the entry of fetch: that it is of")
+    if args.only:
+        chosen = [f for f in decl.fetch if f.name == args.only]
+        if not chosen:
+            has = ", ".join(f.name for f in decl.fetch) or "none"
+            raise SpecError(f"fetch: has no entry {args.only!r}; it has: {has}")
+        wanted = chosen
+    elif args.all:
+        wanted = [f for f in decl.fetch if args.again or not archive.is_here(f, inputs)]
+        if not wanted:
+            print("every file is there")
+            return 0
+    else:
+        lacks = files_to_get(decl, decl.inputs, options)
+        shapes = [t for notes in map_says(decl, options) for t in notes]
+        wanted = [t.fetch for t in [*lacks, *shapes] if t.fetch]
+        if args.again:
+            wanted += [f for f in decl.fetch if archive.has_any(f, inputs)]
+        for t in (t for t in lacks if t.fetch is None):
+            show(f"{problem(t.text)}, and fetch: does not say where from")
+        if not wanted:
+            print("nothing to bring" if lacks else "every file is there")
+            return 1 if lacks else 0
+    left = 0
+    for fetch in dict.fromkeys(wanted):
+        if not fetch.address and args.run:
+            show(f"getting {fetch.name}: {fetch.shown(inputs)}")
+            run_command(fetch, inputs, decl.root)
+            continue
+        if not fetch.address:
+            left += 1
+            show(f"{fetch.name} comes with a command of the project's own. Run it if you trust who wrote it:")
+            show(f"      {mark('next', fetch.shown(inputs))}")
+            continue
+        came = archive.bring(
+            fetch, inputs, say=print, again=args.again, file=args.file and Path(args.file).expanduser()
+        )
+        folder = fetch.folder(inputs)
+        show(
+            f"{mark('good', 'got')} {fetch.name}: {_many(len(came), 'file')} in {folder}"
+            if came
+            else f"{fetch.name}: every file is in {folder}"
+        )
+    return 1 if left else 0
 
 
 def add_status(commands: argparse._SubParsersAction) -> None:
@@ -851,7 +944,8 @@ def _say_skills(project) -> None:
 
 def add_ui(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser(
-        "ui", help="open the project in a local browser app: the run order, each model's utilities and coefficients"
+        "ui",
+        help="open the project in the app, in your browser: the run order, each model's utilities and coefficients",
     )
     p.add_argument(
         "project",
@@ -894,8 +988,11 @@ def cmd_mcp(args) -> int:
     return serve(args.project or ".", flow=args.flow, name=args.name)
 
 
-def add_lint(commands: argparse._SubParsersAction) -> None:
-    p = commands.add_parser("lint", help="check declarations, models, links and measures without loading data")
+def add_check(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "check",
+        help="check declarations, models, links and measures; --data checks the input tables and skims too",
+    )
     p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
     p.add_argument("--packages", help="comma-separated subset of packages")
     p.add_argument("--flow", help="the flow of run: to check, by name (default: the first one in project.yaml)")
@@ -913,6 +1010,13 @@ def add_lint(commands: argparse._SubParsersAction) -> None:
         "cell that may move with its file, value, bounds, group and the targets it is linked to",
     )
     p.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
+    p.add_argument(
+        "--data",
+        action="store_true",
+        help="also load the data and check it: every table against entities.yaml, and the skims that steps read. Every "
+        "household, whatever sample: says, unless --sample is given. No model runs, but loading runs the project's "
+        "python: and data: functions",
+    )
     _data_flags(p)
     p.add_argument(
         "--blocks",
@@ -933,14 +1037,16 @@ def add_lint(commands: argparse._SubParsersAction) -> None:
         help="check estimations/NAME/estimation.yaml and its survey project instead: that each model can be computed "
         "alone, that the survey's files hold what was observed, and which coefficients would be fitted",
     )
-    p.set_defaults(fn=cmd_lint)
+    p.set_defaults(fn=cmd_check)
 
 
-def cmd_lint(args) -> int:
+def cmd_check(args) -> int:
     say_local(args.project)
     _say_skills(args.project)
     if args.estimation:
-        return _lint_estimation(args)
+        if args.data:
+            raise SpecError("--data loads the project's own data, not an estimation's: leave out one of the two flags")
+        return _check_estimation(args)
     g = describe(
         args.project,
         package_list(args.packages),
@@ -979,7 +1085,7 @@ def cmd_lint(args) -> int:
         show(f"{name} {mark('care', 'not on this machine yet, and a run needs it:')}")
         for t in g.to_get:
             show(f"  - {problem(t.text)}" + (f". {t.how}:\n      {mark('next', t.command)}" if t.command else ""))
-    # the other flows of run: are checked too, unless --flow names one: a broken flow shows up at lint, not when chosen
+    # the other flows of run: are checked too, unless --flow names one: a broken flow shows up at check, not when chosen
     others = (
         {}
         if args.flow
@@ -996,27 +1102,61 @@ def cmd_lint(args) -> int:
         }
     )
     if not g.problems and not any(others.values()) and args.calibration:
-        g.problems += [Problem(p) for p in _lint_calibration(args, g)]
+        g.problems += [Problem(p) for p in _check_calibration(args, g)]
     if not args.scenario:
         g.problems += [Problem(p) for p in scenarios.problems(decl.chain)]
     if not g.problems and not any(others.values()):
         show(
             f"{name} {mark('good', 'no problems')} in {_many(len(g.packages), 'package')} and {_many(n_models, 'model')} "
-            + mark("quiet", "(names and links checked; data is not loaded)")
+            + mark("quiet", f"(names and links checked{'' if args.data else '; data is not loaded'})")
             + (f"; every flow checked: {', '.join(decl.flows)}" if others else "")
         )
-        return _lint_blocks(args, g) if args.blocks else 0
+        failed = _check_data(args, decl, g) if args.data else 0
+        return (_check_blocks(args, g) if args.blocks else 0) or failed
     for flow, problems in others.items():
         for p in problems:
             g.problems.append(p.of(f"flow {flow}: {p}"))
-    return _say_problems(g.name, g.problems)
+    failed = _say_problems(g.name, g.problems)
+    if args.data:
+        show(mark("care", "the data is not loaded: fix these first"))
+    return failed
 
 
 def _many(n: int, what: str) -> str:
     return f"{n} {what}{'' if n == 1 else 's'}"
 
 
-def _lint_estimation(args) -> int:
+def _check_data(args, decl: ProjectDecl, g) -> int:
+    """`check --data`: load the project and say what is wrong with its tables and skims. 1 when a run would stop, or a
+    model could not use a value; warnings and notes alone are 0."""
+    found, project = check_data(decl, package_list(args.packages), option_pairs(args.option, "--option"), g)
+    name = mark("strong", f"{g.name}:")
+    if project is not None:
+        tables = [
+            f"{rows.height:,} {table}"
+            for table in decl.inputs
+            if table in project.declarations.entities and (rows := project.world.snapshot().raw(table)) is not None
+        ]
+        if tables:
+            show(f"{name} " + mark("quiet", f"loaded {', '.join(tables)}"))
+    for lines, what, colour in (
+        (found.errors, "problem in the data", "bad"),
+        (found.warnings, "warning", "care"),
+        (found.notes, "note", "care"),
+    ):
+        if lines:
+            many = what.replace("problem in", "problems in") if len(lines) != 1 else what
+            many = many if what.startswith("problem") else many + ("s" if len(lines) != 1 else "")
+            show(f"{name} {mark(colour, f'{len(lines)} {many}')}")
+            for line in lines:
+                show(f"  - {problem(line)}")
+    if not found.errors:
+        after = ", but read the warnings" if found.warnings else ""
+        show(f"{name} {mark('good', 'no problems in the data')}{after}")
+    return 1 if found.errors else 0
+
+
+def _check_estimation(args) -> int:
     """Whether the estimation can write its bundles, from the survey project's files alone."""
     found = estimation.survey(args.project, args.estimation)
     for n in [*found.graph.notes, *found.graph.details] if args.verbose else found.missing:
@@ -1045,8 +1185,8 @@ def _say_problems(name: str, problems: list[Problem]) -> int:
     return 1
 
 
-def _lint_calibration(args, g) -> list[str]:
-    """`lint --calibration NAME`: what the calibration would do, said, and the problems that would stop it."""
+def _check_calibration(args, g) -> list[str]:
+    """`check --calibration NAME`: what the calibration would do, said, and the problems that would stop it."""
     try:
         cal = calibration.read(ProjectDecl.load(args.project).chain, args.calibration)
         decl = ProjectDecl.load(args.project, flow=cal.flow or args.flow)
@@ -1072,8 +1212,8 @@ def _lint_calibration(args, g) -> list[str]:
     return []
 
 
-def _lint_blocks(args, g) -> int:
-    """`lint --blocks`: the phase each step runs in under blocks (core.parallel.blocks), what that run would refuse, and
+def _check_blocks(args, g) -> int:
+    """`check --blocks`: the phase each step runs in under blocks (core.parallel.blocks), what that run would refuse, and
     the blocks the memory budget would pick."""
     packages, options = package_list(args.packages), option_pairs(args.option, "--option")
     decl = ProjectDecl.load(args.project, flow=args.flow, scenario=args.scenario)
@@ -1088,7 +1228,8 @@ def _lint_blocks(args, g) -> int:
         show(f"  - {mark('bad', p)}")
     limit, households = budget.settle(None, decl), budget.count_households(decl, options)
     if limit is not None and households is not None:
-        print("  " + "\n  ".join(budget.pick(households, limit, plan=plan).lines()))
+        with budget.learnt(runs.busiest_block(decl.root, list(plan.graph.packages))):
+            print("  " + "\n  ".join(budget.pick(households, limit, plan=plan, tuned=decl.tuned).lines()))
     return 1 if plan.problems else 0
 
 
@@ -1302,7 +1443,7 @@ def cmd_compile(args) -> int:
     options = option_pairs(args.option, "--option")
     problems = describe(args.project, package_list(args.packages), options, flow=args.flow).problems
     if problems:
-        raise NotRun("lint found problems, so nothing was compiled:", problems)
+        raise NotRun("check found problems, so nothing was compiled:", problems)
     try:
         project = Project(
             ProjectDecl.load(args.project, flow=args.flow), package_list(args.packages), options, build=False
@@ -1355,6 +1496,118 @@ def cmd_compile(args) -> int:
     return failed
 
 
+def add_tune(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "tune",
+        help="find how many blocks of households are best run at once on this machine, and save it as max_workers: in "
+        "local.yaml",
+    )
+    p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
+    p.add_argument("--packages", help="comma-separated subset of packages")
+    p.add_argument("--flow", help="the flow of run: to time, by name (default: the first one in project.yaml)")
+    p.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
+    _data_flags(p)
+    p.add_argument("--memory", metavar="GB", help="the memory a run may use, as for run (16, 16GB or 80%%)")
+    p.add_argument("--cores", metavar="N", help=CORES_HELP)
+    p.add_argument("--dry-run", action="store_true", help="time and say, and save nothing")
+    p.set_defaults(fn=cmd_tune)
+
+
+def cmd_tune(args) -> int:
+    from .core.tune import tune
+    from .machine.memory import parse_memory
+
+    request = RunRequest(
+        project=args.project,
+        packages=package_list(args.packages),
+        options=option_pairs(args.option, "--option"),
+        flow=args.flow,
+        memory=None if args.memory is None else parse_memory(args.memory, "--memory"),
+        save=False,
+    )
+    return 0 if tune(request, dry_run=args.dry_run) is not None else 1
+
+
+def add_benchmark(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "benchmark",
+        help="time the project on this computer: how long a run takes and how much memory it needs (tune, not this, "
+        "finds and saves how many blocks to run at once)",
+    )
+    p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
+    p.add_argument("--runs", type=int, default=3, metavar="N", help="timed runs; the middle one counts (default 3)")
+    p.add_argument(
+        "-o",
+        "--out",
+        metavar="FOLDER",
+        help="where benchmark.json and each run's output go (default: PROJECT/benchmarks/DATE-TIME). With a folder "
+        "of an earlier benchmark of the same flags, the runs that are done are kept",
+    )
+    p.add_argument(
+        "--anyway",
+        action="store_true",
+        help="time the runs although the computer is on battery or busy; benchmark.json says so",
+    )
+    # what is run, as for run
+    p.add_argument("--packages", help="comma-separated subset of packages")
+    p.add_argument("--flow", help="the flow of run: to time, by name (default: the first one in project.yaml)")
+    p.add_argument("--scenario", metavar="NAME|FILE", help="time the project with this scenario, as for run")
+    p.add_argument(
+        "--seed", type=int, metavar="K", help="the seed of the random draws, instead of project.yaml's seed:"
+    )
+    _data_flags(p)
+    p.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
+    p.add_argument("--memory", metavar="GB", help="the memory a run may use, as for run (16, 16GB or 80%%)")
+    p.add_argument("--cores", metavar="N", help=CORES_HELP)
+    p.add_argument("--workers", metavar="N", help="blocks of households run at the same time, as for run")
+    p.add_argument("--blocks", metavar="B", type=int, help="the number of blocks of households, as for run")
+    p.add_argument("--no-compile", action="store_true", help="time runs that do not compile their kernels, as for run")
+    p.set_defaults(fn=cmd_benchmark)
+
+
+def cmd_benchmark(args) -> int:
+    from .core.benchmark import Benchmark, Uncounted, benchmark
+
+    flags: list[str] = []
+    named: list[str] = []  # as flags, without the folders
+    for name in ("packages", "flow", "scenario", "seed", "memory", "cores", "workers", "blocks"):
+        if (value := getattr(args, name)) is not None:
+            flags += [f"--{name}", str(value)]
+            named += [f"--{name}", Path(value).name if name == "scenario" else str(value)]
+    if args.no_compile:
+        flags.append("--no-compile")
+        named.append("--no-compile")
+    for option in args.option or []:
+        flags += ["--option", option]
+        key, _, value = option.partition("=")
+        if key not in (INPUTS_OPTION, SKIMS_OPTION):
+            named += ["--option", f"{key}={Path(value).name}" if key == "sample" else option]
+    request = RunRequest(
+        project=args.project,
+        packages=package_list(args.packages),
+        options=option_pairs(args.option, "--option"),
+        flow=args.flow,
+        scenario=args.scenario,
+        seed=args.seed,
+        compile=not args.no_compile,
+        save=False,
+    )
+    asked = Benchmark(
+        request,
+        tuple(flags),
+        tuple(named),
+        times=args.runs,
+        out=None if args.out is None else Path(args.out).expanduser().absolute(),
+        anyway=args.anyway,
+    )
+    try:
+        benchmark(asked)
+    except Uncounted as exc:
+        _say_error("benchmark", str(exc))
+        return 1
+    return 0
+
+
 def add_run(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser("run", help="run the project in its run order")
     # what to run
@@ -1390,16 +1643,18 @@ def add_run(commands: argparse._SubParsersAction) -> None:
     p.add_argument(
         "--cold",
         action="store_true",
-        help="start a scenario's loop from the project's skims and its shadow prices afresh, as the base run did, "
-        "instead of from the base run's final road times and prices",
+        help="run every step of a scenario, its loop from the project's skims and its shadow prices afresh, as the base run "
+        "did, instead of taking the steps before its change, the final road times and the prices from the base run",
     )
     p.add_argument(
         "--base",
         metavar="RUN",
-        help="the base run whose final road times and shadow prices a scenario starts from: a run's name or its folder "
+        help="the run that a scenario takes the steps before its change from, and starts from the final road times and shadow "
+        "prices of: a run's name or its folder "
         "(default: the run of the scenario that it starts from, else the run of its flow without a scenario, base). compare "
         "then puts the run beside that one",
     )
+    p.add_argument("--steps-from", metavar="RUN", help=argparse.SUPPRESS)  # what a study and a batch give their runs
     p.add_argument("--mode", choices=["micro", "fractional"], help="default micro")
     _data_flags(p)
     p.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
@@ -1426,8 +1681,9 @@ def add_run(commands: argparse._SubParsersAction) -> None:
     p.add_argument(
         "--checkpoint",
         metavar="STEPS",
-        help="save a checkpoint to the run's state/checkpoints/ folder after these steps as the run goes: all, none "
-        "or step names a,b (default: checkpoints: under save: in project.yaml, else none)",
+        help="save a checkpoint to the run's state/checkpoints/ folder after these steps as the run goes: all, stages (the "
+        "last step of each stage), none or step names a,b (default: checkpoints: under save: in project.yaml, else stages "
+        "for a run that scenarios start from)",
     )
     p.add_argument(
         "--checkpoint-keep",
@@ -1452,9 +1708,9 @@ def add_run(commands: argparse._SubParsersAction) -> None:
     p.add_argument(
         "--workers",
         metavar="N",
-        help="run N blocks of households at the same time (a number; 1: one after another; auto: as many as the cores, "
+        help="run N blocks of households at the same time (a number; 1: one after another; auto: as many as the cores, up to 8 or half of them, "
         "in blocks however small the run). The shared phase (steps where households meet) runs on N processes too when shadow prices are the "
-        "only place they meet, else on one. The choices are the same as in one piece. Default: as many as the cores and the memory allow, and one piece "
+        "only place they meet, else on one. The choices are the same as in one piece. Default: as many as the cores (up to 8, or half of them) and the memory allow, and one piece "
         "for a run so small that blocks would save little time",
     )
     p.add_argument(
@@ -1651,6 +1907,13 @@ def add_explain(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser("explain", help="why choosers chose what they chose, from a saved run")
     p.add_argument("run", help="a saved run: its folder, or its name in this project's runs/")
     p.add_argument("model")
+    p.add_argument(
+        "--pass",
+        dest="loop_pass",
+        type=int,
+        metavar="K",
+        help="explain pass K of the loop, not the last one (of a run made with save: {passes: ...})",
+    )
     p.add_argument("--where", action="append", help="filter, e.g. chosen_zone=412 or option=bus (repeatable)")
     p.add_argument("--top", type=int, default=3, help="how many reasons to name for and against (default 3)")
     p.add_argument("--detail", action="store_true", help="a table of every term, side by side with the best rivals")
@@ -1675,6 +1938,8 @@ def add_explain(commands: argparse._SubParsersAction) -> None:
 
 def cmd_explain(args) -> int:
     run = runs.resolve_run(args.run)
+    if args.loop_pass is not None:
+        run = passes.find(run, args.model, args.loop_pass)
     project = Project.load(run)
     if (args.analytic or args.by) and not args.shares:
         raise SpecError("--analytic and --by go with --shares")
@@ -1879,6 +2144,122 @@ class _Parser(argparse.ArgumentParser):
         sys.exit(2)
 
 
+def add_prune(commands: argparse._SubParsersAction) -> None:
+    p = commands.add_parser(
+        "prune",
+        help="free the disk that the runs take: lists what can go, and deletes only what you ask for",
+        description="With none of --failed, --checkpoints, --detail and --run it lists what can go and deletes nothing. "
+        "It never touches inputs, skims or models, nor a run that is going.",
+    )
+    p.add_argument("project", nargs="?", help="the project folder (default: the one this folder is in)")
+    p.add_argument("--failed", action="store_true", help="delete the runs that failed or were stopped")
+    p.add_argument(
+        "--checkpoints",
+        action="store_true",
+        help="delete the checkpoints of runs; of a run that others start from, only with --run",
+    )
+    p.add_argument(
+        "--detail",
+        action="store_true",
+        help="delete the tables and choices of finished runs; their results stay, but Explain and new filters do not",
+    )
+    p.add_argument(
+        "--run",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="this run: alone, all of it; with --failed, --checkpoints or --detail, that of it. Can be given again",
+    )
+    p.add_argument("--yes", action="store_true", help="delete without asking first")
+    p.set_defaults(fn=cmd_prune)
+
+
+def cmd_prune(args) -> int:
+    root = Path(args.project) if args.project else runs.find_project()
+    if root is None:
+        raise SpecError("no project.yaml in this folder or above: give the project folder")
+    kinds = [kind for kind in prune.KINDS if getattr(args, kind)]
+    survey = prune.Survey(root)
+    if not kinds and not args.run:
+        _say_offers(survey)
+        return 0
+    asked = prune.picks(kinds, args.run)
+    items = survey.items(asked)
+    for name, reason in survey.busy.items():
+        if name in survey.runs:
+            show(said(note(f"runs/{name} is left alone: {reason}")))
+    if not items:
+        show("nothing to delete")
+        return 0
+    if not args.yes:
+        if not sys.stdin.isatty():
+            raise SpecError("nothing was deleted: add --yes to delete without being asked")
+        _say_items(items)
+        try:
+            yes = input("delete? [y/N] ").strip().lower() in ("y", "yes")
+        except EOFError:
+            yes = False
+        if not yes:
+            show("nothing was deleted")
+            return 0
+    done = prune.prune(root, asked)
+    for line in done.notes:
+        show(said(note(line)))
+    for item in done.items:
+        if item.restores is not None:
+            show(f"runs/{item.run.name} is the finished run again that was kept as {item.restores.name}")
+    show(f"{mark('good', 'freed')} {runs.size_of(done.freed)}")
+    return 0 if len(done.items) == len(items) else 1
+
+
+def _wrapped(text: str, indent: int) -> str:
+    """`text` for the column that starts at `indent`: broken to the width of a terminal, one line elsewhere."""
+    if not sys.stdout.isatty():
+        return text
+    width = max(30, shutil.get_terminal_size().columns - indent - 1)
+    return ("\n" + " " * indent).join(textwrap.wrap(text, width))
+
+
+def _say_items(items: list[prune.Item]) -> None:
+    what = {
+        prune.RUN: "all of it",
+        prune.FAILED: "all of it",
+        prune.CHECKPOINTS: "checkpoints",
+        prune.DETAIL: "tables and choices",
+    }
+    rows = [(item.run.name, what[item.kind], runs.size_of(prune.freed(item.paths))) for item in items]
+    widths = [max(len(row[i]) for row in rows) for i in range(3)]
+    for item, (name, kind, size) in zip(items, rows):
+        then = f"  {', '.join(item.scenarios)} would run every step" if item.scenarios else ""
+        show(f"  {mark('strong', name.ljust(widths[0]))}  {kind.ljust(widths[1])}  {size.rjust(widths[2])}{then}")
+    roughly = "about " if prune.about(items) else ""
+    show(f"frees {roughly}{runs.size_of(prune.freed(prune.paths_of(items)))}. Lost for good:")
+    for kind in dict.fromkeys(item.kind for item in items):
+        show(f"  {_wrapped(prune.LOST[kind], 2)}")
+
+
+def _say_offers(survey: prune.Survey) -> None:
+    offers = prune.offers(survey)
+    show(f"{survey.folder} takes {mark('strong', runs.size_of(prune.used(survey.folder)))}")
+    for name, reason in survey.busy.items():
+        if name in survey.runs:
+            show(said(note(f"runs/{name} is left alone: {reason}")))
+    if not offers:
+        show("nothing to delete but whole runs (choicegraph list names them): --run NAME")
+        return
+    rows = [("what", "frees", "what is lost")]
+    rows += [(offer.what, runs.size_of(offer.freed), offer.lost) for offer in offers]
+    widths = [max(len(row[i]) for row in rows) for i in range(2)]
+    for n, (what, size, lost) in enumerate(rows):
+        line = f"  {what.ljust(widths[0])}  {size.rjust(widths[1])}  {_wrapped(lost, widths[0] + widths[1] + 6)}"
+        show(mark("quiet", line) if n == 0 else line)
+    show("nothing was deleted; delete with " + mark("next", "--failed, --checkpoints, --detail or --run NAME"))
+    for offer in offers:
+        kind, run = offer.pick
+        if run is not None:
+            show(f"  the checkpoints of {run} go with: " + mark("next", f"--{kind} --run {run}"))
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The command line's parser, without running anything. A command is in one place above: add_NAME declares its flags,
     and cmd_NAME below it does the work and returns the exit code."""
@@ -1890,10 +2271,11 @@ def build_parser() -> argparse.ArgumentParser:
         add_graph,
         add_ui,
         add_mcp,
-        add_lint,
+        add_check,
         add_estimate,
         add_config,
         add_list,
+        add_prune,
         add_compare,
         add_compare_activitysim,
         add_calibrate,
@@ -1902,9 +2284,12 @@ def build_parser() -> argparse.ArgumentParser:
         add_promote,
         add_import,
         add_trace,
+        add_fetch,
         add_status,
         add_compile,
         add_run,
+        add_tune,
+        add_benchmark,
         add_study,
         add_find,
         add_explain,
@@ -1937,10 +2322,10 @@ def _say_error(command: str, text: str) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Run the command line. The exit code: 0 it did what was asked; 1 the run failed, or a check (lint, status) found
+    """Run the command line. The exit code: 0 it did what was asked; 1 the run failed, or a check (check, status) found
     something; 2 the command was refused and nothing was done; 130 Ctrl-C. Errors go to stderr."""
     limits.raise_open_file_limit()  # before any store is opened: each matrix holds a file handle
-    atexit.register(gc.freeze)  # Python looks for garbage as it ends, in all it holds: 0.6 s after a lint, for nothing
+    atexit.register(gc.freeze)  # Python looks for garbage as it ends, in all it holds: 0.6 s after a check, for nothing
     for stream in (sys.stdout, sys.stderr):  # graph labels use arrows; Windows pipes default to cp1252
         if (getattr(stream, "encoding", None) or "utf-8").lower().replace("-", "") != "utf8" and hasattr(
             stream, "reconfigure"

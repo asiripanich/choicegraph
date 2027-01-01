@@ -23,6 +23,7 @@ import polars as pl
 from .data import DataContext, PeriodGroups, Skims, factorise
 from .errors import DataError, SpecError
 from .expressions import apply_numpy
+from .gathered import GATHERING, Read, TripRows
 from .kept_logsums import KEPT
 from .kernels.report import computed
 from .no_alternative import BlankUtilities
@@ -37,8 +38,10 @@ from .spec_tree import (
     Ref,
     _refs,
     attribute_key,
+    is_list_read,
     is_param_leaf,
     leg_by_alternative,
+    listed_name,
     own_destination,
     param_read,
 )
@@ -254,6 +257,31 @@ class Evaluator:
             return self.resolve(value, template=False)
         return np.full(self.n, value, dtype=object)
 
+    @cached_property
+    def _trips(self) -> TripRows | None:
+        """What the step holds of the skims between each chooser's origin and destination, when they do not fit in memory
+        (`gathered`)."""
+        step, skims = GATHERING.get(), self.ctx.skims
+        if step is None or not isinstance(skims, Skims) or not self.n:
+            return None
+        reads, keys = set(), set()
+        for ref in self.spec.requires():
+            if ref.ns in LEGS and set(LEGS[ref.ns][:2]) == {"orig", "dest"}:
+                frm, _, key = LEGS[ref.ns]
+                reads.add(Read(ref.skim, ref.pinned or "", "" if ref.pinned else key, frm == "dest"))
+                keys |= set() if ref.pinned else {key}
+        zones = [np.asarray(self.od(end)) for end in ("orig", "dest")]
+        if not all(z.dtype.kind in "iu" and has_zone(z).all() for z in zones):
+            return None
+        orig, dest = (skims.positions(z) for z in zones)
+        trips = step.trips(self.compiled, skims, reads, self.unit, orig, dest)
+        if trips is None:
+            return None
+        try:
+            return TripRows(trips, reads, orig, dest, {key: self.od(key) for key in sorted(keys, reverse=True)})
+        except KeyError:  # a trip in periods that the step did not find it in
+            return None
+
     def _leg(self, ref: Ref, template: bool) -> np.ndarray:
         """The skim `ref` between the ends of its leg, for each chooser or for each of their alternatives."""
         frm, to, key = leg_by_alternative(ref.ns, self.spec.od) if template else LEGS[ref.ns]
@@ -268,6 +296,9 @@ class Evaluator:
             own = self.od(end)
             return np.broadcast_to(own[:, None] if template else own, shape)
 
+        if not template and {frm, to} == {"orig", "dest"} and (rows := self._trips) is not None:
+            own = "" if ref.pinned else key
+            return rows.leg(ref.skim, own, frm == "dest", _pinned(ref, period, shape))
         o, d = zones(frm), zones(to)
         skims, period = self._skims(ref), _pinned(ref, period.broadcast(shape) if template else period, shape)
         if ref.ns in VIA_NS:
@@ -440,6 +471,9 @@ class Evaluator:
             return node.value
         if isinstance(node, ast.List):  # after in and not in
             return ast.literal_eval(node)
+        if is_list_read(node):
+            assert self.spec.constants is not None
+            return self.spec.constants.values[listed_name(node)]
         if is_param_leaf(node):
             return self._param(node, template)
         if isinstance(node, ast.Attribute):

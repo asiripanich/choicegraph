@@ -48,7 +48,7 @@ from .saved import runs, study_runs
 from .saved.beside import other_households, said_of_households
 from .saved.results import Results
 from .saved.study_ranges import Found, Grid, beside, changes, numbers, ranges, shares_within
-from .saved.study_runs import FIRST
+from .saved.study_runs import AGAIN, FIRST
 from .settings import scenarios, segments, studies
 from .settings.options import STATE_OPTION
 from .settings.project_decl import ProjectDecl
@@ -71,7 +71,7 @@ def run_study(args) -> int:
     for line in plan.lines():
         show(line)
     if args.plan:
-        for more in [*plan.lint(), *_without_segments(plan, _kept(plan, args.again))]:
+        for more in [*plan.check(), *_without_segments(plan, _kept(plan, args.again))]:
             show(note(more))
         if any(plan.skims[s] is None and c.skims for s, c in plan.changes.items()):
             show(note("the skim store is not made yet, so the names under skims: are not checked; the study makes it"))
@@ -98,7 +98,7 @@ def _go(plan: Plan, args) -> int:
     for more in _without_segments(plan, kept):
         show(note(more))
     if len(_finished(plan, kept)) < len(plan.runs):
-        for more in plan.lint():
+        for more in plan.check():
             show(note(more))
         replaced = runs.prepare(plan.folder, many=runs.STUDY) if kept is None else None
         if replaced is not None:
@@ -327,7 +327,7 @@ def _use(plan: Plan, record: study_runs.Record, run: Planned, **about: object) -
     """Keep the numbers of a run that finished, drop what takes room in its folder, and say in study.json whether it can
     be used. _Edited: the run did not read what the first one did, so the two can't be put together."""
     folder, first = (study_runs.run_folder(plan.folder, name) for name in (run.name, FIRST))
-    whole = plan.study.keep == studies.RUNS or run.name == FIRST
+    whole = plan.study.keep == studies.RUNS or run.name in (FIRST, AGAIN)
     try:
         of = Results.of(folder, "a study")
         other = plan.edited(of) if run.name == FIRST else edited_since(Results.of(first, "a study"), of)
@@ -425,15 +425,23 @@ def _take_up(plan: Plan, record: study_runs.Record) -> None:
 def _argv(plan: Plan, args) -> Callable[[Planned], list[str]]:
     """The command line of a run."""
     always = side_by_side.quiet_run(plan.decl, args.memory, args.cores, args.option or ())
-    base = study_runs.run_folder(plan.folder, FIRST).absolute()
+    base, again = (study_runs.run_folder(plan.folder, name).absolute() for name in (FIRST, AGAIN))
+    warm = any(run.name == AGAIN for run in plan.runs)
 
     def argv(run: Planned) -> list[str]:
-        whole = run.name == FIRST or plan.study.keep == studies.RUNS
-        out = [*always, "--out", str(study_runs.run_folder(plan.folder, run.name).absolute())]
+        first = run.name in (FIRST, AGAIN)  # what the others are measured from, and take steps from
+        whole = first or plan.study.keep == studies.RUNS
+        out = [
+            *always,
+            *side_by_side.keeps(first),
+            "--out",
+            str(study_runs.run_folder(plan.folder, run.name).absolute()),
+        ]
         out += ["--option", f"{STATE_OPTION}={'true' if whole else 'false'}"]
         if run.files:  # base_000 compiled what the project's models need
             file = (plan.folder / study_runs.CHANGES / f"{run.name}.yaml").absolute()
             out += ["--scenario", str(file), "--base", str(base), "--no-compile"]
+            out += ["--steps-from", str(again)] if warm and not first else []
         return out
 
     return argv
@@ -449,6 +457,9 @@ def _run(
     good = sum(run.name != FIRST for run in _finished(plan, record.meta))
     making = _Making(plan, record, len(todo), good, {run.name: run for run in todo})
     each = [side_by_side.Run(r.name, argv(r), study_runs.run_folder(plan.folder, r.name)) for r in todo]
+    again = next((run for run in each if run.what == AGAIN), None)
+    for run in each:  # the others take steps from it
+        run.after = None if run is again else again
     side_by_side.run_all(each, machine, began=making.began, ended=making.ended, brief=True)
 
 

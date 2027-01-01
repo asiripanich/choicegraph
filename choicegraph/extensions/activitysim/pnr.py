@@ -81,7 +81,7 @@ def run(step, model, compiled, prepared, pnr) -> ChoiceResult:
 
 
 def writes(model, pnr) -> list[str]:
-    """The tours' lot, as full lots send tours to another, for lint and the graph."""
+    """The tours' lot, as full lots send tours to another, for check and the graph."""
     return [f"{model.choosers}.{extension_model(LOT_MODEL)['link']}"]
 
 

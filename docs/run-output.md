@@ -28,10 +28,11 @@ anywhere else. A few folders are shown collapsed:
 |---|---|---|
 | `outputs/<package>/` | the tables, trip matrices and road volumes that the package's steps write, and its [summaries](models/summaries.md) in `summaries/` | you |
 | `outputs/loop.parquet` | one row for each pass of a [loop](models/loops.md) | you |
+| `outputs/loop_changes.csv`, `loop_trips_moved.csv` | what changed from one pass of a loop to the next, when [its passes are kept](models/loops.md#look-inside-each-pass) | you |
 | `outputs/skipped_households.parquet` | the households the run [left out](models/spec.md#utilities), if any | you |
-| `state/` | the tables as the run ended, the [choice log](concepts/choice-log.md), a loop's last skims, shadow prices and checkpoints | `explain`, `Project.load`, `cg.model`, `--from` |
+| `state/` | the tables as the run ended, the [choice log](concepts/choice-log.md), a loop's last skims, shadow prices, checkpoints and kept passes of a loop | `explain`, `Project.load`, `cg.model`, `--from` |
 | `config/` | a copy of what the run was made from: `project.yaml`, `constants.yaml`, the models and their coefficients | `explain`, `cg.model` |
-| `run.json` | how the run went: status, time, peak memory, seed, how many households it had, options, the version of choicegraph and the project's git commit, and of one [carried on](cli.md#run) from another run, which one (`carried_on`) | `list`, `compare` |
+| `run.json` | how the run went: status, time, peak memory, seed, how many households it had, options, the version of choicegraph and the project's git commit, and of one that took steps [from another run](scenario-reuse.md), which one (`carried_on`) | `list`, `compare` |
 | `steps.csv` | [the time and memory of each step](#the-time-and-memory-of-each-step) | you |
 | `run.log` | what the run printed, every step of every block, and the traceback if it failed | you |
 | `progress.jsonl` | a line as each step starts and ends, [while the run goes](#follow-a-run-from-a-program) | programs |
@@ -124,7 +125,38 @@ full traceback: runs/base/run.log
 | `stopped` | was stopped with Ctrl-C |
 | `checkpoint` | stopped before the step that `--until` names, and can be carried on |
 
-To start again from the middle, a run must have saved [checkpoints](models/call.md#checkpoints-as-the-run-goes); they are off by default.
+To start again from the middle, a run must have saved [checkpoints](models/call.md#checkpoints-as-the-run-goes); the project's own run saves them after each stage.
+
+(a-run-that-looks-wrong)=
+## A run that looks wrong
+
+```{raw} html
+:file: _generated/showcase/video-run-warnings.html
+```
+
+A run can finish and still give numbers that you should not use. choicegraph looks at three things that its saved files show, and says
+what it finds and what to do. It says nothing when all three are fine, which is no proof that the run is right.
+
+| It finds | When | What to do |
+|---|---|---|
+| **Crowded zones** | 1% or more of a model's people are in zones that hold 20 or more, and over 3 times their fair share: see [why](models/shadow-pricing.md#crowded-zones-on-a-small-sample) | run more households, use the `expected` method, or switch shadow pricing off |
+| **A loop that stopped before it settled** | the loop has an `until:`, ran two passes or more, and its last did not meet it | raise `max_iterations:`, or loosen `until:` |
+| **Households left out** | a [choice had no available alternative](models/spec.md#when-a-chooser-cant-choose) | read `outputs/skipped_households.parquet` |
+
+You see them in the same words in four places:
+
+| Where | When |
+|---|---|
+| `choicegraph run` | as the run ends, each on a `warning:` line, also in `run.log`. A run with `--no-save` only says which households it left out |
+| [`choicegraph compare`](cli.md#compare) | above its tables, for the base and each run |
+| [Results](ui-results.md#results) in the app | a line under the title, for each run that you tick |
+| [An AI chat](ai-chat.md) | before the numbers of a run, under "choicegraph found" |
+
+```text
+warning: School location: 16% of those who chose are crowded into zones with over 3 times their fair share, so trips, and
+totals such as vehicle miles, can be far too long. Run more households than its 10,000, switch the method to Expected
+  demand (method: expected), or switch shadow pricing off.
+```
 
 ## Run again under the same name
 
@@ -142,43 +174,73 @@ Only a folder that holds a `run.json`, or the `seeds.json` of several seeds, is 
 ## What a run keeps
 
 A run writes the results that its `run:` lists. `save:` in `project.yaml` says what it keeps beside them, or pick it
-[in the browser app](ui-project.md#what-a-run-keeps):
+[in the app](ui-project.md#saved-outputs):
 
 ```yaml
 save:
   reasons: 1%            # whose reasons to keep, for `choicegraph explain`; default: none
-  checkpoints: all       # save the run after each step, to carry on from; default: none
+  checkpoints: all       # save the run after each step, to carry on from; default: auto
   state: true            # false keeps the results only, not what `state/` holds to read back; default: true
   margin: true           # keep how far ahead of the runner-up each choice came; default: false
+  passes: all            # keep each pass of a loop, to find out why it does not settle; default: none
 ```
 
 | key | takes | more |
 | --- | --- | --- |
 | `reasons` | `none`, `all`, a share of the households such as `1%`, or `{households: [1001, 1002]}` | [the choice log](concepts/choice-log.md#whose-reasons-are-kept) |
-| `checkpoints` | `none`, `all`, a list of steps, or `{steps:, keep: latest}` | [checkpoints](models/call.md#checkpoints-as-the-run-goes) |
-| `state` | `true`, or `false`, which does not go with `checkpoints` | below |
+| `checkpoints` | `auto`: after each stage, in a run that [scenarios start from](scenario-reuse.md). `stages`, `all`, `none`, a list of steps, or `{steps:, keep: latest}` | [checkpoints](models/call.md#checkpoints-as-the-run-goes) |
+| `state` | `true`, or `false`, which does not go with `checkpoints` or `passes` | below |
 | `margin` | `true` or `false` | [the choice log](concepts/choice-log.md#how-big-it-is) |
+| `passes` | `none`, `all`, a list such as `[1, 2]`, or `{last: 3}` | [look inside each pass](models/loops.md#look-inside-each-pass) |
 
-Leave `save:` out and a run keeps its state, no reasons, no checkpoints and no margins. For one run, use
-`--option save.reasons=1%`, `--option save.state=false` or `--checkpoint all`.
+Leave `save:` out and a run keeps its state, no reasons, no passes and no margins, and checkpoints only where scenarios start from it. For one run, use
+`--option save.reasons=1%`, `--option save.state=false`, `--option save.passes=all` or `--checkpoint all`.
 
 ### Keep the results only
 
 `state/` takes most of the disk. With a road assignment loop, each skim version in it can be hundreds of MB. With `state: false`, everything
-in `state/` but the shadow prices goes once the run has finished. You can also delete `state/` yourself later: every output stays.
+in `state/` but the shadow prices goes once the run has finished. To do the same to runs that you have, [free the disk](#free-disk-space) with `--detail`.
 
 `choicegraph list`, `status` and `compare` read such a run as before. What it can't do:
 
 - It can't be loaded, explained or carried on from. The message says so.
 - The [Results screen](ui-results.md#compare) of `choicegraph ui` shows it for everyone and for the segments that `segments.yaml` had when it ran (kept
   in `outputs/panels.parquet`), but under no other filter.
-- A scenario's loop can't [start from its road times](scenarios.md#starting-from-another-run). Keep the base run whole, and only
+- A scenario's loop can't [start from its road times](scenario-reuse.md). Keep the base run whole, and only
   the results of its scenarios.
 - `compare` can't leave out the households that either run skipped.
 
 While it goes, the run still needs its skim versions and, in blocks, each block's own files, so they are on disk until it
 ends. `keep_versions: 1` on the [loop](models/loops.md) keeps one skim version instead of two. A checkpoint that
 `--until` saves always has its state.
+
+## Free disk space
+
+```{raw} html
+:file: _generated/showcase/video-free-disk-space.html
+```
+
+Runs add up. `choicegraph prune` says what can go and what you lose with it, and deletes only what you ask for. In the app it is the [Disk space](ui-project.md#disk-space) page.
+
+```text
+runs/base/
+├── outputs/              results              goes only with the whole run
+├── state/                tables and choices   --detail
+│   ├── checkpoints/      the run half way     --checkpoints
+│   └── shadow_prices/    a later run's start  goes only with the whole run
+└── run.json, steps.csv   the record           goes only with the whole run
+```
+
+| Delete | You lose | What still works |
+| --- | --- | --- |
+| failed or stopped runs | their logs | every finished run |
+| checkpoints | carrying on from the middle: a scenario or an edit runs every step | everything of the finished run |
+| tables and choices | Explain, Who gains, new filters, Goal seek, the road times a scenario's loop starts from | summaries, files in `outputs/`, `compare`, Results for everyone and each segment |
+| a whole run | the run | the scenarios that took from it: they hold their own links |
+
+Before the tables go, the run writes `outputs/panels.parquet`, so that Results still shows it for everyone and for the segments of `segments.yaml`.
+
+A file that two runs share, as a scenario shares files with the run it started from, frees space only when both go. So the figure that `prune` and the app show is the space that you get back.
 
 ## Another disk, or several machines
 
@@ -197,7 +259,7 @@ A run looks before each step whether the folder is still its own. When another r
 
 ## Follow a run from a program
 
-`progress.jsonl` is written while the run goes, one JSON object a line. The browser app reads it too. `event` says what happened, and
+`progress.jsonl` is written while the run goes, one JSON object a line. The app reads it too. `event` says what happened, and
 `package`, `name`, `loop` and `iteration` say to which step:
 
 | `event` | when | also has |

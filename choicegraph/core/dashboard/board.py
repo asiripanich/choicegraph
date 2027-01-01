@@ -18,6 +18,10 @@
     heads, panels         the tables of one number, and the others: `_what` here, and their rows in core.dashboard.rows
     left_out              model or summary -> why it has no panel
     command               the command that prints the same; None when the filters have no name yet
+    tabs                  each panel -> `could` and `map` -> why the base can't show what its choosers could choose, or the panel on a
+                          map; "" where it may
+    network               each run beside another -> roads and transit, those that both have -> the distance driven and the boardings
+                          of the whole day, [there, in the run]
 
 A run is one of three kinds: one run, a folder of seeds (`run --seeds`), taken seed by seed, or a study (`choicegraph
 study`), which stands in several columns: the project as it is, and each scenario it ran, with the ranges of its draws. A run
@@ -159,6 +163,9 @@ class Board:
     def __init__(self, root: str | Path, folders: Mapping[str, Path] | None = None, models: bool = True) -> None:
         self.root = Path(root)
         self.models = models
+        self.larger: str | None = (
+            None  # the column of the zones that a map starts with, when its shapes are of larger zones
+        )
         self._elsewhere = dict(folders or {})
         self._reading: Path | None = None  # the run whose tables are being worked out
         self._runs: dict[Path, bool] = {}  # the runs of the question being answered -> whether it came to them yet
@@ -218,7 +225,13 @@ class Board:
     ) -> dict:
         """These runs beside the base, under the filters (table -> expression). bases: run -> the run that it stands beside instead,
         for those that have one of their own."""
-        return self.look(base, runs, filters, anyway, bases=bases).said
+        seen = self.look(base, runs, filters, anyway, bases=bases)
+        whole = {n: network.in_all(b.pairs) for n, b in seen.beside.items() if b.run.kind != STUDY}
+        return {
+            **seen.said,
+            "tabs": self._tabs(seen.ours[0], [p["name"] for p in seen.said["panels"]]),
+            "network": whole,
+        }
 
     def look(
         self,
@@ -274,7 +287,8 @@ class Board:
         warned = {n: notes for n, b in beside.items() if (notes := self._notes(b, without, len(shown_of(b.base))))}
         top = own[0]
         if _stateless(ours[0]):
-            warned[base] = ["it keeps no tables (save: {state: false}), so the rows of each table are not known"]
+            gone = saved_runs.why_no_state(ours[0].meta)
+            warned[base] = [f"it keeps no tables ({gone}), so the rows of each table are not known"]
         elif asked:
             with self._lock:
                 if meant := self._ask(ours[0], lambda index: index.notes(asked)):
@@ -318,6 +332,15 @@ class Board:
             "command": _command(beside, asked, named),
         }
         return View(said, first, ours, beside, without, warned, shown, rows)
+
+    def _tabs(self, run: Results, panels: Sequence[str]) -> dict[str, dict[str, str]]:
+        """Each panel -> `could` and `map` -> why this run can't show the panel there; "" where it may."""
+        if _stateless(run):
+            return {name: dict.fromkeys(("could", "map"), "the run keeps no tables") for name in panels}
+        with self._lock:
+            asked, placed = self._ask(run, lambda index: (index.no_choice_sets(), where.cannot(index)))
+        gone = f"{run.name} does not have it"
+        return {name: {"could": asked.get(name, gone), "map": placed.get(name, gone)} for name in panels}
 
     def pair(self, base: str, name: str, anyway: bool = False) -> tuple[Run, Beside]:
         """The base, and a run beside it as `look` puts it there, without their tables."""
@@ -387,15 +410,15 @@ class Board:
 
     def columns(self, run: str, table: str) -> list[dict]:
         """What a filter on this table can be on, as the run has it: `Index.columns`."""
-        return self._of_table(run, table, lambda index: index.columns(table))
+        return self.of_table(run, table, lambda index: index.columns(table))
 
     def values(self, run: str, table: str, column: str, filters: Mapping[str, str] | None = None) -> dict:
         """What the column holds in the rows the filters keep: `Index.values`."""
-        return self._of_table(run, table, lambda i: i.values(table, column, i.masks(dict(filters or {}))))
+        return self.of_table(run, table, lambda i: i.values(table, column, i.masks(dict(filters or {}))))
 
     def rows(self, run: str, table: str, filters: Mapping[str, str] | None = None) -> tuple[int, int]:
         """How many rows of the table the filters keep in the run, and how many it has."""
-        return self._of_table(run, table, lambda i: i.rows(i.masks(dict(filters or {})))[table])
+        return self.of_table(run, table, lambda i: i.rows(i.masks(dict(filters or {})))[table])
 
     def kept(self, run: str, table: str, filters: Mapping[str, str]) -> tuple[pl.Series, pl.Series]:
         """The keys of the rows of the table that the filters keep in the run, and those of the households they are of."""
@@ -407,7 +430,7 @@ class Board:
             top = next(name for name, level in index.tree.items() if level.parent is None)
             return index.keys(table)[rows], index.keys(top)[homes[homes >= 0]]
 
-        return self._of_table(run, table, ask)
+        return self.of_table(run, table, ask)
 
     def notes(self, run: str, filters: Mapping[str, str]) -> list[str]:
         """What a person may not have meant in filters that can be read, as the run has it: `Index.notes`."""
@@ -420,14 +443,14 @@ class Board:
         panel: str = "",
         filters: Mapping[str, str] | None = None,
         by: tuple[str, str] | None = None,
-        likely: bool = False,
+        likely: int = 0,
     ) -> dict:
         """What the choosers of a decision could choose in the run (of several seeds, the first), beside what they chose
         (core.dashboard.could)."""
         first, asked = self._run(run).first, segments.parse("filter", dict(filters)).filters if filters else {}
         if _stateless(first):
             raise SpecError(
-                f"{run} kept its results only (save: {{state: false}}), so what its people could choose can't be worked "
+                f"{run} kept its results only ({saved_runs.why_no_state(first.meta)}), so what its people could choose can't be worked "
                 "out: run it again with --option save.state=true"
             )
         with self._lock:
@@ -475,7 +498,7 @@ class Board:
         for one in {str(r.folder): r for pair in pairs for r in pair}.values():
             if _stateless(one):
                 raise SpecError(
-                    f"{one.name} kept its results only (save: {{state: false}}), so where its rows are can't be told: run "
+                    f"{one.name} kept its results only ({saved_runs.why_no_state(one.meta)}), so where its rows are can't be told: run "
                     "it again with --option save.state=true"
                 )
         filters = view.said["filters"]
@@ -488,7 +511,9 @@ class Board:
             if whys.get(panel, "") or panel not in view.panels:
                 why = whys.get(panel) or "there is no such decision in these runs"
                 return {"run": run, "base": base, "panel": panel, "panels": whys, "why": why}
-            asked = self._ask(pairs[0][0], lambda i: where.asked(i, view.panels[panel], key, nest, at, by, run))
+            asked = self._ask(
+                pairs[0][0], lambda i: where.asked(i, view.panels[panel], key, nest, at, by, run, self.larger)
+            )
 
             def count(one: Results) -> pl.DataFrame:
                 return self._ask(one, lambda index: where.counted(index, asked, filters, view.without))
@@ -544,7 +569,9 @@ class Board:
         with self._lock:
             still = saved_runs.claim(ours.folder)
             theirs = self._changed_alone(b.pairs[0][1])
-            said = self._ask(ours, lambda i: gains.said(i, about, pairs, asked, without, by, on_map, area, theirs))
+            said = self._ask(
+                ours, lambda i: gains.said(i, about, pairs, asked, without, by, on_map, area, theirs, self.larger)
+            )
             still()
         return {**head, "why": "", **said}
 
@@ -579,7 +606,7 @@ class Board:
         with self._lock:
             return self._ask(self._run(run).first, ask)
 
-    def _of_table(self, run: str, table: str, question: Callable[[Index], T]) -> T:
+    def of_table(self, run: str, table: str, question: Callable[[Index], T]) -> T:
         """What the run (of several seeds, the first) answers about a table that filters reach."""
 
         def ask(index: Index) -> T:
@@ -648,7 +675,7 @@ class Board:
             "scenarios": scenarios,  # of a study: those that have a column each, beside that of its project as it is
             "ended": meta.get("ended"),
             "about": f"{whole}, {luck}",
-            "network": run.kind != STUDY and network.has(run.first),  # whether it put its trips on roads or lines
+            "network": [] if run.kind == STUDY else network.carried(run.first),  # what it put its trips on
             "benefits": run.kind != STUDY and self._tells_who_gains(run.first),
             "filters": reached,  # whether any filter reaches it; else only the segments worked out as it ended
         }
@@ -835,7 +862,7 @@ class Board:
         name = next((n for n, (f, _) in sets.items() if segments.same(f, asked)), None)
         if name is None:
             raise SpecError(
-                f"{run.name} keeps no tables (save: {{state: false}}), so a filter reaches it only as a segment that was "
+                f"{run.name} keeps no tables ({saved_runs.why_no_state(run.meta)}), so a filter reaches it only as a segment that was "
                 "saved before it ran: save this filter as a segment, and run it again"
             )
         shown, decl = _declared(run)
@@ -997,7 +1024,7 @@ def _panels(
                     {n: retyped(of[n], types) for n in (name, nests) if n in of} for of in (side.ranges, side.of_value)
                 )
                 its = ranges.get(name), ranges.get(nests), side.of_change, of_value.get(name), of_value.get(nests)
-                columns.append(Column(side.name, pairs, *its, side.weights))
+                columns.append(Column(side.name, pairs, *its, side.weights, study=not side.rows))
             elif name not in unlike.setdefault(side.run, []):
                 unlike[side.run].append(name)
         tables = base or [b for c in columns for _, b in c.pairs if b is not None]
@@ -1229,7 +1256,8 @@ def _stateless(run: Results) -> bool:
 
 
 def _cannot_leave_out(run: Results, n: int) -> str:
-    return f"{run.name} keeps no tables (save: {{state: false}}), so it can't be shown without the {_several(n, 'household')}"
+    why = saved_runs.why_no_state(run.meta)
+    return f"{run.name} keeps no tables ({why}), so it can't be shown without the {_several(n, 'household')}"
 
 
 def _declared(run: Results, of_models: bool = True) -> tuple[Panels, Declarations]:

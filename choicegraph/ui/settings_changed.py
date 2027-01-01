@@ -38,18 +38,25 @@ if TYPE_CHECKING:
 PROJECT = "project.yaml"
 ELSEWHERE = ("steps", "run", "coefficients")  # of project.yaml
 WHOLE = ("scenario", "study", "calibration", "estimation")  # the kinds of file that are one change when they are new
-ONE_VALUE = (("save", "reasons"), ("save", "checkpoints"))  # of project.yaml: one setting, also written as a mapping
+ONE_VALUE = (
+    ("save", "reasons"),
+    ("save", "checkpoints"),
+    ("save", "passes"),
+)  # of project.yaml: one setting, also written as a mapping
 FOLDERS = {"calibrations": "calibration.yaml", "estimations": "estimation.yaml"}  # with a folder for each of them
 
-# a key of project.yaml -> the page of the Project tab that has it
+# a key of project.yaml or local.yaml -> the page of the Project tab that has it
 PAGES = {
     **dict.fromkeys(("name", "description", "extends"), "files"),
-    **dict.fromkeys(("method", "seed", "sample", "skip_failed_households", "options"), "run"),
-    "save": "keep",
-    **dict.fromkeys(("inputs", "fetch", "skims", "map", "data"), "data"),
+    **dict.fromkeys(("inputs", "fetch", "data", "inputs_dir"), "data"),
+    **dict.fromkeys(("skims", "skims_dir"), "skims"),
+    "map": "maps",
+    "options": "constants",
+    **dict.fromkeys(("method", "seed", "skip_failed_households"), "simulation"),
+    **dict.fromkeys(("sample", "memory", "cores", "max_workers", "max_workers_cores", "chunk_mb", "heartbeat"), "size"),
+    **dict.fromkeys(("save", "runs_dir"), "keep"),
 }
 KINDS = {
-    "local": "machine",
     "constants": "constants",
     "entities": "tables",
     "segments": "segments",
@@ -76,7 +83,7 @@ def group_of(rel: str, at: tuple) -> str:
     kind, parts = kind_of(rel), rel.split("/")
     if kind in WHOLE:
         return f"page:{parts[0]}/{parts[1].removesuffix('.yaml')}"
-    return f"page:{PAGES.get(str(at[0]), 'files') if kind == 'project' and at else KINDS.get(kind, 'files')}"
+    return f"page:{PAGES.get(str(at[0]), 'files') if kind in ('project', 'local') and at else KINDS.get(kind, 'files')}"
 
 
 def files(ws: "Workspace", loaded: "_Loaded") -> list[Path]:
@@ -245,7 +252,12 @@ def said_of_none(kind: str, at: tuple, path: Path) -> str:
         return "the project" if at == (EXTENDS,) else f"as {below} has it"
     if kind == "local" and at[:1] and at[0] in ("sample", "options"):
         return "as the project says"
-    named = kind in ("constants", "entities") or kind == "project" and at[:1] and PAGES.get(str(at[0])) == "data"
+    named = (
+        kind in ("constants", "entities")
+        or kind == "project"
+        and at[:1]
+        and PAGES.get(str(at[0])) in ("data", "skims", "maps")
+    )
     return "not there" if not at or named or str(at[0]) == "options" else "the standard value"
 
 

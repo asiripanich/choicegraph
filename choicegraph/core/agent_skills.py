@@ -2,7 +2,7 @@
 
 The skills are `choicegraph/skills/<name>/` in the package. Each installed copy's SKILL.md gets the version
 of choicegraph that wrote it in its front matter, as `metadata: {choicegraph-version: X}` (the Agent Skills
-format allows a metadata map; agents ignore keys they do not know). `lint` and `run` read that stamp in
+format allows a metadata map; agents ignore keys they do not know). `check` and `run` read that stamp in
 the project's `.claude/skills/` and print one warning line when it is not this version: a skill from
 another version describes another version's commands and files.
 """
@@ -123,7 +123,7 @@ def status_line(folder: Path) -> str | None:
 
 
 def warn(project: str | Path | None) -> str | None:
-    """`lint` and `run` call this with the project: the warning about its skills, if any."""
+    """`check` and `run` call this with the project: the warning about its skills, if any."""
     root = Path(project) if project else find_project()
     if root is None:
         return None

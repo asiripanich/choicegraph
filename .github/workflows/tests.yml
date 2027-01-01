@@ -2,12 +2,11 @@ name: tests
 
 # Changes to only docs, the changelog, the release notes, the README or licence files skip these jobs: docs-check.yml
 # runs the lint and the few tests that read them. AGENTS.md is not listed: a test checks it.
-# No check is a required status, so a skipped workflow cannot leave a PR pending; if one
-# becomes required, switch to a changes-detection job instead of paths-ignore.
+# "tests passed", the last job, is there on every pull request, so main can require it.
 on:
   push:
     branches: [main]
-    paths-ignore: &docs_only
+    paths-ignore:   # as in `changes` below
       - "docs/**"
       - "CHANGELOG.md"
       - ".github/release-notes/**"
@@ -15,7 +14,6 @@ on:
       - "LICENSE"
       - "NOTICE"
   pull_request:
-    paths-ignore: *docs_only
   workflow_dispatch:
 
 # A new push to a pull request stops the run of the last one. On main a run is left to finish, or a busy day of merges would
@@ -28,11 +26,39 @@ permissions:
   contents: read
 
 jobs:
+  # Whether a pull request changes more than documentation. Not paths-ignore: a workflow that never starts leaves its required
+  # check pending, and the pull request could not be merged.
+  changes:
+    name: what changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.look.outputs.code }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2   # the merge commit and main, its first parent
+          persist-credentials: false
+      - name: Look for more than documentation
+        id: look
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          code=true
+          if [ "$EVENT" = pull_request ]; then
+            files=$(git diff --name-only HEAD^1 HEAD)
+            others=$(grep -vE '^(docs/|CHANGELOG\.md$|\.github/release-notes/|README\.md$|LICENSE$|NOTICE$)' <<< "$files" || true)
+            [ -n "$files" ] && [ -z "$others" ] && code=false
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
   # All jobs run on GitHub's runners, never on a self-hosted one: a pull request from a fork
   # runs these workflows, and code from a fork must not run on a machine we own. Caches
   # (uv's and choicegraph's compiled kernels) come from actions/cache, whose entries a pull
   # request can read from main but cannot write for main.
   test:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     name: ${{ matrix.part == 'lint' && 'lint' || format('{0} / Python {1}{2}', matrix.os, matrix.python, matrix.part != '1/1' && format(' / part {0}', matrix.part) || '') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -172,6 +198,25 @@ jobs:
         with:
           path: .choicegraph_cache
           key: ${{ steps.kernels.outputs.cache-primary-key }}
+
+  # The one check that main requires of this workflow (Settings > Rules). It is green when every job above passed, or when
+  # there was only documentation to change. A job that failed, was cancelled or never ran keeps it red.
+  passed:
+    name: tests passed
+    needs: [changes, test]
+    if: ${{ !cancelled() }}   # a round that a newer push stops ends at once, and the new one starts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Look at the results
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          CODE: ${{ needs.changes.outputs.code }}
+          RESULT: ${{ needs.test.result }}
+        run: |
+          echo "changes: $CHANGES, code: $CODE, test: $RESULT"
+          [ "$CHANGES" = success ] || exit 1
+          [ "$RESULT" = success ] || { [ "$CODE" = false ] && [ "$RESULT" = skipped ]; }
 
   # Coverage slows every run, so it is not part of the per-PR checks: start this job by
   # hand (Actions > tests > Run workflow) to measure it.

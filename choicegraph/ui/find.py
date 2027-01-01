@@ -62,7 +62,11 @@ def start(ws: "Workspace", board: "Board") -> dict:
     except (ChoicegraphError, OSError, ValueError) as exc:
         why = str(exc)
     return {
-        "numbers": [{k: row[k] for k in ("id", "name", "base", "says")} for row in offers["constants"]],
+        "numbers": [
+            {k: row[k] for k in ("id", "name", "base", "says")}
+            for row in offers["constants"]
+            if row["control"]["kind"] == "number"
+        ],
         "skims": offers["skims"],
         "times": dict(loaded.decl.scaling.factors) if loaded.decl.scaling is not None else {},
         "scales": offers["scales"],

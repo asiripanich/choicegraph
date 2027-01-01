@@ -27,13 +27,13 @@ The peak follows the size of a block, not of the region. A small run is in one p
 | one step on every household together, or in its own blocks | [`blocks:` on the step](#blocks-for-one-step-blocks) | the run is divided again between its steps |
 | a step to use less working memory | `chunk_mb:` | smaller chunks inside a step |
 
-The [browser app](ui-project.md#this-machine) sets `memory:`, `cores:` and `chunk_mb:` for this computer, under **This machine**.
+[The app](ui-project.md#run-size-and-speed) sets `memory:`, `cores:` and `chunk_mb:` for this computer, under **Run size and speed**.
 
 ## What a run picks
 
 
 One number of blocks for the whole run, before it starts. The first lines say what it picked and why, and
-`choicegraph lint PROJECT --blocks` says it without running:
+`choicegraph check PROJECT --blocks` says it without running:
 
 ```text
 memory: 14.2 GB (15.9 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB);
@@ -43,9 +43,18 @@ memory: 14.2 GB (15.9 GB available at start, less a 10% margin of 1.7 GB on 16.9
 
 - **As many blocks at once as the cores**, up to 8, in the fewest blocks that keep the memory within 85% of the budget. With less memory
   the blocks get smaller before fewer run at once. Each costs 6 to 9 seconds to start.
+- **On more than 17 logical processors, up to half of them at once**, each block with two threads or more. A small run takes fewer: of the
+  numbers within 5% of the fastest, the fewest. No machine with more than 11 cores has been timed, so what more than 8 at once gain is
+  calculated, not measured.
+
+  | Logical processors | 2 | 4 | 8 | 16 | 28 | 32 | 64 |
+  |---|---|---|---|---|---|---|---|
+  | Most blocks at once | 2 | 4 | 8 | 8 | 14 | 16 | 32 |
+
 - **One piece, when blocks would save little time**: a run on one core, or one of fewer than about 33,000 households on 4 cores (80,000 on 2).
 - **One piece, when blocks could change a result**: where a Python step of your own [works out one number from every
-  row](https://cg.amarin.dev/stable/models/write-your-own-step.html#5-blocks-and-chunks), where rows of an input link two households, or where project.yaml asks for checkpoints.
+  row](https://cg.amarin.dev/stable/models/write-your-own-step.html#5-blocks-and-chunks), where rows of an input link two households, or where you ask for a
+  [checkpoint that blocks can't make](https://cg.amarin.dev/stable/models/call.html#checkpoints-of-a-run-in-blocks).
   A run that finds such rows late begins again in one piece, and says so.
 - **It takes more memory than one piece**, within the budget: 4.3 GB and not 2.9 GB in the run above. For less, give `--workers 1`
   or a smaller `--memory`.
@@ -59,6 +68,11 @@ are not counted. Without it a run is given the memory available when it starts, 
 both are of its limit. Files that the system only keeps in memory to read them again count as available.
 [Figures for the MTC region](https://cg.amarin.dev/stable/performance.html#less-memory-say-how-much-you-have).
 
+**A project learns its own figure.** The first run in blocks estimates a block's memory from the MTC region, which is well above what many
+projects take. A finished run in blocks writes what its busiest block took to run.json, and the next run of the
+project uses that and 15% more, for blocks up to twice as large, on the same system with the same packages. Fewer and larger blocks
+save some time. The run says which earlier run the figure is from. A run saved with `--no-save` teaches nothing.
+
 Below about 6 GB more blocks can't help a region like MTC's: the shared phase holds every household at once while location choice finds
 its shadow prices. The run then says that the shared phase alone is over the budget, and goes on.
 
@@ -68,6 +82,7 @@ its shadow prices. The run then says that the shared phase alone is over the bud
 - The estimates are lines through measured runs of the MTC region (`FIGURES` in `core/parallel/budget.py`), and every phase is counted. They are higher
   on macOS, where a process keeps the large blocks of memory that it frees.
 - Another project's steps can be bigger or smaller. A run in blocks prints each phase's real peak beside its estimate.
+- The estimate of a first run leaves out the [skim values that a step keeps](#chunks-chunk_mb) when the skims do not fit in the free memory. Give `--memory` about 0.5 GB less for each block at once.
 - The households are counted from the file that `inputs:` names for `households`, and `sample:`. When they come from a python adapter
   or a `data:` function they can't be counted and the run is in one piece, so give `--workers` or `--blocks`.
 - When a loop has tour or trip rows before it, or a step that makes them can't run in blocks, one process holds them all and blocks would not
@@ -77,9 +92,40 @@ its shadow prices. The run then says that the shared phase alone is over the bud
 
 ## Workers: `--workers`
 
-`--workers N` runs N blocks at the same time, or as many as fit the budget, which the run says. `--workers auto` is every core, in
-blocks however small the run is. Threads alone stop near 1.6x, because some of a run uses one core. Each extra process costs about 0.5 GB.
+`--workers N` runs N blocks at the same time, or as many as fit the budget, which the run says. `--workers auto` is as many as
+[a run picks by itself](#what-a-run-picks), in blocks however small the run is. Threads alone stop near 1.6x, because some of a run uses one core. Each extra process costs about 0.5 GB.
 [Measured speed-up](https://cg.amarin.dev/stable/performance.html#many-cores-workers).
+
+## Find the best number for your computer: `tune`
+
+
+```
+choicegraph tune PROJECT
+```
+
+```text
+run N blocks of 12,500 households ─┐
+                                   ├─► predict the whole ─► more at once ── yes ─► try about 1.6 × N
+run N blocks of 25,000 households ─┘   project at N         saves 5%?   └─ no ──► save max_workers:
+```
+
+A small sample would make more blocks look less useful than they are, so `tune` keeps the size of a block and changes only how many run together.
+It starts at [what a run picks](#what-a-run-picks), climbs while that saves time, and times the best two again. If a second timing is more than 10% away, your
+computer is busy with other work: nothing is saved, and you run it again later. A project with a loop is timed on one pass, without the road assignment.
+
+It saves this, and leaves the rest of local.yaml as it is:
+
+```yaml
+# found by `choicegraph tune`: 2027-01-05, 32 cores, choicegraph 0.7.0
+max_workers: 26
+max_workers_cores: 32
+```
+
+- **A ceiling, not an order.** Small runs stay in one piece, and memory can still lower it. `--workers N` still runs N.
+- **Another number of cores** (a new computer, a smaller virtual machine) means it is not used, and the run says to tune again.
+- **Several runs at once** share it, as they share the cores.
+
+Delete the two lines to go back to the default. To only measure what a run takes, use [`choicegraph benchmark`](https://cg.amarin.dev/stable/cli.html#benchmark).
 
 ## What a run in blocks prints: `--verbose`, `--heartbeat`
 
@@ -136,7 +182,7 @@ What runs where:
 - **Combine:** merges the blocks' files, adds up trip matrices, runs the steps that run once, such as the matrices
   file and road assignment.
 
-Some steps can't run in blocks, such as one that counts the choices of every household into the zones. `choicegraph lint --blocks`
+Some steps can't run in blocks, such as one that counts the choices of every household into the zones. `choicegraph check --blocks`
 names each of them, why, and whether `blocks: 1` lets it run ([what a step of your own may do](https://cg.amarin.dev/stable/models/write-your-own-step.html#5-blocks-and-chunks)).
 
 A row goes with one household, the one its first link leads to. A row that also links to a person of another household,
@@ -152,7 +198,7 @@ piece, whatever the memory, also one with a step that can't run in blocks.
 A python summary that reads a household table keeps the columns it reads whole in the combine phase. Name the columns it needs
 (`reads: [trips.auto_distance]`), or have it take other [summaries](https://cg.amarin.dev/stable/models/summaries.html) instead (`summaries: [trips_by_zone]`).
 
-Blocks do not go with `--from`, `--until` or `--checkpoint`.
+Blocks do not go with `--until`. They [make checkpoints, and carry on from them](https://cg.amarin.dev/stable/models/call.html#checkpoints-of-a-run-in-blocks).
 
 ## Blocks for one step: `blocks:`
 
@@ -175,7 +221,7 @@ steps:
 - **Its memory.** A step that runs together holds the tables of every household, but computes them in chunks: 1.3 GB in that run, where four blocks
   at once take 3.7 GB. Large blocks run fewer at once when they would not fit the budget.
 
-A step where households meet runs together by itself, so it needs no `blocks:`, and any number but 1 is refused there. `choicegraph lint --blocks`
+A step where households meet runs together by itself, so it needs no `blocks:`, and any number but 1 is refused there. `choicegraph check --blocks`
 shows the plan:
 
 ```text
@@ -202,7 +248,7 @@ adds up the blocks' trip matrices, averages them with the earlier passes and ass
 - The steps before the loop run once, and those after it run in blocks on the roads of the last pass. The run keeps one pass's blocks on
   disk at a time.
 - `demand_change` and the final tables are what one process makes, but for the last digit of sums.
-- Refused, and `lint --blocks` says so: a step that asks in a block for a result that only the shared phase holds
+- Refused, and `check --blocks` says so: a step that asks in a block for a result that only the shared phase holds
   (`iteration_before`), a loop whose household steps come after a step that runs once a pass, and two loops that both run after
   the shared phase.
 
@@ -211,10 +257,13 @@ adds up the blocks' trip matrices, averages them with the earlier passes and ass
 ## Chunks: `chunk_mb`
 
 Inside every process a step computes utilities for its choosers a chunk at a time, so a step's working arrays stay
-within `chunk_mb` (default 256 MB). Chunks do not split the run across processes and do not change a choice. Set
+within `chunk_mb` (default 512 MB). Chunks do not split the run across processes and do not change a choice. Set
 `chunk_mb:` in local.yaml or on a step to use more or less; `chunk_mb: null` runs all choosers at once. A step that
 must bind every row at once says why in the `all_at_once` column of steps.csv.
 [Detail](packages.md#memory).
+
+When a model's skims do not fit in the free memory, a step also keeps the skim values of its trips, up to `chunk_mb` more. So a mode choice or
+a tour's time reads each skim from the disk once, not at every chunk ([how](https://cg.amarin.dev/stable/develop/skims.html#skims-larger-than-the-memory)).
 
 ## Why the choices do not change
 
@@ -223,4 +272,4 @@ chunk size give the same choices (on 50,000 MTC households, 0 of 3,026,371 diffe
 Sums such as trip totals can differ in the last digit, from the order blocks are added.
 
 One thing can change them: a Python step of your own that works out a number from all the households, such as their mean income,
-gets that of its block. `choicegraph lint` and the run name such a line in a note, where the code shows it. [Where to work it out instead](https://cg.amarin.dev/stable/models/write-your-own-step.html#5-blocks-and-chunks).
+gets that of its block. `choicegraph check` and the run name such a line in a note, where the code shows it. [Where to work it out instead](https://cg.amarin.dev/stable/models/write-your-own-step.html#5-blocks-and-chunks).

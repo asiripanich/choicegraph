@@ -103,7 +103,7 @@ class Kind:
                     raise _Refused(why.removeprefix(f"{self.folder}/{name}/{self.file}: "))
 
         ws._write_if_it_loads(texts.changes, write)
-        return {"name": name, "changes": ws.changes()}
+        return {"name": name, "changes": ws.changes(), "signature": ws.as_read()}
 
     def home(self, ws: "Workspace", name: str) -> Path:
         if not _NAME.fullmatch(name) or name.endswith((".yaml", ".yml")):

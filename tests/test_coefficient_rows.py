@@ -9,7 +9,7 @@ import yaml
 import choicegraph
 from choicegraph import coef_edit
 from choicegraph.cli import main
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.saved import resume
 from choicegraph.core.settings import coefficient_rows
 from choicegraph.core.settings.project_decl import ProjectDecl
@@ -143,7 +143,7 @@ def test_a_parents_rows_change_a_file_also_where_the_child_does_not_list_the_mod
     (low / "packages/travel/package.yaml").write_text(listed)
     assert describe(low).problems == [] and values(low, "b_cost") == [-0.7]
     assert not [n for n in describe(low).notes if "the run has no" in n]  # not said of what another project gives
-    # the project's own numbers stay while its run has no such model, and lint says that they do nothing in it
+    # the project's own numbers stay while its run has no such model, and check says that they do nothing in it
     (low / "mine.csv").write_text("name,value\nb_cost,-0.9\n")
     (low / "project.yaml").write_text((low / "project.yaml").read_text().replace("{}", "{tour_mode: mine.csv}"))
     found = describe(low)
@@ -190,7 +190,7 @@ def test_a_row_given_under_two_models_of_a_file_is_an_error(tmp_path, parent):
         ({"tour_mode": "name,index,value\nb_cost,,1\nasc,new/bus,\n"}, "asc[new/bus] has no value: a changed row"),
     ],
 )
-def test_lint_names_the_line_of_project_yaml(tmp_path, parent, rows, says):
+def test_check_names_the_line_of_project_yaml(tmp_path, parent, rows, says):
     child = child_of(parent, tmp_path / "child", rows)
     (problem,) = describe(child).problems
     assert says in problem
@@ -198,7 +198,7 @@ def test_lint_names_the_line_of_project_yaml(tmp_path, parent, rows, says):
     assert problem.startswith(f"{child / 'project.yaml'}:{line}: ")
 
 
-def test_lint_checks_a_model_and_a_logsum_with_the_changed_rows(tmp_path):
+def test_check_checks_a_model_and_a_logsum_with_the_changed_rows(tmp_path):
     city = copy_with_destination(tmp_path / "city")
     child = child_of(city, tmp_path / "child", {"tour_mode": {"mu[pt]": 1.4}})
     (problem,) = describe(child).problems
@@ -209,7 +209,7 @@ def test_lint_checks_a_model_and_a_logsum_with_the_changed_rows(tmp_path):
     assert "tour_destination: logsums: tour_mode: " in problem and "must be in (0, 1], got 1.4" in problem
 
 
-def test_lint_names_the_projects_csv_for_a_row_that_no_term_reads(tmp_path, parent):
+def test_check_names_the_projects_csv_for_a_row_that_no_term_reads(tmp_path, parent):
     with (parent / "packages/travel" / TOUR_MODE).open("a") as f:
         f.write("b_old,,1,,,,,,,,\n")
     (parent / "project.yaml").open("a").write("coefficients: {tour_mode: {b_cost: -0.7}}\n")
@@ -217,7 +217,7 @@ def test_lint_names_the_projects_csv_for_a_row_that_no_term_reads(tmp_path, pare
     assert note == "packages/travel/models/tour_mode.csv: no term reads b_old"
 
 
-def test_a_row_with_a_key_of_no_row_is_noted_by_lint_and_by_the_run(tmp_path, parent, capsys):
+def test_a_row_with_a_key_of_no_row_is_noted_by_check_and_by_the_run(tmp_path, parent, capsys):
     rows = "name,index,value\nasc,lwo/bus,0.4\nasc,low|high/walk,0.3\nb_cost,,-0.7\n"  # high/walk is new, and read
     child = child_of(parent, tmp_path / "child", {"tour_mode": rows})
     g = describe(child)
@@ -372,7 +372,7 @@ def test_the_more_exact_of_two_values_counts_in_any_order(tmp_path, parent):
 def test_a_value_that_names_nothing_real_is_an_error_at_its_line(tmp_path, parent, capsys, body, line, says):
     child = child_of(parent, tmp_path / "child", {})
     (child / "project.yaml").write_text(f"extends: {parent}\ncoefficients:\n  {body}\n")
-    assert main(["lint", str(child)]) in (1, 2)
+    assert main(["check", str(child)]) in (1, 2)
     out = "".join(capsys.readouterr())
     assert f"{child / 'project.yaml'}:{line}: " in out and says in out
 
@@ -404,7 +404,7 @@ def test_values_beside_a_csv_over_a_parents_and_under_a_scenarios(tmp_path, pare
     assert ProjectDecl.load(bare).load_package("travel").changed == {}
 
 
-def test_config_and_lint_say_where_the_final_value_comes_from(tmp_path, parent, capsys):
+def test_config_and_check_say_where_the_final_value_comes_from(tmp_path, parent, capsys):
     given = {"file": "more.csv", "b_cost": -0.7, "b_pass": 0.8}
     mid = child_of(parent, tmp_path / "mid", {"tour_mode": given}, name="mid")
     (mid / "more.csv").write_text("name,index,value\nwtp_xfer,,4\n")
@@ -418,7 +418,7 @@ def test_config_and_lint_say_where_the_final_value_comes_from(tmp_path, parent, 
         ["coefficients.tour_mode.b_cost", "-0.9", "project.yaml"],
         ["coefficients.tour_mode.b_pass", "1.2", "scenarios/dear.yaml"],
     ]
-    # lint: a note for each file that writes values, with what each goes over
+    # check: a note for each file that writes values, with what each goes over
     notes = [n for n in describe(low, scenario="dear").notes if "coefficients.tour_mode" in n]
     assert notes == [
         f"{mid / 'project.yaml'}:5: coefficients.tour_mode: 2 values over tour_mode.csv: b_cost -0.35 -> -0.7, "
@@ -428,7 +428,7 @@ def test_config_and_lint_say_where_the_final_value_comes_from(tmp_path, parent, 
     ]
 
 
-def test_lint_says_that_rows_go_over_a_csv_of_the_same_project(tmp_path, parent):
+def test_check_says_that_rows_go_over_a_csv_of_the_same_project(tmp_path, parent):
     """Both CSVs are in the project, and the one beside the model is not the last word. Where the model is the parent's,
     the changed rows are the only numbers that the project shows."""
     given = "name,index,value\nb_cost,,-0.7\nasc,low/bus,0.2\n"
@@ -444,7 +444,7 @@ def test_lint_says_that_rows_go_over_a_csv_of_the_same_project(tmp_path, parent)
     ]
 
 
-def test_lint_says_that_many_values_are_better_in_a_csv(tmp_path, parent):
+def test_check_says_that_many_values_are_better_in_a_csv(tmp_path, parent):
     names = ["b_cost", "wtp_auto_time", "wtp_wait", "wtp_xfer", "b_pass", "lambda_walk", "mu[auto]", "mu[pt]"]
     names += ["b_walk_dist", "b_bike_dist", "b_one_car"]
     for n in (coefficient_rows.MANY, coefficient_rows.MANY + 1):

@@ -1,61 +1,78 @@
 # Explain a whole model
 
-**Press A whole model, at the top of the Explain tab, to ask why so many people take one option and so few another, and what it would take to change that.**
-This page shows how to read the answers in [the browser app](ui.md). For one person and their day, see [Explain](ui-results.md#explain).
+**Press A whole model, at the top of the Explain tab, to see who chose each alternative, why one group chose it more than another, and how the shares would go if only one thing changed.**
+This page shows how to read the answers in [the app](ui.md). For one person and their day, see [Explain](ui-results.md#explain).
 
 ```{raw} html
 :file: _generated/showcase/video-explain-a-whole-model.html
 ```
 
-![The Explain tab on the model of how to get there. At the left, 326 tours drive alone and 3,025 could have and did not, and parking sets them apart most. At the right, parking counts half: 281 of the 9,475 tours would take another option, and 150 more would drive alone](ui-whole-model.png)
+![The auto ownership model on the Explain tab. At the top, 9.8% of 50,000 households have no car. Below, the share without a car by area type, density, income and more: 27% of those with an income under 20,000 dollars. At the right, bars that go from 9.8% to 27%: income adds 7.1 points, shops by car 3.6, drivers 3.4](ui-whole-model.png)
 
-Few tours drive alone in this run of the [MTC starter](quickstart.md): 326 of 9,475. The card at the left says why, and the one at the right what would change it.
+This run of the [MTC starter](quickstart.md) has 50,000 households of the San Francisco Bay Area, and 9.8% of them have no car. With an income under $20,000 it is 27%. The bars at the right say where the difference comes from.
 
 | You want to know | Look at |
 |---|---|
-| who takes an option, and who could and does not | [Who took it, and who did not](#who-took-it-and-who-did-not) |
-| what people would do if a cost or a time counted for less | [What if](#what-if) |
-| whether this holds for one group of people | [Filters](#for-one-group) |
+| how many chose each alternative | the cards at the top: pick one |
+| which groups chose it more | [Who chose it](#who-chose-it) |
+| why a group chose it more, or less | [Why](#why-a-group-chose-it-more) |
+| what would change with another income, age or density | [If only one thing changed](#if-only-one-thing-changed) |
 
-## Who took it, and who did not
+(who-chose-it-and-who-did-not)=
+## Who chose it
 
-Pick a model at the top and an **Option** in the card. It sets those who took the option beside those who could have and did not.
+Each block is one thing that the model goes by, such as income or the cars of the household. The dashed line is the share of everyone.
 
-- **Expected** is the sum of the chances. When it is close to the number who took the option, chance had little to do with the total.
-- **What sets them apart** lists the parts of the utility that differ most between the two, the largest first. Here parking counts 8 times as much against driving
-  alone for those who did something else.
-- **The random draw decided** counts those for whom the model's favourite was another option.
+- **Only what the model knows is listed**, and the blocks where the groups differ most come first. Pick another alternative, and others may come.
+- **Many alternatives are put together**: zones by how far they are, hours by the time of day, and modes as the nests of the model have them.
+- **A group with fewer than 100 people says how many it has**, such as *of 12*. Its share can be chance.
 
-Two other places lead here: **Who else took this, and who did not** beside a choice of one person, and the name of an option under
-[What people could choose](ui-results.md#what-people-could-choose) on the Results tab.
+## Why a group chose it more
 
-## What if
+Click a group. The bars at the right go from the share of everyone to the share of this group, and each part of the utility adds its piece. The numbers are percentage points.
 
-Pick a part of the utility, such as parking, a fare or the time on the way, and drag the slider from **nothing** to **3 times**. The bars say how many more or fewer would
-take each option. With parking at half, 150 more tours drive alone, and 144 fewer walk.
+- **Violet adds, orange takes away.** Income adds 7.1 points for the households with a low income. They also live where fewer shops are in reach by car, and have fewer drivers.
+- **Click a part to see its coefficients**: the value, what it is multiplied with, and the alternatives whose utility it is in. *−0.37 to 0* means that it differs by alternative or by group.
+- **What was available** is what would be left if every part were the same for everybody: some have fewer alternatives to choose from.
+- **Everything else** is the small parts together, and what the random draws did.
 
-- **The choices are made again with the same random draws**, so every difference comes from the part that you changed.
-- **Only this model is made again.** Destinations, trips and road times stay as they were. For the whole effect, run a [scenario](ui-scenarios.md).
-- **The parts are listed by how many choices they can move**, the most first.
-- **It needs a run with explicit error terms.** The MTC and SANDAG starters draw as ActivitySim does. Choose **Explicit error terms** under **How a choice is made** on the
-  [Project tab](ui-project.md), and run again. The card at the left works for every run.
+<details>
+<summary>How the parts are worked out</summary>
 
-[What are the numbers?](explain.md#what-would-have-changed-it) says how to read *counts double*, and which parts can.
+Start with the average value of each part for each alternative. Then move every household from there to its own values in a straight line, all parts at once, and follow how the probability changes. Each part gets what its own movement adds on
+the way. This is the method of Aumann and Shapley: the parts add up exactly, and their order does not matter. It works for nested models too.
+
+</details>
+
+## If only one thing changed
+
+Press the curve beside a heading, such as **Income**.
+
+![The same screen with the curve of income: the share without a car falls from 17% at no income to 7% at 125,000 dollars, and stays there. Rings show what each income group chose: 27% of those under 20,000 dollars, above the curve](ui-whole-model-curve.png)
+
+- **The line** gives everyone the same income, keeps all else as it is, and asks the model again. The share without a car falls from 17% to under 7%, and nothing changes past $125,000, where the model stops counting income.
+- **The rings** are what each group chose in the run. The ring of the lowest incomes is far above the line: these households differ in more than income. They have fewer drivers, and fewer shops in reach by car.
+- **Pick another thing in the list**, or click a name at the right of the chart to follow another alternative.
+- **Only this model is asked again.** Where people live, their trips and the roads stay as they were. For the whole effect, run a [scenario](ui-scenarios.md).
+
+One choice of one person has the same chart, in its [list of choices](ui-results.md#one-choice): there, the dot is the person as they are.
+
+![The probabilities of one household for each number of cars, if only its income changed. A dot marks its income of 34,000 dollars, where 3 cars have 22%](ui-household-curve.png)
 
 ## For one group
 
-**+ Filter** keeps some of the people, tours or trips, such as households with an income under 50,000. Both cards then speak of these alone. They are the same
-[filters](ui-results.md#filters-and-segments) as on the Results tab, and a link from there brings its filters along.
+**+ Filter** keeps some of the people, tours or trips, such as households with an income under 50,000. Everything on the screen then speaks of these alone. They are the same
+[filters](ui-results.md#filters-and-segments) as on the Results tab. The name of an alternative under [What people could choose](ui-results.md#what-people-could-choose) opens this screen with its filters.
 
 The address holds all that you picked, so a reload or a link shows the same answer.
 
 ## Large runs
 
-A run of more than 100,000 households is answered from an even sample of 100,000 of them, and the numbers stand for everyone. They then say *about*.
+The shares of the cards and the groups count everybody. **Why** asks the model again for at most 20,000 choosers, spread evenly over the run, and the curves for at most 5,000. A first answer takes some seconds, and the next ones less.
 
 ## In a terminal
 
-[`choicegraph explain`](explain.md) gives the same answers in words:
+[`choicegraph explain`](explain.md) says in words who chose an alternative and who could have and did not, and what people would do if a cost or a time counted for less:
 
 ```bash
 choicegraph explain base tour_mode_choice --where option=DRIVEALONEFREE

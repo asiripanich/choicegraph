@@ -1,4 +1,4 @@
-"""The part Roads and transit of the Results screen: where the nodes are on the map (core.diary.nodes), what the links and lines of two
+"""The part Network of the Results screen: where the nodes are on the map (core.diary.nodes), what the links and lines of two
 runs carry side by side (core.dashboard.network), and what the app answers of them (ui.network)."""
 
 import json
@@ -151,7 +151,7 @@ def test_the_network_on_a_map(project):
     transit = got["transit"]
     assert transit["id"] == ["11-12-bus", "12-13-bus", "12-13-rail"] and set(transit["types"]) == {"bus", "rail"}
     assert transit["lines"]["id"] == transit["lines"]["name"] == ["b1", "b2", "r"]
-    assert [r["network"] for r in ask(project, "dashboard/runs")[1]["runs"]] == [True, True]
+    assert [r["network"] for r in ask(project, "dashboard/runs")[1]["runs"]] == [["roads", "transit"]] * 2
 
 
 def test_a_run_without_transit_and_one_that_assigned_nothing(project, tmp_path):
@@ -160,7 +160,8 @@ def test_a_run_without_transit_and_one_that_assigned_nothing(project, tmp_path):
     assert ask(root, "network", base="base")[1]["transit"] is None
     shutil.rmtree(root / "runs" / "base" / "outputs")
     assert ask(root, "network", base="base")[1]["why"] == "base put no trips on roads or lines"
-    assert {r["name"]: r["network"] for r in ask(root, "dashboard/runs")[1]["runs"]} == {"base": False, "cheap": True}
+    carried = {r["name"]: r["network"] for r in ask(root, "dashboard/runs")[1]["runs"]}
+    assert carried == {"base": [], "cheap": ["roads", "transit"]}
 
 
 def test_without_the_places_of_the_nodes_it_says_what_to_name(project, tmp_path):
@@ -246,6 +247,7 @@ def test_who_uses_one_road_and_one_line(split, what, of, low, sampled):
     who = ask(split, "network/at", base="base", what=what, of=of)[1]["who"]
     assert who["amount"]["base"]["income"]["1"]["AM"] == pytest.approx(low)
     assert who["sampled"]["base"]["income"]["1"]["AM"] == pytest.approx(sampled)
+    assert who["seeds"] == {"base": 1}
     assert sum(who["amount"]["base"]["purpose"][v]["AM"] for v in ("work", "shopping")) == pytest.approx(
         sum(who["amount"]["base"]["income"][v]["AM"] for v in "12")
     )

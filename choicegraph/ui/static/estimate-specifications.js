@@ -5,6 +5,7 @@ import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { useAsked } from "./calibrate-setup.js";
 import { api, Box, first, plural, soft, useKept } from "./common.js";
 import { group, MINUS, said, Shares, SURE } from "./estimate-report.js";
+import { useStart } from "./run-would.js";
 
 const PROJECT = "project";
 const STATES = { none: "not fitted yet", unsettled: "its fit did not settle", changed: "changed since it was fitted" };
@@ -66,16 +67,16 @@ function List({ all, to, on, best, late, pick }) {
   const row = (x) => {
     const g = gain(x), t = x.test, width = `${50 * Math.abs(g || 0) / most}%`, says = x.error ? "Its files do not read" : STATES[x.state];
     return html`<tr key=${x.name} class=${on && on.name === x.name ? "on" : ""} onClick=${() => x.name !== to && pick(x.name)}>
-      <td><button class="sp-name" disabled=${x.name === to} aria-pressed=${on && on.name === x.name ? "true" : "false"}>${soft(plainly(x.name))}</button>${x.in_project && x.name !== PROJECT ? html`<span class="chip">in the project</span>` : null}${x.name === best ? html`<span class="chip good" title="It has the lowest BIC">best for its size</span>` : null}
+      <td><button class="sp-name" disabled=${x.name === to} aria-pressed=${on && on.name === x.name ? "true" : "false"}>${soft(plainly(x.name))}</button>${x.in_project && x.name !== PROJECT ? html`<span class="chip">in the project</span>` : null}${x.name === best ? html`<span class="chip good" title="It has the lowest BIC">lowest BIC</span>` : null}
         <small>${x.name === PROJECT ? "The project's model" : x.description}</small>${says ? html`<small class="sp-care">${first(says)}</small>` : null}</td>
       <td class="r sp-wide">${x.side ? x.side.fitted : ""}</td><td class="r sp-wide">${x.side ? signed(x.side.log_likelihood) : ""}</td>
       <td class="sp-bar sp-wide" aria-hidden="true">${x.side && base !== null ? html`<span>${g ? html`<i class=${g > 0 ? "up" : "down"} style=${{ width }}></i>` : null}</span>` : null}</td>
       <td class="r">${g === null || x.name === to ? "" : group(Math.abs(g), 1)}<small>${!g || x.name === to ? "" : g > 0 ? "better" : "worse"}</small></td>
       <td>${x.name === to ? html`<span class="mut">compared with</span>` : !x.side ? "" : !x.same_choices ? html`<span class="mut">other choices</span>` : t ? html`<span class=${t.tone}>${t.word}</span>${t.chance === null || t.word === "The same" ? null : html`<small>by chance: ${chance(t.chance)}</small>`}` : ""}</td></tr>`;
   };
-  return html`<table class=${`sp-list${late ? " late" : ""}`}><thead><tr><th>Click one to see what it says</th><th class="r sp-wide">fitted</th><th class="r sp-wide">log-likelihood</th><th class="sp-wide"></th><th class="r" title="BIC: twice the log-likelihood, with a charge for each number that is fitted">fit for its size</th><th title="By chance: how often a survey of other people would show as large a difference between two that are as good">test</th></tr></thead>
+  return html`<table class=${`sp-list${late ? " late" : ""}`}><thead><tr><th>Click one to see what it says</th><th class="r sp-wide">fitted</th><th class="r sp-wide">log-likelihood</th><th class="sp-wide"></th><th class="r" title="BIC: twice the log-likelihood, with a charge for each coefficient that is fitted">BIC</th><th title="By chance: how often a survey of other people would show as large a difference between two that are as good">test</th></tr></thead>
     <tbody>${sorted.map(row)}</tbody></table>
-    ${all.some((x) => x.test && x.test.tone && gain(x) && (gain(x) > 0) !== (x.test.tone === "better")) ? html`<p class="mut sm">The two can disagree: BIC charges each number that is fitted, and the test asks only whether chance alone could make the difference.</p>` : null}`;
+    ${all.some((x) => x.test && x.test.tone && gain(x) && (gain(x) > 0) !== (x.test.tone === "better")) ? html`<p class="mut sm">The two can disagree: BIC charges each coefficient that is fitted, and the test asks only whether chance alone could make the difference.</p>` : null}`;
 }
 
 // ---------------------------------------------------------------------- one more
@@ -92,7 +93,7 @@ function Another({ it, send, cancel, made }) {
   };
   const taken = names.includes(named.trim());
   return html`<div class="cs-card sp-new" role="group" aria-label="Another specification"><h3>Another specification</h3>
-    <div class="cs-rows"><label><span>Name</span><input ref=${box} class="cbox mono" value=${named} placeholder="car_nest" onInput=${(e) => setNamed(e.target.value)} /></label>
+    <div class="cs-rows"><label><span>Name</span><input ref=${box} class="cbox wide mono" value=${named} placeholder="car_nest" onInput=${(e) => setNamed(e.target.value)} /></label>
       <label><span>What it is<small>In one line.</small></span><input class="cbox wide" value=${says} placeholder="The ways by car in a nest" onInput=${(e) => setSays(e.target.value)} /></label>
       <label><span>Starts as a copy of</span><select value=${like} onChange=${(e) => setLike(e.target.value)}><option value=${PROJECT}>the project's model</option>${it.specifications.filter((x) => x.name !== PROJECT && !x.error).map((x) => html`<option value=${x.name}>${x.name}</option>`)}</select></label></div>
     ${it.models.length > 1 && like === PROJECT ? html`<p>The models that it writes in another way:</p>${it.models.map((m) => html`<label class="sp-tick"><input type="checkbox" checked=${models.includes(m.name)} onChange=${(e) => setModels(e.target.checked ? [...models, m.name] : models.filter((x) => x !== m.name))} /> ${m.said}</label>`)}` : null}
@@ -129,12 +130,12 @@ function Pair({ name, signature, on, to, best, going, fitted, fit, send, terms, 
 function Verdict({ c, many, first: a, second: b }) {
   const about = many ? html`<b>${first(c.models.join(" and ").replace(/_/g, " "))}: </b>` : null;
   if (c.why) return html`<div class="fit care">${about}<b>These two can't be compared.</b> ${first(c.why)}.</div>`;
-  const how = c.test === "ratio" ? `One is a special case of the other, so this is a likelihood ratio test: ${group(c.value, 1)} for ${plural(c.extra, "number")}.` :
+  const how = c.test === "ratio" ? `One is a special case of the other, so this is a likelihood ratio test: ${group(c.value, 1)} for ${plural(c.extra, "coefficient")}.` :
     c.test === "closeness" ? `Neither is a special case of the other, so this is Vuong's test, with the choices of a household taken together: z = ${signed(c.value)}.` : "";
   const row = (words, key, d) => html`<tr><td>${words}</td>${[c.first, c.second].map((s) => html`<td class="r">${s[key] === null ? "" : signed(s[key], d)}</td>`)}</tr>`;
   return html`<p>${about}${c.tone ? html`<span class=${c.tone}>${c.word}.</span> ` : null}${[a, b].some((n) => n !== PROJECT && c.said.startsWith(n)) ? c.said : first(c.said)}.</p>
     <table class="sp-num sp-sides"><thead><tr><th>${group(c.choices)} choices of ${group(c.households)} households</th><th class="r">${soft(plainly(a))}</th><th class="r">${soft(plainly(b))}</th></tr></thead>
-      <tbody>${row("Numbers that are fitted", "fitted", 0)}${row("Log-likelihood (nearer 0 is better)", "log_likelihood", 1)}${c.weighted ? null : row("BIC (lower is better)", "bic", 1)}</tbody></table>
+      <tbody>${row("Coefficients that are fitted", "fitted", 0)}${row("Log-likelihood (nearer 0 is better)", "log_likelihood", 1)}${c.weighted ? null : row("BIC (lower is better)", "bic", 1)}</tbody></table>
     ${how ? html`<p class="mut sm">${how}</p>` : null}`;
 }
 
@@ -149,11 +150,11 @@ function Numbers({ rows, names, many }) {
   const told = rows.filter((r) => [r.first, r.second].some((s) => s && s.fitted) || !r.first || !r.second), shown = all || told.length <= LONG + 2 ? told : told.slice(0, LONG), same = rows.length - told.length;
   const cell = (s) => !s ? html`<span class="mut">not in it</span>` : !s.fitted ? html`${said(s.value)} <small>${s.why ? `stays: ${s.why}` : "stays"}</small>` :
     html`${said(s.value)} <small>${s.error === null ? "" : `±${said(SURE * s.error)}`}</small>${s.turned ? html` <span class="chip bad" title="It started on the other side of 0">sign turned</span>` : null}`;
-  return html`<h3>Their numbers</h3><p class="mut sm">Those that differ most come first. ± holds the value 95 times of 100, by the chance of who was asked.</p>
+  return html`<h3>Their coefficients</h3><p class="mut sm">Those that differ most come first. ± holds the value 95 times of 100, by the chance of who was asked.</p>
     <div class="es-wide"><table class="sp-num"><thead><tr><th></th>${names.map((n) => html`<th class="r">${soft(plainly(n))}</th>`)}</tr></thead>
       <tbody>${shown.map((r, i) => html`${many && r.model !== (shown[i - 1] || {}).model ? html`<tr class="es-of"><th colspan="3" scope="colgroup"><b>${first(r.model.replace(/_/g, " "))}</b></th></tr>` : null}<tr><td title=${r.name}>${soft(first(r.said))}</td><td class="r">${cell(r.first)}</td><td class="r">${cell(r.second)}</td></tr>`)}</tbody></table></div>
     ${shown.length < told.length ? html`<button class="link" onClick=${() => setAll(true)}>Show the other ${told.length - shown.length}</button>` : null}
-    ${same ? html`<p class="mut sm">${plural(same, "number")} ${same === 1 ? "stays" : "stay"} as ${same === 1 ? "it was" : "they were"} in both.</p>` : null}`;
+    ${same ? html`<p class="mut sm">${plural(same, "coefficient")} ${same === 1 ? "stays" : "stay"} as ${same === 1 ? "it was" : "they were"} in both.</p>` : null}`;
 }
 
 // ---------------------------------------------------------------------- a run with it, which changes nothing in the project
@@ -165,11 +166,11 @@ function Try({ name, one, toRun, close }) {
     setBusy(true);
     try { await api("run", { ...body, replace: would.way }); toRun(); } catch (e) { setError(String(e.message || e)); setBusy(false); }
   };
-  const wrong = error || plan.error;
+  const wrong = error || plan.error, off = busy || !would || Boolean(wrong), press = useStart(body, !plan.late, off, start);
   return html`<div class="cs-card sp-new" role="group" aria-label="Try it in a run"><p>The model runs with ${code(one)} in place of the project's own, and the project stays as it is.${would && would.saves.base ? " It has no run of its own yet to compare with, so that goes first." : ""}</p>
     <div class="cs-rows"><label><span>Households<small>A number, or a share such as 10%. Take as many as the project's own run has.</small></span><input class="cbox mono" value=${sample} placeholder="as the project says" onInput=${(e) => { setSample(e.target.value); setError(null); }} /></label></div>
     ${wrong ? html`<p class="cs-why" role="alert">${wrong}</p>` : would && would.way.length ? html`<p class="mut sm">It takes the place of the run saved in <span class="mono">${would.way.map((w) => `runs/${w}`).join(", ")}</span>.</p>` : null}
-    <div class="sp-go"><button class="btn strong" disabled=${busy || !would || plan.late || Boolean(wrong)} onClick=${start}>${would && would.runs > 1 ? `Start ${would.runs} runs` : "Start the run"}</button><button class="btn" onClick=${close}>Cancel</button></div></div>`;
+    <div class="sp-go"><button class="btn strong" disabled=${off} onClick=${press}>${would && would.runs > 1 ? `Start ${would.runs} runs` : "Start the run"}</button><button class="btn" onClick=${close}>Cancel</button></div></div>`;
 }
 
 // ---------------------------------------------------------------------- writing one to the project
@@ -177,7 +178,7 @@ function Write({ name, one, signature, order, done, cancel }) {
   const [way, setWay] = useState("replace"), [named, setNamed] = useState(null), [busy, setBusy] = useState(false);
   const got = useAsked(`${signature} ${one}`, () => ask("ahead", { name, specification: one }));
   const it = got.said, top = useRef(null);
-  useEffect(() => { top.current.scrollIntoView({ block: "start" }); }, []);
+  useEffect(() => { top.current.scrollIntoView({ block: "start" }); }, [Boolean(it)]);  // and when it has grown
   const node = (words, cls) => html`<span class=${`sp-node ${cls}`}>${soft(words)}</span>`, kid = (...x) => html`<span class="kid">${x}</span>`;
   const radio = (id, title, says, tree, end) => html`<button class="sp-way" role="radio" aria-checked=${way === id ? "true" : "false"} onClick=${() => setWay(id)}><h3>${title}</h3><span>${says}</span><span class="sp-tree">${tree}</span><span class="mut sm">${end}</span></button>`;
   const scenario = named === null ? it ? it.keep.name : "" : named, replaces = way === "replace";
@@ -187,6 +188,8 @@ function Write({ name, one, signature, order, done, cancel }) {
     setBusy(false);
     if (out) done({ one, way, scenario: out.scenario, kept: out.kept, after: out.after });
   };
+  const off = busy || !it || replaces && Boolean(it.replace.error) || !replaces && !scenario.trim();
+  const press = useStart([one, way, scenario], !got.late, off, write);  // the files of a fit that just ended have this asked again
   return html`<section class="card" ref=${top} aria-label="Write it to the project"><h2>Write ${code(one)} to the project</h2>
     <div class="sp-ways" role="radiogroup" aria-label="How">
       ${radio("replace", "Replace the project's model", "Every run uses it from now on.",
@@ -199,7 +202,7 @@ function Write({ name, one, signature, order, done, cancel }) {
         <div class="cs-rows"><label><span>The scenario's name</span><input class="cbox mono" value=${scenario} onInput=${(e) => setNamed(e.target.value)} /></label></div>
         <div class="fit care"><b>Compare a policy only with a run on the same model.</b> Beside a run of the project, a policy on this model shows the change of the model too. So start the scenarios of those policies from <span class="mono">${scenario || one}</span>, and compare them with its run.</div>
         <h3>What is written</h3><${Lines} of=${it.keep.files.map((f) => f.replace(new RegExp(`^scenarios/${it.keep.name}(?=[./_])`), `scenarios/${scenario}`))} />`}
-    <div class="sp-go"><button class="btn strong" disabled=${busy || !it || got.late || replaces && Boolean(it.replace.error) || !replaces && !scenario.trim()} onClick=${write}>${replaces ? "Replace the model" : "Make the scenario"}</button><button class="btn" onClick=${cancel}>Cancel</button><span class="mut sm">One Undo takes all of it back.</span></div></section>`;
+    <div class="sp-go"><button class="btn strong" disabled=${off} onClick=${press}>${replaces ? "Replace the model" : "Make the scenario"}</button><button class="btn" onClick=${cancel}>Cancel</button><span class="mut sm">One Undo takes all of it back.</span></div></section>`;
 }
 
 const toDo = (after) => [...after.map(first), "Run the project again: its saved runs are of the model that it had."];

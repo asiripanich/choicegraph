@@ -19,6 +19,7 @@ th:first-child, td:first-child { text-align: left; padding-left: 0; }
 td { border-top: 1px solid var(--thin); padding: 5px 0 5px 10px; text-align: right; white-space: nowrap; }
 td:first-child { white-space: normal; width: 30%; min-width: 96px; }
 td.track, th.track { width: 40%; padding-left: 16px; }
+.alone td.track, .alone th.track { width: 60%; }
 td.track { height: 30px; position: relative; }
 tr.first td { border-top-color: var(--line); }
 tr.apart td { border-top: 1px solid var(--zero); }
@@ -78,17 +79,20 @@ function track(row, axis) {
   return svg;
 }
 
-function changes(part) {
-  const axis = scale(part.rows);
-  const head = make("tr", {}, make("th", {}, part.of || ""), make("th", { class: "wide" }, data.base), make("th", { class: "wide" }, data.run),
-    make("th", { class: "track", style: "text-align:left" }, part.unit === "points" ? "Change, in points" : "Change, in percent"), make("th", {}, ""));
+function changes(part) {  // part.heads, of who gains and what did what: the first column, those between it and the track, the track
+  const axis = scale(part.rows), heads = part.heads;
+  const between = heads ? heads.slice(1, -1) : [data.base, data.run];
+  const wide = (tag, texts) => texts.map((t) => make(tag, { class: "wide", style: heads && tag === "th" ? "overflow-wrap:normal" : null }, t));
+  const track_ = heads ? heads[heads.length - 1] : part.unit === "points" ? "Change, in points" : "Change, in percent";
+  const head = make("tr", {}, make("th", {}, (heads ? heads[0] : part.of) || ""), ...wide("th", between),
+    make("th", { class: "track", style: "text-align:left" }, track_), make("th", {}, ""));
   const body = part.rows.map((r, k) => make("tr", { class: k ? r.apart ? "apart" : null : "first" },
-    make("td", {}, r.label), make("td", { class: "wide" }, r.was), make("td", { class: "wide" }, r.now),
+    make("td", {}, r.label), ...wide("td", heads ? r.cells : [r.was, r.now]),
     make("td", { class: "track" }, track(r, axis)), make("td", { class: r.clear === false ? "chance" : null, title: r.range ? `range ${r.range}` : null }, r.by)));
   const foot = make("svg", { "aria-hidden": "true" });
   for (const t of axis.ticks) foot.append(make("text", { x: axis.at(t), y: 13 }, signed(t, axis.digits)));
-  const last = make("tr", { class: "axis" }, make("td", {}, ""), make("td", { class: "wide" }, ""), make("td", { class: "wide" }, ""), make("td", { class: "track" }, foot), make("td", {}, ""));
-  return make("table", {}, make("thead", {}, head), make("tbody", {}, ...body, last));
+  const last = make("tr", { class: "axis" }, make("td", {}, ""), ...wide("td", between.map(() => "")), make("td", { class: "track" }, foot), make("td", {}, ""));
+  return make("table", { class: between.length ? null : "alone" }, make("thead", {}, head), make("tbody", {}, ...body, last));
 }
 
 function values(part) {  // of one run: how much each is
@@ -103,7 +107,7 @@ const tiles = (part) => make("div", { class: "tiles" }, ...part.rows.map((r) => 
 function key() {
   const mark = (clear) => make("svg", {}, make("line", { x1: 0, x2: 30, y1: 6, y2: 6, stroke: "var(--run)", "stroke-width": 2, "stroke-opacity": clear ? 1 : .45 }),
     make("circle", { cx: 15, cy: 6, r: 4, fill: clear ? "var(--run)" : "var(--hollow)", stroke: "var(--run)", "stroke-width": 2 }));
-  return make("div", { class: "key" }, make("span", {}, mark(true), "a clear change, with the range where it lies 95 times in 100"), make("span", {}, mark(false), "could be chance"));
+  return make("div", { class: "key" }, make("span", {}, mark(true), "a clear change, with the range that holds the average change of many runs 95 times in 100"), make("span", {}, mark(false), "could be chance"));
 }
 
 function draw() {

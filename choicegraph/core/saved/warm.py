@@ -16,7 +16,8 @@ when it starts cold. run.json keeps it under "warm_start", and the run that --ba
 Shadow prices start warm the same way, a loop or not: each model with shadow prices starts from the
 prices the base saved (state/shadow_prices/), for each zone whose target is the same in the scenario; a zone whose
 target changed (a scenario that moves jobs) starts afresh. A model the scenario leaves alone fits in its first round and
-makes the base's choices. The simulation method always starts afresh. run.json keeps the folder under "warm_prices".
+makes the base's choices. The simulation method always starts afresh, and so does a model whose prices the base found by
+another method: the run says so of each. run.json keeps the folder under "warm_prices".
 
 With the option keep_shadow_prices the scenario takes the base's prices as they are and moves none ("kept_prices"): a
 price says how short of jobs or places a zone is, so where it stays, what changes between the two runs is the scenario
@@ -41,12 +42,14 @@ import polars as pl
 from ...errors import SpecError
 from ...machine.files import insist
 from ..choices.expected import by_simulation
+from ..reporting.words import and_
 from ..settings import scenarios
 from ..settings.options import KEEP_PRICES_OPTION
 from ..steps.steps import ModelStep
 from ..tables.stack import link_file
 from ..world.layout import Layout
 from . import runs, seeds
+from .resume import price_method
 
 if TYPE_CHECKING:
     from ..project import Project
@@ -147,6 +150,23 @@ def _with_seed(folder: Path, seed: int) -> Path:
     return seeds.folder_of(folder, seed) if seeds.is_seeds(folder) else folder
 
 
+def _folders(decl: ProjectDecl, given: str | Path | None) -> list[Path]:
+    """The runs with the seed of this one that a scenario's run may start from, the nearest first. given: the only one."""
+    folders = [Path(decl.root) / given] if given else [runs.run_folder(decl.root, name) for name in bases(decl)]
+    return [_with_seed(folder, decl.seed) for folder in folders]
+
+
+def parents(
+    project: Project, mode: str, base: str | Path | None, into: Path | None, beside: Path | None = None
+) -> list[Base]:
+    """The runs that a scenario's run may take something from, the nearest first, each with why it can't. base: the only
+    one, of --base; into: the folder that the run is saved to; beside: the only one, of the project as it is but started from
+    where another run ended (the `again` of a study or a batch)."""
+    if beside is not None:
+        return [_base(project, beside, mode, into, any_scenario=True)]
+    return [_base(project, folder, mode, into) for folder in _folders(project.decl, base)]
+
+
 def find(
     project: Project,
     mode: str,
@@ -168,11 +188,7 @@ def find(
         return COLD
     was = COLD if ran is None else Warm.recorded(ran)
     given = was.base if base is None else runs.in_project(base, decl.root)
-    if given is not None:
-        folders = [Path(decl.root) / given]
-    else:
-        folders = [runs.run_folder(decl.root, name) for name in bases(decl)]
-    start = _start(project, [_with_seed(folder, decl.seed) for folder in folders], mode, into, was, cold)
+    start = _start(project, _folders(decl, given), mode, into, was, cold)
     folder, meta, why = start.folder, start.meta, start.why
     named = runs.in_project(folder, decl.root)
     again = ran is not None and "started" in meta and _started(meta) > _started(ran)
@@ -195,7 +211,8 @@ def find(
     saved = Layout.of(folder).shadow
     kept = saved.is_dir() and any(saved.glob("*.parquet"))
     keep = _keeps(project)
-    if (kept or keep or was.prices is not None) and _prices_ahead(project):
+    # what takes its steps from the base has the base's prices also where no model is left that would read them
+    if (kept or keep or was.prices is not None) and _prices_ahead(project, whole=keep and ran is None):
         off = afresh(was.prices) or ("" if kept else f": {named} kept none")
         prices = None if off else saved
         if keep and off:
@@ -203,11 +220,19 @@ def find(
         if keep and (closed := closed_zones(saved)):
             raise SpecError(
                 f"{KEEP_PRICES_OPTION}: {named} found the shadow prices of {', '.join(closed)} with method: simulation, which closes "
-                "full zones and leaves no price to keep. Give them method: expected in project.yaml "
-                "(steps: MODEL: {shadow_pricing: {method: expected, fail_threshold: null}}) and run the base again"
+                "full zones and leaves no price to keep. Give them another method in project.yaml, such as expected "
+                "(steps: MODEL: {shadow_pricing: {method: expected}}), and run the base again"
             )
-        line = f"start from those of {named}; --cold starts afresh"
-        line = f"start afresh{off}" if off else f"those of {named}, kept as they are" if keep else line
+        methods = {} if off else _methods(project, whole=keep and ran is None)
+        theirs = {model: _method_of(saved / f"{model}.parquet") for model in methods}
+        if keep and (other := [model for model in methods if theirs[model] not in (None, methods[model])]):
+            how = ", ".join(f"{model} by {theirs[model]} there and by {methods[model]} here" for model in other)
+            raise SpecError(
+                f"{KEEP_PRICES_OPTION}: {named} found shadow prices by another method, whose prices mean something else: {how}. "
+                "Keep those of a run with the same method"
+            )
+        line = f"those of {named}, kept as they are" if keep else _said(named, methods, theirs)
+        line = f"start afresh{off}" if off else line
         lines.append(f"shadow prices: {line}")
         if was.prices is not None and (again or prices is None):
             moved.append(lines[-1])
@@ -244,10 +269,46 @@ def _loop_ahead(project: Project) -> bool:
     return bool(loops) and loops[0].first >= _steps_over(project)
 
 
-def _prices_ahead(project: Project) -> bool:
-    """Whether a model with shadow prices is still to run."""
-    steps = [project.declarations.packages[p].steps[i] for p, i in project.plan.steps[_steps_over(project) :]]
-    return any(isinstance(s, ModelStep) and getattr(s.load(), "shadow_pricing", None) is not None for s in steps)
+def _models_ahead(project: Project, whole: bool) -> list[ModelStep]:
+    """The steps still to run whose specs have a shadow_pricing: block. whole: or that were among the steps before."""
+    ahead = project.plan.steps[0 if whole else _steps_over(project) :]
+    steps = [project.declarations.packages[p].steps[i] for p, i in ahead]
+    return [s for s in steps if isinstance(s, ModelStep) and getattr(s.load(), "shadow_pricing", None) is not None]
+
+
+def _prices_ahead(project: Project, whole: bool = False) -> bool:
+    """Whether a model with shadow prices is still to run. whole: or was among the steps before."""
+    return bool(_models_ahead(project, whole))
+
+
+def _methods(project: Project, whole: bool) -> dict[str, str]:
+    """The method of each of these models that finds prices for zones, by its name."""
+    return {s.load().name: method for s in _models_ahead(project, whole) if (method := price_method(s))}
+
+
+def _method_of(prices: Path) -> str | None:
+    """The method that found these saved prices; None where there are none."""
+    return str(pl.read_parquet(prices, columns=["method"])["method"][0]) if prices.is_file() else None
+
+
+def _said(named: str, methods: dict[str, str], theirs: dict[str, str | None]) -> str:
+    """Which models start from the prices of the base run (theirs: the method of each there) and which don't, and why."""
+    why = {}
+    for model, method in methods.items():
+        was = theirs[model]
+        if was is None:
+            why[model] = f"{named} kept none of it"
+        elif was != method:
+            why[model] = f"{named} found them by {was}, and this run does by {method}"
+        elif method == "simulation":
+            why[model] = "simulation always does"
+    if not why:
+        return f"start from those of {named}; --cold starts afresh"
+    by: dict[str, list[str]] = {}
+    for model, reason in why.items():
+        by.setdefault(reason, []).append(model)
+    afresh = "; ".join(f"{and_(models)} {'start' if models[1:] else 'starts'} afresh ({r})" for r, models in by.items())
+    return afresh if len(why) == len(methods) else f"start from those of {named} (--cold starts afresh); but {afresh}"
 
 
 def _steps_over(project: Project) -> int:
@@ -255,7 +316,7 @@ def _steps_over(project: Project) -> int:
     return 0 if project._upto is None else project._upto[0]
 
 
-def _times(decl: ProjectDecl, start: _Base) -> tuple[WarmStart | None, str]:
+def _times(decl: ProjectDecl, start: Base) -> tuple[WarmStart | None, str]:
     """The road times that the base run ended on, and the line that says so, or why there are none."""
     folder, meta = start.folder, start.meta
     named = runs.in_project(folder, decl.root)
@@ -263,6 +324,8 @@ def _times(decl: ProjectDecl, start: _Base) -> tuple[WarmStart | None, str]:
     own = next((layer.label for layer in reversed(start.over) if layer.skims is not None), None)
     if own is not None:
         why = f"{own} names its own skims, so the road times of {named} are not its roads'"
+    elif not versions and runs.pruned(meta):
+        why = f"choicegraph prune took the road times of {named}; run it again to start from them"
     elif not versions and not meta.get("saved_run", True):
         why = (
             f"{named} was run with save: {{state: false}}, so it kept no road times; run it again with "
@@ -283,7 +346,7 @@ def _times(decl: ProjectDecl, start: _Base) -> tuple[WarmStart | None, str]:
 
 
 @dataclass(frozen=True)
-class _Base:
+class Base:
     """A run that a scenario's run may start from."""
 
     folder: Path
@@ -292,13 +355,13 @@ class _Base:
     over: tuple[Scenario, ...] = ()  # the files of the scenario that say what is not as that run had it
 
 
-def _start(project: Project, folders: list[Path], mode: str, into: Path | None, was: Warm, cold: bool) -> _Base:
+def _start(project: Project, folders: list[Path], mode: str, into: Path | None, was: Warm, cold: bool) -> Base:
     """The run that a scenario's run starts from: the first of these folders whose run it can start from; if there is none,
     the first that has a run, with why not. A run that carries on from another keeps to the one that this started from (was)."""
     root = project.decl.root
     kept = [f for f in folders if _started_from(was, f, root)]
     if cold:
-        return _Base(next((f for f in folders if runs.is_run(f)), folders[-1]))
+        return Base(next((f for f in folders if runs.is_run(f)), folders[-1]))
     found = [_base(project, folder, mode, into) for folder in kept or folders]
     return next((b for b in found if not b.why), next((b for b in found if b.meta), found[-1]))
 
@@ -309,28 +372,26 @@ def _started_from(was: Warm, folder: Path, root: Path) -> bool:
     return was.prices == Layout.of(folder).shadow or was.times is not None and was.times.base == named
 
 
-def _base(project: Project, folder: Path, mode: str, into: Path | None) -> _Base:
+def _base(project: Project, folder: Path, mode: str, into: Path | None, any_scenario: bool = False) -> Base:
     """The run in this folder as the one a scenario's run starts from: it must have finished, of the project as it is or of a
     scenario that this one starts from, with the same seed, flow, packages, mode and options (but those that the files
-    between the two set)."""
+    between the two set). any_scenario: also one of a scenario that this one does not start from."""
     decl, scenario = project.decl, project.decl.scenario
     assert scenario is not None  # only a scenario has a base run
     named = runs.in_project(folder, decl.root)
     if into is not None and Path(into).resolve() == folder.resolve():
-        return _Base(folder, why=f"this run is saved over the base run, {named}")
+        return Base(folder, why=f"this run is saved over the base run, {named}")
     if not runs.is_run(folder):
-        return _Base(folder, why=f"there is no base run at {named} to start from")
+        return Base(folder, why=f"there is no base run at {named} to start from")
     meta = runs.read(folder)
     if meta.get("status") != "finished":
-        return _Base(folder, meta, f"{named} is {runs.status(meta) or 'unreadable'}, not finished")
+        return Base(folder, meta, f"{named} is {runs.status(meta) or 'unreadable'}, not finished")
     over = scenario.layers
-    if meta.get("scenario"):
+    if meta.get("scenario") and not any_scenario:
         ran = meta.get("scenario_file") or meta["scenario"]
         below = [layer.name for layer in over[:-1]]
         if ran not in below:
-            return _Base(
-                folder, meta, f"{named} ran {scenarios.shown(ran)}, which {scenario.label} does not start from"
-            )
+            return Base(folder, meta, f"{named} ran {scenarios.shown(ran)}, which {scenario.label} does not start from")
         over = over[below.index(ran) + 1 :]
     # a base run may have found the prices that this one keeps
     own = {KEEP_PRICES_OPTION, *(name for layer in over for name in layer.options)}
@@ -344,13 +405,13 @@ def _base(project: Project, folder: Path, mode: str, into: Path | None) -> _Base
         ("mode", state.get("mode", "micro"), mode),
     ]:
         if was != now:
-            return _Base(folder, meta, f"{named} ran with {what} {was}, this run with {now}")
+            return Base(folder, meta, f"{named} ran with {what} {was}, this run with {now}")
     theirs, ours = _plain(theirs), _plain(ours)
     differ = sorted(k for k in {*theirs, *ours} if theirs.get(k) != ours.get(k))
     if differ:
         was_, now_ = (", ".join(f"{k}={o.get(k)}" for k in differ) for o in (theirs, ours))
-        return _Base(folder, meta, f"{named} ran with {was_}, this run with {now_}")
-    return _Base(folder, meta, over=over)
+        return Base(folder, meta, f"{named} ran with {was_}, this run with {now_}")
+    return Base(folder, meta, over=over)
 
 
 def _plain(options: dict) -> dict:

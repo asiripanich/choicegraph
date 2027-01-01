@@ -47,7 +47,7 @@ from ..engine import SAMPLE_KEY, CompiledModel
 from ..errors import DataError, SpecError
 from ..kernels.report import collecting
 from ..machine import limits
-from ..machine.files import discard, once_gone
+from ..machine.files import delete, discard, once_gone
 from ..machine.memory import memory
 from ..narrow import WEIGHT, weighted
 from ..no_alternative import NoAlternative
@@ -66,14 +66,16 @@ from .packages.depends import StepReads
 from .packages.runplan import PlanLoop, Ref, RunPlan, make_run_plan, step_id
 from .panels import kept as panels_kept
 from .reporting import runlog
-from .reporting.progress import Progress, passed, saved_steps
-from .saved import checkpoints, resume as saved_resume, runs, state as saved_state, warm
+from .reporting.progress import Progress, passed, saved_steps, taken_steps
+from .saved import checkpoints, fingerprint, passes, resume as saved_resume, runs, state as saved_state, warm
+from .saved.checkpoints import Under
 from .saved.why import explain
 from .settings import coefficient_rows
 from .settings.options import (
     FLAGS,
     KERNELS_OPTION,
     MARGIN_OPTION,
+    PASSES_OPTION,
     REASONS_OPTION,
     STATE_OPTION,
     check as check_options,
@@ -87,10 +89,11 @@ from .steps.step_context import StepContext, handed
 from .steps.steps import ModelStep, PythonStep, ShippedStep
 from .steps.team import ALONE, Carried, Team
 from .tables.matrices import OdMatrices
+from .tables.stack import link_file
 from .tables.summaries import Summary, compute_all
 from .tables.targets import against, sample_scale
 from .world.catalog import build_catalog
-from .world.checks import check_inputs, check_needed, empty_links
+from .world.checks import Found, check_inputs, check_needed, empty_links, needed_problems, problems
 from .world.inputs import (
     SAMPLE_OPTION,
     LeftOut,
@@ -101,7 +104,7 @@ from .world.inputs import (
     read_sample,
     sample_after,
 )
-from .world.layout import Layout
+from .world.layout import Layout, phases_of
 from .world.links import end_others, households_of, link_path, partitioned_entities
 from .world.log import ChoiceLog
 from .world.model_files import model_files, read_model_files
@@ -109,7 +112,7 @@ from .world.share import overlap
 from .world.store import World
 
 if TYPE_CHECKING:
-    from .lint.graph import SystemGraph
+    from .check.graph import SystemGraph
     from .steps.call import ModelCall
     from .world.log import Explanation
 
@@ -165,6 +168,7 @@ class Project:
         run_dir: str | Path | None = None,
         team: Team = ALONE,
         graph: "SystemGraph | None" = None,  # describe() of this project when the caller has it: not made again
+        found: Found | None = None,  # `check --data`: write what the input checks find here, and don't stop at it
     ):
         data_options = dict(options or {})
         if build:  # a saved run's options were checked when it ran
@@ -211,6 +215,7 @@ class Project:
         self._read_back: dict | None = None  # its run.json, when it was loaded to be read, not carried on from
         self._ran: list[str] = []  # the packages run so far, for the summaries
         self._files: dict[str, str] = {}  # table -> the hash of the file that a model's spec names for it
+        self._read_in: dict = {}  # what else it read as it started: the inputs and the code (core.saved.fingerprint)
         self._made: dict[str, saved_resume.Made] = {}  # step -> what it was made of when it ran (core.saved.resume)
         self.results: dict[str, ChoiceSummary] = {}
         self._matrices: dict[str, OdMatrices] = {}  # name -> od_matrices steps read
@@ -234,7 +239,7 @@ class Project:
         # what the command sets for this run of what project.yaml and the models say; no option of the project's own
         self._given = {
             k: data_options.pop(k)
-            for k in (REASONS_OPTION, KERNELS_OPTION, SKIP_OPTION, STATE_OPTION, MARGIN_OPTION)
+            for k in (REASONS_OPTION, KERNELS_OPTION, SKIP_OPTION, STATE_OPTION, MARGIN_OPTION, PASSES_OPTION)
             if k in data_options
         }
         override = self._given.get(REASONS_OPTION)  # --option save.reasons=all: whose reasons are kept
@@ -246,6 +251,10 @@ class Project:
         )
         self._save_state = decl.save.keeps_state(self._given.get(STATE_OPTION))  # --option save.state=false
         self._keep_margin = decl.save.keeps_margin(self._given.get(MARGIN_OPTION))  # --option save.margin=true
+        self._keep_passes = decl.save.keeps_passes(self._given.get(PASSES_OPTION))  # --option save.passes=all
+        if self._keep_passes.on and not self._save_state:
+            raise SpecError("save: passes need the tables and the choices, so not save: {state: false}")
+        self._saving_pass: dict | None = None  # what run.json says of the pass being saved (core.saved.passes)
         # the segments whose tables the run works out as it ends, as segments.yaml has them now; None: none are needed
         self._segments = panels_kept.to_keep(decl, self.declarations, self._given) if build and team.alone else None
         self.options = {**decl.options, **data_options}
@@ -257,12 +266,14 @@ class Project:
             self._leave_out(graph)
         self.world.skim_catalog = build_catalog(decl.skims, decl.root, self.options, decl.scaling)
         if build:
+            self._read_in = fingerprint.of(decl, self.options, self._logs)
             if team.alone:  # a run of its own, starting: its skims are those of the OMX files as they are now
                 self.world.skim_catalog.refresh()
             whole = set(self.packages) == set(decl.packages)
             left = LeftOut()
             if decl.inputs:
-                left = load_inputs(self.world, decl.inputs, decl.root, self.options, whole, decl.folders)
+                repeated = None if found is None else found.errors
+                left = load_inputs(self.world, decl.inputs, decl.root, self.options, whole, decl.folders, repeated)
             # the tables the models' specs name under files: (alternatives files)
             files = model_files(self._specs())
             self._files = saved_resume.hashes(files)
@@ -278,9 +289,17 @@ class Project:
                 self.world._numbered = None
             if not team.alone:  # the limit is one for the whole run: a share of every process's households
                 self._skip.share_total(team)
+            needs = decl.inputs and not decl.data  # a data: function may fill what inputs: does not
+            if found is not None:
+                errors, warned = problems(self.world, elsewhere)
+                found.errors += [*empty, *errors]
+                found.warnings += warned
+                if needs:
+                    found.errors += needed_problems(self.world, self.graph, self._team.gather)
+                return
             if decl.inputs or decl.data:
                 check_inputs(self.world, elsewhere, empty)
-            if decl.inputs and not decl.data:  # a data: function may fill what inputs: does not
+            if needs:
                 check_needed(self.world, self.graph, self._team.gather)
 
     def _fill(self, world: World, left: LeftOut) -> None:
@@ -305,9 +324,9 @@ class Project:
     @property
     def graph(self) -> "SystemGraph":
         """What `describe` reads of this project without loading data: the steps in run order
-        and what each reads and writes. Made once; the CLI hands over the one its lint made."""
+        and what each reads and writes. Made once; the CLI hands over the one its check made."""
         if self._graph is None:
-            from .lint.graph import describe  # here to avoid an import cycle
+            from .check.graph import describe  # here to avoid an import cycle
 
             self._graph = describe(
                 self.decl.root,
@@ -327,7 +346,7 @@ class Project:
 
     def _leave_out(self, graph: "SystemGraph") -> None:
         """Leave out of the packages the summaries of the projects this one extends that the run cannot work out,
-        as lint found (core.lint.graph): a project that runs fewer steps than its parent does not stop for them."""
+        as check found (core.check.graph): a project that runs fewer steps than its parent does not stop for them."""
         dropped = {p: names for p, names in graph.dropped.items() if p in self.declarations.packages}
         if not dropped or self.decl.dropped == dropped:
             return
@@ -754,6 +773,11 @@ class Project:
         )
         return self._reasons_override or own or self.decl.save.reasons
 
+    @property
+    def _logs(self) -> str:
+        """What the choice log keeps beside the choices."""
+        return f"reasons {self._reasons_override or self.decl.save.reasons}, margin {self._keep_margin}"
+
     def _reasons_scope(self, step: ModelStep) -> Scope:
         return Scope(self._reasons_setting(step), self.world)
 
@@ -834,12 +858,26 @@ class Project:
         versions and the averaged matrices of that iteration come back."""
         if hold is not None:  # what that iteration read must outlive all that it writes
             loop = replace(loop, settings=replace(loop.settings, keep_versions=None))
+        keeping = hold is None and self._keep_passes.on
+        if keeping and not self._team.alone:  # each process of the team holds a share of the households alone
+            keeping = False
+            self.progress.note(f"loop {loop.name}: its passes are not kept, as it runs on several processes")
+        keep_versions = loop.keep_versions
+        if keeping:  # what a pass read must outlive what it writes, until it is saved
+            loop = replace(loop, settings=replace(loop.settings, keep_versions=None))
         state = self._loop = LoopState(loop)
+        state.keep_raw = keeping
         self._start_loop(loop)
         out: list[ChoiceResult] = []
         start = self._checkpoint()
         held = None
         logged: set[str] = set()
+        changes, reuse, several = None, checkpoints.Reuse(), len(self.plan.loops) > 1
+        if keeping:
+            where = passes.of_loop(self.run_dir, loop.name, several)
+            for old in passes.saved(where):  # of an earlier simulate()
+                delete(where / str(old))
+            changes = passes.Changes(self.run_dir, loop.name)
         try:
             for k in range(1, loop.max_iterations + 1):
                 if k > 1:
@@ -866,16 +904,58 @@ class Project:
                     self.results.pop(model, None)
                 logged = set(self.log._logged)
                 self.log._record_loop(run=self.run_id, loop=loop.name, **row)
+                if changes is not None:
+                    changes.add(k, self._chosen_in_pass(logged), state.raw)
+                    if self._keep_passes.wants(k):
+                        reuse = self._save_pass(where, loop, k, state, start, reuse)
+                        passes.drop_old(where, k, self._keep_passes.last)
+                    self.world.skim_catalog.prune(keep_versions)
                 if row["converged"]:
                     break
         finally:
             self._loop = None
+            if changes is not None:
+                changes.close()
         for average in state.averages().values():
             self.log._record_demand(self.run_id, average)
         if held is not None:
             self._restore(held[0])
             self.world.skim_catalog, self._matrices = held[1], held[2]
+        if keeping and (missed := [n for n in self._keep_passes.numbers if n > state.iteration]):
+            self.progress.note(
+                f"loop {loop.name} ended at pass {state.iteration}, so there is no pass "
+                f"{', '.join(map(str, missed))} to keep"
+            )
         return out
+
+    def _chosen_in_pass(self, models: set[str]) -> Iterator[tuple[str, pl.DataFrame]]:
+        """What each model that chose in a pass of a loop chose, as core.saved.passes compares it."""
+        for model in sorted(models):
+            scan = self.log._scan("choices", model, self.run_id)
+            if scan is not None:
+                yield model, passes.compared(scan, self.log.models[model].kind == "fractional")
+
+    def _save_pass(
+        self,
+        where: Path,
+        loop: PlanLoop,
+        k: int,
+        state: LoopState,
+        start: tuple,
+        reuse: checkpoints.Reuse,
+    ) -> checkpoints.Reuse:
+        """Save pass k of a loop into where/k, as a run stopped after the loop's last step, and return what the next save
+        links to: the files of the tables as they stood before the loop, which the loop holds anyway."""
+        folder = where / str(k)
+        self._saving_pass = {"loop": loop.name, "iteration": k}
+        try:
+            self._save_stopped(folder, loop.last + 1, reuse)
+        finally:
+            self._saving_pass = None
+        passes.write_demand(folder / "log", self.run_id, state.averages(), state.raw)
+        rows, links, _ = start[0]
+        held = {**{("entity", n): df for n, df in rows.items()}, **{("link", n): df for n, df in links.items()}}
+        return checkpoints.Reuse(folder, {at: df for at, df in reuse.frames.items() if held.get(at) is df})
 
     def _start_loop(self, loop: PlanLoop) -> None:
         """Lay the base run's final road times over the skims read before: a scenario's first loop starts there, and a
@@ -1196,6 +1276,8 @@ class Project:
         try:
             runs.Record.start(folder, self.decl.root, self.name, self.decl.seed, git=False)
             checkpoints.copy_outputs(self.run_dir, folder, reuse)
+            if self._upto is None and passes.root(self.run_dir).is_dir():
+                shutil.copytree(passes.root(self.run_dir), passes.root(folder), copy_function=link_file)
             self._save(folder, reuse, final)
         except BaseException:
             self._save_failed(folder, replaced)
@@ -1203,6 +1285,19 @@ class Project:
         if replaced is not None:
             replaced.delete()
         return folder
+
+    def _put_log_together(self, phases: list[list[Path]], folder: Path | None, record: Path) -> None:
+        """Make the log of a checkpoint that a run in blocks made one log in `folder`, which the run goes on writing, with
+        its loop.parquet in `record`; None: in a scratch folder, to be read."""
+        if folder is None:
+            scratch = Path(tempfile.mkdtemp(prefix="choicegraph-log-"))
+            once_gone(self, scratch, partial(discard, scratch))
+            folder = record = scratch / "log"
+        elif folder.exists():
+            shutil.rmtree(folder)
+        logs = [Layout.of(save).log for saves in phases for save in saves]
+        ChoiceLog._merge(logs, folder, record, partitioned_entities(self.declarations), keep=True)
+        self.log = ChoiceLog.load(folder, record)
 
     def _own_folder(self) -> Path:
         """runs/NAME of the project, as the command names a run: after its flow and its scenario when it is not the
@@ -1269,6 +1364,15 @@ class Project:
         finally:
             self._upto = was
 
+    def _save_share(self, folder: Path, at: int, reuse: Any) -> None:
+        """Save what this process of a run in blocks holds, as stopped before position `at` of the plan, while the run goes
+        on (core.parallel.places)."""
+        was, self._upto = self._upto, (at, False)
+        try:
+            self._save(folder, reuse, final=False)
+        finally:
+            self._upto = was
+
     def _save(self, folder: Path, reuse: Any, final: bool) -> Path:
         folder.mkdir(parents=True, exist_ok=True)
         whole = final and self._upto is None  # not a checkpoint, nor a part of a run in blocks
@@ -1293,6 +1397,7 @@ class Project:
             **runs.identity(self.decl.root, folder, self.name, self.decl.seed, self.started, git=whole),
             "run_id": self.run_id,
             "status": "finished" if whole else "checkpoint",
+            **({} if self._saving_pass is None else {passes.META: self._saving_pass}),
             "ended": runs.now(),
             "seconds": round(time.perf_counter() - self._t0, 1),
             "peak_gb": None if (peak := memory().peak) is None else round(peak / 1e9, 3),
@@ -1432,7 +1537,8 @@ class Project:
         shared: bool = False,
         carried: Carried | None = None,
         cold: bool = False,
-        scenario: str | None = None,
+        under: Under | None = None,
+        first: Path | None = None,
     ) -> "Project":
         """resume, for a run in blocks and for `choicegraph run --from`.
 
@@ -1446,8 +1552,10 @@ class Project:
         shared: the same for a project that holds every household (steps that run together, core.parallel.phase_work):
         its log starts empty. carried: what the phases before this one leave besides their saves (core.steps.team).
 
-        scenario: carry on under this scenario of the project and not the checkpoint's own (none): a pass of a
-        calibration, whose rows change only files that steps after the checkpoint read (core.calibration.calibrate)."""
+        first: of the first phase of a run in blocks that carries on from a checkpoint, that one: its folder, which the run has
+        checked, and of which `folder` is a part.
+
+        under: carry on as another run than the checkpoint's, which changes only what the steps after it read."""
         folder = Path(folder)
         temporary = into is None
         into = Path(tempfile.mkdtemp(prefix="choicegraph-resume-")) if into is None else Path(into)
@@ -1460,8 +1568,13 @@ class Project:
                 saves=saves,
                 shared=shared,
                 carried=carried,
-                scenario=scenario,
+                under=under,
             )
+            if passes.META in meta:
+                raise SpecError(
+                    f"cannot resume {folder}: it is a saved pass of a loop, kept to be looked at (load, explain), not a "
+                    "checkpoint. Run with --checkpoint all and resume from before the loop"
+                )
             if project._upto is None:
                 raise SpecError(
                     f"cannot resume {folder}: it is a finished run, with nothing left to run. "
@@ -1474,8 +1587,9 @@ class Project:
                     f"whose earlier iterations are not in the tables. Save a checkpoint before the loop and "
                     f"resume that: the loop then runs from its start"
                 )
-            saved_resume.check(project, meta["state"], folder)
-            saved_resume.check_tables(project, meta["packages"], meta["state"], folder)
+            if first is None and (under is None or under.own is None):  # it was checked already
+                saved_resume.check(project, meta["state"], folder)
+            saved_resume.check_tables(project, meta["packages"], meta["state"], first or folder)
         except Exception:
             if temporary:
                 discard(into)
@@ -1483,11 +1597,14 @@ class Project:
         if temporary:
             project._write_to_scratch(into)
         project._carried = Layout.of(folder)
-        if carried is None:  # a run of its own from here on: what the steps before the checkpoint left is its own too
+        if carried is None or first is not None:
             saved_resume.read_files_again(project, meta["state"])
+        if carried is None:  # a run of its own from here on: what the steps before the checkpoint left is its own too
             project._segments = panels_kept.to_keep(project.decl, project.declarations, project._given)
             checkpoints.copy_outputs(folder, into)
-            project.warm = warm.find(project, project._mode, cold=cold, into=into, ran=meta)
+            own = None if under is None else under.own
+            ran, base = (meta, None) if own is None else (None, own.base)
+            project.warm = warm.find(project, project._mode, cold=cold, base=base, into=into, ran=ran)
             prices = Layout(into).shadow  # its own copy: the checkpoint's folder may be written again as this run goes
             if project._saved_from is not None and project._saved_from.exists():
                 shutil.copytree(project._saved_from, prices, dirs_exist_ok=True)
@@ -1507,7 +1624,7 @@ class Project:
         saves: Sequence[Path] = (),
         shared: bool = False,
         carried: Carried | None = None,
-        scenario: str | None = None,
+        under: Under | None = None,
     ) -> "tuple[Project, dict]":
         meta = runs.read(folder)
         if "saved_run" not in meta:  # written when the run is saved, at its end
@@ -1516,46 +1633,59 @@ class Project:
             see = f" (see {log})" if log.exists() else f": {meta['message']}" if meta.get("message") else ""
             raise DataError(f"the run in {folder} {state}, so it cannot be read back{see}")
         if not meta["saved_run"]:
+            how = "had its tables and choices deleted by choicegraph prune" if runs.pruned(meta) else None
             raise DataError(
-                f"{folder} was run with save: {{state: false}}, so it kept its results only: its tables, summaries and "
+                f"{folder} {how or 'was run with save: {state: false}'}, so it kept its results only: its tables, summaries and "
                 f"matrices are in {Layout(folder).outputs}, and the choices and the state that load, explain and --from "
                 "read are gone. Run it again with --option save.state=true to keep them"
             )
-        kept = folder / runs.CONFIG  # a checkpoint is read against the live project, whose edits resume checks
-        use = kept if kept.is_dir() and not Layout.of(folder).flat else None
+        # a checkpoint is read against the live project, whose edits resume checks; a saved pass, as its run was made
+        a_pass = passes.META in meta
+        kept = (passes.run_of(folder) if a_pass else folder) / runs.CONFIG
+        use = kept if kept.is_dir() and (a_pass or not Layout.of(folder).flat) else None
         saved = meta.get("state")  # None: a run saved before state was kept, which can be read but not resumed
         # the saves that hold its households, when several hold a share each
+        phases = [] if saves else phases_of(folder)  # a checkpoint of a run in blocks, read by one process
+        saves = saves or (phases[-1] if phases else ())
         parts = [saves[k] for k in overlap(team.rank, team.size, len(saves))] if saves else [folder]
         metas = [meta, *(runs.read(save) for save in parts[1:])]
         root = Path(inputs) if inputs else runs.project_of(folder, meta)
         named = (saved or {}).get("packages", meta["packages"])
+        own = None if under is None else under.own
         project = cls(
             ProjectDecl.load(
                 root,
                 use,
                 flow=meta.get("flow"),
-                scenario=scenario or (meta.get("scenario") if use else runs.scenario_of(folder, meta, root)),
+                scenario=under.scenario
+                if under is not None
+                else (meta.get("scenario") if use else runs.scenario_of(folder, meta, root)),
                 seed=meta.get("seed"),  # the run may have been given --seed
             ),
             meta["packages"] if use or log_to is None else named,  # today's are for the steps still to run
-            {**meta["options"], **(saved or {}).get("given", {})},
+            {**meta["options"], **(saved or {}).get("given", {})} if own is None else own.options,
             run_id=meta["run_id"],
             build=False,
             run_dir=run_dir,
             team=team,
         )
         project._packages_named, project._packages_told = named, saved is None or "packages" in saved
-        project._option_sources = meta["option_sources"]
+        if own is None:
+            project._option_sources = meta["option_sources"]
         if saved is not None:
-            project.settings = saved.get("project", project.settings)
+            told = saved.get("project", project.settings)
+            # nothing else can differ (core.reuse); the seed is given to the project above as if the command had
+            project.settings = told if own is None else {**project.settings, "seed": told.get("seed")}
             project._mode, project._ran = saved.get("mode", "micro"), list(saved["ran"])
             project._made, project._files = saved_resume.noted(saved), saved.get("files", {})
-            project._upto = None if saved["upto"] is None else (saved["upto"][0], saved["upto"][1])
+            project._read_in = {k: saved[k] for k in fingerprint.KEYS if k in saved}
+            # a saved pass (core.saved.passes) is read as a run that is over: its choices are explained as they were made
+            project._upto = None if saved["upto"] is None or passes.META in meta else tuple(saved["upto"])
         catalog, zones = project.world.skim_catalog, project.world.zones  # from project.yaml's skims:
         here = Layout.of(folder)
         share = project.world._slice  # a block's share of the households, as the team made it
         project.world = World.load(
-            here.world,
+            Layout.of(phases[-1][0]).world if phases else here.world,
             project.declarations,
             slice=share,
             saves=[Layout.of(save).world for save in saves],
@@ -1573,6 +1703,8 @@ class Project:
         if not team.alone or shared:
             assert log_to is not None, "a phase's log has a folder to stream to"
             project.log = ChoiceLog._begin_stream([Layout.of(save).log for save in parts], log_to, here.record)
+        elif phases:
+            project._put_log_together(phases, log_to, Layout(run_dir).outputs)
         elif log_to is not None:
             project.log = ChoiceLog._carry_on(here.log, log_to, here.record, Layout(run_dir).outputs)
         else:
@@ -1590,7 +1722,10 @@ class Project:
             saved_state.read(project, folder, saved, project.world._shares, only, versions, states)
         if carried is None:
             project.warm = warm.Warm.recorded(meta)
-            project.progress.before = saved_steps(here.steps)
+            before = saved_steps(here.steps)
+            project.progress.before = (
+                before if log_to is None else taken_steps(before, checkpoints.origin(folder)["run"])
+            )
             project._skip.read(here, meta["skipped"])
         else:
             project._loop = carried.loop

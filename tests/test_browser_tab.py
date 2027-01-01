@@ -1,4 +1,4 @@
-"""The browser app inside a tab, with no server (scripts/ui_tab), in a real browser: Python starts there, a run is started, watched and
+"""The app inside a tab, with no server (scripts/ui_tab), in a real browser: Python starts there, a run is started, watched and
 stopped, and its choices are those of a run outside. Python comes from Pyodide's address on the web, or from the folder that the
 variable PYODIDE names. What needs no browser is in tests/test_ui_tab.py."""
 
@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import sys
+import tarfile
 import threading
 import zipfile
 from functools import partial
@@ -15,12 +16,15 @@ from pathlib import Path
 import pytest
 
 import day_project
+import roads_city
 import toll_city
 from choicegraph.ui.answers import Answers
 from choicegraph.ui.workspace import Workspace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts" / "ui_tab"))
-import build  # found on the path set above
+import build  # these three are found on the path set above
+import packed
+import roads
 
 pytestmark = pytest.mark.browser
 
@@ -38,6 +42,11 @@ SHARES = """async (run) => {
 }"""
 
 WARNED = """async (run) => (await (await fetch(`/api/dashboard?base=base&runs=${run}&filters=${encodeURIComponent("{}")}`)).json()).warned"""
+
+DRIVEN = """async (run) => {  // the distance driven in each period, by run
+  const said = await (await fetch(`/api/network?base=base&run=${run}`)).json();
+  return Object.fromEntries(Object.entries(said.totals).map(([name, all]) => [name, all.vehicle_distance]));
+}"""
 
 WHY = """async () => {
   const get = async (route) => (await fetch(`/api/${route}`)).json();
@@ -106,11 +115,11 @@ def opened(browser, site):
     page.on("pageerror", lambda e: wrong.append(f"error: {e}"))
     page.on("console", lambda m: wrong.append(f"console: {m.text}") if m.type == "error" else None)
 
-    def go(*projects: Path):
-        build.build(folder / "dev" / "in-your-browser", *projects, pyodide=pyodide)
-        page.goto(f"{address}/dev/in-your-browser/index.html")
-        page.wait_for_selector(".in-tab:has-text('Everything runs in this tab'), .in-tab.wrong", timeout=120 * SECONDS)
-        assert "Everything runs in this tab" in page.inner_text(".in-tab")
+    def go(*projects: Path, ready: str = "Everything runs in this tab", example: str = "", **more):
+        build.build(folder / "dev" / "in-your-browser", *projects, pyodide=pyodide, **more)
+        page.goto(f"{address}/dev/in-your-browser/index.html{example and '?example='}{example}")
+        page.wait_for_selector(f".in-tab:has-text({ready!r}), .in-tab.wrong", timeout=120 * SECONDS)
+        assert ready in page.inner_text(".in-tab")
         page.wait_for_selector(".app")
         page.evaluate(FAILED)
         return page
@@ -218,13 +227,19 @@ def test_every_view_of_a_scenarios_results_is_worked_out_in_the_tab(opened, tmp_
 
     page = opened(city)
     page.evaluate("location.hash = 'results?base=base&runs=toll'")
-    views = page.get_by_role("navigation", name="What to see of these runs").get_by_role("button")
-    views.first.wait_for()
-    assert "Who gains" in views.all_inner_texts()
-    for name in views.and_(page.locator(":enabled")).all_inner_texts():
-        views.filter(has_text=name).click()
-        page.wait_for_function("() => !document.querySelector('main [aria-busy=true], main .loading')")
-    views.filter(has_text="Who gains").click()
+    rows = page.locator(".cdecisions .step")
+    rows.first.wait_for()
+    page.locator(".cdecisions:not(.cwhole) .step").first.wait_for()
+    names = rows.all_inner_texts()
+    assert "Who gains" in names
+    settled = "() => !document.querySelector('main [aria-busy=true], main .loading, .cresult.cdim')"
+    for at in range(len(names)):
+        rows.nth(at).click()
+        page.wait_for_function(settled)
+        for tab in page.locator(".rlooks button").all():
+            tab.click()
+            page.wait_for_function(settled)
+    rows.filter(has_text="Who gains").click()
     page.get_by_role("heading", name="Households lose").wait_for()
     there = page.evaluate("async (q) => (await fetch(`/api/dashboard/gains?${new URLSearchParams(q)}`)).json()", asked)
     amounts = lambda said: [g[a]["value"] for g in said["groups"] for a in ("money", "minutes", "as_before", "as_now")]
@@ -254,6 +269,34 @@ def test_another_example_is_a_page_of_its_own_with_its_own_data(opened, tmp_path
     page.wait_for_url("**?example=brisbane")
     page.wait_for_selector(".in-tab:has-text('small Brisbane')", timeout=120 * SECONDS)
     assert chosen.input_value() == "brisbane" and "brisbane.tar.gz" in asked
+    page.wait_for_selector(".proj:text-is('brisbane')")
+
+
+def test_data_with_an_address_of_their_own_are_fetched_once_and_not_on_a_phone(opened, tmp_path):
+    small, whole = (day_project.make(tmp_path / name) for name in ("brisbane", build.WHOLE))
+    day_project.run(whole)
+    store = whole / "inputs" / "skims"
+    packed.pack(store, packed.beside(store))
+    with tarfile.open(web := tmp_path / "web.tar.gz", "w:gz") as tar:
+        tar.add(packed.beside(store), "inputs/skims.packed")
+    asked = []
+    opened.page.on("request", lambda r: asked.append(r.url.rpartition("/")[2]))
+    page = opened(small, whole, example=build.WHOLE, web=web)
+    assert page.get_by_label("Example").locator("option").all_inner_texts() == [
+        "Brisbane",
+        "Brisbane, all zones (0 MB)",
+    ]
+    assert "brisbane-web.tar.gz" in asked
+    asked.clear()
+    start(page)  # the Python of a run has them from what the browser kept
+    ends(page, "run-2")
+    assert page.evaluate(SAME, "run-2")[1] == []
+    assert "brisbane-web.tar.gz" not in asked
+
+    opened.page.add_init_script(PHONE)
+    page.reload()
+    page.wait_for_selector(".in-tab:has-text('Brisbane, all zones needs a computer')", timeout=120 * SECONDS)
+    assert page.get_by_label("Example").locator("option").all_inner_texts() == ["Brisbane"]
     page.wait_for_selector(".proj:text-is('brisbane')")
 
 
@@ -290,6 +333,45 @@ def test_on_a_phone_the_one_python_does_the_run_too(opened, tmp_path):
     rows, other = page.evaluate(SAME, "run-2")
     assert (rows > 10, other) == (True, [])
     assert page.evaluate("document.documentElement.scrollWidth") == 390  # nothing is wider than the phone
+
+
+def with_roads(folder: Path) -> Path:
+    """The city with a ring of roads as the example that has AequilibraE, and its saved run."""
+    project = roads_city.project(folder, capacity=30.0).rename(folder / roads.NAME)
+    data, here = project / "data.py", f"Path({str(project)!r})"  # it names the folder that it was made in
+    there = f"Path({build.said_as(project)!r})"
+    text = data.read_text().replace(f"Path({str(folder / 'proj')!r})", f"({there} if {there}.is_dir() else {here})")
+    data.write_text(text)
+    build.run(project)
+    return project
+
+
+@roads_city.needs_aequilibrae
+def test_cars_are_put_on_the_roads_in_the_tab(opened, tmp_path, request):
+    if request.config.getoption("--browser") not in ("chrome", "chromium") or sys.platform != "linux":
+        pytest.skip("one browser is enough for a compiled AequilibraE, and Linux compiles it")
+    cache = Path(os.environ.get("CHOICEGRAPH_TAB_CACHE") or tmp_path / "cache").expanduser()
+    page = opened(with_roads(tmp_path), aequilibrae=build.wasm.compiled(cache))
+    start(page)
+    ends(page, "run-2", "finished|failed")
+    rows, other = page.evaluate(SAME, "run-2")
+    assert (rows > 5, other) == (True, [])
+    driven = page.evaluate(DRIVEN, "run-2")
+    assert driven["base"]["AM"] > 0 and driven["run-2"] == pytest.approx(driven["base"], rel=1e-9)
+
+
+@roads_city.needs_aequilibrae
+def test_on_a_phone_the_example_with_roads_is_to_look_at(opened, tmp_path):
+    opened.page.add_init_script(PHONE)
+    never = tmp_path / "never.zip"
+    never.write_bytes(b"a phone does not fetch it")
+    page = opened(with_roads(tmp_path), ready="To run it, open this page on a computer", aequilibrae=never)
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.evaluate("location.hash = 'run'")
+    page.get_by_role("button", name="Start a run").click()
+    page.wait_for_selector("text=This example is too large to run on a phone")
+    assert not page.get_by_role("button", name="Start the run").is_enabled()
+    assert page.evaluate(DRIVEN, "")["base"]["AM"] > 0  # its saved run is there to look at
 
 
 def test_the_page_of_the_docs_runs_the_whole_starter(opened, tmp_path, request):

@@ -4,7 +4,7 @@
 
 **Put a Python file in a package folder, give the step a file in `models/`, list its name in
 `package.yaml`, and name the package in `project.yaml`.** That is a step of your own. Every step says which tables and columns it reads and
-writes, so `choicegraph lint` can check the run before it starts and a run in blocks knows where it may go.
+writes, so `choicegraph check` can check the run before it starts and a run in blocks knows where it may go.
 
 
 ```text
@@ -70,12 +70,12 @@ and before `activitysim.outputs`, which writes the final tables:
 run: [activitysim, mysteps, activitysim.outputs]    # it was run: [activitysim]
 ```
 
-> A package that `run:` does not name does not run. `choicegraph lint` says so when its folder is in `packages/`.
+> A package that `run:` does not name does not run. `choicegraph check` says so when its folder is in `packages/`.
 
 Check it, then run it:
 
 ```console
-$ choicegraph lint .
+$ choicegraph check .
 $ choicegraph run . --sample 1000
 ```
 
@@ -249,7 +249,7 @@ Without it, this is what a step of your own meets:
 | the step | in a run in blocks |
 |---|---|
 | a Python step that reads or writes columns of households, persons, tours or trips | runs in every block, on that block's rows. The columns it names under `reads:` and `writes:` are what it touches |
-| a Python step that works out one number from all the rows, such as the mean income of the households or a rank | runs in every block, and **gets the number of that block's rows**. `choicegraph lint` and a run in blocks [say so in a note](#a-number-from-all-the-rows), where the code shows it. Give the step `blocks: 1` |
+| a Python step that works out one number from all the rows, such as the mean income of the households or a rank | runs in every block, and **gets the number of that block's rows**. `choicegraph check` and a run in blocks [say so in a note](#a-number-from-all-the-rows), where the code shows it. Give the step `blocks: 1` |
 | a step that reads a table the blocks divide, or `log`, and writes a whole table (`zones`) or a measure | **refused**, with the step named: each block would count its own households only. Give the step `blocks: 1`, or write the count as a [summary](summaries.md) when no later step reads it |
 | a step that adds rows of trips (or of another table the blocks divide) and reads whole tables only, such as truck trips made from `zones`, or a model that makes the tours of firms | runs in every block, and each row stays in one of them: with the person, tour or household it links to, or in the first when it links to none. (A row of a person that the run does not hold, such as one left out by `sample:`, is in no block.) Make such rows in a step of their own: one that also reads persons gives every block's copy of a row of no household, and the run stops when it puts the blocks together |
 | a `then:` hook that writes a whole table or a measure | **refused** in the same way, as a block hands it only its own households' choices |
@@ -263,7 +263,7 @@ A file that a step writes anywhere else, with a path of its own, is written once
 
 ### A number from all the rows
 
-`choicegraph lint`, and a run in more than one block before it starts, read the code of your Python steps, `then:` hooks, `prepare:` functions and
+`choicegraph check`, and a run in more than one block before it starts, read the code of your Python steps, `then:` hooks, `prepare:` functions and
 `data:` function, and name each line that works out one number from all the rows of a table that blocks divide:
 
 ```text
@@ -272,7 +272,7 @@ note: in a run in blocks, this code gets the number of its block's rows, not of 
 work it out in the `python:` function of the input, which gets the whole table (docs/models/write-your-own-step.md, Blocks and chunks)
 ```
 
-- It is a note: lint finds no problem. A run that you did not ask to divide stays in one piece for it, on fewer cores. A number that is only a limit
+- It is a note: `check` finds no problem. A run that you did not ask to divide stays in one piece for it, on fewer cores. A number that is only a limit
   or a check may be fine as it is: then ask for the blocks with `--workers auto`.
 - The [`python:` function of an input](https://cg.amarin.dev/stable/models/inputs.html#adapters) gets the whole table too, which costs no step of its own. It has no column that a model of the run chose.
 - It looks for `mean`, `sum`, `median`, `quantile`, `rank`, `std`, `var`, `max`, `min`, `n_unique`, `qcut`, `cum_sum` and `pl.len()`, and leaves out what goes group

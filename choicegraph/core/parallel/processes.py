@@ -29,6 +29,7 @@ from ..reporting import failure, runlog
 from ..reporting.board import Board, Lines
 from ..reporting.colour import mark
 from ..reporting.words import warnings_as_notes
+from ..saved.checkpoints import Under
 from ..saved.warm import COLD, Warm
 from ..steps.team import ALONE, BlockTeam, Carried, Team, _Member, add
 from ..world.layout import block_saves
@@ -58,11 +59,16 @@ class Job:
     warm: Warm = COLD  # where a scenario's loop and its shadow prices start
     # the segments whose tables the run works out as it ends (core.panels.kept); None: it keeps its state, or nothing
     segments: Mapping[str, Segment] | None = None
+    carried_on: dict | None = None  # what run.json says of the run whose checkpoint this one carries on from
+    under: Under | None = None  # of one that is not the rest of that run (core.reuse)
     specs: Path | None = None  # the file of the specs the hub parsed and compiled (`hand_over_specs`)
     # ---- of one phase
     place: str = ""  # what the log and the errors call it: shared phase; pass 2, once
     within: str = ""  # the part of the run's folder that it saves in: that of a pass of a loop (core.parallel.passes)
     carried: Carried | None = None  # from the phases before it; None: it is the first
+    places: tuple[
+        int, ...
+    ] = ()  # the positions of the plan before which its processes save their shares (core.parallel.places)
     steps: int | None = None  # the steps each of its processes runs
     verbose: bool = False  # a line for every step on the console
     live: bool = False  # the hub draws a screen, so what a process prints goes to it, to put above
@@ -95,7 +101,7 @@ Work = Callable[[int, int, Job, Team], Any]
 
 # --------------------------------------------------------------------------- specs for the blocks
 def hand_over_specs() -> Path | None:
-    """Write the specs and compiled models this process holds (lint read them all) to a file that every block
+    """Write the specs and compiled models this process holds (check read them all) to a file that every block
     takes over as it starts (`Job.specs`): a spawned process starts with nothing, and parsing and
     compiling a project's specs again costs each block seconds. The file's path, for the caller to remove when
     the run ends; None when there was nothing to write.

@@ -13,7 +13,7 @@ or of whole households, by what is known of them before the run: a column that a
 Nothing is copied. `apply` declares a derived column for each thing that a group changes: persons have their number, and each
 table that leads to a person (tours, trips) that of its person, and the specs and formulas over these rows read it
 (choicegraph.own_numbers). What is worked out for a zone, or for a household where the group is of some of its members, has
-no person to ask, and reads everybody's number; `lint` says which steps do.
+no person to ask, and reads everybody's number; `check` says which steps do.
 """
 
 from __future__ import annotations
@@ -226,6 +226,8 @@ class _Columns:
                 raise SpecError(
                     f"{by.at}: constants: c.{name} is a table by code, and a group changes one number alone"
                 )
+            if isinstance(value, list):
+                raise SpecError(f"{by.at}: constants: c.{name} is a list, and a group changes one number alone")
             numbers = {g.name: float(g.constants[name]) for g in groups if name in g.constants}
             constants.append((name, self._column(name, numbers, f"c.{name}")))
         patterns = (*(g.patterns for g in groups), everybody)
@@ -320,7 +322,7 @@ def _nearer(key: Key, patterns: tuple[tuple[str, ...], ...]) -> bool:
     return False
 
 
-# --------------------------------------------------------------------------- what lint says
+# --------------------------------------------------------------------------- what check says
 def wrong_segments(decl: Declarations, project: ProjectDecl, made: Mapping[str, set[str]]) -> dict[str, str]:
     """What is wrong with the segments of the groups: each problem of segments.yaml -> the same at the scenario's line. A run
     that keeps no tables lets the first pass, and can't do without a group. made: the columns that steps make, by table."""
@@ -333,7 +335,7 @@ def wrong_segments(decl: Declarations, project: ProjectDecl, made: Mapping[str, 
     return {p: f"{group.at}: {p}" for group in groups for p in segments.problems(its[group.name], decl, made)}
 
 
-def lint(
+def check(
     decl: Declarations, project: ProjectDecl, steps: Collection[Touched], label: Callable[[Touched], str]
 ) -> tuple[list[str], list[Note]]:
     """What is wrong with the groups, and what to know of them: the changes that nothing reads for a person, and the steps

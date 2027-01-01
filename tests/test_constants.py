@@ -12,7 +12,7 @@ import yaml
 import choicegraph
 from choicegraph import cli
 from choicegraph.core import compile_kernels
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.settings import extends
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.status import status
@@ -89,7 +89,11 @@ def test_constants_are_numbers_and_tables_of_numbers(tmp_path):
     "text, problem",
     [
         ("a: walk\n", "not 'walk'"),
-        ("a: [1, 2]\n", "not a list"),
+        ("a: []\n", "empty list"),
+        ("a: [1, walk]\n", "not both"),
+        ("a: [WALK, NO]\n", "quote a word such as NO"),
+        ("a: [[1]]\n", "numbers or words"),
+        ("a: [1, 1]\n", "in the list twice"),
         ("a: true\n", "not True"),
         ("a: {}\n", "empty table"),
         ("a: {b/c: 1}\n", "may not hold"),
@@ -102,6 +106,79 @@ def test_a_constant_that_is_not_a_number_or_a_table_of_numbers_is_refused(tmp_pa
     (tmp_path / "constants.yaml").write_text(text)
     with pytest.raises(SpecError, match=problem):
         constants_file.read(tmp_path)
+
+
+def test_a_constant_may_be_a_list_of_numbers_or_of_words(tmp_path):
+    (tmp_path / "constants.yaml").write_text("codes: [1, 2]\nmodes: [walk, bike]\n")
+    assert constants_file.read(tmp_path) == {"codes": [1, 2], "modes": ["walk", "bike"]}
+
+
+LISTS = Constants({"short": ["walk", "bike"], "ages": [1, 2], "speed": 3})
+
+
+def listed(*utilities: str, constants: Constants = LISTS):
+    spec = parse_spec({"model": "m", "unit": "tours", "alternatives": ["a"], "utilities": list(utilities)})
+    object.__setattr__(spec, "constants", constants)
+    return compile_model(spec, {"b": 1.0})
+
+
+def test_a_list_is_read_after_in_and_a_change_of_it_changes_the_utilities():
+    tours = pl.DataFrame({"tour_id": [0, 1, 2], "mode": ["walk", "car", "bike"], "age": [1, 3, 2]})
+    ctx = DataContext({"tours": tours}, {"tours": "tour_id"})
+    model = listed("p.b * (chooser.mode in c.short)", "p.b * (chooser.age not in c.ages)")
+    assert model.bind(ctx).utilities().ravel().tolist() == [1, 1, 1]
+    other = model.with_constants({"short": ["car"], "ages": [3]})
+    assert other.bind(ctx).utilities().ravel().tolist() == [1, 1, 1]
+    assert model.with_constants({"ages": [3]}).bind(ctx).utilities().ravel().tolist() == [2, 0, 2]
+
+
+@pytest.mark.parametrize(
+    "utility, problem",
+    [
+        ("p.b * c.short", "read only after 'in'"),
+        ("p.b * (chooser.age == c.ages)", "read only after 'in'"),
+        ("p.b * (chooser.age in c.speed)", "must be a list"),
+        ("p.b * (chooser.age in c.gone)", "does not have"),
+    ],
+)
+def test_a_list_read_as_a_number_and_a_number_read_as_a_list_are_refused(utility, problem):
+    with pytest.raises(SpecError, match=problem):
+        listed(utility)
+
+
+@pytest.mark.parametrize("changes", [{"short": 1}, {"short": [1]}, {"speed": [1]}])
+def test_a_change_keeps_what_kind_of_value_a_constant_has(changes):
+    with pytest.raises(SpecError, match="is "):
+        LISTS.with_changes(changes)
+
+
+def test_a_formula_of_a_table_reads_a_list():
+    frame = pl.DataFrame({"mode": ["walk", "car"], "age": [1, 3]})
+    for formula, want in (("mode in c.short", [True, False]), ("age not in c.ages", [False, True])):
+        tree = cexpr.parse(formula)
+        assert frame.select(cexpr.to_polars(tree, None, frame.schema, LISTS)).to_series().to_list() == want
+        assert cexpr.list_misused(tree, LISTS) == ""
+    assert "must be a list" in cexpr.list_misused(cexpr.parse("age in c.speed"), LISTS)
+    assert "read only after" in cexpr.list_misused(cexpr.parse("age == c.ages"), LISTS)
+
+
+def test_a_compiled_kernel_reads_a_list_as_the_engine_does(tmp_path, monkeypatch):
+    monkeypatch.setattr(logsum_plan, "ROW_KERNEL_MIN_WORK", 0)
+    proj = named_city(tmp_path / "city")
+    path = spec_path(proj)
+    text = path.read_text()
+    assert "p.b_pass * transit_pass" in text
+    path.write_text(text.replace("p.b_pass * transit_pass", "p.b_pass * (chooser.purpose not in c.unpaid)"))
+    with (proj / "constants.yaml").open("a") as f:
+        f.write("unpaid: [school, other]\n")
+    model = stopped(proj)
+    by_engine = model.utilities()
+    spec = model.compiled.spec
+    logsum_plan.plan_logsums(spec)  # it has a kernel, which holds the words
+    _, refused = compile_kernels.find(compile_kernels.compiled_models(choicegraph.open(proj)))
+    assert not refused
+    got, want = (sort(u)["utility"].to_numpy() for u in (stopped(proj).utilities(), by_engine))
+    assert np.allclose(got, want, equal_nan=True)
 
 
 def test_a_child_project_overrides_one_name_of_its_parent_and_keeps_the_rest(tmp_path):
@@ -179,7 +256,7 @@ def test_a_constant_the_project_lacks_is_an_error_naming_the_nearest(tmp_path):
         stopped(proj)
 
 
-def test_lint_names_the_nearest_constant_and_notes_one_nothing_reads(tmp_path):
+def test_check_names_the_nearest_constant_and_notes_one_nothing_reads(tmp_path):
     proj = named_city(tmp_path / "city")
     (proj / "constants.yaml").write_text((proj / "constants.yaml").read_text() + "spare: 1\n")
     g = describe(proj)
@@ -190,7 +267,7 @@ def test_lint_names_the_nearest_constant_and_notes_one_nothing_reads(tmp_path):
     assert any(
         "reads c.bike_limt, which constants.yaml does not have; did you mean c.bike_limit" in p for p in g.problems
     )
-    assert cli.main(["lint", str(proj)]) == 1
+    assert cli.main(["check", str(proj)]) == 1
 
 
 def test_a_constant_that_only_the_specs_of_logsums_read_counts_as_read(tmp_path):
@@ -373,7 +450,7 @@ def test_two_projects_open_at_once_each_read_their_own_constants(tmp_path):
     assert not columns(older).equals(alone)
 
 
-def test_a_derived_column_of_entities_yaml_reads_constants_and_lint_checks_the_names(tmp_path):
+def test_a_derived_column_of_entities_yaml_reads_constants_and_check_checks_the_names(tmp_path):
     proj = named_city(tmp_path / "city")
     cg = choicegraph.open(proj, options={"households": 60})
     persons = cg.view("persons")

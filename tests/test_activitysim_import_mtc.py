@@ -14,7 +14,7 @@ import polars as pl
 import pytest
 import yaml
 
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.settings.parameters import cells, groups, parse
 from choicegraph.core.steps.package_files import load_package
 from choicegraph.engine import load_coefficients
@@ -192,10 +192,10 @@ def test_accessibility_is_the_asim_csv_with_the_skim_periods_named(imported):
     assert peak == "dest.RETEMPN * exp((od.SOVTOLL_TIME__AM + do.SOVTOLL_TIME__PM) * -0.05)"
 
 
-def test_mwcog_imports_whole_and_lints_clean(imported_example):
+def test_mwcog_imports_whole_and_passes_check(imported_example):
     """MWCOG's configs list no columns for their input tables, split the non-mandatory scheduling by purpose, take
     their cdap interactions as numbers and read period hours by purpose: the import still converts every row,
-    imports every model and lints clean."""
+    imports every model and passes check."""
     out, report = imported_example("prototype_mwcog")
     assert sum(m.unconverted for m in report.models) == 0
     assert not [m for m in report.models if m.note.startswith("not imported")]
@@ -210,7 +210,7 @@ def test_mwcog_imports_whole_and_lints_clean(imported_example):
 def test_mwcog_does_not_ask_the_input_file_for_columns_a_python_hook_makes(imported_example):
     """joint_tour_frequency and joint_tour_composition get the time windows' overlaps from a python hook (ActivitySim's
     preprocessor makes them from the persons' windows). The import took them for columns of the households file, so
-    entities.yaml declared them and write_tables listed them, and lint stopped the run: no file has them."""
+    entities.yaml declared them and write_tables listed them, and check stopped the run: no file has them."""
     out, _ = imported_example("prototype_mwcog")
     package = out / "packages/activitysim"
     for path in (package / "entities.yaml", package / "models/write_tables.yaml", out / "project.yaml"):
@@ -350,7 +350,7 @@ def test_a_stops_two_logsums_read_the_density_at_the_trips_own_origin(imported):
     assert stop["prepare"]["derived"]["origin_TOTPOP"] == "origin.TOTPOP"
 
 
-def test_arc_imports_whole_and_lints_clean(imported_example):
+def test_arc_imports_whole_and_passes_check(imported_example):
     """ARC's stop frequency specs do not all list the same alternatives (a segment lacks 1out_2in): the merged
     spec has 0 for the segments that lack it. Its configs have no representative hours for the tour scheduling
     logsum (tour_departure_and_duration_segments.csv), so the logsum reads each alternative's own duration."""
@@ -362,7 +362,7 @@ def test_arc_imports_whole_and_lints_clean(imported_example):
 
 
 def test_the_import_is_whole_and_makes_the_outputs_that_the_skill_names(imported):
-    """What choicegraph-import-activitysim says of prototype_mtc: a report with nothing left, lint clean, and the outputs."""
+    """What choicegraph-import-activitysim says of prototype_mtc: a report with nothing left, passes check, and the outputs."""
     skill = Path(__file__).parents[1] / "choicegraph/skills/choicegraph-import-activitysim/SKILL.md"
     report = (imported / "import_report.md").read_text()
     assert "(0 not); 0 models not imported" in report and "## What a run writes" in report

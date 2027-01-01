@@ -30,9 +30,9 @@ import polars as pl
 
 from ...errors import DataError, SpecError
 from ...yaml_lines import shown
-from ..lint import surveys
-from ..lint.graph import describe
-from ..lint.ready import missing_inputs
+from ..check import surveys
+from ..check.graph import describe
+from ..check.ready import missing_inputs
 from ..packages import depends
 from ..project import Project
 from ..reporting.colour import mark, show
@@ -88,7 +88,7 @@ def worked_out(project: ProjectDecl, cal: Calibration, say: Callable[[str], None
             except (SpecError, DataError) as exc:
                 said = str(exc)
                 raise type(exc)(said if said.startswith(cal.label) else f"{a.goal.where}: {said}") from None
-    # The browser app asks again when a file of the project changes. If one were written while another cannot be made, or
+    # The app asks again when a file of the project changes. If one were written while another cannot be made, or
     # again as it was, it would work them out without end.
     for file, csv in csvs.items():
         if not file.is_file() or file.read_bytes() != csv:

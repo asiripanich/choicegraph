@@ -72,7 +72,7 @@ def refs_of(term: Term) -> list[Ref]:
     found: dict[Ref, None] = {}
     inside: set[ast.AST] = set()
     for node in ast.walk(tree):  # from the outside in, so p.x[k] comes before its p.x
-        ref = None if node in inside else _ref_at(node)
+        ref = None if node in inside else ref_at(node)
         if ref is not None:
             inside.update(ast.walk(node))
             found[ref] = None
@@ -80,8 +80,8 @@ def refs_of(term: Term) -> list[Ref]:
     return sorted(found, key=lambda r: order.get(r.name, len(order)))
 
 
-def _ref_at(node: ast.AST) -> Ref | None:
-    """The coefficient an expression is, as refs_of gives it."""
+def ref_at(node: ast.AST) -> Ref | None:
+    """The coefficient an expression is, as refs_of gives it; None for anything else."""
     if not is_coefficient(node):
         return None
     keys: list[ast.expr] = []
@@ -105,7 +105,7 @@ class _Cells:
         for r, row in enumerate(view.rows):
             try:
                 patterns = index_patterns(row.index)
-            except SpecError:  # lint says so
+            except SpecError:  # check says so
                 continue
             for keys in patterns:
                 self.index.setdefault(row.name, []).append((keys, r))
@@ -441,7 +441,7 @@ def _effect_json(term: Term, ref: Ref, view: ModelView, alternatives: list[str],
         return every.text if every is not None else "0"
 
     def is_ref(node: ast.AST) -> bool:
-        return _ref_at(node) == ref
+        return ref_at(node) == ref
 
     effect: Effect = effect_of(tree, is_ref, sign_of, names.yes_no)
     return {**asdict(effect), "off": untouched(tree, is_ref, alternatives, define)}

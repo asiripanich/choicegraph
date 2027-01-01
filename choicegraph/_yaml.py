@@ -1,7 +1,7 @@
 """YAML reading for the whole package, and the YAML that an import writes: libyaml's C code where PyYAML has it.
 
 The C parser builds the same Python objects as ``yaml.safe_load`` about ten times
-faster, which matters because a project's lint reads every spec and package file.
+faster, which matters because a project's check reads every spec and package file.
 """
 
 from __future__ import annotations

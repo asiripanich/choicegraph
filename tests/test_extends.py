@@ -8,8 +8,8 @@ import yaml
 
 import choicegraph
 from choicegraph.cli import main
+from choicegraph.core.check.graph import describe
 from choicegraph.core.choices.reasons import NONE
-from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings import extends
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
@@ -31,7 +31,7 @@ def test_a_child_holds_only_project_yaml_and_gets_the_parents_packages_and_adapt
     assert decl.origins["options.households"] == "project.yaml" and decl.origins["options.firms"] == str(parent)
     assert decl.option_sources["firms"] == str(parent)
     assert not extends.report(decl.chain, decl.packages)[1:]  # nothing replaced
-    assert main(["lint", str(child)]) == 0
+    assert main(["check", str(child)]) == 0
 
 
 def test_a_key_the_child_sets_replaces_the_parents_whole_except_options_and_inputs(tmp_path, parent):

@@ -37,13 +37,12 @@ MODELS = ROOT / "choicegraph/extensions/activitysim/projects/mtc/packages/activi
 CALIBRATED = HERE / "calibrated"
 DEFAULT_HOUSEHOLDS = 50_000
 LOCATIONS = ("activitysim.school_location", "activitysim.workplace_location")
-# How school and work place location find their shadow prices, by method: what each says of the MTC starter's
-# settings, which stay where it says nothing (null takes one out: expected has no fail_threshold, and rounds of its
-# own). ctramp is left out: it needs size terms of log(1 + supply), which the MTC models do not have
+# How school and work place location find their shadow prices, by method: one that is named starts from its own defaults,
+# so the two of ActivitySim say the numbers that the MTC starter has. ctramp is left out: it needs size terms of log(1 + supply), which the MTC models do not have
 SHADOW_PRICING: dict[str, dict] = {
-    "expected": {"method": "expected", "max_iterations": None, "fail_threshold": None},
-    "simulation": {"method": "simulation"},
-    "daysim": {"method": "daysim"},
+    "expected": {"method": "expected"},
+    "simulation": {"method": "simulation", "max_iterations": 10, "fail_threshold": 1},
+    "daysim": {"method": "daysim", "max_iterations": 10, "fail_threshold": 1},
 }
 # A term of work place location for each part of the region that a job is in, by the part its worker lives in
 # (persons.home_area of calibrated/entities.yaml), so that the commutes between them can be calibrated

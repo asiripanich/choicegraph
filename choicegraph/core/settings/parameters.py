@@ -46,7 +46,7 @@ MOVE = (-5.0, 5.0)  # of a number, unless the entry says another
 DECIMALS = 6  # of a shift, as it is written
 DIGITS = 10  # of a tie, as it is written: a coefficient of a large variable is far below any fixed number of decimals
 UNAVAILABLE = 999.0  # a cell at or beyond -999 or 999 switches an alternative off: it is never picked up
-_PATTERN = re.compile(r"^\s*([^\[\]\s]+)\s*(?:\[(.*)\])?\s*$")
+_PATTERN = re.compile(r"^\s*([^\[\]\s]+)(?:\s*\[(.*)\])?\s*$")
 
 
 @dataclass(frozen=True)
@@ -308,6 +308,11 @@ class Cells:
         for cell in self.all:
             for name in {cell.name, *(n.strip() for n in cell.name.split("|"))}:
                 self._by_name.setdefault(name, []).append(cell)
+        # a cell by itself as the file writes it, where no cell of its name is for several keys: an import names thousands so
+        self._alone: dict[str, list[Cell]] = {}
+        for its in self._by_name.values():
+            if not any(set(c.name + c.index + c.alt) & set("*?[]|.") for c in its):
+                self._alone.update({c.written: [c] for c in its if c.index or c.alt})
 
     @property
     def names(self) -> set[str]:
@@ -316,6 +321,8 @@ class Cells:
 
     def pick(self, pattern: Pattern, where: str) -> list[Cell]:
         """The cells of a pattern; an error that starts with `where` when it picks none."""
+        if not pattern.regex and pattern.text in self._alone:
+            return [*self._alone[pattern.text]]
         m = None if pattern.regex else _PATTERN.match(pattern.text)
         plain = m is not None and not set(m[1]) & set("*?[]|")
         hit = [c for c in (self._by_name.get(m[1], []) if m and plain else self.all) if _matches(pattern, c)]

@@ -43,7 +43,7 @@ from .chunks import all_at_once, bound_chunks
 if TYPE_CHECKING:
     from ..steps.step_context import StepContext
 
-_TARGET = re.compile(r"^\s*([A-Za-z_]\w*)\s*(?:\[(.*)\])?\s*$")
+_TARGET = re.compile(r"^\s*([A-Za-z_]\w*)(?:\s*\[(.*)\])?\s*$")
 ALT = "_alt"
 
 
@@ -75,7 +75,7 @@ class EntityChoice:
         return self.spec.name
 
     def reads(self) -> dict[str, set[str]]:
-        """What the model reads, for lint and the graph: chooser and alternative
+        """What the model reads, for check and the graph: chooser and alternative
         attributes, namespaces and measures."""
         alt, chooser, other = set(), set(), set()
         for r in self.spec.requires():

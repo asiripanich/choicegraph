@@ -12,11 +12,11 @@ project changes until you accept it.
 coefficient does to every target, and moves them all at once. The adjustment by `ln(target / model)` is there too, as
 [a method](calibration-file.md#the-log-ratio-adjustment).
 
-Set it up [in the browser app](ui-run.md#set-one-up) with no file to write, or write one file, `calibrations/NAME/calibration.yaml`, with the target CSVs beside it, or the name of
+Set it up [in the app](ui-run.md#set-one-up) with no file to write, or write one file, `calibrations/NAME/calibration.yaml`, with the target CSVs beside it, or the name of
 [your survey](calibration-targets.md#targets-from-a-survey). Then four commands:
 
 ```console
-$ choicegraph lint . --calibration work_modes    # what will move, and for which targets
+$ choicegraph check . --calibration work_modes    # what will move, and for which targets
 $ choicegraph calibrate work_modes               # find the shifts, run them, report
 $ choicegraph compare work_modes                 # what else moved, beside the base run
 $ choicegraph calibrate work_modes --accept      # make the result the project's own
@@ -27,9 +27,9 @@ $ choicegraph calibrate work_modes --accept      # make the result the project's
 | [Targets, and how far to trust them](calibration-targets.md) | several targets at once, targets from a survey or from any number a run gives, and how sure a result is |
 | [Calibrate to traffic counts](calibration-counts.md) | the vehicles counted on the roads as targets, with a trial |
 | [The calibration file](calibration-file.md) | every key, row patterns, methods, how it works, all limitations, time and memory |
-| [The browser app](ui-run.md#a-calibration) | the same with buttons: set it up, follow each pass, read the report and accept its numbers |
+| [The app](ui-run.md#a-calibration) | the same with buttons: set it up, follow each pass, read the report and accept its numbers |
 
-[![A calibration running in the browser app: a bar for each pass, with 16, 23 and 24 of 27 target rows met, and pass 4 running](https://cg.amarin.dev/stable/_images/ui-calibrate.png)](ui-run.md#a-calibration)
+[![A calibration running in the app: a bar for each pass, with 16, 23 and 24 of 27 target rows met, and pass 4 running](https://cg.amarin.dev/stable/_images/ui-calibrate.png)](ui-run.md#a-calibration)
 
 ## How to
 
@@ -88,18 +88,18 @@ Here 41 cells move as 5 shifts.
 ### 2. Check it
 
 ```console
-$ choicegraph lint . --calibration work_modes
+$ choicegraph check . --calibration work_modes
 ```
 
-Lint loads no data. It says how many cells will move, which steps a pass runs, and which models each target is worked
+`check` loads no data. It says how many cells will move, which steps a pass runs, and which models each target is worked
 out from. It writes `calibrations/work_modes/parameters.csv`: every cell that may move, with its value, its limits and
 its targets. Read that file before a long calibration.
 
 <details>
-<summary>What lint prints, and what to read in it</summary>
+<summary>What `check` prints, and what to read in it</summary>
 
 ```console
-$ choicegraph lint . --calibration work_modes
+$ choicegraph check . --calibration work_modes
 calibrations/work_modes/calibration.yaml: 5 shifts on 41 cells of tour_mode_choice.csv
 calibrations/work_modes/calibration.yaml: a pass reruns from school_location and stops after atwork_subtour_mode_choice; the pass kept runs on to the end and is saved; 9 steps read a changed file: activitysim.school_location, activitysim.workplace_location, activitysim.mandatory_tour_scheduling_work, activitysim.mandatory_tour_scheduling_school and 5 more
 calibrations/work_modes/calibration.yaml: target work_tour_modes: 20 rows, worked out from the probabilities of tour_mode_choice, atwork_subtour_mode_choice
@@ -166,7 +166,7 @@ In `runs/work_modes/calibration/`, which stays when the scenario is run again, u
 | `report.html` | the picture above, the shifts, the cells, the passes and the watched summaries |
 | `shifts.csv` | each shift: its value, its limits, whether it ended at a limit, how many cells it moves, and [how far off it could be](calibration-targets.md#does-anything-hold-this-shift) (`newton` only) |
 | `cells.csv` | each cell: model, the CSV that gives its value, name, index, alternative, value before and after |
-| `parameters.csv` | the table lint writes: each cell with its bounds, group, linked targets and `link:` rows |
+| `parameters.csv` | the table `check` writes: each cell with its bounds, group, linked targets and `link:` rows |
 | `targets.csv` | each target row: the target, the tolerance used (`tolerance`) and the one you wrote (`asked`), its [observations and error](calibration-targets.md#how-sure-is-a-target) (`count`, `n`, `error`, `use`), value and gap before and after, inside or not, calibrated or only reported, and the value the saved run drew |
 | `passes.csv` | each pass: rows inside, the furthest gap, seconds, and the model calls of its solve |
 | `sensitivity.csv` | what one unit of each shift does to each target row, at the shifts kept (`newton` only) |
@@ -255,7 +255,7 @@ model the shifts change.
 | allow more passes than the first time | `--resume --passes 10`: ten in all, the ones done included |
 | go on after a target, a tolerance or a limit was changed | `--resume`: it starts over, and tries the best shifts so far in its second pass |
 
-`--sample` and the other options of the run are the ones it had. In the [browser app](ui-run.md#a-calibration) the same is a
+`--sample` and the other options of the run are the ones it had. In [the app](ui-run.md#a-calibration) the same is a
 button: **Carry on from pass 2**.
 
 A stopped or failed calibration puts the last result, its scenario and its saved run, back as it was, and you can still accept that
@@ -322,7 +322,7 @@ $ choicegraph calibrate NAME [PROJECT] [--passes N] [--name RUN] [--cores N]
               [--sample 10%] [--inputs-dir FOLDER] [--skims-dir PATH] [--option key=value]
 $ choicegraph calibrate NAME [PROJECT] --resume [--passes N] [--name RUN]
 $ choicegraph calibrate NAME [PROJECT] --accept [--name RUN]
-$ choicegraph lint [PROJECT] --calibration NAME
+$ choicegraph check [PROJECT] --calibration NAME
 ```
 
 [The command line](https://cg.amarin.dev/stable/cli.html#calibrate) explains each option. The settings of `project.yaml` and `local.yaml` hold for a calibration

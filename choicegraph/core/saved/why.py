@@ -227,16 +227,7 @@ def _overall(asked: Asked) -> Explanation:
 
 
 def _group(asked: Asked, option: str, top: int) -> Explanation:
-    """How the choosers that took an option differ from those that could have and did not."""
-    assert asked.inside is not None
-    group, notes = apart(asked, option)
-    text = why_words.group_table(group) if asked.detail else why_words.group(group, top)
-    took = asked.choices.filter(pl.col("option").is_in(asked.inside))
-    return explanation([text], "\n", notes, group.terms, took)
-
-
-def apart(asked: Asked, option: str) -> tuple[why_words.Group, list[str]]:
-    """The numbers behind `_group`, and what to say of them. option: what the options asked about are called."""
+    """How the choosers that took an option differ from those that could have and did not. option: what the options asked about are called."""
     assert asked.inside is not None
     is_in = pl.col("option").is_in(asked.inside)
     sides = [asked.choices.filter(is_in), asked.choices.filter(~is_in)]
@@ -248,7 +239,9 @@ def apart(asked: Asked, option: str) -> tuple[why_words.Group, list[str]]:
     ).with_columns(pl.col("weight") * pl.col("scale"))
     if any(part.height < side.height for side, part in zip(sides, some)):
         notes = [sampled(pl.concat(some), asked.choices), *notes]
-    return why_words.Group.of(asked.names, option, found, weights), notes
+    group = why_words.Group.of(asked.names, option, found, weights)
+    text = why_words.group_table(group) if asked.detail else why_words.group(group, top)
+    return explanation([text], "\n", notes, group.terms, sides[0])
 
 
 def _kept(query: LogQuery, top: int, why: str) -> Explanation:

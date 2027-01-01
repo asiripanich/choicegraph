@@ -6,14 +6,16 @@ from pathlib import Path
 
 from polars.testing import assert_frame_equal
 
+from choicegraph.core.check.graph import describe
 from choicegraph.core.launch import RunRequest
-from choicegraph.core.lint.graph import describe
 from choicegraph.core.parallel import blocks
 from choicegraph.core.parallel.block_plan import Plan, make_plan
 from choicegraph.core.parallel.hub import Outcome
 from choicegraph.core.parallel.processes import Job
 from choicegraph.core.project import Project, load
 from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.status import status
+from choicegraph.core.world.layout import Layout
 from citydata import copy_city, copy_loop
 from shadow_project import core, make, solved
 
@@ -193,6 +195,51 @@ def two_loops(project):
     return project
 
 
+# ------------------------------------------------------------------ steps that are not divided alike
+# a number that every tour takes part in, the choices of a model that ran before, and what a zone gets from every tour
+MORE_STEPS = '''
+
+def crowding(step):
+    """Whether each tour goes by bus, less the share of all that do, and how many tours go to each zone."""
+    tours = step.table("tours").select("tour_id", "commute_mode", person_id="person")
+    tours = tours.join(step.table("persons").select("person_id", zone_id="workplace_zone_id"), on="person_id")
+    step.attach("tours", tours.select("tour_id", gap=(pl.col("commute_mode") == "bus") - (pl.col("commute_mode") == "bus").mean()))
+    step.attach("zones", tours.group_by("zone_id").agg(tours_to=pl.len().cast(pl.Int64)))
+
+
+def look_back(step):
+    """What the log says of a tour's person and mode, whichever phase of the run chose it, and what its zone has."""
+    place = step.log.choices("workplace_location").select(person_id="key", zone_id="option")
+    mode = step.log.choices("commute_mode").select(tour_id="key", mode="option")
+    tours = step.table("tours").select("tour_id", person_id="person").join(mode, on="tour_id").join(place, on="person_id")
+    tours = tours.join(step.table("zones").select("zone_id", seen="tours_to"), on="zone_id")
+    step.attach("tours", tours.select("tour_id", "seen", back=pl.col("zone_id") * 10 + pl.col("mode")))
+'''
+STEPS = """  - python: steps.crowding
+    reads: [tours, persons]
+    writes: [tours.gap, zones.tours_to]
+  - python: steps.look_back
+    reads: [log, tours, persons, zones]
+    writes: [tours.back, tours.seen]
+  - model: models/way_back.yaml
+"""
+
+
+def with_steps(path, method="ctramp", late=False, **asked):
+    """shadow_with_tours and three steps more. asked: the blocks each step asks for, by its name."""
+    project = shadow_with_tours(path, method, late=late)
+    work = project / "packages" / "work"
+    edit(work / "package.yaml", more=STEPS)
+    edit(work / "steps.py", more=MORE_STEPS)
+    (work / "models" / "way_back.yaml").write_text(MODE.replace("model: commute_mode", "model: way_back"))
+    if asked:
+        edit(
+            project / "project.yaml",
+            more="steps:\n" + "".join(f"  work.{s}: {{blocks: {n}}}\n" for s, n in asked.items()),
+        )
+    return project
+
+
 # ------------------------------------------------------------------ the plan, and the processes
 def plan_of(project, **options):
     return make_plan(Project(ProjectDecl.load(project), None, build=False, options=options), describe(project, None))
@@ -256,6 +303,29 @@ def assert_same_choices(one, many) -> None:
 
 
 # ------------------------------------------------------------------ a loop in blocks
+TABLES = [("persons", "person_id"), ("tours", "tour_id"), ("zones", "zone_id")]
+
+
+def outputs(folder):
+    """The files that a run gives, but for loop.parquet, which has its name, and the list of the skipped households."""
+    files = [p for p in Layout(folder).outputs.rglob("*") if p.is_file() and p.suffix != ".parquet"]
+    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in files}
+
+
+def assert_same_run(one, folder, tables=TABLES, exact=True):
+    many = load(folder)
+    if exact:
+        assert_same_choices(one, many)
+    else:  # what several processes add up is rounded in another order
+        assert_frame_equal(*(cg.log.choices().sort("model", "key").drop("run") for cg in (one, many)))
+    for table, key in tables:
+        assert_frame_equal(one.view(table).sort(key), many.view(table).sort(key))
+    a, b = outputs(one.run_dir), outputs(folder)
+    assert a.keys() == b.keys() and [name for name in a if a[name] != b[name]] == []
+    assert one._skip.summary() == many._skip.summary()
+    assert not status(folder).stale
+
+
 def check_same_run(one, many, tables):
     for table, key in tables:
         assert_frame_equal(one.view(table).sort(key), many.view(table).sort(key))

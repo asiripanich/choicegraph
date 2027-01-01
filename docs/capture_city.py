@@ -1,5 +1,5 @@
-"""Take the pictures of the browser app that need a survey, or a small city of our own: docs/ui-estimate*.png of docs/ui-estimate.md, and
-docs/ui-summary.png, docs/ui-summary-new.png and docs/ui-segment-change.png of docs/ui-summaries.md.
+"""Take the pictures of the app that need a survey, or a small city of our own: docs/ui-estimate*.png of docs/ui-estimate.md,
+docs/ui-help.png of docs/ui-help.md, and docs/ui-summary.png, docs/ui-summary-new.png and docs/ui-segment-change.png of docs/ui-summaries.md.
 
     uv run --group browser python docs/capture_city.py OUT_DIR [CHROMIUM]
 
@@ -26,7 +26,7 @@ from surveydata import make_city, make_survey
 
 HELD = """\
 parameters:
-- {name: b_cost, rows: {tour_mode: [b_cost]}, group: one}
+- {rows: {tour_mode: '*'}, group: each}
 fixed:   # numbers of a study elsewhere
   tour_mode: ['asc[*/ferry]', 'asc[*/bus]', 'wtp_ivt[bus]', wtp_xfer, wtp_auto_time]
 """
@@ -83,6 +83,17 @@ def part(page: Page, where: Locator, path: Path) -> None:
     print(path.stem)
 
 
+def helped(camera: Camera) -> None:
+    """The Help panel beside the result, with the pictures of its videos from this folder."""
+    page, pictures = camera.page, Path(__file__).parent / "_static/video"
+    page.route("https://cg.amarin.dev/**", lambda r: r.fulfill(path=pictures / r.request.url.rsplit("/", 1)[-1]))
+    page.get_by_role("button", name="Help").click()
+    page.wait_for_function("() => document.querySelector('.help img').naturalWidth > 0")
+    page.mouse.move(2, 400)
+    camera.shoot("ui-help")
+    page.get_by_role("button", name="Close").click()
+
+
 def estimation(camera: Camera, city: Path) -> None:
     """From the survey to the fitted numbers, and what a parameters file keeps from being fitted."""
     page = camera.page
@@ -95,15 +106,14 @@ def estimation(camera: Camera, city: Path) -> None:
     camera.shoot("ui-estimate-new")
     page.get_by_role("button", name="Make the estimation").click()
     page.get_by_text("Ready.").wait_for()
-    page.get_by_role("button", name="+ Keep a number as it is").click()
-    page.get_by_role("button", name="Which of them").click()
-    stays = page.get_by_role("region", name="What stays")
-    stays.locator(".cs-chip", has_text=re.compile("ferry", re.I)).click()
+    numbers = page.get_by_role("group", name="Coefficients of Tour mode")
+    numbers.get_by_role("button", name=re.compile("Every other, Ferry")).click()
     page.wait_for_timeout(1200)
     whole(camera, "ui-estimate")
     page.get_by_role("button", name="Start the fit").click()
     page.get_by_role("button", name=re.compile("^Accept")).wait_for(timeout=120_000)
     page.set_viewport_size({"width": 1360, "height": 700})
+    helped(camera)
     page.wait_for_timeout(700)
     whole(camera, "ui-estimate-result")
     (city / "packages/travel/models/tour_mode.parameters.yaml").write_text(HELD, encoding="utf-8")
@@ -113,8 +123,8 @@ def estimation(camera: Camera, city: Path) -> None:
     camera.serve(city)
     camera.go("estimation/modes", height=1400)
     page.get_by_role("button", name="Set-up").or_(page.get_by_role("tab", name="Set-up")).first.click()
-    stays.get_by_text("Fit it", exact=True).first.wait_for()
-    part(page, stays, camera.out / "ui-estimate-held.png")
+    numbers.get_by_role("button", name="Change it for this one").wait_for()
+    part(page, numbers, camera.out / "ui-estimate-held.png")
 
 
 def summaries(camera: Camera, folder: Path) -> None:

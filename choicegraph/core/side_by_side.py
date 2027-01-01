@@ -11,8 +11,8 @@ When two do not fit, the runs go one after another, each with the whole budget a
 Runs at once share the cores evenly. What each prints goes to its own run.log; this process says when a run
 starts and ends, and prints the last lines of one that failed.
 
-A scenario that starts from another one of them goes after it. When its loop or its shadow prices start from what that run
-ended on (core.saved.warm), it waits until that has.
+A scenario that starts from another one of them waits until that has ended: it takes the steps that it does not change from
+that run (core.reuse), and its loop and its shadow prices start from what it ended on (core.saved.warm).
 """
 
 from __future__ import annotations
@@ -32,6 +32,7 @@ from ..machine import cores as _cores, interrupt
 from ..machine.locks import lock_file
 from ..machine.memory import parse_memory
 from ..machine.spawn import python
+from .check.graph import describe
 from .launch import (
     NotRun,
     base_folder,
@@ -42,10 +43,10 @@ from .launch import (
     refuse_unready,
     starts_warm,
 )
-from .lint.graph import describe
 from .parallel import budget
 from .reporting.colour import mark, show
-from .saved import runs, seeds, study_runs, warm
+from .reporting.words import note
+from .saved import review, runs, seeds, study_runs, warm
 from .saved.seeds import Record as SeedsRecord
 from .settings.project_decl import ProjectDecl
 from .settings.scenarios import is_path
@@ -85,19 +86,25 @@ class Machine:
     cores: int
     estimate_gb: float | None  # of one run (None: not known until one has finished)
     at_once: int | None = None  # --at-once: this many, whatever the estimate says
-    in_one_piece: bool = False  # --checkpoint: a run that saves them takes no --memory
+    max_workers: int | None = None  # the tuned ceiling of blocks at once (budget.ceiling), which the runs share
 
     def how_many(self, left: int, measured_gb: float | None) -> int:
         if self.at_once is not None:
             return max(1, min(self.at_once, left))
         return fit(measured_gb or self.estimate_gb, self.budget_gb, self.cores, left)
 
+    def environment(self, at_once: int) -> dict[str, str]:
+        """The variables that give a run its part of the tuned ceiling, when there is one and it is not alone."""
+        if at_once == 1 or self.max_workers is None:
+            return {}
+        return {budget.TUNED_ENV: str(max(1, self.max_workers // at_once))}
+
     def share(self, at_once: int) -> list[str]:
         """The flags that give a run its part of the cores and of the memory. A run alone has them all."""
         if at_once == 1:
             return []
         out = ["--cores", str(max(1, self.cores // at_once))]
-        if self.budget_gb is not None and not self.in_one_piece:
+        if self.budget_gb is not None:
             # never under its own estimate: it would then split itself into blocks
             out += ["--memory", f"{max(self.budget_gb / at_once, (self.estimate_gb or 0) * 1.05):.2f}"]
         return out
@@ -112,24 +119,31 @@ def _peak(folder: Path | None) -> float | None:
         return None
 
 
-def start(argv: list[str], out: IO[str] | None) -> subprocess.Popen:
+def start(argv: list[str], out: IO[str] | None, env: dict[str, str] | None = None) -> subprocess.Popen:
     """`choicegraph ARGV` in a new process; out: a file for its console, instead of this process's."""
     return subprocess.Popen(
         python("-m", "choicegraph", *argv),
         stdout=out,
         stderr=None if out is None else subprocess.STDOUT,
-        env={**os.environ, "PYTHONUNBUFFERED": "1", **({} if out is None else {"NO_COLOR": "1"})},
+        env={**os.environ, "PYTHONUNBUFFERED": "1", **({} if out is None else {"NO_COLOR": "1"}), **(env or {})},
     )
 
 
 def quiet_run(decl: ProjectDecl, memory: str | None, cores: str | None, options: Iterable[str]) -> list[str]:
-    """The command line of one of many runs, which prints nothing and keeps no checkpoint. options: as --option has them."""
-    out = ["run", str(decl.root), "--flow", decl.flow, "--quiet", "--checkpoint", "none"]
+    """The command line of one of many runs, which prints nothing; `keeps` says its checkpoints. options: as --option has
+    them."""
+    out = ["run", str(decl.root), "--flow", decl.flow, "--quiet"]
     for flag, value in (("--memory", memory), ("--cores", cores)):
         out += [flag, str(value)] if value is not None else []
     for item in options:
         out += ["--option", item]
     return out
+
+
+def keeps(others_start_from_it: bool) -> list[str]:
+    """The checkpoints of one of many runs: after each stage where the others take steps from it (core.reuse), else none.
+    A run that is asked for some runs every step itself, also those that it could take from the run of --base."""
+    return ["--checkpoint", "stages" if others_start_from_it else "none"]
 
 
 @contextlib.contextmanager
@@ -207,8 +221,9 @@ def run_all(
                 # closed when it ends
                 console: IO[str] | None = tempfile.TemporaryFile("w+", encoding="utf-8") if apart else None
                 argv = [*run.argv, *machine.share(many)]
+                shared = {"env": env} if (env := machine.environment(many)) else {}
                 with interrupt.held():  # a run that has started is one to wait for
-                    going[start(argv, console)] = (run, time.perf_counter(), console)
+                    going[start(argv, console, **shared)] = (run, time.perf_counter(), console)
             done = [p for p in going if p.poll() is not None]
             if not done:
                 time.sleep(0.05)
@@ -283,11 +298,10 @@ def run_each(args) -> int:
     todo = [run for s in several for run in _runs(args, s)]
     of = {s.name: s for s in several}
     if base is None and not args.cold:
-        _in_turn(several, todo)
+        _in_turn(several, todo, takes_steps=args.checkpoint in (None, "none"))
     alone = args.blocks is not None or args.workers is not None  # its own blocks or workers: one run at a time
     options = option_pairs(args.option, "--option")
     machine = machine_for([s.decl for s in several], options, args.memory, args.at_once, alone)
-    machine.in_one_piece = args.checkpoint not in (None, "none") or args.checkpoint_keep is not None
     if args.seeds is not None:  # last: nothing after this refuses the runs
         _set_aside(args, several)
 
@@ -316,6 +330,8 @@ def run_each(args) -> int:
     for run in todo:
         ok = mark("good", "finished") if run.code == 0 else mark("bad", f"failed (exit code {run.code})")
         show(f"  {run.what}: {ok} in {run.seconds:.0f} s, {run.folder or 'not saved'}")
+        for found in review.findings(run.folder) if run.code == 0 and run.folder else ():
+            show(f"    {note(found.text, 'warning')}")
     if args.seeds is not None and args.scenario:
         _say_base_seeds(several, base)
     return 0 if all(run.code == 0 for run in todo) else 1
@@ -387,24 +403,25 @@ def _runs(args, s: _Scenario) -> list[Run]:
     return out
 
 
-def _in_turn(several: list[_Scenario], todo: list[Run]) -> None:
-    """Let the run of a scenario wait for the one with its seed of the nearest scenario that it starts from, when it can
-    start from what that run ended on."""
+def _in_turn(several: list[_Scenario], todo: list[Run], takes_steps: bool) -> None:
+    """Let the run of a scenario wait for the one with its seed of the nearest scenario that it starts from: it takes steps
+    from that run (core.reuse), and starts from what it ended on. takes_steps: not with --checkpoint, which makes every step
+    run: only what starts from another run's road times or shadow prices waits then."""
     names, made = {s.name for s in several}, {(run.scenario, run.seed): run for run in todo}
     for s in several:
         before = next((name for name in s.starts_from if name in names), None)
-        if before is not None and starts_warm(s.decl):
+        if before is not None and (takes_steps or starts_warm(s.decl)):
             for run in (run for run in todo if run.scenario == s.name):
                 run.after = made[before, run.seed]
 
 
 def _set_aside(args, several: list[_Scenario]) -> None:
-    """Make room for the runs of the seeds, once lint has found no problem in any scenario."""
+    """Make room for the runs of the seeds, once check has found no problem in any scenario."""
     for s in several:
         options = option_pairs(args.option, "--option")
         graph = describe(args.project, package_list(args.packages), options, flow=args.flow, scenario=s.name)
         if graph.problems:
-            raise NotRun("lint found problems, so nothing was run:", graph.problems)
+            raise NotRun("check found problems, so nothing was run:", graph.problems)
         refuse_unready(graph)
     for s, replaced in zip(several, runs.prepare_each([s.folder for s in several])):
         s.replaced = replaced
@@ -445,12 +462,14 @@ def machine_for(
     """The memory and the cores that several runs share, and what one of them is estimated to take. memory, at_once:
     --memory and --at-once, None when not given. alone: each run has the machine to itself, unless --at-once is given."""
     limit = budget.settle(parse_memory(memory, "--memory"), decls[0])
+    highest = budget.ceiling(*decls[0].tuned)[0]
     budget_gb = None if limit is None else limit.gb
     if at_once is None and alone:
-        return Machine(budget_gb, _cores.available(), None, 1)
+        return Machine(budget_gb, _cores.available(), None, 1, max_workers=highest)
     counts = [budget.count_households(d, options) for d in decls]
     known = [budget.one_piece_gb(n, loop=has_loop(d)) for n, d in zip(counts, decls) if n is not None]
-    return Machine(budget_gb, _cores.available(), max(known) if len(known) == len(decls) else None, at_once)
+    estimate = max(known) if len(known) == len(decls) else None
+    return Machine(budget_gb, _cores.available(), estimate, at_once, max_workers=highest)
 
 
 def _seed(seed: int | None) -> list[str]:

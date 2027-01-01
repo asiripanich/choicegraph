@@ -10,8 +10,8 @@ import yaml
 import choicegraph
 from choicegraph import SpecError
 from choicegraph._yaml import with_names
+from choicegraph.core.check.graph import describe
 from choicegraph.core.choices.models import load_model, specs_of
-from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings import coefficient_rows
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.engine import SAMPLE_KEY, compile_model
@@ -208,7 +208,7 @@ availability: dest.jobs > 1
 
 
 def test_a_project_draws_a_sample_by_the_spec_itself_and_may_change_it_apart(tmp_path):
-    """The choices are those with the sample's own file, and lint and graph say what the sample is drawn by. The numbers
+    """The choices are those with the sample's own file, and check and graph say what the sample is drawn by. The numbers
     that draw it are the model's own, so a change of them has no other name."""
     ways = {"own": "sample: {size: 2}", "written": "sample: {size: 2, spec: place_sample.yaml}"}
     chosen, said = {}, {}
@@ -259,7 +259,7 @@ def test_the_spec_a_sample_is_drawn_by_is_kept_with_its_models(tmp_path):
     assert specs_of(load_model(tmp_path / "place.yaml"))[0].sample.drawn_by == "its own utility without its logsums"
 
 
-def test_lint_names_a_spec_that_only_the_child_has_and_no_step_reads(tmp_path):
+def test_check_names_a_spec_that_only_the_child_has_and_no_step_reads(tmp_path):
     """The starters once had a file for each sample: a copy of one in a project that extends a starter is read no more.
     So is a copy with a misspelt name. One that another file names is read, or may be."""
     copy_city(tmp_path / "city")
@@ -284,8 +284,8 @@ def test_lint_names_a_spec_that_only_the_child_has_and_no_step_reads(tmp_path):
     assert not [n for n in describe(tmp_path / "city").notes if "no step reads" in n]
 
 
-def test_lint_names_a_misspelt_csv_and_a_misspelt_package_folder_of_a_child(tmp_path):
-    """Both were copies that changed nothing, with no word from lint. What a settings file names is read, or may be."""
+def test_check_names_a_misspelt_csv_and_a_misspelt_package_folder_of_a_child(tmp_path):
+    """Both were copies that changed nothing, with no word from check. What a settings file names is read, or may be."""
     copy_city(tmp_path / "city")
     child = tmp_path / "child"
     rows = (tmp_path / "city/packages/travel/models/tour_mode.csv").read_text()

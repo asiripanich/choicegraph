@@ -13,7 +13,7 @@ you work; CI is the gate before merge.
 | `uv run pytest -n 0` | one process, for pdb or a single test |
 | `uv run pytest --runslow` | also Numba compiles and large examples; CI runs this |
 | `uv run pytest --runbenchmark` | tests that need outside data (`CHOICEGRAPH_BENCH_DATA`) |
-| `uv run pytest --browser chrome tests/test_browser.py` | the browser app, clicked in your Chrome (or `msedge`, `chromium`, `firefox`, `webkit`); after `uv sync --group browser` |
+| `uv run pytest --browser chrome tests/test_browser.py` | the app, clicked in your Chrome (or `msedge`, `chromium`, `firefox`, `webkit`); after `uv sync --group browser` |
 | `uv run ruff check .` and `uv run ruff format .` | lint and style |
 | `uv run mypy` | types |
 
@@ -52,17 +52,17 @@ compare with for cars, parking and four of the destination models. The log-likel
 GitHub Actions runs on GitHub's own runners: lint and the tests on Python 3.11 for every pull request, and the tests on 3.11, 3.12, 3.13 and 3.14 on `main`.
 The tests run on Linux and Windows each time (`ubuntu-latest` and `windows-latest`), side by side; `main` takes 3.11 and 3.14 on Windows.
 macOS (`macos-latest`) runs on `main` only, after a merge: GitHub is short of Macs, and a pull request would wait for one or fail without one.
-It is one job, on Python 3.14, that also clicks through the browser app in WebKit. So a fault that only macOS has shows after the merge.
+It is one job, on Python 3.14, that also clicks through the app in WebKit. So a fault that only macOS has shows after the merge.
 To test a branch on macOS first, start the run by hand (Actions > tests > Run workflow). A release needs a green macOS job on its exact commit.
 For a pull request, the tests on Linux and Windows are split over two and four machines, so each job runs a part of them. `uv run pytest --runslow --part 2/4` runs the same part on yours.
-The browser app has jobs of its own on Linux and Windows (`browser.yml`).
+The app has jobs of its own on Linux and Windows (`browser.yml`).
 On a pull request the first job that fails stops the others of its workflow: lint and the tests are one workflow, the browsers another. GitHub shows a stopped job
 as cancelled, which is not a pass: repair the one that failed, or press "Re-run failed jobs", which runs the stopped ones again too. On `main` every job goes on to
 the end. A new push to a pull request stops the round of the one before.
 `nightly.yml` fits the estimation example at night. It skips a night when nothing but documentation changed on `main` since the last
 run that passed, so a failed night is run again until it passes. You can also start it by hand (Actions > nightly > Run workflow).
 A pull request that changes only documentation gets the strict docs build, the lint and the tests that read the docs instead.
-Before a release is uploaded to PyPI, its wheel is installed in a new environment and makes and lints a starter project.
+Before a release is uploaded to PyPI, its wheel is installed in a new environment and makes and checks a starter project.
 `scripts/container_checks.sh` runs the same lint and test jobs on your own machine.
 
 </details>
@@ -83,21 +83,22 @@ Before a release is uploaded to PyPI, its wheel is installed in a new environmen
 <details>
 <summary>Docs</summary>
 
-`uv sync --group docs`, then
+`uv sync --group docs` (Python 3.13 or later: add `--python 3.13` if yours is older), then
 `uv run sphinx-build -W --keep-going -b html docs docs/_build/html`. Pages lead with a
 picture or a two-sentence summary and keep the detail in collapsed blocks like this one.
 
 **A page answers one question.** `tests/test_docs_length.py` fails when a page shows over 2,500 words, not counting code and collapsed
 blocks. Then move what fewer readers need to a page under it, with a hidden `toctree` at the end of the parent. Reference pages, which
 people search and don't read through, are named in the test. **An address never changes**: where a section moves to another page, leave
-`(old-heading)=` above the line that links there, so that old links still land.
+`(old-heading)=` above the line that links there, so that old links still land. Where the other page has that very label, write
+`<span id="old-heading"></span>` in the line instead: Sphinx refuses a label that two pages have.
 
 **A new feature goes in three places:** its guide, `CHANGELOG.md`, and, when it is one of a release's main features, a section under
 [What's new](../whats-new/index.md) (`docs/whats-new/0.3.md` for 0.3). A section says what the feature lets a user do, plays its video
 (a `clips` block with the video's name in `docs/_videos.py`), and ends with how to try it. The build stops when a video is
 in that table and on no page of What's new. A new release's page goes first in the menu list at the end of `docs/whats-new/index.md`.
 
-The page that [runs a model in your browser](../in-your-browser.md) is made by `uv run python scripts/ui_tab/build.py` in `docs/_generated/in-your-browser`,
+The page of [the no-install version](../in-your-browser.md) is made by `uv run python scripts/ui_tab/build.py` in `docs/_generated/in-your-browser`,
 and the site serves it at `in-your-browser/`. `docs.yml` does that before it builds the site; a build without it is complete but for that page, whose links
 then lead nowhere. It downloads ActivitySim's example data (18 MB) and the shapes of its zones (7 MB).
 
@@ -109,20 +110,59 @@ then lead nowhere. It downloads ActivitySim's example data (18 MB) and the shape
 :file: ../_generated/showcase/release-flow.html
 ```
 
-1. **Open the release pull request:** the version in `pyproject.toml`, the date in `CHANGELOG.md`, and the release's description in
-   `.github/release-notes/X.Y.Z.md`, a copy of `TEMPLATE.md` beside it.
-2. **Merge it, and wait for the full tests** on that commit, macOS too. When only documentation changed last, start them by hand (Actions > tests > Run
-   workflow). Merge nothing else until the release is out.
-3. **The maintainer starts the workflow** [release draft](https://github.com/asiripanich/choicegraph/actions/workflows/release-draft.yml)
-   on `main`, with the version. It makes a draft release from the notes and prints its address. It stops when `pyproject.toml` has
-   another version or the tests have not passed, and it never publishes.
-4. **The maintainer reads the draft and presses Publish.** The upload to PyPI and the release's docs start by themselves.
+1. **Measure the release.** On the commit that becomes it, with the new version in `pyproject.toml`
+   ([how, and the data it needs](https://github.com/asiripanich/choicegraph/blob/main/benchmarks/README.md#the-release-benchmark)):
+   `uv run python benchmarks/release/run.py COMMIT` on the maintainer's Mac, and the same with `--four-cores` on a Linux machine of 4
+   cores. It writes `docs/_benchmark.json` and puts its figures on the pages and charts, so nobody types one. Read what it leaves to you,
+   and the changed pages: the words around the figures, such as how they were measured, are still yours.
+2. **Open the release pull request** with those figures: the version in `pyproject.toml`, the date in `CHANGELOG.md`, and the release's description in
+   `.github/release-notes/X.Y.Z.md`, a copy of `TEMPLATE.md` beside it. For a new X.Y its checks fail until [the public figures](#public-figures),
+   the roadmap and the README's video are of that release. When the release holds work by others than the maintainer, its **🙏 Thanks** section
+   names each of them, with what they did and their pull request.
+3. **Merge it, and merge nothing else until the release is out.** The full tests, macOS too, and the browser tests run on that commit. When a
+   job is red or got no machine, repair it or run it again.
+4. **The draft release makes itself** once both have passed, with the notes as its description ([release draft](https://github.com/asiripanich/choicegraph/actions/workflows/release-draft.yml)).
+   It never publishes.
+5. **The maintainer reads the draft** on the [releases page](https://github.com/asiripanich/choicegraph/releases) **and presses Publish.** The
+   upload to PyPI and the release's docs start by themselves. PyPI never takes the same version twice, so a mistake after this needs a new version.
+
+**Something wrong in the draft?** Merge the repair. New notes change its description at once, and new code moves the draft when its tests have
+passed. Don't edit it on GitHub: the next update writes over that.
+
+(public-figures)=
+<details>
+<summary>The public figures</summary>
+
+`docs/_figures.yaml` holds every time and amount of memory that the README and the main pages show, with its version, machine, draw method,
+source and date. `tests/test_figures.py` holds the pages and charts to it: change a figure there and on each page that it lists.
+A figure with `from:` is the release benchmark's, and `benchmarks/release/figures.py` changes it from `docs/_benchmark.json`.
+After the release is tagged, `benchmarks/release/run.py vX.Y.Z --check` says whether its code is the code that was measured.
+
+| What fails for a new release | What to do |
+| --- | --- |
+| a figure of choicegraph's is older | measure it again, or keep it for this release: `kept: {at: "X.Y", why: ...}` |
+| the roadmap does not mark it out | mark it in `docs/roadmap.md` and `docs/_static/roadmap.svg` |
+| the README's video is older | make it again, or keep it: `readme_video:` in the same file |
+
+</details>
+
+<details>
+<summary>Which commit is released</summary>
+
+The newest commit of `main` with the version of `pyproject.toml` on which the tests and the browser tests passed. While that version is out
+already, as between two releases, the workflow does nothing. A push of only the changelog or other documentation starts no tests, so the draft stays on the
+commit before it. To release such a push too, start both by hand (Actions > tests, and Actions > browser > Run workflow).
+
+</details>
 
 <https://cg.amarin.dev> opens the docs of `dev`, which follow `main`, until 1.0 is released. From then on it opens `stable`, the latest
 release (`scripts/publish_docs.py`). The links in `README.md` name `dev` too: change `/dev/` to `/stable/` there in the release pull request of 1.0.
 The list of versions at the top left of a page leads to every other one.
 
-To correct the description of any release, change its file, merge, and run the same workflow with its version.
+GitHub Pages allows a site of 1 GB. So the latest release is published once: its files are under `stable`, and the pages of
+`https://cg.amarin.dev/X.Y.Z/` forward there. At the next release its folder gets the files back.
+
+To correct the description of a release that is out, change its file, merge, and start the same workflow by hand with its version.
 
 <details>
 <summary>What the notes look like</summary>
@@ -179,7 +219,7 @@ Look at it in both themes before you open the pull request, and check that no te
 <details>
 <summary>Take the pictures of the app again</summary>
 
-When a screen of the browser app changes, its pictures are out of date. One command takes them all: it makes the projects, runs them, opens
+When a screen of the app changes, its pictures are out of date. One command takes them all: it makes the projects, runs them, opens
 the app and clicks to each screen.
 
 ```console

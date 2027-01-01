@@ -17,7 +17,7 @@ from ..errors import SpecError
 from .runner import summarise
 
 if TYPE_CHECKING:
-    from ..core.lint.graph import SystemGraph
+    from ..core.check.graph import SystemGraph
 
 ROWS = 300  # rows of a table sent to the page
 
@@ -123,6 +123,7 @@ def _seeds_view(root: Path, name: str, folder: Path, graph: "SystemGraph | None"
         "seeds": len(done),
         "steps": steps,
         "summaries": [],
+        "found": _found(folder, steps),
         **{k: first[k] for k in ("stale", "gone", "error")},
     }
 
@@ -154,13 +155,27 @@ def run_view(root: Path, name: str, graph: "SystemGraph | None" = None) -> dict:
         except (SpecError, OSError, KeyError, ValueError) as exc:
             stale["error"] = str(exc)
     keep = ("status", "started", "ended", "seconds", "peak_gb", "message", "seed", "flow", "choicegraph")
+    steps = _steps(folder)
     return {
         "name": name,
         "meta": {k: meta.get(k) for k in keep if meta.get(k) is not None},
         "scenario": (meta.get("scenario") or {}).get("name")
         if isinstance(meta.get("scenario"), dict)
         else meta.get("scenario"),
-        "steps": _steps(folder),
+        "steps": steps,
         "summaries": summaries,
+        "found": _found(folder, steps),
         **stale,
     }
+
+
+def _found(folder: Path, steps: list[dict]) -> list[dict]:
+    """What looks wrong in a run (core.saved.review), a line of the Results screen each. open: the step of the model that it
+    is about, which the line opens; steps: those of the run."""
+    from ..core.saved import review
+
+    ids = {s["name"]: f"{s['package']}.{s['name']}" for s in steps}
+    return [
+        {"says": f.says, "do": f.do, "open": ids.get(f.step) if f.code == review.CROWDED else None}
+        for f in review.findings(folder)
+    ]

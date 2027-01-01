@@ -11,9 +11,9 @@ from polars.testing import assert_frame_equal
 import choicegraph
 from choicegraph import SkimStore
 from choicegraph.cli import main
+from choicegraph.core.check.graph import describe
 from choicegraph.core.compare_many import region
 from choicegraph.core.dashboard.board import Board
-from choicegraph.core.lint.graph import describe
 from choicegraph.core.project import Project
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.status import status
@@ -300,11 +300,11 @@ def test_the_times_of_scenarios_on_each_other_are_those_of_one_file():
     assert over.in_one(None) == over.in_one(names) == {"*": 1.1}
 
 
-def test_lint_finds_a_pattern_that_fits_no_skim_or_one_that_a_step_writes(loop, tmp_path):
+def test_check_finds_a_pattern_that_fits_no_skim_or_one_that_a_step_writes(loop, tmp_path):
     scenario(loop, "typo", {"times": {"bus_faer": 2}})
     said = "scenarios/typo.yaml:2: skims: times: 'bus_faer' fits no skim; closest: bus_fare"
     assert any(p.startswith(said) for p in describe(loop, scenario="typo").problems)
-    with pytest.raises(SpecError, match="'bus_faer' fits no skim"):  # without lint, once a model reads the skims
+    with pytest.raises(SpecError, match="'bus_faer' fits no skim"):  # without check, once a model reads the skims
         choicegraph.open(loop, scenario="typo", options={"households": 20}).simulate()
 
     scenario(loop, "roads", {"times": {"car_*": 2}})

@@ -1,5 +1,5 @@
-"""What a run needs and does not find on this machine: lint says it and passes, a run and the browser app say it before any
-step, with the command that brings it (core.lint.ready, `fetch:` of project.yaml)."""
+"""What a run needs and does not find on this machine: check says it and passes, a run and the app say it before any
+step, with the command that brings it (core.check.ready, `fetch:` of project.yaml)."""
 
 import json
 import sys
@@ -8,9 +8,9 @@ import polars as pl
 import pytest
 
 from choicegraph.cli import main
+from choicegraph.core.check import ready
+from choicegraph.core.check.graph import describe
 from choicegraph.core.launch import NotRun, RunRequest, execute
-from choicegraph.core.lint import ready
-from choicegraph.core.lint.graph import describe
 from choicegraph.errors import SpecError
 from choicegraph.extend import ExtensionStep, Library
 from choicegraph.extensions import activitysim
@@ -118,9 +118,9 @@ def test_skims_are_asked_for_only_when_a_step_reads_them(tmp_path):
     assert [t.text for t in lacks(tmp_path)] == ["missing: inputs/made"]
 
 
-def test_lint_passes_and_a_run_stops_before_it_makes_a_folder(tmp_path, capsys):
+def test_check_passes_and_a_run_stops_before_it_makes_a_folder(tmp_path, capsys):
     project(tmp_path, FETCH)
-    assert main(["lint", str(tmp_path)]) == 0
+    assert main(["check", str(tmp_path)]) == 0
     said = capsys.readouterr().out
     assert "not on this machine yet, and a run needs it:" in said and "To bring the survey, run:" in said
     assert "no problems" in said
@@ -128,7 +128,7 @@ def test_lint_passes_and_a_run_stops_before_it_makes_a_folder(tmp_path, capsys):
         execute(RunRequest(tmp_path, compile=False))
     assert not (tmp_path / "runs").exists()
     (tmp_path / "packages/travel/steps.py").write_text("", encoding="utf-8")
-    with pytest.raises(NotRun, match="lint found problems") as stopped:
+    with pytest.raises(NotRun, match="check found problems") as stopped:
         execute(RunRequest(tmp_path, compile=False))
     assert "To bring the survey, run" in stopped.value.problems[-1]
 
@@ -182,4 +182,4 @@ def test_the_app_shows_it_and_sees_when_the_files_arrive(tmp_path):
     assert ws.signature() != first["signature"]  # so the page reads the project again
     now = ws.project()
     assert now["to_get"] == [] and now["signature"] == ws.signature()
-    assert "zones.csv has no 'area'" in now["problems"][0]["text"]  # what lint could not read before
+    assert "zones.csv has no 'area'" in now["problems"][0]["text"]  # what check could not read before

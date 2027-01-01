@@ -47,6 +47,9 @@ _kernel.CreateFileW.argtypes = [
     *[wintypes.DWORD] * 2,
     wintypes.HANDLE,
 ]
+_kernel.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+_kernel.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+_kernel.GetSystemTimes.argtypes = [ctypes.POINTER(wintypes.FILETIME)] * 3
 
 _SYNCHRONIZE, _QUERY = 0x00100000, 0x1000  # to wait for a process, and to ask what it uses
 _STILL_GOING = 0x102  # WAIT_TIMEOUT: the wait of 0 ms was over before the process was
@@ -55,6 +58,7 @@ _SET_EVENT, _FOR_EVER = 0x0002, 0xFFFFFFFF
 _APPEND = 0x0004 | 0x0080 | _SYNCHRONIZE  # to write at the end of a file and nowhere else, and to ask its size
 _ALL_SHARE, _MADE_IF_NEEDED, _NORMAL = 0x7, 4, 0x80
 _SINCE_1601 = 11_644_473_600  # seconds from 1601, where Windows starts to count, to 1970
+_OF_PROCESSES = 0x2  # TH32CS_SNAPPROCESS
 
 
 class _ProcessMemory(ctypes.Structure):  # PROCESS_MEMORY_COUNTERS_EX2, whose last two an older Windows does not know
@@ -78,6 +82,31 @@ class _MachineMemory(ctypes.Structure):  # MEMORYSTATUSEX
         ("percent", wintypes.DWORD),
         *[(name, ctypes.c_uint64) for name in ("total", "free", "commit_limit", "commit_free")],
         *[(f"virtual_{i}", ctypes.c_uint64) for i in range(3)],
+    ]
+
+
+class _Listed(ctypes.Structure):  # PROCESSENTRY32W
+    _fields_ = [
+        ("size", wintypes.DWORD),
+        ("usage", wintypes.DWORD),
+        ("pid", wintypes.DWORD),
+        ("heap", ctypes.c_size_t),
+        ("module", wintypes.DWORD),
+        ("threads", wintypes.DWORD),
+        ("parent", wintypes.DWORD),
+        ("priority", ctypes.c_long),
+        ("flags", wintypes.DWORD),
+        ("name", wintypes.WCHAR * 260),
+    ]
+
+
+class _PowerStatus(ctypes.Structure):  # SYSTEM_POWER_STATUS
+    _fields_ = [
+        ("mains", ctypes.c_ubyte),  # 0: on battery, 1: on mains, 255: not known
+        ("battery", ctypes.c_ubyte),
+        ("percent", ctypes.c_ubyte),
+        ("saver", ctypes.c_ubyte),
+        *[(name, wintypes.DWORD) for name in ("left", "full")],
     ]
 
 
@@ -202,3 +231,34 @@ def at_the_end(path: str, flags: int) -> int:
         code = ctypes.get_last_error()
         raise OSError(0, ctypes.FormatError(code), path, code)
     return msvcrt.open_osfhandle(handle, os.O_NOINHERIT)
+
+
+def parents() -> dict[int, int]:
+    """Every process that is going, with the id of the one that started it."""
+    listing = _kernel.CreateToolhelp32Snapshot(_OF_PROCESSES, 0)
+    if listing in (None, wintypes.HANDLE(-1).value):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        entry = _Listed(size=ctypes.sizeof(_Listed))
+        found = {}
+        there = _kernel.Process32FirstW(listing, ctypes.byref(entry))
+        while there:
+            found[entry.pid] = entry.parent
+            there = _kernel.Process32NextW(listing, ctypes.byref(entry))
+        return found
+    finally:
+        _kernel.CloseHandle(listing)
+
+
+def on_battery() -> bool:
+    status = _PowerStatus()
+    return bool(_kernel.GetSystemPowerStatus(ctypes.byref(status))) and status.mains == 0
+
+
+def processor_times() -> tuple[float, float]:
+    """Seconds the processors have been idle, and seconds in all, added over the cores since Windows started."""
+    idle, kernel, user = (wintypes.FILETIME() for _ in range(3))
+    if not _kernel.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kernel), ctypes.byref(user)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    seconds = [((t.dwHighDateTime << 32) + t.dwLowDateTime) / 1e7 for t in (idle, kernel, user)]
+    return seconds[0], seconds[1] + seconds[2]  # the kernel's time holds the idle time

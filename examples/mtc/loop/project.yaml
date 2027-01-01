@@ -15,17 +15,17 @@ steps:                           # no shadow pricing: it needs more choosers per
   school_location: {shadow_pricing: null}
   workplace_location: {shadow_pricing: null}
 inputs:                          # beside the starter's
-  links: {file: network/links, python: adapters.py:region_links}
+  links: {file: network/links, python: "adapters.py:region_links"}
   transit_segments: {file: network/transit_segments}
   walk_links: {file: network/walk_links}
 map:                             # beside the starter's zones
-  nodes: inputs/network/nodes.parquet   # where the roads are, for the map of Roads and transit in `choicegraph ui`
+  nodes: inputs/network/nodes.parquet   # where the roads are, for the map of Network in `choicegraph ui`
 fetch:                           # shown when a file is not there, beside the starter's for its data
   the roads:                     # 11 MB
     files: [network/links, network/nodes]
-    command: "{python} {here}/../../../benchmarks/aequilibrae/network.py {inputs}/network/cache {inputs}/network/links.parquet"
+    command: "{python} -m choicegraph.example_data roads {inputs}/network/cache {inputs}/network/links.parquet"
   the transit lines:             # 3 MB
     files: [network/transit_segments, network/walk_links]
-    command: "{python} {here}/../../../benchmarks/aequilibrae/transit.py {inputs}/network/cache {inputs}/network"
+    command: "{python} -m choicegraph.example_data transit {inputs}/network/cache {inputs}/network"
 save:
   reasons: {households: [72220]}   # for the docs' `choicegraph explain` example

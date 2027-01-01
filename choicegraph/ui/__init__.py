@@ -1,4 +1,4 @@
-"""`choicegraph ui`: a local browser app over a project's files.
+"""`choicegraph ui`: the app, a local server and its page over a project's files.
 
 The app has no state of its own. What it shows is read from the project's files (`workspace.py`), and every
 change it makes is an edit of those files, shown as the lines it writes. The command line stays: the app
@@ -25,7 +25,7 @@ is a face on it, and nothing can be done only in the app.
     arrange.py    the order of the run, what its loops repeat, and its flows: run: of project.yaml
     entries.py    an entry put into a list of a settings file, or taken out, every other line as it is
     settings.py   the settings files of a project: one key set, or a whole file, and a setting as a row of the page
-    pages.py      the pages of settings, each a few groups of rows: Constants, How it runs, What a run keeps, This machine
+    pages.py      the pages of settings, each a few groups of rows: Constants and options, Choice simulation, Run size and speed, Saved outputs
     tables.py     the tables and what each column holds, entities.yaml: rows of the page, and one edit over the starter's
     data_page.py  the page of the data: the file of each table, the skims, the maps, and what is missing
     matching.py   which column of a file is which column of its table, the likely ones, and how an entry of inputs: says it
@@ -40,6 +40,7 @@ is a face on it, and nothing can be done only in the app.
     swapped_rows.py    the same for rows of coefficients: which are written, and which come out
     same_numbers.py    what every scenario reads, to compare before and after, and the rows that make up a difference
     promote_runs.py    the saved runs that go along, under their new names and up to date
+    own_folder.py      the folder of the project, opened in Finder or what the computer has for it, or its path to copy
     own_project.py     a scenario saved as a project of its own, with the input files or without
     left_out.py   the steps that were taken out of an owned package.yaml, by the app's own note, and how each goes back
     files.py      files as they are written: line ends, marks, and lines that others changed since
@@ -70,6 +71,5 @@ is a face on it, and nothing can be done only in the app.
     dashboard.py  runs beside a base under filters: the numbers of core.dashboard, and the segments it saves
     households.py one household of a run: its people's day and every choice behind it, in plain words (core.diary)
     network.py    what the roads and the transit lines carry, on the map of the zones
-    quiet_map.py  the quiet map that can lie under the zones: getting that of a region, and what there is to draw (core.diary.quiet)
     static/       the page: plain ES modules and vendored Preact + htm, no build step
 """

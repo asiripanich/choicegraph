@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import re
 import secrets
 import socket
 import sys
@@ -28,7 +29,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, unquote, urlparse
 
-from ..core.lint.render import GRAPH_PAGE
+from ..core.check.render import GRAPH_PAGE
 from ..core.reporting.colour import mark, show
 from ..errors import SpecError
 from . import running
@@ -39,6 +40,7 @@ from .workspace import Workspace
 STATIC = Path(__file__).parent / "static"
 # the drawing that the page of `choicegraph graph` has too, served as /static/graph/...
 SHARED = {f"graph/{name}": GRAPH_PAGE / name for name in ("graph.js", "graph.css")}
+_PLAIN = re.compile(r"[\w-][\w.-]*(?:/[\w-][\w.-]*)*")  # the name of a file under STATIC
 HOST = "127.0.0.1"
 MAX_BODY = 5_000_000  # bytes of a request: an edit of every number of a large model has one
 NOT_OPEN = error(HTTPStatus.NOT_FOUND, "this project is not open; open it from the first page")
@@ -60,7 +62,9 @@ class App(ThreadingHTTPServer):
         self.token = token or secrets.token_urlsafe(24)
         self.home = str(project.root) if isinstance(project, Workspace) else ""
         self.open: dict[str, Answers] = {self.home: Answers(project)} if isinstance(project, Workspace) else {}
-        self.start = Start(project.root.parent if isinstance(project, Workspace) else project, self.open_project)
+        self.start = Start(
+            project.root.parent if isinstance(project, Workspace) else project, self.open_project, self.bring
+        )
         self._opening = threading.Lock()
 
     @property
@@ -75,6 +79,12 @@ class App(ThreadingHTTPServer):
             if str(folder) not in self.open or not (folder / PROJECT).is_file():  # it may be gone since
                 self.open[str(folder)] = Answers(Workspace(folder))
         return f"/?token={self.token}&project={quote(str(folder), safe='')}"
+
+    def bring(self, folder: Path) -> None:
+        """Start to bring the data files of the project open in `folder`."""
+        ws = self.open[str(folder)].workspace
+        with suppress(SpecError):  # the page then has its own buttons for them
+            ws.getting.start_all(ws)
 
     @property
     def port(self) -> int:
@@ -154,6 +164,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._file(STATIC / ("start.html" if first else "index.html"))
         if url.path.startswith("/static/"):
             name = url.path[len("/static/") :]
+            if not _PLAIN.fullmatch(
+                name
+            ):  # before the disk is asked: on Windows a name can be of a file on another computer
+                return self._refuse(HTTPStatus.NOT_FOUND, "not found")
             return self._send_file(SHARED[name]) if name in SHARED else self._file(STATIC / name)
         if url.path.startswith("/api/"):
             if not self._knows(self.headers.get("X-Token", "")):

@@ -12,8 +12,8 @@ import pytest
 import choicegraph
 import choicegraph.kernels.gather
 from choicegraph import SkimStore, engine
+from choicegraph.core.check.graph import describe
 from choicegraph.core.compile_kernels import Helper, _helper_call, helpers, store_types
-from choicegraph.core.lint.graph import describe
 from choicegraph.core.tables.matrices import sum_trips
 from choicegraph.core.world.catalog import build_catalog, parse_catalog, take_scaling
 from choicegraph.data import PARALLEL_GATHER_MIN, DataContext, PeriodGroups
@@ -354,9 +354,11 @@ def test_a_kernel_names_the_large_zones_it_reads(two, monkeypatch):
     spec = parse_spec({"model": "way", "unit": "tours", "alternatives": ["a", "b"], "utilities": ["od.DIST", "do.DIST"],
         "od": {"orig": "chooser.home_zone", "dest": "chooser.dest_zone", "period": "AM", "back_period": "AM"}})  # fmt: skip
     model = compile_model(spec, {})
-    own_inputs(plan_logsums(spec), Evaluator(model, ctx, tours))
+    monkeypatch.setattr("choicegraph.skimstore.FEW", 0)  # the pages of the pairs, not the matrix
+    list(own_inputs(plan_logsums(spec), Evaluator(model, ctx, tours)))
     (out, back), there = parts.pop(), at(tours["dest_zone"])
-    assert np.array_equal(out, (homes, there)) and np.array_equal(back, (there, homes))
+    pairs = lambda a, b: set(zip(a.tolist(), b.tolist(), strict=True))
+    assert pairs(*out) == pairs(homes, there) and pairs(*back) == pairs(there, homes)
 
 
 def test_compile_builds_kernels_for_the_types_of_both_zone_levels(folders, two):
@@ -454,7 +456,7 @@ def test_trips_between_small_zones_are_summed_between_the_large_ones(two):
     assert out.zone_ids.tolist() == LARGE.tolist() and np.array_equal(m, want)
 
 
-def test_a_project_reads_writes_and_lints_two_zone_levels(folders, tmp_path):
+def test_a_project_reads_writes_and_checks_two_zone_levels(folders, tmp_path):
     """small_zones: in project.yaml, through a model step and a step that writes skims."""
     large, small = folders
     data = (

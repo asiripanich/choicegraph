@@ -25,7 +25,7 @@ import functools
 import warnings
 from dataclasses import replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypeVar
 
 import numpy as np
 import polars as pl
@@ -45,17 +45,19 @@ from ..choices.entity_choice import EntityChoice
 from ..choices.models import ExtensionModel
 from ..choices.rounds import Windowed
 from ..choices.sets import sets
-from ..choices.switch import TIMES, Switches, switches
+from ..choices.switch import Switches, switches
 from ..choices.weigh import Weighed, weigh
 from ..packages.decl import STREAM_CHUNK_MB, PackageDecl
 from ..packages.extensions import Kind, find_kind
+from ..tables import constants as constants_file
 from .steps import ModelStep
 
 if TYPE_CHECKING:
-    from collections.abc import Collection, Iterator, Sequence
+    from collections.abc import Callable, Collection, Iterator, Sequence
 
     from ..project import Project
 
+T = TypeVar("T")
 CHOICE = "choice_id"  # numbers the choices of a model that chooses several times for one row (Kind.seen)
 MAX_CELLS = 20_000_000  # chooser x zone cells utilities() or probabilities() will return in one table
 
@@ -849,6 +851,11 @@ class ModelCall:
         keys = choices["key"].implode()
         return Weighed.together(self._each(lambda b: weigh(b, choices, inside, rivals, stream), keys))
 
+    def each(self, keys: pl.Series, make: Callable[[BoundModel], T], terms: bool = True) -> list[T]:
+        """make(bound) for each part of the model bound on the choosers with these keys, which may hold a few others too: those whose
+        choices theirs go by. terms: False where make asks for no term of the utility, only for what they add up to."""
+        return self._each(make, keys.implode(), terms=terms)
+
     def options(self, of: pl.Series) -> tuple[list[int], pl.DataFrame | None]:
         """What the choice log stores for each option of the model, and the rows that say what they are, by the option in the
         first column, where the model has them in a table. of: the keys of its choosers, whose first is asked where it is
@@ -868,10 +875,10 @@ class ModelCall:
         table, key = data.table(name), data.id_column(name)
         return options.tolist(), table.select(key, pl.all().exclude(key))
 
-    def sets(self, choices: pl.DataFrame, lines: Sequence[Collection[int]], least: float) -> pl.DataFrame:
-        """Which lines of options the choosers of these choices of the log (key, option) had, and which had at least this
-        chance (core.choices.sets)."""
-        some = lambda b: sets(b, choices, lines, least)
+    def sets(self, choices: pl.DataFrame, lines: Sequence[Collection[int]], leasts: Sequence[int]) -> pl.DataFrame:
+        """Which lines of options the choosers of these choices of the log (key, option) had, and which had at least each of
+        these chances, in percent (core.choices.sets)."""
+        some = lambda b: sets(b, choices, lines, leasts)
         return pl.concat(self._each(some, choices["key"].implode(), chunks=True))
 
     def switches(
@@ -879,7 +886,6 @@ class ModelCall:
         choices: pl.DataFrame,
         change: dict[str, float] | None = None,
         turns: bool = False,
-        stops: Sequence[float] = TIMES,
     ) -> Switches:
         """These choices of the log (key, option, prob, margin) made again with the run's own random draws and parts of the
         utility that count for more or less (core.choices.switch)."""
@@ -887,7 +893,7 @@ class ModelCall:
             raise SpecError(f"{self.spec.name}: a choice among entities cannot be made again")
         stream = self.project.streams.step(self.spec.name)
         keys = choices["key"].implode()
-        return Switches.together(self._each(lambda b: switches(b, choices, stream, change, turns, stops), keys))
+        return Switches.together(self._each(lambda b: switches(b, choices, stream, change, turns), keys))
 
     def with_coefficients(self, changes) -> ModelCall:
         """The same call with other coefficients, with utilities computed again without reading the tables or
@@ -926,7 +932,12 @@ class ModelCall:
                 f"{self.spec.name}: a call on a model whose choosers choose together takes no other constants yet"
             )
         new = self.compiled.with_constants(changes)
-        return self._again(new, coef_edit.changed_names(self.compiled.constants, new.constants))
+        was = self.compiled.spec.constants
+        assert was is not None
+        lists = {
+            constants_file.parameter(name) for name in changes if was.members(name) is not None
+        }  # they have no rows
+        return self._again(new, coef_edit.changed_names(self.compiled.constants, new.constants) | lists)
 
     def _again(self, new: CompiledModel, changed: set[str]) -> ModelCall:
         """This call with `new` in place of its compiled model, and what it computed kept where it does not
@@ -980,6 +991,15 @@ class ModelCall:
 
 
 # ---------------------------------------------------------------------------- opening
+def alone(model: Any, kind: Kind | None) -> bool:
+    """Whether the choices of a step's model can be worked out apart from the step (`Project.model`)."""
+    if isinstance(model, EntityChoice):
+        model = model.spec
+    elif kind is not None and kind.again is not None and isinstance(model, ExtensionModel) and model.member is not None:
+        model = model.member
+    return isinstance(model, ChoiceModel) and (kind is None or kind.called)
+
+
 def open_call(
     project: Project, name: str, sample: int | str | None, shadow: Any = "run", survey: bool = False
 ) -> ModelCall:

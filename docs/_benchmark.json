@@ -1,0 +1,55 @@
+{
+ "version": "0.7.0",
+ "commit": "56cf056d63984db108a5fa74359ea675d32e3825",
+ "code": "fc34bb285b2c2627",
+ "laptop": {
+  "date": "2027-01-01",
+  "machine": "Apple M3 Pro laptop, 11 cores, 36 GB, macOS",
+  "python": "3.14.10",
+  "flags": "--cores 8 --workers 8 --memory 32",
+  "regions": {
+   "bay_area": {
+    "households": 2875192,
+    "seconds": 273.2,
+    "own_gb": 25.3,
+    "skims_gb": 3.02,
+    "total_gb": 28.15,
+    "runs": [
+     {
+      "seconds": 283.9,
+      "own_gb": 25.33,
+      "skims_gb": 3.01,
+      "total_gb": 28.22
+     },
+     {
+      "seconds": 273.2,
+      "own_gb": 25.3,
+      "skims_gb": 3.03,
+      "total_gb": 28.15
+     },
+     {
+      "seconds": 272.0,
+      "own_gb": 23.78,
+      "skims_gb": 3.02,
+      "total_gb": 26.66
+     }
+    ]
+   },
+   "san_diego": {
+    "households": 1276883,
+    "seconds": 1798.4,
+    "own_gb": 27.64,
+    "skims_gb": 23.55,
+    "total_gb": 40.32,
+    "runs": [
+     {
+      "seconds": 1798.4,
+      "own_gb": 27.64,
+      "skims_gb": 23.55,
+      "total_gb": 40.32
+     }
+    ]
+   }
+  }
+ }
+}

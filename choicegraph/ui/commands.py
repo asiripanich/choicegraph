@@ -24,7 +24,7 @@ What the form sends (POST run):
     start        what scenarios start from: a saved run (--base), or :cold (--cold); empty: the run of the project as it is
     mode         fractional: shares in place of one choice for each person
     options      {name: value} of the project's own options, for these runs alone; an empty value: as the project says
-    from, name, cores, checkpoint                `choicegraph run --from` instead: the saved run to carry on from (carry.py)
+    from, name, memory, workers, cores, checkpoint    `choicegraph run --from` instead: the saved run to carry on from (carry.py)
     calibration, name, sample, passes, cores, options, resume    `choicegraph calibrate` instead
     find         `choicegraph find` instead: {what, low, high, until, value, is, within, runs, again}
     split        {run, base, again}: `choicegraph compare RUN --parts` instead, asked for in Results
@@ -45,6 +45,7 @@ from ..core.launch import parse_workers
 from ..core.saved import runs, seeds, warm
 from ..core.settings import options as project_options, scenarios, studies
 from ..core.settings.project_decl import ProjectDecl
+from ..core.settings.save import AUTO
 from ..core.world.store import parse_sample
 from ..errors import ChoicegraphError, SpecError
 from ..machine import cores
@@ -54,7 +55,7 @@ from .settings import text_of
 
 BASE = "base"  # the project as it is
 COLD = ":cold"  # of `start`: afresh, as the project's own run did
-ONE_PROCESS = "a browser tab has one process: {}. choicegraph on your own computer does all of these"
+ONE_PROCESS = "the no-install version has one process: {}. Once installed, choicegraph does all of these"
 NAME_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-")
 
 
@@ -176,7 +177,8 @@ def _typed(words: Iterable[str]) -> str:
 # ---------------------------------------------------------------------------- the commands
 def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
     """The commands of what the form was given, in the order that they go. several: whether there may be processes side by side;
-    a browser tab has one, so there each run is a command of its own."""
+    a browser tab has one, so there each scenario is a command of its own, and its seeds go one after the other
+    (scripts/ui_tab/tab.py)."""
     if _text(args, "calibration"):
         return [_calibration(root, args)]
     if args.get("find"):
@@ -202,16 +204,12 @@ def asked(root: Path, args: dict, several: bool = True) -> list[Command]:
             if kind not in of or not name or name.startswith("-"):
                 raise SpecError(f"{thing!r} is nothing that can be run")
     alone = len(things) == 1 and not of["study"]
-    seeds = int(_whole(args, "seeds", "Again with other seeds", 1) or 1)
+    seeds = int(_whole(args, "seeds", "Runs with other seeds", 1) or 1)
     at_once = _whole(args, "at_once", "Runs at once", 1)
     machine = _machine(args)
     whole = _text(args, "checkpoint") == "all"
-    if whole and (machine["--memory"] or machine["--workers"]):
-        raise SpecError(
-            "Places to carry on from: a run that keeps them goes in one piece, so leave Memory and Blocks at once empty"
-        )
-    if not several and (seeds > 1 or of["study"] or at_once or any(machine.values())):
-        raise SpecError(ONE_PROCESS.format("one seed at a time, no study, and nothing to say of the machine"))
+    if not several and (of["study"] or at_once or any(machine.values())):
+        raise SpecError(ONE_PROCESS.format("one run at a time, no study, and nothing to say of the machine"))
     mode, own = _text(args, "mode"), _options(root, args, decl)
     if mode not in ("", "micro", "fractional"):
         raise SpecError(f"Choices: micro or fractional, not {mode!r}")
@@ -321,15 +319,15 @@ def _carried_on(root: Path, args: dict, several: bool) -> Command:
     source = _name(_value(args, "from"))
     folder = runs.run_folder(root, source)
     if not runs.is_run(folder) or not kept_places(folder):
-        raise SpecError(f"{source} is no saved run that kept places to carry on from")
+        raise SpecError(f"{source} is no saved run that kept checkpoints")
     usual = re.sub(r"-\d+$", "", source)  # of run-2 and dearer-2: run and dearer, which free_name counts on from
     name = _name(_text(args, "name") or free_name(root, runs.DEFAULT_NAME if usual == "run" else usual))
     if name == source:
         raise SpecError(f"The run that it carries on from stays as it is: give the new one another name than {source}")
-    machine = _whole(args, "cores", "Processor cores", 1)
-    if machine and not several:
-        raise SpecError("a browser tab has one process, so there is nothing to say of the cores")
-    flags = {"--name": name, "--cores": machine, "--checkpoint": "all" if _text(args, "checkpoint") == "all" else ""}
+    machine = _machine(args)
+    if any(machine.values()) and not several:
+        raise SpecError("the no-install version has one process, so there is nothing to say of the machine")
+    flags = {"--name": name, **machine, "--checkpoint": "all" if _text(args, "checkpoint") == "all" else ""}
     short = folder.relative_to(root).as_posix() if folder.is_relative_to(root) else str(folder)
     return Command(
         ("run", "--from", str(folder), *_flags(flags)),
@@ -490,7 +488,7 @@ def holds(decl: ProjectDecl) -> dict:
         "seed": str(decl.seed),
         "memory": "automatic" if decl.memory_gb is None else f"{decl.memory_gb:g} GB",
         "cores": str(decl.cores or f"all {cores.machine()}"),
-        "checkpoint": decl.save.checkpoints.on,
+        "checkpoint": "auto" if (every := decl.save.checkpoints).steps == AUTO else "set" if every.on else "",
         "base": warm.bases(decl)[-1],
         "options": {name: text_of(value) for name, value in own_options(decl).items()},
     }

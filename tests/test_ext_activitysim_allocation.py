@@ -5,7 +5,7 @@ import pytest
 
 import choicegraph
 from allocation_project import SPEC, make
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.errors import SpecError
 
 

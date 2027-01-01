@@ -5,7 +5,7 @@
     numbers    the coefficients of a model that an entry of `parameters:` can pick, by name (calibration_setup.py)
     picked     what entries pick (calibration_setup.py)
     setup      an estimation of the project, as its file says it
-    plan       whether it can start, from the files alone, and what it would do: as `choicegraph lint --estimation`
+    plan       whether it can start, from the files alone, and what it would do: as `choicegraph check --estimation`
     report     what its last fit found, from the files in runs/NAME/estimation/
     specifications, pair, ahead    its specifications, two of them, and what writing one would do (specifications.py)
     terms      a model as a specification has it (specification_terms.py)
@@ -22,9 +22,9 @@ from typing import TYPE_CHECKING
 
 from .._yaml import load_yaml
 from ..errors import ChoicegraphError, SpecError
-from . import beside_model, specification_terms, specifications
-from .calibration import _cell_said, _number, _rows, _shift_said
-from .calibration_setup import for_page, from_page, light, numbers, picked
+from . import beside_model, number_table, specification_terms, specifications
+from .calibration import _number, _rows, _shift_said
+from .calibration_setup import for_page, from_page, numbers, picked
 from .files import plain, read
 from .own_folders import way
 from .words import Words, plain_name
@@ -84,7 +84,7 @@ def surveys(ws: "Workspace", loaded: "_Loaded") -> list[dict]:
 def survey(ws: "Workspace", path: str) -> dict:
     """A survey project by its way from the project's folder: the tables it holds and the columns of
     each that a file tells, or why it can't be used."""
-    from ..core.lint.surveys import columns
+    from ..core.check.surveys import columns
     from ..core.settings.project_decl import ProjectDecl
 
     root = Path(ws.root).resolve()
@@ -149,7 +149,7 @@ def start(ws: "Workspace", loaded: "_Loaded") -> dict:
 
     return {
         "surveys": surveys(ws, loaded),
-        "models": models(light(ws, loaded), loaded.words),
+        "models": models(loaded.project(), loaded.words),
         "taken": estimation.names(loaded.decl.chain),
         "standard": {"min_choosers": estimate.MIN_CHOOSERS, "hold_size_unit": True},
     }
@@ -191,8 +191,6 @@ def setup(ws: "Workspace", loaded: "_Loaded", name: str) -> dict:
         return {**out, "error": str(exc)}
     given = raw.get("parameters")
     entries = beside_model.items(given)
-    labels, project = [w.model.rpartition(".")[2] for w in est.models], light(ws, loaded)
-    by_file = [m for m in labels if m not in beside_model.told(given)]  # their numbers are said beside the model
     return {
         **out,
         "description": est.description or "",
@@ -202,7 +200,7 @@ def setup(ws: "Workspace", loaded: "_Loaded", name: str) -> dict:
             {**p, "entry": e} for p, e in zip(picked(ws, loaded, entries, estimates=True) if entries else [], entries)
         ],
         "fixed": raw.get("fixed") or {},
-        "beside": [b for m in by_file if (b := beside_model.said(ws, project, loaded.words, m)) is not None],
+        "tables": number_table.tables(ws, loaded, raw),
         "min_choosers": est.min_choosers,
         "hold_size_unit": est.hold_size_unit,
         "raw": raw,
@@ -272,7 +270,9 @@ def report(ws: "Workspace", loaded: "_Loaded", name: str) -> dict:
         rows.append(
             {
                 "name": name_,
-                "said": _said(name_, r["model"], words) if one else _shift_said(name_, words),
+                "said": number_table.naming(ws, loaded, r["model"]).written(name_)
+                if one
+                else _shift_said(name_, words),
                 "model": r["model"],
                 "cells": int(r["cells"]),
                 "fitted": r["status"] == "fitted",
@@ -300,12 +300,6 @@ def report(ws: "Workspace", loaded: "_Loaded", name: str) -> dict:
         "shares": [{"model": m, "said": plain_name(m), "rows": those} for m, those in shares.items()],
         "file": (folder / "report.md").relative_to(Path(ws.root)).as_posix(),
     }
-
-
-def _said(name: str, model: str, words: Words) -> str:
-    """A coefficient in words, by its name as the file has it: asc[low/bus]."""
-    at, _, keys = name.removesuffix("]").partition("[")
-    return _cell_said({"model": model, "name": at, "index": ",".join(keys.split("/")), "alt": ""}, words)
 
 
 # ---------------------------------------------------------------------------- what the page asks

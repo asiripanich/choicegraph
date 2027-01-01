@@ -87,14 +87,18 @@ def test_a_nest_is_there_for_who_has_any_of_its_options(board):
     assert pt["chosen"][0] == pytest.approx(sum(got["options"][k]["chosen"][0] for k in pt["holds"]), abs=1e-4)
 
 
-def test_an_option_counts_from_a_chance_of_five_percent(city, board):
-    got = board.could("base", "tour_mode", likely=True)
+def test_an_option_counts_from_the_chance_that_is_asked_for(city, board):
     chances = Project.load(city / "runs" / "base").model("tour_mode").probabilities()
-    enough = chances.filter(pl.col("prob") >= choice_sets.LEAST).group_by("alternative").len()
-    expected = dict(enough.iter_rows())
-    for option in got["options"]:
-        assert option["available"][0] == pytest.approx(expected.get(option["value"], 0) / 79, abs=1e-4)
-    assert of(got, "ferry")["available"][0] < of(board.could("base", "tour_mode"), "ferry")["available"][0]
+    for least in choice_sets.LEASTS:
+        got = board.could("base", "tour_mode", likely=least)
+        enough = chances.filter(pl.col("prob") >= least / 100).group_by("alternative").len()
+        expected = dict(enough.iter_rows())
+        for option in got["options"]:
+            assert option["available"][0] == pytest.approx(expected.get(option["value"], 0) / 79, abs=1e-4)
+    five = board.could("base", "tour_mode", likely=5)
+    assert of(five, "ferry")["available"][0] < of(board.could("base", "tour_mode"), "ferry")["available"][0]
+    with pytest.raises(SpecError, match="one of 1, 5, 10, 20"):
+        board.could("base", "tour_mode", likely=7)
 
 
 def test_a_schedule_is_by_the_hour_it_starts(day):
@@ -141,9 +145,10 @@ def test_models_of_every_kind_give_what_the_run_chose(starter_run):
                 assert got["groups"][0]["rows"] == rows, panel
                 assert sum(o["chosen"][0] for o in got["options"]) == pytest.approx(1, abs=1e-3), panel
                 assert gone <= 0.02 * rows, (panel, got["notes"])
-    assert {"cdap", "tour_mode_choice", "mandatory_tour_scheduling_work", "trip_scheduling", "stop_frequency"} <= {
-        name for name, why in told.items() if not why
-    }
+    assert {"cdap", "tour_mode_choice", "mandatory_tour_scheduling_work", "trip_scheduling", "stop_frequency"} <= set(
+        told
+    )
+    assert not any(told.values()), told  # the screen has a tab for each of these, so it must have something to show
 
 
 # --------------------------------------------------------------------------- the groups
@@ -213,7 +218,22 @@ def test_options_come_before_nests_where_there_is_no_room_for_both(city, monkeyp
     got = Board(city).could("base", "tour_mode")
     assert len(got["options"]) == 7 and got["nests"] == []
     monkeypatch.setattr(choice_sets, "MOST", 6)
-    assert Board(city).could("base", "tour_mode")["panels"]["tour_mode"] == "it has more than 6 options"
+    assert (
+        Board(city).could("base", "tour_mode")["panels"]["tour_mode"]
+        == "it has 7 options, and at most 6 are shown here"
+    )
+
+
+def test_each_panel_says_whether_it_has_choice_sets_and_a_map(city, day):
+    tabs = Board(city).view("base", [], {})["tabs"]
+    assert tabs["tour_mode"] == {"could": "", "map": ""}
+    assert tabs["tour_periods"] == {"could": "it is a summary, and no model", "map": ""}
+    board = Board(day.parents[1])
+    whys = {name: t["could"] for name, t in board.view(day.name, [], {})["tabs"].items()}
+    offered = [name for name, why in whys.items() if not why]
+    assert "tour_scheduling" in offered
+    for name in offered:
+        assert not board.could(day.name, name)["why"], name
 
 
 def test_a_run_whose_index_is_gone_is_opened_again(city, tmp_path):

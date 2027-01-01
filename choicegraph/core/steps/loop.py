@@ -18,6 +18,7 @@ class LoopState:
         )
         self.msa: dict[str, Msa] = {}
         self.kept: dict[tuple[str, str], Any] = {}  # (package, step) -> what it keeps for its next pass
+        self.keep_raw = False  # hold each pass's matrices as they were summed, before the average (core.saved.passes)
         self.begin(k)
 
     def begin(self, k: int) -> None:
@@ -25,6 +26,7 @@ class LoopState:
         self.moved = self.base = 0.0
         self.skim_change: float | None = None
         self.reported: dict[str, float] = {}
+        self.raw: dict[str, OdMatrices] = {}
 
     @property
     def goes_on(self) -> bool:
@@ -33,6 +35,8 @@ class LoopState:
 
     def add(self, raw: OdMatrices) -> OdMatrices:
         msa = self.msa.setdefault(raw.name, Msa())
+        if self.keep_raw:
+            self.raw[raw.name] = raw
         moved, base = msa.add(raw)
         self.moved += moved
         self.base += base
@@ -59,6 +63,7 @@ class LoopState:
             "demand_change": change,
             "trips": sum(m.total() for m in self.averages().values()),
             "skim_change": self.skim_change,
+            "until": until,
             "converged": until is not None and change is not None and change < until,
             "reported": self.reported,
         }

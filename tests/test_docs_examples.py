@@ -1,4 +1,4 @@
-"""Every model spec shown in the docs loads with the real loader, and blocks to copy into a project pass lint there."""
+"""Every model spec shown in the docs loads with the real loader, and blocks to copy into a project pass check there."""
 
 import re
 from pathlib import Path
@@ -7,8 +7,8 @@ import pytest
 import yaml
 
 from choicegraph._yaml import with_names
+from choicegraph.core.check.graph import describe
 from choicegraph.core.choices.entity_choice import parse_entity_choice
-from choicegraph.core.lint.graph import describe
 from choicegraph.core.tables import matrices
 from choicegraph.errors import SpecError
 from choicegraph.extensions.activitysim.joint_spec import parse_joint_spec
@@ -57,8 +57,8 @@ def _blocks(page: str) -> list[str]:
     return FENCE.findall((DOCS / page).read_text(encoding="utf-8"))
 
 
-@pytest.mark.slow  # lint of the MTC starter
-def test_the_telework_models_and_the_file_of_final_tables_pass_lint_when_copied(tmp_path: Path) -> None:
+@pytest.mark.slow  # check of the MTC starter
+def test_the_telework_models_and_the_file_of_final_tables_pass_check_when_copied(tmp_path: Path) -> None:
     _, arrangement, duration, entities = _blocks("extensions/activitysim/telework.md")
     steps = "steps:\n  telework_arrangement: {after: cdap}\n  telework_duration: {after: telework_arrangement}\n"
     package = tmp_path / "packages" / "activitysim"

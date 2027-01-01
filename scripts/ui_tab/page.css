@@ -1,10 +1,11 @@
-/* The bar over the app. The app's own colours: static/app.css */
+/* The bar over the app. The app's own colours: static/app.css.
+   The bar is dark in a light app and in a dark one */
 body { display: flex; flex-direction: column; }
 #app { flex: 1; min-height: 0; }
 .app { height: 100%; }
-.in-tab { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 6px 16px; background: var(--ink); color: #fff; font-size: var(--t-body); }
+.in-tab { --bar: light-dark(#17171c, #33343d); flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 6px 16px; background: var(--bar); color: #fff; font-size: var(--t-body); }
 .in-tab p { flex: 1 1 340px; margin: 0; }  /* a line of its own before it gets narrower */
-.in-tab b { margin-right: 8px; padding: 1px 8px; border-radius: 9px; background: #fff; color: var(--ink); font-weight: 600; }
+.in-tab b { margin-right: 8px; padding: 1px 8px; border-radius: 9px; background: #fff; color: #17171c; font-weight: 600; }
 .in-tab a { color: #fff; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 .in-tab .shut { width: 28px; height: 28px; margin: -4px -8px -4px 0; border: 0; border-radius: 6px; background: none; color: inherit; font: var(--t-title)/1 system-ui, sans-serif; cursor: pointer; }
 .in-tab .shut:hover { background: rgb(255 255 255 / 0.18); }
@@ -14,9 +15,9 @@ body { display: flex; flex-direction: column; }
 .in-tab .examples { white-space: nowrap; }
 .in-tab .examples[hidden] { display: none; }
 .in-tab .examples select { appearance: none; margin: -2px 0 -2px 6px; padding: 3px 26px 3px 9px; border: 1px solid rgb(255 255 255 / 0.55); border-radius: 7px; font: inherit; color: inherit; cursor: pointer;
-  background: var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='white' stroke-width='1.5'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 9px center; }  /* Safari draws its own in light colours */
+  background: var(--bar) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='white' stroke-width='1.5'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 9px center; }  /* Safari draws its own in light colours */
 .in-tab[hidden] { display: none; }
-.in-tab.wrong { background: var(--bad, #a11); }
+.in-tab.wrong { background: #b3470a; }
 .in-tab :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 @media (max-width: 760px) {
   .in-tab p { flex-basis: calc(100% - 60px); }

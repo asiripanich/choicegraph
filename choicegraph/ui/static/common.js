@@ -11,6 +11,16 @@ export const Stopped = createContext(false);
 export const GONE = "The app has stopped, so nothing can be saved from this page. Start choicegraph ui again and open the address it prints. What you saved before is in the project's files.";
 const gone = () => Object.assign(new Error(GONE), { stopped: true });
 
+// An answer that comes while a button is held down waits until it is let go: it may move what is under the pointer, and a click that ends
+// on something else than it began on is none. Not for longer than a second: a drag goes on for as long as it likes.
+let held = null;
+addEventListener("pointerdown", () => {
+  let go;
+  const mine = held = Object.assign(new Promise((ready) => { go = ready; }), { end: () => { go(); if (held === mine) held = null; } });
+  setTimeout(mine.end, 1000);
+}, true);
+for (const up of ["pointerup", "pointercancel"]) addEventListener(up, () => { if (held) setTimeout(held.end); }, true);  // after the click that it makes
+
 export async function api(path, body) {
   const init = { headers: { "X-Token": TOKEN } };
   if (PROJECT) init.headers["X-Project"] = encodeURIComponent(PROJECT);
@@ -22,6 +32,7 @@ export async function api(path, body) {
   const res = await fetch(`/api/${path}`, init).catch(() => { throw gone(); });
   if (res.status === 403) throw gone();  // started again at the same address: that one wants its own token
   const out = await res.json();
+  await held;
   if (!res.ok) throw new Error(out.error || res.statusText);
   return out;
 }
@@ -47,13 +58,14 @@ export function useDraft(text, what = "term", save = null) {
 
 // What a control shows while its edit is on the way: [what is sent, or else `value`; send it]. save(v): resolves once the
 // page has read the edit, or was told no
+// how: what saves this one, where a part of the page has several ways to change the value
 export function useSent(value, save) {
   const [sent, setSent] = useState(null);  // {v}; null: nothing is on its way
   const saves = useRef(0);
-  const put = async (v) => {
+  const put = async (v, how = save) => {
     const mine = ++saves.current;
     setSent({ v });
-    const out = await save(v);
+    const out = await how(v);
     if (saves.current === mine) setSent(null);
     return out;
   };
@@ -172,18 +184,22 @@ const short = (v) => Math.abs(v) >= 1 ? String(Number(v.toFixed(Math.abs(v) >= 1
 
 export const percent = (v) => v ? `${(v * 100).toFixed(v < 0.0995 ? 1 : 0)}%` : "";
 
+// the two colours of a table of numbers, a: how strong. A dark page needs them lighter
+export const blue = (a) => `light-dark(rgba(30,99,214,${a}), rgba(90,150,255,${a * 1.25}))`;
+const orange = (a) => `light-dark(rgba(226,98,20,${a}), rgba(240,130,50,${a * 1.25}))`;
+
 // blue for a number that makes a choice more likely, orange for less; scale: the number that gets the full colour
 export function tint(v, scale) {
   if (!v || Number.isNaN(v)) return "transparent";
   const a = (Math.sqrt(Math.min(Math.abs(v) / scale, 1)) * 0.42).toFixed(3);
-  return v > 0 ? `rgba(30,99,214,${a})` : `rgba(226,98,20,${a})`;
+  return v > 0 ? blue(a) : orange(a);
 }
 
 // The colour of a number as its term uses it (ui/effects.py): turned round where the term takes it away, none where
 // more or less likely has no meaning, and a pale one that says only which way when it multiplies an amount
 export function shade(v, how, scale) {
   if (!v || !how.sign) return "transparent";
-  return how.amounts.length ? v * how.sign > 0 ? "rgba(30,99,214,.12)" : "rgba(226,98,20,.13)" : tint(v * how.sign, scale);
+  return how.amounts.length ? v * how.sign > 0 ? blue(0.12) : orange(0.13) : tint(v * how.sign, scale);
 }
 
 // one cell over several columns of one width, each with its own colour

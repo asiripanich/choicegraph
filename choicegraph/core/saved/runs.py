@@ -39,6 +39,7 @@ import shutil
 import socket
 import stat
 import subprocess
+import sys
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import replace
@@ -65,6 +66,8 @@ from ..world.inputs import SAMPLE_OPTION
 DEFAULT_NAME = "base"
 RUNS = "runs"
 CONFIG = "config"  # a run's copy of what it was made from
+# the line of run.log that says why a scenario's run takes no steps from another one (core.reuse); the app reads it
+EVERY_STEP = "running every step: "
 STUDY = "study.json"
 BATCH = "batch.json"
 PANELS = "panels.parquet"  # in outputs/: the tables of a run that keeps no rows (core.panels.kept)
@@ -179,6 +182,26 @@ def disk(folder: Path) -> int:
     return size
 
 
+def busiest_block(root: str | Path, packages: list[str]) -> tuple[str, float, int] | None:
+    """(run, GB, households) of the busiest block of the newest finished run in blocks of the project at `root` that
+    ran these `packages` on this system; None when no run says."""
+    found: list[tuple[str, str, float, int]] = []
+    for marker in run_folder(root, None).parent.glob("*/run.json"):
+        try:
+            meta = said(marker)
+            block = meta.get("block")
+            if meta.get("status") != "finished" or not block:
+                continue
+            if block["platform"] == sys.platform and block["packages"] == packages:
+                found.append((meta.get("ended", ""), marker.parent.name, float(block["gb"]), int(block["households"])))
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    if not found:
+        return None
+    _, name, gb, households = max(found)
+    return (name, gb, households) if gb > 0 and households > 0 else None
+
+
 def list_runs(root: str | Path) -> list[dict]:
     """One record per run folder of the project (a folder that holds one of MARKERS), by name."""
     from . import batches, seeds, study_runs
@@ -199,16 +222,28 @@ def list_runs(root: str | Path) -> list[dict]:
     return out
 
 
+def size_of(bytes_: int) -> str:
+    """A number of bytes as a reader takes it: 512 B, 1.2 MB, 3.4 GB."""
+    x = float(bytes_)
+    for unit in ("B", "KB", "MB"):
+        if x < 1000:
+            return f"{x:.0f} {unit}" if unit == "B" else f"{x:.1f} {unit}"
+        x /= 1000
+    return f"{x:.1f} GB"
+
+
+def pruned(meta: dict) -> bool:
+    """Whether `choicegraph prune` took the tables and choices of the run of this run.json."""
+    return "detail" in meta.get("pruned", ())
+
+
+def why_no_state(meta: dict) -> str:
+    """What left a run whose run.json says saved_run: false without its tables and choices."""
+    return "choicegraph prune" if pruned(meta) else "save: {state: false}"
+
+
 def format_runs(rows: list[dict]) -> str:
     """The table `choicegraph list` prints, with marks (core.reporting.colour)."""
-
-    def size(n: int) -> str:
-        x = float(n)
-        for unit in ("B", "KB", "MB", "GB"):
-            if x < 1000 or unit == "GB":
-                return f"{x:.0f} {unit}" if unit == "B" else f"{x:.1f} {unit}"
-            x /= 1000
-        return ""
 
     table = [["name", "status", "started", "seconds", "peak GB", "sample", "scenario", "seed", "disk"]]
     for r in rows:
@@ -225,7 +260,7 @@ def format_runs(rows: list[dict]) -> str:
                 str(opts.get(SAMPLE_OPTION, "all")) if "options" in m else "-",
                 str(m.get("scenario") or "-"),
                 str(m.get("seed", "-")),
-                size(r["bytes"]),
+                size_of(r["bytes"]),
             ]
         )
     widths = [max(len(row[i]) for row in table) for i in range(len(table[0]))]
@@ -484,9 +519,17 @@ class Record:
         _dump(folder, meta)
         return cls(folder, meta)
 
-    def end(self, status: str, message: str | None = None, peak: float | None = None, no_step: bool = False) -> None:
+    def end(
+        self,
+        status: str,
+        message: str | None = None,
+        peak: float | None = None,
+        no_step: bool = False,
+        block: dict | None = None,
+    ) -> None:
         """Mark the run finished, failed (with the message) or stopped, keeping what run.json holds
-        (project.save has written the rest by now when the run finished). no_step: it stopped before its first step."""
+        (project.save has written the rest by now when the run finished). no_step: it stopped before its first step.
+        block: the busiest block of a run in blocks, for busiest_block."""
         try:
             current = read(self.folder)
         except SpecError:  # the folder was cleared under us; say nothing more
@@ -499,6 +542,8 @@ class Record:
             meta["no_step"] = True
         if peak is not None:
             meta["peak_gb"] = round(peak / 1e9, 3)
+        if block is not None:
+            meta["block"] = block
         self.meta = meta
         write(self.folder, meta)
 
@@ -654,7 +699,7 @@ def _unite_summaries(decl, name: str, folder: Path) -> None:
     ]
     dropped = getattr(decl, "dropped", {}).get(
         name, {}
-    )  # what this run cannot work out of the parents' (core.lint.graph)
+    )  # what this run cannot work out of the parents' (core.check.graph)
     if len(files) < 2 and not dropped:
         return
     united = summaries.merge_files([(f, read_yaml(f) or {}) for f in files])

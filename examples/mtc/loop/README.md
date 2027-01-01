@@ -7,11 +7,11 @@ transit skims of MTC's 2015 transit lines, whose buses slow down with the traffi
 transit trips are assigned to the lines, to count each line's riders. It is the MTC
 starter project (`choicegraph/extensions/activitysim/projects/mtc`) with the loop added,
 so the models, specs and coefficients are the starter's: the project `extends: activitysim/mtc` and holds only the
-files below that differ (`choicegraph lint --verbose examples/mtc/loop` lists them, `choicegraph config examples/mtc/loop` says which file each setting comes from).
+files below that differ (`choicegraph check --verbose examples/mtc/loop` lists them, `choicegraph config examples/mtc/loop` says which file each setting comes from).
 
 ```bash
 uv sync --extra aequilibrae
-B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
+B=https://raw.githubusercontent.com/ActivitySim/activitysim/v1.6.0/activitysim/examples/prototype_mtc/data
 (mkdir -p examples/mtc/loop/inputs && cd examples/mtc/loop/inputs &&
   curl -fsSLO $B/land_use.csv -O $B/households.csv -O $B/persons.csv -O $B/skims.omx)
 (cd examples/mtc/loop/inputs && curl -fsSL --remote-name-all "https://raw.githubusercontent.com/BayAreaMetro/travel-model-one/1b4bea5ae8dc967b99629ce6a2e0857aac575069/utilities/geographies/bayarea_rtaz1454_rev1_WGS84.{shp,dbf,prj}")
@@ -101,4 +101,4 @@ boardings a day (the busiest lines are Muni's 38R, F, 30 and 45). Drive to trans
 
 The stage `users` then says who uses each road: `drivers.yaml` sums the last pass's road trips by income and purpose (`by:`), and
 `road_users.yaml` puts each group on the paths of the last assignment (`road_users.parquet`). `transit_trips.yaml` has the same `by:`, so
-`transit_users.parquet` says who rides. `choicegraph ui` shows both under Results, Roads and transit.
+`transit_users.parquet` says who rides. `choicegraph ui` shows both under Results, Network.

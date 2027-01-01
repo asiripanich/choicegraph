@@ -35,7 +35,7 @@ export function Heads({ heads, groups, levels, summary }) {
       ${g.columns.map((c) => {
         const d = delta(h, h.alternatives[0], c.name);
         const w = words(d, c);
-        return html`<p class=${`cheadrow${d && d.clear ? " clear" : ""}`} title=${`${c.label}: ${value(h, c.name)}, ${w.note}${d && d.by ? `, moved most by ${d.by}` : ""}`}>
+        return html`<p class=${`cheadrow${d && d.clear ? " clear" : ""}`} title=${`${c.label}: ${value(h, c.name)}, ${w.note || w.range}${d && d.by ? `, moved most by ${d.by}` : ""}`}>
           <${Mark} slot=${c.slot} hollow=${!(d && d.clear)} /><span class="sr-only">${c.label}</span><span class="cnum">${w.text}</span><span class="crange">${w.range}</span></p>`;
       })}`)}
       ${h.few && columns.length ? html`<p class="cwarn csmall">${few(true)}</p>` : null}
@@ -240,7 +240,7 @@ function Dot({ d, slot, at, top }) {
 // a change as a cell of numbers: bold when it is clear
 function Change({ d, column }) {
   const w = words(d, column);
-  return html`<span class=${`cchange${d && d.clear ? " clear" : ""}`} title=${w.note}><span>${column.own && d ? w.text.replace(d.unit, "") : w.text}</span>${!w.range || d && d.lo === null && d.x !== null ? null : html`<br /><span class="crange">${w.range}</span>`}${d && d.by ? html`<br /><span class="crange">by <span class="mono">${soft(d.by)}</span></span>` : null}</span>`;
+  return html`<span class=${`cchange${d && d.clear ? " clear" : ""}`} title=${w.note || null}><span>${column.own && d ? w.text.replace(d.unit, "") : w.text}</span>${!w.range || d && d.lo === null && d.x !== null ? null : html`<br /><span class="crange">${w.range}</span>`}${d && d.by ? html`<br /><span class="crange">by <span class="mono">${soft(d.by)}</span></span>` : null}</span>`;
 }
 
 // ---------------------------------------------------------------------- values: a bar for the base and one for each run
@@ -280,7 +280,7 @@ function Numbers({ panel, rows, groups, columns }) {
 export const byChange = (panels, rank) => panels.map((p, i) => ({ p, i, m: moved(p, rank) })).sort((a, b) => b.m - a.m || a.i - b.i).map((x) => x.p);
 
 const DOT = html`<svg width="28" height="10" aria-hidden="true"><path d="M1 5h26" stroke=${BASE} stroke-width="2" stroke-opacity=".6" /><circle cx="14" cy="5" r="4" fill=${BASE} /></svg>`;
-const RING = html`<svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="#fff" stroke=${BASE} stroke-width="2" /></svg>`;
+const RING = html`<svg width="12" height="12" aria-hidden="true"><circle cx="6" cy="6" r="4" fill="var(--page)" stroke=${BASE} stroke-width="2" /></svg>`;
 
 // what the marks mean, said once for all panels
 // own: whether the base has ranges of its own
@@ -289,7 +289,7 @@ export function Legend({ groups, columns, base, view, open, own }) {
   const runs = columns.filter((c) => c.kind !== "study" && c.range);
   const alone = columns.some((c) => !c.range);
   const both = runs.length > 0 && studies.length > 0;
-  const chance = runs.length || own ? "other random numbers, and other households like these, would leave it there 95 times in 100" : "";
+  const chance = runs.length || own ? "the average of many runs, with other random numbers and other households like these, lies there 95 times in 100" : "";
   const held = [...new Map(studies.map((c) => [c.run, `${c.range.replace(/^9 in 10 of its/, "9 in 10 of the")}${studies.some((x) => x.run !== c.run) ? ` of ${c.run}` : ""}`])).values()];
   return html`<div class="clegend">
     <span><${Mark} slot=${-1} /><span class="mono">${base}</span></span>${columns.map((c) => html`<span key=${c.name}><${Mark} slot=${c.slot} /><span class="mono">${c.label}</span>${groups.length > 1 && view !== "values" ? html`<span class="mut">beside ${c.beside}</span>` : null}</span>`)}
@@ -300,6 +300,6 @@ export function Legend({ groups, columns, base, view, open, own }) {
       <span class="mut cnote">${runs.length ? html`The line of a run is chance alone: ${chance}. About 1 change in 20 looks clear all the same. How sure the coefficients and the inputs are is not in it: <a class="link" href="#scenarios">a study</a> makes that range. ` : null}
         ${studies.length ? html`The line ${both ? "of a study " : ""}holds ${held.join(", and ")}. Every draw has the same households and random numbers, so it shows how far the inputs move a number, and nothing of chance.${open ? " Under its numbers stands the input that moves a row most." : ""} ` : null}
         ${runs.length || studies.length ? "" : html`Run the base and the others with <span class="mono">--seeds 4</span> to see which changes are clear.`}</span>` : null}
-    ${view === "values" && (runs.length || studies.length || own) ? html`<span class="mut cnote">The dark line at the end of a bar ${studies.length ? `holds ${held.join(", and ")}` : ""}${both ? "; of a run it " : ""}${runs.length || own && !studies.length ? `is chance alone: ${chance}` : ""}.</span>` : null}
+    ${view === "values" && (runs.length || studies.length || own) ? html`<span class="mut cnote">The thin line at the end of a bar ${studies.length ? `holds ${held.join(", and ")}` : ""}${both ? "; of a run it " : ""}${runs.length || own && !studies.length ? `is chance alone: ${chance}` : ""}.</span>` : null}
   </div>`;
 }

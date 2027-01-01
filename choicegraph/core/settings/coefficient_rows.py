@@ -55,7 +55,7 @@ if TYPE_CHECKING:
 KEY = "coefficients"
 FILE = "file"  # names a CSV among the values of a model, as file: does in an entry of inputs:
 OFF = 999.0  # a coefficient at -999 or 999, or beyond, switches an alternative off
-MANY = 10  # values of one model in one settings file: lint says of more that a CSV holds them better
+MANY = 10  # values of one model in one settings file: check says of more that a CSV holds them better
 KEPT = 30 * 86400  # seconds a changed file nothing has read since stays in the cache folder
 
 
@@ -245,7 +245,7 @@ def apply(rows: Rows, pkg: PackageDecl) -> dict[Path, Path]:
 
 
 # --------------------------------------------------------------------------- a value written in a settings file
-_KEYED = re.compile(r"\s*([^\[\]\s]+)\s*(?:\[(.*)\])?\s*")
+_KEYED = re.compile(r"\s*([^\[\]\s]+)(?:\s*\[(.*)\])?\s*")
 
 
 def split(what: str, where: str) -> tuple[str, str | None]:

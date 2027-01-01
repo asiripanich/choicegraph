@@ -34,7 +34,6 @@ def test_a_run_gets_its_share_and_one_alone_gets_everything():
     assert m.share(1) == []
     assert m.share(3) == ["--cores", "2", "--memory", "4.00"]
     assert Machine(12.0, 2, 5.0).share(4) == ["--cores", "1", "--memory", "5.25"]  # never under its own estimate
-    assert Machine(12.0, 8, 1.0, in_one_piece=True).share(3) == ["--cores", "2"]
 
 
 def test_a_loop_adds_what_its_assignment_holds():

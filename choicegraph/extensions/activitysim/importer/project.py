@@ -5,7 +5,7 @@
 settings.yaml's `models:` is the run order. Each model with a step in ../models.yaml becomes
 `use: activitysim.<model>` with its spec and coefficients imported (model.py); the others
 are listed in the report. Rows the importer could not convert are named under `not_imported:`, in
-a step's spec or on the table in entities.yaml whose annotate file has them, so `choicegraph lint`
+a step's spec or on the table in entities.yaml whose annotate file has them, so `choicegraph check`
 fails until they are written by hand: the report (import_report.md) lists each row with the reason.
 """
 
@@ -321,7 +321,7 @@ def _write_project(out: Path, name: str, steps: list[dict], run: Import) -> dict
 
 
 def _name_time_terms(package: Path) -> None:
-    """Write the browser app's words for `coef_ivt` in models whose cost has a coefficient of its own.
+    """Write the app's words for `coef_ivt` in models whose cost has a coefficient of its own.
 
     The extension's words call it travel time and cost, as in ActivitySim's MTC models. Beside a `coef_cost` it is the
     time alone. An alternative's own coefficient keeps its number: `coef_ivt_2` is Travel time 2, beside Cost 2."""
@@ -334,7 +334,7 @@ def _name_time_terms(package: Path) -> None:
     if terms:
         _write(
             package / "words.yaml",
-            "plain words for the browser app (`choicegraph ui`): the cost has a coefficient of its own in these models",
+            "plain words for the app (`choicegraph ui`): the cost has a coefficient of its own in these models",
             {"terms": terms},
         )
 

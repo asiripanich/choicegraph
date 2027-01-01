@@ -1,11 +1,11 @@
 """What the app answers the page of a project, however the question comes: over HTTP (server.py), or inside a browser tab. The
 first page, which opens and makes projects, has answers of its own (start.py).
 
-    GET project         the project: name, parents, flows, lint's problems
+    GET project         the project: name, parents, flows, check's problems
     GET steps           the run order
-    GET graph?flow=     the model system as the Run screen draws it (core.lint.render.as_dict); flow: another one of run:
+    GET graph?flow=     the model system as the Run screen draws it (core.check.render.as_dict); flow: another one of run:
     GET page/graph?flow=, page/tables   that, or what the tables hold, as a page to save: {name, text} (saved_page.py)
-    GET flow?name=      the run order and lint's problems of another flow of run:, for the Run screen
+    GET flow?name=      the run order and check's problems of another flow of run:, for the Run screen
     GET step?id=&file=  one step and its model (file: another spec the step reads)
     GET names?id=&file=   every name that a formula of that spec can read, for the list beside one that is written (vocabulary.py)
     GET add             the steps that can be added, and what a new one can be about (add_step.py)
@@ -18,6 +18,7 @@ first page, which opens and makes projects, has answers of its own (start.py).
     GET estimation/...      start, survey, numbers, picked, setup, plan, report, listed, specifications, pair, ahead, terms: an estimation, from setting it up to what it
                              found (estimation_setup.py), and going: the one that the app started (estimating.py)
     GET settings?page=  one page of the project's own settings: constants (pages.py)
+    GET disk            the runs, what they take and what of them can go (disk_page.py)
     GET scenarios       what every scenario changes, side by side; scenarios/problems: those that would not run;
                              scenarios/notes: what to know of what they change for one group of people;
                              scenarios/numbers?model=   the coefficients that a row can be of; scenarios/row?id=   a row that no
@@ -45,19 +46,19 @@ first page, which opens and makes projects, has answers of its own (start.py).
     GET dashboard/...   runs, reading, columns, values, rows, spread, could, map, beside: what else that screen asks (dashboard.py)
     GET households?run=&sort=&page=   the households of a saved run, a page of them, for the Explain screen (households.py)
     GET household?run=&id=   one of them: its people, their trips and stays, its cars, and every choice behind them
-    GET choice?run=&id=&choice=   one of these choices: all that it was made from, and what would have changed it
-    GET model?run=&model=&option=&filters=   the models of a saved run, and one of them: its options, and who took each (whole_model.py)
-    GET model/apart     what sets those who took an option apart from those who could have
-    GET model/what-if   who would take another option if a part of the utility counted for more, or for less
+    GET choice?run=&id=&choice=   one of these choices: all that it was made from
+    GET choice/curve?run=&id=&choice=&by=   its probabilities, if only the column `by` were another
+    GET model?run=&model=&option=&filters=   the models of a saved run, and one of them: its options, and who chose each (whole_model.py)
+    GET model/why?by=&group=   from the share of everyone to that of a group: what each part of the utility adds
+    GET model/curve?by=        the shares, if only the column `by` were another
     GET map?run=        where the run's zones are, and what they are called
-    GET quiet?box=      whether the project has the quiet map of a region, west,south,east,north, and how fetching it goes (quiet_map.py)
-    GET quiet/map?box=  what there is to draw of it
     GET network?base=&run=&anyway=   what the roads and the transit lines carry in one run, or in two, by period (network.py)
     GET network/at?what=&of=   one of them: a link, the lines at one place, or a line, and who uses it
     GET network/who?what=&by=&value=   one group of people on all the roads, or on all the lines
     GET network/homes?run=&what=&of=&time=   where those live who use one road, or one line, of a run
     POST dashboard/segment   add a segment to segments.yaml ({name, filters, description, replace, seen}; dry: only say its lines)
     POST dashboard/save      write the tables of {base, runs, segment}, as `choicegraph compare` does
+    POST disk           delete what was ticked: {picks: [[kind, run], ...]}; dry: true only says what it would free
     POST edit           one edit of a model's files: {step, file, op, ...} (edits.py); answers the step again. Or of a settings
                              file of the project: {file, op: set_key, path, value, was}, {file, op: set_text, text, was}
                              (settings.py); page: answers that page of settings again
@@ -74,10 +75,10 @@ first page, which opens and makes projects, has answers of its own (start.py).
     POST against        start `choicegraph compare activitysim` ({output, base_seed, model}); {stop: true} stops it
     POST get            start the project's command for missing files ({name, command}: as the page showed it); {stop: true} stops
                              it; {close: true} forgets the one that ended, and {close: true, remove: true} removes what it left
+    POST folder         open the project's folder in Finder, or what the computer has for it (own_folder.py)
     POST undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true}; open: {step, file}:
                              answers that step again too; {last: true, open}: the last edit of it, again: make that again;
                              {turned: true}: the scenario that was made the project
-    POST quiet          fetch the quiet map of a region: {box}; {box, stop: true} stops it
     POST run            start what the Run form asks for (commands.py): `choicegraph run` and `choicegraph study`, one after the
                              other, `choicegraph calibrate`, or `choicegraph find` ({find: {...}}); replace: the saved runs that they may replace. dry: only say the
                              commands, how many runs they make and which saved runs make way
@@ -92,7 +93,6 @@ from __future__ import annotations
 import gc
 import json
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
 from functools import partial
 from http import HTTPStatus
 from typing import Any
@@ -106,16 +106,17 @@ from . import (
     calibration_setup,
     carry,
     dashboard,
+    disk_page,
     estimation_edit,
     estimation_setup,
     files_page,
     find,
     households,
     network,
+    own_folder,
     own_project,
     pages,
     promotion,
-    quiet_map,
     saved_page,
     scenario_runs,
     scenario_sheet,
@@ -136,7 +137,7 @@ def said(answer: Callable[[str, Any], object], route: str, given: Any) -> tuple[
     """What `answer` gives to a route, or why it can't."""
     try:
         value = answer(route, given)
-        text = value.text if isinstance(value, Written) else json.dumps(value, default=str)
+        text = json.dumps(value, default=str)
     except ChoicegraphError as exc:
         return error(HTTPStatus.CONFLICT, str(exc))
     except Exception as exc:
@@ -146,17 +147,9 @@ def said(answer: Callable[[str, Any], object], route: str, given: Any) -> tuple[
     return HTTPStatus.OK, text
 
 
-@dataclass(frozen=True)
-class Written:
-    """An answer that is JSON already."""
-
-    text: str
-
-
 class Answers:
     def __init__(self, workspace: Workspace) -> None:
         self.workspace = workspace
-        self.quiet = quiet_map.QuietMap(workspace)
         self._read_anew()
 
     def _read_anew(self) -> None:
@@ -218,6 +211,8 @@ class Answers:
                 return vocabulary.names_of(ws, query.get("id", ""), query.get("file") or None)
             case "settings":
                 return pages.page(ws, query.get("page", ""))
+            case "disk":
+                return disk_page.shown(ws)
             case "scenarios":
                 return scenario_sheet.sheet(ws)
             case "scenarios/problems":
@@ -250,10 +245,6 @@ class Answers:
                 return against.model(ws, name)
             case "signature":
                 return {"signature": ws.signature()}
-            case "quiet":
-                return self.quiet.status(quiet_map.box_of(query))
-            case "quiet/map":
-                return Written(self.quiet.drawn(quiet_map.box_of(query)))
             case "changes":
                 return {"changes": ws.changes()}
             case "runs":
@@ -284,6 +275,10 @@ class Answers:
     def _done(self, route: str, body: dict) -> object:
         ws = self.workspace
         match route:
+            case "disk":
+                if body.get("dry"):
+                    return disk_page.would(ws, body)
+                return self._with_other_names(lambda: disk_page.free(ws, body))
             case "edit":
                 args = {k: v for k, v in body.items() if k not in ("step", "file", "op")}
                 return ws.edit(str(body.get("step", "")), body.get("file") or None, str(body.get("op")), args)
@@ -303,11 +298,10 @@ class Answers:
                 return specification_terms.do(ws, body)
             case "promote":
                 return self._with_other_names(lambda: promotion.make(ws, body))
-            case "quiet":
-                box = quiet_map.box_of(body)
-                return self.quiet.stop(box) if body.get("stop") else self.quiet.start(box)
             case "own":
                 return own_project.make(ws.root, body)
+            case "folder":
+                return own_folder.opened(ws.root)
             case "against":
                 return ws.against.stop() if body.get("stop") else ws.against.start(body)
             case "get":

@@ -50,7 +50,7 @@ def table(city: Path, name: str = "estimates.csv") -> pl.DataFrame:
 
 def test_an_estimation_from_the_file_to_the_project(city, capsys):
     ask(city, BODY)
-    assert main(["lint", str(city), "--estimation", "modes"]) == 0
+    assert main(["check", str(city), "--estimation", "modes"]) == 0
     assert "fits 16 coefficients of tour_mode" in capsys.readouterr().out
     before = (city / "project.yaml").read_text(), (city / CSV).read_text()
     assert main(["estimate", "modes", str(city)]) == 0, capsys.readouterr()
@@ -284,7 +284,7 @@ def test_a_row_of_several_keys_or_of_a_lone_star_stays_one_coefficient(city, cap
     assert main(["estimate", "modes", str(city)]) == 0
     first = table(city)
     assert first["coefficient"].to_list() == ["mu[auto | pt]", "b_pass[*]"] and set(first["status"]) == {"fitted"}
-    assert main(["lint", str(city), "--scenario", "modes_estimated"]) == 0, capsys.readouterr()
+    assert main(["check", str(city), "--scenario", "modes_estimated"]) == 0, capsys.readouterr()
     assert main(["estimate", "modes", str(city), "--accept"]) == 0, capsys.readouterr()
     assert main(["estimate", "modes", str(city)]) == 0
     again = table(city)
@@ -472,13 +472,13 @@ def test_the_parameters_beside_a_spec_are_the_default(city, capsys):
     assert main(["estimate", "modes", str(city)]) == 2
     said = capsys.readouterr().err
     assert "nothing says which coefficients of tour_mode to fit" in said and "tour_mode: b_cost" in said
-    assert main(["lint", str(city), "--estimation", "modes"]) == 0  # the bundles can be written
+    assert main(["check", str(city), "--estimation", "modes"]) == 0  # the bundles can be written
     beside = (city / SPEC).with_name("tour_mode.parameters.yaml")
     beside.write_text(
         "parameters:\n- {name: cost, rows: {tour_mode: [b_cost]}, group: one}\n"
         "- {name: ride, rows: {tour_mode: [wtp_ivt]}, group: one}\nfixed: {tour_mode: ['wtp_ivt[ferry]']}\n"
     )
-    assert main(["lint", str(city), "--estimation", "modes"]) == 0
+    assert main(["check", str(city), "--estimation", "modes"]) == 0
     found = estimation.survey(city, "modes")
     assert [(g.name, len(g.cells)) for g in found.plan.groups] == [("cost", 1), ("ride", 2)]
     assert found.plan.source["tour_mode"].endswith("tour_mode.parameters.yaml")
@@ -494,7 +494,7 @@ def test_models_of_one_coefficients_file_are_fitted_together(city, tours, capsys
     """A second step reads the file of the first: half the tours were asked of each."""
     second_model(city)
     ask(city, HEAD + "parameters: [{rows: {tour_mode: b_cost}}]\n")
-    assert main(["lint", str(city), "--estimation", "modes"]) == 0
+    assert main(["check", str(city), "--estimation", "modes"]) == 0
     assert (
         "tour_mode_again (not in this estimation) shares the coefficients file of tour_mode" in capsys.readouterr().out
     )
@@ -528,7 +528,7 @@ def test_mistakes_are_named(city, capsys):
         ("parameters: [{rows: {tour_mode: b_cost}, bounds: [0, 1]}]\n", "outside bounds"),
     ]:
         ask(city, HEAD + more)
-        said, code = lint(city, capsys)
+        said, code = check(city, capsys)
         assert code in (1, 2) and says in said, more
 
 
@@ -545,38 +545,38 @@ def second_model(city: Path, spec: str = "tour_mode_again", csv: str | None = No
     file.write_text(file.read_text().replace("    as: tour_mode\n", more))
 
 
-def lint(city: Path, capsys) -> tuple[str, int]:
-    code = main(["lint", str(city), "--estimation", "modes"])
+def check(city: Path, capsys) -> tuple[str, int]:
+    code = main(["check", str(city), "--estimation", "modes"])
     said = capsys.readouterr()
     return said.out + said.err, code
 
 
 def test_a_tie_of_values_that_differ_is_told(city, capsys):
     ask(city, HEAD + "parameters: [{rows: {tour_mode: asc}}]\n")
-    said, code = lint(city, capsys)
+    said, code = check(city, capsys)
     assert code == 0
     assert "parameters[0]: tour_mode: asc gives one value to 10 cells that differ now (-3 to 0.9); group: each" in said
     ask(city, HEAD + "parameters: [{rows: {tour_mode: asc}, group: each}, {rows: {tour_mode: b_cost}}]\n")
-    assert "gives one value" not in lint(city, capsys)[0]
+    assert "gives one value" not in check(city, capsys)[0]
     ask(city, HEAD + "parameters: [{rows: {tour_mode: asc}, keep_sign: true}]\n")
-    said, code = lint(city, capsys)
+    said, code = check(city, capsys)
     assert code == 1 and "tour_mode: asc is one value for cells of both signs (-3 to 0.9)" in said
     more = "fixed: {tour_mode: ['asc[*/train|bus|shared_ride|walk|bike]', 'asc[high/bike]']}\n"  # leaves 0.2, ferry's
     ask(city, HEAD + "parameters: [{rows: {tour_mode: asc}, keep_sign: true}]\n" + more)
-    assert lint(city, capsys)[1] == 0
+    assert check(city, capsys)[1] == 0
 
 
 def test_a_cells_own_name_that_picks_more_is_told(city, capsys):
     each = "parameters: [{rows: {tour_mode: asc}, group: each}]\n"
     ask(city, HEAD + each + "fixed: {tour_mode: 'asc[*/bus]'}\n")
-    said, _ = lint(city, capsys)
+    said, _ = check(city, capsys)
     assert "fits 8 coefficients" in said
     assert "'asc[*/bus]' also picks asc[low/bus]; write asc[[*]/bus] for the * row alone" in said
     ask(city, HEAD + each + "fixed: {tour_mode: 'asc[[*]/bus]'}\n")
-    said, _ = lint(city, capsys)
+    said, _ = check(city, capsys)
     assert "fits 9 coefficients" in said and "also picks" not in said
     ask(city, HEAD + "parameters: [{rows: {tour_mode: 'asc[*/bus]'}, group: index}]\n")  # asks for each index
-    assert "also picks" not in lint(city, capsys)[0]
+    assert "also picks" not in check(city, capsys)[0]
 
 
 def test_bounds_do_not_count_the_cells_that_fixed_holds(city, capsys):
@@ -585,27 +585,27 @@ def test_bounds_do_not_count_the_cells_that_fixed_holds(city, capsys):
         HEAD
         + "parameters: [{rows: {tour_mode: asc}, group: each, bounds: [-2, 2]}]\nfixed: {tour_mode: 'asc[*/bike]'}\n",
     )
-    said, code = lint(city, capsys)
+    said, code = check(city, capsys)
     assert code == 0, said
     assert "bike" not in {c.alt for g in estimation.survey(city, "modes").plan.groups for c in g.cells}
 
 
 def test_nothing_left_to_fit_says_why(city, capsys):
     ask(city, HEAD + "parameters: [{rows: {tour_mode: b_cost}}]\nfixed: {tour_mode: b_cost}\n")
-    said, code = lint(city, capsys)
+    said, code = check(city, capsys)
     held = "tour_mode: nothing to fit: fixed: holds every cell that parameters: in estimation.yaml names"
     assert code == 1 and held in said
     assert main(["estimate", "modes", str(city)]) == 2 and held in capsys.readouterr().err
     beside = (city / SPEC).with_name("tour_mode.parameters.yaml")
     beside.write_text("fixed: {tour_mode: [asc, b_cost]}\n")
     ask(city, HEAD)
-    said, code = lint(city, capsys)
+    said, code = check(city, capsys)
     only = "tour_mode: nothing to fit: tour_mode.parameters.yaml has no parameters:; name what to fit under"
     assert code == 1 and only in said
     second_model(city, csv=(city / CSV).read_text())  # beside a model that is fitted it is a note
     again = "  tour_mode_again: {observed: tours.said}\nparameters: [{rows: {tour_mode_again: b_cost}}]\n"
     ask(city, HEAD + again)
-    said, code = lint(city, capsys)
+    said, code = check(city, capsys)
     assert code == 0 and "fits 1 coefficient of tour_mode_again" in said and f"note: {only}" in said
 
 
@@ -618,13 +618,13 @@ def test_a_model_without_coefficients(city, capsys):
     file.write_text(file.read_text().replace("    as: tour_mode\n", "    as: tour_mode\n  - model: models/purp.yaml\n"))
     purp = "  purp: {observed: tours.said}\n"
     ask(city, HEAD + purp + "parameters: [{rows: {tour_mode: b_cost}}]\n")
-    said, code = lint(city, capsys)
+    said, code = check(city, capsys)
     assert code == 0 and "purp has no coefficients to fit; only its bundle is written" in said, said
     ask(city, "survey: ../../../survey\nmodels:\n" + purp)
     assert main(["estimate", "modes", str(city)]) == 2
     assert "purp: no coefficients to fit. --bundle-only" in capsys.readouterr().err
     ask(city, HEAD + purp + "parameters: [{rows: {tour_mode: b_cost}}]\nfixed: {purp: x}\n")
-    said, code = lint(city, capsys)
+    said, code = check(city, capsys)
     assert code == 1 and "fixed.purp: the model has no coefficients file" in said
 
 
@@ -635,10 +635,10 @@ def test_the_parameters_beside_any_spec_of_a_coefficients_file_are_found(city, c
     both = ["  tour_mode: {observed: tours.said}\n", "  tour_mode_again: {observed: tours.said}\n"]
     for order in (both, both[::-1]):
         ask(city, "survey: ../../../survey\nmodels:\n" + "".join(order))
-        said, code = lint(city, capsys)
+        said, code = check(city, capsys)
         assert code == 0 and "fits 1 coefficient of tour_mode" in said, said
     (models / "tour_mode_again.parameters.yaml").write_text("parameters: [{rows: {tour_mode_again: b_pass}}]\n")
-    said, code = lint(city, capsys)
+    said, code = check(city, capsys)
     assert code == 1 and "are both of the coefficients file that tour_mode_again and tour_mode read" in said
 
 
@@ -653,7 +653,7 @@ def test_two_packages_with_a_step_of_one_name(city, capsys):
     one = HEAD.replace("  tour_mode:", "  travel.tour_mode:")
     fits = "parameters: [{rows: {tour_mode: b_cost}}]\n"
     ask(city, one + fits)
-    said, code = lint(city, capsys)
+    said, code = check(city, capsys)
     assert code == 0 and "other.tour_mode goes by the name of travel.tour_mode" in said, said
     assert main(["estimate", "modes", str(city)]) == 0
     text = (city / SPEC).read_text()
@@ -664,7 +664,7 @@ def test_two_packages_with_a_step_of_one_name(city, capsys):
     (city / SPEC).write_text(text + "\nlabels:\n  money: [b_cost]\n")  # only explain reads these
     assert main(["estimate", "modes", str(city), "--accept"]) == 0, capsys.readouterr()
     ask(city, one + "  other.tour_mode: {observed: tours.said}\n" + fits)
-    said, code = lint(city, capsys)
+    said, code = check(city, capsys)
     assert code == 2 and "travel.tour_mode and other.tour_mode have one step name" in said
 
 

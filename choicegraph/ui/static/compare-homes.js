@@ -4,7 +4,8 @@ import { html, useMemo, useState } from "./vendor/preact-htm.js";
 import { useAsked, Working } from "./compare-asked.js";
 import { colours, inOrder } from "./compare-map.js";
 import { whole } from "./compare-numbers.js";
-import { joined } from "./zone-areas.js";
+import { onPage } from "./look.js";
+import { canJoin, drawnOf, joined } from "./zone-areas.js";
 
 const PAGE = Math.random().toString(36).slice(2);  // this page, so that the server can drop its older questions
 const ZONES = "zones";  // the address, for the zones as they are
@@ -33,16 +34,17 @@ function mainly(view, ground, at) {
 export function useDrawn(view, ground, group) {
   const map = useMemo(() => {  // the same for every group, so that the map stays where it is
     if (!view || !ground) return null;
-    const at = new Map(ground.ids.map((id, i) => [id, i]));
-    return { at, near: mainly(view, ground, at), zones: view.by && ground.points ? joined(ground, inOrder(view.of, ground.ids), view.names) : ground };
+    const at = new Map(ground.ids.map((id, i) => [id, i])), area = view.by && ground.points ? inOrder(view.of, ground.ids) : null;
+    const fits = area ? canJoin(ground, area) : !ground.larger;  // else the list alone says it
+    return { at, near: mainly(view, ground, at), zones: area && fits ? joined(ground, area, view.names) : drawnOf(ground).zones, fits };
   }, [view, ground]);
   return useMemo(() => {
     if (!map) return null;
     const its = view.groups.find((g) => group ? g.by === group.by && g.value === group.value : !g.by) || { amount: [], sampled: [] };
-    const total = its.amount.reduce((a, b) => a + b, 0), sampled = its.sampled.reduce((a, b) => a + b, 0), { at, near, zones } = map;
+    const total = its.amount.reduce((a, b) => a + b, 0), sampled = its.sampled.reduce((a, b) => a + b, 0), { at, near, zones, fits } = map;
     const area = view.areas.find((a) => a.column === view.by);
     const entries = view.ids.map((id, k) => {
-      const i = view.by ? k : at.get(id) ?? -1, said = view.by ? view.names[k] : ground.names[i];
+      const own = at.get(id) ?? -1, i = !fits ? -1 : view.by ? k : own, said = view.by ? view.names[k] : ground.names[own];
       const name = view.by ? /^-?[\d.]+$/.test(said) ? `${area.said} ${said}` : said : said ? `${said}, zone ${id}` : `Zone ${id}`;
       return { name, i, amount: its.amount[k] || 0, sampled: its.sampled[k] || 0, x: 100 * (its.amount[k] || 0) / (total || 1), clear: true };
     }).filter((e) => e.amount);
@@ -71,7 +73,7 @@ export function Homes({ asked, drawn, name, words, group, over, back }) {
     : drawn.few ? html`<p class="mut sm">${drawn.total ? `Only about ${trips(drawn.sampled)} of them ${Math.round(drawn.sampled) <= 1 ? "uses" : "use"} it ${when}, too few to say where they live.` : `None of them use it ${when}.`}</p>`
     : html`<p class="mut sm">In ${shown}, ${when}: about ${whole(drawn.total)} ${things === "riders" ? "riders" : "vehicles of residents"}, from ${trips(drawn.sampled)}</p>
       <ol onPointerLeave=${() => over(-1)}>${rows.slice(0, all ? MOST : LISTED).map((e) => html`<li key=${e.name}><button title=${tip(e, things)} onPointerEnter=${() => over(e.i)} onFocus=${() => over(e.i)} onClick=${() => over(e.i)}>
-        <i style=${{ background: drawn.paint.of(e) }}></i><span>${e.name}</span><b>${part(e.x / 100)}</b><small>about ${whole(e.amount)}, from ${trips(e.sampled)}</small></button></li>`)}</ol>
+        <i style=${{ background: onPage(drawn.paint.of(e)) }}></i><span>${e.name}</span><b>${part(e.x / 100)}</b><small>about ${whole(e.amount)}, from ${trips(e.sampled)}</small></button></li>`)}</ol>
       ${rows.length > LISTED ? html`<button class="link sm" aria-expanded=${all} onClick=${() => setAll(!all)}>${all ? `Show the first ${LISTED} only` : `Show ${rows.length > MOST ? `the first ${MOST}` : `all ${rows.length}`}`}</button>` : null}
       <p class="mut csmall">A place with few sampled trips says little: with 10 of them its share can be a third more or less.${things === "riders" ? "" : " Traffic from a file, such as trucks, has no home here."}</p>`}</section>`;
 }

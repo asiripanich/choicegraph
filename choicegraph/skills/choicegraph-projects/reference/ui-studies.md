@@ -3,7 +3,7 @@
 # Studies in the app
 
 **A forecast rests on numbers nobody knows exactly, such as the price of fuel. A study says how far off they may be, runs your model many times, and tells you how
-far each result can move.** On the Scenarios tab a study is a column whose cells are ranges. You make it, run it and read it in [the browser app](ui.md), with no file
+far each result can move.** On the Scenarios tab a study is a column whose cells are ranges. You make it, run it and read it in [the app](ui.md), with no file
 to write.
 
 
@@ -16,7 +16,7 @@ to write.
 
 ![The Scenarios tab with two scenarios and the study fuel_and_time: its cells say -20% to +50% for the price of driving and sd 10% for the transit times, and it makes 20 runs of the project and of dearer_driving](https://cg.amarin.dev/stable/_images/ui-study-sheet.png)
 
-1. **New study** asks for a name, and whether it starts empty or as another study is.
+1. **New uncertainty study** asks for a name, and whether it starts empty or as another study is.
 2. **Type a range in its column**, in the row of a number. The study is made with its first one. **Change something else** adds a row for any other number.
 3. **Say how many runs.** 100 is a good start; 20 or more give a range of 90 in 100 runs.
 

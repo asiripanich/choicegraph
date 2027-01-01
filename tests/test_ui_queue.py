@@ -212,7 +212,7 @@ def test_a_scenario_that_never_began_says_why_from_what_was_printed(queue, end):
         "== run 1 of 2: scenario a",
         "== run 2 of 2: scenario b",
         "   scenario b: failed (exit code 2) after 2 s; the end of its console:",
-        "     choicegraph run: lint found problems, so nothing was run:",
+        "     choicegraph run: check found problems, so nothing was run:",
         "       - scenarios/b.yaml:1: no such option",
         "   scenario a: finished in 2 s, 0.1 GB",
     ]
@@ -220,7 +220,7 @@ def test_a_scenario_that_never_began_says_why_from_what_was_printed(queue, end):
     queue.says("a", "finished")
     queue.end(0, 1)
     assert queue.runner.of("b")["message"].split("\n") == [
-        "lint found problems, so nothing was run:",
+        "check found problems, so nothing was run:",
         "  - scenarios/b.yaml:1: no such option",
     ]
     assert queue.runner.status()["console"] == said

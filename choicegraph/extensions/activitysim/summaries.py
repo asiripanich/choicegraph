@@ -41,7 +41,7 @@ def skims_of(options: dict) -> list[str]:
 
 
 def check(options: dict, decl: Declarations, known: Callable[[str], set[str]] | None = None) -> list[str]:
-    """What lint says about the settings: whether the trips can have the modes the columns name."""
+    """What check says about the settings: whether the trips can have the modes the columns name."""
     have = decl.labels_of("trips", "trip_mode") or []
     return [
         wrong

@@ -61,7 +61,7 @@ CELLS = 16_000_000  # pairs of zones whose skim is looked at together for the ne
 
 
 def check(options: dict, decl: Declarations, known: Callable[[str], set[str]] | None = None) -> list[str]:
-    """What lint says about the settings: whether the steps whose logsums the columns average are there."""
+    """What check says about the settings: whether the steps whose logsums the columns average are there."""
     steps = {f"columns: {column}: step": how["step"] for column, how in options["columns"].items()}
     return settings.not_model_steps(decl, steps)
 

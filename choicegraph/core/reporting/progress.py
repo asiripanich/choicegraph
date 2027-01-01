@@ -58,7 +58,7 @@ from ...errors import SpecError
 from ...machine import interrupt
 from ...machine.memory import memory
 from ...machine.shared_log import open_shared
-from . import colour, failure
+from . import colour, failure, words
 from .colour import mark
 
 if TYPE_CHECKING:
@@ -91,12 +91,22 @@ SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
     "memory_gb": pl.Float64,
     "memory_with_files_gb": pl.Float64,
     "peak_gb": pl.Float64,
+    "taken_from": pl.String,  # the run that ran the step, of one that carries on from another; null for the run's own steps
 }
 
 
 def saved_steps(file: Path) -> pl.DataFrame:
     """The rows of a saved run's steps.csv, as `Progress.frame` had them; none when it has no such file."""
-    return pl.read_csv(file, schema_overrides=SCHEMA) if file.exists() else pl.DataFrame(schema=SCHEMA)
+    if not file.exists():
+        return pl.DataFrame(schema=SCHEMA)
+    had = pl.read_csv(file, schema_overrides=SCHEMA)
+    lacks = [pl.lit(None, kind).alias(name) for name, kind in SCHEMA.items() if name not in had.columns]
+    return had.with_columns(lacks).select(list(SCHEMA))
+
+
+def taken_steps(steps: pl.DataFrame, run: str) -> pl.DataFrame:
+    """The rows of steps.csv as a run that carries on from this one has them."""
+    return steps.with_columns(pl.col("taken_from").fill_null(run))
 
 
 HEARTBEAT = 120.0  # seconds between the lines a run in blocks says how far it is (heartbeat:, --heartbeat; 0: none)
@@ -322,6 +332,10 @@ class Progress:
     def __init__(self) -> None:
         self.rows: list[dict] = []
         self.before = pl.DataFrame(schema=SCHEMA)  # the rows of the saved run that the project was opened from
+
+    def note(self, text: str) -> None:
+        """A line about the run among its rows, and so in run.log."""
+        _row(f"  {words.note(text)}")
 
     def package(self, pkg: "PackageDecl") -> None:
         """Head the rows of a package's steps."""

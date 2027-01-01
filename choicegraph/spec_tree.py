@@ -140,6 +140,7 @@ class ParamRead:
     name: str
     index: tuple[Any, ...]  # its keys: a Ref for data, else the value the spec writes (the alternative, for [alt])
     by_alt: bool  # whether the last key was [alt]: the coefficients CSV then has a column per alternative
+    listed: bool = False  # a constant that is a list, after `in` or `not in`: it has no one value
 
 
 @dataclass(frozen=True)
@@ -427,8 +428,14 @@ def _check_expr(body: ast.AST, where: str, text: str) -> None:
             for op, right in zip(node.ops, node.comparators, strict=True):
                 if not isinstance(op, ast.In | ast.NotIn):
                     continue
+                if is_constant_leaf(right):
+                    right._listed = True  # type: ignore[attr-defined]  # read as a list, not as a number
+                    continue
                 if not (isinstance(right, ast.List) and right.elts and all(map(_is_literal, right.elts))):
-                    raise SpecError(f"{where}: after 'in' write a list of values, such as [6, 7, 8]: {text!r}")
+                    raise SpecError(
+                        f"{where}: after 'in' write a list of values, such as [6, 7, 8], or a constant that is one "
+                        f"(c.name): {text!r}"
+                    )
                 lists.add(id(right))
         elif isinstance(node, ast.List) and id(node) not in lists:
             raise SpecError(f"{where}: a list of values is only allowed after 'in' and 'not in': {text!r}")
@@ -605,6 +612,8 @@ def _has_data_outside_params(node) -> bool:
         return False
     if isinstance(node, ast.Attribute):
         return True
+    if isinstance(node, ast.Compare) and any(map(is_list_read, node.comparators)):
+        return True  # asking whether a number is in a list is no coefficient
     return any(_has_data_outside_params(c) for c in child_nodes(node))
 
 
@@ -786,6 +795,27 @@ def attribute_key(node: ast.AST) -> tuple[str, int] | None:
     return getattr(node, "_local_key", None)
 
 
+def is_constant_leaf(node) -> bool:
+    """c.name as a model keeps it, p.<c.name> with no [...], in the expression that wrote it (not through an
+    attribute, whose tree many expressions share)."""
+    return (
+        isinstance(node, ast.Attribute)
+        and is_param_leaf(node)
+        and is_constant_name(node.attr)
+        and getattr(node, "_local_key", None) is None
+    )
+
+
+def is_list_read(node) -> bool:
+    """Whether a node is the c.name after `in` or `not in`."""
+    return getattr(node, "_listed", False)
+
+
+def listed_name(node) -> str:
+    """The constant that `is_list_read` names."""
+    return node.attr.removeprefix(CONSTANT_PREFIX)
+
+
 def param_read(node) -> ParamRead:
     """What a p.name or p.name[...] node reads, kept on the node: a run asks for it at every bind."""
     read = getattr(node, "_read", None)
@@ -793,7 +823,7 @@ def param_read(node) -> ParamRead:
         idx = index_nodes(node)
         keys = tuple(i.value if isinstance(i, ast.Constant) else Ref(i.value.id, i.attr) for i in idx)
         by_alt = any(hasattr(i, "_alt") for i in idx)
-        read = node._read = ParamRead(ast.unparse(node), _param_name(node), keys, by_alt)
+        read = node._read = ParamRead(ast.unparse(node), _param_name(node), keys, by_alt, is_list_read(node))
     return read
 
 
@@ -956,7 +986,7 @@ def _walk_all(body: ast.AST) -> list[ast.AST]:
 def _walk_own(body: ast.AST) -> list[ast.AST]:
     """The nodes of ast.walk, in a depth-first order, without descending into shared local trees (checked when
     defined) and without the Load/Store contexts, which hold nothing. Written out rather than with
-    ast.iter_child_nodes: big specs walk millions of nodes, and the generators were most of a lint's time."""
+    ast.iter_child_nodes: big specs walk millions of nodes, and the generators were most of a check's time."""
     out = []
     stack = [body]
     while stack:

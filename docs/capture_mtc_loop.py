@@ -7,7 +7,7 @@ and the tables of the road network and its nodes. The docs build can't do this
 itself, because it needs the data, the download and about ten minutes, so the output is kept in
 docs/mtc_loop_output/ and made again with this script when the example changes.
 
-It keeps the two files of settings of the project, lints it, runs it, explains its choices, and draws the charts and network.svg: the roads'
+It keeps the two files of settings of the project, checks it, runs it, explains its choices, and draws the charts and network.svg: the roads'
 PM flows in the last pass, and how much each link's time moved from one pass to the next. The assignment
 overwrites its outputs/aequilibrae/links.parquet every pass, so the run is watched and each version copied as it
 appears.
@@ -98,7 +98,7 @@ def main(work: Path, out: Path, keep: Path | None = None) -> None:
             text = (project / f"{name}.yaml").read_text(encoding="utf-8")
             text = text.replace(f"{ROOT}/", "").replace(f"{work}/", "WORK/").replace(str(work), "WORK")
             (out / f"region-{name}.yaml").write_text(text, encoding="utf-8")
-        command("lint", "lint", "WORK/project")
+        command("check", "check", "WORK/project")
         command("run", "run", "WORK/project", "--out", "run", watch=True)
         shown = (out / "run.txt").read_text(encoding="utf-8").splitlines()
         shown[0] = "$ choicegraph run WORK/project --out WORK/run"

@@ -133,7 +133,7 @@ def lot_steps(made):
 
 def test_the_lot_choice_comes_over_with_no_row_left(tmp_path):
     out, made = imported(tmp_path)
-    assert cli(["lint", str(out)]) == 0
+    assert cli(["check", str(out)]) == 0
     report = (out / "import_report.md").read_text()
     assert "(0 not); 0 models not imported" in report
     spec = made["park_and_ride_lot_choice"]
@@ -177,7 +177,7 @@ def test_a_column_of_the_land_use_can_say_who_may_ride(tmp_path):
     out, made = imported(tmp_path, park_and_ride_lot_choice=lots)
     assert made["park_and_ride_lot_choice"]["filter"] == "dest.near_rail"
     assert "park_and_ride_destinations" not in made and "allow_zero_probs" not in made["park_and_ride_lot_choice"]
-    assert cli(["lint", str(out)]) == 0
+    assert cli(["check", str(out)]) == 0
 
 
 def test_the_logsums_the_subtours_and_the_rounds_are_settings(tmp_path):
@@ -187,7 +187,7 @@ def test_the_logsums_the_subtours_and_the_rounds_are_settings(tmp_path):
     assert "logsum_via" not in made["tour_mode_choice"] and "with" not in made["tour_mode_choice"]
     assert lot_steps(made) == ["park_and_ride_destinations", "park_and_ride_lot_choice"]
     assert made["workplace_location"]["prepare"]["derived"]["pnr_zone"] == "None"  # a logsum reads no lot
-    assert cli(["lint", str(out)]) == 0
+    assert cli(["check", str(out)]) == 0
 
 
 @pytest.mark.parametrize(

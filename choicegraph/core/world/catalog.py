@@ -306,6 +306,15 @@ class SkimVersion:
     over: tuple[int, ...] = ()  # the versions before it, by iteration, that still answer for a skim: it lies over them
 
 
+def newest_versions(records: list[dict], keep: int | None) -> list[dict]:
+    """The records (`SkimCatalog.version_records`) of the newest `keep` versions and of those they lie over; None: all."""
+    if keep is None:
+        return records
+    newest = records[-keep:]
+    needed = {v["iteration"] for v in newest}.union(*(v["over"] for v in newest))
+    return [v for v in records if v["iteration"] in needed]
+
+
 class SkimCatalog:
     def __init__(self) -> None:
         self._sources: list[SkimSource] = []  # each laid over the ones before it
@@ -383,19 +392,23 @@ class SkimCatalog:
         if base is not None and not np.array_equal(np.asarray(base.whole.zone_ids), version.store.zone_ids):
             raise DataError(f"skim version {folder} has other zone ids than the skims")
         self._versions.append(version)
-        if keep is not None:
-            newest = self._versions[-keep:]
-            needed = {v.iteration for v in newest}.union(*(v.over for v in newest))
-            old = [v for v in self._versions if v.iteration not in needed]
-            self._versions = [v for v in self._versions if v.iteration in needed]
-            self._stack = None  # it may lie over an old version
-            for v in old:
-                if not v.borrowed:
-                    release = getattr(v.store, "release", None)
-                    if release is not None:
-                        release()  # unmap its data file, so that deleting it frees the disk space
-                    delete(v.folder)  # a version this catalog wrote, under the run folder; a save may have dropped it
+        self.prune(keep)
         return version
+
+    def prune(self, keep: int | None) -> None:
+        """Keep the newest `keep` versions and those they lie over, and delete the others (None keeps every one)."""
+        if keep is None:
+            return
+        needed = {v["iteration"] for v in newest_versions(self.version_records(), keep)}
+        old = [v for v in self._versions if v.iteration not in needed]
+        self._versions = [v for v in self._versions if v.iteration in needed]
+        self._stack = None  # it may lie over an old version
+        for v in old:
+            if not v.borrowed:
+                release = getattr(v.store, "release", None)
+                if release is not None:
+                    release()  # unmap its data file, so that deleting it frees the disk space
+                delete(v.folder)  # a version this catalog wrote, under the run folder; a save may have dropped it
 
     def _under(self, store: SkimStore) -> tuple[int, ...]:
         """The versions there are that hold a matrix which neither `store` nor a newer one of them does."""

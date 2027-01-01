@@ -3,8 +3,7 @@ name: Publish to PyPI
 # Runs when a GitHub release is published. It builds the package from the
 # commit the release's tag points at and uploads it to PyPI with trusted
 # publishing (OIDC), so no API token is stored in the repository.
-# A release that only holds files, such as brisbane-data-1, starts nothing: a
-# version's tag begins with v, as v0.2.0 does.
+# Only a version's tag, which begins with v as v0.2.0 does, starts it.
 on:
   release:
     types: [published]
@@ -40,7 +39,7 @@ jobs:
           cd "$RUNNER_TEMP"   # away from the checkout, so that the installed package is the one that runs
           wheel/bin/choicegraph --version
           wheel/bin/choicegraph new demo --from mtc
-          wheel/bin/choicegraph lint demo
+          wheel/bin/choicegraph check demo
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: dist

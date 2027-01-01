@@ -12,7 +12,7 @@ Each thing that the scenario's file gives is a line of its own: a constant, a va
 pattern of `skims: times:`, the skim files, the folder of its specs, the file of a table, an option, and each number of a group of people. A line is a part by itself, called as the file names it,
 unless `parts:` puts it in one. There it is named by its last word, or in full where that is not enough: `constants.costPerMile`,
 `coefficients.tour_mode_choice.coef_ivt[work]`, `skims.times.*_FAR`. What changes for a group alone is called `*_FAR for over_65`, or
-in full `groups.over_65.skims.times.*_FAR`. A heading, a model or a group stands for all under it.
+in full `groups.over_65.skims.times.*_FAR`. How the shadow prices of a model are found is `shadow prices of school_location`. A heading, a model or a group stands for all under it.
 
 `Parts.files` is the scenario file with some of the parts alone. With all of them it says what the scenario says, and with none of
 them what the project does. A constant, an option or a factor that repeats the project's own number changes nothing, so it is no part,
@@ -31,6 +31,7 @@ from ..._near import closest
 from ..._yaml import read_yaml
 from ...errors import SpecError
 from ...yaml_lines import key_lines
+from ..packages import step_changes
 from . import scenario_specs
 
 if TYPE_CHECKING:
@@ -43,6 +44,7 @@ MOST = 6  # parts: with more, each has too little to say, and they take many run
 CONSTANTS, COEFFICIENTS, INPUTS, SKIMS, OPTIONS = "constants", "coefficients", "inputs", "skims", "options"
 SPECS = scenario_specs.KEY
 GROUPS = "groups"
+STEPS, PRICES = step_changes.KEY, step_changes.PRICES
 TIMES, FILE = "times", "file"
 
 At = tuple[str, ...]  # where a line stands: its heading first
@@ -67,6 +69,8 @@ class Line:
             return "skim files"
         if self.at[0] == GROUPS:
             return f"{self.at[-1]} for {self.at[1]}"
+        if self.at[0] == STEPS:
+            return f"shadow prices of {step_changes.label_of(self.at[1])}"
         return self.at[1] if self.at[0] == COEFFICIENTS and self.at[-1] == FILE else self.at[-1]
 
     def under(self, name: str) -> bool:
@@ -169,6 +173,8 @@ class Parts:
             times = {p: x for p, x in times.items() if (GROUPS, group, SKIMS, TIMES, p) not in out}
             if kept := ({CONSTANTS: constants} if constants else {}) | ({SKIMS: {TIMES: times}} if times else {}):
                 said.setdefault(GROUPS, {})[group] = kept
+        if kept := {k: v for k, v in (raw.get(STEPS) or {}).items() if (STEPS, str(k), PRICES) not in out}:
+            said[STEPS] = kept
         listed = [p.name for p in self.parts if p.name in those]
         said = {"description": f"of {self.scenario.name}: {', '.join(listed) or 'nothing'}", **said}
         return {f"{name}.yaml": yaml.safe_dump(said, sort_keys=False, width=120, allow_unicode=True), **texts}
@@ -211,6 +217,12 @@ def lines_of(scenario: Scenario, base: ProjectDecl) -> list[Line]:
     for name, value in (raw.get(OPTIONS) or {}).items():
         if base.options.get(name) != value:
             out.append(Line((OPTIONS, str(name)), _short(value)))
+    for name, change in (raw.get(STEPS) or {}).items():
+        step = next(s for s in scenario.steps if str(name) in (s, step_changes.label_of(s)))
+        package, _, label = step.partition(".")
+        its: dict = {step: base.step_changes.get(package, {}).get(label) or {}}
+        if step_changes.combine(its, {step: change}) != its:
+            out.append(Line((STEPS, str(name), PRICES), _short(change[PRICES]) if change[PRICES] else "none"))
     for group, body in (raw.get(GROUPS) or {}).items():
         for name, value in (body.get(CONSTANTS) or {}).items():
             out.append(Line((GROUPS, group, CONSTANTS, name), _short(value)))

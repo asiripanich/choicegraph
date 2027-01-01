@@ -17,7 +17,7 @@ fetch:                           # the commands that bring files that are not th
     files: [land_use, households, persons, skims.omx]
     command: >
       curl -fsSL --create-dirs --output-dir {inputs} --remote-name-all
-      "https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"
+      "https://raw.githubusercontent.com/ActivitySim/activitysim/v1.6.0/activitysim/examples/prototype_mtc/data/{land_use.csv,households.csv,persons.csv,skims.omx}"
   the shapes of the zones:       # 3 MB
     files: [bayarea_rtaz1454_rev1_WGS84.shp, bayarea_rtaz1454_rev1_WGS84.dbf]
     command: >

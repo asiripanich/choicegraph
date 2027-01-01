@@ -2,8 +2,8 @@
 
 # Where it changes, on a map
 
-**Press On a map, at the top of the Results tab, to see in which zones a scenario changes something.** This page shows how to read that map in
-[the browser app](ui.md).
+**Click a choice model at the left of the Results tab, then Map, to see in which zones a scenario changes something.** This page shows how to read that map in
+[the app](ui.md).
 
 
 ![The Results tab on its map: tours by bike when bikes are faster, by the suburb of the home. Darker blue suburbs gained more, pale ones could be chance, and a list beside the map names the largest changes with their ranges](https://cg.amarin.dev/stable/_images/ui-map.png)
@@ -18,17 +18,17 @@ they live.
 | pale blue or orange | the change could be chance |
 | white | no change, or nobody there |
 
-**Base map** lays a map of the place under the colours, as in the picture: a quiet one, light or dark, OpenStreetMap, or your own ([A map under the results](https://cg.amarin.dev/stable/ui-base-map.html)).
+A quiet map of the place lies under the colours, as in the picture. **Base map** has others: a dark one, OpenStreetMap, your own, or none ([A map under the results](https://cg.amarin.dev/stable/ui-base-map.html)).
 
 ## Pick what it shows
 
-1. Tick a run beside the base, as under [What they chose](ui-results.md#compare). With several, buttons above the map pick one.
-2. Pick a decision in the list at the left. Until you do, the map has the one that changed most.
+1. Tick a run beside the base, as in the [overview](ui-results.md#compare). With several, buttons above the map pick one.
+2. Click a choice model or a summary at the left, then **Map**.
 3. Set the rest above the map:
 
 | Setting | Picks |
 |---|---|
-| **Count** | one option, such as Bike, a nest of options, such as all of transit, or every row |
+| **Count** | one alternative, such as Bike, a nest of alternatives, such as all of transit, or every row |
 | **By zone of** | whose zone: the home, the workplace or the school, or the start or end of a tour or a trip |
 | **Show** | every zone, or larger areas, such as suburbs or counties |
 | **Numbers** or **Percent** | the change itself, or as a share of what the base has there |
@@ -63,7 +63,7 @@ Two runs with the same households and seed draw the same random numbers, so most
   change the same way are not enough for a clear change, and seven are.
 - **Three [seeds](scenarios.md#is-the-change-real-or-chance) or more on each side:** the range comes from the seeds, as in [the panels](ui-results.md#the-panels).
 
-A range holds the change 95 times in 100. So of 100 areas where nothing really changes, about 5 look clear.
+A range holds the average change of many runs 95 times in 100. So of 100 areas where nothing really changes, about 5 look clear.
 
 ## What a map needs
 

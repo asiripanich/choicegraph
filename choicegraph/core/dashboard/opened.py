@@ -16,7 +16,7 @@ def opened(folder: str | Path) -> Index:
     meta = runs.read(folder)
     if meta.get("saved_run") is False:
         raise SpecError(
-            f"{meta.get('name', folder.name)} kept its results only (save: {{state: false}}), so no filter can reach its "
+            f"{meta.get('name', folder.name)} kept its results only ({runs.why_no_state(meta)}), so no filter can reach its "
             "households: run it again with --option save.state=true"
         )
     return Index.of_saved(Project._load(folder, only={}), folder, meta)

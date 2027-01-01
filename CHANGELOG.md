@@ -3,128 +3,306 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
-## Unreleased
+## 0.7.0 (2027-01-01)
 
-- **Every row of a model shows what its names stand for.** A term such as `jobs_auPkRetail` is only a name, and its formula, under `attributes:` or `prepare:`, showed once the row was opened. The browser app now has it under the term
-  in every row, in words, names or text. A long one is cut off after two lines, three on a phone, and is whole in the open row. **Find a term** looks in these formulas too ([Reading a model](docs/ui.md#reading-a-model)).
-- **Getting a project's files in the browser app no longer warns of files that the project doesn't read.** After a good build of Brisbane's data, the app said that `tours`, `trips` and `joint_tour_participants` were still not there:
-  `examples/brisbane/survey` reads them, and the project that was open does not. It now names only a file that the open project lacked before the command and still lacks.
-- **A map of the browser app that came up empty in Safari is drawn again.** Safari can end the process that holds what a map shows, above all on a phone while another page is open, and the map was empty until somebody moved it. It now
-  comes back as soon as the page is in sight.
-- **Roads and transit has its map also where the network is much larger than the model.** `examples/mtc/loop` has 25 zones of downtown San Francisco and the roads of the whole Bay Area, and the browser app said that the nodes
-  "are not where the zones are", as most of them are far from any zone. It now asks whether the zones have nodes near them, so a file in other coordinates is still refused.
-- **The four MTC examples are in one folder, `examples/mtc`.** `mtc_small` is now `examples/mtc/loop`, `mtc_region` is `examples/mtc/loop-region`, `mtc_estimation` is `examples/mtc/estimate`
-  and `mtc_segments` is `examples/mtc/shares`. The new [`examples/README.md`](https://github.com/asiripanich/choicegraph/tree/main/examples#readme) says which example to open for what. A run of the small loop is now of a project named
-  `loop`, and of the fractional one `shares`. No choice changes.
-- **The Explain tab of the browser app begins with what a choice became, where a later step changed it.** A child whom a parent drives to school stood under the heading **School bus**, the mode that the child's own trip had chosen,
-  while the timeline showed a car. The heading is now **Shared car, 2**, with why it changed, and below it stands what the child would have chosen alone, with its chance. It is the same for a place, an hour or a number of stops,
-  and a trip leads to the choice of its place also where that was changed. A project says why its own step changes a choice under `changes:` of its `words.yaml` ([One choice](docs/ui-results.md#one-choice)).
-- **`choicegraph explain` says what a choice became, where a later step changed it.** It said that this child took the school bus, and nothing of the car. The answer now begins with what the run ended with and the step that did it. An answer
-  about many choices, `--shares` too, has a note with how many of them a later step changed ([When a later step changed the choice](docs/explain.md#when-a-later-step-changed-the-choice)).
-- **The mandatory tour steps have a group of their own.** In the Brisbane example and the MTC and SANDAG starters, how many work and school tours a person makes, and when, moved from the stage `daily_pattern` to
-  `mandatory_tours`; `daily_pattern` holds the day pattern (`cdap`) alone, so a `run:` that names `activitysim.daily_pattern` by itself runs only that. No result changes.
-- **An AI chat shows roads and transit lines on a map.** Ask which roads are full or which lines gain riders, and a map comes into the chat of a program that can show one: zoom it, click a road or a line, and pick
-  another time of day. It has the look of the browser app's own, and no numbers by zone or of fewer than 20 vehicles or riders ([Roads and lines on a map](docs/ai-chat.md#roads-and-lines-on-a-map)).
-- **An AI chat opens the browser app straight on a map.** Ask it for a road, a transit line or where people change, and the app opens on that map, close to the road or line, in the time of day that you named
-  ([Straight to a map](docs/ai-chat.md#straight-to-a-map)).
-- **A quiet map under every map of the browser app.** **Base map** takes the place of **Streets** and offers five: none, a quiet map in light or dark, OpenStreetMap, or the address of a map
-  of your own. The quiet one is cut once from the open files of Overture Maps and kept in the project's folder (`.choicegraph/quiet_map.json.gz`), so it works without the internet after that.
-  No result changes ([A map under the results](docs/ui-base-map.md)).
-- **The page that runs in your browser has five of ActivitySim's own examples.** The list **Example** on the black bar has San Francisco with vehicles, Atlanta, Washington, Seattle and Southeast Michigan, each with 2,000 or 5,000 homes and
-  a policy to try. Each is a small part of its region and says nothing about the whole ([ActivitySim's examples](docs/in-your-browser.md#activitysims-examples)).
-- **The app no longer answers with an error while a file of the project changes.** On Windows it now and then said "Internal Server Error", as it read a file in the instant in which an edit, an undo or a fit replaced it or took it out. It now looks again.
-- **The page that runs in your browser has a second example, Brisbane.** The list **Example** on the black bar picks it: 327 suburbs and 5,000 homes, with the calibrated models of `examples/brisbane`, three policies to
-  try, and two estimations on 5,000 homes of the travel survey. It leaves out the traffic on the roads, and too few people walk there ([Seven examples](docs/in-your-browser.md#two-examples)).
-  `python examples/brisbane/small.py` cuts its data from the whole example.
-- **Estimate it works in that page.** An estimation could not start inside a browser tab, where no program starts another. It now runs beside the app, as a run does. A CSV file of 1 MB or more stopped the app there, and is read.
-- **Who gains names what its amounts don't count.** They come from the mode choice of trips, so a policy that acts on another choice alone, such as Brisbane's `walk_to_school` (who may be driven) and `high_schools_later` (when school
-  starts), read "Households neither gain nor lose". The page and `choicegraph compare NAME --benefits` now say that this can't be told, and which change it is. A scenario that also changes a cost or a time keeps its amounts, with
-  a line above them for what is left out ([What only another choice reads](docs/who-gains.md#what-only-another-choice-reads)).
-- **Who gains works in that page**, for the scenarios of both examples, with the numbers of an installed choicegraph. It said "emscripten does not support processes", as it starts a second Python on a computer. In a narrow window
-  the black bar no longer takes half of the page.
-- **The results of the Brisbane example change: its day counts in half hours, and its mode choice is better in two ways.** A tour leaves in one of 40 half hours, and a school that starts 30 minutes later moves the whole
-  morning by one of them. Whoever takes a child home fetches the child after dropping them off: before, a few rides had it the other way round. The four ways by car are in one nest, so whoever can't have the car rides
-  with somebody more often than they take the bus. And the mode of each trip knows what the tour is for, in six groups. Each of these explains the survey clearly better. All the models are estimated and calibrated again
-  ([The day counts in half hours](docs/brisbane-estimates.md#the-day-counts-in-half-hours), [The ways by car are in a nest](docs/brisbane-estimates.md#the-ways-by-car-are-in-a-nest)).
-- **A schedule that counts in half hours shows the clock in the browser app.** With a derived column such as `clock: depart / 2` on the trips, the page of a scheduling model writes 8, 8:30 and 9 over its columns, and says
-  "for each half hour later" ([Schedules](docs/ui.md#schedules)).
-- **A calibration of schedules solves about three times as fast.** For a model that chooses in rounds, such as one that schedules the tours of a person one after another, each step of the solve also worked out why every tour chose as it did, and
-  threw that away. A step for the half hours of Brisbane's tours took 4.6 seconds and takes 1.5 (20,000 homes, 4 cores). The probabilities are the same.
-- **Several ways to write a model can be fitted to one survey and compared, and one of them made the project's.** A *specification* is a copy of a model with other terms, nests or attributes, in
-  `estimations/NAME/specifications/`. `choicegraph estimate NAME --new SPEC` makes one, `--specification SPEC` fits it, and `--compare` says which explains better what people chose, with BIC and a test (a likelihood ratio when one is a
-  special case of the other, else Vuong's test). `--specification SPEC --accept` puts it in place of the project's model, keeps the old one, and lists what to fit, calibrate and run again. `--keep-as SCENARIO` makes it a scenario.
-  The estimation page of the app does all of it under **Specifications**, and tries one in a run first ([Compare specifications](docs/compare-specifications.md)).
-- **Two specifications beside each other on the page of an estimation no longer stop now and then with an error.** The page asks for the list and for a pair at the same moment, and one could read the kept comparison while the other was still
-  writing it. It is now written beside its place and put there whole.
-- **A parent and the children in the car are drawn together under Explain.** A run knows the hour of a trip, and the page picks the minute. It did so for each person alone, so a mother left at 6:05 and the son she
-  drives to school at 6:40. They now leave and arrive at the same minute on the timeline, on the map and as the day plays, also in the runs that you have. No result changes.
-- **A scenario can bring its own copy of a model.** `specs: car_nest` names a folder beside the scenario's file, laid out as the project's `packages/`, with the specs and coefficients that the run reads in place of the
-  project's: another term, another nest or another attribute. Every step and logsum that reads the model gets it, the saved run keeps it, and a scenario that starts from it has it too, so a policy is compared on the
-  same model. The steps stay the project's ([With terms of its own](docs/other-terms.md)).
-- **`choicegraph compare NAME --benefits` says which way the money goes and which way the minutes.** Where some gain and others lose, all together can lose money and gain time, as money is worth less to those
-  who have more of it. It said "lose $0.01 a day on average, worth 1.2 minutes" where they gain 1.2 minutes. The page **Who gains** of the browser app had the sign right, and now says it in words too.
-- **The browser app says "Taken out of the run" only of a step that you took out.** A project that looked like the MTC starter, such as Brisbane, had steps of that starter there which it never had. They are under
-  **Add a step**, now also those that need no file, such as `school_escort_tour_modes`. The app keeps a note of what it took out of a package of your own (`.choicegraph/taken_out.json`), so **Put back** is there after a
-  restart, with the place that the step had ([Settings and run order](docs/ui.md#settings-and-run-order)).
-- **The browser app edits a run order that is one list on one line.** In a package with `steps: [a, b, c]`, taking a step out or moving one stopped with `IndexError`. The step goes, moves and comes back in that line now.
-- **The browser app says which version it is, and the app in your browser opens the others.** Beside its name stands the number of a release, or `dev` and the commit, linked to it on GitHub. In the app in your browser a click on it
-  lists the releases that have that page. Each opens in a new tab, so what you changed stays ([Which version you are on](docs/in-your-browser.md#which-version-you-are-on)).
+### Results that change
+
+No starter chooses otherwise than with 0.6.0. A `method:` of shadow prices that a project names now starts from its own defaults, not from the settings of the spec's method, so such a project can choose otherwise.
+
+### Scenarios and large runs
+
+- **A scenario runs only the steps from its change on.** It takes the ones before from the run that it starts from, `runs/base` or that of the scenario it extends, with the same results as a run of every step. The first line says so, such as `taking 33 of 45 steps from runs/base`.
+  When the inputs, the skims, the project's Python or choicegraph changed since, every step runs and the line says why. `--cold` runs every step. Studies, goal seek and What did what take steps in the same way ([What a scenario takes from its base](docs/scenario-reuse.md)).
+- **A scenario can find shadow prices by another method.** `steps: {school_location: {shadow_pricing: {method: expected}}}` in a scenario's file, as in project.yaml, so two methods can be compared in one project. Studies, blocks and scenarios that extend it follow. `choicegraph compare`, the app and the AI chat say that
+  two runs used different methods, and Who gains refuses them. A scenario changes nothing else of a step, and the app shows the setting without editing it ([Try another method](docs/models/shadow-pricing.md#try-another-method)).
+- **A `method:` of shadow prices starts from its own defaults.** In `steps:`, a `shadow_pricing:` that names its method used to keep the settings of the spec's own method, so `method: expected` alone was refused in the MTC starter for its `fail_threshold`. **Results can differ** in a project that names the method the spec has and leaves out its other settings: write those too, or leave `method:` out.
+- **The project's own run saves checkpoints after each stage by default**, and so does the run of a scenario that another one extends: `save: {checkpoints: auto}`. It takes some disk space; `none` turns it off. `stages` is new beside `all` and a list of steps ([Checkpoints as the run goes](docs/models/call.md#checkpoints-as-the-run-goes)).
+- **A run in blocks makes checkpoints, and carries on from one.** A run with `--checkpoint`, or `save: {checkpoints: all}`, uses every core as any other. `choicegraph run --from` and **Only what changed** in the app carry on in any number of
+  blocks, whatever the number of the run that they start from, with the same choices as a whole run. `--workers`, `--blocks` and `--memory` go with both ([Checkpoints of a run in blocks](docs/models/call.md#checkpoints-of-a-run-in-blocks)).
+- **A run can keep each pass of a loop, to find why it does not settle.** `save: {passes: all}` (or a list, or `{last: N}`; `--option save.passes=all` for one run) saves each pass in `state/passes/<k>/`, with its tables, choices, trips and road times, and writes
+  `outputs/loop_changes.csv`, the share of each model's choices that changed from the pass before, and `loop_trips_moved.csv`. `choicegraph explain RUN MODEL --pass K` explains a choice as that pass made it. It works in blocks too ([Look inside each pass](docs/models/loops.md#look-inside-each-pass)).
+- **A run whose skims do not fit in memory waits far less for the disk.** Every chunk of a step used to look up its few cells in every matrix again, one page of the disk after another. A step now reads each matrix once and keeps the values that its own trips need, in at most `chunk_mb` more memory for each process.
+  Scheduling and mode choice gain most. The choices are the same, and so are runs whose skims fit in memory ([Chunks](docs/workers-memory-chunks.md#chunks-chunk_mb)).
+- **A run learns how much memory a block of your project takes.** A finished run in blocks keeps what its busiest block took, and the next run uses that and 15% more in place of the figure from the MTC region, which is well above what many projects take. So a small machine may run fewer and larger blocks ([Memory](docs/workers-memory-chunks.md#memory-memory)).
+- **Explicit error terms are drawn faster where a choice has many alternatives.** Before working out an alternative's error term, a check sees whether it could still beat the second best, and skips it where it cannot. The choices and margins are the same. In our test, drawing alone was about twice
+  as fast from 190 alternatives, and a whole run about 1% faster at best. Thanks to Pedro Camargo (#939).
+- **A large machine runs more than 8 blocks at once.** With nothing set, a run takes up to half the logical processors, and never fewer than 8 or more than there are: 16 on 32, 25 on 50. Each block has the others' share as
+  threads, and a small run takes fewer. Up to 17 logical processors nothing changes. No machine with more than 11 cores has been timed, so the gain is calculated ([What a run picks](docs/workers-memory-chunks.md#what-a-run-picks)).
+- **A model step works in chunks of 512 MB, not 256 MB, unless `chunk_mb` says another.** Runs are a little faster and hold a little more memory at their peak. The choices are the same.
+
+### Commands
+
+- **A run that looks wrong says so.** choicegraph finds people crowded into a few zones by shadow prices on a small sample, a loop that stopped before it settled and households left out, and says what to do. `run` and `compare` print it as a warning, Results shows a line under the title,
+  and an AI chat is told it before the numbers. A run that finds nothing says nothing. `state/shadow_prices/` has a column `balance`, and `outputs/loop.parquet` a column `until` ([A run that looks wrong](docs/run-output.md#a-run-that-looks-wrong)).
+- **`choicegraph check --data` checks your data before a run.** It loads the input tables and skims as a run does, runs no model, and reports everything at once: rows that break `entities.yaml`, links to nothing, zones that the skims lack, and NaN, infinite or negative skim values that a run would not look at.
+  It also names the columns that models read and nothing declares ([Check the data](docs/cli.md#check-the-data)).
+- **A run stops on an infinite value.** A column with a type that held `inf` or `-inf` passed the input checks unless a `min:` or `max:` caught it. It now fails them.
+- **`choicegraph lint` is now `choicegraph check`.** It checks the same things. The old name is gone. In Python, `choicegraph.core.lint` is `choicegraph.core.check`.
+- **`choicegraph prune` frees the disk that runs take.** It lists what can go and what you lose with it, and deletes only what you ask for: failed runs, checkpoints, the tables and choices of finished runs, or whole runs.
+  The space it says is the space it frees, counting files that runs share once. In the app it is the **Disk space** page of the Project tab ([Free disk space](docs/run-output.md#free-disk-space)).
+- **`choicegraph benchmark` says how long a run of your project takes on your computer, and how much memory it needs.** It times whole runs, three by default, and reports the time, the run's own memory and the skims in memory. It refuses a computer on battery or busy ([benchmark](docs/cli.md#benchmark)).
+- **`choicegraph tune` finds how many blocks to run at once on your computer.** It times a few numbers in some minutes and saves the best as `max_workers:` in local.yaml, a ceiling: small runs stay small and `--workers N` still orders N. Runs made at once share it, and on another number of cores it is not used ([Find the best number for your computer](docs/workers-memory-chunks.md#find-the-best-number-for-your-computer-tune)).
+- **`choicegraph fetch` brings data files only.** Links and files whose name begins with a dot are left out, and to a folder outside the project it writes only files of data, such as `.csv`, `.parquet`, `.omx` and `.geojson`. It names what it
+  leaves out ([fetch](docs/cli.md#fetch)).
+- **A list can be a constant.** `constants.yaml` takes a list of numbers or words, such as `nonmotorized: [WALK, BIKE]`, and a formula asks `trip.mode in c.nonmotorized` or `not in`. The app's **Add a constant** and a scenario's box take a list with or without its brackets. A scenario can give it another list, and `choicegraph status` marks the steps
+  that read it. `choicegraph import activitysim` keeps the names of the lists that its specs and formulas ask about, such as `TRANSIT_MODES` and `HHT_FAMILY`, where it wrote their members out ([Lists](docs/models/inputs.md#lists)).
+
+### The app and the AI chat
+
+- **Explain shows why a group chose an alternative more than others, for every model.** **A whole model** lists the share of each alternative and the groups that chose it most, by what the model goes by, such as income, cars or the hour. Click a group, and bars go from the share of everyone to its own, part by part of the utility, each with its coefficients.
+  It works for every kind of run, not only with `method: eet`. The slider that made one part count for more or less is gone from the app; `choicegraph explain --what-if` still answers it ([Explain a whole model](docs/ui-whole-model.md)).
+- **Explain draws the shares if only one thing changed.** The curve beside **Income**, or another number that the model goes by, gives everyone the same value, keeps all else as it was, and asks the model again. Rings show what each group chose in the run. One choice of one person has the same curve
+  ([If only one thing changed](docs/ui-whole-model.md#if-only-one-thing-changed)).
+- **A group of one whole number is called by it.** In Results, a first group with nobody but those with 0 said **Under 1**. It now says **0**.
+- **The app opens the folder of your project.** The folder button beside the project's name opens it in Finder, File Explorer or the file manager of Linux, from any screen. **Settings files** has **Open folder** too, beside the path. Where the app runs on another computer, it gives you the path to copy
+  ([Open the project's folder](docs/ui-project.md#open-the-projects-folder)).
+- **The Run tab shows a study as one.** **Times of** lists a study once, with whether it is running, how many of its runs are done and **Stop**. A single run of it could stay picked, which said **finished** beside the study's count while its other runs still ran.
+- **The map of Results stays where you moved it.** Choosing another **By zone of**, **Show** or choice model used to draw the whole region again. It now keeps your zoom and position, on the map of Who gains too.
+- **Explain shows why the likeliest alternative was not chosen.** In a run with `method: eet`, **What was available** draws each alternative's utility as its deterministic part and its random draw, highest total first, with how far each
+  is below the chosen one. **prob.** sorts by probability. A choice of a sampled zone opens on the sampled zones. **What would have changed it** is gone from the app; `choicegraph explain --what-if` still answers it ([One choice](docs/ui-results.md#one-choice)).
+- **Explain opens a random household.** **Random**, beside **Find a household**, opens any household of the run, each as likely as the others, to see what an ordinary day in it looks like. The words of both buttons are now level with their icons ([Find a household](docs/ui-results.md#find-a-household)).
+- **What people could choose counts alternatives from the probability that you pick.** One row, **Count alternatives with a probability of**: **any** (all that were available), **1%+**, **5%+**, **10%+** or **20%+** ([What people could choose](docs/ui-results.md#what-people-could-choose)).
+- **The lines under How look like those on the map.** In one person's day in Explain, the line of walk is dotted, of bike dashed, of car solid and of transit double, as the map draws those trips. On a phone, "chosen later" beside the hours is no longer cut off.
+- **The app says what a first run waits for, and Explain brings its own map.** While a first run gets the models ready, which can take a minute or two, the Run tab says so. Where the shapes of the zones are not on this machine, Explain has **Get it** beside the reason. A download that
+  ended within half a second could leave its note standing, and no longer does.
+- **A new project can start from any example, and downloads its data by itself.** The first page of the app and `choicegraph new --from` offer Brisbane with road traffic,
+  estimations and calibrations, the MTC loop and ActivitySim's examples beside the two starters. In the app the button says the size, and the download starts when the project is made.
+  `choicegraph fetch --all --run` does it from a terminal ([A new project](docs/ui-start.md#a-new-project)).
+- **The card of a road shows which piece of the list's row it is.** A row of the list of Roads adds up the links that join under one name, and a click opens one of them, so a road could show -8.8% in the list and -17.7% on its card without a word.
+  The card now draws the small shape of them all, with the picked piece in black and the others in green, and says the number of both. The map marks them in the same colours ([Click a road or a line](docs/ui-roads.md#click-a-road-or-a-line)).
+- **The top of the app takes two rows on a phone, whatever the project is called.** With a name as long as `brisbane`, "No problems" and Help fell to a row of their own. Help now stands beside the name, a long name is
+  shortened, and problems are counted there only when there are some. A long name no longer cuts off Help in a window 1,280 pixels wide.
+- **The app says to open only projects that you trust** where you pick a folder, as a project can run code. [SECURITY.md](https://github.com/asiripanich/choicegraph/blob/main/SECURITY.md) says how to report a weakness in private.
+- **The range of a change says what it holds.** It holds the average change of many runs 95 times in 100. `compare`, the app, the AI chat and the docs used to say so of the change in any other run, which falls in it less often, about 86 times in 100 in a test. No range is
+  worked out otherwise. Where no household changed a row, it says `none changed` in place of a range with no width. [How sure is a forecast?](docs/how-sure.md#how-to-read-it) explains the method with a picture and a test of 40 seeds.
+- **The app that `choicegraph ui` opens is called the installed app, and the one on this site the no-install version.** The docs, Help and the messages used to say "the browser app" and "in a browser tab". The first lines of
+  [Try it in your browser](docs/in-your-browser.md) say that everything runs on your own computer. The command, the settings and the addresses of the pages are the same.
+- **The Project tab of the app is grouped by what you came to do.** Its pages stand under Inputs, Model, Runs and Files. The number of households, the memory and the cores are on one page, constants are beside options, and a folder is beside the files that it holds.
+  A setting that stays on this computer has a badge that says so ([Project settings](docs/ui-project.md)).
+- **The list at the left of Results says what to look at, and a choice model has tabs for how.** **Whole run** has Overview, Roads, Transit, Who gains and Run details, each where a run has it. Roads and Transit say how much more or less is driven, and how many more or fewer
+  get on, over the whole day. Choice models and Summaries stand under it, and each has only the tabs that can show it: Choices, Options, Map and Effect of each change. Network is no longer a tab, and **Who and what to count** stands above the tabs. The addresses of the views are
+  the same ([Results](docs/ui-results.md#results)).
+- **The app, its Help, the docs and the AI chat use the words of activity-based modelling.** Coefficients (were numbers), alternatives (options), choice models (decisions), Individual and Interactions (Each person and Together), Multinomial logit and Nested logit (Plain and
+  With nests), Shadow pricing and Zone capacity (Make everyone fit and Places in a zone), Checkpoints (Places to carry on from), Volume / capacity (How full), Effect of each change (What did what), New uncertainty study, Goal seek (Find a value). A calibration has Targets, Coefficients to adjust and
+  Method. The switch over a model has Labels, Names and YAML. A run gives simulated choices or probabilities, and Explain names each choice by its model. `asks:` in a `words.yaml` still gives such a name. No setting, command or file is renamed.
+- **Who uses a road or a line, with a likely range.** The card of a road or a transit line that you pick has a range beside each group's share, as **39%, likely 26 to 54%**: the range holds the share that a run of every
+  household would give, about 95 times in 100 ([Who uses it](docs/ui-roads.md#who-uses-it)).
+- **Who uses it says when there are too few sampled trips to tell.** Where no road has enough at the time shown, the key and the list say so, and offer the whole day if that has enough. In the dark look, such roads are no longer
+  nearly black on the map and nearly white in the key ([Who uses it](docs/ui-roads.md#who-uses-it)).
+- **Explain lists every choice in the order it was made.** Those with no real alternative, a chance of nearly 100%, stood folded at the end of their group. Each now stands in its place, in grey
+  ([One person](docs/ui-results.md#one-person)).
+- **An AI chat says who gains, and which change did what.** Ask who is better or worse off, and `choicegraph mcp` answers with dollars and minutes a day for each group. Ask which of a scenario's changes mattered, and it makes the runs that tell them apart and gives each its share. Both come with a chart ([Ask from an AI chat](docs/ai-chat.md#who-gains-and-which-change-did-what)).
+- **One page shows what each way in can do.** [What you can do, and where](docs/features.md) has a row for each thing to do, and says for Python, the command line, the app and the AI chat whether it can, cannot yet, or is meant not to.
+
+### Try it in your browser, and the examples
+
+- **The no-install version runs several seeds.** **Runs with other seeds** is in its Run form, with no limit: the runs go one after the other, and Results pairs them and shows their range.
+  Before they start, the form says about how long they take. A saved run there takes about a tenth of the memory that it took ([Several seeds, for a range](docs/in-your-browser.md#several-seeds-for-a-range)).
+- **Brisbane with all its zones runs in the no-install version.** On a computer, the list of examples has **Brisbane, all zones**: 2,121 zones and 20,000 homes, without road traffic. Its 57 MB of data come from [choicegraph-data](https://github.com/asiripanich/choicegraph-data),
+  and the browser keeps them for the next visit. A phone gets the small Brisbane ([Brisbane with all its zones](docs/in-your-browser.md#brisbane-all-zones)).
+- **The no-install version has an example with road traffic.** On a computer, **San Francisco Bay Area, with road traffic** puts the car trips on MTC's 2015 roads with AequilibraE, and gives the slower times back to
+  the models until the trips settle. A phone shows its saved run. Its traffic is made up. The docs site serves AequilibraE 2.0.0 for it, compiled from the source on PyPI with three lines changed
+  ([Traffic on the roads](docs/in-your-browser.md#traffic-on-the-roads)).
+- **A map can be of larger zones, when nobody has the shapes of the zones.** `of:` under `map:` in `project.yaml` names the column that says which larger zone each zone is in. The maps of the app draw the larger zones, colour
+  them by all their zones together, and say so. ActivitySim's Southeast Michigan example has its map this way ([The shapes of the zones](docs/models/inputs.md#the-shapes-of-the-zones)).
+- **ActivitySim's Washington example has a map with the shapes of its zones**, from the District of Columbia's open data, where the app had a dot for each ([Where the maps come from](docs/activitysim-models.md#where-the-maps-come-from)).
+- **The MTC starter's data comes from ActivitySim 1.6.0**, not from its newest version of the day. The files are the same today.
+
+### Repairs
+
+- **Help keeps the word that you type as it opens.** A word typed in its box the moment that the panel appeared could be lost, as the panel then moved the keyboard to its heading.
+- **The app no longer stops for a moment at a word with many spaces after it** in the box of a formula, and a coefficient's name with many spaces is read at once.
+- **The app checks the name of a page file before it looks for it**, which matters on Windows.
+- **The app no longer loses a click when an answer comes in the middle of it.** The answer could move the button away before the click ended. It now waits until the button is let go, for a second at most.
+- **Who gains no longer names a file that is the same in both runs.** Where the base came from another computer, or from the examples of the no-install version, it could say "Windows.py is not in these numbers", though the scenario
+  changed no such file.
+- **The numbers under the colours of a zone map no longer run into each other.** From a thousand on the key writes them short, as `+2.5k`, `+10k` or `+1.5M`. The list beside the map and the map's own values are written in full, as before.
+
+## 0.6.0 (2026-12-30)
+
+### Results that change
+
+No starter chooses otherwise than with 0.5.0. This does:
+
+- **The Brisbane example.** A parent really drives the child to school, the day counts in half hours, the four ways by car are in one nest, and the mode of a trip knows what its tour is for. All its models are
+  estimated and calibrated again. So is [the one that follows TASHA](docs/brisbane-tasha.md).
+
+### Scenarios
+
+- **A scenario can change something for one group of people.** `groups:` in its file names a [segment](docs/segments.md) of the project, and the skims times a number and the constants that these
+  people read in place of everybody's: free transit from age 65, or cheaper driving for poorer households. It works for every model that reads them for a person, a tour or a trip, with no change
+  to a spec and no copy of the skims, and nobody outside the group gets another number. `choicegraph lint` names the steps that go on with everybody's, and `choicegraph config` lists each
+  number of a group ([For one group of people](docs/one-group.md)).
+- **The Scenarios tab of the browser app changes a number for one group of people.** **For everybody**, under the name of a skim or a constant, lists the groups of the project. The one that you pick gets a row of its own,
+  which says who has the number of another group and which steps go on with everybody's. Results names the group of a scenario, and **See these people** counts them alone
+  ([For one group of people](docs/one-group.md#in-the-app)).
+- **Who gains, What did what and the AI chat know the groups of a scenario.** `choicegraph compare NAME --benefits` and **Who gains** start with a line for each group and one for everybody else (`--by groups`).
+  `--parts` and **What did what** take each number of a group as a change of its own. In an AI chat, a change can be for a group, and the new tool `name_group` adds one to `segments.yaml`
+  ([For one group of people](docs/one-group.md#who-gains-and-what-each-change-did)).
 - **The Scenarios tab of the browser app changes each number of a coefficient.** A coefficient with several numbers, such as one for each purpose, is one row: type one value for all of them, or open the row and
   type in the ones that differ. Where the numbers differ by two things, such as purpose and mode, they open as a table: a value or `×0.9` for a whole column, line or block, and copy and paste with a spreadsheet
   ([The numbers of one coefficient](docs/ui-scenarios.md#the-numbers-of-one-coefficient)).
 - **One number of a coefficient can differ from the value for all**, in a scenario and in `project.yaml`: `coef_ivt[*]: -0.02` with `coef_ivt[work]: -0.03`. The more exact one counts, and so does a row of the CSV beside them.
   It stopped with "given twice" ([Changing a few coefficients](docs/concepts/changing-a-project.md#changing-a-few-coefficients)).
-- **ActivitySim's models can be read in the repository.** `examples/activitysim/NAME/model/` has the converted specs, coefficients and settings of
-  MTC, MTC extended, ARC, MWCOG, PSRC and SEMCOG, without any data ([Read a model without building it](docs/activitysim-models.md#read-a-model-without-building-it)).
+- **A scenario can bring its own copy of a model.** `specs: car_nest` names a folder beside the scenario's file, laid out as the project's `packages/`, with the specs and coefficients that the run reads in place of the
+  project's: another term, another nest or another attribute. Every step and logsum that reads the model gets it, the saved run keeps it, and a scenario that starts from it has it too, so a policy is compared on the
+  same model. The steps stay the project's ([With terms of its own](docs/other-terms.md)).
+
+### Estimation and calibration
+
+- **Several ways to write a model can be fitted to one survey and compared, and one of them made the project's.** A *specification* is a copy of a model with other terms, nests or attributes, in
+  `estimations/NAME/specifications/`. `choicegraph estimate NAME --new SPEC` makes one, `--specification SPEC` fits it, and `--compare` says which explains better what people chose, with BIC and a test (a likelihood ratio when one is a
+  special case of the other, else Vuong's test). `--specification SPEC --accept` puts it in place of the project's model, keeps the old one, and lists what to fit, calibrate and run again. `--keep-as SCENARIO` makes it a scenario.
+  The estimation page of the app does all of it under **Specifications**, and tries one in a run first ([Compare specifications](docs/compare-specifications.md)).
+- **A calibration of schedules solves about three times as fast.** For a model that chooses in rounds, such as one that schedules the tours of a person one after another, each step of the solve also worked out why every tour chose as it did, and
+  threw that away. A step for the half hours of Brisbane's tours took 4.6 seconds and takes 1.5 (20,000 homes, 4 cores). The probabilities are the same.
+- **`choicegraph calibrate` can aim at traffic counts**: `counts: FILE.csv` under a target, with a row for each link and period, stands beside the vehicles that the road
+  assignment puts there. `by:` adds the rows up, such as over a line across several roads, `error` says how sure a count is, and `objective: false` keeps some counts back to see whether the
+  model came nearer to them too ([Calibrate to traffic counts](docs/calibration-counts.md)). Tried on made-up counts only so far.
+
+### The browser app and the AI chat
+
+- **The browser app has a short address, [cg.amarin.dev/app](https://cg.amarin.dev/app/).** `cg.amarin.dev/app/?example=brisbane` starts with Brisbane. The long addresses still work ([Run a model in your browser](docs/in-your-browser.md)).
+- **The heading of a household on the Explain tab is shorter.** A figure with a number stands for the adults, a child with a balloon for the children, and the place follows, so more of its people fit beside it. A pointer over it, and a screen reader, get the whole sentence, such as *3 adults and 2 children in zone 13* ([Explain](docs/ui-results.md#explain)).
+- **The browser app says No problems found when `choicegraph lint` finds nothing wrong**, in place of Every step fits, which read like the fit of an estimation. A step says No problems or how many it has ([The browser app](docs/ui.md)).
+- **Help on every screen of the browser app.** **? Help** at the top right, or the `?` key, opens a panel beside the work. It says what you can do on the screen that is open, in a few short lines, with its video, which plays large over the page, and
+  a link to its section of the docs. Its box searches all screens. Pictures and videos come from the docs' site and from GitHub, and only while the panel is open ([Help](docs/ui-help.md)).
+- **Estimate and Calibrate say what to press next.** A box at the top of their pages has the five steps, where you are in them, one line on what to do now, and one button for it: **Start the fit**, for example, and then **Run with them**.
+  **Show me where** goes to what is still empty. **Make the estimation**, **Make the calibration** and **Start the calibration** moved there from the end of their pages ([Estimate in the app](docs/ui-estimate.md)).
+- **Point at a name in a formula to see how the model works it out.** A term such as `jobs_auPkRetail` is only a name, and its formula, under `attributes:` or `prepare:`, showed once the row was opened. In the browser app such a name now has
+  a dotted line under it, and its formula shows beside it when you point at it, or tap it on a phone. Where options have their own, it says which has what. **Find a term** looks in these formulas too ([Reading a model](docs/ui.md#reading-a-model)).
+- **The browser app writes the whole utility of each option in one line.** On the **Attributes** tab, Brisbane's *Reach by car* read `by_car = places`, and the car minutes that count against those places were in the term, on the **Utility** tab.
+  Under each option the app now shows *places × exp(−minutes by car / 10)*: its terms added up, the numbers in place of the names of the coefficients, and nothing of a term that is 0 for it. A long one shows its first terms, and all of them when asked
+  ([The whole utility of an option](docs/ui-model.md#the-whole-utility-of-an-option)).
+- **The browser app has a dark look.** It is light or dark as the computer is, and the half circle beside **? Help** picks one for good: **As this device**, **Light** or **Dark**. On a phone the choice is at the foot of the Help panel. Tables, charts, the graph
+  and the maps have colours of their own for it, in `choicegraph ui` and in a browser tab. **Quiet** under **Base map** is as the app is, and the other look of it is beside it ([Light or dark](docs/ui-look.md)).
+- **The browser app says which step uses a number.** A model's page listed every row of its coefficients file that none of its terms names under *numbers no term uses*, also one that another step reads from the same file, such as the two walking
+  numbers that the peak accessibility step shares with the off-peak one. Such a number is now listed apart, with **Used by** and the step, and has no **Delete** button, which would have broken that step. *No term uses* is now only for numbers
+  that nothing in the project reads ([The browser app](docs/ui.md)).
+- **ActivitySim's Atlanta and Seattle examples have maps of their zones.** Their data give each zone a number and no place, so the browser app had no map for them. `examples/activitysim/build.py` and the
+  examples in the browser tab now get the shapes from the agencies that drew them, and check them against the sizes in the zones table ([Where the maps come from](docs/activitysim-models.md#where-the-maps-come-from)).
+- **The browser app shows the logo of choicegraph** at the top left, on the first page too, where a plain square in its colours stood. It has the mark of the docs' logo, one for a light page and one for a dark one.
+- **The numbers that an estimation fits are a table.** The Estimate page listed them by the names of the files, such as *School_location: \*: Km 0 2, 0, -*. Each model now has a table: a row for each number in words, a column for each segment
+  or option by its name, and a tick for what is fitted. Without a tick, a number keeps its value, so one part of the page does what two did. A model imported from ActivitySim opens sooner: 0.5 seconds in place of 5 for five models of
+  its MTC example, as a file that names thousands of numbers one by one is read much faster, in `choicegraph estimate` too. The Brisbane example has words for its numbers ([Estimate in the app](docs/ui-estimate.md#say-which-numbers-are-fitted)).
+- **An edit on the Estimate page shows at once.** On a project as large as the Brisbane example, **Take out**, **Earlier**, **Later** and every other edit of an estimation took about 14 seconds to show, with no sign that the press was taken, as the whole
+  project was read again several times. What is taken out, put in or moved now shows in less than 0.1 seconds, and the rest of the page follows within half a second. An edit that is refused is put back, with the reason in sight wherever the page
+  stands. An edit of a calibration no longer has the project read again either. The **Name** box of **Another specification** holds a whole name.
+- **A quiet map under every map of the browser app.** It is there at first, where the zones say where on the earth they are, and asks openfreemap.org for the place in sight; pick **None** and nobody is asked. **Base map** takes the place of **Streets** and offers five: none, a quiet map in light or dark, OpenStreetMap, or the address of a map
+  of your own. The quiet one is painted from OpenFreeMap's open tiles for any place, with more streets and names as you zoom in. It works in a browser tab, on a phone and in the map of an AI chat too, and needs the internet
+  while you look.
+  No result changes ([A map under the results](docs/ui-base-map.md)).
+- **An AI chat shows roads and transit lines on a map.** Ask which roads are full or which lines gain riders, and a map comes into the chat of a program that can show one: zoom it, click a road or a line, and pick
+  another time of day. It has the look of the browser app's own, and no numbers by zone or of fewer than 20 vehicles or riders ([Roads and lines on a map](docs/ai-chat.md#roads-and-lines-on-a-map)).
+- **An AI chat opens the browser app straight on a map.** Ask it for a road, a transit line or where people change, and the app opens on that map, close to the road or line, in the time of day that you named
+  ([Straight to a map](docs/ai-chat.md#straight-to-a-map)).
+- **The page that runs in your browser has a second example, Brisbane.** The list **Example** on the black bar picks it: 327 suburbs and 5,000 homes, with the calibrated models of `examples/brisbane`, three policies to
+  try, and two estimations on 5,000 homes of the travel survey. It leaves out the traffic on the roads, and too few people walk there ([Seven examples](docs/in-your-browser.md#two-examples)).
+  `python examples/brisbane/small.py` cuts its data from the whole example.
+- **Estimate it works in that page.** An estimation could not start inside a browser tab, where no program starts another. It now runs beside the app, as a run does. A CSV file of 1 MB or more stopped the app there, and is read.
+- **Who gains works in that page**, for the scenarios of both examples, with the numbers of an installed choicegraph. It said "emscripten does not support processes", as it starts a second Python on a computer. In a narrow window
+  the black bar no longer takes half of the page.
+- **The page that runs in your browser has five of ActivitySim's own examples.** The list **Example** on the black bar has San Francisco with vehicles, Atlanta, Washington, Seattle and Southeast Michigan, each with 2,000 or 5,000 homes and
+  a policy to try. Each is a small part of its region and says nothing about the whole ([ActivitySim's examples](docs/in-your-browser.md#activitysims-examples)).
+- **The Explain tab of the browser app begins with what a choice became, where a later step changed it.** A child whom a parent drives to school stood under the heading **School bus**, the mode that the child's own trip had chosen,
+  while the timeline showed a car. The heading is now **Shared car, 2**, with why it changed, and below it stands what the child would have chosen alone, with its chance. It is the same for a place, an hour or a number of stops,
+  and a trip leads to the choice of its place also where that was changed. A project says why its own step changes a choice under `changes:` of its `words.yaml` ([One choice](docs/ui-results.md#one-choice)).
+- **`choicegraph explain` says what a choice became, where a later step changed it.** It said that this child took the school bus, and nothing of the car. The answer now begins with what the run ended with and the step that did it. An answer
+  about many choices, `--shares` too, has a note with how many of them a later step changed ([When a later step changed the choice](docs/explain.md#when-a-later-step-changed-the-choice)).
+- **A parent and the children in the car are drawn together under Explain.** A run knows the hour of a trip, and the page picks the minute. It did so for each person alone, so a mother left at 6:05 and the son she
+  drives to school at 6:40. They now leave and arrive at the same minute on the timeline, on the map and as the day plays, also in the runs that you have. No result changes.
+- **The browser app says which version it is, and the app in your browser opens the others.** Beside its name stands the number of a release, or `dev` and the commit, linked to it on GitHub. In the app in your browser a click on it
+  lists the releases that have that page. Each opens in a new tab, so what you changed stays ([Which version you are on](docs/in-your-browser.md#which-version-you-are-on)).
+- **A schedule that counts in half hours shows the clock in the browser app.** With a derived column such as `clock: depart / 2` on the trips, the page of a scheduling model writes 8, 8:30 and 9 over its columns, and says
+  "for each half hour later" ([Schedules](docs/ui.md#schedules)).
 - **What picks a segment and what changes how formulas show no longer look the same in the browser app.** The buttons over a model's table say what they pick, such as **Purpose** or **Person type**, and the chosen one is violet.
   **Words**, **Names** and **Text** are a small grey switch in the head of the table, beside **Term**, and stay in sight as the table scrolls. What the colours mean stands in the bar under the table. On a phone each kind of
   segment is one row that scrolls sideways ([Reading a model](docs/ui.md#reading-a-model)).
+- **A skim has a picture of its own in a formula:** two pins and the way between them, as it says something of the way from one zone to another. It had a clock, also where it is a distance or a cost.
+
+### The examples
+
+- **In the Brisbane example a parent really drives the child to school.** Each child under 18 goes with a parent on the way to work, with a parent who drives only for it, or with nobody of the home,
+  there and back. Two new models choose it, after the hours of the school and before the hours of work, so work fits around it, brothers and sisters share the car, and the car is out with that parent. For 92 of 100 rides of children to and from school someone of the home is on the road at that time. It was 37, and the survey has 96.
+  The example is estimated and calibrated again, with a stage of its own for these rides ([Who takes the children to school?](docs/brisbane-lifts.md)).
+- **The Brisbane example counts its day in half hours, and its mode choice is better in two ways.** A tour leaves in one of 40 half hours, and a school that starts 30 minutes later moves the whole
+  morning by one of them. Whoever takes a child home fetches the child after dropping them off: before, a few rides had it the other way round. The four ways by car are in one nest, so whoever can't have the car rides
+  with somebody more often than they take the bus. And the mode of each trip knows what the tour is for, in six groups. Each of these explains the survey clearly better. All the models are estimated and calibrated again
+  ([The day counts in half hours](docs/brisbane-estimates.md#the-day-counts-in-half-hours), [The ways by car are in a nest](docs/brisbane-estimates.md#the-ways-by-car-are-in-a-nest)).
+- **Two policies for schools to try in Brisbane.** `walk_to_school_km` keeps the pupils who live nearer than that out of the car, and `primary_schools_later` and `high_schools_later` move the school day of these schools by 15 minutes to an hour.
+  A file of zones, `school_times`, moves it for some schools only. `calibrated/scenarios/` has one of each ([What a planner can try](docs/brisbane-lifts.md#what-a-planner-can-try)).
+- **ActivitySim's models can be read in the repository.** `examples/activitysim/NAME/model/` has the converted specs, coefficients and settings of
+  MTC, MTC extended, ARC, MWCOG, PSRC and SEMCOG, without any data ([Read a model without building it](docs/activitysim-models.md#read-a-model-without-building-it)).
+- **The four MTC examples are in one folder, `examples/mtc`.** `mtc_small` is now `examples/mtc/loop`, `mtc_region` is `examples/mtc/loop-region`, `mtc_estimation` is `examples/mtc/estimate`
+  and `mtc_segments` is `examples/mtc/shares`. The new [`examples/README.md`](https://github.com/asiripanich/choicegraph/tree/main/examples#readme) says which example to open for what. A run of the small loop is now of a project named
+  `loop`, and of the fractional one `shares`. No choice changes.
+- **The mandatory tour steps have a group of their own.** In the Brisbane example and the MTC and SANDAG starters, how many work and school tours a person makes, and when, moved from the stage `daily_pattern` to
+  `mandatory_tours`; `daily_pattern` holds the day pattern (`cdap`) alone, so a `run:` that names `activitysim.daily_pattern` by itself runs only that. No result changes.
+- **`choicegraph fetch` downloads a project's data.** An entry of `fetch:` in `project.yaml` can give the address of an archive (`from:`) and its checksum (`sha256:`) in place of a command. `choicegraph fetch` and **Get it** in the browser app
+  bring the files that are missing, go on with a download that broke off, and refuse a file with another checksum. `choicegraph lint` says when the files on this computer are of an older archive than the project names
+  ([Say where the files come from](docs/models/inputs.md#say-where-the-files-come-from)). The data of the
+  Brisbane example come this way, ready-made, from [a repository of their own](https://github.com/asiripanich/choicegraph-data).
+- **The accessibility model of the Brisbane example is one formula.** Its three options, by car, by transit and on foot, share `places * exp(-travel / p.reach[alt])`, and each says how far a place is for it, where each had a formula of its own
+  and an attribute that switched it on. The coefficients `car_minutes`, `transit_minutes` and `walk_km` are now the columns of `reach`. The choices are the same.
+
+### Installing
+
+- **choicegraph needs Polars 2.2 or later, below 3.** It accepted 1.36.1 and later, while its tests run on 2.2.0. The choices are the same. A run of 500,000 households of the MTC starter took 4.2 GB
+  at its highest with Polars 2.2.0, and 7.2 GB with 1.36.1.
+
+### Repairs
+
+- **A choice among tens of thousands of zones no longer takes more memory with each chunk of choosers.** Each chunk kept a list of every zone until the step ended. The parking location of the
+  whole of SANDAG has 24,333 zones and 14,000 chunks, so that came to 2.7 GB for each process, and the run stopped there.
+- **Processes that compile the same loop at the same moment no longer mix up what Numba keeps.** The kept machine code of a skim lookup could then stand under the types of another, and every run that used it stopped with
+  `can't unbox array from PyObject into native value` until the cache folder was deleted. This was rare. A cache that is mixed up already mends itself: what does not fit is compiled again.
+- **`choicegraph compare NAME --benefits` says which way the money goes and which way the minutes.** Where some gain and others lose, all together can lose money and gain time, as money is worth less to those
+  who have more of it. It said "lose $0.01 a day on average, worth 1.2 minutes" where they gain 1.2 minutes. The page **Who gains** of the browser app had the sign right, and now says it in words too.
+- **Who gains names what its amounts don't count.** They come from the mode choice of trips, so a policy that acts on another choice alone, such as Brisbane's `walk_to_school` (who may be driven) and `high_schools_later` (when school
+  starts), read "Households neither gain nor lose". The page and `choicegraph compare NAME --benefits` now say that this can't be told, and which change it is. A scenario that also changes a cost or a time keeps its amounts, with
+  a line above them for what is left out ([What only another choice reads](docs/who-gains.md#what-only-another-choice-reads)).
+- **A calibration can count a person's tours without those that an earlier step made**, such as a parent's tours only to take a child to school (`isnull(school_escort_direction)`). It said that no model writes a column that the
+  count reads ([All limitations](docs/calibration-file.md#all-limitations)).
+- **A calibration whose passes run a loop** with the calibrated model as its first step stopped after the first pass: "stopped inside a loop before ...". It runs.
+- **A calibration stopped with Ctrl-C at an unlucky moment can always be carried on.** Stopped in the instant that it wrote the scenario of a pass, it left an empty `scenarios/NAME.yaml`. Every later calibration of that name,
+  and `--resume`, then said that the project has a scenario of its own there, until the file was deleted.
+- **A model of persons can read the logsum of a model of tours for each of its alternatives.** With `logsums:` and an input that differs by alternative it stopped with `KeyError: 'tours'`.
+- **What they could choose opens on the decision with the most rules on who has an option.** A rule that holds for many options counts once. It counted the options, so a model such as `stop_frequency`, with fifteen options
+  under three rules, came before the choice of a mode.
 - **What an edit wrote shows in the browser app with its answer, not before it.** A new nest could show while the options that it was made of were still picked, so that the next move took them along and was refused.
+- **An edit in the browser app no longer gives way for a moment to what was read before it.** On a slow machine, an older answer could come after the next edit: the number that had just been typed jumped back, and an **Undo**
+  pressed then said "the change is not there any more".
 - **A click made right after an edit is not lost in the browser app.** On a slow machine the keyboard could go back to what was edited while the next button was being pressed, such as **Delete**: its form
   closed and nothing happened.
 - **A click on a grey decision says why it can't be shown.** In **What they could choose**, **On a map** and **What did what** of the browser app the reason was only in the small text that shows when the mouse rests on the name
   ([What people could choose](docs/ui-results.md#what-people-could-choose)).
-- **An edit in the browser app no longer gives way for a moment to what was read before it.** On a slow machine, an older answer could come after the next edit: the number that had just been typed jumped back, and an **Undo**
-  pressed then said "the change is not there any more".
-- **The browser app opens a model whose alternatives are a grid of numbers**, such as `trip_departure_choice` of ActivitySim's model for Atlanta (`alternatives_from: {grid: ...}`). Its page said only `TypeError: unhashable type: 'dict'`.
-- **A term can be dragged to the top of the table in Firefox.** Held over the head of the table, it found no row to land before, for a head whose height is no whole number of pixels.
-- **In the Brisbane example a parent really drives the child to school.** Each child under 18 goes with a parent on the way to work, with a parent who drives only for it, or with nobody of the home,
-  there and back. Two new models choose it, after the hours of the school and before the hours of work, so work fits around it, brothers and sisters share the car, and the car is out with that parent. For 92 of 100 rides of children to and from school someone of the home is on the road at that time. It was 37, and the survey has 96.
-  The example is estimated and calibrated again, with a stage of its own for these rides ([Who takes the children to school?](docs/brisbane-lifts.md)).
-- **Two policies for schools to try in Brisbane.** `walk_to_school_km` keeps the pupils who live nearer than that out of the car, and `primary_schools_later` and `high_schools_later` move the school day of these schools by 15 minutes to an hour.
-  A file of zones, `school_times`, moves it for some schools only. `calibrated/scenarios/` has one of each ([What a planner can try](docs/brisbane-lifts.md#what-a-planner-can-try)).
-- **A calibration can count a person's tours without those that an earlier step made**, such as a parent's tours only to take a child to school (`isnull(school_escort_direction)`). It said that no model writes a column that the
-  count reads ([All limitations](docs/calibration-file.md#all-limitations)).
-- **A model of persons can read the logsum of a model of tours for each of its alternatives.** With `logsums:` and an input that differs by alternative it stopped with `KeyError: 'tours'`.
-- **What they could choose opens on the decision with the most rules on who has an option.** A rule that holds for many options counts once. It counted the options, so a model such as `stop_frequency`, with fifteen options
-  under three rules, came before the choice of a mode.
-- **Who gains, What did what and the AI chat know the groups of a scenario.** `choicegraph compare NAME --benefits` and **Who gains** start with a line for each group and one for everybody else (`--by groups`).
-  `--parts` and **What did what** take each number of a group as a change of its own. In an AI chat, a change can be for a group, and the new tool `name_group` adds one to `segments.yaml`
-  ([For one group of people](docs/one-group.md#who-gains-and-what-each-change-did)).
-- **The Scenarios tab of the browser app changes a number for one group of people.** **For everybody**, under the name of a skim or a constant, lists the groups of the project. The one that you pick gets a row of its own,
-  which says who has the number of another group and which steps go on with everybody's. Results names the group of a scenario, and **See these people** counts them alone
-  ([For one group of people](docs/one-group.md#in-the-browser-app)).
-- **A scenario can change something for one group of people.** `groups:` in its file names a [segment](docs/segments.md) of the project, and the skims times a number and the constants that these
-  people read in place of everybody's: free transit from age 65, or cheaper driving for poorer households. It works for every model that reads them for a person, a tour or a trip, with no change
-  to a spec and no copy of the skims, and nobody outside the group gets another number. `choicegraph lint` names the steps that go on with everybody's, and `choicegraph config` lists each
-  number of a group ([For one group of people](docs/one-group.md)).
-- **`choicegraph calibrate` can aim at traffic counts**: `counts: FILE.csv` under a target, with a row for each link and period, stands beside the vehicles that the road
-  assignment puts there. `by:` adds the rows up, such as over a line across several roads, `error` says how sure a count is, and `objective: false` keeps some counts back to see whether the
-  model came nearer to them too ([Calibrate to traffic counts](docs/calibration-counts.md)). Tried on made-up counts only so far.
-- **A calibration whose passes run a loop** with the calibrated model as its first step stopped after the first pass: "stopped inside a loop before ...". It runs.
-- **A choice among tens of thousands of zones no longer takes more memory with each chunk of choosers.** Each chunk kept a list of every zone until the step ended. The parking location of the
-  whole of SANDAG has 24,333 zones and 14,000 chunks, so that came to 2.7 GB for each process, and the run stopped there.
-- **Processes that compile the same loop at the same moment no longer mix up what Numba keeps.** The kept machine code of a skim lookup could then stand under the types of another, and every run stopped with
-  `can't unbox array from PyObject into native value` until the cache folder was deleted. This was rare. A cache that is mixed up already mends itself: what does not fit is compiled again.
-- **A new number of a model gets the name that was typed.** Where half of the model's names begin with the same word, the list put that word in front. In MTC's workplace location `p.same_county` was offered as `dist_same_county`, and **Save**
-  wrote `same_county`. A name that the app makes up begins with `coef_` where the others do, and no longer with `dist_` or `size_`.
-- **A skim has a picture of its own in a formula:** two pins and the way between them, as it says something of the way from one zone to another. It had a clock, also where it is a distance or a cost.
-- **The small buttons under a formula that is being written show all of their word.** Under **Go on with**, ×, +, − and / were cut off on the right, and `and` and `or` read `a..` and `o`.
 - **The panel of a person on Explain always says the time that the clock shows.** A time set in the instant that the panel opened was missed: the clock said 4:00, and the panel where the person is at 8:44, until the clock moved
   again.
-- **A calibration stopped with Ctrl-C at an unlucky moment can always be carried on.** Stopped in the instant that it wrote the scenario of a pass, it left an empty `scenarios/NAME.yaml`. Every later calibration of that name,
-  and `--resume`, then said that the project has a scenario of its own there, until the file was deleted.
+- **Getting a project's files in the browser app no longer warns of files that the project doesn't read.** After a good build of Brisbane's data, the app said that `tours`, `trips` and `joint_tour_participants` were still not there:
+  `examples/brisbane/survey` reads them, and the project that was open does not. It now names only a file that the open project lacked before the command and still lacks.
+- **A map of the browser app that came up empty in Safari is drawn again.** Safari can end the process that holds what a map shows, above all on a phone while another page is open, and the map was empty until somebody moved it. It now
+  comes back as soon as the page is in sight.
+- **The browser app says "Taken out of the run" only of a step that you took out.** A project that looked like the MTC starter, such as Brisbane, had steps of that starter there which it never had. They are under
+  **Add a step**, now also those that need no file, such as `school_escort_tour_modes`. The app keeps a note of what it took out of a package of your own (`.choicegraph/taken_out.json`), so **Put back** is there after a
+  restart, with the place that the step had ([Settings and run order](docs/ui.md#settings-and-run-order)).
+- **The browser app edits a run order that is one list on one line.** In a package with `steps: [a, b, c]`, taking a step out or moving one stopped with `IndexError`. The step goes, moves and comes back in that line now.
+- **The browser app opens a model whose alternatives are a grid of numbers**, such as `trip_departure_choice` of ActivitySim's model for Atlanta (`alternatives_from: {grid: ...}`). Its page said only `TypeError: unhashable type: 'dict'`.
+- **The app no longer answers with an error while a file of the project changes.** On Windows it now and then said "Internal Server Error", as it read a file in the instant in which an edit, an undo or a fit replaced it or took it out. It now looks again.
+- **Roads and transit has its map also where the network is much larger than the model.** `examples/mtc/loop` has 25 zones of downtown San Francisco and the roads of the whole Bay Area, and the browser app said that the nodes
+  "are not where the zones are", as most of them are far from any zone. It now asks whether the zones have nodes near them, so a file in other coordinates is still refused.
+- **Two specifications beside each other on the page of an estimation no longer stop now and then with an error.** The page asks for the list and for a pair at the same moment, and one could read the kept comparison while the other was still
+  writing it. It is now written beside its place and put there whole.
+- **A term can be dragged to the top of the table in Firefox.** Held over the head of the table, it found no row to land before, for a head whose height is no whole number of pixels.
+- **A new number of a model gets the name that was typed.** Where half of the model's names begin with the same word, the list put that word in front. In MTC's workplace location `p.same_county` was offered as `dist_same_county`, and **Save**
+  wrote `same_county`. A name that the app makes up begins with `coef_` where the others do, and no longer with `dist_` or `size_`.
+- **The small buttons under a formula that is being written show all of their word.** Under **Go on with**, ×, +, − and / were cut off on the right, and `and` and `or` read `a..` and `o`.
 - **`choicegraph list` shows the sample of the runs behind a question**, such as `choicegraph compare NAME --parts`. It said `all` also where they had 1,000 households.
+- **A press on Replace the model is no longer lost.** Within two seconds of a fit, the page asks again what the replacement would write, and the button was off for that moment, so that a press just then did nothing and said nothing. The press now waits
+  for the answer. **Make the scenario** and **Start the run** of a specification do the same.
+- **The Estimate and Calibrate pages keep the reason why an edit was refused.** When the answer to the edit before it arrived later, the message went away, and the page took the edit back with nothing said.
+- **The browser app tells the way there from the way back in an accessibility model.** `od.SOVTOLL_TIME + do.SOVTOLL_TIME` read "minutes by toll road + minutes by toll road". It now says "there" and "back", as in the other models, and
+  the box that a formula is written in offers the columns of the zones and the skims there.
+- **? Help is whole in a window about 1,150 pixels wide.** The header of the browser app was cut off at the right there.
 
 ## 0.5.0 (2026-12-29)
 
@@ -451,7 +629,7 @@ No starter chooses otherwise than with 0.4.0. These do:
 - **The browser app says whether each model chooses what a finished ActivitySim run chose**, as `choicegraph compare activitysim` does. Press **Against ActivitySim** on the Results
   tab and name the run's output folder. A model that differs opens on its first differing choices, with the utilities behind them term by term. The command also writes
   `report.json`, which holds all that it prints, and says on stderr which step it is at
-  ([Check that it chooses the same](docs/import-check.md#in-the-browser-app)).
+  ([Check that it chooses the same](docs/import-check.md#in-the-app)).
 - **ActivitySim's models of six regions as an example**, `examples/activitysim`: MTC, MTC extended, ARC, MWCOG, PSRC, SEMCOG and SANDAG. One command downloads a model and its
   data from the source and makes a project that runs with no edit ([ActivitySim's models](docs/activitysim-models.md), with a page and a scenario to try for each).
   With `--larger`, `build.py` takes the data that ActivitySim publishes for more of the region, for all but SANDAG, and the docs give the time and memory of

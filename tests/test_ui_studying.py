@@ -51,6 +51,12 @@ def test_what_a_study_would_run_is_told_before_it_starts(city):
     assert "fair" in studying.ahead(Workspace(city), "fares")["error"]
 
 
+def test_the_run_screen_lists_a_study_as_one(city):
+    put(city / "runs/fares", status="running", runs={}, wanted=["base_000"])
+    (row,) = Workspace(city).runs()["runs"]
+    assert (row["name"], row["study"], row["times"], row["outcome"]) == ("fares", True, False, "running")
+
+
 def test_how_far_a_study_is(tmp_path):
     folder = tmp_path / "runs/fares"
     each = {

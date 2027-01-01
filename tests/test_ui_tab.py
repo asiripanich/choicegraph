@@ -13,22 +13,28 @@ import urllib.error
 import zipfile
 from pathlib import Path
 
+import numpy as np
 import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
 import day_project
 from choicegraph.cli import main
+from choicegraph.core import side_by_side
 from choicegraph.core.reporting import progress
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.settings.zone_files import parts
 from choicegraph.errors import SpecError
+from choicegraph.omx import convert_omx, write_omx
+from choicegraph.skimstore import SkimStore
 
 TAB = Path(__file__).resolve().parents[1] / "scripts" / "ui_tab"
 sys.path.insert(0, str(TAB))
 import agencies
 import build
-import lacks  # these four are found on the path set above
+import lacks  # these six are found on the path set above
+import packed
+import roads
 import tab
 
 
@@ -99,6 +105,70 @@ def test_a_zip_has_the_project_without_what_a_run_makes_again(tmp_path):
         assert whole.read("myregion/scenarios/a.yaml") == b"scenarios/a.yaml"
 
 
+def test_what_a_worker_is_told_and_says_goes_through_files_whole(tmp_path):
+    at = 1_798_610_107_123_456_789  # more digits than a number of the page has
+    said = {"run": 3, "argv": ["run", "é"], "gone": [], "files": {"a/b.txt": (b"\0\xff", at), "c": (b"", at + 1)}}
+    tab.leave(said, tmp_path)
+    assert tab.given(tmp_path) == said
+    assert [p.name for p in tmp_path.iterdir()] == ["said.json"]  # a file is taken away once it was read
+    (tmp_path / "said.json").write_text('{"run": 3, "files": {}}')  # as the page writes it
+    assert tab.given(tmp_path) == {"run": 3}
+
+
+# ---------------------------------------------------------------------------- packed travel times
+@pytest.fixture
+def tight(tmp_path, monkeypatch):
+    """(a store as it was, the same one in a project with its cells in the packed file alone), read as a tab reads them."""
+    rng = np.random.default_rng(1)
+    far = np.add.outer(np.arange(60), np.arange(60)).astype(np.float32) / 10  # differences along a row pack better
+    tables = {"CAR_TIME__AM": far, "CAR_TIME__MD": far * 2, "BOARDS": rng.integers(0, 4, (60, 60)).astype(np.float32)}
+    omx = write_omx(tmp_path / "skims.omx", np.arange(1, 61), tables.items())
+    whole = convert_omx(omx, tmp_path / "whole")
+    store = tmp_path / "city" / "inputs" / "skims"
+    shutil.copytree(whole, store)
+    packed.pack(whole, packed.beside(store))
+    (store / "skims.bin").unlink()
+    for name in ("_mapped", "_view"):  # put back after the test
+        monkeypatch.setattr(SkimStore, name, getattr(SkimStore, name))
+    packed.install()
+    return whole, store
+
+
+def test_a_packed_store_has_every_number_of_the_store_that_it_was_made_from(tight):
+    whole, store = map(SkimStore, tight)
+    assert store._map is None and store.coding == whole.coding == {"BOARDS": "uint8", "CAR_TIME": "uint8"}
+    for name, period in whole._entries:
+        np.testing.assert_array_equal(np.asarray(store.matrix(name, period)), np.asarray(whole.matrix(name, period)))
+    np.testing.assert_array_equal(
+        np.asarray(store.transposed("BOARDS", "AM")), np.asarray(whole.matrix("BOARDS", "AM")).T
+    )
+
+
+def test_two_runs_that_are_compared_share_the_tables_that_were_unpacked(tight):
+    _, folder = tight
+    base, twice = SkimStore(folder), SkimStore(folder, times={"BOARDS": 2.0})
+    one, other = base.matrix("BOARDS", "AM"), twice.matrix("BOARDS", "AM")
+    assert np.shares_memory(one.codes, other.codes)
+    np.testing.assert_array_equal(np.asarray(other), np.asarray(one) * 2)
+
+
+def test_a_packed_store_leaves_the_tab_as_a_computer_reads_it(tight):
+    whole, store = tight
+    with zipfile.ZipFile(io.BytesIO(tab.zipped(store.parents[1]))) as leaves:
+        assert sorted(leaves.namelist()) == [
+            f"city/inputs/skims/{n}" for n in ("manifest.json", "skims.bin", "zones.npy")
+        ]
+        assert leaves.read("city/inputs/skims/skims.bin") == (whole / "skims.bin").read_bytes()
+
+
+def test_half_a_packed_file_is_refused(tight):
+    _, store = tight
+    file = packed.beside(store)
+    file.write_bytes(file.read_bytes()[:-30])
+    with pytest.raises(ValueError, match="not all of it"):
+        SkimStore(store)
+
+
 # ---------------------------------------------------------------------------- the app and a run
 @pytest.fixture
 def two_sides(tmp_path, monkeypatch):
@@ -117,7 +187,7 @@ def two_sides(tmp_path, monkeypatch):
         order = asked[-1]
         heard: list[dict] = []
         argv = [str(other) if a == str(app.runner.root) else a for a in order["argv"]]
-        tab.run(str(other), [*argv, "--no-compile"], order["files"], order["gone"], lambda **more: heard.append(more))
+        tab.run(str(other), [*argv, "--no-compile"], order["gone"], lambda **more: heard.append(more), order["files"])
         for said in heard:
             app.runner.heard(order["run"], said)
             if part and said.get("files"):  # with run.json: its first step has begun
@@ -163,7 +233,7 @@ def test_a_run_from_the_tab_ends_as_one_of_the_app_does(two_sides):
 def test_a_command_that_needs_a_process_says_that_a_tab_has_none(two_sides):
     app, _, _ = two_sides
     against = app.answers.workspace.against
-    with pytest.raises(SpecError, match="a browser tab has one process: .* choicegraph on your own computer"):
+    with pytest.raises(SpecError, match="the no-install version has one process: .* Once installed, choicegraph"):
         against.begin("", ["compare", "activitysim"], "")
     assert against.status()["status"] == "none"
 
@@ -294,6 +364,82 @@ def test_data_of_brisbane_that_are_not_there_or_are_others_stop_the_build(tmp_pa
         build.small_brisbane(tmp_path / "data")
 
 
+def test_data_with_an_address_of_their_own_are_not_in_what_the_page_has_of_the_project(tmp_path, monkeypatch):
+    project = day_project.make(tmp_path / build.WHOLE)
+    file = next(p for p in sorted((project / "inputs").rglob("*")) if p.is_file()).relative_to(project).as_posix()
+    with tarfile.open(web := tmp_path / "web.tar.gz", "w:gz") as tar:
+        tar.add(project / file, file)
+    build.build(tmp_path / "page", project, web=web)
+    (said,) = json.loads((tmp_path / "page" / "tab.json").read_text())["examples"]
+    assert said["phone"] == "brisbane" and (tmp_path / "page" / said["data"]["url"]).read_bytes() == web.read_bytes()
+    with tarfile.open(tmp_path / "page" / said["stored"]) as tar:
+        assert f"./{file}" not in tar.getnames() and "./project.yaml" in tar.getnames()
+    monkeypatch.setattr(build, "WEB_BRISBANE_SHA256", build.checksum(web))  # the published ones stay where they are
+    build.build(tmp_path / "again", project, web=web)
+    (said,) = json.loads((tmp_path / "again" / "tab.json").read_text())["examples"]
+    assert said["data"]["url"] == build.WEB_BRISBANE and not (tmp_path / "again" / "brisbane-web.tar.gz").exists()
+
+
+# ---------------------------------------------------------------------------- the example with road traffic
+@pytest.fixture
+def with_roads(tmp_path, monkeypatch):
+    """The example with road traffic, with one link for its network."""
+
+    def write(files, out: Path) -> None:
+        out.parent.mkdir()
+        pl.DataFrame({"link_id": [1], "distance": [1 / 3]}).write_parquet(out)
+        pl.DataFrame({"node": [1]}).write_parquet(out.with_name("nodes.parquet"))
+
+    monkeypatch.setattr(roads.network, "fetch", lambda *asked: {})
+    monkeypatch.setattr(roads.network, "write", write)
+    (tmp_path / "myregion" / "inputs").mkdir(parents=True)
+    project = tmp_path / roads.NAME
+    roads.make(project, tmp_path / "myregion", tmp_path)
+    return project
+
+
+def test_the_example_with_roads_has_no_transit_lines_and_its_network_as_csv(with_roads):
+    project = with_roads
+    assert sorted(f.name for f in (project / "inputs" / "network").iterdir()) == ["links.csv", "nodes.csv"]
+    assert (project / "inputs" / "network" / "links.csv").read_text() == "link_id,distance\n1,0.33333333\n"
+    settings = [f for f in project.rglob("*.yaml") if f.name != "entities.yaml"]
+    assert not [f for f in settings if "transit_" in f.read_text(encoding="utf-8")]
+    assert "transit_segments" not in (project / "packages" / "aequilibrae" / "entities.yaml").read_text(
+        encoding="utf-8"
+    )
+
+
+@pytest.mark.slow  # it reads every model of the MTC starter
+def test_the_example_with_roads_can_run_without_its_transit_lines(with_roads, capsys):
+    assert main(["check", str(with_roads)]) == 0
+    assert "aequilibrae.assign] → aequilibrae.users → activitysim.outputs" in capsys.readouterr().out
+
+
+def test_only_the_example_with_roads_says_what_assigns(tmp_path):
+    made = tmp_path / "made.zip"
+    made.write_bytes(b"compiled")
+    projects = [day_project.make(tmp_path / name) for name in ("myregion", roads.NAME)]
+    build.build(tmp_path / "page", *projects, aequilibrae=made)
+    first, second = json.loads((tmp_path / "page" / "tab.json").read_text())["examples"]
+    assert "assigns" not in first
+    assert (tmp_path / "page" / second["assigns"]["zip"]).read_bytes() == b"compiled"
+
+
+def test_what_aequilibrae_only_names_can_be_imported_and_not_used():
+    pytest.importorskip("pandas")
+    code = f"import sys; sys.path.insert(0, {str(TAB)!r}); import lacks\n"
+    code += "lacks.ONLY_NAMED = frozenset({'maps'}); lacks.roads()\n"
+    code += "from maps.shapes import Point\n"
+    code += "class Mine(Point): pass\n"
+    code += "assert Point.origin\n"
+    code += "try: Mine()\n"
+    code += "except NotImplementedError as exc: print(exc)\n"
+    code += "import nothing_like_it"
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, encoding="utf-8")
+    assert done.stdout == "__main__.Mine is not in a browser tab\n"
+    assert "No module named 'nothing_like_it'" in done.stderr
+
+
 # ---------------------------------------------------------------------------- ActivitySim's examples
 def test_a_part_of_the_homes_is_kept_with_their_people(tmp_path):
     (tmp_path / "homes.csv").write_text("HHID,Unnamed: 0,cars\n" + "".join(f"{i},0,1\n" for i in range(1, 9)))
@@ -326,14 +472,16 @@ def test_each_example_of_an_agency_has_a_name_and_says_that_it_is_a_small_part()
     assert all("say nothing about the region" in says for _, says in agencies.EXAMPLES.values())
 
 
+SOURCE = Path(
+    os.environ.get("CHOICEGRAPH_ACTIVITYSIM_SOURCE") or Path(tempfile.gettempdir()) / "choicegraph-activitysim-source"
+)
+
+
 @pytest.fixture(scope="module")
 def examples(tmp_path_factory):
     """ActivitySim's source package (55 MB), which CI keeps from one run to the next (tests/test_example_activitysim.py)."""
-    kept = Path(tempfile.gettempdir()) / "choicegraph-activitysim-source"
     try:
-        return agencies.source(
-            Path(os.environ.get("CHOICEGRAPH_ACTIVITYSIM_SOURCE") or kept), tmp_path_factory.mktemp("source")
-        )
+        return agencies.source(SOURCE, tmp_path_factory.mktemp("source"))
     except (urllib.error.URLError, TimeoutError) as error:
         if os.environ.get("CI"):
             raise
@@ -342,17 +490,47 @@ def examples(tmp_path_factory):
 
 @pytest.mark.slow
 @pytest.mark.parametrize("name", agencies.HOMES)
-def test_an_example_of_an_agency_is_ready_to_run_with_the_skim_store_alone(name, examples, tmp_path, capsys):
-    shapes = [tmp_path / part for part in build.SHAPEFILE]
-    for file in shapes:
-        file.write_text("", encoding="utf-8")
+def test_an_example_of_an_agency_is_ready_to_run_with_the_skim_store_alone(
+    name, examples, tmp_path, capsys, monkeypatch
+):
+    # The shapes of the zones come from the agencies' own servers: test_example_activitysim.py tries what is done with them
+    monkeypatch.setattr(agencies._builder().zone_maps, "SOURCES", {})
     project = tmp_path / name
-    agencies.make(name, project, examples, shapes)
+    agencies.make(name, project, examples, SOURCE)
     left = {p.name for p in (project / "inputs").iterdir()}
     assert "skims" in left and not [file for file in left if file.endswith(".omx") or file.startswith("maz_to_maz")]
     assert (project / "LICENSE-ActivitySim.txt").is_file() and str(tmp_path) not in (
         project / "project.yaml"
     ).read_text()
     capsys.readouterr()
-    assert main(["lint", str(project)]) == 0
+    assert main(["check", str(project)]) == 0
     assert f"{name}: no problems" in capsys.readouterr().out
+
+
+def test_the_seeds_of_a_run_in_a_tab_go_one_after_the_other(two_sides, monkeypatch):
+    app, asked, go = two_sides
+    monkeypatch.setattr(side_by_side, "start", side_by_side.start)  # which a run in a tab changes
+    plan = app.runner.plan({"name": "often", "seeds": "2"})
+    assert plan["runs"] == 2 and plan["expected"]["seconds"] >= 0 and not plan["expected"]["at_most"]
+    fewer = app.runner.plan({"name": "often", "sample": "10%"})["expected"]
+    assert fewer["at_most"] and fewer["seconds"] <= plan["expected"]["seconds"]
+    ask(app, "run", {"name": "often", "seeds": "2"})
+    assert "--seeds" in asked[-1]["argv"]
+    go()
+    rows = {r["name"]: r["status"] for r in ask(app, "runs")["runs"]}
+    assert rows["often"] == "2 seeds finished" and rows["often/seed_5"] == "finished"
+    assert app.runner.took  # the next plan goes by the time that this one took
+    ask(app, "run", {"seeds": "2", "replace": ["base"]})  # the run of the project as it is, which the estimates read
+    go()
+    assert app.runner.plan({"name": "more", "seeds": "2"})["expected"]["mb"] >= 0
+
+
+def test_stopping_the_seeds_of_a_run_says_so_of_each(two_sides, monkeypatch):
+    app, _, go = two_sides
+    monkeypatch.setattr(side_by_side, "start", side_by_side.start)
+    ask(app, "run", {"name": "often", "seeds": "2"})
+    go(part=True)
+    ask(app, "stop", {})
+    folder = app.runner.root / "runs" / "often"
+    said = [json.loads(p.read_text())["status"] for p in (folder / "seeds.json", folder / "seed_4" / "run.json")]
+    assert said == ["stopped", "stopped"]

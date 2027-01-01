@@ -9,13 +9,15 @@ from pathlib import Path, PurePath
 
 from ..core.saved import runs
 from ..core.settings import scenarios
+from ..core.split import Split
 from ..errors import SpecError
 from ..ui.commands import BASE
 from ..ui.dashboard import Dashboard
 from ..ui.households import Households
 from ..ui.network import Roads
 from ..ui.workspace import Workspace, shorter
-from . import about, app, change, maps, network, results
+from . import about, app, change, gains, maps, network, results, shares
+from .results import Told
 
 WAIT = 25.0  # seconds that run_scenario and run_status wait for a run to end: a chat gives a tool about a minute
 LOOK = 0.25  # seconds between two looks at a run
@@ -38,6 +40,8 @@ class Chat:
         self.roads = Roads(self.dashboard, Households(self.dashboard))
         self.wait = wait
         self.app = app.Opened(self.workspace)
+        self.gains = gains.Gains(self.dashboard, wait)
+        self._failed: set[int] = set()  # the jobs of what did what whose failure the chat has heard of
 
     def clean(self, message: str) -> str:
         """An error without the paths of this computer in it."""
@@ -61,6 +65,66 @@ class Chat:
 
     def results(self, run: str, against: str = "", table: str = "", segment: str = "") -> results.Told:
         return results.told(self.dashboard, run, against, table, segment)
+
+    def who_gains(self, run: str, against: str = "", by: str = "", segment: str = "") -> Told | str:
+        return self.gains.of(run, against, by, segment)
+
+    def what_did_what(self, run: str, table: str = "", segment: str = "") -> Told | str:
+        """How much of what a scenario changes each part of it did. The runs that tell the parts apart are started where they are not
+        there; a text alone while they go."""
+        results._finished(self.dashboard, run)
+        base = results.base_of(self.dashboard, run)
+        if base == run:
+            raise SpecError(f"{run} stands beside no other run: give the run of a scenario that changes several things")
+        filters = results._filters(self.dashboard, segment) if segment else {}
+        answer = self.dashboard.parts(base, run, filters)
+        for why in (answer["why"], answer["refused"], answer["cannot"]):
+            if why:
+                raise SpecError(str(why))
+        if answer["view"] is None:
+            waiting = self._make_parts(run, base, answer)
+            if waiting:
+                return waiting
+            answer = self.dashboard.parts(base, run, filters)
+            if answer["view"] is None:
+                raise SpecError(str(answer["why"] or answer["refused"] or answer["cannot"] or "the runs are not there"))
+        return shares.told(answer, table)
+
+    def _make_parts(self, run: str, base: str, answer: dict) -> str:
+        """Start the runs that tell the parts apart, unless they go, and wait a little for them. What to say while they are not all
+        there; "" once they are."""
+        runner = self.workspace.runner
+        meta = runs.read(runs.run_folder(self.workspace.root, run))
+        name = Split.of(self.workspace.root, meta["scenario"], meta.get("flow")).name
+        job = next((j for j in reversed(runner.jobs) if name in j.command.makes), None)
+        row = self._row(name)
+        if (
+            job is None
+            or row is None
+            or row["state"] != "running"
+            and (row["state"] == "finished" or id(job) in self._failed)
+        ):
+            if runner.status().get("going"):
+                raise SpecError("a run is still going, and one goes at a time: wait for it with run_status")
+            runner.start({"split": {"run": run, "base": base}})
+        until = time.monotonic() + self.wait
+        while self._goes(name) and time.monotonic() < until:
+            time.sleep(LOOK)
+        row = self._row(name)
+        assert row is not None
+        if row["state"] == "finished":
+            return ""
+        if row["state"] == "running":
+            done = f", and {row['done']} of the {row['whole']} to be made are there" if row["whole"] else ""
+            return (
+                f"Making the runs that tell the {len(answer['parts'])} parts of {run} apart: {answer['needs']} runs in all{done}. "
+                f"Ask what_did_what again, with the same run. stop_run with {name} stops them."
+            )
+        self._failed.add(id(runner.jobs[-1]))
+        raise SpecError(
+            f"the runs that tell the parts apart {'were stopped' if row['state'] == 'stopped' else 'failed'}. The reason is not sent "
+            f"here, as it can quote the data: the person can run `choicegraph compare {run} --parts` in the project's folder to read it"
+        )
 
     # ---------------------------------------------------------------- writing and running
     def write_scenario(self, name: str, description: str, changes: Sequence[change.Asked]) -> str:
@@ -124,7 +188,7 @@ class Chat:
 
     # ---------------------------------------------------------------- the app
     def open_app(self, run: str = "", show: str = "", named: str = "", time: str = "", change: bool = False) -> str:
-        """Open the browser app on this computer, on a run's results, or on its progress while it has none. show and the rest: on one of
+        """Open the app on this computer, on a run's results, or on its progress while it has none. show and the rest: on one of
         the maps of its results (maps.Asked)."""
         place = where = ""
         if (named or time or change) and not show:

@@ -1,4 +1,4 @@
-# Plain words for the browser app (`choicegraph ui`) that hold for this region alone. The rest are in the extension's
+# Plain words for the app (`choicegraph ui`) that hold for this region alone. The rest are in the extension's
 # words.yaml.
 codes:
   school_segment:

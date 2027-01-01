@@ -100,7 +100,7 @@ sequence:
 ```
 
 Without `keep:`, only the choice log and the person's windows know what was chosen: the tours' own columns stay
-as they were, and `choicegraph lint` says so in a note when tours declares any of them.
+as they were, and `choicegraph check` says so in a note when tours declares any of them.
 
 Every chooser that the model's `filter:` keeps needs the number that `rounds:` names. The run stops when one has none, and says for how
 many it is empty: give them a number, or leave them out with `filter: not isnull(chooser.tour_num)`.

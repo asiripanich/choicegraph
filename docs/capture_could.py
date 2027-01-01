@@ -16,7 +16,7 @@ from playwright.sync_api import sync_playwright
 from choicegraph.ui.server import App
 from choicegraph.ui.workspace import Workspace
 
-SHOTS = {"ui-could": "", "ui-could-likely": "&likely=1"}  # a picture: what its address has beside the decision
+SHOTS = {"ui-could": "", "ui-could-likely": "&likely=5"}  # a picture: what its address has beside the decision
 
 
 def main(project: Path, run: str, out: Path, chromium: str | None = None) -> None:

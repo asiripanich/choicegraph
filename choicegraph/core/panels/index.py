@@ -122,6 +122,7 @@ class Index:
         self._filters: OrderedDict[tuple[str, str], np.ndarray] = OrderedDict()  # the rows each kept, as bits
         self._answers: OrderedDict[tuple, dict[str, Table]] = OrderedDict()
         self._sets: dict[str, Sets] = {}  # panel -> what its choosers could choose, once asked for
+        self._no_sets: dict[str, str] = {}  # panel -> why there are none (`no_choice_sets`)
         self._own: tuple[Panels, _Made] | None = None  # what the run's own project asks for, once there is more
         self._later: dict[str, Panel] = {}  # the summaries that the project has got or changed since (`also`)
         self._grouped_by: dict[str, tuple[str, str] | None] = {}  # panel -> how to group them where nobody says
@@ -717,11 +718,11 @@ class Index:
 
     # ---------------------------------------------------------------- what they could choose
     def choice_sets(
-        self, name: str, masks: Mapping[str, np.ndarray | None], by: tuple[str, str] | None = None, likely: bool = False
+        self, name: str, masks: Mapping[str, np.ndarray | None], by: tuple[str, str] | None = None, likely: int = 0
     ) -> CouldChoose:
         """What the choosers of a panel's model could choose, of the rows that the masks keep: everyone, then each group.
         by: the table and the column that the groups are of (None: the column whose groups differ most). likely: an option
-        counts where it had at least a chance of choice_sets.LEAST."""
+        counts where it had a chance of at least this percent, one of choice_sets.LEASTS (0: wherever it was available)."""
         panel = self.shown.shown.get(name)
         if panel is None or panel.entity is None:
             raise SpecError(f"there is no decision {name!r} in this run")
@@ -740,6 +741,13 @@ class Index:
             for nest in (False, True)
         )
         return CouldChoose(panel, sets, by, groups, lines, nests)
+
+    def no_choice_sets(self) -> dict[str, str]:
+        """Each panel -> why what its choosers could choose can't be told; "" where it may."""
+        for name, panel in self.shown.shown.items():
+            if name not in self._no_sets:
+                self._no_sets[name] = choice_sets.why_not(self.project, panel, self._columns.source)
+        return {name: self._no_sets[name] for name in self.shown.shown}
 
     def _sets_of(self, panel: Panel) -> Sets:
         if panel.name not in self._sets:
@@ -761,11 +769,18 @@ class Index:
 
     def held_by(self, table: str, by: tuple[str, str], rows: np.ndarray) -> pl.Series:
         """What these rows hold in a column of their own table or of one that they belong to."""
-        path = self.path(table, by)
-        column = self._columns.of(table, path)
-        if column is None:
+        found = self.at(table, self.path(table, by), rows)
+        if found is None:
             raise SpecError(self._columns.none(*by))
-        return self._columns.at(column, rows).alias("value")
+        return found
+
+    def has(self, table: str, path: str) -> bool:
+        return self._columns.of(table, path) is not None
+
+    def at(self, table: str, path: str, rows: np.ndarray) -> pl.Series | None:
+        """What these rows hold in a column of their own table or at the end of a link path; None where there is none."""
+        column = self._columns.of(table, path)
+        return None if column is None else self._columns.at(column, rows).alias("value")
 
     def _differ_most(self, panel: Panel, sets: Sets) -> tuple[str, str] | None:
         """The column whose groups differ most in what they could choose, of those that were there before the model chose and
@@ -773,7 +788,7 @@ class Index:
         if panel.name not in self._grouped_by:
             order = [(name, self.decl.packages[name].steps[k].label) for name, k in self.project.plan.steps]
             before = {label for _, label in order[: order.index((panel.package, str(panel.step)))]}
-            had, rows = sets.had(likely=False), sets.rows["row"].to_numpy()
+            had, rows = sets.had(), sets.rows["row"].to_numpy()
             best, most = None, 1e-9
             for table in above(self.tree, str(panel.entity)):
                 for column in self.columns(table):

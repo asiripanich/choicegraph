@@ -16,13 +16,13 @@ A [future year](future-years.md) is a scenario too, with its own people, land us
 | **Scenario** | What happens if fuel costs more? | `scenarios/NAME.yaml`: what changes | one for each scenario |
 | **Segment** | Who gains and who loses? | `segments.yaml`: a part of the population | none, it counts runs you have |
 | **Study** | How sure is that result? | `studies/NAME.yaml`: how uncertain the numbers are | many, each with other numbers |
-| **Find a value** | What must fuel cost, for 5% fewer car trips? | one line: [`choicegraph find`](find-a-value.md) | 4 to 10, one after another |
+| **Goal seek** | What must fuel cost, for 5% fewer car trips? | one line: [`choicegraph find`](find-a-value.md) | 4 to 10, one after another |
 
 **Coming from ActivitySim:** there, a scenario is usually a copy of the configs folder with a few files changed.
 Here it is one small file.
 
 
-[The browser app](https://cg.amarin.dev/stable/ui-scenarios.html) shows every scenario side by side, and writes these files as you type.
+[The app](https://cg.amarin.dev/stable/ui-scenarios.html) shows every scenario side by side, and writes these files as you type.
 
 ## Write one
 
@@ -47,6 +47,7 @@ A scenario file holds any of these keys, and only what it changes:
 | `skims:` | the skims | a `skims:` block, which replaces the base's whole; or `times:` alone, which [scales some of the base's](#scale-skims) |
 | `options:` | an option the project has (any other name is an error; what a run keeps, as `save.state`, goes on [the command](https://cg.amarin.dev/stable/cli.html#the-projects-own-options)) | the new value |
 | `groups:` | skims and constants for [one group of people](one-group.md) | as `over_65: {constants: {costPerMile: 9}}` |
+| `steps:` | how [shadow prices](https://cg.amarin.dev/stable/models/shadow-pricing.html#try-another-method) are found, and nothing else of a step | as `school_location: {shadow_pricing: {method: expected}}` |
 | `description:` | nothing | one line saying what the scenario is |
 
 A coefficient is named by its index in brackets, with the alternative last:
@@ -93,7 +94,7 @@ skims:
 
 - A pattern is a skim's name without its period: `*` is any text and `a|b` either. The number, 0 or more, goes for every
   period and for everything that reads the skim: models, derived columns and steps.
-- A pattern that fits no skim is an error, and so are two that fit the same skim. `choicegraph lint . --scenario NAME`
+- A pattern that fits no skim is an error, and so are two that fit the same skim. `choicegraph check . --scenario NAME`
   finds both once the skim store is made.
 - A skim that a step of the run writes, such as the car times of a [road assignment](loops.md), cannot be scaled.
 - Every cell is scaled, also one that stands for "no path", such as 999.
@@ -112,15 +113,15 @@ scale takes the scenario's number, and a scenario that names its own skims leave
 ## Run it
 
 ```console
-$ choicegraph lint . --scenario dearer_driving
+$ choicegraph check . --scenario dearer_driving
 $ choicegraph config . --scenario dearer_driving
 $ choicegraph run . --scenario dearer_driving
 $ choicegraph status dearer_driving
 ```
 
-In [the browser app](ui-run.md#start-a-run), tick the project as it is and your scenarios on the Run tab: they go one after the other, and one click compares them.
+In [the app](ui-run.md#start-a-run), tick the project as it is and your scenarios on the Run tab: they go one after the other, and one click compares them.
 
-`lint` checks the changes, the coefficients too. Without `--scenario` it checks only that each scenario's file can be read, and names them. `config` shows every setting with the file
+`check` checks the changes, the coefficients too. Without `--scenario` it checks only that each scenario's file can be read, and names them. `config` shows every setting with the file
 it came from. `status` says which steps an edit to the scenario made stale.
 
 The run is saved to `runs/dearer_driving/`, unless `--name` gives another name. [Its `config/`](run-output.md#the-folder) keeps a copy of the
@@ -146,7 +147,7 @@ $ choicegraph run . --scenario studies/made/high_fuel_007.yaml --out studies/run
 - `run.json` has the path under `scenario_file`: from the project's folder for a file inside it, so the project can be moved, else
   the whole path. `status`, and a run carried on from a checkpoint, read the file there. Once it is gone, `status` reads the copy
   in the run's `config/`.
-- `lint`, `config`, `status`, `--seeds` and Python take a path too. A list (`--scenario a,b`) takes names only.
+- `check`, `config`, `status`, `--seeds` and Python take a path too. A list (`--scenario a,b`) takes names only.
 
 </details>
 
@@ -250,15 +251,15 @@ The other models and summaries follow, and every alternative is in `runs/<scenar
 any of the runs skipped are left out of all of them. A run that can't stand beside the base is named with the reason, and the
 command then ends with 1.
 
-For one scenario, `--parts` says [which of its changes did what](https://cg.amarin.dev/stable/what-did-what.html).
+For one scenario, `--parts` says [the effect of each change](https://cg.amarin.dev/stable/what-did-what.html).
 
 `--segment low_income` compares the runs for a [part of the population](segments.md). The
 [Results screen](ui-results.md#compare) draws the same numbers. `--benefits` says [who gains](who-gains.md), in dollars and minutes.
 
 ## Is the change real, or chance?
 
-One run is one set of random draws, and a small change, such as tours down 0.1%, may be only those draws. So `compare` gives each change a range: other random
-numbers, and other households like these, would leave the change in it 95 times in 100. A change with 0 in its range is marked `?`.
+One run is one set of random draws, and a small change, such as tours down 0.1%, may be only those draws. So `compare` gives each change a range. It holds
+the average change of many runs, with other random numbers and other households like these, [95 times in 100](how-sure.md#how-to-read-it). A change with 0 in its range is marked `?`.
 
 **One run of each side is enough.** `compare` sees how differently the households changed, and works the range out from that:
 
@@ -274,10 +275,10 @@ Each random draw depends on the seed, the step, the chooser and the alternative,
 chooser whose utilities did not change makes the same choice in both runs, and a difference between the runs is the scenario's
 doing.
 
-So a scenario can't change these keys (`choicegraph lint` names the one it finds):
+So a scenario can't change these keys (`choicegraph check` names the one it finds):
 
 - `seed:` and `method:`, which set the draws.
-- `run:` and steps, which set what is drawn.
+- `run:` and the steps, which set what is drawn. Of a step, only how its shadow prices are found can change.
 - `sample:`, the households a run uses.
 
 ## Memory and time
@@ -299,44 +300,20 @@ turn. Each run divides its households [for its share of the cores](workers-memor
 
 Runs one after another each draw their [screen](https://cg.amarin.dev/stable/cli.html#run); of runs at the same time you see a line when each starts and
 ends, and the rest is in each run's `run.log`. A run that fails is reported and the others still run. A misspelt name stops
-all of them.
+all of them. A scenario waits for the one that it [starts from](future-years.md), to take steps from it.
 
 
 ### Starting from another run
 
-A scenario's run starts from what an earlier run found: that of the scenario it [starts from](future-years.md), else `runs/base`. The earlier run must have
-finished with the same seed, flow, packages, mode and options. The first lines say which it is:
-
-```text
-loop: starts from the final road times of runs/base (its skim version 4); --cold starts from the project's skims
-shadow prices: start from those of runs/base; --cold starts afresh
-```
-
-**A [loop](loops.md)** between demand and supply starts from the base's final road times, which saves passes when the scenario leaves
-the roads much as they were. On `examples/mtc/loop` (5,000 households) the base takes 3 passes and a scenario that changes nothing 2.
-`dearer_driving` takes 4 with or without this start, as a handful of its about 350 car trips can add a pass.
-The two `dearer_driving` runs ended 1.3% apart in vehicle hours.
-
-- Only the loop starts there. The steps before it read the skims that the base's read.
-- The run's folder gets the road times as links (copies where the disk cannot link), so the base can be run again later.
-- A scenario whose `skims:` names another store starts from that store's times; with `times:` alone it starts from the base's.
-
-**[Shadow prices](https://cg.amarin.dev/stable/models/shadow-pricing.html#results-and-saved-prices)** start from the base's, with or without a loop. A zone whose target changed,
-because the scenario moves jobs or school places, starts afresh. So does every zone with the `simulation` method. A model that
-the scenario leaves alone fits in its first round and makes the base's choices.
-
-Without a base to start from, the run says why and starts cold, as the base did. `--cold` does so anyway. `--base RUN` names another
-base run, by name or folder:
+**A scenario runs only the steps from its change on.** The steps before it would do again what they did in `runs/base`, so it takes them from there, with the same results:
 
 ```console
-$ choicegraph run . --name base_2000 --option households=2000
-$ choicegraph run . --scenario dearer_driving --option households=2000 --base base_2000
+$ choicegraph run . --scenario trip_time
+taking 33 of 45 steps from runs/base, starting at stop_frequency
 ```
 
-That run must fit as `runs/base` would: one with other options, or of a scenario that this one does not start from, is no base. `compare` then puts the
-scenario beside it unless you give another. `run.json` names what the run started from (`base_run`, `warm_start`, `warm_prices`). A run
-[carried on from a checkpoint](https://cg.amarin.dev/stable/models/call.html#carrying-on-from-a-checkpoint) starts as the checkpoint's run did, and warns
-when it cannot, because the base was run again since or is gone.
+Its loop and its shadow prices start from what that run ended on. `--cold` runs every step afresh, and `--base RUN` names another run to start from.
+[What a scenario takes from its base](scenario-reuse.md) says how much this saves, and when every step runs.
 
 
 ## Scenario or a project of its own
@@ -345,7 +322,8 @@ when it cannot, because the base was run again since or is gone.
 
 | Use | When |
 | --- | --- |
-| a scenario | the same model with other numbers or other data: a cost, a fare, a coefficient, a skim set, a [future year](future-years.md) |
+| a scenario | the same model with other numbers or other data: a cost, a fare, a coefficient, a skim set, another shadow pricing method, a [future year](future-years.md) |
 | [the scenario made the project](new-base.md) | the new base for all others: a later year, or a better calibration |
 | [a scenario with `specs:`](other-terms.md) | the same steps with other terms in a model or two |
 | a project that `extends:` the base | another model: other steps or packages |
+

@@ -58,19 +58,18 @@ attributes:
   ivot: 1.0 / chooser.value_of_time
   i_tour_mode: |-
     where(chooser.tour_mode == 'DRIVEALONE', 1, where(chooser.tour_mode == 'SHARED2', 2, where(chooser.tour_mode == 'SHARED3', 3, where(chooser.tour_mode == 'WALK', 4, where(chooser.tour_mode == 'BIKE', 5, where(chooser.tour_mode == 'WALK_LOC', 6, where(chooser.tour_mode == 'WALK_PRM', 7, where(chooser.tour_mode == 'WALK_MIX', 8, where(chooser.tour_mode == 'PNR_LOC', 9, where(chooser.tour_mode == 'PNR_PRM', 10, where(chooser.tour_mode == 'PNR_MIX', 11, where(chooser.tour_mode == 'KNR_LOC', 12, where(chooser.tour_mode == 'KNR_PRM', 13, where(chooser.tour_mode == 'KNR_MIX', 14, where(chooser.tour_mode == 'SCHOOLBUS', 15, where(chooser.tour_mode == 'TAXI', 16, where(chooser.tour_mode == 'TNC_SINGLE', 17, where(chooser.tour_mode == 'TNC_SHARED', 18, 0 / 0))))))))))))))))))
-  tour_mode_is_SOV: i_tour_mode == 1 and False == False
-  tour_mode_is_sr2: i_tour_mode == 2 and False == False
-  tour_mode_is_sr3p: i_tour_mode == 3 and False == False
+  tour_mode_is_SOV: i_tour_mode in c.I_SOV_MODES and False == False
+  tour_mode_is_sr2: i_tour_mode in c.I_SR2_MODES and False == False
+  tour_mode_is_sr3p: i_tour_mode in c.I_SR3P_MODES and False == False
   tour_mode_is_walk: i_tour_mode == c.I_WALK_MODE
   tour_mode_is_bike: i_tour_mode == c.I_BIKE_MODE
-  tour_mode_is_walk_transit: (i_tour_mode == 6 or i_tour_mode == 7 or i_tour_mode == 8) or False == True
-  tour_mode_is_drive_transit: |-
-    i_tour_mode == 9 or i_tour_mode == 10 or i_tour_mode == 11 or (i_tour_mode == 12) or (i_tour_mode == 13) or (i_tour_mode == 14)
+  tour_mode_is_walk_transit: i_tour_mode in c.I_WALK_TRANSIT_MODES or False == True
+  tour_mode_is_drive_transit: i_tour_mode in c.I_DRIVE_TRANSIT_MODES
   tour_mode_not_drive_transit: not tour_mode_is_drive_transit
-  tour_mode_is_pnr_transit: i_tour_mode == 9 or i_tour_mode == 10 or i_tour_mode == 11
-  tour_mode_is_knr_transit: i_tour_mode == 12 or i_tour_mode == 13 or i_tour_mode == 14
-  tour_mode_is_school_bus: i_tour_mode == 15
-  tour_mode_is_ride_hail: i_tour_mode == 16 or i_tour_mode == 17 or i_tour_mode == 18
+  tour_mode_is_pnr_transit: i_tour_mode in c.I_PNR_TRANSIT_MODES
+  tour_mode_is_knr_transit: i_tour_mode in c.I_KNR_TRANSIT_MODES
+  tour_mode_is_school_bus: i_tour_mode in c.I_SCHOOLBUS_MODE
+  tour_mode_is_ride_hail: i_tour_mode in c.I_RIDE_HAIL_MODES
   inbound: not chooser.outbound
   first_trip: chooser.trip_num == 1
   last_trip: chooser.trip_num == chooser.trip_count
@@ -696,15 +695,18 @@ utilities:
 - p.coef_ivt_17[primary_purpose, alt] * (c.ridehail_wait_time_multiplier * origSharedTNCWaitTime)
 - |-
   p.coef_ivt_17[primary_purpose, alt] * (c.ivt_cost_multiplier * ivot * max(c.TNC_shared_baseFare + od.HOV2_DIST * c.TNC_shared_costPerMile + od.HOV2_TIME * c.TNC_shared_costPerMinute, c.TNC_shared_costMinimum) * 100)
-- p.sov_ASC_walk[primary_purpose, alt] * (is_indiv and i_tour_mode == 1)
-- p.Drive_Alone_tour_mode_ASC_ride_hail[primary_purpose, alt] * (is_indiv and i_tour_mode == 1)
-- p.sr2_ASC_sov[primary_purpose, alt] * (is_indiv and i_tour_mode == 2)
-- p.sr2_ASC_walk[primary_purpose, alt] * (is_indiv and i_tour_mode == 2)
-- p.Shared_Ride_2_tour_mode_ASC_ride_hail[primary_purpose, alt] * (is_indiv and i_tour_mode == 2)
-- p.sr3p_ASC_sov[primary_purpose, alt] * (is_indiv and i_tour_mode == 3)
-- p.sr3p_ASC_sr2[primary_purpose, alt] * (is_indiv and i_tour_mode == 3)
-- p.sr3p_ASC_walk[primary_purpose, alt] * (is_indiv and i_tour_mode == 3)
-- p.Shared_Ride_3__tour_mode_ASC_ride_hail[primary_purpose, alt] * (is_indiv and i_tour_mode == 3)
+- p.sov_ASC_walk[primary_purpose, alt] * (is_indiv and i_tour_mode in c.I_SOV_MODES)
+- |-
+  p.Drive_Alone_tour_mode_ASC_ride_hail[primary_purpose, alt] * (is_indiv and i_tour_mode in c.I_SOV_MODES)
+- p.sr2_ASC_sov[primary_purpose, alt] * (is_indiv and i_tour_mode in c.I_SR2_MODES)
+- p.sr2_ASC_walk[primary_purpose, alt] * (is_indiv and i_tour_mode in c.I_SR2_MODES)
+- |-
+  p.Shared_Ride_2_tour_mode_ASC_ride_hail[primary_purpose, alt] * (is_indiv and i_tour_mode in c.I_SR2_MODES)
+- p.sr3p_ASC_sov[primary_purpose, alt] * (is_indiv and i_tour_mode in c.I_SR3P_MODES)
+- p.sr3p_ASC_sr2[primary_purpose, alt] * (is_indiv and i_tour_mode in c.I_SR3P_MODES)
+- p.sr3p_ASC_walk[primary_purpose, alt] * (is_indiv and i_tour_mode in c.I_SR3P_MODES)
+- |-
+  p.Shared_Ride_3__tour_mode_ASC_ride_hail[primary_purpose, alt] * (is_indiv and i_tour_mode in c.I_SR3P_MODES)
 - p.bike_ASC_walk[primary_purpose, alt] * (is_indiv and i_tour_mode == 5)
 - p.walk_transit_ASC_sr2[primary_purpose, alt] * (is_indiv and tour_mode_is_walk_transit)
 - p.walk_transit_ASC_sr3p[primary_purpose, alt] * (is_indiv and tour_mode_is_walk_transit)
@@ -715,18 +717,16 @@ utilities:
   p.Drive_to_Transit_tour_mode_ASC_ride_hail[primary_purpose, alt] * (is_indiv and tour_mode_is_pnr_transit)
 - |-
   p.Drive_to_Transit_tour_mode_ASC_ride_hail_2[primary_purpose, alt] * (is_indiv and tour_mode_is_knr_transit)
+- p.ride_hail_ASC_sr2[primary_purpose, alt] * (is_indiv and i_tour_mode in c.I_RIDE_HAIL_MODES)
+- p.ride_hail_ASC_sr3p[primary_purpose, alt] * (is_indiv and i_tour_mode in c.I_RIDE_HAIL_MODES)
+- p.ride_hail_ASC_walk[primary_purpose, alt] * (is_indiv and i_tour_mode in c.I_RIDE_HAIL_MODES)
 - |-
-  p.ride_hail_ASC_sr2[primary_purpose, alt] * (is_indiv and (i_tour_mode == 16 or i_tour_mode == 17 or i_tour_mode == 18))
+  p.ride_hail_ASC_walk_transit[primary_purpose, alt] * (is_indiv and i_tour_mode in c.I_RIDE_HAIL_MODES)
 - |-
-  p.ride_hail_ASC_sr3p[primary_purpose, alt] * (is_indiv and (i_tour_mode == 16 or i_tour_mode == 17 or i_tour_mode == 18))
+  p.Ride_Hail_tour_mode_ASC_ride_hail[primary_purpose, alt] * (is_indiv and i_tour_mode in c.I_RIDE_HAIL_MODES)
+- p.joint_sr2_ASC_walk[primary_purpose, alt] * (is_joint and i_tour_mode in c.I_SR2_MODES)
 - |-
-  p.ride_hail_ASC_walk[primary_purpose, alt] * (is_indiv and (i_tour_mode == 16 or i_tour_mode == 17 or i_tour_mode == 18))
-- |-
-  p.ride_hail_ASC_walk_transit[primary_purpose, alt] * (is_indiv and (i_tour_mode == 16 or i_tour_mode == 17 or i_tour_mode == 18))
-- |-
-  p.Ride_Hail_tour_mode_ASC_ride_hail[primary_purpose, alt] * (is_indiv and (i_tour_mode == 16 or i_tour_mode == 17 or i_tour_mode == 18))
-- p.joint_sr2_ASC_walk[primary_purpose, alt] * (is_joint and i_tour_mode == 2)
-- p.Shared_Ride_3__tour_mode_ASC_walk[primary_purpose, alt] * (is_joint and i_tour_mode == 3)
+  p.Shared_Ride_3__tour_mode_ASC_walk[primary_purpose, alt] * (is_joint and i_tour_mode in c.I_SR3P_MODES)
 - p.joint_walk_transit_ASC_sr2[primary_purpose, alt] * (is_joint and tour_mode_is_walk_transit)
 - p.joint_walk_transit_ASC_sr3p[primary_purpose, alt] * (is_joint and tour_mode_is_walk_transit)
 - p.joint_walk_transit_ASC_walk[primary_purpose, alt] * (is_joint and tour_mode_is_walk_transit)
@@ -736,20 +736,17 @@ utilities:
   p.joint_PNR_to_Transit_tour_mode_ASC_ride_hail[primary_purpose, alt] * (is_joint and tour_mode_is_pnr_transit)
 - |-
   p.joint_KNR_to_Transit_tour_mode_ASC_ride_hail[primary_purpose, alt] * (is_joint and tour_mode_is_knr_transit)
+- p.joint_ride_hail_ASC_sr2[primary_purpose, alt] * (is_joint and i_tour_mode in c.I_RIDE_HAIL_MODES)
+- p.joint_ride_hail_ASC_sr3p[primary_purpose, alt] * (is_joint and i_tour_mode in c.I_RIDE_HAIL_MODES)
+- p.joint_ride_hail_ASC_walk[primary_purpose, alt] * (is_joint and i_tour_mode in c.I_RIDE_HAIL_MODES)
 - |-
-  p.joint_ride_hail_ASC_sr2[primary_purpose, alt] * (is_joint and (i_tour_mode == 16 or i_tour_mode == 17 or i_tour_mode == 18))
-- |-
-  p.joint_ride_hail_ASC_sr3p[primary_purpose, alt] * (is_joint and (i_tour_mode == 16 or i_tour_mode == 17 or i_tour_mode == 18))
-- |-
-  p.joint_ride_hail_ASC_walk[primary_purpose, alt] * (is_joint and (i_tour_mode == 16 or i_tour_mode == 17 or i_tour_mode == 18))
-- |-
-  p.joint_Ride_Hail_tour_mode_ASC_ride_hail[primary_purpose, alt] * (is_joint and (i_tour_mode == 16 or i_tour_mode == 17 or i_tour_mode == 18))
+  p.joint_Ride_Hail_tour_mode_ASC_ride_hail[primary_purpose, alt] * (is_joint and i_tour_mode in c.I_RIDE_HAIL_MODES)
 - p.coef_ivt_18[primary_purpose, alt] * (od.HOV3_DIST * 3)
 - p.coef_ivt_18[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * 10)
 - p.coef_ivt_18[primary_purpose, alt] * (where(chooser.primary_purpose == 'atwork', 1.35, 2.0) * 10)
-- p.schoolbus_ASC_sr2[primary_purpose, alt] * (i_tour_mode == 15)
-- p.schoolbus_ASC_sr3p[primary_purpose, alt] * (i_tour_mode == 15)
-- p.schoolbus_ASC_walk[primary_purpose, alt] * (i_tour_mode == 15)
+- p.schoolbus_ASC_sr2[primary_purpose, alt] * (i_tour_mode in c.I_SCHOOLBUS_MODE)
+- p.schoolbus_ASC_sr3p[primary_purpose, alt] * (i_tour_mode in c.I_SCHOOLBUS_MODE)
+- p.schoolbus_ASC_walk[primary_purpose, alt] * (i_tour_mode in c.I_SCHOOLBUS_MODE)
 - |-
   p.coef_ivt_19[primary_purpose, alt] * where(where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school', 0.0, 1.0), max(where(chooser.primary_purpose == 'work' or chooser.primary_purpose == 'univ' or chooser.primary_purpose == 'school', 0.0, 1.0) * origin_density_index, c.origin_density_index_max), 0)
 - p.coef_ivt_17[primary_purpose, alt] * 30.0
@@ -764,7 +761,7 @@ availability:
   SHARED2: |-
     not (hov2_available == False) and not (is_joint and chooser.number_of_participants > 2) and not (tour_mode_is_SOV) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit)
   SHARED3: |-
-    not (hov3_available == False) and not (is_joint and i_tour_mode == 2) and not (i_tour_mode == 2) and not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit)
+    not (hov3_available == False) and not (is_joint and i_tour_mode in c.I_SR2_MODES) and not (i_tour_mode in c.I_SR2_MODES) and not (tour_mode_is_SOV) and not (tour_mode_is_sr2) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit)
   WALK: |-
     not (tour_mode_is_bike) and not (tour_mode_is_drive_transit) and not (tour_mode_is_walk and od.DISTWALK > 3)
   BIKE: |-

@@ -1,4 +1,4 @@
-"""JSON Schemas for choicegraph's YAML files, and the checks of a file that lint and the loaders run with them.
+"""JSON Schemas for choicegraph's YAML files, and the checks of a file that check and the loaders run with them.
 
 Fourteen kinds of file have a schema: ``project.yaml``, ``local.yaml``, ``package.yaml``, ``entities.yaml``,
 ``summaries.yaml``, ``constants.yaml``, ``segments.yaml``, a scenario (``scenarios/*.yaml``), a study (``studies/*.yaml``),
@@ -8,7 +8,7 @@ that read JSON Schema check and complete these files as you type; ``choicegraph 
 points VS Code at them.
 
 The schemas name every key the loaders read, so a key they don't know (a typo such as
-``nestz:``) is a lint problem with its file and line (:func:`check`). A value of the wrong
+``nestz:``) is a problem with its file and line (:func:`check`). A value of the wrong
 type stops the load of its file too (:func:`expect`). Values that need more than a
 shape (expressions, alternatives, file names) are still checked by the loaders.
 
@@ -79,7 +79,7 @@ BLOCKS = {
 CHUNK_MB = {
     "type": ["number", "null"],
     "exclusiveMinimum": 0,
-    "description": "memory budget in MB (256 by default), or null for none",
+    "description": "memory budget in MB (512 by default), or null for none",
     "title": "Memory for one chunk",
 }
 
@@ -215,8 +215,21 @@ _FETCH = obj(
             "the command that brings them; {inputs} is the inputs folder, {here} the folder of this project.yaml, "
             "{python} the Python that choicegraph runs on",
         ),
+        "from": described(
+            {"type": "string", "pattern": "^https?://"},
+            "in place of command: the address of a .tar.gz or .zip that holds them, or of the one file; choicegraph fetch "
+            "downloads it",
+        ),
+        "sha256": described(
+            {"type": "string", "pattern": "^[0-9a-fA-F]{64}$"},
+            "the SHA-256 checksum of the file at from:; any other file is refused",
+        ),
+        "to": described(
+            STR,
+            "the folder that what is at from: goes to, with {inputs} or {here} (default: {inputs}, the inputs folder)",
+        ),
     },
-    ("files", "command"),
+    ("files",),
 )
 _STEP_CHANGE = {
     "type": ["object", "null"],
@@ -242,7 +255,7 @@ PROJECT = obj(
         ),
         "seed": described(
             INT,
-            "where the random draws start: the same seed makes the same choices again, another one shows how much is luck",
+            "where the random draws start: the same seed makes the same choices again, another one shows how much of a result is random variation",
             "Random seed",
         ),
         "data": described(
@@ -257,8 +270,8 @@ PROJECT = obj(
         ),
         "fetch": described(
             {"type": "object", "additionalProperties": {"anyOf": [_FETCH, {"type": "null"}]}},
-            "the commands that bring the data files, by what each brings (the example's data): shown when a file is not "
-            "there, and never run by choicegraph (null takes out one of the project it extends)",
+            "what brings the data files, by what each brings (the example's data): a command, shown when a file is not there and "
+            "never run by itself, or an address that choicegraph fetch downloads (null takes out one of the project it extends)",
             "Commands that bring the files",
         ),
         "map": described(
@@ -284,6 +297,12 @@ PROJECT = obj(
                             or_null(STR),
                             "the layer of a GeoPackage that has the zones, when it has several",
                             "Layer of the file",
+                        ),
+                        "of": described(
+                            or_null(STR),
+                            "when the shapes are of larger zones: the column of the zones table that says in which of them each "
+                            "zone is, such as TAZ. The maps then draw and colour the larger ones, and say so",
+                            "The shapes are of",
                         ),
                         "nodes": described(
                             or_null(STR),
@@ -338,7 +357,7 @@ PROJECT = obj(
             {"type": ["string", "integer"]},
             "go on without households whose choosers have no available alternative: none (stop, the default), "
             "a number of households, or a share of them such as 0.01%",
-            "Someone with no possible choice",
+            "A chooser with no available alternative",
         ),
         "method": described(
             {"enum": ["monte_carlo", "eet"]},
@@ -368,23 +387,39 @@ PROJECT = obj(
                     ),
                     "checkpoints": {
                         "anyOf": [
-                            {"enum": ["all", "none"]},
+                            {"enum": ["all", "stages", "none", "auto"]},
                             {"type": "array", "items": STR},
                             obj(
                                 {
-                                    "steps": {"anyOf": [{"enum": ["all", "none"]}, {"type": "array", "items": STR}]},
+                                    "steps": {
+                                        "anyOf": [
+                                            {"enum": ["all", "stages", "none", "auto"]},
+                                            {"type": "array", "items": STR},
+                                        ]
+                                    },
                                     "keep": {"enum": ["all", "latest"]},
                                 }
                             ),
                         ],
-                        "description": "checkpoints a run writes as it goes, to carry on from: all, none (the default) or "
-                        "the steps; keep: latest leaves the newest",
-                        "title": "Places to carry on from",
+                        "description": "checkpoints a run writes as it goes, to carry on from: all, stages (after each "
+                        "stage), none or the steps; keep: latest leaves the newest. Default auto: stages for a run that "
+                        "scenarios start from, else none",
+                        "title": "Checkpoints",
+                    },
+                    "passes": {
+                        "anyOf": [
+                            {"enum": ["all", "none"]},
+                            {"type": "array", "items": {"type": "integer", "minimum": 1}},
+                            obj({"last": {"type": "integer", "minimum": 1}}),
+                        ],
+                        "description": "passes of a loop a run keeps whole, to debug it: none (the default), all, a list "
+                        "such as [1, 2], or {last: 3}",
+                        "title": "Passes of a loop",
                     },
                 }
             ),
             "what a run keeps on disk beside its results",
-            "What a run keeps",
+            "Saved outputs",
         ),
     }
 )
@@ -450,7 +485,7 @@ CHECK = obj(
 NOT_IMPORTED = {
     "type": "array",
     "items": STR,
-    "description": "rows the ActivitySim importer could not convert (import_report.md); lint fails until you write them and delete this key",
+    "description": "rows the ActivitySim importer could not convert (import_report.md); check fails until you write them and delete this key",
 }
 
 ENTITY = obj(
@@ -634,7 +669,7 @@ _BALANCE = described(
 _SUPPLY = described(
     STR, "a formula of how many there is room for in each alternative, such as dest.jobs", "Room in each"
 )
-_SEGMENT = described(STR, "a column of the choosers: each of its values has prices of its own", "Prices by")
+_SEGMENT = described(STR, "a column of the choosers: each of its values has prices of its own", "Separate prices by")
 _DEMAND = described(STR, "a formula of how much room one chooser takes; 1 without it", "Room that one takes")
 LEGS = {
     "orig": ("the zone that skims start from", "From"),
@@ -666,7 +701,7 @@ CHOICE_SPEC = obj(
         "unit": described(STR, "the table of choosers", "Who chooses"),
         "type": described(
             {"enum": ["mnl", "nested_logit"]},
-            "mnl: options compete alike; nested_logit: options of one nest compete more with each other",
+            "mnl: alternatives compete alike; nested_logit: alternatives of one nest compete more with each other",
             "Type of model",
         ),
         "alternatives": described(
@@ -757,7 +792,7 @@ CHOICE_SPEC = obj(
                     ),
                     "check": described(
                         obj({k: {"type": "object", "additionalProperties": NUM} for k in UNITS}),
-                        "skims that lint raises a little to see that money and minutes are right, and how much one of each is: "
+                        "skims that check raises a little to see that money and minutes are right, and how much one of each is: "
                         "{money: {TOLL: 0.01}} for a toll in cents",
                         "Skims to check them with",
                     ),
@@ -860,23 +895,29 @@ _PLAIN_MODEL = {
 
 
 _FOUND = {  # how shadow prices are found: a key -> what it does, and its name
-    "max_iterations": ("the most rounds; it stops sooner once everything fits", "Rounds at most"),
-    "damping": ("how far each round moves the prices, above 0 and at most 1", "Size of a move"),
-    "tolerance": ("the largest gap allowed, as a share of the target: 0.005 is half a percent", "Gap allowed"),
+    "max_iterations": ("the most iterations; it stops sooner once every target is met", "Iterations at most"),
+    "damping": ("how far each iteration moves the prices, above 0 and at most 1", "Size of a move"),
+    "tolerance": ("the largest gap allowed, as a share of the target: 0.005 is half a percent", "Tolerance"),
     "max_iterations_saved": (
-        "the most rounds of a run that starts from saved prices; as many as without them when it is empty",
-        "Rounds at most, from saved prices",
+        "the most iterations of a run that starts from saved prices; as many as without them when it is empty",
+        "Iterations at most, from saved prices",
     ),
-    "size_threshold": ("targets of this size or less do not count in the check of the fit", "Ignore targets up to"),
-    "target_threshold": ("zones with a smaller target are not looked at", "Smallest target looked at"),
-    "percent_tolerance": ("how far a zone may be off its target, in percent", "Off target allowed"),
-    "fail_threshold": ("it stops once this share of the zones or fewer are off, in percent", "Zones that may be off"),
-    "daysim_absolute_tolerance": ("how far a zone may be off its target, in people", "Off target allowed, in people"),
-    "daysim_percent_tolerance": ("how far a zone may be off its target, in percent", "Off target allowed"),
+    "size_threshold": (
+        "targets of this size or less are left out when the targets are checked",
+        "Ignore targets up to",
+    ),
+    "target_threshold": ("zones with a smaller target are not checked", "Smallest target checked"),
+    "percent_tolerance": ("how far a zone may be off its target, in percent", "Tolerance"),
+    "fail_threshold": (
+        "it stops once this share of the zones or fewer are off, in percent",
+        "Zones that may be outside it",
+    ),
+    "daysim_absolute_tolerance": ("how far a zone may be off its target, in people", "Tolerance, in people"),
+    "daysim_percent_tolerance": ("how far a zone may be off its target, in percent", "Tolerance"),
 }
 _SOLVE = {
     "method": described(
-        STR, "how the prices are found: expected, or a method of the step's kind", "How they are found"
+        STR, "how the prices are found: expected, or a method of the step's kind", "Shadow pricing method"
     ),
     **{k: described({"type": ["number", "null"], "minimum": 0}, *_FOUND[k]) for k in SOLVE_KEYS if k in _FOUND},
     "scale_targets": described(
@@ -1010,10 +1051,15 @@ SUMMARIES = obj(
 # constants.yaml: a name is a number, or a table of numbers keyed by code (core.tables.constants)
 CONSTANTS = {
     "type": "object",
-    "description": "named constants, read in specs and formulas as c.name: a number, or a table of numbers by code",
+    "description": "named constants, read in specs and formulas as c.name: a number, a table of numbers by code, or a "
+    "list to ask with in and not in",
     "additionalProperties": {
-        "anyOf": [NUM, {"type": "object", "additionalProperties": NUM}],
-        "description": "a number, or a table of numbers by code",
+        "anyOf": [
+            NUM,
+            {"type": "object", "additionalProperties": NUM},
+            {"type": "array", "items": {"type": ["number", "string"]}},
+        ],
+        "description": "a number, a table of numbers by code, or a list of numbers or words",
     },
 }
 
@@ -1081,6 +1127,24 @@ SCENARIO = obj(
             "what changes for a part of the people alone, by the name of its segment in segments.yaml, such as "
             '{over_65: {skims: {times: {"*_FAR": 0}}}}; who is in two has the numbers of the first',
             "Groups of people",
+        ),
+        "steps": described(
+            {
+                "type": "object",
+                "additionalProperties": obj(
+                    {
+                        "shadow_pricing": described(
+                            {"anyOf": [{"type": "null"}, obj(_SOLVE)]},
+                            "what changes in how the model's shadow prices are found: a method: with its own defaults, "
+                            "another number for a setting, or null to find none",
+                            "Shadow prices",
+                        )
+                    }
+                ),
+            },
+            "how the shadow prices of a model are found, by its step, such as {school_location: {shadow_pricing: {method: "
+            "daysim}}}; a scenario changes nothing else of a step",
+            "Shadow pricing",
         ),
         "parts": described(
             {
@@ -1372,7 +1436,7 @@ CALIBRATION = obj(
         "parameters": {
             "anyOf": [{"type": "array", "items": _MOVED}, _MOVED, {"type": "null"}],
             "description": "the coefficients that may move: a list of entries with rows:",
-            "title": "What may move",
+            "title": "Coefficients to adjust",
         },
         "survey": {
             "anyOf": [
@@ -1397,7 +1461,7 @@ CALIBRATION = obj(
         },
         "watch": described(NAMES, "summaries to report before and after, with no target", "Also report"),
         "passes": described(
-            {"type": "integer", "minimum": 1}, "how many times it runs the models again at most (6)", "Rounds at most"
+            {"type": "integer", "minimum": 1}, "how many times it runs the models again at most (6)", "Passes at most"
         ),
         "method": {
             "anyOf": [
@@ -1434,14 +1498,24 @@ LOCAL = obj(
         "cores": described(
             {"type": ["integer", "null"], "minimum": 1}, "the cores a run may use (every one)", "Processor cores"
         ),
+        "max_workers": described(
+            {"type": ["integer", "null"], "minimum": 1},
+            "the most blocks of households at once, as `choicegraph tune` found it",
+            "Most blocks at once",
+        ),
+        "max_workers_cores": described(
+            {"type": ["integer", "null"], "minimum": 1},
+            "the machine's cores when max_workers: was found; on another number it is not used",
+            "Cores when tuned",
+        ),
         "chunk_mb": {**CHUNK_MB, "title": "Memory for one chunk of a model"},
         "heartbeat": described(
             {"type": ["number", "null"], "minimum": 0},
             "seconds between the lines in which a run in blocks says how far it is (120; 0 for none)",
             "Say how far a run in blocks is every",
         ),
-        "sample": {**PROJECT["properties"]["sample"], "title": "Households, on this machine only"},
-        "options": {**PROJECT["properties"]["options"], "title": "Options, on this machine only"},
+        "sample": {**PROJECT["properties"]["sample"], "title": "Households here"},
+        "options": {**PROJECT["properties"]["options"], "title": "Options here"},
     }
 )
 
@@ -1628,7 +1702,7 @@ def problems(data, kind: str) -> list[str]:
 
 @functools.lru_cache(maxsize=512)
 def _of_file(path: Path, text: str, kind: str) -> list[Slip]:
-    """How a file with this text breaks its schema, worked out once: what reads the file asks first, then lint."""
+    """How a file with this text breaks its schema, worked out once: what reads the file asks first, then check."""
     if kind == "step":  # a file with something else than a spec below the step's settings (write_tables' tables)
         return [s for s in _of_file(path, text, "model") if s.path and s.path[0] in STEP_KEYS]
     return _slips(parsed(path, text), kind)

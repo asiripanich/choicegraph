@@ -9,10 +9,9 @@ and with this file as scenarios/electric_bikes.yaml:
 
     constants: {bike_kmh: 25}
 
-Nothing in the project changes, but that it gets the quiet map (.choicegraph/) where it has none.
+Nothing in the project changes.
 """
 
-import re
 import sys
 import threading
 from pathlib import Path
@@ -28,16 +27,9 @@ CITY = (0.51, 0.57)  # where the city is on the map of the whole region, as shar
 
 
 def lay_under(page: Page, ground: str) -> None:
-    """Pick the map under the zones, and fetch it where the project has none yet."""
+    """Pick the map under the zones."""
     page.get_by_role("button", name="Base map").click()
     page.get_by_role("radio", name=ground, exact=True).check()
-    if ground == "None":
-        return page.keyboard.press("Escape")
-    fetch, here = page.get_by_role("button", name="Get the map"), page.get_by_text(re.compile("^Kept with the project"))
-    fetch.or_(here).wait_for()
-    if fetch.is_visible():
-        fetch.click()
-    here.wait_for(timeout=600_000)
     page.keyboard.press("Escape")
 
 
@@ -48,7 +40,7 @@ def main(project: Path, run: str, out: Path, chromium: str | None = None) -> Non
     threading.Thread(target=server.serve_forever, daemon=True).start()
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=chromium)
-        page = browser.new_page(viewport={"width": 1360, "height": 960}, device_scale_factor=1.5)
+        page = browser.new_page(viewport={"width": 1360, "height": 1020}, device_scale_factor=1.5)
         page.goto(f"http://127.0.0.1:{server.port}/?token=pictures#results?base=base&runs={run}&{ASKS}")
         page.get_by_role("article", name="Map").wait_for(timeout=120_000)
         lay_under(page, "Quiet")

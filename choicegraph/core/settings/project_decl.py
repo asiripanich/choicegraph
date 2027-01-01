@@ -63,9 +63,11 @@ class ProjectDecl:
     origins: dict[str, str] = field(default_factory=dict)  # "seed", "options.links" -> the project.yaml that set it
     flow: str = DEFAULT_FLOW  # the flow of run: this project runs (--flow; default: the first one written)
     flows: dict = field(default_factory=dict)  # every flow of run: by name, in order (None entries: left out)
-    # local.yaml's memory:, cores:, chunk_mb: and heartbeat:, how a run is done on this machine (core.settings.local)
+    # local.yaml's memory:, cores:, max_workers:, chunk_mb: and heartbeat:, how a run is done on this machine (core.settings.local)
     memory_gb: float | None = None  # the run's own memory in GB (core.parallel.budget), None: available memory less 10%
     cores: int | None = None  # the cores the run may use, threads and processes (machine.cores), None: every core
+    max_workers: int | None = None  # the most blocks at once, as `choicegraph tune` found
+    max_workers_cores: int | None = None  # on how many cores it was found
     chunk_mb: float | None = DEFAULT_CHUNK_MB  # memory budget of each model step, in MB (None: one chunk)
     heartbeat: float | None = (
         None  # seconds between the lines a run in blocks says how far it is (core.reporting.progress)
@@ -75,6 +77,8 @@ class ProjectDecl:
     # steps: of project.yaml, {package: {step label: change}} (None takes the step out), applied to the packages
     # (core.packages.step_changes)
     step_changes: dict[str, dict[str, dict | None]] = field(default_factory=dict)
+    # steps: without the scenario's, as step_changes and step_places are; None: the scenario has none
+    own_steps: tuple[dict[str, dict[str, dict | None]], dict[str, list[Place]]] | None = None
     # "<package>.<step label>" -> where steps: of the project and of those it extends changes it, nearest first
     step_places: dict[str, list[Place]] = field(default_factory=dict)
     # coefficients: of project.yaml and the projects it extends, in the order they apply (core.settings.coefficient_rows)
@@ -84,7 +88,7 @@ class ProjectDecl:
     # a survey project read for an estimation (core.estimation): package -> the steps whose models it reads, which are
     # there whether its package.yaml lists them or not, and choose nothing. None: a project as any other
     estimated: dict[str, tuple[str, ...]] | None = None
-    # a parent's summaries this run cannot work out, left out of the packages: {package: {summary: why}} (core.lint.graph)
+    # a parent's summaries this run cannot work out, left out of the packages: {package: {summary: why}} (core.check.graph)
     dropped: dict[str, dict[str, str]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
@@ -107,6 +111,11 @@ class ProjectDecl:
         """The folder of the chain that holds the file of `file.py:function`."""
         file = ref.partition(":")[0]
         return next((f for f in self.folders if (f / file).exists()), self.config)
+
+    @property
+    def tuned(self) -> tuple[int | None, int | None]:
+        """What `choicegraph tune` found, as core.parallel.budget takes it."""
+        return self.max_workers, self.max_workers_cores
 
     @classmethod
     def load(
@@ -172,6 +181,10 @@ class ProjectDecl:
                 constants = scenarios.apply_constants(constants, layer)
             if chosen is not None:
                 chosen = replace(chosen, inputs=change_to(raw.get("inputs") or {}, inputs or {}))
+            steps = extends.over(resolved, chosen.layers if chosen is not None else ())
+            if steps.own:
+                assert chosen is not None
+                chosen = replace(chosen, steps=steps.own)
             stores = parse_catalog(skims, named_by)
             if scaling is not None and not stores:
                 raise SpecError(
@@ -199,12 +212,17 @@ class ProjectDecl:
                 flows=flows,
                 memory_gb=here.memory_gb,
                 cores=here.cores,
+                max_workers=here.max_workers,
+                max_workers_cores=here.max_workers_cores,
                 chunk_mb=here.chunk_mb,
                 heartbeat=here.heartbeat,
                 constants=constants,
                 scenario=chosen,
-                step_changes=step_changes.parse(raw.get(step_changes.KEY), packages, written=resolved.step_places),
-                step_places=resolved.step_places,
+                step_changes=step_changes.parse(steps.changes, packages, written=steps.places),
+                step_places=steps.places,
+                own_steps=(step_changes.parse(raw.get(step_changes.KEY), packages), resolved.step_places)
+                if steps.own
+                else None,
                 changed_rows=resolved.rows,
                 fetch=parse_fetch(
                     raw.get(FETCH), resolved.origins, {layer.label: layer.folder for layer in resolved.chain}
@@ -215,6 +233,11 @@ class ProjectDecl:
             base = replace(decl, options={k: v for k, v in options.items() if k in declared})
             project_options.check(layer.options, base, f"{layer.label}: options:")
         return decl
+
+    def without_scenario(self) -> ProjectDecl:
+        """The project as it reads its packages without the scenario: their files, coefficient rows and steps."""
+        changes, places = self.own_steps or (self.step_changes, self.step_places)
+        return replace(self, scenario=None, step_changes=changes, step_places=places, own_steps=None)
 
     def load_package(self, name: str) -> PackageDecl:
         """One of the project's packages, its files looked up along the chain and its steps changed as

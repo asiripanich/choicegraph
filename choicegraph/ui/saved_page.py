@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 def page(ws: Workspace, of: str, flow: str | None = None) -> dict | None:
     """{name, text} of the file. of: graph or tables; flow: another flow of run: than the app shows."""
-    from ..core.lint import render, tables_page
+    from ..core.check import render, tables_page
 
     state = ws.on_flow(flow).state()
     if state.loaded is None:

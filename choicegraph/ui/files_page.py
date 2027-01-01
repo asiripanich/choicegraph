@@ -1,6 +1,6 @@
 """The Files page of the Project tab: every file of the project, and in how many lines each differs.
 
-    listing(ws)        ->  {"name", "extends", "error", "files": [{"file", "says", "lines", "changed", "against", "why"}]}
+    listing(ws)        ->  {"name", "extends", "folder", "error", "files": [{"file", "says", "lines", "changed", "against", "why"}]}
     text_of(ws, file)  ->  the same of one file, and "text", "rows": [[number, text, "" | "new" | "old"]]
 
 A line differs from the starter's file where the project has its own copy of one, and else from what the file held before
@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..errors import SpecError
-from . import history
+from . import history, own_folder
 from .edits import EditError
 from .files import _hunks, plain, read
 from .settings import TEXTS, held, kind_of
@@ -40,7 +40,7 @@ SAYS = {
     "estimation": "an estimation",
     "package": "a package and its steps",
     "entities": "tables and columns",
-    "parameters": "what may move",
+    "parameters": "coefficients to adjust",
     "summaries": "summaries of a run",
 }
 
@@ -64,6 +64,7 @@ def listing(ws: "Workspace") -> dict:
     return {
         "name": _name(ws),
         "extends": [layer.label for layer in decl.chain[1:]] if decl is not None else [],
+        "folder": own_folder.said(ws.root),
         "error": state.error,
         "files": [_entry(s) for s in sorted(seen, key=lambda s: ("/" in s.file, os.path.split(s.file)))],
     }

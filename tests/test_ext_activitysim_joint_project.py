@@ -4,7 +4,7 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.errors import SpecError
 from joint_project import CDAP, KIND, make
 
@@ -27,7 +27,7 @@ def test_members_choose_and_the_pattern_lands_on_persons(tmp_path):
     assert (ls.group_by("household").agg(pl.col("logsum").n_unique())["logsum"] == 1).all()
 
 
-def test_lint_catches_wrong_group_and_member(tmp_path):
+def test_check_catches_wrong_group_and_member(tmp_path):
     g = describe(
         make(tmp_path, CDAP.replace("group: household", "group: family").replace("member: person_id", "member: pid"))
     )
@@ -56,7 +56,7 @@ def test_a_coefficients_file_that_is_not_there_is_named_with_the_spec_that_names
         choicegraph.open(root).simulate()
 
 
-def test_a_step_without_the_kind_is_refused_and_lint_says_so(tmp_path):
+def test_a_step_without_the_kind_is_refused_and_check_says_so(tmp_path):
     root = make(tmp_path, step_extra="    as: cdap_activity\n")
     assert any("run by a model kind" in p for p in describe(root).problems)
     with pytest.raises(SpecError, match="run by a model kind"):

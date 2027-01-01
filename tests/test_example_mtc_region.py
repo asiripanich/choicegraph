@@ -9,8 +9,8 @@ import polars as pl
 import pytest
 import yaml
 
+from choicegraph.core.check.graph import describe
 from choicegraph.core.choices.capacity import Solve
-from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings import extends
 from choicegraph.core.settings.project_decl import ProjectDecl
 from region_project import ROOT, build, load
@@ -79,7 +79,7 @@ def _priced(tmp_path: Path, method: str | None) -> Path:
 
 @pytest.mark.parametrize("method", [None, *build.SHADOW_PRICING])
 def test_the_location_steps_take_the_settings_of_the_method(tmp_path, method):
-    """The settings the starter's method has and this one hasn't are taken out, so the step takes the rest."""
+    """A method starts from its own defaults, and those of ActivitySim have the numbers of the starter."""
     packages = ProjectDecl.load(_priced(tmp_path, method)).declarations().packages
     steps = {s.label: s for s in packages["activitysim"].steps}
     for name in ("school_location", "workplace_location"):
@@ -130,7 +130,7 @@ def test_the_loop_stops_at_the_passes_asked_for(tmp_path):
 
 
 @pytest.mark.slow  # reading 33 specs takes several seconds
-def test_project_lints_clean(tmp_path):
+def test_project_passes_check(tmp_path):
     """With the transit steps, which are the most it can have."""
     where = tmp_path / "data", tmp_path / "links.parquet", tmp_path / "skims"
     d = describe(build.make_project(tmp_path / "project", *where, 57.5, transit=True))

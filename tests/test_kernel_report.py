@@ -1,5 +1,5 @@
 """Which engine computed what (kernels.report): the counts and reasons a run keeps for each
-step, `kernels=require`, and `lint` naming the sub-models that have no kernel plan. The
+step, `kernels=require`, and `check` naming the sub-models that have no kernel plan. The
 kernels run as plain Python here (the `plain_logsums` fixture), which gives the same numbers."""
 
 import logging
@@ -10,7 +10,7 @@ import pytest
 
 import choicegraph
 from choicegraph import engine
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.core.settings.project_decl import parse_kernels
 from choicegraph.errors import SpecError
 from choicegraph.kernels import logsum_plan, plan, report as kernel_report, utility_plan
@@ -142,7 +142,7 @@ def test_kernels_require_leaves_a_small_step_alone(tmp_path, monkeypatch, plain_
     assert dest["engine"] == "numpy" and dest["kernel_note"] is None
 
 
-def test_lint_names_the_expressions_a_kernel_is_given(tmp_path, monkeypatch):
+def test_check_names_the_expressions_a_kernel_is_given(tmp_path, monkeypatch):
     with monkeypatch.context() as m:  # it plans no kernel before someone asks
         m.setattr(utility_plan, "plan_utilities", None)
         g = describe(copy_with_destination(tmp_path / "ok"))
@@ -150,7 +150,7 @@ def test_lint_names_the_expressions_a_kernel_is_given(tmp_path, monkeypatch):
     assert "tour_destination: its kernel is given from NumPy: logsum.tour_mode" in note
 
 
-def test_lint_names_the_sub_models_with_no_plan(tmp_path):
+def test_check_names_the_sub_models_with_no_plan(tmp_path):
     g = describe(copy_with_destination(tmp_path / "ok"))
     assert not g.problems and not [n for n in g.details if "kernel plan" in n]
     # a mode model whose destination is not a chooser column has no logsum kernel
@@ -164,7 +164,7 @@ def test_lint_names_the_sub_models_with_no_plan(tmp_path):
 
 
 def test_a_described_project_can_be_handed_to_a_process(tmp_path):
-    """A run in blocks gives each of its processes the graph, without the lines on kernels that lint prints."""
+    """A run in blocks gives each of its processes the graph, without the lines on kernels that check prints."""
     g = describe(copy_with_destination(tmp_path / "ok"))
     handed = pickle.loads(pickle.dumps(g))
     assert handed.nodes == g.nodes and handed.depends == g.depends and handed.touched == g.touched

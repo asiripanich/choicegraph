@@ -64,7 +64,7 @@ class ExtensionModel:
         return set()
 
     def check(self, known: set[str] | None, key: str | None) -> tuple[list[str], list[str], set[str]]:
-        """For `lint` and the graph: lines describing the model, problems with the spec
+        """For `check` and the graph: lines describing the model, problems with the spec
         against the chooser entity's columns (`known`) and its `key` (None when the
         entity is not declared), and the chooser columns the spec reads."""
         return [], [], set()
@@ -127,7 +127,7 @@ def constants_of(model) -> list[tuple[str, str]]:
 
 
 def overlay_constants(model, constants) -> None:
-    """Every spec of a loaded model reads the project's constants (c.name): the project, or lint, calls this before
+    """Every spec of a loaded model reads the project's constants (c.name): the project, or check, calls this before
     it compiles the model."""
     for spec in specs_of(model):
         object.__setattr__(spec, "constants", constants)

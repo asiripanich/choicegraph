@@ -18,7 +18,10 @@ is a link to the copy there.
 A checkpoint is not made inside a loop, nor after the last step of the run (that is the finished run).
 checkpoint.json in each folder says what the step wrote and what it linked.
 
-project.yaml:   save: {checkpoints: all}          # or none, or [tour_mode, travel.accessibility]
+A run in blocks makes them too: each process saves its share after the wanted steps (`Writer.share`), and the hub puts the
+shares in one folder (core.parallel.places).
+
+project.yaml:   save: {checkpoints: all}          # or stages (after each stage), none, or [tour_mode, travel.accessibility]
                 save: {checkpoints: {steps: all, keep: latest}}
 """
 
@@ -28,6 +31,8 @@ import contextlib
 import filecmp
 import json
 import shutil
+from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -36,10 +41,26 @@ from ...errors import SpecError
 from ..settings.save import Checkpoint
 from ..tables.stack import link_file
 from ..world.layout import OUTPUTS, Layout
-from . import runs
+from . import runs, state
 
 if TYPE_CHECKING:
     from ..project import Project
+
+
+@dataclass(frozen=True)
+class Under:
+    """What a run that carries on from a checkpoint of another run is, where it is not the rest of that run: a pass of a
+    calibration, whose rows change only files that steps after the checkpoint read (core.calibration.calibrate), or a run of
+    its own that takes the steps before the checkpoint from there (core.reuse), which has options."""
+
+    scenario: str | None
+    options: dict[str, Any] | None = None  # those it was given; None: as that run's
+    base: str | Path | None = None  # the run that --base gave
+
+    @property
+    def own(self) -> Under | None:
+        """It, when it is a run of its own."""
+        return None if self.options is None else self
 
 
 class Reuse:
@@ -103,6 +124,15 @@ class Writer:
         self.reuse = Reuse()
         self.made: list[Path] = []  # the checkpoints this run made and keeps
         self.seq = 0
+        # of a process of a run in blocks: where it saves its share before a step, by the step's position in the plan
+        self.shares: Mapping[int, Path] = {}
+        self.whole = False  # and whether what it writes under its run_dir is the run's
+        self.skipped: dict[int, dict[int, float]] = {}  # the households skipped so far, with their weights, at each
+
+    def share(self, places: Mapping[int, Path], whole: bool) -> None:
+        """Save this process's share of the run before the steps at these positions of the plan, each in its folder. whole:
+        it is the process that writes the run's own files, which it leaves beside its share as they are then."""
+        self.shares, self.whole = places, whole
 
     def to(self, root: Path, spec: Checkpoint) -> None:
         """Save into `root` from here on, after the steps of `spec`. What an earlier run left there goes when the first of
@@ -113,17 +143,28 @@ class Writer:
             return
         if not project._save_state:
             raise SpecError("checkpoints need the tables and the choices, so not save: {state: false}")
-        if project._saved_run is not None and project._saved_run.resolve() in _folders(root.resolve()):
+        if project._saved_run is not None and project._saved_run.resolve() in folders_in(root.resolve()):
             raise SpecError(
                 f"{root} holds the checkpoint that this run carries on from, which its own would replace: save them "
                 "to another folder"
             )
         self.steps = {project._in_run(name, "checkpoint") for name in spec.names}
+        if spec.steps == "stages":
+            self.steps = {project.plan.steps[k] for k in project.plan.stage_ends()}
         self.root, self.spec = root.resolve(), spec
 
     def after(self, plan, done: int) -> Path | None:
         """Called when the first `done` steps of `plan` have run: the run's, or a package's own, the steps of
         which stand where the run puts them."""
+        if (share := self.shares.get(done)) is not None:
+            self.skipped[done] = self.project._skip.households
+            reuse = self.reuse
+            self.project._save_share(share, done, reuse)
+            if self.whole:
+                copy_outputs(self.project.run_dir, share.parent / "whole", reuse)
+                state.link_skims(self.project.world.skim_catalog.version_records(), share.parent / "whole")
+                (share.parent / "whole").mkdir(exist_ok=True)
+            self.reuse = reuse.next(share)
         if not self.spec.on:
             return None
         project = self.project
@@ -157,30 +198,36 @@ class Writer:
         )
         self.reuse = reuse.next(folder)
         self.made = [*(self.made if self.spec.keep == "all" else ()), folder]
-        for old in _folders(self.root):
+        for old in folders_in(self.root):
             if old not in self.made:
                 with contextlib.suppress(OSError):  # a file in use must not stop the run
                     runs.clear(old)  # what newer folders share is theirs too (hard links)
         return folder
 
 
-def _folders(root: Path) -> list[Path]:
+def folders_in(root: Path) -> list[Path]:
     """The checkpoints that are in `root`, in the order they were made."""
     return [m.parent for m in sorted(root.glob("*/checkpoint.json"))]
 
 
 def checkpoints_of(folder: Path) -> list[tuple[Path, dict]]:
     """(folder, checkpoint.json) of each checkpoint of a run, in the order they were made."""
-    return [(f, json.loads((f / "checkpoint.json").read_bytes())) for f in _folders(Layout(folder).checkpoints)]
+    return [(f, json.loads((f / "checkpoint.json").read_bytes())) for f in folders_in(Layout(folder).checkpoints)]
 
 
 def origin(checkpoint: str | Path) -> dict:
-    """What the run.json of a run that goes on from this checkpoint says of it: {run: whose it is, after: the last step that it
-    holds, as package.step}."""
-    meta = runs.read(checkpoint)
+    """What the run.json of a run that goes on from this checkpoint says of it: {run: whose it is (NAME, or NAME/seed_K), after: the
+    last step that it holds, as package.step}."""
+    meta, folder = runs.read(checkpoint), Path(checkpoint).absolute()
     saved = meta.get("state") or {}
     steps, upto = (saved.get("plan") or {}).get("steps") or [], saved.get("upto")
-    return {"run": meta.get("name"), "after": steps[upto[0] - 1] if upto and 0 < upto[0] <= len(steps) else None}
+    of = next(
+        (f for f in folder.parents if Layout(f).checkpoints == folder.parent), None
+    )  # none: a checkpoint of --until
+    return {
+        "run": meta.get("name") if of is None else runs.called(of),
+        "after": steps[upto[0] - 1] if upto and 0 < upto[0] <= len(steps) else None,
+    }
 
 
 def find(folder: str | Path, step: str | None = None) -> Path:

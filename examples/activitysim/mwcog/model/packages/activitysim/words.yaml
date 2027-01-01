@@ -1,4 +1,4 @@
-# plain words for the browser app (`choicegraph ui`): the cost has a coefficient of its own in these models
+# plain words for the app (`choicegraph ui`): the cost has a coefficient of its own in these models
 terms:
   tour_mode_choice.coef_ivt: Travel time
   tour_mode_choice.coef_ivt_2: Travel time 2

@@ -5,18 +5,19 @@ import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { MovesEntry } from "./calibrate-moves.js";
 import { PickTarget, TargetCard } from "./calibrate-targets.js";
 import { api, Box, first, kept, Pick, plural, useKept } from "./common.js";
+import { CALIBRATE, Next, Where } from "./next.js";
 
 const EMPTY = { name: "", description: "", targets: [], parameters: [], method: "newton", passes: "", through: "", flow: "", watch: [], survey: null };
 const METHODS = [
-  ["newton", "All at once", "Works out from the model's own probabilities how each number moves every target, and moves them all together. The usual choice."],
-  ["log_ratio", "By ln(target / model)", "Moves each number by the log of its own target over the model's share. For one constant to one share, as many projects do by hand."],
-  ["spsa", "By trial", "Nudges every number a little, looks at what that does, and steps. Slower; for targets that the other two do not settle."],
+  ["newton", "All at once", "Works out from the model's own probabilities how each coefficient moves every target, and moves them all together. The usual choice."],
+  ["log_ratio", "By ln(target / model)", "Moves each coefficient by the log of its own target over the model's share. For one constant to one share, as many projects do by hand."],
+  ["spsa", "By trial", "Nudges every coefficient a little, looks at what that does, and steps. Slower; for targets that the other two do not settle."],
 ];
 // each option: its name in the file, what it is, and what it is when left out
 const OPTIONS = {
   newton: [["max_calls", "Model calls in a pass, at most", 60]],
-  log_ratio: [["damping", "The share of the log that a number moves by, at most 1", 1], ["iterations", "Steps in a pass, at most", 20]],
-  spsa: [["iterations", "Steps in a pass", 100], ["warm_up", "Tries that set the first step", 5], ["first_step", "How far the first steps move a number", 0.1], ["per_parameter", "Move a number that does little further (true)", "false"],
+  log_ratio: [["damping", "The share of the log that a coefficient moves by, at most 1", 1], ["iterations", "Steps in a pass, at most", 20]],
+  spsa: [["iterations", "Steps in a pass", 100], ["warm_up", "Tries that set the first step", 5], ["first_step", "How far the first steps move a coefficient", 0.1], ["per_parameter", "Move a coefficient that does little further (true)", "false"],
     ["c", "Size of the nudge", 0.1], ["a", "Step gain", "worked out"], ["A", "Stability", "a tenth of the steps"], ["alpha", "How fast the steps shrink", 0.602], ["gamma", "How fast the nudge shrinks", 0.101], ["seed", "Random seed", 0]],
 };
 export const numeric = (text) => text.trim() === "" ? null : text.trim() === "true" ? true : text.trim() === "false" ? false : Number.isNaN(Number(text)) ? text.trim() : Number(text);
@@ -40,6 +41,14 @@ export function useAsked(key, question) {
   return { ...got, late: got.key !== key, next: () => new Promise((told) => { waits.current.push(told); }) };
 }
 
+// [the key of what a page shows, again(made)]: the key changes when the project's files do, and with each edit made here, whose answer
+// says the signature of the files it left (made): when the project comes back with that one there is nothing more to read
+export function useReadOnce(signature) {
+  const of = useRef(signature), made = useRef(new Set()), [times, setTimes] = useState(0);
+  if (!made.current.has(signature)) of.current = signature;
+  return [`${of.current} ${times}`, (its) => { if (its) made.current.add(its); setTimes((n) => n + 1); }];
+}
+
 // name: the calibration of the address, "" for a new one; signature: changes with the project's files; go(name): to another's page,
 // run(name): to where it is started; toRuns: to the Run screen; saved(changes): an edit was written
 export function CalibrationPage({ name, signature, go, run, toRuns, saved }) {
@@ -58,8 +67,7 @@ function New({ signature, go, toRuns, saved }) {
   const start = useAsked(`${signature} ${from}`, () => ask("start", { run: from }));
   if (!start.said) return html`<main class="page csetup"><p class="loading">${start.error || "Reading the project…"}</p></main>`;
   if (!start.said.runs.length) return html`<main class="page csetup"><div class="cs-in"><h1>New calibration</h1>
-    <p>Run the model once first. A calibration starts from what the model gives now, so each target can stand beside the model's own share.</p>
-    <div class="run-tools"><button class="btn strong" onClick=${toRuns}>Go to Run</button></div></div></main>`;
+    <${Next} way=${CALIBRATE} at=${0} says="run the model once" more="A calibration starts from what the model gives now, so each target can stand beside the model's own share."><button class="btn strong" onClick=${toRuns}>Go to Run</button></${Next}></div></main>`;
   const each = (name, change) => ({ targets }) => ({ targets: targets.map((t) => t.name === name ? { ...t, ...change(t) } : t) });
   const ops = {
     rows: (t, cells) => set(each(t.name, ({ rows }) => ({ rows: rows.map((r) => cells.has(r) ? { ...r, ...cells.get(r) } : r) }))) || true,
@@ -86,16 +94,18 @@ function New({ signature, go, toRuns, saved }) {
     } catch (e) { setError(String(e.message || e)); setBusy(false); }
   };
   const typed = it.targets.some((t) => t.given || t.surveyed || t.rows.some((r) => r.target));
-  const lacks = !it.targets.length ? "Add a target first." : !typed ? "Type at least one target." : !it.parameters.length ? "Say which numbers may move." : !it.name.trim() ? "Give it a name." : "";
+  // what it still needs, why, and where that is
+  const lacks = !it.targets.length ? ["pick the targets", "Such as how many go by each mode.", ".cs-pick button, .cs-part .btn"] : !typed ? ["type a target", "Beside what the model gives now, type what it should give. Rows left empty have no target.", ".cs-table input"] :
+    !it.parameters.length ? ["pick the coefficients to adjust", "The calibration changes only these.", '[aria-label="Coefficients to adjust"] .btn'] : !it.name.trim() ? ["give it a name", "It is saved under that name.", ".cs-foot input"] : null;
   return html`<main class="page csetup"><div class="cs-in">
     <div class="cs-head"><h1>New calibration</h1><${WhichRun} runs=${start.said.runs} run=${start.said.run} pick=${setFrom} /></div>
-    <p class="mut">Say what the model should give, and which of its numbers may move to get there. Nothing is written until you make it.</p>
-    <${Parts} it=${it} ops=${ops} start=${start.said} signature=${signature} draft=${true} models=${null} />
+    <${Next} way=${CALIBRATE} at=${1} says=${lacks ? lacks[0] : "make the calibration"} more=${lacks ? lacks[1] : "It is written to your project then. Nothing runs yet."}>
+      ${lacks ? html`<${Where} at=${lacks[2]} />` : html`<button class="btn strong" disabled=${busy} onClick=${make}>Make the calibration</button>`}</${Next}>
     ${error ? html`<div class="fit bad" role="alert"><b>Not made.</b> ${error}</div>` : null}
+    <${Parts} it=${it} ops=${ops} start=${start.said} signature=${signature} draft=${true} models=${null} />
     <div class="cs-foot"><label>Name <input class="mono" value=${it.name} placeholder="work_modes" onInput=${(e) => { setError(null); set(() => ({ name: e.target.value })); }} /></label>
-      <button class="btn strong" disabled=${busy || Boolean(lacks)} onClick=${make}>Make the calibration</button>
       ${it.targets.length || it.parameters.length ? html`<button class="link" onClick=${() => { now.current = EMPTY; keep(EMPTY); setError(null); }}>Start over</button>` : null}
-      <span class="mut sm">${lacks || html`Writes <span class="mono">calibrations/${it.name.trim()}/</span>`}</span></div>
+      <span class="mut sm">${it.name.trim() ? html`Writes <span class="mono">calibrations/${it.name.trim()}/</span>. ` : ""}Nothing is written until you make it.</span></div>
   </div></main>`;
 }
 
@@ -111,30 +121,31 @@ const nameOf = (method) => (method && method.use) || method || "newton";
 function Made({ name, signature, go, run, toRuns, saved }) {
   const [from, setFrom] = useKept("calibration|run", "");
   const [error, setError] = useState(null);
-  const [times, setTimes] = useState(0);  // the edits made here: each is read again
+  const [read, again] = useReadOnce(signature), left = useRef(null);  // left: the files as the last edit here left them
   const [going, setGoing] = useState(false);  // whether it is asked to be taken away
-  const key = `${signature} ${from} ${times}`;
+  const key = `${read} ${from}`;
   const got = useAsked(key, () => ask("setup", { name, run: from }));
   const start = useAsked(key, () => ask("start", { run: from }));
   const plan = useAsked(key, () => api(`calibration?name=${encodeURIComponent(name)}`));
   const it = got.said;
   const write = async (op, more) => {
+    setError(null);  // as it is sent: the answer to an edit before this one must not take away why this one was refused
     try {
       const out = await api("calibration", { op, name, ...more });
-      setError(null);
+      left.current = out.signature;
       saved(out.changes);
       return true;
     } catch (e) { setError(String(e.message || e)); return false; }
   };
-  const read = () => { setTimes((n) => n + 1); return got.next(); };
-  const send = async (op, more) => { const done = await write(op, more); if (done) await read(); return done; };  // what was typed shows until the page has read it
+  const next = () => { again(left.current); return got.next(); };
+  const send = async (op, more) => { const done = await write(op, more); if (done) await next(); return done; };  // what was typed shows until the page has read it
   if (!it) return html`<main class="page csetup"><p class="loading">${got.error || "Reading the calibration…"}</p></main>`;
   const goals = (it.raw && it.raw.targets) || {}, method = (it.raw && it.raw.method) || "newton", ran = (it.raw && it.raw.run) || {};
   const how = (key, value) => key === "through" || key === "flow" ? send("key", { path: ["run", key], value }) :
     key === "passes" ? send("key", { path: ["passes"], value: numeric(String(value)) }) :
     key === "method" && nameOf(value) === "log_ratio" ? link(value) : send("key", { path: [key], value: key === "method" && value === "newton" ? null : value });
   const link = async (value) => {  // this method needs to know the target that each entry follows
-    for (const [i, { entry }] of it.parameters.entries()) if (!entry.link && !await write("parameter", { index: i, entry: { ...entry, link: it.targets[0].name } })) { await read(); return false; }
+    for (const [i, { entry }] of it.parameters.entries()) if (!entry.link && !await write("parameter", { index: i, entry: { ...entry, link: it.targets[0].name } })) { await next(); return false; }
     return send("key", { path: ["method"], value });
   };
   const ops = {
@@ -145,7 +156,7 @@ function Made({ name, signature, go, run, toRuns, saved }) {
       const { name: target, ...more } = sent(t);
       const ok = await write("target", { target, ...more });
       for (const entry of ok ? missing(it.parameters.map((p) => p.entry), t) : []) await write("parameter", { entry: nameOf(method) === "log_ratio" ? { ...entry, link: target } : entry });
-      if (ok) await read();
+      if (ok) await next();
       return ok;
     },
     entry: (index, entry) => send("parameter", { index, entry }),
@@ -157,13 +168,15 @@ function Made({ name, signature, go, run, toRuns, saved }) {
   const what = plan.said, shown = { ...it, parameters: (it.parameters || []).map((p) => p.entry), method, through: ran.through || "", flow: ran.flow || "", passes: it.raw && it.raw.passes || "", watch: it.watch || [], survey: it.raw && it.raw.survey || null };
   return html`<main class="page csetup"><div class="cs-in">
     <div class="cs-head"><h1 class="mono">${name}</h1><${WhichRun} runs=${it.runs} run=${it.run} pick=${setFrom} />
-      <span class="right row-gap"><button class="btn" onClick=${() => setGoing(!going)}>Delete</button><button class="btn strong" disabled=${Boolean(it.error)} onClick=${() => run(name)}>Start it</button></span></div>
-    ${going ? html`<div class="notice" role="alert"><span>The files of <span class="mono">calibrations/${name}</span> are deleted. Its saved runs stay, and so do numbers that were accepted.</span>
+      <span class="right row-gap"><button class="btn" onClick=${() => setGoing(!going)}>Delete</button></span></div>
+    ${it.error ? null : what && (what.problems.length || !what.plan) || plan.error ? html`<${Next} way=${CALIBRATE} at=${1} says="fill in what is missing" more="The yellow box says what."><${Where} at=".csetup .fit.care, .csetup .fit.bad" /></${Next}>` :
+      html`<${Next} way=${CALIBRATE} at=${2} says="run the calibration" more="Everything below is filled in, and can stay as it is. Your project changes only when you accept the result."><button class="btn strong" disabled=${!what} onClick=${() => run(name)}>Start it</button></${Next}>`}
+    ${going ? html`<div class="notice" role="alert"><span>The files of <span class="mono">calibrations/${name}</span> are deleted. Its saved runs stay, and so do coefficients that were accepted.</span>
       <button class="btn" onClick=${async () => { if (await write("delete")) go(null); }}>Delete it</button><button class="btn" onClick=${() => setGoing(false)}>Keep it</button></div>` : null}
     ${it.error ? html`<div class="fit bad" role="alert"><b>The file does not read.</b> ${it.error}</div>` : html`
       <${Box} data-words class="cs-say" aria-label="What it is for" placeholder="What it is for, in one line" value=${it.description} save=${(v) => send("key", { path: ["description"], value: v })} />
       <${Ready} what=${what} error=${plan.error} late=${plan.late} />
-      ${error ? html`<div class="fit bad" role="alert"><b>Not written.</b> ${error} <button class="slink" onClick=${() => setError(null)}>Close</button></div>` : null}
+      ${error ? html`<div class="fit bad cs-refused" role="alert"><b>Not written.</b> ${error} <button class="slink" onClick=${() => setError(null)}>Close</button></div>` : null}
       <${Parts} it=${shown} got=${it.parameters} ops=${ops} start=${start.said || { offers: [], run: "" }} signature=${key} draft=${false} />
       <p class="mut sm">Written in <span class="mono">${it.file}</span>, each edit at once.${it.owned ? "" : " It is a calibration of the project that this one extends: your first edit copies it here."}</p>`}
   </div></main>`;
@@ -175,7 +188,7 @@ function Ready({ what, error, late }) {
   if (!what) return html`<div class="fit plain mut">Checking…</div>`;
   if (what.problems.length || !what.plan) return html`<div class=${`fit care${late ? " late" : ""}`}><b>Not ready to start.</b> ${what.problems.map((p) => html`<div>${p}</div>`)}</div>`;
   const p = what.plan, cells = p.shifts.reduce((n, s) => n + s.cells, 0), rows = p.targets.filter((t) => t.calibrated).reduce((n, t) => n + t.rows.filter((r) => r.used).length, 0);
-  return html`<div class=${`fit good${late ? " late" : ""}`}><b>Ready.</b> It moves ${plural(cells, "number")} in ${plural(p.shifts.length, "group")} to meet ${plural(rows, "target row")}, and runs ${p.again.length} of ${p.steps} steps again in each pass.
+  return html`<div class=${`fit good${late ? " late" : ""}`}><b>Ready.</b> It moves ${plural(cells, "coefficient")} in ${plural(p.shifts.length, "group")} to meet ${plural(rows, "target row")}, and runs ${p.again.length} of ${p.steps} steps again in each pass.
     ${p.warnings.length ? html`<details><summary>${plural(p.warnings.length, "warning")} about the targets</summary>${p.warnings.map((w) => html`<p>${w}</p>`)}</details>` : null}</div>`;
 }
 
@@ -193,13 +206,13 @@ function Parts({ it, got, ops, start, signature, draft }) {
   const target = (offer, more) => ask("target", { run: start.run, step: offer.step || "", ...(offer.given ? { given: offer.name } : { summary: { ...offer.summary, ...more } }) });
   const by = nameOf(it.method);
   return html`
-    <section class="cs-part" aria-label="Targets"><h2><i>1</i>What it should meet</h2>
+    <section class="cs-part" aria-label="Targets"><h2><i>1</i>Targets</h2>
       ${it.targets.map((t) => html`<${TargetCard} key=${t.name} t=${t} run=${start.run} ops=${ops} draft=${draft} only=${it.targets.length === 1} />`)}
       ${adding ? html`<${PickTarget} offers=${start.offers} taken=${names} read=${target} add=${add} close=${it.targets.length ? () => setAdding(false) : null} />` :
         html`<button class="btn" onClick=${() => setAdding(true)}>+ Add a target</button>`}
       <${Survey} survey=${it.survey} targets=${it.targets} save=${ops.survey} />
     </section>
-    <section class="cs-part" aria-label="What may move"><h2><i>2</i>What may move</h2>
+    <section class="cs-part" aria-label="Coefficients to adjust"><h2><i>2</i>Coefficients to adjust</h2>
       ${it.parameters.length ? null : html`<p class="mut">Nothing yet. Adding a target puts the constants of its model here, and you can change them.</p>`}
       ${it.parameters.map((e, i) => html`<${MovesEntry} key=${i} entry=${e} picked=${picked[i]} models=${models.said ? models.said.models : []} read=${(model) => ask("numbers", { model })}
         save=${(entry) => ops.entry(i, entry)} drop=${it.parameters.length > 1 || draft ? () => ops.dropEntry(i) : null} targets=${by === "log_ratio" ? names : null} />`)}
@@ -209,7 +222,7 @@ function Parts({ it, got, ops, start, signature, draft }) {
         const used = JSON.stringify(it.parameters);
         const free = all.find((n) => !used.includes(n.name)) || all[0];
         ops.addEntry({ rows: { [model]: free.name }, ...(free.alts.length ? { group: "alt" } : {}) });
-      }}>+ Add numbers that may move</button>
+      }}>+ Add coefficients to adjust</button>
     </section>
     <${How} it=${it} ops=${ops} models=${models.said ? models.said.models : []} start=${start} by=${by} />`;
 }
@@ -223,7 +236,7 @@ function How({ it, ops, models, start, by }) {
     return ops.how("method", Object.keys(all).length ? { use: by, [by]: all } : by);
   };
   const watched = start.offers.filter((o) => o.own && !it.targets.some((t) => t.name === o.name));
-  return html`<section class="cs-part" aria-label="How"><h2><i>3</i>How it searches</h2>
+  return html`<section class="cs-part" aria-label="Method"><h2><i>3</i>Method</h2>
     <div class="cs-how" role="group" aria-label="Method">${METHODS.map(([id, name, says]) => html`<button aria-pressed=${by === id ? "true" : "false"} onClick=${() => by !== id && ops.how("method", id)}><b>${name}</b><span>${says}</span></button>`)}</div>
     <div class="cs-rows">
       <label><span>Passes, at most<small>How many times it runs the model again. It ends earlier once every target is met.</small></span><${Box} class="cbox" inputmode="numeric" placeholder="6" value=${String(it.passes || "")} save=${(v) => ops.how("passes", v)} /></label>

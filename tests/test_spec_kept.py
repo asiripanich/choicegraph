@@ -39,7 +39,7 @@ def test_an_unchanged_spec_is_compiled_once_and_callers_get_their_own_copy(spec)
     assert compile_model(load_spec(spec)).submodels == {}
 
 
-def test_a_lint_reads_a_coefficients_file_once(spec, monkeypatch):
+def test_a_check_reads_a_coefficients_file_once(spec, monkeypatch):
     read = []
     monkeypatch.setattr(
         engine, "_read_coefficients", lambda path, load=engine._read_coefficients: read.append(path) or load(path)

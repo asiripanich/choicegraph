@@ -14,7 +14,7 @@ the hub (core.parallel.hub) a `PhaseResult` back.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import polars as pl
@@ -47,6 +47,8 @@ class PhaseResult:
     peak: int | None  # the most memory it held, in bytes
     steps: list[dict]  # a row for each step it ran (core.reporting.progress)
     made: dict[str, Made]  # what the steps so far were made of (core.saved.resume)
+    # the households skipped by each checkpoint that it saved a share of, by the position in the plan
+    skipped: dict[int, dict[int, float]] = field(default_factory=dict)
 
 
 def _watched(project: Project, job: Job) -> Project:
@@ -71,6 +73,7 @@ def _result(project: Project) -> PhaseResult:
         peak=memory().peak,
         steps=project.progress.rows,
         made=project._made,
+        skipped=project._checkpoints.skipped,
     )
 
 
@@ -83,8 +86,16 @@ def together(results: list[PhaseResult]) -> PhaseResult:
         carried=replace(first.carried, skipped={h: w for r in results for h, w in r.carried.skipped.items()}),
         rows=sum(r.rows for r in results),
         households=sum(r.households for r in results),
+        skipped={p: {h: w for r in results for h, w in r.skipped[p].items()} for p in first.skipped},
         peak=sum(peaks) if len(peaks) == len(results) else None,
     )
+
+
+def _share_places(project: Project, job: Job, rank: int, *, whole: bool) -> None:
+    """Have a process save its share of the checkpoints in its phase, but for one at its end: that is what it saves then.
+    whole: it is the process that writes the run's own files."""
+    places = {p: job.folder / "places" / str(p) / str(rank) for p in job.places}
+    project._checkpoints.share(places, whole)
 
 
 # --------------------------------------------------------------------------- the shared phase
@@ -107,6 +118,7 @@ def shared(rank: int, size: int, job: Job, team: Team) -> PhaseResult:
     _watched(project, job).warm = job.warm
     project.log._stream_to(where / "log")
     project._skip.total()  # worked out before any household is skipped, for the phases after this one
+    _share_places(project, job, rank, whole=rank == 0)
     project._run_to(plan.split.position if plan.loop is None else plan.loop.first, job.mode)
     project.save(where, final=False)
     if plan.loop is not None:
@@ -120,19 +132,20 @@ class SharedPass:
     """Every household (or a keyed share on each of several processes): the steps of a pass up to the last where households
     meet."""
 
-    start: Path  # the save of the steps before the loop
+    before: tuple[list[Path], ...]  # the saves of the phases before the loop, whose choices its steps may read
     stop: int  # the position in the plan to stop before
     last: Path | None  # the save of the pass before, whose shadow prices and measures stand until they are made again
 
     def __call__(self, rank: int, size: int, job: Job, team: Team) -> PhaseResult:
         where = shared_saves(job.base, size)[rank]
-        project = Project._resume(self.start, where, shared=True, team=team, carried=job.carried)
+        (start,) = self.before[-1]  # one process ran the last of them
+        project = Project._resume(start, where, shared=True, team=team, carried=job.carried)
         if rank == 0:  # as `shared` does: what the steps write as they run is the run's
             project.run_dir = job.folder
         _watched(project, job).graph = job.plan.graph
         project.warm = job.warm  # the first pass's prices: the base run's (later: the pass before)
         _take_last(project, self.last)
-        project.log._read_before([(Layout.of(self.start).log, size > 1)])
+        project.log._read_before(_logs(project, self.before, rank, size))
         project._run_to(self.stop, loops=False)
         project.save(where, final=False)
         return _result(project)
@@ -195,12 +208,23 @@ class Rest:
     together: bool = False  # every household, or a keyed share of them on each of several processes that add up
     earlier: tuple[list[Path], ...] = ()  # the saves of every phase before it, whose choices its steps may read
     last: Path | None = None  # the save of the pass before, when `saves` are older (`SharedPass.last`)
+    first: Path | None = None  # the checkpoint that the run carries on from, when it is the first phase after it
+    loop: bool = False  # the loop that runs in passes comes after it
     sums: bool = True  # leave its share of the summaries, and of the dashboard's tables, that the combine phase adds up
 
     def __call__(self, rank: int, size: int, job: Job, team: Team) -> PhaseResult:
         where = (shared_saves if self.together else block_saves)(job.base, size)[rank]
         first = self.saves[overlap(rank, size, len(self.saves))[0]]
-        project = Project._resume(first, where, team=team, saves=self.saves, shared=self.together, carried=job.carried)
+        project = Project._resume(
+            first,
+            where,
+            team=team,
+            saves=self.saves,
+            shared=self.together,
+            carried=job.carried,
+            first=self.first,
+            under=None if self.first is None else job.under,  # what this run saves says itself what it is
+        )
         if self.together:
             if rank == 0:  # as `shared` does: what the steps write as they run is the run's
                 project.run_dir = job.folder
@@ -211,12 +235,16 @@ class Rest:
         project.log._read_before(_logs(project, self.earlier, rank, size))
         project._put_off = frozenset((s.package, s.index) for s in job.plan.steps if s.phase in (COMBINE, ONCE))
         _watched(project, job).graph = job.plan.graph
+        _share_places(project, job, rank, whole=self.together and rank == 0)
         project._run_to(self.stop, loops=False)
         if self.sums:
             write_sums(project, where)
             if job.segments is not None:
                 kept.write_part(project, job.segments, where)
         project.save(where, final=False)
+        if self.loop:
+            assert job.plan.loop is not None
+            project._start_loop(job.plan.loop)
         return _result(project)
 
 

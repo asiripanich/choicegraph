@@ -63,7 +63,7 @@ STANDARD: dict[str, dict] = {
         "seed": 0,
         "sample": "all",
         "skip_failed_households": "none",
-        "save": {"reasons": "none", "state": True, "margin": False, "checkpoints": "none"},
+        "save": {"reasons": "none", "state": True, "margin": False, "checkpoints": "auto", "passes": "none"},
     },
     "local": {"chunk_mb": int(DEFAULT_CHUNK_MB), "heartbeat": int(HEARTBEAT)},
 }
@@ -335,6 +335,27 @@ def typed(text: str, takes: dict, like: object = GONE) -> object:
     return words if takes and fits(words) and ("#" in words or not fits(value)) else value  # YAML passes over # and on
 
 
+def typed_list(text: str, holds: object = GONE) -> list | None:
+    """The list that was typed for a constant without its brackets, as "WALK, BIKE" or "1, 2"; one word or number where
+    it is a list already. holds: the constant's value, GONE for a new one. None for anything else, which `typed` reads."""
+    words = text.strip()
+    if not words or words[0] in "[{" or not (holds is GONE or isinstance(holds, list)):
+        return None
+    if "," not in words and (holds is GONE or len(words.split()) > 1):
+        return None
+    if re.fullmatch(r"[+-]?\d{1,3}(,\d{3})+(\.\d*)?", words):
+        plain_number = words.replace(",", "")
+        raise EditError(f"write {plain_number} without the comma; in a list, put a space after each comma")
+
+    def item(word: str) -> object:
+        if _NUMBER.fullmatch(word) and math.isfinite(number := float(word)):
+            return int(number) if number.is_integer() else number
+        quoted = len(word) > 1 and word[0] == word[-1] and word[0] in "\"'"
+        return word[1:-1] if quoted else word
+
+    return [item(word) for x in words.split(",") if (word := x.strip())] or None
+
+
 def _of_the_page(value: object) -> object:
     """A value from the page, whose JSON has only text for a key: one that YAML reads as a whole number is one."""
     if isinstance(value, dict):
@@ -415,7 +436,7 @@ def row_of(
     """One setting as the page shows it. takes: the schema of its key. written: what the file says, below: what holds
     without that, from `source`; GONE where they say nothing. more: what the page of the setting says better."""
     key, there = ".".join(map(str, path)), written is not GONE
-    own, value = "this machine" if kind_of(file) == "local" else "this project", written if there else below
+    here, value = kind_of(file) == "local", written if there else below
     return {
         "file": file,
         "path": list(path),
@@ -427,7 +448,8 @@ def row_of(
         "text": text_of(value),
         "written": there,
         "below": as_json(below),
-        "from": own if there else source or "standard value",
+        "here": here,  # for this computer only
+        "from": ("this computer" if here else "this project") if there else source or "standard value",
         "note": "",
         "warn": "",
         **more,
@@ -456,7 +478,11 @@ def _set_key(ws: "Workspace", file: str, args: dict) -> dict:
     below = loaded.below() if kind == "project" and loaded is not None else {}
     if isinstance(given, str):
         holds = value_at({"options": loaded.decl.options}, path) if loaded is not None else GONE
-        value = typed(given, schema_at(kind, path), holds)
+        items = None
+        if kind == "constants" and len(path) == 1:
+            now = loaded.decl.constants.values.get(str(path[0]), GONE) if loaded is not None else GONE
+            items = typed_list(given, now)
+        value = typed(given, schema_at(kind, path), holds) if items is None else items
     else:
         value = GONE if given is None else _of_the_page(given)
     if kind == "constants" and value is not GONE and loaded is not None:
@@ -639,7 +665,7 @@ def _scenario(ws: "Workspace", path: Path) -> None:
 
 
 def _sample(_ws: "Workspace", path: Path) -> None:
-    """Read `sample:`, which is a problem of lint's and no error of the load; a file of ids is read when a run starts."""
+    """Read `sample:`, which is a problem of check's and no error of the load; a file of ids is read when a run starts."""
     from ..core.world.store import parse_sample
 
     which = held(plain(read(path))).get("sample")

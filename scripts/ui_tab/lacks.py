@@ -8,9 +8,12 @@ and without the engine that streams a table to a file.
     system    the module `resource`, which says that there is no limit on open files
     counts    np.repeat and np.bincount take counts of 64 bits
     files     a file mapped for writing is an array, written at flush(); a disk without links between files
-    tables    a Parquet file is an Arrow stream under the same name, with what its writer said of it after the stream; `as_here`
+    tables    a Parquet file is an Arrow stream under the same name, packed, with what its writer said of it after the stream; `as_here`
               makes one of a Parquet file on a computer that reads those. A CSV file is read as bytes: Polars maps one that has
               a name into memory, and asks for threads of its own from 1 MB on
+
+    roads     what AequilibraE imports for its projects and maps, which no step of ours calls. Only where an example has it, and once
+              pandas is there, which would take the stand-in of pyarrow for the real one
 
 There is no Numba either; choicegraph itself does without (choicegraph.kernels.worth).
 """
@@ -22,6 +25,8 @@ import concurrent.futures.thread
 import csv
 import errno
 import glob
+import importlib.abc
+import importlib.machinery
 import io
 import json
 import os
@@ -30,10 +35,13 @@ import threading
 import types
 from collections.abc import Mapping
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 import polars as pl
 
+# How a table is packed. The saved runs stay in the tab's memory: packed, one takes a tenth of the room
+SQUEEZED: Literal["zstd"] = "zstd"
 SAID = b"choicegraph-said"  # ends a file whose writer said something of it: the stream, that text, its length in 8 bytes, this
 
 
@@ -114,11 +122,55 @@ def files() -> None:
     os.link = link
 
 
+# ---------------------------------------------------------------------------- roads
+ONLY_NAMED = frozenset({"geopandas", "pyproj", "shapely", "rtree", "pyarrow", "numexpr", "requests"})
+
+
+def roads() -> None:
+    import pandas  # noqa: F401  # it looks for pyarrow and numexpr as it is imported
+    import scipy.optimize
+    import scipy.sparse.csgraph  # noqa: F401
+
+    class Named(types.ModuleType):
+        """Has whatever is imported from it, which stops whoever uses it."""
+
+        def __getattr__(self, name: str) -> type:
+            if name.startswith("__"):
+                raise AttributeError(name)
+            return type(name, (_Missing,), {"__module__": self.__name__})
+
+    class Finder(importlib.abc.MetaPathFinder, importlib.abc.Loader):
+        def find_spec(self, name, path=None, target=None):
+            if name.partition(".")[0] in ONLY_NAMED:
+                return importlib.machinery.ModuleSpec(name, self, is_package=True)
+            return None
+
+        def create_module(self, spec):
+            return Named(spec.name)
+
+        def exec_module(self, module) -> None:
+            pass
+
+    sys.meta_path.append(Finder())
+
+
+class _MissingType(type):
+    def __getattr__(cls, name: str) -> type:
+        if name.startswith("__"):
+            raise AttributeError(name)
+        return cls
+
+
+class _Missing(metaclass=_MissingType):
+    def __init__(self, *args, **more) -> None:
+        raise NotImplementedError(f"{type(self).__module__}.{type(self).__name__} is not in a browser tab")
+
+
 # ---------------------------------------------------------------------------- tables
 def as_here(table: pl.DataFrame, said: Mapping[str, str] | None = None) -> bytes:
     """A table as its file has it in a tab. said: what a Parquet file would have as metadata."""
     out = io.BytesIO()
-    table.write_ipc_stream(out)
+    table.write_ipc_stream(out, compression=SQUEEZED)
     return out.getvalue() + _end(said)
 
 
@@ -174,7 +226,7 @@ def write_table(table: pl.DataFrame, file, *, metadata=None, **more) -> None:
     if hasattr(file, "write"):
         file.write(as_here(table, metadata))
         return
-    table.write_ipc_stream(file)
+    table.write_ipc_stream(file, compression=SQUEEZED)
     with open(file, "ab") as f:
         f.write(_end(metadata))
 

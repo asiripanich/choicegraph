@@ -16,6 +16,7 @@ A row's id is its part of the files and its name there:
     inputs/land_use (the file of a table)            skim files/skims
     skims/*_FAR (read times a number)                constants/costPerMile, constants/fares[bus]
     options/parking_cost                             coefficients/tour_mode/coef_cost
+    steps/school_location (how its shadow prices are found, which the sheet shows and the file sets)
 
 A skim or a constant that changes for one group of people alone has a row of its own under that for everybody, whose id ends in the
 segment's name: skims/*_FAR@over_65, constants/costPerMile@over_65 (`groups:` of a scenario, core/settings/groups.py).
@@ -41,6 +42,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..core.find import MARK as FOUND
 from ..core.packages.decl import HOUSEHOLDS, PERSONS
+from ..core.packages.step_changes import PRICES, combine, label_of
 from ..core.saved import runs
 from ..core.settings import coefficient_rows, extends, groups, parts as apart, scenarios, segments
 from ..core.settings.coefficient_rows import FILE
@@ -51,7 +53,7 @@ from ..yaml_lines import key_lines
 from . import scenario_files, scenario_numbers, scenario_runs, settings, study_cells
 from .edits import Change, EditError
 from .files import as_was, plain, read
-from .settings import change_of, held, note_at, text_of, typed, value_at, with_key, without_key
+from .settings import GONE, change_of, held, note_at, text_of, typed, value_at, with_key, without_key
 
 if TYPE_CHECKING:
     from ..core.settings.project_decl import ProjectDecl
@@ -60,8 +62,8 @@ if TYPE_CHECKING:
 
 FOLDER = scenarios.FOLDER
 # in the order of the sheet: what makes a year first, and last the coefficients, which hold in most of them
-PARTS = INPUTS, SKIM_FILES, SKIMS, CONSTANTS, OPTIONS, COEFFICIENTS = (
-    "inputs", "skim files", "skims", "constants", "options", "coefficients",
+PARTS = INPUTS, SKIM_FILES, SKIMS, CONSTANTS, OPTIONS, STEPS, COEFFICIENTS = (
+    "inputs", "skim files", "skims", "constants", "options", "steps", "coefficients",
 )  # fmt: skip
 TIMES, EXTENDS, DESCRIPTION = "times", scenarios.EXTENDS, "description"
 PROJECT_COLUMN = "project"  # the column of the project itself, as an edit names it
@@ -165,6 +167,13 @@ class Column:
             )
         for name in _mapping(self.raw, OPTIONS):
             yield f"{OPTIONS}/{name}", at(OPTIONS, name)
+        for step, change in _mapping(self.raw, STEPS).items():
+            if PRICES in _mapping_of(change):
+                where = (STEPS, step, PRICES)
+                yield (
+                    f"{STEPS}/{label_of(str(step))}",
+                    Cell(", ".join(filter(None, prices_said(change[PRICES]))), where, self.rel),
+                )
         for group, body in _mapping(self.raw, groups.KEY).items():
             for part, where in ((CONSTANTS, (CONSTANTS,)), (SKIMS, (SKIMS, TIMES))):
                 for name in _mapping_of(value_at(_mapping_of(body), where)):
@@ -203,7 +212,16 @@ def _path(part: str, model: str, name: str) -> tuple:
         return (CONSTANTS, bare) if key is None else (CONSTANTS, bare, key)
     if part == COEFFICIENTS:
         return (COEFFICIENTS, model, name)
+    if part == STEPS:
+        return (STEPS, name, PRICES)
     return (SKIMS, TIMES, name) if part == SKIMS else (SKIMS,) if part == SKIM_FILES else (part, name)
+
+
+def prices_said(prices: object) -> tuple[str, str]:
+    """How shadow prices are found, the method and its settings: "expected" and "max_iterations 100"."""
+    its = _mapping_of(prices)
+    more = ", ".join(f"{k} {text_of(v)}" for k, v in its.items() if k != "method" and v is not None)
+    return str(its.get("method") or "no shadow prices" * (not its)), more
 
 
 def _for(name: object, group: object) -> str:
@@ -302,7 +320,7 @@ class Project:
 
     @property
     def constants(self) -> dict[str, dict]:
-        """The rows of the Constants page, by the name of a row here.
+        """The constants of the page Constants and options, by the name of a row here.
 
         No cached_property: up to Python 3.11 that holds one lock for every Project while it works, and this waits for the
         workspace's. An edit takes the two the other way round, and both would wait for ever."""
@@ -310,7 +328,7 @@ class Project:
 
         if self._constants is None:
             groups = page(self.ws, "constants")["groups"]
-            self._constants = {row["name"]: row for group in groups for row in group["rows"]}
+            self._constants = {row["name"]: row for row in groups[0]["rows"]}
         return self._constants
 
     @cached_property
@@ -370,9 +388,7 @@ class Project:
         its = {file, str(PurePosixPath(file).with_suffix(".csv"))}
         for one in (column, *_starts_from(column, columns)):
             if there := sorted(its & one.specs_files().keys()):
-                return (
-                    f"{one.name} has its own copy of this model: change the number in {FOLDER}/{one.specs}/{there[0]}"
-                )
+                return f"{one.name} has its own copy of this model: change the coefficient in {FOLDER}/{one.specs}/{there[0]}"
         return ""
 
     def reads(self, model: str) -> list[ParamRead]:
@@ -397,6 +413,8 @@ class Project:
             out |= {"there": found is not None}
             if found:
                 out |= {"base": found["text"], "says": found["note"] or found["about"] or ""}
+                if isinstance(found["value"], list):
+                    out["control"], out["not"]["study"] = {"kind": "text"}, "a study varies numbers, not a list"
             elif name in self.tables:
                 out |= self.tables[name]
                 out["not"]["scenario"] = (
@@ -429,6 +447,10 @@ class Project:
             out |= {"there": entry is not None, "base": (entry.file or "") if entry else ""}
             out["control"] = {"kind": "file", "choices": self.files}
             out["holds"] = scenario_files.of_table(self.decl, name, out["base"]) if out["base"] else ""
+        elif part == STEPS:
+            base, more = prices_said(self.prices(name))
+            out |= {"there": name in self.models, "base": base, "holds": more, "control": {"kind": "read"}}
+            out["says"] = "How its shadow prices are found. To change it, write it under steps: in the scenario's file"
         else:
             out |= {"there": name in self.decl.options, "base": text_of(self.decl.options.get(name))}
         if group:
@@ -437,12 +459,18 @@ class Project:
         out["whose"] = part == SKIMS or part == CONSTANTS and _split(name)[1] is None and name not in self.tables
         return out
 
+    def prices(self, model: str) -> dict:
+        """How the project finds the shadow prices of a model; empty where it finds none."""
+        package, sid = self.models.get(model, ("", ""))
+        steps = self.loaded.declarations.packages[package].steps if sid else []
+        return steps[self.loaded.ids[sid][1]].options.get(PRICES) or {} if sid else {}
+
     @cached_property
     def groups(self) -> list[dict]:
         """The segments that a change can be for: {name, says, not: why it can't be, "" where it can}."""
         try:
             have = segments.read(self.decl.chain)
-        except SpecError:  # segments.yaml is being edited by hand, and lint says what is wrong with it
+        except SpecError:  # segments.yaml is being edited by hand, and check says what is wrong with it
             return []
         out = []
         for name, segment in have.items():
@@ -600,11 +628,17 @@ def sheet(ws: "Workspace") -> dict:
             for row, x in study.pop("cells").items()
         }
         found[study["id"]], ranges[study["id"]] = scenario_numbers.ranges(project.whole, its)
+    prices = {c.name: _prices(project, c, columns) for c in columns}
+    for c in columns:
+        for row, how in prices[c.name].items():
+            found[f"scenario/{c.name}"][row] |= dict(zip(("text", "holds"), prices_said(how)))
     there = runs.list_runs(ws.root)
     saved = scenario_runs.of_each(there)
     below = {
         f"scenario/{c.name}": {
-            row: {**x, "holds": project.holds(row, x["text"], of[x["from"]])}
+            row: {**x, **dict(zip(("text", "holds"), prices_said(prices[x["from"]][row])))}
+            if row in prices[x["from"]]
+            else {**x, "holds": project.holds(row, x["text"], of[x["from"]])}
             for row, x in project.below(c, columns).items()
             if row not in apart[x["from"]]
         }
@@ -658,6 +692,25 @@ def sheet(ws: "Workspace") -> dict:
         and bool(offers["constants"] or offers["skims"])
         and _has_own_run(loaded.decl, there),
     }
+
+
+def _prices(project: Project, column: Column, columns: list[Column]) -> dict[str, object]:
+    """How a scenario finds the shadow prices that it says something of, by row: one that gives a setting alone has the method
+    of what it starts from."""
+    whole: dict = {step: {PRICES: project.prices(step)} for step in map(label_of, map(str, _steps_of(columns)))}
+    for one in (*reversed(_starts_from(column, columns)), column):
+        its = {label_of(str(step)): _mapping_of(change) for step, change in _mapping(one.raw, STEPS).items()}
+        whole = combine(whole, its)
+    mine = (
+        label_of(str(step)) for step, change in _mapping(column.raw, STEPS).items() if PRICES in _mapping_of(change)
+    )
+    return {f"{STEPS}/{step}": whole[step].get(PRICES) for step in mine}
+
+
+def _steps_of(columns: list[Column]) -> Iterator[object]:
+    """The steps that these scenarios name."""
+    for column in columns:
+        yield from _mapping(column.raw, STEPS)
 
 
 def _has_own_run(decl: ProjectDecl, there: list[dict]) -> bool:
@@ -736,9 +789,9 @@ def problems(ws: "Workspace") -> dict[str, str]:
 
 
 def notes(ws: "Workspace") -> dict[str, str]:
-    """What to know of the rows of a group -> what lint says of it: the steps that go on with everybody's number, or that no
+    """What to know of the rows of a group -> what check says of it: the steps that go on with everybody's number, or that no
     step reads it for a person."""
-    from ..core.lint.graph import describe
+    from ..core.check.graph import describe
     from ..core.settings.project_decl import ProjectDecl
 
     out: dict[str, str] = {}
@@ -793,6 +846,8 @@ def set_cell(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
     """What a scenario says of a row: {column, row, value, was}. "" takes it out, so that it is as the project has it.
     was: what the page showed in the cell; the edit is refused when the file says something else by now."""
     row, text = str(args.get("row") or ""), str(args.get("value") or "").strip()
+    if row.startswith(f"{STEPS}/"):
+        raise EditError("how shadow prices are found is set in the scenario's file, under steps:, not here")
     with ws._at_once():
         if study := _study(args.get("column")):
             return _done(ws, _ranged(ws, study, row, text, args))
@@ -814,7 +869,11 @@ def set_cell(ws: "Workspace", _step: str, _file: str, args: dict) -> dict:
                 model = parts_of(row)[1]
                 changes = _put(ws, changes, column.rel, lambda t: _without_csv(t, model))
         else:
-            after = _with_cell(base, row, now, text)
+            loaded = ws.state().loaded
+            part, _, name_of = parts_of(row)
+            known = loaded.decl.constants.values if loaded is not None and part == CONSTANTS else {}
+            holds = known.get(name_of, GONE)
+            after = _with_cell(base, row, now, text, holds)
         changes = _put(ws, changes, name, lambda _: after)
         return _done(ws, changes)
 
@@ -918,7 +977,7 @@ def _something(text: str) -> str:
     return without_key(text, (CONSTANTS,)) if raw.get(CONSTANTS) == {} and others else text
 
 
-def _with_cell(text: str, row: str, now: Cell | None, value: str) -> str:
+def _with_cell(text: str, row: str, now: Cell | None, value: str, holds: object = GONE) -> str:
     """A scenario's text with what was typed for a row."""
     part, model, name = parts_of(row)
     raw = held(text)
@@ -941,13 +1000,14 @@ def _with_cell(text: str, row: str, now: Cell | None, value: str) -> str:
         text = with_key(text, path[:2], {FILE: file}, block=False)
     if group and value.startswith("{"):
         raise EditError(f"{thing} is one number for a group, not {value!r}")
-    return _something(with_key(text, path, _value(part, thing, value)))
+    items = settings.typed_list(value, holds) if part == CONSTANTS and holds is not GONE else None
+    return _something(with_key(text, path, _value(part, thing, value) if items is None else items))
 
 
 def _value(part: str, name: str, text: str) -> object:
     if part == INPUTS:
         return text
-    if part == OPTIONS or part == CONSTANTS and text.startswith("{"):  # a whole table of numbers by code
+    if part == OPTIONS or part == CONSTANTS and text.startswith(("{", "[")):  # a whole table of numbers, or a list
         return typed(text, {})
     number = typed(text, {"type": "number"})
     if isinstance(number, bool) or not isinstance(number, (int, float)):

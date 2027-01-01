@@ -311,16 +311,14 @@ def test_a_column_that_a_step_attaches_in_some_blocks_only_is_in_the_run(tmp_pat
 
 
 # ------------------------------------------------------------------ the command
-def test_blocks_and_workers_do_not_go_with_checkpoints(tmp_path, capsys):
+def test_blocks_and_workers_do_not_go_with_until(tmp_path, capsys):
     from choicegraph.cli import main
 
     project = city_project(tmp_path)
     assert main(["run", str(project), "--blocks", "2", "--until", "tour_mode", "--out", str(tmp_path / "o")]) == 2
-    assert "--until cannot go with --blocks" in capsys.readouterr().err
+    assert "--until cannot go with --blocks: a run in blocks goes to its end" in capsys.readouterr().err
     assert main(["run", str(project), "--workers", "2", "--until", "tour_mode", "--out", str(tmp_path / "o")]) == 2
     assert "--until cannot go with --workers" in capsys.readouterr().err
-    assert main(["run", str(project), "--workers", "2", "--checkpoint", "all"]) == 2
-    assert "--checkpoint cannot go with --workers" in capsys.readouterr().err
     assert main(["run", str(project), "--blocks", "0"]) == 2
     assert "at least 1" in capsys.readouterr().err
     assert main(["run", str(project), "--workers", "0"]) == 2
@@ -469,17 +467,17 @@ def test_every_process_of_a_run_prints_utf_8_whatever_the_machine_writes(tmp_pat
     assert said.count("home \N{RIGHTWARDS ARROW} work") == 2  # one a block
 
 
-def test_lint_shows_the_stage_of_every_step(tmp_path, capsys):
+def test_check_shows_the_stage_of_every_step(tmp_path, capsys):
     from choicegraph.cli import main
 
     project = city_project(tmp_path)
-    assert main(["lint", str(project), "--blocks"]) == 0
+    assert main(["check", str(project), "--blocks"]) == 0
     said = capsys.readouterr().out
     assert "a run in blocks:" in said and "blocks: from travel.make_tours on" in said
     lines = said.splitlines()
     assert any(l.strip().startswith("combine") and "travel.note" in l for l in lines)
     assert any(l.strip().startswith("blocks") and "travel.tour_mode" in l for l in lines)
-    assert main(["lint", str(copy_loop(tmp_path / "loop")), "--blocks"]) == 0
+    assert main(["check", str(copy_loop(tmp_path / "loop")), "--blocks"]) == 0
     said = capsys.readouterr().out
     assert "loop 'demand_supply'" in said and "once a pass" in said
 

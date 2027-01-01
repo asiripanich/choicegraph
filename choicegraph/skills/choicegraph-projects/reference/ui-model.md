@@ -3,28 +3,33 @@
 # Build a model in the app
 
 **Change the rules, formulas and nests of a model, every setting of a step, what the columns hold and what runs when, and add steps, without opening a file.**
-This page is about the models of [the browser app](ui.md), whose first page shows how to read one, and change a number.
+This page is about the models of [the app](ui.md), whose first page shows how to read one, and change a coefficient.
 
 
 ## Write a formula
 
 
-![A term of auto_ownership open in its row, with p. typed: the numbers of the model in a list, and beside it the values of the first](https://cg.amarin.dev/stable/_images/ui-formula.png)
+![A term of auto_ownership open in its row, with p. typed: the coefficients of the model in a list, and beside it the values of the first](https://cg.amarin.dev/stable/_images/ui-formula.png)
 
 Click a formula and type. A list shows what fits, what each name is and its values, and a name that is done turns into a pill. Terms, rules of
 **Availability**, **Prepared columns** and **Attributes** are all written this way.
 
+<details>
+<summary>What the list has for what you type</summary>
+
 | Type | The list has |
 |---|---|
-| `p.` | the numbers of the model, each with its values |
+| `p.` | the coefficients of the model, each with its values |
 | `hh.`, `person.`, `tour.` | what is known of the household, the person or the tour |
 | `workers`, or `work` | every name with that word, whosever data it is |
 | `ptype ==` | the values it can have, with what each code means |
-| `p.new_name` | a new number with that name, at 0 |
+| `p.new_name` | a new coefficient with that name, at 0 |
+
+</details>
 
 - **Enter** takes the marked line, and saves the formula when there is nothing to take. A click elsewhere saves too, and **Esc** drops what you wrote.
 - **Short names are for typing.** `hh.num_workers` goes into the file by its long name, such as `chooser.num_workers` where a household chooses.
-- **A term without a number gets one of its own** in front, at 0, so nothing changes yet: one for each option when the rest of the term
+- **A term without a coefficient gets one of its own** in front, at 0, so nothing changes yet: one for each alternative when the rest of the term
   is the same for all.
 - **A slip of the pen** is underlined, and the line below says what it may be: *There is no hh.num_wrkers. Did you mean workers?*
 - **The name of a term** stands over its formula. Type in it, or put a `#` and the name after the formula.
@@ -53,16 +58,16 @@ On a phone, a formula has a page of its own, with keys for `p.`, `hh.`, `×` and
 
 ### Rules, attributes and prepared columns
 
-- **Add a rule**, **Add an attribute** or **Add a column** at the top of the tab. Say which options it holds for: one, a group of them, or every option.
+- **Add a rule**, **Add an attribute** or **Add a column** at the top of the tab. Say which alternatives it holds for: one, a group of them, or every alternative.
 - **Limit who makes this choice** keeps the step to the choosers that a formula is true for.
 - **Delete** is in the editor. A formula that another one still names stays, and the message says which.
 
-## Change many numbers at once
+## Change many coefficients at once
 
 
 ![Nine numbers of auto_ownership in one frame, and the bar under the table: multiply by 0.9 gives 2.395 to 8.623](https://cg.amarin.dev/stable/_images/ui-many-numbers.png)
 
-Drag over the numbers, as in a spreadsheet. The bar under the table says what they are, and what they would become.
+Drag over the coefficients, as in a spreadsheet. The bar under the table says what they are, and what they would become.
 
 | To | Do |
 |---|---|
@@ -117,10 +122,10 @@ Click the name of a term to open it.
 | To | Do | Or press |
 |---|---|---|
 | move it | drag it by its name | Alt+↑ or Alt+↓ |
-| copy it, with a number of its own | **Copy** | Alt+Shift+↓ |
+| copy it, with a coefficient of its own | **Copy** | Alt+Shift+↓ |
 | switch it off, and on again | **Switch off**, **Switch on** | Ctrl+/ |
 
-What does a term do? Switch it off, and run. It keeps its numbers, and stays in the file as a comment:
+What does a term do? Switch it off, and run. It keeps its coefficients, and stays in the file as a comment:
 
 ```yaml
 utilities:
@@ -128,30 +133,51 @@ utilities:
   - p.coef_drivers_3[alt] * (chooser.num_drivers == 3)   # 3 drivers
 ```
 
-- **A copy starts with the same numbers**, as numbers of its own. Change what it is about, such as 3 drivers to 5, and press Enter.
+- **A copy starts with the same coefficients**, as coefficients of its own. Change what it is about, such as 3 drivers to 5, and press Enter.
 - **Several terms** move or go off together: choose their rows by number.
 - **The order is for reading**, and changes no utility. **Undo** takes a move back.
 
-## Options and nests
+## Alternatives and nests
 
 ![The nests of two and of three or more in a car, picked on the Nests tab, with the bar that moves them or puts them in a new nest](https://cg.amarin.dev/stable/_images/ui-nests-edit.png)
 
-- **Move an option**: drag it onto a nest, or click it and pick one under **Move to**. A nest moves the same way, with all that is in it.
-- **Make a nest**: click the options it is to hold, type a name and press **Make a nest of them**. It starts at the scale of the nest around it, which
-  changes no choice, so you see what your own number does.
-- **Take out the nest** leaves its options in the nest around it.
-- **Add an option**, on **Alternatives**: give it a name, and an option to **start from**. The new one then has the same coefficients, rules, attributes and
-  nest, and you change what differs. **Take out** removes an option from all of them.
+- **Move an alternative**: drag it onto a nest, or click it and pick one under **Move to**. A nest moves the same way, with all that is in it.
+- **Make a nest**: click the alternatives it is to hold, type a name and press **Make a nest of them**. It starts at the scale of the nest around it, which
+  changes no choice, so you see what your own scale does.
+- **Take out the nest** leaves its alternatives in the nest around it.
+- **Add an alternative**, on **Alternatives**: give it a name, and an alternative to **start from**. The new one then has the same coefficients, rules, attributes and
+  nest, and you change what differs. **Take out** removes an alternative from all of them.
+
+## The whole utility of an alternative
+
+![The Alternatives tab of auto_ownership: under each number of cars, its utility on one line, with the values in place of the names of the coefficients](https://cg.amarin.dev/stable/_images/ui-option-formula.png)
+
+On **Alternatives** and **Attributes**, each alternative has its terms added up, as one formula.
+
+<details>
+<summary>What is left out, filled in and picked</summary>
+
+| In the table | In the alternative's formula |
+|---|---|
+| a term whose coefficient is 0 or blank for the alternative | left out |
+| a term that multiplies an attribute the alternative doesn't have | left out |
+| a coefficient, such as `p.car_minutes` | its value, such as 10 |
+| an attribute that differs by alternative, such as `by_car` | what the alternative has, such as `places` |
+
+A long formula shows its first terms and **+ 17 more terms**: press it to see them all. Where coefficients differ by a key, such as the purpose of a tour,
+pick it at the top of the tab. To change a formula, change its terms on **Utility**.
+
+</details>
 
 ## What a household does together
 
 
-![The Together tab of cdap, with a new number: 0.6 for a full-time worker who stays home with a school child and a preschool child](https://cg.amarin.dev/stable/_images/ui-together.png)
+![The Interactions tab of cdap, with a new coefficient: 0.6 for a full-time worker who stays home with a school child and a preschool child](https://cg.amarin.dev/stable/_images/ui-together.png)
 
-In `cdap`, the members of a household choose [their day together](https://cg.amarin.dev/stable/models/group-and-scheduling.html). **Together** has what they gain by doing the same: two people, three, or
-all of them. Click a number to change it. **Add a number**, under the tables, is for a group that has none yet: pick who they are and the kind of day.
+In `cdap`, the members of a household choose [their day together](https://cg.amarin.dev/stable/models/group-and-scheduling.html). **Interactions** has what they gain by doing the same: two people, three, or
+all of them. Click a coefficient to change it. **Add a coefficient**, under the tables, is for a group that has none yet: pick who they are and the kind of day.
 
-- **To leave a group out**, make its number 0.
+- **To leave a group out**, make its coefficient 0.
 - **How many people choose together**, and which column has their type, is under **Settings**. So is a choice that all of them make at once, such as a tour together.
 
 ## Settings of a step
@@ -168,13 +194,13 @@ starter, this project, or the standard value that holds when nobody says another
 | **Shadow prices** | whether everyone has to fit, the places in each zone, and how the prices are found ([shadow pricing](https://cg.amarin.dev/stable/models/shadow-pricing.html)) |
 | **Time windows** | whose hours a tour or trip takes up, and what it knows of the one before |
 | **Its own settings** | what this kind of step takes, such as the person types that count as workers |
-| **The model** | whether it has nests, what happens to a row with no option available, and whose reasons a run keeps |
+| **The model** | whether it has nests, what happens to a row with no alternative available, and whose reasons a run keeps |
 | **The step** | [blocks](workers-memory-chunks.md#blocks-for-one-step-blocks) and [memory](workers-memory-chunks.md#chunks-chunk-mb) of its own, and the sentence that says what it does |
 
 - **A value in grey** comes from the starter, or is the standard one. Type over it to set your own, and empty the box to have it back.
 - **More settings** opens those that one hardly ever changes. One that you change stays in view.
 - **Set by the extension** lists what the step's code needs as it is.
-- **Add a setting** is for one that has no row yet. A misspelt one, or one that the step does not take, shows under **Does not fit**.
+- **Add a setting** is for one that has no row yet. A misspelt one, or one that the step does not take, shows under **1 problem**, at the top of the page.
 
 ## Add a step
 
@@ -190,9 +216,9 @@ starter, this project, or the standard value that holds when nobody says another
 | A new one | What each row gets | It starts with |
 |---|---|---|
 | Yes or no | true or false | one constant, 0 |
-| One of a list | one of the options you name | a constant for each option, 0 |
+| One of a list | one of the alternatives you name | a constant for each alternative, 0 |
 | One of the zones | a zone, or a row of another table | the size of each zone, by the column you pick |
-| Shares from a table | one of the options you name | the same share for each, or a row of shares for each code of a column |
+| Shares from a table | one of the alternatives you name | the same share for each, or a row of shares for each code of a column |
 | Python code of your own | a column | [a function](https://cg.amarin.dev/stable/models/write-your-own-step.html) that you fill in, in `packages/<package>/<name>.py` |
 
 Before you add a step that is ready, the app says what would not fit, such as a column that your households do not have. You can add it all the same and put that right
@@ -205,7 +231,7 @@ A step runs in the stage of the one it comes after. So one that is put after a s
 
 ![The table persons on the Project tab: the column age open, with its type, its limits and its unit, and 110 as the largest age, which was 120](https://cg.amarin.dev/stable/_images/ui-tables.png)
 
-**Tables and columns**, on the **Project** tab, says what each column of a table holds. A run checks its inputs against it before the first model, and lint checks the
+**Tables and columns**, on the **Project** tab, says what each column of a table holds. A run checks its inputs against it before the first model, and `check` checks the
 formulas. Pick a table at the left, and a column to open its settings.
 
 | Under | You set |
@@ -215,7 +241,7 @@ formulas. Pick a table at the left, and a column to open its settings.
 | **Links** | [which row of another table](https://cg.amarin.dev/stable/concepts/entities.html#links) each row belongs to, or which several rows |
 | **Checks** | a formula that every row should meet, and whether the run stops when one does not |
 
-- **Your region has other codes?** Open the column, and change a code or what it means. Lint then finds the formulas that ask for a code that is gone.
+- **Your region has other codes?** Open the column, and change a code or what it means. `check` then finds the formulas that ask for a code that is gone.
 - **Add** a column, a formula, a link, a check or a table at the end of each part. One that you added has **Delete**, once nothing reads it.
 - **A check of the starter** that does not suit your data can be turned off: **Not checked**.
 
@@ -250,7 +276,7 @@ The mark **input** is on each column that the input files must have, with the fi
 - **Add a flow** for another way to run the project, such as one without the loop for [a calibration](calibration-targets.md#a-project-with-a-demand-and-supply-loop).
   It starts as a copy of the one that shows. Each flow is a tab, and the [Run tab](ui-run.md) runs any of them.
 
-Lint checks each new order: a stage that reads a column before it is written gets a mark in the run order at the left, and its step says what is missing.
+`check` checks each new order: a stage that reads a column before it is written gets a mark in the run order at the left, and its step says what is missing.
 
 ## What an edit writes
 

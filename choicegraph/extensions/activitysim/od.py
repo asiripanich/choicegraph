@@ -130,7 +130,7 @@ def od(step, model, compiled):
 
 
 def writes(model, options) -> list[str]:
-    """The tours' ends and, with home:, the households' home zone, for lint and the graph."""
+    """The tours' ends and, with home:, the households' home zone, for check and the graph."""
     home = [f"households.{options['home']}"] if options["home"] else []
     return [f"tours.{options['origin']}", f"tours.{options['destination']}", *home]
 

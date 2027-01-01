@@ -7,7 +7,7 @@ import pytest
 
 import choicegraph
 from choicegraph import SpecError, engine, zonesample
-from choicegraph.core.lint.graph import describe
+from choicegraph.core.check.graph import describe
 from choicegraph.engine import SAMPLE_KEY, compile_model
 from choicegraph.errors import DataError
 from choicegraph.kernels import eet as eet_kernels

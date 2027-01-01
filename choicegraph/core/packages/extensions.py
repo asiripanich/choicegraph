@@ -22,7 +22,7 @@ search path is:
 and every file is looked up in that order, so a project can replace any
 file of a parent or an extension (a spec, its coefficients, the step list in
 package.yaml) by putting a file with the same relative path in its own
-folder. `lint` and a run's first lines list every file a project replaces
+folder. `check` and a run's first lines list every file a project replaces
 (core.settings.extends.report). A name with none of them is an error.
 
 Model kinds
@@ -46,7 +46,7 @@ the compiled model, and returns the ChoiceResult that the project logs (and appl
 
 A kind that chooses nothing (zone accessibility, say) writes its columns with
 ``step.attach`` and returns None; the step then logs nothing. It is declared with
-``chooses=False``, and says which columns it writes, for lint and the graph, with
+``chooses=False``, and says which columns it writes, for check and the graph, with
 ``writes(model, options)``, which returns what a step lists under writes: (``["zones.access"]``).
 
 Spec types
@@ -159,12 +159,12 @@ class Kind:
     everything else in the kind is given what it returns (`run` as `step.options`). `model` is the parsed spec, `given`
     the step's `with:` and, when the step finds shadow prices, how as `shadow_pricing`, and `decl` what the project
     declares (`decl.link("tours", "person")`). It raises SpecError for a setting the kind cannot take, in words that
-    start at the setting ("with: takes ..."): lint reports it, and a run stops with it before the step does anything.
+    start at the setting ("with: takes ..."): check reports it, and a run stops with it before the step does anything.
     A kind without `options` takes no settings.
 
     `writes(model, options)` and `reads(model, options)` list what the kind touches besides its spec and its choice, as a
-    python step's writes: and reads: do (`["trips", "tours.stops"]`: `trips` for new rows of it); lint, the graph
-    and key numbering use them. Lint reports a column in `reads` that a setting names and no table has. `plain` says the
+    python step's writes: and reads: do (`["trips", "tours.stops"]`: `trips` for new rows of it); check, the graph
+    and key numbering use them. Check reports a column in `reads` that a setting names and no table has. `plain` says the
     kind makes one plain choice per chooser, so `cg.model` may compute utilities for it alone.
 
     `on_survey(step, model, observed)` is for a kind that chooses in rounds only because a choice settles what the next
@@ -326,7 +326,7 @@ class Kind:
 @dataclass(frozen=True)
 class Library:
     """A Python package that a step needs and that does not come with its extension. When a run's step needs one that is
-    not installed, lint, the run and the browser app say so before the run, with the command (core.lint.ready)."""
+    not installed, check, the run and the app say so before the run, with the command (core.check.ready)."""
 
     module: str  # what the step imports: aequilibrae
     name: str  # as a message says it: AequilibraE
@@ -345,7 +345,7 @@ class ExtensionStep:
     run in blocks then runs the step in every block, on that block's households, and the combine phase calls
     `join(options, saves, folder, partitioned, package)` with the blocks' save folders in block order, the run's
     folder, the tables that blocks divide and the name of the package the step is in, so the blocks' files become the run's. `check(options, decl,
-    known)` returns what lint reports about the names in the settings (known(table): the columns the table has).
+    known)` returns what check reports about the names in the settings (known(table): the columns the table has).
     `skims(options)` names the skims the step reads through `step.skims`, as a python step's skims: does.
     `meets(options)` says why households meet inside the step ("a mean of all vehicles"), or None, as a Kind's does: a
     run in blocks runs any other step once in each block, on that block's households alone. `summed` is a Kind's too.

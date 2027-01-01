@@ -4,7 +4,7 @@
 where a YAML file names it and says what it may touch.**
 
 So a reviewer, a new modeller or an AI tool can read a whole model system from its
-files, and `choicegraph lint` can check it before anything runs.
+files, and `choicegraph check` can check it before anything runs.
 
 ## A project's files
 

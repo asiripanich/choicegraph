@@ -35,7 +35,7 @@ $ choicegraph compare free_over_65
 $ choicegraph compare free_over_65 --segment over_65
 ```
 
-## In the browser app
+## In the app
 
 
 On the [Scenarios tab](https://cg.amarin.dev/stable/ui-scenarios.html), a skim that is read times a number and a constant have a line **For everybody**. Click it and pick a group: it gets a row of its own, and you type its
@@ -64,7 +64,7 @@ What people think of cost and time is a matter of the model, not of a scenario: 
 - **The number of a group replaces everybody's.** With `"*_FAR": 1.2` for all and `"*_FAR": 0.5` for the group, the group pays half of the project's fares, not 0.6.
 - **Two groups can overlap.** Who is in both has the number of the one that stands first in the file.
 - **A joint tour** goes by the person who makes it in the tables, one of its members, so all pay as that person does.
-- **A model of a zone or of a whole household** can't know one person's number and reads everybody's, as `accessibility` does with travel times. `choicegraph lint` names the
+- **A model of a zone or of a whole household** can't know one person's number and reads everybody's, as `accessibility` does with travel times. `choicegraph check` names the
   steps where that is so. A group of whole households reaches the models of households too.
 - **`choicegraph config . --scenario NAME`** lists each number of a group with the file that gives it.
 
@@ -78,7 +78,7 @@ everybody else:
 
 ![Who gains from fair_fares: people aged 65 or over gain $0.53 a day, those in households with low incomes $0.33, and everybody else loses $0.11](https://cg.amarin.dev/stable/_images/ui-gains-group.png)
 
-[What did what](https://cg.amarin.dev/stable/what-did-what.html) takes the number of each group as a change of its own:
+[Effect of each change](https://cg.amarin.dev/stable/what-did-what.html) takes the number of each group as a change of its own:
 
 ![Transit trips in steps: 39,419 in the base, 2,000 fewer as it is dearer for all, 1,641 more as it is free from 65, 2,425 more at half price for low incomes, 41,485 with all three](https://cg.amarin.dev/stable/_images/ui-parts-group.png)
 

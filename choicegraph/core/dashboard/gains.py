@@ -9,7 +9,7 @@ model, table       the model that the amounts are from, and what its choosers ar
 unit               the table that an average is over: households, or persons for groups of persons
 homes              the households that were asked, and those that the run has (benefits.MOST)
 total              the line of everyone: `rows` of the unit, and of each measure below its average a day, with `low` and `high`, the
-                   range that chance leaves it in 95 times in 100 (None where nothing says it), and whether that leaves out zero (`clear`)
+                   range that holds the average of many runs 95 times in 100 (None where nothing says it), and whether that leaves out zero (`clear`)
                        money, minutes       what the scenario is worth; below 0 where they lose
                        of_income            the money as a share of a day's income (a year's / 365); None where it is not known
                        as_before, as_now    the same if everybody had gone on as in the base, and on the trips of the scenario alone
@@ -48,7 +48,6 @@ from ..reporting.words import few
 from ..saved import seeds
 from .benefits import AMOUNTS, Found, asked_of
 from .could import group_said
-from .where import FULL
 
 LEAST = {"money": 0.01, "minutes": 0.1}  # who gains or loses less in a day is not counted as one who does
 YEAR = 365  # days
@@ -252,6 +251,7 @@ def said(
     where: bool,
     area: str | None,
     theirs: Mapping[str, Mapping[str, str]] | None = None,
+    larger: str | None = None,
 ) -> dict:
     """The answer for JSON, but for `run` and `base`. index: of the base (of several seeds, the first). pairs: what the runs of each
     seed gave. area: a column of the zones, "" for the zones as they are, None for what there is to start with. theirs: the
@@ -294,7 +294,7 @@ def said(
     }
     if where:
         out |= {"by": None, "can_by": [], "groups": []}
-        found, asked = _on_the_map(index, who, every, area)
+        found, asked = _on_the_map(index, who, every, area, larger)
         out["map"] = asked
     elif alone:
         found = table(names, [lines(who, each, whose(index, who.table, theirs), len(theirs) + 1) for _, each in every])
@@ -343,7 +343,7 @@ def _what_by(index: Index, by: tuple[str, str] | None, whose: str) -> dict:
 
 
 def _on_the_map(
-    index: Index, who: People, every: list[tuple[list[str], np.ndarray]], area: str | None
+    index: Index, who: People, every: list[tuple[list[str], np.ndarray]], area: str | None, larger: str | None
 ) -> tuple[Table, dict]:
     """The same by where they live."""
     places = by_zone.places(index.decl, index.tree, index.zones, HOUSEHOLDS)
@@ -356,8 +356,8 @@ def _on_the_map(
         raise SpecError(
             f"{area!r} does not put the zones together: {', '.join(a.column for a in areas) or 'none does'}"
         )
-    if area is None and areas and len(zones) > FULL:
-        among = areas[0]
+    if area is None:
+        among = by_zone.start(areas, len(zones), larger)
     number = {zone: k if among is None else among.of[k] for k, zone in enumerate(zones)}
     n = len(zones) if among is None else len(among.values)
     at = index.numbered(who.table, index.path(who.table, (HOUSEHOLDS, home.column)), number, by_zone.NOWHERE)

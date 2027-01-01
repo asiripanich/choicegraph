@@ -15,13 +15,14 @@ date. So do those of a study, which stand beside the project as it was.
 from __future__ import annotations
 
 import hashlib
+import itertools
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from functools import cached_property, partial
 from pathlib import Path
 
 from ..core import compare
-from ..core.saved import batches, resume, runs, seeds, study_runs
+from ..core.saved import batches, passes, resume, runs, seeds, study_runs
 from ..core.settings import extends, local, scenarios
 from ..core.settings.project_decl import ProjectDecl
 from ..core.tables import constants as constants_file
@@ -162,7 +163,9 @@ class _Runs:
         try:
             for (marker, meta), files in zip(each.items(), copies):
                 decl = self._copy(files, meta)
-                for its in (marker, *sorted(Layout.of(marker.parent).checkpoints.glob(f"*/{RUN}"))):
+                within = Layout.of(marker.parent)
+                saved = [within.checkpoints.glob(f"**/{RUN}"), passes.root(marker.parent).glob(f"**/{RUN}")]
+                for its in (marker, *sorted(itertools.chain(*saved))):
                     said[its] = _of(decl, _said(its))
         except SpecError as exc:
             for files in copies:

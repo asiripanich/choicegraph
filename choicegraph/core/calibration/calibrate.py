@@ -58,7 +58,7 @@ from ...engine import SCALE, CompiledModel, index_patterns
 from ...errors import DataError, SpecError
 from ...machine.files import insist
 from ...spec import ChoiceModel
-from ..lint.graph import SystemGraph, columns_missing
+from ..check.graph import SystemGraph, columns_missing
 from ..packages import depends
 from ..packages.extensions import find_kind
 from ..project import Project, with_rows
@@ -66,10 +66,11 @@ from ..reporting.colour import mark, show
 from ..reporting.progress import within
 from ..reporting.words import and_, note as noted, said
 from ..saved import runs
+from ..saved.checkpoints import Under
 from ..saved.results import ZERO_WHEN_MISSING, key_columns
 from ..settings import calibration, coefficient_rows, fitted, parameters
 from ..settings.calibration import OF_FILE, Calibration, Goal, link_of
-from ..settings.options import STATE_OPTION
+from ..settings.options import PASSES_OPTION, STATE_OPTION
 from ..settings.parameters import Cell, Group
 from ..settings.project_decl import ProjectDecl
 from ..steps.call import ModelCall
@@ -368,7 +369,7 @@ def drivers(project: Any, wanted: dict[str, Summary]) -> tuple[dict[str, list[Dr
 
 
 def _graph(project: Any) -> "SystemGraph | None":
-    """What `describe` reads of the project; None when it cannot be read, which lint says."""
+    """What `describe` reads of the project; None when it cannot be read, which check says."""
     try:
         return project.graph
     except (SpecError, DataError, OSError, KeyError, ValueError):
@@ -1062,7 +1063,7 @@ def declare(project: Any, cal: Calibration, homes: dict[str, str] | None = None)
     """Give the project the summaries and targets the calibration file writes itself, so that its runs work them
     out and report them as they do those of models/summaries.yaml. Returns {target: the package it is in}.
     homes: where an earlier call put them (a pass resumed from the checkpoint is the project read afresh)."""
-    project._parents_summaries_checked()  # a parent's summary the run cannot work out is left out (core.lint.graph)
+    project._parents_summaries_checked()  # a parent's summary the run cannot work out is left out (core.check.graph)
     decl = project.declarations
     found = {name: pkg for pkg in decl.packages.values() if pkg.name in project.packages for name in pkg.summaries}
     dropped = {name: why for names in project.decl.dropped.values() for name, why in names.items()}
@@ -1121,7 +1122,7 @@ def declare(project: Any, cal: Calibration, homes: dict[str, str] | None = None)
                 )
             if s.table not in decl.entities:
                 raise SpecError(f"{goal.where}.summary: from: {s.table!r} is not a table of the project")
-            graph = _graph(project) if homes is None else None  # checked once, as lint checks summaries.yaml's
+            graph = _graph(project) if homes is None else None  # checked once, as check checks summaries.yaml's
             if graph is not None:
                 missing = columns_missing(decl, s, graph.made, f"{goal.where}.summary")
                 if missing:
@@ -1259,7 +1260,7 @@ def matched(
 # ---------------------------------------------------------------------------- the plan of a calibration
 @dataclass
 class Plan:
-    """What a calibration will do, worked out from the project with no data: lint checks this, the run follows it."""
+    """What a calibration will do, worked out from the project with no data: check checks this, the run follows it."""
 
     cal: Calibration
     shifts: list[Group]
@@ -1927,7 +1928,7 @@ def _stop(
 
 
 def describe(project: Any, at: Plan) -> list[str]:
-    """What the calibration will do, a line each: for lint, and for the start of a run."""
+    """What the calibration will do, a line each: for check, and for the start of a run."""
     files = ", ".join(sorted({p.name for p in at.files.values()}))
     shown = ", ".join(at.readers[:4]) + (f" and {len(at.readers) - 4} more" if len(at.readers) > 4 else "")
     lines = [
@@ -1976,7 +1977,7 @@ def _sampled(rows: pl.DataFrame) -> str:
 
 
 def problems(project: Any, cal: Calibration) -> tuple[Plan | None, list[str]]:
-    """plan, with its errors as text: for lint."""
+    """plan, with its errors as text: for check."""
     try:
         return plan(project, cal), []
     except (SpecError, DataError, KeyError, ValueError) as exc:
@@ -2398,7 +2399,10 @@ def run(
         insist(lambda: shutil.rmtree(work), work)
     work.mkdir(parents=True)
     keep_state = Project(decl, packages, options, build=False)._save_state  # as the user set it, not as a pass runs
-    project = Project(decl, packages, {**options, STATE_OPTION: True}, run_id=run_name, run_dir=work / "pass1")
+    # a calibration runs a loop many times over, and keeps the passes of none (core.saved.passes)
+    project = Project(
+        decl, packages, {**options, STATE_OPTION: True, PASSES_OPTION: "none"}, run_id=run_name, run_dir=work / "pass1"
+    )
     at = plan(project, cal)
     limit = passes or cal.passes
     if done is not None:
@@ -2426,7 +2430,7 @@ def run(
     def again(x: np.ndarray, folder: Path, note: str) -> "Project":
         """The project from the checkpoint, with the scenario of these shifts written and read."""
         file = calibration.write_scenario(root, cal, parameters.rows(at.shifts, x), note, run_name)
-        made = Project._resume(checkpoint, folder, scenario=cal.name if file is not None else None)
+        made = Project._resume(checkpoint, folder, under=Under(cal.name) if file is not None else None)
         declare(made, cal, at.homes)
         return made
 

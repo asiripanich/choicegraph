@@ -81,6 +81,7 @@ LOOP_SCHEMA = {  # one row per loop iteration; numbers a step reports (gap, vehi
     "demand_change": pl.Float64,  # sum |trips - previous average| / previous average's trips (null on the first)
     "trips": pl.Float64,  # the averaged matrices' total after the iteration
     "skim_change": pl.Float64,  # the largest change in any skim cell a step wrote (null: none written)
+    "until": pl.Float64,  # the demand_change under which the loop stops (null: it has no until:)
     "converged": pl.Boolean,  # demand_change fell under until: on this iteration
 }
 LOOP_COLUMNS = frozenset(LOOP_SCHEMA)
@@ -654,10 +655,10 @@ class ChoiceLog:
         return cls.load(folder, outputs)
 
     @staticmethod
-    def _merge(saves: list[Path], folder: Path, record: Path, partitioned: frozenset[str]) -> None:
+    def _merge(saves: list[Path], folder: Path, record: Path, partitioned: frozenset[str], keep: bool = False) -> None:
         """Make the logs that the parts of a run in blocks streamed to `saves` one log in `folder`, with its
         loop.parquet in `record`. A model's choices, and its reasons, are one file after another in one, part.parquet,
-        and the parts' own files are gone. partitioned: the tables whose rows the parts share out. The choices of any
+        and the parts' own files are gone, unless they are to be read again (keep). partitioned: the tables whose rows the parts share out. The choices of any
         other (zones) are the same in every part, so the first part's are the run's. The loops, their matrices and the
         shadow pricing rounds are the same in every part, and so are the skims that a model read."""
         drop_choices(folder)
@@ -683,10 +684,10 @@ class ChoiceLog:
         for file, paths in parts.items():
             if len(paths) == 1:
                 (folder / file).parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(paths[0], folder / file)
+                (link_file if keep else shutil.move)(paths[0], folder / file)
                 continue
             stack_files(paths, folder / file)
-            for path in paths:  # one model at a time, so that the disk never holds the log twice
+            for path in () if keep else paths:  # one model at a time, so that the disk never holds the log twice
                 delete(path)
         for model, each in marks.items():
             models[model]["rounds"] = add_marks(each) if models[model]["chooser"] in partitioned else each[0]
@@ -698,6 +699,20 @@ class ChoiceLog:
                 shutil.copy2(saves[at] / f"{name}.parquet", where)
         skims = pl.concat([pl.read_parquet(save / "skims.parquet") for save in saves])
         skims.unique(subset=["run", "model"], keep="first", maintain_order=True).write_parquet(folder / "skims.parquet")
+
+    @staticmethod
+    def _files_of(logs: list[Path], partitioned: frozenset[str]) -> dict[str, tuple[bool, list[Path]]]:
+        """model -> (whether its run is fractional, the files of its choices) of the logs that the parts of a run in
+        blocks streamed to `logs`, as `_merge` puts them together: of a table that the parts do not share out, the
+        first part's alone."""
+        out: dict[str, tuple[bool, list[Path]]] = {}
+        for log in dict.fromkeys(logs):
+            for model, info in json.loads((log / "models.json").read_bytes()).items():
+                if files := _files(log, "choices", model):
+                    held = out.setdefault(model, (info["kind"] == "fractional", []))[1]
+                    if not held or info["chooser"] in partitioned:
+                        held += files
+        return out
 
     @classmethod
     def load(cls, folder: str | Path, record: str | Path | None = None) -> "ChoiceLog":

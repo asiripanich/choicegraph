@@ -28,7 +28,19 @@ import numpy as np
 
 from .errors import SpecError
 from .expressions import apply_numpy
-from .spec_tree import SKIM_NS, Expr, Key, Names, Ref, attribute_key, is_param_leaf, param_read, parse_expr
+from .spec_tree import (
+    SKIM_NS,
+    Expr,
+    Key,
+    Names,
+    Ref,
+    attribute_key,
+    is_list_read,
+    is_param_leaf,
+    listed_name,
+    param_read,
+    parse_expr,
+)
 
 if TYPE_CHECKING:
     from .engine import CompiledModel
@@ -122,7 +134,7 @@ def _parse_check(raw: Any, units: Iterable[str], where: str) -> dict[str, dict[s
             what = "money that a chooser pays, and how much one of it is: {TOLL: 0.01} for a toll in cents"
             if unit == "minutes":
                 what = "minutes on board, and how many one of it is: {TIME: 1}"
-            raise SpecError(f"{where}.{unit}: name a skim of {what}. Lint sees by it that {unit}: is right")
+            raise SpecError(f"{where}.{unit}: name a skim of {what}. Check sees by it that {unit}: is right")
     if other := sorted(set(raw) - set(units)):
         raise SpecError(f"{where}: {', '.join(other)}: there is nothing of this name in the block to check")
     for unit, skims in raw.items():
@@ -273,6 +285,10 @@ class _MadeUp:
                 return node.value
             if isinstance(node, ast.List):
                 return ast.literal_eval(node)
+            if is_list_read(node):
+                constants = self.compiled.spec.constants
+                assert constants is not None
+                return constants.values[listed_name(node)]
             if is_param_leaf(node):
                 return self._param(node)
             if (ref := _ref(node)) is not None:

@@ -26,7 +26,7 @@ from __future__ import annotations
 import hashlib
 import math
 from collections.abc import Collection, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -37,6 +37,7 @@ from ..._near import closest
 from ...engine import KEY_SEP, index_patterns
 from ...errors import SpecError
 from ...yaml_lines import key_lines
+from ..packages import step_changes
 from ..packages.depends import ALL
 from ..tables.constants import Constants
 from ..world.catalog import Scaling, by_name, parse_catalog
@@ -48,7 +49,7 @@ from .ranges import Range, Value
 from .studies import COEFFICIENTS, CONSTANTS, ESTIMATED, ESTIMATIONS, SKIMS, Study, Varied
 
 if TYPE_CHECKING:
-    from ..lint.graph import SystemGraph
+    from ..check.graph import SystemGraph
     from ..packages.decl import PackageDecl
 
 Draws = Mapping[str, Value]  # input -> what a run drew (core.settings.ranges.Range.drawn); ESTIMATED -> its number
@@ -96,7 +97,7 @@ class Changes:
         numbers: list[Number] = []
         packages = _packages(study, decl)
         cells = _cells(study, decl, packages)
-        base = replace(decl, scenario=None)
+        base = decl.without_scenario()
         before = (
             _cells(study, base, _packages(study, base)) if decl.scenario and decl.scenario.changes_models else cells
         )
@@ -247,6 +248,7 @@ class Changes:
         out["skims"] = self._skims(draws)
         out["options"] = given
         out[groups.KEY] = {} if scenario is None else groups.written(scenario.groups, self.named)
+        out[step_changes.KEY] = {} if scenario is None else scenario.steps
         said = {k: v for k, v in out.items() if v and k != "description"}
         digest = hashlib.sha256("\0".join([*texts.values(), yaml.safe_dump(said)]).encode()).hexdigest()[:16]
         said = {"description": description, **said}
@@ -368,6 +370,10 @@ def _constants(entry: Varied, decl: ProjectDecl) -> list[Number]:
     if name not in have:
         raise SpecError(f"{entry.where}: the project has no constant {name}{have.near(name)}")
     value = have.values[name]
+    if isinstance(value, list):
+        raise SpecError(
+            f"{entry.where}: {name} is a list, and a study varies numbers; compare scenarios that change it"
+        )
     if isinstance(value, dict):
         if key is not None and key not in value:
             others = f"; it has {', '.join(value)}"

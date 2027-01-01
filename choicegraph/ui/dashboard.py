@@ -65,6 +65,12 @@ class Dashboard:
                 self._board = Board(self.workspace.root)
             return self._board
 
+    def larger(self) -> str | None:
+        """The column of the zones that says in which larger zone each is, where the project's shapes are of those (`of:` under map:)."""
+        now = self.workspace.state().loaded
+        given = now.decl.zone_map if now is not None else None
+        return given.of if given is not None else None
+
     # ------------------------------------------------------------------ questions
     def view(
         self,
@@ -115,7 +121,7 @@ class Dashboard:
         panel: str,
         filters: Mapping[str, str],
         by: tuple[str, str] | None,
-        likely: bool,
+        likely: int,
         page: str = "",
         asked: int = 0,
     ) -> dict:
@@ -163,6 +169,7 @@ class Dashboard:
                 return SUPERSEDED
             names = {name: asks.get(name, "") for name in ("run", "panel", "key", "at")}
             nest, by = asks.get("nest") == "1", "" if asks.get("zones") == "1" else asks.get("by")
+            self.board.larger = self.larger()
             out = self.board.where(base, runs, filters, anyway, **names, nest=nest, by=by, bases=bases)
             words = self._words()
         for place in out.get("places", ()):
@@ -222,6 +229,7 @@ class Dashboard:
 
         of, _, column = asks.get("by", "").partition(".")
         # not one at a time as the others: the first answer for a run may take a minute, in a process of its own
+        self.board.larger = self.larger()
         out = self.board.gains(
             base,
             runs,
@@ -588,13 +596,15 @@ def ask(dashboard: Dashboard, route: str, query: Mapping[str, str]) -> dict | No
         )
     run, table = query.get("run", ""), query.get("table", "")
     if route == "could":
+        from ..core.panels.choice_sets import LEASTS  # it loads polars, which the app starts without
+
         of, _, column = query.get("by", "").partition(".")
         return dashboard.could(
             run,
             query.get("panel", ""),
             _filters(query.get("filters", "")),
             (of, column) if column else None,
-            query.get("likely") == "1",
+            next((n for n in LEASTS if str(n) == query.get("likely")), 0),
             query.get("page", ""),
             _count(query.get("asked") or "0"),
         )

@@ -46,6 +46,10 @@ constants in the formulas of any table:
 
     run.json state.declared   {"<table>": "<hash>"}: all that is declared of each table
     run.json state.changed    ["<package>/<coefficients file>"]: those whose rows the run's scenario changes
+    run.json state.own_settings {"<package>.<step label>": "<sha256>"}: state.settings of a step whose shadow prices the run's
+                              scenario finds another way, as the project alone has it
+    run.json state.methods    {"<package>.<step label>": "<method>", or null for none}: how each model of zones with a
+                              shadow_pricing: block found its shadow prices
     run.json state.summaries  "<sha256>" of what the summaries say, and of the Python of those that are functions
 """
 
@@ -55,7 +59,7 @@ import hashlib
 import warnings
 from collections.abc import Collection, Iterable, Mapping
 from contextlib import suppress
-from dataclasses import asdict, replace
+from dataclasses import asdict
 from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
@@ -63,10 +67,12 @@ from ... import coef_edit
 from ..._yaml import read_yaml
 from ...errors import SpecError
 from ...spec_tree import CONSTANT_PREFIX
+from ..choices.capacity import EntityShadowPrice
 from ..choices.skip import OPTION as SKIP_OPTION
 from ..packages import runplan
 from ..packages.decl import StepDecl
 from ..packages.depends import ALL, Touched, node_id, stored
+from ..packages.step_changes import PRICES
 from ..reporting.words import and_
 from ..settings import scenario_specs
 from ..settings.options import KERNELS_OPTION, MARGIN_OPTION, REASONS_OPTION, STATE_OPTION
@@ -422,6 +428,14 @@ def record(project: Project) -> dict:
         "files": project._files,
         "draws": _draws(project),
         "changed": changed_by_scenario(project.decl, project.declarations.packages),
+        "own_settings": _own_settings(project, made),
+        "methods": {
+            key: method
+            for key, step in (
+                (f"{p.name}.{s.label}", s) for p in project.declarations.packages.values() for s in p.steps
+            )
+            if key in made and (method := price_method(step)) != ""
+        },
         "summaries": summaries_digest(project.declarations.packages.values()),
     }
 
@@ -434,6 +448,26 @@ def _settings(project: Project) -> dict[str, str | None]:
     return {**{k: v for k, v in project.settings.items() if k != TIMES}, **times}
 
 
+def price_method(step: StepDecl) -> str | None:
+    """How the step finds the shadow prices of its zones: its method, or None for a spec that says what they fit while the
+    step finds none. "" for a step that has nothing to do with them."""
+    block = getattr(step.load(), "shadow_pricing", None) if isinstance(step, ModelStep) else None
+    if block is None or isinstance(block, EntityShadowPrice):
+        return ""
+    return (step.options.get(PRICES) or {}).get("method")
+
+
+def _own_settings(project: Project, made: Mapping[str, Made]) -> dict[str, str]:
+    """state.own_settings of a run."""
+    scenario, out = project.decl.scenario, {}
+    for key in scenario.steps if scenario is not None else ():
+        if key in made:
+            package, _, label = key.partition(".")
+            own = next(s for s in project.decl.without_scenario().load_package(package).steps if s.label == label)
+            out[key] = "\n".join([own.settings(), *made[key].settings.split("\n")[1:]])
+    return out
+
+
 def changed_by_scenario(decl: ProjectDecl, packages: Mapping[str, PackageDecl]) -> list[str]:
     """The coefficients files whose rows the scenario changes, one of another model too when it changes its logsum, and the specs
     and CSVs that it has of its own: state.changed of a run of it."""
@@ -442,7 +476,7 @@ def changed_by_scenario(decl: ProjectDecl, packages: Mapping[str, PackageDecl]) 
     its = [Path(rel) for rel in scenario_specs.files_of(decl.scenario)]
     out = []
     for name, pkg in packages.items():
-        own = replace(decl, scenario=None).load_package(name)
+        own = decl.without_scenario().load_package(name)
         mine = [f.relative_to(name) for f in its if f.parts[0] == name]
         for rel in dict.fromkeys([*pkg.changed, *mine]):
             before, now = (p.changed.get(rel) or p.find(rel) for p in (own, pkg))

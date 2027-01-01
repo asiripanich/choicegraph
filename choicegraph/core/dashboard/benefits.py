@@ -44,9 +44,9 @@ from ..panels.levels import above, levels
 from ..panels.source import SkimsOfRun
 from ..project import Project
 from ..saved.asked import even
-from ..saved.beside import other_households, other_people, same_households
+from ..saved.beside import other_households, other_methods, other_people, same_households
 from ..saved.results import Results
-from ..saved.runs import CONFIG
+from ..saved.runs import CONFIG, why_no_state
 from ..saved.warm import closed_zones
 from ..settings.extends import package_files
 from ..steps.steps import ModelStep
@@ -111,9 +111,8 @@ def why_not(base: Results, run: Results) -> str:
         return "a benefit is of a change: put a scenario beside the base"
     for one in (base, run):
         if not one.meta.get("saved_run", True):
-            return (
-                f"{one.name} kept its results only (save: {{state: false}}): run it again with --option save.state=true"
-            )
+            why = why_no_state(one.meta)
+            return f"{one.name} kept its results only ({why}): run it again with --option save.state=true"
         if (one.meta.get("state") or {}).get("mode", "micro") != "micro":
             return f"{one.name} is a fractional run, where nobody makes a trip of their own"
         if one.declarations is None:
@@ -126,6 +125,12 @@ def why_not(base: Results, run: Results) -> str:
         )
         parent = same_households(run)
         return why + (f": put it beside {parent}, the scenario that it starts from" if parent else "")
+    for model, methods in other_methods(base, run).items():
+        how = [f"{s.name} {f'by {method}' if method else 'has none'}" for s, method in zip((base, run), methods)]
+        return (
+            f"the runs found the shadow prices of {model} by different methods ({', '.join(how)}), so part of each person's gain "
+            f"would be the method's: put {run.name} beside a run with the same method, or a scenario that starts from it"
+        )
     both = [model_of(d) for one in (base, run) if (d := one.declarations) is not None]
     for one, found in zip((base, run), both):
         if found is None:
@@ -225,7 +230,10 @@ def _of_prices(run: Project) -> list[str]:
         return []
     how = "run it with --option keep_shadow_prices=true to keep those of the base"
     if closed := closed_zones(prices):
-        how = f"give {' and '.join(closed)} shadow_pricing: method: expected in both runs, and keep the prices of the base"
+        how = (
+            f"find the prices of {' and '.join(closed)} by a method that leaves a price to keep (expected, ctramp or daysim) in "
+            "both runs, and keep those of the base"
+        )
     return [
         f"{_name(run)} found its shadow prices again, so where people work or study changes for another reason too: {how}"
     ]

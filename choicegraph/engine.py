@@ -285,7 +285,7 @@ def _covers(general: tuple, specific: tuple) -> bool:
 
 def _ties(name: str, rows: list[tuple[tuple, str]], where: str) -> list[str]:
     """Pairs of rows of one parameter that match the same key equally well, with no
-    more specific row to settle it: each is a lint error."""
+    more specific row to settle it: each is an error."""
     out = []
     wild = [(p, idx) for p, idx in rows if ANY in p]
     for i, (a, ia) in enumerate(wild):
@@ -504,7 +504,7 @@ class CompiledModel:
         "1" for a term with none, "by chooser.purpose" for one that varies by data.
         A term that reads several names each one."""
         out = []
-        reads = param_reads_in(item)
+        reads = [r for r in param_reads_in(item) if not r.listed]
         for read in reads:
             varies = [str(k) for k in read.index if isinstance(k, Ref)]
             if varies:
@@ -967,6 +967,7 @@ class CompiledModel:
         for pairs, arrays in parts:
             out[pairs], bad = run(arrays)
             stranded += bad
+            del arrays  # its skims, before the next part's are read
         blank = ~(out < np.inf)  # NaN or +inf
         if no_alternative.BLANK_STOPS and blank.any():
             stop(self._stop_pairs(ctx, pairs_of, unit, blank, BlankUtilities))
@@ -1115,10 +1116,26 @@ def _constant_table(spec: ChoiceModel, wanted: set[str]) -> pl.DataFrame:
         )
     wanted_alt: dict[str, bool] = {}
     for name, by_alt in sorted(_read_by_alt(spec, wanted).items()):
-        lengths = {len(r.index) for r in spec.param_reads if r.name == name}  # how many keys each read gives
+        reads = [r for r in spec.param_reads if r.name == name]
+        lengths = {len(r.index) for r in reads}  # how many keys each read gives
         short = name[len(CONSTANT_PREFIX) :]
         if short not in constants.values:
             raise SpecError(f"{spec.name}: reads {name}, which constants.yaml does not have{constants.near(short)}")
+        listed = {r.listed for r in reads}
+        if constants.members(short) is not None:
+            if False in listed:
+                raise SpecError(
+                    f"{spec.name}: {name} is a list in constants.yaml, so it is read only after 'in' and 'not in', "
+                    f"as chooser.mode in {name}"
+                )
+            continue
+        if True in listed:
+            from .core.tables.constants import type_of  # here to avoid an import cycle
+
+            raise SpecError(
+                f"{spec.name}: after 'in' {name} must be a list, and constants.yaml gives it "
+                f"{type_of(constants.values[short])}"
+            )
         table = isinstance(constants.values[short], dict)
         if table and 0 in lengths:
             raise SpecError(

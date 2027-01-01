@@ -1,7 +1,9 @@
-"""The Data page of the Project screen: which file fills which table, which of its columns are the ones that the models need,
-the skims, and what the maps draw (inputs:, skims:, map:, data: and fetch: of project.yaml).
+"""The pages Input tables, Skims and Map layers of the Project screen: which file fills which table, which of its columns are the
+ones that the models need, the skims, and what the maps draw (inputs:, skims:, map:, data: and fetch: of project.yaml).
 
-    page          the page: {..., "tables", "lacks", "skims", "groups"}; its groups are rows as on the other pages
+    page          Input tables: {..., "tables", "lacks", "groups"}; its groups are rows as on the other pages
+    skims_page    Skims: {..., "skims"}
+    maps_page     Map layers: {..., "for_maps"}
     set_table     the edit of a table: its file, or the columns of the file that are matched, or no file at all
     set_skims     the edit of the skims: their files, and which are read times a number
     as_mapping    an entry that is only a file's name, as a mapping that takes other keys (settings.set_key)
@@ -18,7 +20,7 @@ from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from ..core.lint import ready
+from ..core.check import ready
 from ..core.packages.depends import ALL
 from ..core.reporting.words import and_
 from ..core.settings import zone_files
@@ -48,40 +50,72 @@ _NUMBERS = frozenset({"int", "float"})
 
 
 def page(ws: "Workspace", loaded: "_Loaded") -> dict:
-    from .pages import _group, _project
+    from .pages import _group, _project, folder
 
     project = _project(ws, loaded)
-    there = _files_in(inputs_folder(loaded.decl.root, loaded.decl.options))
+    inputs = inputs_folder(loaded.decl.root, loaded.decl.options)
+    elsewhere = folder(
+        ws, loaded, "inputs_dir", "inputs/, in the project", "Such as a data disk that several projects share."
+    )
     return {
-        "title": "Data",
+        "title": "Input tables",
         "says": "Which file fills which table, and which of its columns is which.",
-        "file": FILE,
-        "folder": ws._shown(inputs_folder(loaded.decl.root, loaded.decl.options)),
+        "folder": ws._shown(inputs),
         "lacks": [getting.said(ws, t) for t in ws._lacks(loaded)],
-        "for_maps": _for_the_map(ws, loaded),
-        "files": [f for f in there if f.endswith(TABLES)],
+        "files": [f for f in _files_in(inputs) if f.endswith(TABLES)],
         "tables": list(_tables(ws, loaded, project)),
         "more": _others(loaded),
-        "skims": _skims(ws, loaded, project, there),
         "fetches": _fetches(project),
         "groups": [
-            _group(_map(loaded, project), "Shapes of the zones and the network", "For the maps. No run reads them"),
+            _group([elsewhere], "Folder", "Where the files are, when they are not in the project"),
             _group(_code(loaded, project), "Data from Python", "For what no file has as it is"),
         ],
     }
 
 
+def skims_page(ws: "Workspace", loaded: "_Loaded") -> dict:
+    from .pages import _group, _project, folder
+
+    there = _files_in(inputs_folder(loaded.decl.root, loaded.decl.options))
+    its = {Path(f).name for store, omx, small in loaded.decl.skims for f in (store, small, *(omx or ())) if f}
+    elsewhere = folder(ws, loaded, "skims_dir", "the folder of the input files", "Such as a fast disk.")
+    return {
+        "title": "Skims",
+        "says": "Times, costs and distances between zones.",
+        "lacks": [getting.said(ws, t) for t in ws._lacks(loaded) if any(f.name in its for f in t.files)],
+        "skims": _skims(ws, loaded, _project(ws, loaded), there),
+        "groups": [_group([elsewhere], "Folder", "Where the skims are, when they are not with the input files")],
+    }
+
+
+def maps_page(ws: "Workspace", loaded: "_Loaded") -> dict:
+    from .pages import _group, _project
+
+    return {
+        "title": "Map layers",
+        "says": "What the maps of the app draw. No run reads them.",
+        "for_maps": _for_the_map(ws, loaded),
+        "groups": [_group(_map(loaded, _project(ws, loaded)))],
+    }
+
+
 def _fetches(project: "_File") -> list[dict]:
-    """The commands of this project's own fetch:, each with the files that it brings."""
+    """The commands and addresses of this project's own fetch:, each with the files that it brings."""
     rows = []
     for name, entry in (project.own.get("fetch") or {}).items():
         if not isinstance(entry, dict):
             continue
-        at, wide = ("fetch", str(name)), {"kind": "text", "wide": True}
+        by, text = "from" if "from" in entry else "command", {"kind": "text", "wide": True}
+        shown = [(by, str(name)), ("sha256", "Its checksum"), ("files", "Its files"), ("to", "Their folder")]
         rows += [
-            project.row(*at, "command", name=str(name), key="", control=wide, says=""),
-            project.row(*at, "files", name="Its files", key="", control={"kind": "names"}, says="", first=False),
-        ]
+            project.row(
+                "fetch", str(name), key, name=called, key="", first=key == by,
+                says="The inputs folder, unless you name another" if key == "to" else "",
+                control={"kind": "names"} if key == "files" else text,
+            )
+            for key, called in shown
+            if by == "from" or key not in ("sha256", "to")
+        ]  # fmt: skip
     return rows
 
 
@@ -115,11 +149,11 @@ def _needed(loaded: "_Loaded") -> dict[str, list["Need"]]:
 
 def _from_models(loaded: "_Loaded") -> set[str]:
     """The tables whose rows come with the models that read them (files: of a spec)."""
-    from ..core.lint.graph import _models
+    from ..core.check.graph import _models
 
     try:
         return set(model_files([(path.name, model) for path, model in _models(loaded.declarations)]))
-    except SpecError:  # lint says it
+    except SpecError:  # check says it
         return set()
 
 
@@ -237,8 +271,8 @@ def _more_of(project: "_File", table: str, d: InputDecl, loaded: "_Loaded") -> l
             says=f"{links} by this function." if d.python else "A function that gets the file's rows and gives those to use.",
         ),
         project.row(
-            *at, "comment", name="Lines to pass over", control={"kind": "text", "empty": "none"},
-            says="In a CSV: lines that start with this are no rows, such as #.",
+            *at, "comment", name="Comment lines start with", control={"kind": "text", "empty": "none"},
+            says="In a CSV: lines that start with this, such as #, are skipped.",
         ),
         project.row(
             *at, "number_rows", name="Number the rows", control={"kind": "switch", "on": "Yes", "off": "No"},
@@ -505,6 +539,10 @@ def _map(loaded: "_Loaded", project: "_File") -> list[dict]:
             says="What the file calls the zone's number.",
         ),
         project.row(
+            "map", "of", control={"kind": "text", "empty": "the zones themselves"},
+            says="If they are of larger zones: the column of the zones table that says in which one each zone is.",
+        ),
+        project.row(
             "map", "credit", control={"kind": "text", "wide": True, "empty": "none"},
             says="Shown in the corner of the map.",
         ),
@@ -521,7 +559,7 @@ def _map(loaded: "_Loaded", project: "_File") -> list[dict]:
 
 
 def _said(note: str) -> str:
-    """A note of lint's about map: as the row of its key says it."""
+    """A note of check's about map: as the row of its key says it."""
     said, _, _ = note.removeprefix("map: ").partition(", so `choicegraph ui`")
     return f"{said}."
 

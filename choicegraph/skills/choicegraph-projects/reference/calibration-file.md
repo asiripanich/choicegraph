@@ -59,7 +59,7 @@ A target is a summary with the CSV of what it should be. Each of the two can be 
 | `weight:` | how much its rows count [beside the other targets' rows](calibration-targets.md#several-targets-several-models), 1 unless given |
 | `value:`, `source:` | as for a target of [summaries.yaml](https://cg.amarin.dev/stable/models/summaries.html#targets) |
 
-**A row no choice can give is left out**, and the others are calibrated without it. Lint names a value of `share_of:` that no
+**A row no choice can give is left out**, and the others are calibrated without it. `check` names a value of `share_of:` that no
 model can choose, with the nearest names (`'DRIVEALONE'`: did you mean `'DRIVEALONEPAY'` or `'DRIVEALONEFREE'`?), and a row of
 `bins:` that is not one of the summary's bins. A row for a group that has nobody in it is found on the first pass. Such a row is
 printed, and kept in `targets.csv` with `objective` false.
@@ -110,7 +110,7 @@ parameters:
 
 Under `log_ratio`, a shift follows the rows that pass `where:` and hold an alternative of its cells in one of the target's group
 columns. With `group: index` or `group: name` the row must hold that key or name too. A shift linked to no row is an error, and
-so is one that would follow every row of a set of shares, which sum to one whatever it does. Lint prints each shift's rows
+so is one that would follow every row of a set of shares, which sum to one whatever it does. `check` prints each shift's rows
 (`link: work_tour_modes: WALK_COM; WALK_EXP; WALK_HVY and 2 more`), and `parameters.csv` has them in its `link` column. `newton`
 and `spsa` check these links and do not use them, so one file can switch methods.
 
@@ -130,7 +130,7 @@ coefficient read by alternative. Quote one that has `[`, `*` or `|` in it.
 
 - **A row written for several keys at once** (`asc,*`) is one cell and moves for every chooser it serves.
 - **A cell at 999 or beyond, either sign,** switches an alternative off and is never moved.
-- **A cell belongs to one shift only.** Lint names a cell that two entries pick.
+- **A cell belongs to one shift only.** `check` names a cell that two entries pick.
 - **Steps that read the same coefficients file share it.** Name its rows under one of them (`tour_mode_choice`, not also
   `atwork_subtour_mode_choice`).
 
@@ -147,7 +147,7 @@ kept runs on to the end, and that full run is the one saved.
 ### When a later step changes the choice
 
 School escorting runs after tour mode choice and gives an escorted child the mode of the parent's tour. A
-target of school tour modes is about the modes the run ends with, so a pass runs on past such a step, and lint says so:
+target of school tour modes is about the modes the run ends with, so a pass runs on past such a step, and `check` says so:
 
 ```console
 note: school_modes: school_escort_tour_modes changes tours.tour_mode after tour_mode_choice. A pass runs past it, what it changed is counted in, and the rows it changed answer no shift
@@ -218,7 +218,7 @@ row is well inside its tolerance, when no shift moves any more, when the loss ha
 `iterations`, and keeps the best point it saw. A shift whose linked target or model sum is 0 stays.
 
 - **A shift sees only its own rows.** It never learns what the other shifts do to them, or what it does to
-  rows it is not linked to. A row no shift is linked to is reported and not calibrated. Lint says how many.
+  rows it is not linked to. A row no shift is linked to is reported and not calibrated. `check` says how many.
 - **It suits a constant against a share.** A coefficient that multiplies a distance or a time moves its rows by far more for
   the same step: give its link a small `damping:`, or use `newton`.
 
@@ -273,7 +273,7 @@ A calibration has two ways to see what a shift does to a target:
 | **From the probabilities** | works out from the model what share of the people would choose otherwise, without a run | fast: [two passes](#time-and-memory) in the examples below |
 | **[Counted from each rerun](calibration-targets.md#any-number-a-run-gives)** | runs the model again and looks | works for any number a run gives, needs more passes, and a `link:` that says which shift moves the target |
 
-**Only the summary of a model's own choosers comes from its probabilities**, such as the modes of `tours`. The ones below are counted from each rerun, and lint
+**Only the summary of a model's own choosers comes from its probabilities**, such as the modes of `tours`. The ones below are counted from each rerun, and `check`
 names each one. Give them a `link:`, or only watch them with `objective: false`:
 
 - a summary of another table, such as trips by the mode of their tour. The tours and stops that a frequency model makes are the exception, see the table below
@@ -302,11 +302,11 @@ rows, set limits, and read [how far each could be off](calibration-targets.md#do
 
 | Case | What happens |
 | --- | --- |
-| **Two models behind one target.** The hours of drive-alone work tours come from the start hour, then the mode. The same holds for the distance of car tours (destination, then mode), and tour frequency for persons with a mandatory day | The last model comes from its probabilities. The first counts as the run drew it, so its shifts have the noise of that draw in them. Lint says which models |
-| **A target that looks at other people's choices too**, such as persons whose household all stay home | It counts as the run drew it. Lint says so |
+| **Two models behind one target.** The hours of drive-alone work tours come from the start hour, then the mode. The same holds for the distance of car tours (destination, then mode), and tour frequency for persons with a mandatory day | The last model comes from its probabilities. The first counts as the run drew it, so its shifts have the noise of that draw in them. `check` says which models |
+| **A target that looks at other people's choices too**, such as persons whose household all stay home | It counts as the run drew it. `check` says so |
 | **Day pattern** | Each person's share is worked out from the choice that the household makes together (`share_of: cdap_activity`, by person type) |
 | **Tour frequency**: tours per person (`value: num_non_mand`, or a count), and tours by purpose (`from: tours, share_of: tour_type`) | It is worked out from the model's probabilities, times the tours that each option makes. The summary may read only what the frequency step gives its tours (type, numbers, `set:` and `links:` columns), and columns that no later step fills. So `isnull(school_escort_direction)` leaves out the tours that [school escorting](https://cg.amarin.dev/stable/extensions/activitysim/school-escorting.html) made only for a school. Tours of another category (`tour_category == 'joint'`) belong to the model that makes them. Tours that a later model adds (at-work subtours) count as the run drew them |
-| **Stop frequency**: trips per tour, stops by direction | The same. A later step may take stops away or renumber them: school escorting puts its own trips in an escorted half tour, and trip destination drops a stop that found no zone. Those people count as the run left them, and no shift moves them. Lint says which steps can do it |
+| **Stop frequency**: trips per tour, stops by direction | The same. A later step may take stops away or renumber them: school escorting puts its own trips in an escorted half tour, and trip destination drops a stop that found no zone. Those people count as the run left them, and no shift moves them. `check` says which steps can do it |
 | **Time of day** (`start`, `end`), for people with several tours | The second tour is fitted round the first as the run drew it. So a shift that moves the first shows in the second only in the next pass |
 | **Shadow pricing by simulation** sends people whose zone is full to choose again | What they chose in the end is calibrated, and the probabilities only say which way a shift goes. It needs more passes and ends less exactly: the joint example took 6 passes and ended with 25 of 26 rows inside (165 s). The other ways of shadow pricing use the prices that the run settled on. They have not been measured |
 | **Cars that a home shares**, and [park-and-ride lots that fill up](https://cg.amarin.dev/stable/extensions/activitysim/park-and-ride.html#when-a-lot-is-full) | Those who find none [choose again](https://cg.amarin.dev/stable/extensions/activitysim/household-cars.html). So here too the target is how people travel in the end, not how they would with a car for everyone |

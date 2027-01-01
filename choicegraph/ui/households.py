@@ -5,13 +5,16 @@ core.diary's; day.py and choice.py put it in plain words. This module keeps the 
 household is there in a tenth of a second. Two pages may ask at once: each run is read by one of them at a time.
 
     list_of     the households of a run, a page of them
+    any_of      the number of one of them, at random
     household   one household: its people, trips, stays, cars and choices
     choice      one of these choices: all that it was chosen from, and why this and not another
+    curve       how the probabilities of that choice would be if one thing about the chooser were another
     map_of      where the zones are, and their names
 """
 
 from __future__ import annotations
 
+import random
 import re
 import threading
 from collections import OrderedDict
@@ -22,11 +25,13 @@ from typing import TYPE_CHECKING, Any
 
 import polars as pl
 
+from ..core.packages.decl import HOUSEHOLDS
 from ..errors import ChoicegraphError, SpecError
 from . import whole_model
 from .choice import ChoiceInWords
-from .dashboard import Dashboard
+from .dashboard import Dashboard, areas_said
 from .day import DayInWords, asks, id_of, took_in_words
+from .whole_model import WholeModel, column_of
 from .words import Words
 from .workspace import shorter
 
@@ -80,6 +85,20 @@ class Households:
         about = {"of": of, "page": page, "pages": -(-of // PAGE), "sort": sort, "find": find}
         return {"run": run, "runs": runs, "rows": said, **about}
 
+    def any_of(self, run: str, but: int | None = None) -> dict:
+        """The number of a household of the run, each as likely as any other. but: not this one, which is on the screen, unless there
+        is no other. The run is not held, as its first list may hold it for seconds."""
+        r = self.opened(run).run
+        ids = r.columns.stored(HOUSEHOLDS, r.decl.entities[HOUSEHOLDS].key)
+        if ids is None or ids.is_empty():
+            raise SpecError(f"{run} has no households")
+        found = but
+        while found == but:
+            found = int(ids[random.randrange(len(ids))])
+            if len(ids) == 1:
+                break
+        return {"run": run, "id": found}
+
     def household(self, run: str, key: int) -> dict:
         with self.opened(run) as r:
             part, day, chosen = r.household(key)
@@ -88,16 +107,20 @@ class Households:
     def choice(self, run: str, key: int, choice: str) -> dict:
         """choice: one of the household's choices, by the id that `household` gives it."""
         with self.opened(run) as r:
-            part, day, chosen = r.household(key)
-            its = next((c for c in chosen if id_of(c) == choice), None)
-            if its is None:
-                raise SpecError(f"household {key} of {run} made no choice {choice!r}")
+            part, day, its = r.choice(key, choice)
             return {"run": run, "household": key, **ChoiceInWords(r, part, day, self.words()).choice(its)}
+
+    def curve(self, run: str, key: int, choice: str, by: str) -> dict:
+        """by: TABLE.COLUMN; "" for the one that says most."""
+        with self.opened(run) as r:
+            part, _, its = r.choice(key, choice)
+            return WholeModel(self, r, run, its.model).curve_of_one(part, its, column_of(by))
 
     def map_of(self, run: str) -> dict:
         """The zones as the map draws them: each at its point, `x` to the east and `y` to the north of the middle, and with its
         shape when the project says under `map:` where the shapes are, as it is now or as the run had it. `globe` says where on
-        the earth 0, 0 is and how many units a degree has, for the streets under the map; without it `unplaced` says why."""
+        the earth 0, 0 is and how many units a degree has, for the streets under the map; without it `unplaced` says why. `larger`:
+        the shapes are of these larger zones (core.diary.places.Larger)."""
         from ..core.diary.places import Globe
 
         p, _ = self.ground(run)
@@ -108,6 +131,9 @@ class Households:
             "points": points,
             "unit": p.unit,
             "shapes": p.shapes,
+            "larger": None
+            if p.larger is None
+            else {"said": areas_said(self.words(), p.larger.column), "ids": p.larger.ids, "of": p.larger.of},
             "credit": p.credit,
             "why": shorter(p.why, self.workspace.root),
             "globe": asdict(p.globe) if isinstance(p.globe, Globe) else None,
@@ -124,7 +150,11 @@ class Households:
         r = self.opened(run)
         given = (now.decl.zone_map if now is not None else None) or r.run.project.decl.zone_map
         zones = r.run.tables.zones
-        places = r.places if zones is None else shapes.onto(r.places, given, r.run.decl.entities[zones].key)
+        if zones is None:
+            return r.places, given
+        within = r.run.columns.stored(zones, given.of) if given is not None and given.of else None
+        larger = None if within is None or not within.dtype.is_integer() else within.to_list()
+        places = shapes.onto(r.places, given, r.run.decl.entities[zones].key, larger)
         return places, given
 
     # ------------------------------------------------------------------ the runs
@@ -193,7 +223,7 @@ class OneRun:
         self.rarity: Rarity = Rarity(self.run.project.log, self.run.project.run_id)
         self.finder: Finder = Finder(self.run, self.rarity)
         self.places: Places = places.of(self.run)
-        self.everyone: Everyone = Everyone(self.run)
+        self.everyone: Everyone = Everyone(self.run, self.options)
         self._days: OrderedDict[int, tuple[Project, Day, list[Choice]]] = OrderedDict()
         self._lock = threading.RLock()
 
@@ -221,6 +251,14 @@ class OneRun:
             self._days.popitem(last=False)
         return found
 
+    def choice(self, key: int, choice: str) -> tuple[Project, Day, Choice]:
+        """One of the choices of a household, by its id."""
+        part, day, chosen = self.household(key)
+        its = next((c for c in chosen if id_of(c) == choice), None)
+        if its is None:
+            raise SpecError(f"household {key} of {self.run.folder.name} made no choice {choice!r}")
+        return part, day, its
+
     @property
     def households(self) -> int:
         return self.run.columns.height("households")
@@ -242,16 +280,20 @@ def _whole(values: Sequence[float | None]) -> list[int | None]:
 
 # --------------------------------------------------------------------------- the routes
 def ask(households: Households, route: str, query: Mapping[str, str]) -> dict | None:
-    """The answer to GET /api/households, /api/household, /api/choice and /api/map; None for no such route."""
+    """The answer to GET /api/households, /api/random, /api/household, /api/choice and /api/map; None for no such route."""
     run = query.get("run", "")
     if route == "households":
         page = _number(query.get("page") or "0", "page")
         return households.list_of(run, query.get("sort", ""), page, query.get("find", ""))
     run = run or households.newest
+    if route == "random":
+        return households.any_of(run, _number(query["but"], "but") if query.get("but") else None)
     if route == "household":
         return households.household(run, _number(query.get("id", ""), "id"))
     if route == "choice":
         return households.choice(run, _number(query.get("id", ""), "id"), query.get("choice", ""))
+    if route == "choice/curve":
+        return households.curve(run, _number(query.get("id", ""), "id"), query.get("choice", ""), query.get("by", ""))
     if route == "map":
         return households.map_of(run)
     return whole_model.ask(households, route, run, query)

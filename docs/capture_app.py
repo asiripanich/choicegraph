@@ -1,4 +1,4 @@
-"""Take every picture of the browser app that the docs show, with one command.
+"""Take every picture of the app that the docs show, with one command.
 
     uv run --group browser --extra mcp --extra aequilibrae --with pillow python docs/capture_app.py DATA WORK [GROUP ...]
 
@@ -39,6 +39,15 @@ class Group:
     calls: tuple[tuple[str, ...], ...]
     pictures: str
     prepare: Callable[[Path], None] | None = None
+
+
+# What a script is run with: the bar of the app shows no version, as a picture stays when the commit of today is long past.
+PLAIN = """import runpy, sys
+from choicegraph import built
+built.said = lambda: {"version": "", "commit": None}
+del sys.argv[0]
+sys.path.insert(0, sys.argv.pop(0))
+runpy.run_path(sys.argv[0], run_name="__main__")"""
 
 
 def step(*command: str | Path, cwd: Path = ROOT) -> None:
@@ -101,19 +110,19 @@ def specifications(work: Path) -> None:
 GROUPS = {
     "app": Group(
         (("capture_ui.py", str(SMALL), "OUT"),),
-        """_static/ui-formula-phone _static/ui-many-numbers-phone _static/ui-phone ui ui-add-step ui-against ui-against-model ui-arrange ui-edit ui-formula ui-graph
-        ui-graph-table ui-hours ui-loop ui-many-numbers ui-match ui-names ui-nests ui-nests-edit ui-project ui-project-data ui-project-files
-        ui-project-files-refused ui-project-keep ui-project-machine ui-project-run ui-run ui-run-asked ui-run-done ui-run-failed ui-run-form
+        """_static/ui-formula-phone _static/ui-many-numbers-phone _static/ui-phone ui ui-add-step ui-against ui-against-model ui-arrange ui-dark ui-edit ui-formula ui-graph
+        ui-graph-table ui-hours ui-loop ui-many-numbers ui-match ui-names ui-nests ui-nests-edit ui-open-folder ui-option-formula ui-project ui-project-data ui-project-disk ui-project-files
+        ui-project-files-refused ui-project-keep ui-project-simulation ui-project-size ui-run ui-run-asked ui-run-done ui-run-failed ui-run-form
         ui-run-only-changed ui-run-rare ui-saved-tables ui-scenarios ui-scenarios-add ui-scenarios-numbers ui-scenarios-table ui-start ui-start-import ui-step-settings ui-steps
-        ui-study-form ui-study-going ui-study-results ui-study-sheet ui-tables ui-term-lines ui-to-get ui-together ui-whole-model""",
+        ui-study-form ui-study-going ui-study-results ui-study-sheet ui-tables ui-term-lines ui-to-get ui-together""",
     ),
     "households": Group(
         (
             ("capture_households.py", str(SMALL), "OUT", "WORK/households"),
-            ("capture_chat.py", "WORK/households/quickstart/myregion", "OUT"),
+            ("capture_chat.py", "WORK/households/quickstart/myregion", "OUT", "DATA"),
         ),
         """ui-household ui-household-changed ui-household-choice ui-household-find ui-household-modes ui-household-mtc ui-household-person ui-household-starter
-        ui-household-streets ui-household-why ui-other-region _static/chat-chart _static/chat-open-app""",
+        ui-household-streets ui-household-why ui-other-region _static/chat-chart _static/chat-gains _static/chat-open-app _static/chat-parts""",
     ),
     "calibration": Group(
         (("capture_calibrate.py", "DATA", "OUT", "WORK/calibration/myregion"),),
@@ -126,11 +135,11 @@ GROUPS = {
     ),
     "city": Group(
         (("capture_city.py", "OUT"),),
-        "ui-estimate ui-estimate-held ui-estimate-new ui-estimate-result ui-segment-change ui-summary ui-summary-new",
+        "ui-estimate ui-estimate-held ui-estimate-new ui-estimate-result ui-help ui-segment-change ui-summary ui-summary-new",
     ),
     "tab": Group(
         (("capture_tab.py", str(SMALL), "OUT"),),
-        "_static/in-your-browser _static/in-your-browser-brisbane _static/in-your-browser-phone _static/in-your-browser-versions _static/in-your-browser-washington",
+        "_static/in-your-browser _static/in-your-browser-brisbane _static/in-your-browser-michigan _static/in-your-browser-phone _static/in-your-browser-versions _static/in-your-browser-washington _static/in-your-browser-gains _static/in-your-browser-roads",
     ),
     "compare": Group(
         (("capture_compare.py", "DATA", "OUT", "WORK/compare/my_region"),),
@@ -143,6 +152,9 @@ GROUPS = {
         "ui-gains-group ui-parts-group ui-results-group ui-scenarios-group",
     ),
     "find": Group((("capture_find.py", "DATA", "OUT"),), "ui-find ui-find-ask"),
+    "whole-model": Group(
+        (("capture_whole_model.py", "DATA", "OUT"),), "ui-whole-model ui-whole-model-curve ui-household-curve"
+    ),
     "future": Group(
         (("capture_future.py", "DATA", "OUT", "WORK/future/bay_area"),),
         "ui-future-folder ui-future-results ui-future-years ui-new-base ui-own-project",
@@ -187,7 +199,7 @@ def taken(name: str, group: Group, folders: dict[str, Path], chromium: str | Non
         for word, folder in folders.items():
             words = [str(folder / w[len(word) :].strip("/")) if w.split("/")[0] == word else w for w in words]
         print(f"{name}: {script}", flush=True)
-        step(sys.executable, HERE / script, *words, *([chromium] if chromium else []))
+        step(sys.executable, "-c", PLAIN, HERE, HERE / script, *words, *([chromium] if chromium else []))
 
 
 def main() -> int:

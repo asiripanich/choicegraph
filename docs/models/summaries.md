@@ -1,6 +1,6 @@
 # Summaries and targets
 
-A package's `models/summaries.yaml` says what every run reports. [The browser app](../ui-summaries.md) writes a summary for you, and shows its table while you do.
+A package's `models/summaries.yaml` says what every run reports. [The app](../ui-summaries.md) writes a summary for you, and shows its table while you do.
 
 **Coming from ActivitySim:** this file does the job of `summarize.csv`, which the importer does not convert. Each
 summary is one line of YAML, and `choicegraph compare` reads them to put a scenario beside its base.
@@ -63,7 +63,7 @@ other summaries is worked out from them, so the combine phase loads no household
 Three kinds of summary are worked out in the combine phase from every household's rows instead, which
 loads the columns they read for the whole region: a Python summary with `reads:` of a household table,
 a summary that reads skims (`skim(...)`, in it or in a derived column it reads), and one that reads a
-derived column of a zone that adds up households. `choicegraph lint --blocks` lists them. A summary of a
+derived column of a zone that adds up households. `choicegraph check --blocks` lists them. A summary of a
 table every block holds whole, such as zones, is worked out once, in the combine phase.
 
 `summaries.yaml` sits in the package's `models/`, with the specs. A project's own file adds to the one of
@@ -87,10 +87,10 @@ summaries:
 Write `summaries: {}` to take none of the parent's summaries (and none of their targets), and
 `targets: {}` to take none of its targets.
 
-`choicegraph lint` checks that each table is declared and that some step or declaration makes each column.
-A summary of your own that the run cannot work out stops lint. One of the parent's does not: a project that
+`choicegraph check` checks that each table is declared and that some step or declaration makes each column.
+A summary of your own that the run cannot work out stops `check`. One of the parent's does not: a project that
 runs fewer steps than its parent (no trips, say) leaves out each parent summary that reads a column no step
-of its run makes, and lint and the run say which, and why. Lint also warns when your file writes again a
+of its run makes, and `check` and the run say which, and why. `check` also warns when your file writes again a
 summary that one of the parent's Python summaries takes, since that summary then gets your table.
 
 ## Targets
@@ -136,7 +136,7 @@ The CSV has the summary's group columns (a share's `within:` columns and its `sh
 `hi` of a distribution's bins), then `target`. It may have `tolerance` (that row's own, blank for the
 target's), `n` (the observations behind the value: a row is then held [no tighter than they can
 say](../calibration-targets.md#how-sure-is-a-target)), `use` (`no`: shown, and not counted) and `note`. A group with no row has no target, so a target
-can be for a few rows of a summary. `choicegraph lint` checks the file against the summary.
+can be for a few rows of a summary. `choicegraph check` checks the file against the summary.
 
 Every run of a project with targets prints a line for each and writes
 `outputs/<package>/targets/<name>.csv`:

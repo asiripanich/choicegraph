@@ -123,14 +123,6 @@ def test_a_scenario_that_starts_from_another_is_read_against_that_ones_run(city)
     assert below == set(things)
 
 
-def test_places_to_carry_on_from_leave_the_memory_and_the_blocks_to_themselves(city):
-    got = plan(city, "base", "scenario/dearer", checkpoint="all", cores="2")
-    assert got["commands"][0] == "choicegraph run . --cores 2 --checkpoint all"
-    for more in ({"memory": "8"}, {"workers": "2"}):
-        with pytest.raises(SpecError, match="goes in one piece, so leave Memory and Blocks at once empty"):
-            plan(city, checkpoint="all", **more)
-
-
 @pytest.mark.parametrize(
     ("boxes", "said"),
     [
@@ -145,7 +137,7 @@ def test_places_to_carry_on_from_leave_the_memory_and_the_blocks_to_themselves(c
         ({"sample": "many"}, "Households: a number, a share such as 10%, ids such as [12, 15], or all, not 'many'"),
         ({"sample": "--out"}, "Households: "),
         ({"seed": "-1"}, "Random seed: a whole number, 0 or more, not '-1'"),
-        ({"seeds": "0"}, "Again with other seeds: a whole number, 1 or more, not '0'"),
+        ({"seeds": "0"}, "Runs with other seeds: a whole number, 1 or more, not '0'"),
         ({"memory": "--out /etc"}, "Memory: GB such as 8, or a share such as 80%, not '--out/etc'"),
         ({"workers": "2 --no-save"}, "Blocks at once: a whole number, 1 or more, or auto, not '2 --no-save'"),
         ({"cores": "all"}, "Processor cores: a whole number, 1 or more, not 'all'"),
@@ -206,8 +198,10 @@ def test_a_browser_tab_makes_one_run_at_a_time(city):
         "choicegraph run . --scenario dearer --sample 50",
         "choicegraph run . --scenario fewer --sample 50",
     ]
-    for more in ({"seeds": "2"}, {"cores": "2"}, {"at_once": "2"}, {"things": ["study/how_sure"]}):
-        with pytest.raises(SpecError, match="a browser tab has one process"):
+    seeded = asked(city, {**these, "seeds": "3"}, several=False)  # each with its seeds, one scenario at a time
+    assert [c.count for c in seeded] == [3, 3, 3] and seeded[0].typed == "choicegraph run . --sample 50 --seeds 3"
+    for more in ({"cores": "2"}, {"at_once": "2"}, {"things": ["study/how_sure"]}):
+        with pytest.raises(SpecError, match="the no-install version has one process"):
             asked(city, {**these, **more}, several=False)
 
 
@@ -221,7 +215,7 @@ def test_the_form_lists_what_can_be_ticked_and_what_an_empty_box_means(city):
     assert (study["id"], study["says"], study["draws"]) == ("study/how_sure", "How far could it be off?", 2)
     held = commands.holds(decl)
     assert held["base"] == "base" and held["options"].items() >= {"households": "3000", "firms": "2000"}.items()
-    assert (held["sample"], held["seed"], held["memory"], held["checkpoint"]) == ("all", "42", "automatic", False)
+    assert (held["sample"], held["seed"], held["memory"], held["checkpoint"]) == ("all", "42", "automatic", "auto")
     (city / "local.yaml").write_text("memory: 12GB\ncores: 2\nsample: 10%\n")
     held = commands.holds(ProjectDecl.load(city))
     assert (held["sample"], held["memory"], held["cores"]) == ("10%", "12 GB", "2")

@@ -2,7 +2,7 @@
 it fits. Every answer is plain JSON (dicts and lists).
 
 A step is named `package.label`, as a saved run names it (core.packages.runplan.step_id). The run order is
-`describe()`'s plan, the one lint and `run` use; whether a step fits is what lint says about it. The files are
+`describe()`'s plan, the one check and `run` use; whether a step fits is what check says about it. The files are
 read again whenever one of the project's own files (or a parent's, through `extends:`) has changed, so an edit
 made by hand or by an agent shows on the next request.
 """
@@ -12,7 +12,7 @@ from __future__ import annotations
 import hashlib
 import re
 import threading
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Collection, Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from functools import partial
@@ -34,19 +34,23 @@ from .step_settings import settings_of, starter_value
 from .words import Words, plain_name, words_for
 
 PRICES = "shadow_pricing"  # the setting of a step that says how its spec's shadow prices are found
+BESIDE = ("calibrations", "estimations")  # the folders of settings that the run does not read
 _GONE = object()  # Workspace._order: the project's own steps: has no entry for the step
 
 if TYPE_CHECKING:
-    from ..core.lint.graph import SystemGraph
-    from ..core.lint.problems import Problem
-    from ..core.lint.ready import ToGet
+    from ..core.check.graph import SystemGraph
+    from ..core.check.problems import Problem
+    from ..core.check.ready import ToGet
     from ..core.packages.decl import Declarations, PackageDecl, StepDecl
     from ..core.packages.step_changes import Names
+    from ..core.project import Project
     from ..core.settings.project_decl import ProjectDecl
     from . import parts
     from .child import Child
     from .given import Given
+    from .history import Item
     from .model import ModelView
+    from .number_table import Naming
     from .parts import Meaning, Part
     from .promotion import Turned
     from .specification_terms import Specified
@@ -81,17 +85,35 @@ OPS = {
 class _Loaded:
     decl: "ProjectDecl"
     declarations: "Declarations"
-    graph: "SystemGraph"  # lint's answer: the plan, the steps' nodes, what reads what, the problems
+    graph: "SystemGraph"  # check's answer: the plan, the steps' nodes, what reads what, the problems
     ids: dict[str, tuple[str, int]]  # package.label -> (package, index)
     words: Words  # plain names, from the extensions the project's packages are of
     _names: "dict[str, Names] | None" = None
     _files: dict[Path, list[str]] | None = None
+    _readers: dict[Path, dict[str, list[str]]] | None = None
     _writers: dict[str, list[str]] | None = None
     _listed: dict[str, set[str]] = field(default_factory=dict)  # a package -> Workspace.lists' answer for it
     given: "Given | None" = None  # what coefficients: says (given.py), once it is asked for
     _below: dict | None = None
     _things: list[dict] | None = None
     _choose: list[str] | None = None
+    _project: "Project | None" = None
+    _numbers: "list[Item] | None" = None  # the numbers that differ from the starter's (history.py)
+    named: "dict[str, Naming]" = field(default_factory=dict)  # a model -> what its numbers are called (number_table.py)
+    _once: threading.RLock = field(default_factory=threading.RLock)  # held while `project` makes it
+
+    def project(self) -> "Project":
+        """The project with no data read, for questions that change nothing of it: it is made once, and so are its models."""
+        with self._once:
+            if self._project is None:
+                from ..core.calibration import calibrate
+                from ..core.project import Project
+
+                self._project = Project(self.decl, None, build=False, graph=self.graph)
+                with suppress(ChoicegraphError):  # one that does not read is said by whoever asks for it
+                    for _, _, step in calibrate._model_steps(self._project):
+                        self._project._compiled(step)
+            return self._project
 
     def things(self) -> list[dict]:
         """What the Run form can tick: the project as it is, its scenarios and its studies (commands.things)."""
@@ -107,7 +129,7 @@ class _Loaded:
             packages, found = self.declarations.packages, {}
             for package, i in self.graph.plan.steps:
                 step = packages[package].steps[i]
-                with suppress(ChoicegraphError):  # a model that does not read is one of lint's problems
+                with suppress(ChoicegraphError):  # a model that does not read is one of check's problems
                     if step.micro_only(self.declarations):
                         found[step.label] = True
             self._choose = list(found)
@@ -121,6 +143,20 @@ class _Loaded:
             self._files = files_of(ws, self)
             ws.session.steps_of.update(self._files)
         return self._files
+
+    def readers(self) -> dict[Path, dict[str, list[str]]]:
+        """Coefficients file -> name -> the steps that read it, as check counts them."""
+        if self._readers is None:
+            from ..core.check.unread import row_readers
+            from ..core.steps.step_checks import BAD_SPEC
+
+            models = []
+            for package, pkg in self.declarations.packages.items():
+                for step in pkg.models:
+                    with suppress(*BAD_SPEC):  # one of check's problems
+                        models.append((f"{package}.{step.label}", step.load()))
+            self._readers = row_readers(models)
+        return self._readers
 
     def below(self) -> dict:
         """What project.yaml of the project that this one extends says, over those it extends itself; {} for none."""
@@ -160,13 +196,13 @@ class _State:
     signature: str  # of its files
     error: str | None = None  # project.yaml or a package could not be read at all
     loaded: _Loaded | None = None  # None when error is set
-    checked: bool = True  # False: read again after an edit, with lint's answer from before it
+    checked: bool = True  # False: read again after an edit, with check's answer from before it
     lacks: "list[ToGet]" = field(default_factory=list)  # what a run needed and did not find when it was read
 
 
 @dataclass
 class _Fault:
-    """One of lint's problems."""
+    """One of check's problems."""
 
     text: str
     steps: list[str]  # the steps to mend it in
@@ -206,9 +242,9 @@ class Workspace:
         ] = {}  # the same -> (its files, what its fit found), for the list of them
         self._state: _State | None = None
         self._folders: list[Path] = [self.root]
-        self._answering = False  # in an edit: its answer may come before lint has checked the project again
+        self._answering = False  # in an edit: its answer may come before check has checked the project again
         self._lock = threading.RLock()  # held while the files are read, and from reading to writing in an edit
-        self._checking = threading.Lock()  # held while lint checks the project after an edit; never inside _lock
+        self._checking = threading.Lock()  # held while check checks the project after an edit; never inside _lock
         self.session = Session()  # what the app has written, to show as lines and to undo
         self.turned: Turned | None = None  # a scenario that the app made the project, until it is another's turn
         from .against import Against
@@ -225,19 +261,31 @@ class Workspace:
     # ------------------------------------------------------------------ reading
     def signature(self) -> str:
         """Changes when any config file of the project, or of a project it extends, changes, and when something that a run
-        needs arrives: lint then reads the input files' columns."""
+        needs arrives: check then reads the input files' columns."""
         state = self._state
         return _stamp(self._files_signature(), self._lacks(state.loaded if state is not None else None))
 
-    def _files_signature(self) -> str:
+    def as_read(self) -> str:
+        """The signature of the project as it was last read: after an edit, the one with what the edit wrote."""
+        with self._lock:
+            state = self._current()
+            return _stamp(state.signature, state.lacks)
+
+    def _files_signature(self, without: Collection[Path] = ()) -> str:
         h = hashlib.sha1()
         for p in self._watched():
+            if p in without:
+                continue
             try:
                 st = p.stat()
             except OSError:
                 continue
             h.update(f"{p}\0{st.st_mtime_ns}\0{st.st_size}\n".encode())
         return h.hexdigest()
+
+    def _beside(self, path: Path) -> bool:
+        """Whether a file is of one of the project's calibrations or estimations, which no step of the run reads."""
+        return path.is_relative_to(self.root) and path.relative_to(self.root).parts[0] in BESIDE
 
     def changed_since(self, when: float) -> bool:
         """Whether a config file of the project, or of one it extends, was written after `when`."""
@@ -250,7 +298,7 @@ class Workspace:
     def _lacks(self, loaded: _Loaded | None) -> "list[ToGet]":
         """What a run needs and does not find now, whenever the project was read. While the app brings some of it, what it lacked
         before: a file that is there by then may not be whole yet."""
-        from ..core.lint.ready import to_get
+        from ..core.check.ready import to_get
 
         if self.getting.running():
             return self.getting.lacks
@@ -268,7 +316,7 @@ class Workspace:
             yield from settings_files(folder, runs)
 
     def state(self) -> _State:
-        """The project as its files are now. After an edit, lint checks it again here; an edit meanwhile doesn't wait."""
+        """The project as its files are now. After an edit, check checks it again here; an edit meanwhile doesn't wait."""
         with self._lock:
             state = self._current()
             if state.checked or self._answering:
@@ -306,8 +354,8 @@ class Workspace:
         return ProjectDecl.load(self.root, flow=self.flow)
 
     def _reread(self) -> None:
-        """After an edit: the files as they are now, with lint's answer from before it, so that the edit shows at once;
-        the next question has lint check the project again. An edit of the steps themselves is read whole."""
+        """After an edit: the files as they are now, with check's answer from before it, so that the edit shows at once;
+        the next question has the project checked again. An edit of the steps themselves is read whole."""
         old = self._state.loaded if self._state is not None else None
         self._state = None  # unless the files read below, the whole reading says what is wrong
         if old is None:
@@ -324,7 +372,7 @@ class Workspace:
 
     @contextmanager
     def _at_once(self) -> Iterator[None]:
-        """Inside the block, holding the lock, what an edit answers with may be from before lint's next check."""
+        """Inside the block, holding the lock, what an edit answers with may be from before check's next check."""
         with self._lock:
             before, self._answering = self._answering, True  # one such block may stand in another
             try:
@@ -339,7 +387,7 @@ class Workspace:
             yield
 
     def _read(self, sig: str) -> _State:
-        from ..core.lint.graph import describe
+        from ..core.check.graph import describe
         from ..core.packages.runplan import step_id
 
         try:
@@ -350,7 +398,7 @@ class Workspace:
             return _State(sig, error=self._unreadable() or str(exc))
         except (SpecError, OSError, KeyError, ValueError, TypeError) as exc:
             return _State(sig, error=shorter(str(exc), self.root))
-        if any(NOT_YAML in p for p in graph.problems):  # lint goes on without the file; the page keeps what it shows
+        if any(NOT_YAML in p for p in graph.problems):  # check goes on without the file; the page keeps what it shows
             return _State(sig, error=self._unreadable() or graph.problems[0])
         folders = [Path(root) for p in declarations.packages.values() for root in p.roots]
         try:
@@ -388,7 +436,7 @@ class Workspace:
         return p.as_posix()
 
     def _faults(self, loaded: _Loaded) -> list[_Fault]:
-        """Lint's problems, each once: two steps that use one spec have the same one."""
+        """Check's problems, each once: two steps that use one spec have the same one."""
         graph = loaded.graph
         out: dict[str, _Fault] = {}
         for p in graph.problems:
@@ -434,11 +482,12 @@ class Workspace:
 
     # ------------------------------------------------------------------ answers
     def project(self) -> dict:
-        from . import getting
+        from . import getting, own_folder
 
         s = self.state()
         out: dict = {
             "root": str(self.root),
+            "folder": own_folder.said(self.root),
             "name": self.root.name,
             "error": s.error,
             "signature": _stamp(s.signature, s.lacks),
@@ -515,7 +564,7 @@ class Workspace:
     def graph(self, flow: str | None = None) -> dict:
         """The model system as the Run screen draws it, the id each of its steps has in the app, and what is wrong with
         a step. flow: of another flow of run: than the app shows."""
-        from ..core.lint.render import as_dict
+        from ..core.check.render import as_dict
         from ..core.packages.depends import node_id
 
         if (other := self.on_flow(flow)) is not self:
@@ -547,6 +596,7 @@ class Workspace:
         """One step: where it runs, what it reads and writes, whether it fits, its settings, and its model (the
         spec `file`, a path relative to the step's own spec, else the step's own spec)."""
         from . import numbers
+        from .option_formulas import option_formulas
         from .page import io_tables, sentence
         from .parts import sets_of
         from .sheet import lay_out, nests_of
@@ -618,17 +668,28 @@ class Workspace:
             if not key["written"]:
                 key["source"] = key["standard"]
             key["steps"], key["inputs"] = names_in.sources(key["key"], key["source"])
+        formulas = option_formulas(view, names_in)
         in_words = Vocabulary(names_in, words, [t.text for t in view.terms])
         in_words.mark()
         view.names = names_in.json()
         model = view.to_json()
         model["whose"] = {w: in_words.whose[w] for w in sorted({m.whose for m in names_in.found.values()})}
         model["sheet"] = sheet
+        model["formulas"] = formulas
         model["options"] = [{"code": a, "name": words.name(a, step.label)} for a in view.alternatives]
         model["sets"] = sets_of(view.raw)
         model["brief"] = {k: self._brief(loaded, view.parts, k, v) for k, v in names_in.found.items()}
         model["tree"] = nests_of(view, words, step.label)
         csv = Path(view.coefficients_path).resolve() if view.coefficients_path else None
+        if sheet is not None and csv and sheet.get("unused"):
+            # a row that no term of this spec names may be read all the same: by another step that shares the CSV, or
+            # by this one outside its terms (no other step then)
+            read = loaded.readers().get(csv, {})
+            names = {i: view.rows[i].name for i in sheet["unused"]}
+            sheet["elsewhere"] = [
+                {"row": i, "steps": [s for s in read[n] if s != step_id]} for i, n in names.items() if n in read
+            ]
+            sheet["unused"] = [i for i, n in names.items() if n not in read]
         belongs = loaded.files(self)
         model["shared_with"] = [s for s in belongs.get(csv, []) if s != step_id] if csv else []
         model["spec_shared_with"] = [s for s in belongs.get(wanted.resolve(), []) if s != step_id]
@@ -703,7 +764,7 @@ class Workspace:
         if len(meaning.parts) == 1:
             return parts[meaning.parts[0]].text
         if meaning.parts and meaning.kind == "attribute":
-            return "a formula for each alternative that has one"
+            return "a formula for each alternative"
         if meaning.column:
             said = column_meaning(loaded.declarations, loaded.words, *meaning.column)
         if not said and meaning.formula:
@@ -821,10 +882,19 @@ class Workspace:
         and does not now, they are taken back at once and refused with the loader's reason. also: raises NotRead when a
         file that the project loads without does not read with them. whole: the files were written as text, and the reason
         says at which line of them."""
-        loaded = self._current().loaded is not None
+        state = self._current()
+        loaded = state.loaded is not None
+        # of a calibration or an estimation alone: no step reads them, so all that was read of the project stays
+        beside = loaded and also is None and all(self._beside(c.path) for c in changes)
+        others = self._files_signature({c.path for c in changes}) if beside else ""
         try:
             with self.session.all_or_nothing(changes):
                 write(changes)
+                if beside and others == self._files_signature({c.path for c in changes}):
+                    state.signature = self._files_signature()
+                    if state.loaded is not None:
+                        state.loaded._things = None  # a study may name an estimation
+                    return
                 self._reread()
                 if loaded and self._current().loaded is None:
                     raise EditError(self._current().error or "the project does not load with it")
@@ -1303,6 +1373,7 @@ class Workspace:
         """The project's own steps: entry of the step once how its shadow prices are found is set to value, taken out
         (`shadow_pricing: null`, no shadow prices) or put back. It goes there whoever owns the step's file: what the
         prices must fit stays in the spec."""
+        from ..core.packages.step_changes import afresh
         from .step_edits import keeping, merge_patch
 
         own = self._own_changes(loaded).get(f"{package}.{step.label}") or {}
@@ -1312,7 +1383,8 @@ class Workspace:
             if not isinstance(value, dict):
                 raise EditError("shadow_pricing is a mapping, such as {method: simulation, max_iterations: 10}")
             if value != (starter or {}):
-                entry[PRICES] = keeping(own.get(PRICES), merge_patch(below, value), value)
+                patch = keeping(own.get(PRICES), merge_patch(below, value), value)
+                entry[PRICES] = value if afresh(patch) else patch  # one that names its method is all there is
         elif op == "unset_setting" and starter is not None:
             entry[PRICES] = None
         return entry
@@ -1374,7 +1446,7 @@ class Workspace:
             return self._flows.setdefault(flow, Workspace(self.root, flow))
 
     def of_flow(self, flow: str) -> dict:
-        """The run order, lint's problems and what a run lacks, of a flow of run:."""
+        """The run order, check's problems and what a run lacks, of a flow of run:."""
         ws = self.on_flow(flow)
         project = ws.project()
         return {
@@ -1509,8 +1581,8 @@ def _table_name(role: str, raw: dict) -> str:
         return (
             f"{('First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh')[n]} person on" if n < 7 else "Others"
         )
-    said = {"member_model": "Each person", "group_option": "Joint tour"}
-    return said.get(role) or (plain_name(role) if role else "Together" if raw.get("interactions") else "")
+    said = {"member_model": "Individual", "group_option": "Joint tour"}
+    return said.get(role) or (plain_name(role) if role else "Interactions" if raw.get("interactions") else "")
 
 
 def _run_of(declarations: "Declarations") -> dict[str, list[tuple]]:
@@ -1528,7 +1600,7 @@ def _is_model(step: "StepDecl") -> bool:
 def _run_row(name: str, meta: dict, size: int | None) -> dict:
     """A saved run in the list the Run and Results screens show. outcome: its status in one word, also for a run of
     several seeds or a study; opens: whether the Results screen has something to show of it; times: whether it has steps
-    of its own, for the Run screen; batch: the kind of a batch of test runs (core.batch), whose question has a page of its own."""
+    of its own, for the Run screen; study: a study, which the Run screen lists as one, not by its runs; whole: whether it ran every step itself, so that its time says how long one takes; batch: the kind of a batch of test runs (core.batch), whose question has a page of its own."""
     from ..core.saved import runs
 
     scenario = meta.get("scenario")
@@ -1543,6 +1615,8 @@ def _run_row(name: str, meta: dict, size: int | None) -> dict:
         # of a study there is nothing to show before it has numbers, and of any other run how far it got
         "opens": outcome != "unreadable" and not batch and ("wanted" not in meta or outcome == "finished"),
         "times": not several and outcome != "unreadable",
+        "study": "wanted" in meta and not batch and outcome != "unreadable",
+        "whole": "carried_on" not in meta,
         "batch": batch,
         "scenario": scenario.get("name") if isinstance(scenario, dict) else scenario,
         "mb": None if size is None else round(size / 1e6, 1),
@@ -1550,7 +1624,7 @@ def _run_row(name: str, meta: dict, size: int | None) -> dict:
 
 
 def shorter(message: str, root: Path) -> str:
-    """A lint message with the project's own paths relative to it."""
+    """A check message with the project's own paths relative to it."""
     return _within(message, str(root), "")
 
 
@@ -1568,12 +1642,12 @@ def _coefficients(pkg, spec: Path, name: str) -> Path | None:
 
 
 def _nodes(loaded: _Loaded) -> dict[str, str]:
-    """A step's node in lint's graph -> its id."""
+    """A step's node in check's graph -> its id."""
     return {f"s:{package}:{index}": sid for sid, (package, index) in loaded.ids.items()}
 
 
 def _feeds(graph, node_id: str, names: dict[str, str]) -> dict:
-    """The steps this one reads from and those that read it, with the columns, from lint's dependencies. names:
+    """The steps this one reads from and those that read it, with the columns, from check's dependencies. names:
     node id -> step id."""
 
     def one(other: str, d) -> dict:

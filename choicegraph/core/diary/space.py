@@ -2,24 +2,22 @@
 all worked out again from the saved run as `choicegraph explain` does (core.saved.asked).
 
     read         every option of a choice; of a zone, among those that the run drew, or among all of them
-    turns        how far a part of the utility must move before the choice is another
     zones_read   what a model knows of the zone its chooser lives or works in
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import ast
+from collections.abc import Collection
 from dataclasses import dataclass
 
-import numpy as np
 import polars as pl
 
-from ...errors import DataError, SpecError
+from ...errors import DataError
 from ...spec import ChoiceModel
 from ..choices.expected import by_simulation, saved_prices
-from ..choices.switch import turning_points
 from ..project import Project
-from ..saved.asked import Asked
+from ..saved.asked import SAME, Asked
 from ..saved.why import CANNOT
 from ..steps.call import ModelCall
 from ..tables import expr as cexpr
@@ -38,17 +36,9 @@ class Space:
     chance: list[float]
     utility: list[float]
     draw: list[float] | None  # the random draw of each in the run; None where it can't be made again, or there was none
+    lost: bool  # the run drew one for each option, and they can't be made again
     parts: dict[str, list[float]]  # a part of the utility (`labels:` of the spec) -> what it adds to each option
     notes: list[str]  # what is not as the run had it
-
-
-@dataclass(frozen=True)
-class Turn:
-    """A part of the utility that changes the choice by itself, with the same random draws."""
-
-    part: str
-    times: float  # how many times as much it counts then: 0.8 for a fifth less
-    option: int  # what is taken then
 
 
 def read(part: Project, model: str, key: int, every_zone: bool = False) -> Space:
@@ -67,13 +57,17 @@ def read(part: Project, model: str, key: int, every_zone: bool = False) -> Space
     rows = rows.sort("prob", descending=True, maintain_order=True)
     parts = found.parts.pivot(on="label", index="place", values="value", aggregate_function="first")
     parts = rows.select("place").join(parts, on="place", how="left", maintain_order="left").fill_null(0.0)
-    drawn = not every_zone and bool(found.choosers["drawn"].all()) and not rows["draw"].null_count()
+    each = not every_zone and not rows["draw"].null_count()  # a random draw for each option
+    # theirs are the run's when the choice wins again, and the utilities are the run's when it has the logged chance again
+    again = bool(found.choosers["drawn"].all()) and abs(found.choosers["taken"][0] - choice["prob"][0]) <= SAME
+    drawn = each and again
     return Space(
         int(rows["place"].arg_min() or 0),
         rows["option"].to_list(),
         rows["prob"].to_list(),
         rows["utility"].to_list(),
         rows["draw"].to_list() if drawn else None,
+        each and not drawn,
         {label: parts[label].to_list() for label in found.parts["label"].unique(maintain_order=True)},
         [] if every_zone else notes,
     )
@@ -81,35 +75,8 @@ def read(part: Project, model: str, key: int, every_zone: bool = False) -> Space
 
 def draws_zones(run: OpenRun, options: Options, model: str) -> bool:
     """Whether the model chooses among a sample of the zones."""
-    spec = _spec(options, model)
+    spec = spec_of(options, model)
     return spec is not None and spec.sample is not None and spec.alternatives_from == run.tables.zones
-
-
-def turns(
-    part: Project, model: str, key: int, its: Space | None = None, says: Callable[[str], str] = str
-) -> tuple[list[Turn], list[str]]:
-    """The parts that change the choice by themselves, the nearest first, and those that do not: each as `read` has it, all of
-    it. A part that is only a constant, or a yes or no, is in neither, as it is no amount. its: the choice, where it has been
-    read. says: the words of a part, which it then goes by here; parts with the same words count for more or less together, as
-    a screen shows them as one. Raises one of CANNOT where the draws of the run can't be made again."""
-    if part.decl.method != "eet":
-        raise SpecError("the run kept no random draws to choose again with (method: eet does)")
-    asked, choice = _asked(part, model, key, "run")
-    found, its = asked.switches(choice, {}, turns=False)[0], its or read(part, model, key)
-    if its.draw is None or not found.choosers["drawn"].all():
-        raise DataError("the random draws of this choice cannot be made again")
-    total, took = np.array([np.add(its.utility, its.draw)]), np.array([its.took])
-    named = {words: np.zeros(total.shape) for words in dict.fromkeys(map(says, found.labels))}
-    for label, adds in its.parts.items():
-        if says(label) in named:
-            named[says(label)] += adds
-    moved = []
-    for words, value in named.items():
-        for times, at in turning_points(total, value, took):
-            if np.isfinite(times[0]):
-                moved.append(Turn(words, float(times[0]), its.options[at[0]]))
-    moved.sort(key=lambda turn: abs(turn.times - 1))
-    return moved, [words for words in named if words not in {turn.part for turn in moved}]
 
 
 def _asked(part: Project, model: str, key: int, sample: str) -> tuple[Asked, pl.DataFrame]:
@@ -151,18 +118,19 @@ class Known:
     values: list[float | None]  # of every zone, in the order of the table
 
 
-def zones_read(run: OpenRun, part: Project, options: Options, model: str, key: int) -> list[Known]:
-    """The numbers of a zone that this model knows of its chooser: how much there is in reach of home, say. Of a model that chooses
-    a zone they are parts of each option, so there are none here."""
-    zones, spec = run.tables.zones, _spec(options, model)
-    if zones is None or spec is None or spec.alternatives_from == zones:
+def zone_columns(run: OpenRun, spec: object, ends: Collection[str]) -> list[tuple[str, str]]:
+    """(the links that lead to a zone, a column of it) of every one that a model reads at a zone of its choosers, in the order they are
+    met. ends: what the spec calls those zones in its `od:`, such as orig."""
+    zones = run.tables.zones
+    if zones is None or not isinstance(spec, ChoiceModel):
         return []
     table, entity = spec.choosers, run.decl.entities[zones]
     has = {name for name, about in entity.attrs.items() if not about.codes} | run.columns.made(zones)
-    found = dict[tuple[str, str], None]()  # (the links to the zone, a column of it), in the order they are met
+    has |= entity.derived.keys() - entity.of_groups
+    found = dict[tuple[str, str], None]()
     for ref in sorted(spec.requires(), key=str):
-        if ref.ns == ORIGIN and ref.name in has and (at := spec.od.get(ORIGIN)) is not None:
-            found[_path(table, at), ref.name] = None
+        if ref.ns in ends and ref.name in has and (at := spec.od.get(ref.ns)) is not None:
+            found[_path(spec, at), ref.name] = None
     derived = {} if spec.prepare is None else spec.prepare.derived
     for formula in derived.values():
         for name in sorted(cexpr.reads(formula).paths) if isinstance(formula, str) else ():
@@ -170,6 +138,17 @@ def zones_read(run: OpenRun, part: Project, options: Options, model: str, key: i
             links = run.decl.resolve_path(table, name, {zones: {column}}) if column in has else None
             if links is not None and links[0] and links[0][-1].target == zones:
                 found[path, column] = None
+    return list(found)
+
+
+def zones_read(run: OpenRun, part: Project, options: Options, model: str, key: int) -> list[Known]:
+    """The numbers of a zone that this model knows of its chooser: how much there is in reach of home, say. Of a model that chooses
+    a zone they are parts of each option, so there are none here."""
+    zones, spec = run.tables.zones, spec_of(options, model)
+    if zones is None or spec is None or spec.alternatives_from == zones:
+        return []
+    table, entity = spec.choosers, run.decl.entities[zones]
+    found = zone_columns(run, spec, (ORIGIN,))
     out, keys = [], run.columns.stored(zones, entity.key) if found else None
     for path, column in found:
         values, zone = run.columns.stored(zones, column), _reached(part, table, key, path)
@@ -179,7 +158,7 @@ def zones_read(run: OpenRun, part: Project, options: Options, model: str, key: i
     return out
 
 
-def _spec(options: Options, model: str) -> ChoiceModel | None:
+def spec_of(options: Options, model: str) -> ChoiceModel | None:
     """The spec of a model as the run has it; None for one of another kind, or one that can't be read."""
     step = options.step(model)
     try:
@@ -189,10 +168,19 @@ def _spec(options: Options, model: str) -> ChoiceModel | None:
     return spec if isinstance(spec, ChoiceModel) else None
 
 
-def _path(table: str, at: object) -> str:
-    """The links that a spec's `orig:` stands for, from its choosers."""
+def zone_of(spec: object, end: str) -> str | None:
+    """The links that lead from the choosers of a model to one end of its `od:`: orig, where they start, or dest."""
+    at = spec.od.get(end) if isinstance(spec, ChoiceModel) else None
+    return None if at is None or not isinstance(spec, ChoiceModel) else _path(spec, at)
+
+
+def _path(spec: ChoiceModel, at: object) -> str:
+    """The links that an end of a spec's `od:` stands for, from its choosers; what `prepare:` only names again is followed."""
     ns, name = getattr(at, "ns", ""), getattr(at, "name", "")
-    return name if ns in ("", "chooser", table) else f"{ns}.{name}"
+    path = name if ns in ("", "chooser", spec.choosers) else f"{ns}.{name}"
+    formula = None if spec.prepare is None else spec.prepare.derived.get(path)
+    tree = cexpr.parse(formula) if isinstance(formula, str) else None
+    return ast.unparse(tree) if isinstance(tree, ast.Name | ast.Attribute) else path
 
 
 def _reached(part: Project, table: str, key: int, path: str) -> int | None:
