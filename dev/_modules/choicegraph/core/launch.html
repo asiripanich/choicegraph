@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/7ee75a61136f39a858f1943e8c5d709b0398ecc5">7ee75a6</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/6690de9e969106a50e1a79c11708b657b0b37f31">6690de9</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -1685,7 +1685,9 @@
 
 <span class="k">def</span><span class="w"> </span><span class="nf">say_extends</span><span class="p">(</span><span class="n">decl</span><span class="p">,</span> <span class="n">say</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span> <span class="o">=</span> <span class="nb">print</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
 <span class="w">    </span><span class="sd">"""The first lines of a run or check about extends: the chain, and every file the project replaces or adds."""</span>
-    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">extends</span><span class="o">.</span><span class="n">report</span><span class="p">(</span><span class="n">decl</span><span class="o">.</span><span class="n">chain</span><span class="p">,</span> <span class="n">decl</span><span class="o">.</span><span class="n">packages</span><span class="p">,</span> <span class="n">decl</span><span class="o">.</span><span class="n">step_changes</span><span class="p">)</span> <span class="o">+</span> <span class="n">coefficient_rows</span><span class="o">.</span><span class="n">said</span><span class="p">(</span><span class="n">decl</span><span class="o">.</span><span class="n">changed_rows</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">line</span> <span class="ow">in</span> <span class="n">extends</span><span class="o">.</span><span class="n">report</span><span class="p">(</span><span class="n">decl</span><span class="o">.</span><span class="n">chain</span><span class="p">,</span> <span class="n">decl</span><span class="o">.</span><span class="n">packages</span><span class="p">,</span> <span class="n">decl</span><span class="o">.</span><span class="n">without_scenario</span><span class="p">()</span><span class="o">.</span><span class="n">step_changes</span><span class="p">)</span> <span class="o">+</span> <span class="n">coefficient_rows</span><span class="o">.</span><span class="n">said</span><span class="p">(</span>
+        <span class="n">decl</span><span class="o">.</span><span class="n">changed_rows</span>
+    <span class="p">):</span>
         <span class="n">say</span><span class="p">(</span><span class="n">line</span><span class="p">)</span>
 </pre></div>
         </article>

@@ -51,6 +51,7 @@ A scenario file holds any of these keys, and only what it changes:
 | `skims:` | the skims | a `skims:` block, which replaces the base's whole; or `times:` alone, which [scales some of the base's](#scale-skims) |
 | `options:` | an option the project has (any other name is an error; what a run keeps, as `save.state`, goes on [the command](cli.md#the-projects-own-options)) | the new value |
 | `groups:` | skims and constants for [one group of people](one-group.md) | as `over_65: {constants: {costPerMile: 9}}` |
+| `steps:` | how [shadow prices](models/shadow-pricing.md#try-another-method) are found, and nothing else of a step | as `school_location: {shadow_pricing: {method: expected}}` |
 | `description:` | nothing | one line saying what the scenario is |
 
 A coefficient is named by its index in brackets, with the alternative last:
@@ -244,7 +245,7 @@ doing.
 So a scenario can't change these keys (`choicegraph check` names the one it finds):
 
 - `seed:` and `method:`, which set the draws.
-- `run:` and steps, which set what is drawn.
+- `run:` and the steps, which set what is drawn. Of a step, only how its shadow prices are found can change.
 - `sample:`, the households a run uses.
 
 ## Memory and time
@@ -290,7 +291,7 @@ Its loop and its shadow prices start from what that run ended on. `--cold` runs 
 
 | Use | When |
 | --- | --- |
-| a scenario | the same model with other numbers or other data: a cost, a fare, a coefficient, a skim set, a [future year](future-years.md) |
+| a scenario | the same model with other numbers or other data: a cost, a fare, a coefficient, a skim set, another shadow pricing method, a [future year](future-years.md) |
 | [the scenario made the project](new-base.md) | the new base for all others: a later year, or a better calibration |
 | [a scenario with `specs:`](other-terms.md) | the same steps with other terms in a model or two |
 | a project that `extends:` the base | another model: other steps or packages |

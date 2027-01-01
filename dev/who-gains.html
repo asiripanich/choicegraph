@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/7ee75a61136f39a858f1943e8c5d709b0398ecc5">7ee75a6</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/6690de9e969106a50e1a79c11708b657b0b37f31">6690de9</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -739,10 +739,11 @@ other reason than the prices, and it blurs who gains. To keep the prices of the 
 <p>The MTC and SANDAG starters find their prices as ActivitySim does, by closing the zones that are full, and that leaves no prices to keep. So first change how they are found, in
 <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, and run the base again:</p>
 <div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">steps</span><span class="p">:</span>
-<span class="w">  </span><span class="nt">activitysim.workplace_location</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">shadow_pricing</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">method</span><span class="p">:</span><span class="w"> </span><span class="nv">expected</span><span class="p p-Indicator">,</span><span class="nt"> fail_threshold</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">}}</span>
-<span class="w">  </span><span class="nt">activitysim.school_location</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">shadow_pricing</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">method</span><span class="p">:</span><span class="w"> </span><span class="nv">expected</span><span class="p p-Indicator">,</span><span class="nt"> fail_threshold</span><span class="p">:</span><span class="w"> </span><span class="nv">null</span><span class="p p-Indicator">}}</span>
+<span class="w">  </span><span class="nt">activitysim.workplace_location</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">shadow_pricing</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">method</span><span class="p">:</span><span class="w"> </span><span class="nv">expected</span><span class="p p-Indicator">}}</span>
+<span class="w">  </span><span class="nt">activitysim.school_location</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">shadow_pricing</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">method</span><span class="p">:</span><span class="w"> </span><span class="nv">expected</span><span class="p p-Indicator">}}</span>
 </pre></div>
 </div>
+<p>Both runs must find their prices by the same method, so a scenario that <a class="reference internal" href="models/shadow-pricing.html#try-another-method"><span class="std std-ref">tries another one</span></a> can't be compared here.</p>
 <p>To keep the prices in every scenario, put <code class="docutils literal notranslate"><span class="pre">options:</span> <span class="pre">{keep_shadow_prices:</span> <span class="pre">true}</span></code> there too. Keep them when costs and times change. When jobs or homes move, let the scenario find its own.</p>
 </section>
 <section id="say-what-a-dollar-is-worth">

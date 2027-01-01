@@ -127,6 +127,23 @@ When the data or the code changed since, every step runs, and the first line say
 
 **Try it:** [What a scenario takes from its base](../scenario-reuse.md).
 
+## Try another way to fill schools and jobs
+
+Shadow prices send students where there are school places, and workers where there are jobs. A scenario can now find them by another method, so you can compare methods in one project:
+
+```yaml
+# scenarios/expected_prices.yaml
+steps:
+  school_location: {shadow_pricing: {method: expected}}
+```
+
+```{clips} another-shadow-method
+```
+
+`choicegraph compare` and the app say that the two runs used different methods. For a study, or a run on some of the households, we recommend `expected`: the results depend much less on luck.
+
+**Try it:** [Try another method](../models/shadow-pricing.md#try-another-method).
+
 ## Carry on a large run
 
 Changed the last steps of a large model? Save checkpoints while the run uses every core, and start the next run where your change begins.

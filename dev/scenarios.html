@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/7ee75a61136f39a858f1943e8c5d709b0398ecc5">7ee75a6</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/6690de9e969106a50e1a79c11708b657b0b37f31">6690de9</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -592,7 +592,11 @@ and every sentence is also on screen. <a href="videos.html">All videos</a></figc
 <td><p>skims and constants for <a class="reference internal" href="one-group.html"><span class="std std-doc">one group of people</span></a></p></td>
 <td><p>as <code class="docutils literal notranslate"><span class="pre">over_65:</span> <span class="pre">{constants:</span> <span class="pre">{costPerMile:</span> <span class="pre">9}}</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">description:</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">steps:</span></code></p></td>
+<td><p>how <a class="reference internal" href="models/shadow-pricing.html#try-another-method"><span class="std std-ref">shadow prices</span></a> are found, and nothing else of a step</p></td>
+<td><p>as <code class="docutils literal notranslate"><span class="pre">school_location:</span> <span class="pre">{shadow_pricing:</span> <span class="pre">{method:</span> <span class="pre">expected}}</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">description:</span></code></p></td>
 <td><p>nothing</p></td>
 <td><p>one line saying what the scenario is</p></td>
 </tr>
@@ -904,7 +908,7 @@ doing.</p>
 <p>So a scenario can't change these keys (<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">check</span></code> names the one it finds):</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">seed:</span></code> and <code class="docutils literal notranslate"><span class="pre">method:</span></code>, which set the draws.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">run:</span></code> and steps, which set what is drawn.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">run:</span></code> and the steps, which set what is drawn. Of a step, only how its shadow prices are found can change.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">sample:</span></code>, the households a run uses.</p></li>
 </ul>
 </section>
@@ -949,7 +953,7 @@ all of them. A scenario waits for the one that it <a class="reference internal" 
 </thead>
 <tbody>
 <tr class="row-even"><td><p>a scenario</p></td>
-<td><p>the same model with other numbers or other data: a cost, a fare, a coefficient, a skim set, a <a class="reference internal" href="future-years.html"><span class="std std-doc">future year</span></a></p></td>
+<td><p>the same model with other numbers or other data: a cost, a fare, a coefficient, a skim set, another shadow pricing method, a <a class="reference internal" href="future-years.html"><span class="std std-doc">future year</span></a></p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="new-base.html"><span class="std std-doc">the scenario made the project</span></a></p></td>
 <td><p>the new base for all others: a later year, or a better calibration</p></td>

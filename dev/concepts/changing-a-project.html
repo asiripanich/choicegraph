@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/7ee75a61136f39a858f1943e8c5d709b0398ecc5">7ee75a6</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/6690de9e969106a50e1a79c11708b657b0b37f31">6690de9</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -510,7 +510,7 @@ from the extension's step of that name.</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">steps:</span></code> does not change a model's spec, with one exception: <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> changes how the prices are found (<code class="docutils literal notranslate"><span class="pre">method:</span></code>,
 <code class="docutils literal notranslate"><span class="pre">max_iterations:</span></code> and the <a class="reference internal" href="../models/shadow-pricing.html"><span class="std std-doc">other settings</span></a>). What the prices fit, and the rest of the spec, change in the
-file only.</p>
+file only. A <code class="docutils literal notranslate"><span class="pre">method:</span></code> starts from its own defaults, so the settings of the method before it are gone.</p>
 <p>When two packages have a step of the same name, write the package too: <code class="docutils literal notranslate"><span class="pre">activitysim.school_location</span></code>. The long name is always
 right, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">config</span></code> and error messages use it.</p>
 <p>Steps are taken out, moved and added in the order that <code class="docutils literal notranslate"><span class="pre">steps:</span></code> has them. A name that is no step and adds none is an error, and

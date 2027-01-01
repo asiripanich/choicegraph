@@ -1,0 +1,29 @@
+<svg font-family="Inter, system-ui, sans-serif" font-size="13" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 300" role="img" aria-label="Students of 10,000 Bay Area households by shadow pricing method, over four seeds. At a school 50 or more miles away: no shadow prices 0.1%, simulation 3.8 to 9.8%, daysim 0.1 to 0.3%, ctramp 0.2%, expected 0.7 to 1.1%. In a district without room for them: no shadow prices 9.4 to 9.9%, simulation 12.6 to 13.8%, daysim 3.8 to 5.0%, ctramp 3.9 to 5.1%, expected 2.5 to 2.9%.">
+
+<text font-weight="600" fill="var(--cg-ink, #17141f)" x="150" y="24">At a school 50 or more miles away</text><text font-size="12" fill="var(--cg-mid, #5e596b)" x="150" y="42">share of students, less is better</text>
+<line stroke="var(--cg-line, #e6e3ec)" x1="150" y1="56" x2="150" y2="246"/><text font-size="12" fill="var(--cg-mid, #5e596b)" x="150" y="264" text-anchor="middle">0%</text>
+<line stroke="var(--cg-line, #e6e3ec)" x1="225" y1="56" x2="225" y2="246"/><text font-size="12" fill="var(--cg-mid, #5e596b)" x="225" y="264" text-anchor="middle">5%</text>
+<line stroke="var(--cg-line, #e6e3ec)" x1="300" y1="56" x2="300" y2="246"/><text font-size="12" fill="var(--cg-mid, #5e596b)" x="300" y="264" text-anchor="middle">10%</text>
+<line stroke="var(--cg-line, #e6e3ec)" x1="375" y1="56" x2="375" y2="246"/><text font-size="12" fill="var(--cg-mid, #5e596b)" x="375" y="264" text-anchor="middle">15%</text>
+<text font-weight="600" fill="var(--cg-ink, #17141f)" x="470" y="24">More than their district has room for</text><text font-size="12" fill="var(--cg-mid, #5e596b)" x="470" y="42">share of students, less is better</text>
+<line stroke="var(--cg-line, #e6e3ec)" x1="470" y1="56" x2="470" y2="246"/><text font-size="12" fill="var(--cg-mid, #5e596b)" x="470" y="264" text-anchor="middle">0%</text>
+<line stroke="var(--cg-line, #e6e3ec)" x1="545" y1="56" x2="545" y2="246"/><text font-size="12" fill="var(--cg-mid, #5e596b)" x="545" y="264" text-anchor="middle">5%</text>
+<line stroke="var(--cg-line, #e6e3ec)" x1="620" y1="56" x2="620" y2="246"/><text font-size="12" fill="var(--cg-mid, #5e596b)" x="620" y="264" text-anchor="middle">10%</text>
+<line stroke="var(--cg-line, #e6e3ec)" x1="695" y1="56" x2="695" y2="246"/><text font-size="12" fill="var(--cg-mid, #5e596b)" x="695" y="264" text-anchor="middle">15%</text>
+<text text-anchor="end" fill="var(--cg-ink, #17141f)" x="138" y="81">no shadow prices</text>
+<rect fill="var(--cg-focus, #6d28e8)" x="151.5" y="69" width="5.0" height="14" rx="3"/><text font-size="12" fill="var(--cg-mid, #5e596b)" x="164.5" y="80">0.1%</text>
+<rect fill="var(--cg-focus, #6d28e8)" x="611.0" y="69" width="7.5" height="14" rx="3"/><text font-size="12" fill="var(--cg-mid, #5e596b)" x="626.5" y="80">9.4 to 9.9%</text>
+<text text-anchor="end" fill="var(--cg-ink, #17141f)" x="138" y="119">simulation</text>
+<rect fill="var(--cg-focus, #6d28e8)" x="207.0" y="107" width="90.0" height="14" rx="3"/><text font-size="12" fill="var(--cg-mid, #5e596b)" x="305.0" y="118">3.8 to 9.8%</text>
+<rect fill="var(--cg-focus, #6d28e8)" x="659.0" y="107" width="18.0" height="14" rx="3"/><text font-size="12" fill="var(--cg-mid, #5e596b)" x="651.0" y="118" text-anchor="end">12.6 to 13.8%</text>
+<text text-anchor="end" fill="var(--cg-ink, #17141f)" x="138" y="157">daysim</text>
+<rect fill="var(--cg-focus, #6d28e8)" x="151.5" y="145" width="5.0" height="14" rx="3"/><text font-size="12" fill="var(--cg-mid, #5e596b)" x="164.5" y="156">0.1 to 0.3%</text>
+<rect fill="var(--cg-focus, #6d28e8)" x="527.0" y="145" width="18.0" height="14" rx="3"/><text font-size="12" fill="var(--cg-mid, #5e596b)" x="553.0" y="156">3.8 to 5.0%</text>
+<text text-anchor="end" fill="var(--cg-ink, #17141f)" x="138" y="195">ctramp</text>
+<rect fill="var(--cg-focus, #6d28e8)" x="153.0" y="183" width="5.0" height="14" rx="3"/><text font-size="12" fill="var(--cg-mid, #5e596b)" x="166.0" y="194">0.2%</text>
+<rect fill="var(--cg-focus, #6d28e8)" x="528.5" y="183" width="18.0" height="14" rx="3"/><text font-size="12" fill="var(--cg-mid, #5e596b)" x="554.5" y="194">3.9 to 5.1%</text>
+<text text-anchor="end" fill="var(--cg-ink, #17141f)" x="138" y="233">expected</text>
+<rect fill="var(--cg-focus, #6d28e8)" x="160.5" y="221" width="6.0" height="14" rx="3"/><text font-size="12" fill="var(--cg-mid, #5e596b)" x="174.5" y="232">0.7 to 1.1%</text>
+<rect fill="var(--cg-focus, #6d28e8)" x="507.5" y="221" width="6.0" height="14" rx="3"/><text font-size="12" fill="var(--cg-mid, #5e596b)" x="521.5" y="232">2.5 to 2.9%</text>
+<text font-size="12" fill="var(--cg-mid, #5e596b)" x="150" y="288">Each bar goes from the lowest to the highest of four runs that differ only by their seed.</text>
+</svg>

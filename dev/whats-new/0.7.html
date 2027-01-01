@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/7ee75a61136f39a858f1943e8c5d709b0398ecc5">7ee75a6</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/6690de9e969106a50e1a79c11708b657b0b37f31">6690de9</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -647,6 +647,23 @@ saved run and starts none. The traffic is made up, to learn from, so it says not
 </div>
 <p><strong>Try it:</strong> <a class="reference internal" href="../scenario-reuse.html"><span class="std std-doc">What a scenario takes from its base</span></a>.</p>
 </section>
+<section id="try-another-way-to-fill-schools-and-jobs">
+<h2>Try another way to fill schools and jobs<a class="headerlink" href="#try-another-way-to-fill-schools-and-jobs" title="Link to this heading">¶</a></h2>
+<p>Shadow prices send students where there are school places, and workers where there are jobs. A scenario can now find them by another method, so you can compare methods in one project:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># scenarios/expected_prices.yaml</span>
+<span class="nt">steps</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">school_location</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">shadow_pricing</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">method</span><span class="p">:</span><span class="w"> </span><span class="nv">expected</span><span class="p p-Indicator">}}</span>
+</pre></div>
+</div>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../models/shadow-pricing.html#try-another-method" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/440600db40d19b68fa085bd1fff1c752ccdf70ba/videos/another-shadow-method.mp4" aria-label="Play the video: Try another shadow pricing method, 1:15">
+<img src="../_static/video/another-shadow-method.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Try another shadow pricing method</strong> <span>1:15</span></figcaption></figure>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code> and the app say that the two runs used different methods. For a study, or a run on some of the households, we recommend <code class="docutils literal notranslate"><span class="pre">expected</span></code>: the results depend much less on luck.</p>
+<p><strong>Try it:</strong> <a class="reference internal" href="../models/shadow-pricing.html#try-another-method"><span class="std std-ref">Try another method</span></a>.</p>
+</section>
 <section id="carry-on-a-large-run">
 <h2>Carry on a large run<a class="headerlink" href="#carry-on-a-large-run" title="Link to this heading">¶</a></h2>
 <p>Changed the last steps of a large model? Save checkpoints while the run uses every core, and start the next run where your change begins.</p>
@@ -877,6 +894,7 @@ change. The group that you count stays when you go from one to the next.</p>
 <li><a class="reference internal" href="#set-up-a-big-computer-once">Set up a big computer once</a></li>
 <li><a class="reference internal" href="#know-what-a-run-takes">Know what a run takes</a></li>
 <li><a class="reference internal" href="#scenarios-run-only-what-they-change">Scenarios run only what they change</a></li>
+<li><a class="reference internal" href="#try-another-way-to-fill-schools-and-jobs">Try another way to fill schools and jobs</a></li>
 <li><a class="reference internal" href="#carry-on-a-large-run">Carry on a large run</a></li>
 <li><a class="reference internal" href="#ask-a-chat-who-gains">Ask a chat who gains</a></li>
 <li><a class="reference internal" href="#choose-how-a-choice-is-drawn">Choose how a choice is drawn</a></li>
