@@ -36,13 +36,13 @@ Connect your project to an [AI chat](https://cg.amarin.dev/stable/ai-chat.html#w
 1. Tick a run beside the base. With several, buttons above the table pick one.
 2. **Group by** takes any column of the households or their people, such as the number of cars or the age. A column with many values is cut into up to five ranges.
    A scenario [for some people alone](one-group.md) starts with a line for each of its groups and one for everybody else.
-3. [Filters and segments](ui-results.md#filters-and-segments) keep some of the households or people. A filter on tours or trips is refused, as a gain is of a person's whole day.
+3. [Filters and segments](https://cg.amarin.dev/stable/ui-results.html#filters-and-segments) keep some of the households or people. A filter on tours or trips is refused, as a gain is of a person's whole day.
 
 **On a map** shows where the people live who gain and lose:
 
 ![The same change on a map of 34 districts by where people live: the darkest orange, more than $6 a day, in four districts at the edge of the region, and a list of the largest losses beside it](https://cg.amarin.dev/stable/_images/ui-gains-map.png)
 
-Blue areas gain and orange ones lose, and the darker, the more. [Where it changes, on a map](ui-map.md) says how to pick larger or smaller areas.
+Blue areas gain and orange ones lose, and the darker, the more. [Where it changes, on a map](https://cg.amarin.dev/stable/ui-map.html) says how to pick larger or smaller areas.
 
 ## On the command line
 
@@ -78,7 +78,7 @@ The table is written to `runs/NAME/compare/benefits.csv`, with the low and high 
 
 ## What a run needs
 
-1. **`method: eet`** in both runs. It gives each person the same [random numbers](packages.md) for the same option, so that the difference between the runs is the
+1. **`method: eet`** in both runs. It gives each person the same [random numbers](https://cg.amarin.dev/stable/concepts/packages.html) for the same option, so that the difference between the runs is the
    scenario's. The MTC and SANDAG starters say `method: monte_carlo`, as ActivitySim does, so put `method: eet` in your `project.yaml`. With `monte_carlo` the benefit would come
    out too low, and choicegraph gives none.
 2. **The same households and the same seed** in both runs. A [future year](future-years.md) has other households than today, so ask who gains from a policy of that year: it stands

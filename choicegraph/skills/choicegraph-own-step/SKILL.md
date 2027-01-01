@@ -1,6 +1,6 @@
 ---
 name: choicegraph-own-step
-description: Add your own code to a choicegraph project - a Python step, a summary, or a new kind of model in an extension. Use when a model or calculation is not one of the shipped steps, when a step must read or write columns, when a run in blocks refuses a step, or when porting Python from an ActivitySim extensions/ folder.
+description: Add your own code to a choicegraph project - a Python step, a summary (a table that every run writes), or a new kind of model in an extension. Use when a model or calculation is not one of the shipped steps, when a step must read or write columns, when a run in blocks refuses a step, or when porting Python from an ActivitySim extensions/ folder.
 ---
 
 # Write your own step in a choicegraph project
@@ -180,6 +180,8 @@ that solves for it). A model whose ActivitySim code is only a logit is not code 
 a CSV (the `choicegraph-specs` skill).
 
 ## Tell the user
+
+Tell counts and ranges, not rows: households and persons can be records of real people, and what you print goes to the company that runs your model.
 
 Say which files you added or changed, what `check` said, what the small run made (rows and the new
 column's range), and whether you tried `--blocks 2`. A step that passes `check` has not been run.

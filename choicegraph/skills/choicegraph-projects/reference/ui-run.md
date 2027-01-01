@@ -8,7 +8,7 @@ This page shows how to start runs, read the graph of the model, set the limits o
 **Coming from ActivitySim:** the form stands for a script with an `activitysim run -c ... -o ...` line for each scenario.
 
 
-Also see [Estimate](ui-estimate.md) and [Validate](validation.md#in-the-app).
+Also see [Estimate](https://cg.amarin.dev/stable/ui-estimate.html) and [Validate](https://cg.amarin.dev/stable/validation.html#in-the-app).
 
 ## Start a run
 
@@ -20,11 +20,11 @@ Also see [Estimate](ui-estimate.md) and [Validate](validation.md#in-the-app).
 | You tick | What it makes |
 |---|---|
 | **The project as it is** | one run, `base` |
-| **a [scenario](scenarios.md)** | one run with its changes, under its own name |
-| **a [study](ui-studies.md#run-it)** | many runs, each with other numbers: the form says how many. It keeps the ones that are there already |
+| **a [scenario](https://cg.amarin.dev/stable/scenarios.html)** | one run with its changes, under its own name |
+| **a [study](https://cg.amarin.dev/stable/ui-studies.html#run-it)** | many runs, each with other numbers: the form says how many. It keeps the ones that are there already |
 
-What a scenario [starts from](future-years.md), most often the project as it is, goes first: the scenario runs [only the steps from its change on](scenario-reuse.md)
-and is compared with it. Several scenarios go [at the same time](scenarios.md#memory-and-time) where memory and cores allow.
+What a scenario [starts from](https://cg.amarin.dev/stable/future-years.html), most often the project as it is, goes first: the scenario runs [only the steps from its change on](https://cg.amarin.dev/stable/scenario-reuse.html)
+and is compared with it. Several scenarios go [at the same time](https://cg.amarin.dev/stable/scenarios.html#memory-and-time) where memory and cores allow.
 
 **An empty box means as the project says**, which stands in it in grey. What holds for every run is on [the Project tab](ui-project.md).
 
@@ -34,7 +34,7 @@ and is compared with it. Several scenarios go [at the same time](scenarios.md#me
 | **Flow** | shown when the project has several. The graph and the check follow your choice |
 | **Households** | a number, a share such as `10%`, or [some of them](inputs.md#run-on-a-sample) |
 | **Random seed** | another one makes other draws |
-| **Runs with other seeds** | how many runs of each. One run is enough for [most ranges](how-sure.md#when-to-run-several-seeds); the roads and the matrices need several |
+| **Runs with other seeds** | how many runs of each. One run is enough for [most ranges](https://cg.amarin.dev/stable/how-sure.html#when-to-run-several-seeds); the roads and the matrices need several |
 | **Memory, cores, checkpoints** | what this computer gives the runs. [A run picks it by itself](workers-memory-chunks.md#what-a-run-picks). **Checkpoints** keeps a [checkpoint](https://cg.amarin.dev/stable/models/call.html#checkpoints-as-the-run-goes) after every step |
 | **More settings** | [what scenarios start from, probabilities, the project's options](#more-settings) |
 
@@ -51,7 +51,7 @@ finishes, and stays when the new one fails. To keep both, run it alone and give 
 
 | Box | What it does | In a terminal |
 |---|---|---|
-| **Scenarios start from** | another run than `base`, or than that of the scenario [it starts from](future-years.md): a scenario [takes its first steps](scenario-reuse.md) from it, and it is what the scenario is compared with. **nothing: from the start** runs every step | `--base`, `--cold` |
+| **Scenarios start from** | another run than `base`, or than that of the scenario [it starts from](https://cg.amarin.dev/stable/future-years.html): a scenario [takes its first steps](https://cg.amarin.dev/stable/scenario-reuse.html) from it, and it is what the scenario is compared with. **nothing: from the start** runs every step | `--base`, `--cold` |
 | **Result** | **probabilities** gives each row the probability of every alternative in place of one simulated choice, for a model of [weighted segments](https://cg.amarin.dev/stable/concepts/micro-fractional.html). When a step needs one simulated choice for each person, as most of the starters' do, the box is grey and names the step | `--mode fractional` |
 | **The project's options** | another value of [an option of your own code](packages.md) for these runs | `--option` |
 
@@ -180,7 +180,7 @@ parent's `run:` into your project.yaml, and later changes to the parent's run or
 ## A calibration
 
 
-A [calibration](calibration.md) moves coefficients of a model until the run meets your targets. Choose **Calibrate it** on the Run tab, beside **Run the model**:
+A [calibration](https://cg.amarin.dev/stable/calibration.html) moves coefficients of a model until the run meets your targets. Choose **Calibrate it** on the Run tab, beside **Run the model**:
 the violet box there says what to press, from set-up to accepting its coefficients. The targets in these pictures are made up.
 
 ### Set one up
@@ -195,7 +195,7 @@ is your target:
 - **Only where** takes some of the rows, such as `tour_type == 'work'`, and **Apart by** gives each group targets of its own.
 - **Close enough within** is how far the model may be and still count as met.
 - Copy a column from a spreadsheet and paste it in the first box: it fills the boxes below.
-- **Work targets out from a survey project** counts them from [your survey](calibration-targets.md#targets-from-a-survey) instead.
+- **Work targets out from a survey project** counts them from [your survey](https://cg.amarin.dev/stable/calibration-targets.html#targets-from-a-survey) instead.
 - A row that you leave empty has no target. Several models can be met together: add one below the first.
 
 **2. Coefficients to adjust.** The page suggests the constants of the model behind your targets. **Which of them** opens the rows of a coefficient to click:
@@ -207,10 +207,10 @@ is your target:
 - The line at the bottom counts them. Click it to see every coefficient with its value.
 
 **3. Method.** *All at once* suits most calibrations. **Passes, at most** is how many times it may run the model again. **More settings** has the rest, and
-[the calibration file](calibration-file.md) explains each.
+[the calibration file](https://cg.amarin.dev/stable/calibration-file.html) explains each.
 
 **Make the calibration** writes `calibrations/NAME/calibration.yaml` with a CSV for each target, the same files that you could
-[write by hand](calibration.md#1-write-the-calibration). When something does not fit, the page says what, and writes nothing. **Change NAME** on the Run tab opens the same page
+[write by hand](https://cg.amarin.dev/stable/calibration.html#1-write-the-calibration). When something does not fit, the page says what, and writes nothing. **Change NAME** on the Run tab opens the same page
 for a calibration you have: a change is written as you leave its box, and your comments in the files stay.
 
 ### Before it starts
@@ -228,7 +228,7 @@ When something in the file is wrong, the app says what, and the button waits.
 
 For a quick try, type a number of **Households**. **Passes, at most** is how many times it may run the model again.
 
-Targets [from a survey](calibration-targets.md#targets-from-a-survey) are shown as they were worked out last. When there are none yet, or their summary has other
+Targets [from a survey](https://cg.amarin.dev/stable/calibration-targets.html#targets-from-a-survey) are shown as they were worked out last. When there are none yet, or their summary has other
 columns since, they are worked out as you pick the calibration.
 
 ### While it goes
@@ -247,7 +247,7 @@ Each pass has a bar with how many target rows it met, and the pass that is kept 
 
 After **Stop** or a failure, the result you had before is back, and the passes made so far are kept:
 
-- **Carry on from pass 3** goes on from there ([`--resume`](calibration.md#carry-on-a-calibration-that-stopped)).
+- **Carry on from pass 3** goes on from there ([`--resume`](https://cg.amarin.dev/stable/calibration.html#carry-on-a-calibration-that-stopped)).
 - A calibration that used up its passes can have more in the same way.
 - When its targets changed since, the box says so, and it starts over from the best coefficients so far.
 

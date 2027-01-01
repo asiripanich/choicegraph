@@ -92,7 +92,7 @@ the flow that the run had.
 ### How choices are drawn
 
 The same project and `seed:` give the same choices. `run --seed K` runs with another seed, and `run --seeds N` with N of them
-([when to run several seeds](how-sure.md#when-to-run-several-seeds)).
+([when to run several seeds](https://cg.amarin.dev/stable/how-sure.html#when-to-run-several-seeds)).
 
 `method:` says how a choice is drawn from the utilities ([a picture of the two ways](https://cg.amarin.dev/stable/concepts/micro-fractional.html#how-a-micro-choice-is-drawn)):
 

@@ -12,7 +12,7 @@ $ choicegraph run . --scenario trip_time
 taking 33 of 45 steps from runs/base, starting at stop_frequency
 ```
 
-The results are those of a run of every step, choice for choice, also when one of the two runs is [in blocks](workers-memory-chunks.md) and the other is not. The run it starts from is that of the scenario
+The results are those of a run of every step, choice for choice, also when one of the two runs is [in blocks](https://cg.amarin.dev/stable/workers-memory-chunks.html) and the other is not. The run it starts from is that of the scenario
 it [starts from](future-years.md), else `runs/base`, and must have finished with the same seed, flow, packages, mode and options.
 
 ## How much it saves
@@ -40,7 +40,7 @@ running every step: inputs/persons.csv changed since runs/base ran
 - **What it can't see**: a file outside the inputs folder that your own Python opens by itself. After a change to such a file, run the project again, or give `--cold`.
 - **`--cold` runs every step.** So does `--checkpoint all` on the command, as the run then makes them all itself.
 - **The two runs stay apart.** The scenario's folder has all it took, so you can delete the base run, or run it again.
-- [`steps.csv`](run-output.md#the-time-and-memory-of-each-step) says in `taken_from` which steps came from where. A [study](studies.md) saves in the same way.
+- [`steps.csv`](https://cg.amarin.dev/stable/run-output.html#the-time-and-memory-of-each-step) says in `taken_from` which steps came from where. A [study](studies.md) saves in the same way.
 
 
 ## The loop and the shadow prices
@@ -52,7 +52,7 @@ loop: starts from the final road times of runs/base (its skim version 4); --cold
 shadow prices: start from those of runs/base; --cold starts afresh
 ```
 
-**A [loop](loops.md)** between demand and supply starts from the base's final road times, which saves passes when the scenario leaves
+**A [loop](https://cg.amarin.dev/stable/models/loops.html)** between demand and supply starts from the base's final road times, which saves passes when the scenario leaves
 the roads much as they were. On `examples/mtc/loop` (5,000 households) the base takes 3 passes and a scenario that changes nothing 2.
 `dearer_driving` takes 4 with or without this start, as a handful of its about 350 car trips can add a pass.
 The two `dearer_driving` runs ended 1.3% apart in vehicle hours.
