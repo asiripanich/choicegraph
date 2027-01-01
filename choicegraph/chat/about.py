@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..core.packages.decl import HOUSEHOLDS, PERSONS
@@ -166,7 +165,7 @@ def households_of(meta: dict) -> str:
 
 
 def _run(name: str, meta: dict) -> str:
-    of = f"the scenario {Path(str(meta['scenario'])).stem}" if meta.get("scenario") else "the project as it is"
+    of = f"the scenario {runs.scenario_name(meta)}" if meta.get("scenario") else "the project as it is"
     took = f", took {meta['seconds']:.0f} s" if meta.get("seconds") is not None else ""
     return f"- {name}: {of}, {meta['status']}, {households_of(meta)}, {str(meta.get('started') or '')[:10]}{took}"
 
@@ -184,7 +183,11 @@ def _scenarios(ws: "Workspace") -> list[str]:
         if column["kind"] != "scenario":
             continue
         cells = [(row, row["cells"][column["id"]]) for row in found["rows"] if column["id"] in row["cells"]]
-        said = "; ".join(f"{_id(row)} {_was(row)}now {cell['text']}" for row, cell in cells if _tells(row))
+        said = "; ".join(
+            f"{_id(row)} {_was(row)}now {cell['text'] or 'the values of its own file'}"
+            for row, cell in cells
+            if _tells(row)
+        )
         others = sorted(
             {
                 f"how the shadow prices of {row['name']} are found ({', '.join(filter(None, (cell['text'], cell['holds'])))})"

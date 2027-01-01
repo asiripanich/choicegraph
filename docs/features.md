@@ -95,7 +95,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | --- | --- | --- | --- | --- |
 | Make a scenario | ✕ edit the files | ✕ edit the files | ✅ Scenarios | ✅ `write_scenario` |
 | Run scenarios | ✅ `cg.run` | ✅ `run --scenario` | ✅ Run | ✅ `run_scenario` |
-| Choose how a scenario finds shadow prices | ✕ edit the files | ✕ edit the files | ○ | ✕ the person's choice |
+| Choose how a scenario finds shadow prices | ✕ edit the files | ✕ edit the files | ✅ Scenarios | ✕ the person's choice |
 | Turn a scenario into a project | ○ | ✅ `promote`, `new` | ✅ Scenarios | ✕ it never changes the project |
 | See how sure a forecast is | ✅ `cg.study`, `cg.load_study`, `StudyResult` | ✅ `study`, `run --seeds` | ✅ Scenarios | ✅ `run_scenario`, with several seeds |
 | Find the value that meets a goal | ○ | ✅ `find` | ✅ Scenarios › Find | ○ |
@@ -104,9 +104,13 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 
 | You want to | Python | Command line | App | AI chat |
 | --- | --- | --- | --- | --- |
-| Calibrate to targets | ○ | ✅ `calibrate` | ✅ Run › Calibrate | ○ |
-| Estimate from a survey | ○ | ✅ `estimate` | ✅ Run › Estimate | ○ |
-| Compare specifications | ○ | ✅ `estimate --compare` | ✅ Estimate | ○ |
+| Look at a survey beside the model | ✅ `Calibration.look`, `Estimation.look` | ✅ `calibrate --look`, `estimate --look` | ○ | ✅ `look` |
+| See what may change, and its worth in minutes | ✅ `Calibration.moves`, `Estimation.coefficients` | ✅ `calibrate --moves`, `estimate --coefficients` | ○ | ✅ `what_may_move` |
+| Set up a calibration or an estimation | ✅ `Calibration`, `Estimation` | ✕ edit the files | ✅ Run › Calibrate, Estimate | ✅ `write_calibration`, `write_estimation` |
+| Calibrate to targets | ✅ `Calibration.calibrate`, `CalibrationResult` | ✅ `calibrate` | ✅ Run › Calibrate | ✅ `calibrate` |
+| Compare several tries of a calibration | ✅ `Calibration.compare` | ✅ `calibrate --compare` | ○ | ✅ `compare_tries` |
+| Estimate from a survey | ✅ `Estimation.estimate`, `EstimationResult` | ✅ `estimate` | ✅ Run › Estimate | ✅ `estimate` |
+| Compare specifications | ✅ `Estimation.compare` | ✅ `estimate --compare` | ✅ Estimate | ✅ `compare_tries` |
 | Validate the base run against data that the calibration did not use | ○ | ✅ `validate` | ○ | ○ |
 
 ## Tools around it

@@ -550,7 +550,18 @@ def test_the_server_answers_as_the_protocol_has_it(ran):
 
     tools, page, wrong, plain = asyncio.run(talk())
     writes = [name for name, tool in tools.items() if not tool.annotations.read_only_hint]
-    assert writes == ["what_did_what", "write_scenario", "name_group", "run_scenario", "stop_run", "open_app"]
+    assert writes == [
+        "what_did_what",
+        "write_scenario",
+        "name_group",
+        "run_scenario",
+        "write_calibration",
+        "write_estimation",
+        "calibrate",
+        "estimate",
+        "stop_run",
+        "open_app",
+    ]
     assert page.mime_type == "text/html;profile=mcp-app" and "ui/initialize" in page.text
     assert wrong.is_error and SECRET not in wrong.content[0].text
     assert plain.structured_content is None and "draw each change as a dot" in plain.content[0].text

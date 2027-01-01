@@ -33,7 +33,7 @@ Ask about traffic or riders, and the map comes into the chat: *Which roads are f
 :file: _generated/showcase/video-chat-map.html
 ```
 
-![The map in the chat: how the ridership of the Bay Area's lines changes in the morning peak if every fare is halved. Most lines are blue, which is more riders, and the widest are BART's through San Francisco and Oakland. A few thin ones are orange, which is fewer. Above the map: Roads or Transit, Riders or Change, and the time of day](_static/chat-map.png)
+![The map in the chat: how the ridership of the Bay Area's lines changes in the morning peak if every fare is halved. Most lines are blue, and the widest are BART's through San Francisco and Oakland. A few thin ones are orange, which is fewer. Above the map: Roads or Transit, Riders or Change, and the time of day](_static/chat-map.png)
 
 | Do this | To |
 | --- | --- |
@@ -45,8 +45,8 @@ Ask about traffic or riders, and the map comes into the chat: *Which roads are f
 | Press **Larger** | fill the window |
 | Press **Open in the app** | go to the same place in [the app](ui-roads.md), with who uses it and where they live |
 
-- **The colours are those of [the app](ui-roads.md)**: a wider line carries more, and a darker one is fuller. For a change, blue is more and orange is less.
-- **It shows up to 6,000 roads or pieces of lines, those that carry or change the most**, as a chat has little room. The app has them all.
+- **A wider line carries more**, and a darker one is fuller. For a change, blue is more and orange is less.
+- **It shows up to 6,000 roads or pieces of lines**, those that carry or change the most. The app has them all.
 - **Your runs must put their trips on roads or lines**, and the project must say where the nodes are. [Roads and transit](ui-roads.md) says how.
 
 (how-sure-is-it)=
@@ -177,6 +177,7 @@ $ choicegraph mcp models/bay-area --name bay-area
 | How sure is that? | [runs each side several times](#how-sure-is-it), with other random numbers |
 | Who gains from that, and who loses? | says [what a day is worth](#who-gains-and-which-change-did-what) to each group, in dollars and minutes |
 | Which of the changes mattered? | splits the change [between them](#who-gains-and-which-change-did-what), making the runs that it needs |
+| Calibrate to our targets. Estimate from the survey. | runs [what you have set up](ai-chat-fit.md), and tells how well it fits |
 | How far is it? Stop it. | follows a long run, or stops one that the chat started |
 | Open it in the app | starts [the app](ui.md) on your computer and opens your browser on the results of that run |
 | Which roads are full? Which lines gain riders? | shows [a map in the chat](#roads-and-lines-on-a-map) |
@@ -208,8 +209,8 @@ Ask for a road, a transit line or a place in the app, and it opens on the map of
 | Show me I-80 east in the app | the same map, close to that road, with what it carries |
 | Show me in the app where more people take transit | the [map of the areas](ui-map.md) where they live |
 
-- **Say a road or a line as you know it**, or by its number. When the words fit several, the map goes to the one that carries most, and the chat names the others.
-- **The chat says so when there is no map**, such as for a run that put no trips on roads. [Roads and transit](ui-roads.md) says what a project needs for one.
+- **Say a road or a line as you know it**, or by its number. Of several that fit, the map goes to the one that carries most, and the chat names the others.
+- **The chat says so when there is no map**. [Roads and transit](ui-roads.md) says what a project needs for one.
 - **The AI only learns which map it opened**, and none of its numbers.
 
 </details>
@@ -224,11 +225,11 @@ Others get the same numbers as text.
 
 | | What you see |
 | --- | --- |
-| A program with MCP Apps, such as VS Code with GitHub Copilot, Cursor or Goose | choicegraph's own chart and map, in the chat |
+| An AI assistant with MCP Apps, such as VS Code with GitHub Copilot, Cursor or Goose | choicegraph's own chart and map, in the chat |
 | The Claude desktop app | the same chart. If it is missing, update the app: some older versions [left it out](https://github.com/anthropics/claude-ai-mcp/issues/1243) of an ordinary chat |
-| A terminal, such as Claude Code, and every other program | the same numbers as text |
+| A terminal, such as Claude Code, and every other assistant | the same numbers as text |
 
-Which programs support it changes often, and choicegraph's chart has not been tried in each of them. Where there is no chart, ask the AI to draw one: choicegraph's answer tells
+Which AI assistants support it changes often, and choicegraph's chart has not been tried in each of them. Where there is no chart, ask the AI to draw one: choicegraph's answer tells
 it how, with a dot and a range for each change, so it means the same everywhere. In place of a map, it can open the app.
 
 </details>
@@ -239,6 +240,7 @@ it how, with a dot and a range for each change, so it means the same everywhere.
   use [the app](ui.md) or edit the file. It can add a group of people to `segments.yaml`, which changes no result by itself.
 - **It never overwrites or deletes** a scenario or a finished run, and it stops only the runs that it started.
 - **It can't open the app on another computer.** The app opens where the project is.
+- **It can't accept [a calibration or an estimation](ai-chat-fit.md).**
 - **It can't change what belongs to one zone, road or person**, such as a parking price, or a model's formulas.
 
 (what-the-ai-sees)=
@@ -259,6 +261,7 @@ their names and what they carry. Before an answer leaves your computer, choicegr
 | a row of a table, or a road or a line, with fewer than 20 behind it in either run | the rest, and that some are not shown | see it in the app |
 | a smallest or largest value, or a table that does not say how many are behind each row | "Not shown", and why | see it in the app |
 | who gains, on a map | no map | see it in the app |
+| a row of [a survey](ai-chat-fit.md#what-the-ai-sees) | nothing of it: shares and averages of groups only | Python or the app on your computer |
 | why a run failed | the step that it failed at | read `runs/NAME/run.log` |
 | a folder of your computer | the name of the file alone | |
 

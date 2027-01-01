@@ -18,7 +18,7 @@ from ..ui.dashboard import Dashboard
 from ..ui.households import Households
 from ..ui.network import Roads
 from ..ui.workspace import Workspace, shorter
-from . import about, app, change, gains, limits, maps, network, results, shares
+from . import about, app, change, explore, fits, gains, limits, maps, network, results, shares
 from .results import Told
 
 WAIT = 25.0  # seconds that run_scenario and run_status wait for a run to end: a chat gives a tool about a minute
@@ -44,6 +44,8 @@ class Chat:
         self.wait = wait
         self.app = app.Opened(self.workspace)
         self.gains = gains.Gains(self.dashboard, wait)
+        self.fits = fits.Fits(self.workspace, wait)
+        self.explore = explore.Explore(self.workspace)
         self._failed: set[int] = set()  # the jobs of what did what whose failure the chat has heard of
 
     def clean(self, message: str) -> str:
@@ -53,7 +55,7 @@ class Chat:
 
     # ---------------------------------------------------------------- reading
     def about_project(self) -> str:
-        return about.project(self.workspace)
+        return "\n".join([about.project(self.workspace), "", *self.fits.listed()])
 
     def coefficients(self, model: str) -> str:
         return about.coefficients(self.workspace, model)
@@ -116,8 +118,7 @@ class Chat:
             or row["state"] != "running"
             and (row["state"] == "finished" or id(job) in self._failed)
         ):
-            if runner.status().get("going"):
-                raise SpecError("a run is still going, and one goes at a time: wait for it with run_status")
+            self.fits.refuse_beside()
             runner.start({"split": {"run": run, "base": base}})
         until = time.monotonic() + self.wait
         while self._goes(name) and time.monotonic() < until:
@@ -150,11 +151,7 @@ class Chat:
         """Run a scenario, or the project as it is, with the households and the seed of the run that it is read against.
         seeds: how many runs of each side, with other random numbers; 0 or 1: as many as the project's own run has."""
         ws, runner = self.workspace, self.workspace.runner
-        now = runner.status()
-        if now.get("going"):
-            raise SpecError(
-                f"the run {now['name']} is still going, and one goes at a time: wait for it with run_status"
-            )
+        self.fits.refuse_beside()
         have = scenarios.names(ws._loaded().decl.chain)
         if scenario and scenario not in have:
             raise SpecError(
@@ -200,7 +197,7 @@ class Chat:
             for n, m in sorted(have.items(), key=lambda it: str(it[1].get("started")), reverse=True)
             if "seeds" in m and m.get("flow") in (None, decl.flow) and m["done"]
         }
-        of = {n: Path(str(m.get("scenario") or "")).stem for n, m in sets.items()}  # "": the project as it is
+        of = {n: runs.scenario_name(m) for n, m in sets.items()}  # "": the project as it is
 
         # The households and the first seed are those of a run of the project as it is, where there is one
         plain = [own, *(n for n in sets if of[n] == "")]
@@ -253,17 +250,32 @@ class Chat:
         return about.sample_of(meta)
 
     def run_status(self, run: str) -> str:
-        """How a run goes. It waits a little for one that goes, so that a chat need not ask again and again."""
+        """How a run goes, a calibration or an estimation. It waits a little for one that goes, so that a chat need not ask again
+        and again."""
+        if fit := self.fits.status(run):
+            return fit
         until = time.monotonic() + self.wait
         while self._goes(run) and time.monotonic() < until:
             time.sleep(LOOK)
         return self._how(run)
 
+    def calibrate(self, calibration: str, sample: str = "", again: bool = False) -> str:
+        return self.fits.calibrate(calibration, sample, again)
+
+    def estimate(self, estimation: str, specification: str = "", again: bool = False) -> str:
+        return self.fits.estimate(estimation, specification, again)
+
     def stop_run(self, run: str) -> str:
         """Stop a run that this server started: not one that a person started in the app or in a shell."""
+        if self.fits.stop(run):
+            return f"Asked the estimation {run} to stop. What it found before is there as it was."
         if not any(run in job.command.makes and (job.going() or job.waits()) for job in self.workspace.runner.jobs):
+            if self.fits.known(run):
+                raise SpecError(f"{run} is over already: run_status says how it ended")
             raise SpecError(f"no run {run} that this chat started is going")
         self.workspace.runner.stop()
+        if self.fits.calibrates(run):
+            return f"Asked the calibration {run} to stop. What it found before is there as it was."
         kept = "It keeps nothing that results can read."
         if self._seeds(run):
             kept = "The seeds that had finished stay, and results reads them."

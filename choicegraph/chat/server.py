@@ -8,10 +8,10 @@ from __future__ import annotations
 
 import functools
 import inspect
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from importlib.metadata import version
 from pathlib import Path
-from typing import Annotated, Literal, ParamSpec, TypeVar, cast
+from typing import Annotated, Any, Literal, ParamSpec, TypeVar, cast
 
 from mcp.server import MCPServer
 from mcp.server.apps import Apps, ResourceCsp, client_supports_apps
@@ -21,7 +21,7 @@ from mcp_types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..errors import ChoicegraphError
-from . import maps
+from . import explore, maps
 from .change import Asked
 from .chat import Chat
 from .connect import called
@@ -33,6 +33,7 @@ RULES = f"""\
 A travel demand model on this computer: households, their tours and trips, and the choices behind them.
 Start with about_project. To answer "what if", write a scenario, run it, and read its results beside the run of the project as it is.
 - Every number that you tell the person comes from a tool's answer. Never work one out from what you know of other places.
+  Published values of other models, in step 3 below, are the exception: each comes with its link.
 - Say when a change could be chance, and say how many households the run holds.
 - A range is of chance alone: which random numbers were drawn, and which households are in the run. When you say how sure a
   forecast is, say that errors in the coefficients, the inputs and the model are in no range. A study varies the first two:
@@ -47,6 +48,22 @@ Start with about_project. To answer "what if", write a scenario, run it, and rea
 - A coefficient is of what its words say: one of "travel time and cost" weighs both, so say so when only one was asked for.
 - Who gains in money or minutes is what who_gains says. How much of a change each of several things did is what what_did_what says:
   never split a change up yourself, and never add up the effects of separate runs.
+- To calibrate (totals of the model meet targets) or to estimate (coefficients fitted to a survey) is work that you do with the
+  person, who is a modeller, in five steps. Stop after each and talk: what did you see, what would you do, what do they want?
+  1 Choose the model, and the targets or the survey. Ask where the targets come from.
+  2 look at what was observed beside the model, and at the columns by which they are furthest apart.
+  3 what_may_move: agree on which coefficients may move and how far, or which terms and nests to try, and on how near is near enough.
+    It tells what this model has, and nothing of other models: search the web yourself for what those in use by agencies have, best
+    of this region, and for studies that pool many. Give the link of each, and say when there is one source alone. If you can't
+    search, say so, and that what you remember is not checked. Say which ideas are your own.
+  4 write_calibration or write_estimation, with a try or a specification for each way, run them with calibrate or estimate, and
+    set them beside each other with compare_tries. Run nothing before targets, tolerances and ranges are agreed.
+  5 Tell each warning of choicegraph and what it may mean, and where a number is far from what you found published. Recommend one,
+    or none.
+  One that is set up already can be read or run at once when the person asks for just that.
+- What a calibration or an estimation finds waits in a scenario. No tool makes it the project's own: the person does. Say so, and
+  never that the project is calibrated because a target is met in a scenario.
+- When an answer leaves something out to protect the people of a survey, and the person asked for it, say so and why.
 - A change of a time or a cost may need its total changed too: a skim of a whole trip (TOTIVT) does not follow its parts.
 - You see totals only. A group, a row or a number of fewer than {FEW}, a group by zone or id, and a few other things are not shown, to
   protect privacy. When an answer says that something is not shown, tell the person what it is and why, in plain words, before
@@ -75,6 +92,7 @@ and no bar without its range."""
 P = ParamSpec("P")
 R = TypeVar("R")
 Run = Annotated[str, Field(description="A run's name, as about_project and run_scenario say it")]
+Going = Annotated[str, Field(description="The name of a run, a calibration or an estimation, as the tools say it")]
 
 
 class OneChange(BaseModel):
@@ -96,6 +114,65 @@ class OneChange(BaseModel):
             "Empty: everybody. Constants and skims only"
         ),
     ] = ""
+
+
+class OneTarget(BaseModel):
+    """A target of shares; another key than these is refused."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: Annotated[str, Field(description="Short, letters, digits and _: work_modes")]
+    table: Annotated[str, Field(description="What is counted, as look says it: tours, trips, persons, households")]
+    share_of: Annotated[str, Field(description="The column whose shares are aimed at, as look says it: tour_mode")]
+    tolerance: Annotated[
+        float, Field(description="How near is near enough, as a share: 0.01 is one percentage point", gt=0)
+    ]
+    where: Annotated[str, Field(description="Of which rows alone: tour_type == 'work'. Empty: all")] = ""
+    within: Annotated[
+        list[str],
+        Field(description="Columns to have shares for each group of, such as car_group. Empty: one set of shares"),
+    ] = []
+    shares: Annotated[
+        dict[str, float],
+        Field(
+            description='The shares to aim at, when the person gives them: {"WALK": 0.12, "BIKE": 0.03}. Empty: worked out from the survey'
+        ),
+    ] = {}
+    source: Annotated[str, Field(description="Where the shares come from, for people")] = ""
+
+
+class OneMove(BaseModel):
+    """Coefficients that move, or are fitted, as one; another key than these is refused."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    model: Annotated[str, Field(description="The model that they are of")]
+    rows: Annotated[
+        list[str],
+        Field(
+            description="The coefficients, as what_may_move has them: coef_ivt, or ASC_*[work/WALK|BIKE] (* is any text, | is or; in the "
+            "brackets the index, a slash and the alternatives)"
+        ),
+    ]
+    group: Annotated[
+        Literal["one", "name", "index", "alt", "each"],
+        Field(
+            description="What gets a number of its own: all as one, each name, each index, each alternative, or each coefficient. In a "
+            "calibration the number is added to the value of each, which keeps how they differ. In an estimation it takes the place of "
+            "all their values, so give what now differs, such as the groups of cars, a number for each name"
+        ),
+    ] = "one"
+    down: Annotated[
+        float | None, Field(description="Calibration alone: how far it may go below its value now, such as -1", le=0)
+    ] = None
+    up: Annotated[
+        float | None, Field(description="Calibration alone: how far it may go above its value now, such as 1", ge=0)
+    ] = None
+    name: Annotated[str, Field(description="What people call it: walk to transit")] = ""
+
+    def movable(self) -> explore.Movable:
+        move = None if self.down is None and self.up is None else (self.down or 0.0, self.up or 0.0)
+        return explore.Movable(self.model, self.rows, self.group, move, self.name)
 
 
 def build(chat: Chat, name: str = "") -> MCPServer:
@@ -217,13 +294,199 @@ def build(chat: Chat, name: str = "") -> MCPServer:
         return chat.run_scenario(scenario, sample, seeds)
 
     @said
-    def run_status(run: Run) -> str:
-        """Whether a run is over, how far it is, and at which step it failed. It waits a little while the run goes."""
+    def look(
+        model: Annotated[str, Field(description="The model whose choice is looked at, such as tour_mode_choice")],
+        by: Annotated[
+            str, Field(description="A column to tell people apart by, as an answer without it lists. Empty: everyone")
+        ] = "",
+        where: Annotated[str, Field(description="Of which choices alone: tour_type == 'work'. Empty: all")] = "",
+        survey: Annotated[str, Field(description="A survey that about_project lists; empty: the only one")] = "",
+        observed: Annotated[
+            str,
+            Field(
+                description="The table and column of the survey that hold the choice, tours.tour_mode, when asked for it"
+            ),
+        ] = "",
+        run: Annotated[str, Field(description="Another saved run to set beside it; empty: the project as it is")] = "",
+    ) -> str:
+        """What the people of a survey chose beside what the model has them choose, in shares. Without by, also the columns by which the two
+        are furthest apart: that is where a target or a new term has something to explain. Use it before you suggest a target, a
+        range or a term, and after a try, with its run, to see what is left. It runs nothing."""
+        return chat.explore.look(model, by, survey, where, observed, run)
+
+    @said
+    def what_may_move(
+        model: Annotated[str, Field(description="A model, for every coefficient that it has")] = "",
+        calibration: Annotated[str, Field(description="Or a calibration, for what it moves and its targets")] = "",
+        attempt: Annotated[str, Field(description="One of the tries of the calibration; empty: as it is set up")] = "",
+    ) -> str:
+        """What could be calibrated or fitted, to agree on with the person: the coefficients of a model, what kind of number each is and what it
+        is worth in minutes of travel; or of a calibration the range of each shift and how far each target is. It
+        does not say what other models have: search the web for that. It runs nothing."""
+        return chat.explore.changes(model, calibration, attempt)
+
+    @said
+    def write_calibration(
+        name: Annotated[
+            str, Field(description="Short, letters, digits and _: work_modes. With attempt, one that is there")
+        ],
+        attempt: Annotated[
+            str,
+            Field(
+                description="The name of a new try of it, such as tied: only what differs is given. Empty: a new calibration"
+            ),
+        ] = "",
+        description: Annotated[str, Field(description="One line on what it is for, for people")] = "",
+        targets: Annotated[Sequence[OneTarget], Field(description="What to aim at; in a try, those that differ")] = (),
+        parameters: Annotated[
+            Sequence[OneMove],
+            Field(description="What may move, each with down and up; in a try, all of it where any differs"),
+        ] = (),
+        survey: Annotated[
+            str, Field(description="The survey that the targets are worked out from; empty: the only one")
+        ] = "",
+        leave_out: Annotated[Sequence[str], Field(description="In a try: targets that it does not aim at")] = (),
+    ) -> str:
+        """Write a new calibration, or a try: another way to do one that is there. Only after the person has agreed to the targets, how near is
+        near enough, what may move and how far. It is checked, and the answer says how far each target is now. It runs nothing and
+        replaces nothing."""
+        return chat.explore.write_calibration(
+            name,
+            attempt,
+            description,
+            survey,
+            [explore.Target(**t.model_dump()) for t in targets],
+            leave_out,
+            [p.movable() for p in parameters],
+        )
+
+    @said
+    def write_estimation(
+        name: Annotated[
+            str, Field(description="Short, letters, digits and _: modes. With specification, one that is there")
+        ],
+        specification: Annotated[
+            str,
+            Field(
+                description="The name of a new specification of it, the model written another way. Empty: a new estimation"
+            ),
+        ] = "",
+        description: Annotated[str, Field(description="One line on what it is for, for people")] = "",
+        models: Annotated[Sequence[str], Field(description="A new estimation: the models to fit")] = (),
+        fitted: Annotated[
+            Sequence[OneMove],
+            Field(
+                description="What is fitted, the rest stays as it is. In a specification: in place of the estimation's"
+            ),
+        ] = (),
+        survey: Annotated[str, Field(description="A new estimation: its survey; empty: the only one")] = "",
+        observed: Annotated[
+            dict[str, str] | None,
+            Field(description="A new estimation: model -> tours.tour_mode, where the choice stands, when asked for it"),
+        ] = None,
+        like: Annotated[
+            str, Field(description="A specification: the one that it starts from; empty: the project's model")
+        ] = "",
+        add: Annotated[
+            Sequence[str],
+            Field(description="A specification: new terms of the utilities, as p.b_rain[alt] * rains"),
+        ] = (),
+        drop: Annotated[Sequence[str], Field(description="A specification: coefficients whose terms go")] = (),
+        attributes: Annotated[
+            dict[str, str] | None,
+            Field(
+                description='A specification: names that the new terms read and the model lacks: {"rains": "chooser.weather == \'rain\'"}'
+            ),
+        ] = None,
+        nests: Annotated[
+            dict[str, Any] | None,
+            Field(
+                description="A specification: the nests of the model as its file has them; {}: none; leave out: as they are"
+            ),
+        ] = None,
+        start: Annotated[
+            dict[str, float] | None,
+            Field(description='A specification: where new coefficients start: {"b_rain[BIKE]": 0}'),
+        ] = None,
+    ) -> str:
+        """Write a new estimation, or a specification: the model written another way, for the same survey. Only after the person has agreed to
+        what is fitted or tried. It is checked, and the answer says what would be fitted. It fits nothing, and the project keeps its
+        model."""
+        return chat.explore.write_estimation(
+            name,
+            specification,
+            description,
+            survey,
+            models,
+            observed or {},
+            [f.movable() for f in fitted],
+            like,
+            add,
+            drop,
+            attributes or {},
+            nests,
+            start or {},
+        )
+
+    @said
+    def compare_tries(
+        name: Annotated[str, Field(description="A calibration or an estimation that about_project lists")],
+        first: Annotated[str, Field(description="Two of its tries or specifications in full: the first")] = "",
+        second: Annotated[str, Field(description="And the second")] = "",
+    ) -> str:
+        """The tries of a calibration, or the specifications of an estimation, in one table: how near or how well each does, how many numbers it
+        moved or fitted for that, and its warnings. With first and second, what those two differ in. It runs nothing."""
+        return chat.explore.compare(name, first, second)
+
+    @said
+    def calibrate(
+        calibration: Annotated[
+            str, Field(description="A calibration that about_project lists, or a try of it: work_modes.tied")
+        ],
+        sample: Annotated[
+            str, Field(description="Households of its runs: 1000, 10% or all; empty: as the project says")
+        ] = "",
+        again: Annotated[
+            bool,
+            Field(
+                description="Calibrate anew. The new result replaces the one that is there for good, unless it is stopped first. Only when the "
+                "person asks; with a smaller sample, say first that the result of the larger one goes"
+            ),
+        ] = False,
+    ) -> str:
+        """How near the model is to its targets, and the coefficients that bring it nearer. It answers with the result that is there, or
+        starts the calibration where there is none: several runs of the model, one after another, so it can take minutes or hours, and
+        run_status tells the rest. The new values go into a scenario of the calibration's name, never into the project."""
+        return chat.calibrate(calibration, sample, again)
+
+    @said
+    def estimate(
+        estimation: Annotated[str, Field(description="An estimation that about_project lists")],
+        specification: Annotated[
+            str,
+            Field(description="One of its specifications, another way to write the model; empty: the project's model"),
+        ] = "",
+        again: Annotated[
+            bool,
+            Field(
+                description="Estimate anew. The new result replaces the one that is there. Only when the person asks"
+            ),
+        ] = False,
+    ) -> str:
+        """Coefficients fitted to what the people of a survey chose: each value with its standard error, the fit, and the shares that the
+        model then gives. It answers with the result that is there, or starts the estimation where there is none, and run_status tells
+        the rest. The new values go into a scenario, never into the project."""
+        return chat.estimate(estimation, specification, again)
+
+    @said
+    def run_status(run: Going) -> str:
+        """Whether a run, a calibration or an estimation is over, how far it is, and at which step a run failed. It waits a little while
+        one goes."""
         return chat.run_status(run)
 
     @said
-    def stop_run(run: Run) -> str:
-        """Stop a run that this chat started, and those that wait for it. Only when the person asks."""
+    def stop_run(run: Going) -> str:
+        """Stop a run, a calibration or an estimation that this chat started, and the runs that wait for it. Only when the person asks."""
         return chat.stop_run(run)
 
     @said
@@ -426,6 +689,13 @@ def build(chat: Chat, name: str = "") -> MCPServer:
         (write_scenario, "Write a new scenario", adds),
         (name_group, "Name a group of people", adds),
         (run_scenario, "Run a scenario", adds),
+        (look, "Look at what was observed", reads),
+        (what_may_move, "What may move, and how far", reads),
+        (write_calibration, "Write a calibration or a try", adds),
+        (write_estimation, "Write an estimation or a specification", adds),
+        (compare_tries, "Compare tries", reads),
+        (calibrate, "Calibrate to targets", adds),
+        (estimate, "Estimate from a survey", adds),
         (run_status, "How a run goes", reads),
         (stop_run, "Stop a run", stops),
         (open_app, "Open the app", opens),
