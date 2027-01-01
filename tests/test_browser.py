@@ -3373,6 +3373,18 @@ def test_a_household_file_with_other_column_names_is_matched_and_run_with_no_fil
     assert json.loads((root / "runs/first/run.json").read_text(encoding="utf-8"))["status"] == "finished"
 
 
+def test_run_leads_to_the_data_check_which_says_what_it_found(app, page):
+    from playwright.sync_api import expect
+
+    go(page, app, "run")
+    page.get_by_role("link", name="Check the input data first").click()
+    card = page.get_by_role("region", name="Check the data")
+    card.get_by_role("button", name="Check the data").click()
+    expect(card.get_by_role("status")).to_contain_text("No problems in the data", timeout=90 * SECONDS)
+    expect(card).to_contain_text("choicegraph check . --data")
+    expect(card.get_by_role("button", name="Check again")).to_be_visible()
+
+
 @pytest.mark.parametrize("width", [1280, 390])
 def test_columns_are_matched_one_by_one_and_taken_back(filed, page, width):
     root = folder_of(filed)

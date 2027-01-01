@@ -80,6 +80,20 @@ Every column is matched when the row says so in green. The file itself never cha
 | **Data from Python** | a function that fills tables itself, for data that is in no file |
 | **Commands that bring files** | what the project shows to someone who opens it without its data |
 
+## Check the data
+
+Above the tables, and above the skims, **Check the data** does what [`check --data`](cli.md#check-the-data) does: it loads every household as a run does, looks at
+the tables and the skims, and runs no model. Use it before a long run. The Run tab leads there with **Check the input data first**.
+
+| What it shows | What it means |
+|---|---|
+| **Problems** | a run would stop, or a model can't use a value |
+| **Warnings** | values that a run would not tell you about, such as a negative time in a skim |
+| **Notes** | columns that models read and that nothing checks: [say what they may be](ui-model.md#tables-and-columns) |
+
+A scenario that reads other input tables or skims than the project can be picked under **Data of**. The result names the file of each table that was loaded. It stays
+while the app is open, and says so when a file of the project changed since. Data files that you change by hand are not watched: press **Check again**.
+
 ## Skims
 
 Pick the OMX files or the store with the times, costs and distances between zones. You can also:

@@ -59,9 +59,10 @@ is a face on it, and nothing can be done only in the app.
     estimation_edit.py    every edit of an estimation's file, and accepting what one found
     specifications.py     the specifications of an estimation: the list, two beside each other, and writing one to the project
     specification_terms.py  the terms of one, on a page like that of a step
-    child.py              starting, watching and stopping a command that is no run: an estimation, a comparison
+    child.py              starting, watching and stopping a command that is no run: an estimation, a comparison, a data check
     estimating.py         `choicegraph estimate` from the app
     against.py            `choicegraph compare activitysim` from the app, and what the last one found
+    checking.py           `choicegraph check --data` from the app, and what it found
     summary_edit.py       what the page of a summary asks, its table while you choose, and every edit of it
     study_cells.py        a study as a column of the Scenarios sheet: the text of a range, and what typing it writes
     studying.py           a study on the Run screen: what it would run, and how far it is
