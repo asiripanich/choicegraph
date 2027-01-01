@@ -145,6 +145,7 @@ STEPS = {
         libraries=AEQUILIBRAE,
         follows=("links", start.PATHS),
         follow=follow.on_a_road,
+        ways=ways.Ways,
         volumes="links.parquet",
     ),
     "free_flow": ExtensionStep(

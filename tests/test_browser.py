@@ -5021,6 +5021,31 @@ def test_explain_brings_the_shapes_that_its_map_lacks(unshaped, page, tmp_path):
     page.locator(".hh-map").wait_for()  # with no reload
 
 
+def test_car_trips_go_along_the_roads_when_asked(lived, page, tmp_path, monkeypatch):
+    day_project.on_roads(monkeypatch)
+    for app in served(day_project.with_nodes(shutil.copytree(lived, tmp_path / "project"))):
+        go(page, app, address("base", day_project.FAMILY))
+        switch, map_ = page.get_by_role("button", name="Car trips on roads"), page.locator(".zm-items")
+        straight = "as straight lines between zones"
+        switch.wait_for()
+        assert switch.get_attribute("aria-pressed") == "false" and "roads" not in map_.get_attribute("aria-label")
+        switch.click()
+        sees(page, "Car trips: the most used roads", ".zm-foot")
+        assert f"car trips along the roads, the others {straight}" in map_.get_attribute("aria-label")
+        go(page, app, address("base", day_project.FAMILY, 0, "trip_mode_choice:7101"))  # kept: the switch stays on
+        sees(
+            page,
+            "70% of the drivers between the two zones took the way in colour, and others the grey ones",
+            ".hh-panel",
+        )
+        sees(page, "1% took ways that are not drawn", ".hh-panel")
+        go(page, app, address("base", day_project.FAMILY, 0, "trip_mode_choice:7103"))
+        sees(page, "the roads that all drivers between the two zones took", ".hh-panel")
+        switch.click()
+        page.wait_for_function("() => !document.querySelector('.zm-foot').textContent.includes('roads')")
+        assert "all drivers" not in words(page, ".hh-panel")
+
+
 def told(app, route: str, run: str = "base", **query: object) -> dict:
     """What the app answers when its page asks this of a run."""
     asked = urlencode({"run": run, **query})

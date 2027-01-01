@@ -218,7 +218,7 @@ In a terminal, use [`choicegraph explain`](explain.md).
 ```
 
 - **The bar** counts adults and, by the child with a balloon, children. Point at it for words.
-- **The map** has a line for each trip in the colour of the person who makes it, and [streets](models/inputs.md#streets-under-the-map) below.
+- **The map** has a line for each trip, in its person's colour. **Car trips on roads** [puts them on the roads](ui-roads.md#one-households-car-trips).
 - **The timeline** has a row for each person: a dark block is a trip, a pale one a stay, and an upright line joins those who go out together. **Play the day** moves everybody.
 - **The panel** says what each person does at that time, and which choices were the least likely.
 - **Click a person** for their day alone, and a place or a trip to see why it was chosen.
@@ -228,7 +228,7 @@ In a terminal, use [`choicegraph explain`](explain.md).
 <details>
 <summary>What is only drawn, and why more cars can be out than a household owns</summary>
 
-**What is only drawn.** A run knows the zones of a trip and the hour in which it begins. The minutes inside the hour and the straight lines are the page's.
+**What is only drawn.** A run knows the zones of a trip and the hour in which it begins. The minutes inside the hour and the straight lines are the page's. Under the map lie [streets](models/inputs.md#streets-under-the-map).
 A parent and the children in the car leave and arrive at the same minute.
 
 **2 cars out, owns 1** is no mistake of the page: each person chooses how to travel without asking who else has the car, unless the model
