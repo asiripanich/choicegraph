@@ -53,7 +53,7 @@ examples:
   brisbane-tasha:
     title: Brisbane, the TASHA way
     group: From open data
-    says: "To learn from: each home plans its day together, and shares the car, as in Toronto's TASHA model. For a forecast use Brisbane, with road traffic."
+    says: "To learn from: each home plans its day together, and shares the car, as in Toronto's TASHA model. A whole run takes a few minutes. For a forecast use Brisbane, with road traffic."
     mb: 540
     folder: examples/brisbane/tasha
     # what it extends brings calibrations, estimations and a study of the main model, and its own calibrations need targets that
