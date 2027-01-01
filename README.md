@@ -31,7 +31,7 @@ ActivitySim, change it in the app, or ask it questions from an AI chat.
 >
 > With AI, one person can now build what once needed a funded team, and fast models are within everyone's reach. The harder question is what the platform should be.
 >
-> Matching ActivitySim's results is one of its goals, but it is not meant for production models. My plan runs to version 1.0, which I hope will be complete. I have no plan yet to maintain it after that. 🤷♂
+> Matching ActivitySim's results is one of its goals, but it is not meant for production models. My plan runs to version 1.0, which I hope will be complete. I have no plan yet to maintain it after that. 🤷‍♂️
 
 > **Written with AI.** Much of the code and documentation was written with Claude, an AI model, and
 > not all of it has been reviewed by a person. Tests and benchmarks were run, but check the results
