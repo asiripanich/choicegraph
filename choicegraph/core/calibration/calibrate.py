@@ -2970,6 +2970,7 @@ def _about(result: Result, targets: Sequence[Matched | Reported]) -> dict:
         "method": cal.method.shown,
         "reason": reason_text(result.reason),
         "kept": result.kept,
+        "kept_aside": _kept_aside(cal.survey),
         "scenario": result.scenario is not None,
         "notes": result.plan.notes,
         "apart": result.apart,
@@ -2977,6 +2978,11 @@ def _about(result: Result, targets: Sequence[Matched | Reported]) -> dict:
         "loose": result.loose,
         "targets": [counts(m) for m in targets],
     }
+
+
+def _kept_aside(survey: "calibration.Survey | None") -> float | None:
+    """The share of the survey's homes that no target of this calibration saw."""
+    return None if survey is None else ProjectDecl.load(survey.project).keep_aside
 
 
 def counts(m: "Matched | Reported") -> dict:

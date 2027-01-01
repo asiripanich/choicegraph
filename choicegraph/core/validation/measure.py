@@ -114,16 +114,28 @@ class Compared:
     pairs: pl.DataFrame | None = None  # of counts: link_id, period, road_kind, observed, model
     kind: str = ""  # of its summary: share_of, bins, count, sum, mean, or counts
     table: str | None = None  # whose rows the summary counts; None for counts and Python
+    homes_aside: bool = False  # of a survey, worked out from the homes it keeps aside
+    # how far the rest of that survey is from those homes, in limits: no model can be expected to come nearer
+    apart: float | None = None
 
     @property
     def group(self) -> str:
-        return "used" if self.why_used else "independent"
+        return "used" if self.why_used else "kept aside" if self.homes_aside else "independent"
 
 
 def compare(
-    m: Measure, file: Path, decl: Declarations, board: Board, saved: list[Saved], source: str | None
+    m: Measure,
+    file: Path,
+    decl: Declarations,
+    board: Board,
+    saved: list[Saved],
+    source: str | None,
+    homes_aside: bool = False,
+    rest: Path | None = None,
 ) -> Compared:
-    """file: the measure's CSV (of a survey measure, the one the survey gave just now). source: where it is from."""
+    """file: the measure's CSV (of a survey measure, the one the survey gave just now). source: where it is from.
+    homes_aside: the file is of the homes that a survey keeps aside. rest: then the CSV of the others, to be held
+    against those homes as a run is."""
     goal = m.goal
     summary, home = _summary(m, file, decl, saved)
     target = _target(m, summary, file)
@@ -161,9 +173,46 @@ def compare(
     else:  # a row that the run has no value for is outside
         rows = rows.with_columns(ratio=pl.when(pl.col("model").is_null()).then(float("inf")).otherwise(ratio))
     rows = rows.with_columns(inside=pl.when(pl.col("ratio").is_not_null()).then(pl.col("ratio") <= 1 + CLOSE))
+    if rest is not None:
+        theirs = _rest(m, rest, summary, asked, groups, out["model"])
+        rows = rows.with_columns(rest=theirs)
+    else:
+        rows = rows.with_columns(rest=pl.lit(None, dtype=pl.Float64))
     judged = _judged(m, rows, groups, source or target.source or "", pairs)
     judged.kind, judged.table = summary.kind, summary.table or None
+    judged.homes_aside = homes_aside
+    if rest is not None:
+        judged.apart = _apart(m, rows)
     return judged
+
+
+def _rest(
+    m: Measure, file: Path, summary: Summary, asked: pl.DataFrame, groups: list[str], model: pl.Series
+) -> pl.Series:
+    """The rest of the survey's value for each row of the kept-aside homes' file. A group that none of them is in has
+    none of a count or a share, and no mean."""
+    others = _target(m, summary, file).rows(summary)
+    text = [pl.col(c).cast(pl.String).fill_null("") for c in groups]
+    mine = asked.select(text).with_row_index("__at")
+    theirs = others.select(*text, rest=pl.col("target").cast(pl.Float64))
+    found = (
+        mine.join(theirs, on=groups, how="left", maintain_order="left") if groups else mine.join(theirs, how="cross")
+    )
+    out = found.sort("__at")["rest"]
+    return out if summary.kind == "mean" else out.fill_null(0.0)
+
+
+def _apart(m: Measure, rows: pl.DataFrame) -> float | None:
+    """The ratio that the rest of the survey would have if it were the model."""
+    if m.geh is not None:
+        return None
+    gap = pl.col("rest") - pl.col("observed")
+    ratio = None if m.goal.tolerance is None else gap.abs() / pl.col("tolerance")
+    other = rows.with_columns(model=pl.col("rest"), gap=gap)
+    if ratio is not None:
+        other = other.with_columns(ratio=pl.when(pl.col("rest").is_null()).then(float("inf")).otherwise(ratio))
+        other = other.with_columns(inside=pl.col("ratio") <= 1 + CLOSE)
+    return _judged(m, other, [], "", None).ratio
 
 
 def _judged(m: Measure, rows: pl.DataFrame, groups: list[str], source: str, pairs: pl.DataFrame | None) -> Compared:

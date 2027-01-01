@@ -41,6 +41,8 @@ const limitOf = (r, m) => {
   const own = m.limits.tolerance;
   return typeof own === "string" ? own : group(r.tolerance);
 };
+// a row of a survey's share with few behind it is held no tighter than twice its sampling error
+const widened = (r, m) => m.kind === "shares" && typeof m.limits.tolerance === "number" && r.tolerance !== null && r.tolerance > m.limits.tolerance * 1.001;
 const percent = (x) => `${(100 * x).toFixed(1).replace(/\.0$/, "")}%`;
 
 // ---------------------------------------------------------------------- the whole
@@ -50,8 +52,8 @@ export function Validation({ found, again, maps, go }) {
   const [open, setOpen] = useState(null);  // the measures that are open; null: as at first
   if (!found) return html`<p class="mut" aria-busy="true">Reading what was compared…</p>`;
   if (found.failed) return html`<p class="error" role="alert">${found.failed}</p>`;
-  const own = found.measures.filter((m) => m.group === "independent");
-  const used = found.measures.filter((m) => m.group !== "independent");
+  const own = found.measures.filter((m) => m.group !== "used");  // the homes a survey keeps aside count too
+  const used = found.measures.filter((m) => m.group === "used");
   const good = own.filter((m) => m.inside).length;
   const all = own.length > 0 && good === own.length;
   const worst = own.filter((m) => !m.inside).sort((a, b) => far(b.gap_in_limits) - far(a.gap_in_limits))[0];
@@ -79,7 +81,7 @@ export function Validation({ found, again, maps, go }) {
     ${found.cannot.length || found.warnings.length ? html`<div class="cwarned" role="note">
       ${found.cannot.map((c) => html`<p key=${c.measure}><b>${c.said}</b> could not be compared, so it is not counted as inside: ${coded(c.why)}</p>`)}
       ${found.warnings.map((w) => html`<p key=${w}>${coded(w)}</p>`)}</div>` : null}
-    ${own.length ? html`<${Measures} title="Each measure" says="A bar that ends in the green is inside your limit. Click a measure to see its rows." these=${own} shown=${shown} toggle=${toggle} drawn=${drawn} />` : null}
+    ${own.length ? html`<${Measures} title="Each measure" says=${`A bar that ends in the green is inside your limit. Click a measure to see its rows.${own.some((m) => m.apart !== null) ? " The mark | is the rest of the survey, against the same homes." : ""}`} these=${own} shown=${shown} toggle=${toggle} drawn=${drawn} />` : null}
     ${used.length ? html`<${Measures} title=${estimated ? "Used in estimation" : "Used in calibration"} says="The model was moved towards these data, so being inside says little. They are not counted above." these=${used} shown=${shown} toggle=${toggle} drawn=${drawn} />` : null}
   </div>`;
 }
@@ -103,7 +105,8 @@ function Sentence({ o: { m, r } }) {
   const geh = m.limits.geh !== null;
   return html`${name}: <b>${model}</b>${m.kind === "counts" && r.model !== null ? " vehicles" : ""} in the model, ${amount(r.observed, m)} ${m.kind === "counts" ? "counted" : "observed"}.${" "}
     <span class="mut">${r.gap === null ? "" : geh ? `GEH is ${r.geh === null ? "not known" : r.geh.toFixed(1)}, and your limit is ${m.limits.geh}.` :
-      `Off by ${m.kind === "shares" ? apart(r.gap, { share: true }, false) : `${group(Math.abs(r.gap))}${inside(r.gap, r.observed)}`}, and your limit is ${limitOf(r, m)}.`}</span>`;
+      `Off by ${m.kind === "shares" ? apart(r.gap, { share: true }, false) : `${group(Math.abs(r.gap))}${inside(r.gap, r.observed)}`}, and your limit is ${limitOf(r, m)}${widened(r, m) ? " (wider, as few were surveyed)" : ""}.`}
+      ${r.rest !== null && r.tolerance !== null && Math.abs(r.rest - r.observed) > r.tolerance ? ` The rest of the survey is outside it too, at ${amount(r.rest, m)}.` : ""}</span>`;
 }
 
 // ---------------------------------------------------------------------- one bar each
@@ -120,8 +123,9 @@ function Measure({ m, open, toggle, drawn }) {
   return html`<div class="va-m" id=${`va-${m.name}`}>
     <div class="va-r" onClick=${toggle}>
       <div><button class="va-name" aria-expanded=${open} onClick=${(e) => { e.stopPropagation(); toggle(); }}><span aria-hidden="true">${open ? "▾" : "▸"}</span> ${m.said}</button>
-        <small>${[m.kind === "counts" ? howAdded(m) : "", m.group === "independent" ? m.source : m.chip].filter(Boolean).join(" · ")}</small></div>
-      <span class="va-p" aria-hidden="true"><em></em><i class=${m.inside ? "" : "bad"} style=${{ width: `${Math.min(x === null ? REACH : x, REACH) * LINE}%` }}></i></span>
+        <small>${[m.kind === "counts" ? howAdded(m) : "", m.group === "used" ? m.chip : m.source].filter(Boolean).join(" · ")}</small></div>
+      <span class="va-p" aria-hidden="true"><em></em><i class=${m.inside ? "" : "bad"} style=${{ width: `${Math.min(x === null ? REACH : x, REACH) * LINE}%` }}></i>
+        ${m.apart === null ? null : html`<b style=${{ left: `${Math.min(m.apart, REACH) * LINE}%` }}></b>`}</span>
       <span class=${m.inside ? "va-word mut" : "va-word va-bad"}>${m.inside ? "inside" : "outside"}${over ? html`<small>${x === null ? "no model value" : `${x.toFixed(1)} times the limit`}</small>` : null}</span>
     </div>
     ${open ? html`<div class="va-open"><${Opened} m=${m} drawn=${drawn} /></div>` : null}
@@ -140,7 +144,9 @@ function Opened({ m, drawn }) {
   const mappable = !!m.map || m.kind === "counts" && drawn.roads && m.rows.some((r) => r.links);
   const onMap = mappable && drawn.maps.includes(m.name);
   const other = dots ? "Plot" : "Table";
-  return html`<p class="va-src">${first(m.limit)}.${m.limits.rmse_limit !== null && m.rmse !== null ? ` It is ${percent(m.rmse)}.` : ""}${m.rows_inside !== null ? ` ${m.rows_inside} of ${m.rows_used}${grid ? "" : ` ${noun}`} inside.` : ""}
+  const wider = m.rows.some((r) => widened(r, m));
+  return html`${m.apart === null || m.apart <= 1 ? null : html`<p class="va-src">The rest of the survey misses your limit too, so this limit is tighter than the survey can tell.</p>`}
+    <p class="va-src">${first(m.limit)}${wider ? ", wider where few were surveyed" : ""}.${m.limits.rmse_limit !== null && m.rmse !== null ? ` It is ${percent(m.rmse)}.` : ""}${m.rows_inside !== null ? ` ${m.rows_inside} of ${m.rows_used}${grid ? "" : ` ${noun}`} inside.` : ""}
       ${onMap ? "" : grid ? " In each cell: the model's share, and how far it is from the observed one." : dots ? " A dot is one count, and on the dashed line the model has as many vehicles as were counted." : ""}</p>
     ${mappable ? html`<div class="cviews va-switch" role="group" aria-label=${`${other} or map`}><button aria-pressed=${!onMap} onClick=${() => onMap && drawn.show(m.name, false)}>${other}</button>
       <button aria-pressed=${onMap} onClick=${() => onMap || drawn.show(m.name, true)}>Map</button></div>` : null}
@@ -151,12 +157,12 @@ function Opened({ m, drawn }) {
 
 // ---------------------------------------------------------------------- a table
 function Table({ m, rows, named }) {
-  const counts = m.kind === "counts";
+  const counts = m.kind === "counts", rest = rows.some((r) => r.rest !== null);
   return html`<div class="table-wrap"><table>
-    <thead><tr>${m.heads.map((h) => html`<th>${h}</th>`)}<th class="r">${counts ? "Counted" : "Observed"}</th><th class="r">Model</th><th class="r">Off by</th></tr></thead>
+    <thead><tr>${m.heads.map((h) => html`<th>${h}</th>`)}<th class="r">${counts ? "Counted" : rest ? "Kept aside" : "Observed"}</th><th class="r">Model</th><th class="r">Off by</th></tr></thead>
     <tbody>${rows.map((r) => html`<tr key=${r.key.join("|")} class=${r.use ? "" : "mut"}>
       ${(named ? named(r) : r.said).map((s) => html`<td>${first(s)}</td>`)}
-      <td class="r">${amount(r.observed, m)}</td><td class="r"><b>${amount(r.model, m)}</b></td>
+      <td class="r">${amount(r.observed, m)}${rest ? html`<small class="va-rest">rest ${amount(r.rest, m)}</small>` : null}</td><td class="r"><b>${amount(r.model, m)}</b></td>
       <td class=${r.inside === false ? "r va-bad" : "r"}>${r.use ? offBy(r, m) : "not used"}</td></tr>`)}</tbody></table></div>`;
 }
 

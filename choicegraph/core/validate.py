@@ -42,6 +42,7 @@ from .tables import road_counts, summaries
 from .tables.targets import one_target
 from .validation import report, used
 from .validation.measure import Compared, Saved, compare
+from .world import aside
 
 OUT = "validation"  # runs/<name>/validation/
 SURVEY = "survey"  # validation/survey/<measure>.csv
@@ -61,7 +62,8 @@ class Validated:
 
     @property
     def independent(self) -> list[Compared]:
-        return [c for c in self.compared if c.group == "independent"]
+        """Those of data that no calibration or estimation used, the homes kept aside among them."""
+        return [c for c in self.compared if c.group != "used"]
 
     @property
     def headline(self) -> str:
@@ -84,13 +86,13 @@ def validate(root: str | Path, say: Callable[[str], None] = show) -> Validated:
     warnings += uses.unread
     declarations = decl.declarations()
     board = Board(decl.root, models=False)
-    measures, cannot = _surveyed(decl, val, say)
+    measures, cannot, others = _surveyed(decl, val, say)
     compared = []
     for m in measures:
         try:
             file = val.file.parent / str(m.goal.counts or m.goal.file)
             source = m.goal.source
-            one = compare(m, file, declarations, board, saved, source)
+            one = compare(m, file, declarations, board, saved, source, m.name in others, others.get(m.name))
             keys = None
             if m.goal.counts is not None:  # every count once, also a link of two screenlines
                 by = list(road_counts.groups(file, m.goal.by, m.where))
@@ -171,8 +173,10 @@ def _warnings(decl: ProjectDecl, run: Saved) -> list[str]:
 
 def _surveyed(
     decl: ProjectDecl, val: Validation, say: Callable[[str], None]
-) -> tuple[list[Measure], list[tuple[str, str]]]:
-    """The measures, those of a survey with the CSV that it gives them now (written beside the file)."""
+) -> tuple[list[Measure], list[tuple[str, str]], dict[str, Path | None]]:
+    """The measures, those of a survey with the CSV that it gives them now (written beside the file). Of a survey that
+    keeps homes aside that is the CSV of those homes, and the last value has, by measure, the CSV of the others (None
+    where they give nothing)."""
     folder = decl.root / validation.FOLDER / SURVEY
     groups: dict[tuple, list[Measure]] = {}
     for m in val.measures:
@@ -181,11 +185,23 @@ def _surveyed(
             groups.setdefault(key, []).append(m)
     made: dict[str, Measure] = {}
     cannot: list[tuple[str, str]] = []
+    others: dict[str, Path | None] = {}
     for group in groups.values():
         survey = group[0].survey
         assert survey is not None
+        try:
+            keeps = observed.read_survey(decl, survey, f"{group[0].where}: survey").keep_aside is not None
+        except (SpecError, DataError):
+            keeps = False  # what is wrong with it is said for each measure, below
         ask = partial(
-            observed.of_survey, decl, asked_of=survey, folder=folder, label=validation.REL, run_id=OUT, say=say
+            observed.of_survey,
+            decl,
+            asked_of=survey,
+            folder=folder,
+            label=validation.REL,
+            run_id=OUT,
+            say=say,
+            part=aside.ASIDE,
         )
         try:
             given = ask([m.goal for m in group])
@@ -197,8 +213,23 @@ def _surveyed(
                 except (SpecError, DataError, pl.exceptions.PolarsError) as exc:
                     cannot.append((m.name, str(exc).splitlines()[0]))
         made |= {m.name: replace(m, goal=given[m.name]) for m in group if m.name in given}
+        if keeps and given:
+            try:
+                rest = observed.of_survey(
+                    decl,
+                    [m.goal for m in group if m.name in given],
+                    survey,
+                    folder / aside.REST,
+                    validation.REL,
+                    OUT,
+                    say=lambda _: None,
+                    part=aside.REST,
+                )
+            except (SpecError, DataError, pl.exceptions.PolarsError):
+                rest = {}  # then nothing says how far apart the two parts are
+            others |= {name: folder / aside.REST / f"{name}.csv" if name in rest else None for name in given}
     lost = {name for name, _ in cannot}
-    return [made.get(m.name, m) for m in val.measures if m.name not in lost], cannot
+    return [made.get(m.name, m) for m in val.measures if m.name not in lost], cannot, others
 
 
 def _write(out: Validated, val: Validation, run: Saved) -> None:
@@ -210,6 +241,7 @@ def _write(out: Validated, val: Validation, run: Saved) -> None:
                 "group": c.group,
                 "inside": c.inside,
                 "gap_in_limits": c.ratio,
+                "apart_in_limits": c.apart,
                 "rows": c.rows_used,
                 "rows_inside": c.rows_inside,
                 "limit": c.limit,
@@ -223,6 +255,7 @@ def _write(out: Validated, val: Validation, run: Saved) -> None:
             "group": pl.String,
             "inside": pl.Boolean,
             "gap_in_limits": pl.Float64,
+            "apart_in_limits": pl.Float64,
             "rows": pl.Int64,
             "rows_inside": pl.Int64,
             "limit": pl.String,
@@ -230,7 +263,7 @@ def _write(out: Validated, val: Validation, run: Saved) -> None:
             "used_because": pl.String,
         },
     )
-    columns = ["row", "model", "observed", "gap", "tolerance", "geh", "ratio", "inside", "noise", "n", "error"]
+    columns = ["row", "model", "observed", "gap", "tolerance", "geh", "ratio", "inside", "noise", "n", "error", "rest"]
     each = [
         c.rows.select(pl.lit(c.measure.name).alias("measure"), *columns, "use", "note", key=_keys(c))
         for c in out.compared
@@ -283,6 +316,7 @@ def _said(c: Compared) -> dict:
         "group": c.group,
         "inside": c.inside,
         "gap_in_limits": _finite(c.ratio),
+        "apart_in_limits": _finite(c.apart),
         "limit": c.limit,
         "tolerance": m.goal.tolerance,
         "at_least": m.at_least,
@@ -306,6 +340,9 @@ def data_sha256(val: Validation) -> str:
         named = m.goal.counts or m.goal.file
         if named is not None and (file := val.file.parent / str(named)).is_file():
             made.update(f"\0{named}\0".encode() + file.read_bytes())
+    for survey in sorted({m.survey.project for m in val.measures if m.survey is not None}):
+        if (part := used.kept_by(survey)) is not None:  # other homes, other numbers
+            made.update(f"\0{survey.name} {part!r}\0".encode())
     return made.hexdigest()
 
 
@@ -316,13 +353,19 @@ def lines(out: Validated) -> list[str]:
     good = "good" if own and all(c.inside for c in own) else "care"
     head.append(f"{mark('strong', 'validation:')} {mark(good, out.headline)}")
     width = max((len(c.measure.name) for c in out.compared), default=0)
-    for group, title in (("independent", None), ("used", "used in calibration or estimation, not counted above:")):
+    for group, title in (
+        ("independent", None),
+        ("kept aside", "homes of the survey kept aside, counted above:"),
+        ("used", "used in calibration or estimation, not counted above:"),
+    ):
         these = [c for c in out.compared if c.group == group]
         if these and title:
             head.append(mark("quiet", title))
         for c in these:
             where = mark("good", "inside ") if c.inside else mark("care", "outside")
             far = "no value" if c.ratio == float("inf") else f"{c.ratio:.2f} of its limit"
+            if c.apart is not None and c.apart != float("inf"):
+                far += f"  (the two parts of the survey: {c.apart:.2f})"
             head.append(f"  {where}  {c.measure.name:<{width}}  {far}")
     for name, why in out.cannot:
         head.append(f"{mark('bad', 'could not compare')} {name}: {why}")

@@ -109,11 +109,43 @@ choicegraph reads every `calibrations/*/calibration.yaml` and `estimations/*/est
 extends, whether or not it was ever run. A measure counts as used when:
 
 - its CSV is a target file of a calibration, or holds the same rows;
-- its survey project is one that a calibration or an estimation reads; or
+- its survey project is one that a calibration or an estimation reads, and it [keeps no homes aside](#keep-some-survey-homes-aside); or
 - one of its counts is on a link and period that a calibration counted too.
 
 A target with `objective: false` is only reported, so it uses nothing. choicegraph can't see the same data in another file
 with other rows, or a model fitted elsewhere. Write `used: true` on such a measure.
+
+## Keep some survey homes aside
+
+```{raw} html
+:file: _generated/showcase/video-validate-aside.html
+```
+
+Data from another year or another source is the best check. Often there is only one survey. Keep a share of its homes out of
+the model, and check the model against those. One line in the survey's `project.yaml` does it:
+
+```yaml
+extends: ..
+keep_aside: 1/3        # a third of the households; 25% and 0.25 work too
+```
+
+![A survey split in two: two of three homes go to estimate and calibrate, one of three is kept aside, and choicegraph validate compares the run of the base with it](validation-keep-aside.svg)
+
+| | |
+| --- | --- |
+| [Estimate](estimation.md) and [calibrate](calibration.md) | never read the homes kept aside. A count or a total of the survey is scaled up to all its homes |
+| `validate` | works the measures of `survey:` out from those homes alone, and shows them as **Homes kept aside**. They count like the independent ones |
+| Fewer homes | a share with few behind it is held [no tighter than twice its sampling error](calibration-targets.md#how-sure-is-a-target) |
+| Which homes | by a hash of the household id: never by the seed or the order of the file |
+| In the app | **Run**, **Validate it**, **Set up**, **Homes kept aside** |
+
+**Keep homes aside before you estimate or calibrate.** A model that was moved while it saw every home is not checked by some
+of them. A result that choicegraph finds in `runs/` from before `keep_aside:` marks its measures as used, and says which to
+run again. It cannot tell for a result that has been deleted.
+
+The two parts of one survey are never quite alike. So the report also holds the **rest of the survey** up to the homes kept
+aside, in the same limits, as the mark on each bar. A mark past the limit says that the limit is tighter than the survey
+itself can tell, so a model outside it may still be right.
 
 ## What else to know
 

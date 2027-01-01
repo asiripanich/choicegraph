@@ -7,6 +7,7 @@
     set       keys of a measure: {measure, values: {tolerance, rmse, at_least, source, used}}; null takes one out
     area      the shares told apart another way: {measure, summary, columns, rows}
     counts    what a CSV of traffic counts holds, before it is added: {text}. Nothing is written
+    aside     the homes that a measure's survey keeps aside, in that survey's project.yaml: {survey, value}
 
 A file of a project this one extends is copied here first. Nothing is written that `check --validation` has something
 against: it is put back, with the reason.
@@ -51,6 +52,8 @@ def edit(ws: "Workspace", body: Mapping[str, Any], board: "Board") -> dict:
         loaded = ws._loaded()
         if op == "counts":
             return _counts(loaded, board, str(body.get("text") or ""))
+        if op == "aside":
+            return _aside(ws, loaded, body)
         if op not in OPS:
             raise EditError(f"no edit {op!r} of the validation")
         texts = Texts()
@@ -67,6 +70,19 @@ def edit(ws: "Workspace", body: Mapping[str, Any], board: "Board") -> dict:
 
         ws._write_if_it_loads(texts.changes, write)
         return {"changes": ws.changes(), "signature": ws.as_read()}
+
+
+def _aside(ws: "Workspace", loaded: "_Loaded", body: Mapping[str, Any]) -> dict:
+    """keep_aside: in the project.yaml of a survey that a measure is worked out from: {survey, value}."""
+    here = Path(ws.root).resolve() / validation.FOLDER
+    survey = (here / str(body.get("survey") or "")).resolve()
+    if survey not in {m.survey.project.resolve() for m in validation.read(loaded.decl.chain).measures if m.survey}:
+        raise EditError("that is no survey of a measure here")
+    texts = Texts()
+    value = str(body.get("value") or "").strip() or None
+    texts.edit(survey / "project.yaml", partial(set_value, path=("keep_aside",), value=value))
+    ws._write_if_it_loads(texts.changes, ws.session.write)
+    return {"changes": ws.changes(), "signature": ws.as_read()}
 
 
 def _against(ws: "Workspace") -> list[str]:
