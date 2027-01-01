@@ -5,6 +5,10 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+### The app
+
+- **Check the input data before a run.** **Check the data** on Project › Input tables and Skims does what `choicegraph check --data` does, and lists the problems, warnings and notes. A scenario with other data can be picked, and the Run tab leads there ([Check the data](docs/ui-project.md#check-the-data)).
+
 ### Results that change
 
 - **The SANDAG starter's trip destination reads the times of day of its trips.** Its two mode choice logsums read the evening skims for every trip, because they took the period from a departure time that a trip does not have yet. **Results change** in SANDAG projects: with the 100,000 households of our test, 3% of the
