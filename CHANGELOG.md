@@ -10,6 +10,11 @@ can change between releases, and no compatibility shims are kept.
 - **The SANDAG starter's trip destination reads the times of day of its trips.** Its two mode choice logsums read the evening skims for every trip, because they took the period from a departure time that a trip does not have yet. **Results change** in SANDAG projects: with the 100,000 households of our test, 3% of the
   stops move, and vehicle miles fall by 0.2%. A full copy of the starter needs the same change in its own `trip_mode_choice.yaml`: `chooser.trip_period` in `od:`, and that column under `prepare: derived:`. The MTC starter was right.
 
+### Roads and transit
+
+- **Turns can take time or be banned.** `turns: {minutes: ..., banned: ...}` in `aequilibrae.assign` and `aequilibrae.free_flow` names columns of a new table, `turns`, such as the wait to turn across the traffic. Drivers choose their paths by it, and the time skims have it ([Turns](docs/extensions/aequilibrae.md#turns)).
+- **An empty road can take another time in each period.** `{period}` works in the column names of `links:` and `bpr:` too, such as `time: "time_{period}"`.
+
 ## 0.7.0 (2027-01-01)
 
 ### Results that change
