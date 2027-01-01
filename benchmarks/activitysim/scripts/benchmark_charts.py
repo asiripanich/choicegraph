@@ -104,10 +104,11 @@ def region_vs():
             ],
         ),
     ]
+    limit = re.search(r"--memory (\d+)", bay["source"])[1]
     notes = [
         "The machines differ, so read this as a rough guide.",
-        f"choicegraph {release}, {date}: {machine}, 8 workers. Bay Area: the middle of three runs.",
-        f"Memory is without the skims. San Diego: one run; with the skims macOS kept cached, its highest sum was {cg('san_diego.total_gb')[0][1]}.",
+        f"choicegraph {release}, {date}: {machine}, 8 workers, allowed up to {limit} GB of memory.",
+        "Memory is without the skims. Bay Area: the middle of three runs. San Diego: one run.",
         "ActivitySim's fastest published times: the Bay Area on 24 processes; San Diego on 40 processes, on 64 cores.",
         "ActivitySim's memory is from other runs, on one process.",
     ]
@@ -167,7 +168,7 @@ def skims_vs_memory(path):
         )
     notes = [
         "When the skims do not fit in memory, the run has to read them from disk.",
-        "The 0.6.0 run on the Mac read 2,559 GB from disk. The Bay Area's skims fit in memory.",
+        "While the 0.7.0 run went, the Mac read about 988 GB from disk. The Bay Area's skims fit in memory.",
     ]
     for i, line in enumerate(notes):
         out.append(f'<text x="20" y="{60 + 34 * len(rows) + 16 + 20 * i}" font-size="12">{line}</text>')

@@ -12,11 +12,11 @@ ordinary machine, let alone several scenarios on one. choicegraph is built aroun
 two costs. The figures below are all from runs at that scale.
 
 ```{image} _static/performance/region-vs.svg
-:alt: Two whole regions, choicegraph 0.6 on a laptop beside ActivitySim's fastest published runs. Bay Area: 5.1 minutes and 12.0 GB, ActivitySim 110 minutes on 24 processes, and about 145 GB on one process. San Diego: 109 minutes and 17.1 GB, ActivitySim 141.1 minutes on 40 processes, and about 540 GB on one process. The machines differ, so read this as a rough guide.
+:alt: Two whole regions, choicegraph 0.7 on a laptop beside ActivitySim's fastest published runs. Bay Area: 4.6 minutes and 25.3 GB, ActivitySim 110 minutes on 24 processes, and about 145 GB on one process. San Diego: 30.0 minutes and 27.6 GB, ActivitySim 141.1 minutes on 40 processes, and about 540 GB on one process. The machines differ, so read this as a rough guide.
 :width: 100%
 ```
 
-choicegraph runs the whole MTC region in 5.1 minutes and 12.0 GB, and San Diego in 109 minutes and 17.1 GB. ActivitySim's fastest published
+choicegraph runs the whole MTC region in 4.6 minutes and 25.3 GB, and San Diego in 30.0 minutes and 27.6 GB, each allowed up to 32 GB of memory. ActivitySim's fastest published
 times are 110 minutes (the Bay Area, 24 processes) and 141.1 minutes (San Diego, 40 processes), and its memory about 145 and 540 GB, from other runs. [Performance](performance.md#against-activitysim) says where each comes from.
 
 choicegraph is not faster because it does less. Fed ActivitySim's own random draws, it makes the same choices in 20 of 24 steps on

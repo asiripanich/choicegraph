@@ -1,6 +1,6 @@
 # Speed and memory
 
-**choicegraph runs the whole MTC region, 2.9 million households, in 5.1 minutes and 12.0 GB on a laptop, and San Diego in 109 minutes and 17.1 GB.
+**choicegraph runs the whole MTC region, 2.9 million households, in 4.6 minutes and 25.3 GB on a laptop, and San Diego in 30.0 minutes and 27.6 GB, each allowed up to 32 GB.
 ActivitySim's fastest published times are 110 minutes (the Bay Area, 24 processes) and 141.1 minutes (San Diego, 40 processes), and its memory about 145 and 540 GB** ([where they come from](#against-activitysim)). This page has the figures of the
 [MTC starter project](extensions/activitysim/index.md) and how they
 were measured. [Why choicegraph is faster](why-faster.md) explains where the gain comes from.
@@ -12,60 +12,64 @@ A faster run is only worth having if the results agree: they do, and [Match with
 
 ## The whole region on a laptop
 
-**All 2,875,192 households take 5.1 minutes and 12.0 GB on 8 cores**, with shadow pricing on and Monte Carlo draws (choicegraph 0.6.0, on 31 December 2026).
+**All 2,875,192 households take 4.6 minutes and 25.3 GB on 8 cores**, with shadow pricing on and Monte Carlo draws (choicegraph 0.7.0, on 1 January 2027).
+The run was allowed up to 32 GB of memory. With a lower `--memory` it splits the households into more blocks and takes less.
 
 | 8 cores | Time, median of 3 runs | Peak memory, without the skims | How it ran |
 | --- | --- | --- | --- |
-| `--cores 8 --workers 8 --memory 20` | 5.1 min (304 to 310 s) | 12.0 GB (11.5 to 13.0) | 24 blocks, 8 at once |
+| `--cores 8 --workers 8 --memory 32` | 4.6 min (272 to 284 s) | 25.3 GB (23.8 to 25.3) | 8 blocks, 8 at once |
 
 <details>
 <summary>How it was measured</summary>
 
-- Apple M3 Pro (11 cores, 36 GB), macOS, without Docker, on mains power. choicegraph 0.6.0, the MTC starter with every household.
-- The time is the wall clock of the whole run, from outside: the median of three timed runs, after one warm-up.
-- The memory is the physical footprint of all the run's processes together, sampled every 50 ms from outside. It leaves out the
-  skims, which the processes share: the skims really in memory were 3.0 GB, counted once. The computer did not swap more during the runs.
-- Every run gave the same households, persons, tours and trips.
+- Apple M3 Pro (11 cores, 36 GB), macOS, without Docker, on mains power. choicegraph 0.7.0, timed by the
+  [release benchmark](https://github.com/asiripanich/choicegraph/tree/main/benchmarks#the-release-benchmark).
+- Every household, with shadow pricing. The kernels were compiled first, and the skims were dropped from memory before each run.
+  The Bay Area ran three times and the middle run counts. San Diego ran once.
+- The time is the wall clock of the whole run, from outside.
+- The memory is the most that all the run's processes held together (macOS's physical footprint), read from outside while it ran.
+  It leaves out the skims, which the processes share: 3.0 GB of the Bay Area's were in memory. In San Diego the reads were at times
+  a few seconds apart, so its peak may be a little low.
 
 </details>
 
 (against-activitysim)=
 ## Why San Diego takes longer than the Bay Area on the Mac
 
-On the Mac, the whole of San Diego took 109 minutes and the whole Bay Area 5.1 minutes, although San Diego has fewer households: 1.28 million, against 2.9 million.
+On the Mac, the whole of San Diego took 30.0 minutes and the whole Bay Area 4.6 minutes, although San Diego has fewer households: 1.28 million, against 2.9 million.
 
-The main reason is most likely the skims, the table of travel times and distances between zones. The Bay Area's skims are about 3 GB and fit in the Mac's memory. San Diego's store is 57.9 GB, more than the Mac's 36 GB, so when the skims do not fit, the run has to read them from disk. The 0.6.0 run read 2,559 GB from disk.
+The main reason is most likely the skims, the table of travel times and distances between zones. The Bay Area's skims are about 3 GB and fit in the Mac's memory. San Diego's store is 57.9 GB, more than the Mac's 36 GB, so when the skims do not fit, the run has to read them from disk. While the 0.7.0 run went, the Mac read about 988 GB from disk.
 
 ```{image} _static/performance/skims-vs-memory.svg
 :alt: The skims of San Diego, 57.9 GB, do not fit in the Mac's 36 GB of memory. The Bay Area's skims, about 3 GB, do fit.
 :width: 100%
 ```
 
-San Diego also has more zones: 24,333 small zones (MAZs) and 4,947 larger ones (TAZs). The step that took the most time on that run was non-mandatory tour scheduling, which chooses the time of day for tours that are not for work or school. It took about 49 minutes of the 109, in two batches of blocks. We did not measure the processor's use on the Mac, so the disk is the likely cause, not a measured one.
+San Diego also has more zones: 24,333 small zones (MAZs) and 4,947 larger ones (TAZs). The step that took the most time on that run was trip destination, which chooses where each stop on a tour is. It took about 8 minutes of the 30, in 8 blocks at once. We did not measure the processor's use on the Mac, so the disk is the likely cause, not a measured one.
 
 ## Against ActivitySim
 
 **These are the best figures that ActivitySim's developers have published for the whole region. The machines differ, so read them as a rough guide.**
 
 ```{image} _static/performance/region-vs.svg
-:alt: Two whole regions, choicegraph 0.6 on a laptop beside ActivitySim's fastest published runs. Bay Area: 5.1 minutes and 12.0 GB, ActivitySim 110 minutes on 24 processes, and about 145 GB on one process. San Diego: 109 minutes and 17.1 GB, ActivitySim 141.1 minutes on 40 processes, and about 540 GB on one process. The machines differ, so read this as a rough guide.
+:alt: Two whole regions, choicegraph 0.7 on a laptop beside ActivitySim's fastest published runs. Bay Area: 4.6 minutes and 25.3 GB, ActivitySim 110 minutes on 24 processes, and about 145 GB on one process. San Diego: 30.0 minutes and 27.6 GB, ActivitySim 141.1 minutes on 40 processes, and about 540 GB on one process. The machines differ, so read this as a rough guide.
 :width: 100%
 ```
 
-| | choicegraph 0.6 | ActivitySim: best time | ActivitySim: least memory |
+| | choicegraph 0.7 | ActivitySim: best time | ActivitySim: least memory |
 | --- | --- | --- | --- |
-| Time | 5.1 min | [110 min](https://github.com/ActivitySim/activitysim-prototype-mtc/issues/12) | 10.7 hours |
-| Peak memory | 12.0 GB, and the skims | not reported | [145 GB](https://github.com/ActivitySim/activitysim-prototype-mtc/issues/12) |
-| How it ran | 24 blocks, 8 at once | 24 processes | one process |
+| Time | 4.6 min | [110 min](https://github.com/ActivitySim/activitysim-prototype-mtc/issues/12) | 10.7 hours |
+| Peak memory | 25.3 GB, and the skims | not reported | [145 GB](https://github.com/ActivitySim/activitysim-prototype-mtc/issues/12) |
+| How it ran | 8 blocks, 8 at once, allowed 32 GB | 24 processes | one process |
 | Machine | Apple M3 Pro laptop, 11 cores, 36 GB | not named | AMD server, 512 GB |
-| Version | 0.6.0, with compiled kernels | with sharrow | pull request 867, sharrow 2.10.0 |
-| When | 31 December 2026 | 30 April 2024 | 27 June 2024 |
+| Version | 0.7.0, with compiled kernels | with sharrow | pull request 867, sharrow 2.10.0 |
+| When | 1 January 2027 | 30 April 2024 | 27 June 2024 |
 
 <details>
 <summary>What else is published</summary>
 
 - The same issue has a run of 7.7 hours on one process that peaked at about 163 GB.
-- The skims of choicegraph are one file of about 3 GB that all its processes share. The 12.0 GB leaves it out.
+- The skims of choicegraph are one file of about 3 GB that all its processes share. The 25.3 GB leaves it out.
 
 </details>
 
