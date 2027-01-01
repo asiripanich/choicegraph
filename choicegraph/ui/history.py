@@ -588,8 +588,9 @@ def _entry_parts(
             )
             yield word, ("setting", word, flow(start) if start else None, flow(held) if held else None)
             continue
+        other = word == PRICES and afresh(entry[word]) and not _same_method(entry[word], start)
         for path, value in _leaves(entry[word], whole, (word,)):
-            was: Any = start
+            was: Any = {"method": start.get("method")} if other else start  # settings are of one method
             for k in path[1:]:
                 was = was.get(k) if isinstance(was, dict) else None
             name = ".".join(path[1:] if word == "with" else path)
@@ -615,6 +616,11 @@ def _leaves(value: dict, whole: Collection[str], path: tuple[str, ...]) -> Itera
             yield (*path, str(k)), v
 
 
+def _same_method(one: dict, other: dict) -> bool:
+    """Whether two `shadow_pricing:` find prices the same way; a block that names no method goes by expected demand."""
+    return str(one.get("method") or "expected") == str(other.get("method") or "expected")
+
+
 def _prices_dropped(out: Any, old: Any, prices: dict, keys: Collection[str]) -> Any:
     """out, a step's entry without `keys`, for shadow prices whose `method:` takes nothing from below (`prices`): with
     the method goes each setting that it said again, and a setting alone goes back to what it is below."""
@@ -625,7 +631,7 @@ def _prices_dropped(out: Any, old: Any, prices: dict, keys: Collection[str]) -> 
     had = before if isinstance(before, dict) else {}
     if "method" in gone:
         held = {k: v for k, v in held.items() if k in had or k not in prices or v != prices[k]}
-    elif afresh(held):
+    elif afresh(held) and _same_method(held, prices):
         held = {**held, **{k: prices[k] for k in gone if k in prices and k not in held}}
     return {k: held if k == PRICES else v for k, v in out.items() if k != PRICES or held} or None
 

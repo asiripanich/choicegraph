@@ -77,7 +77,7 @@ def test_a_way_to_find_shadow_prices_keeps_only_what_it_takes(ws):
     assert "shadow_pricing: {method: ctramp" in text(ws)
     assert ("shadow_pricing", "target_threshold") not in said and said["shadow_pricing", "damping"]["value"] == 1
     rounds = said["shadow_pricing", "max_iterations"]
-    assert (rounds["text"], rounds["from"]) == ("10", "activitysim/mtc")  # which both take
+    assert (rounds["text"], rounds["from"]) == ("5", "standard value")  # CTRAMP's own, not the 10 of Simulation
     said = put(ws, WORK, "shadow_pricing", False)
     assert text(ws) == TOP + "steps:\n  workplace_location:\n    shadow_pricing: null\n"
     assert ("shadow_pricing", "method") not in said and said["shadow_pricing",]["value"] is False
@@ -87,13 +87,24 @@ def test_a_way_to_find_shadow_prices_keeps_only_what_it_takes(ws):
 
 def test_another_way_is_one_change_and_goes_back_as_one(ws):
     put(ws, WORK, "shadow_pricing.method", "daysim")
-    assert "{method: daysim, max_iterations: 10, fail_threshold: 1}" in text(ws)
-    assert [(i["name"], i["now"]) for i in items(ws)] == [("shadow_pricing.method", "daysim")]  # the rest is as it was
+    assert "shadow_pricing: {method: daysim}" in text(ws)  # it starts from its own defaults
+    assert ("shadow_pricing.method", "daysim") in [(i["name"], i["now"]) for i in items(ws)]
     put(ws, WORK, "shadow_pricing.max_iterations", 20)
     ws.undo({"items": [next(i["id"] for i in items(ws) if i["now"] == "20")]})
-    assert "{method: daysim, fail_threshold: 1, max_iterations: 10}" in text(ws)
+    assert "{method: daysim}" in text(ws)
     ws.undo({"items": [items(ws)[0]["id"]]})
     assert text(ws) == TOP and items(ws) == []
+
+
+def test_another_way_keeps_what_you_set_and_takes_its_own_defaults(ws):
+    said = put(ws, WORK, "shadow_pricing.method", "expected")
+    assert "shadow_pricing: {method: expected}" in text(ws)  # not the 10 iterations that MTC gives Simulation
+    assert said["shadow_pricing", "max_iterations"]["text"] == "200"
+    put(ws, WORK, "shadow_pricing.max_iterations", 60)
+    put(ws, WORK, "shadow_pricing.method", "simulation")
+    assert "max_iterations: 60" in text(ws)  # yours stays
+    put(ws, WORK, "shadow_pricing.max_iterations", 10)
+    assert text(ws) == TOP
 
 
 def test_blocks_and_memory_go_to_steps(ws):
