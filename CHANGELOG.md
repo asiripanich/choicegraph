@@ -5,6 +5,9 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **`choicegraph check --data` checks your data before a run.** It loads the input tables and skims as a run does, runs no model, and reports everything at once: rows that break `entities.yaml`, links to nothing, zones that the skims lack, and NaN, infinite or negative skim values that a run would not look at.
+  It also names the columns that models read and nothing declares ([Check the data](docs/cli.md#check-the-data)).
+- **A run stops on an infinite value.** A column with a type that held `inf` or `-inf` passed the input checks unless a `min:` or `max:` caught it. It now fails them.
 - **`choicegraph lint` is now `choicegraph check`.** It checks the same things. The old name is gone. In Python, `choicegraph.core.lint` is `choicegraph.core.check`.
 - **The Run tab shows a study as one.** **Times of** lists a study once, with whether it is running, how many of its runs are done and **Stop**. A single run of it could stay picked, which said **finished** beside the study's count while its other runs still ran.
 - **`choicegraph prune` frees the disk that runs take.** It lists what can go and what you lose with it, and deletes only what you ask for: failed runs, checkpoints, the tables and choices of finished runs, or whole runs.

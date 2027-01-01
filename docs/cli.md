@@ -113,7 +113,7 @@ A file, a pipe and a run's `run.log` get the same words as plain text. Set `NO_C
 
 ## check
 
-Checks a project without its data. It exits with 1 when it finds a problem.
+Checks a project without its data, and with [`--data`](#check-the-data) its data too. It exits with 1 when it finds a problem.
 
 ```{literalinclude} mtc_loop_output/check.txt
 :language: console
@@ -122,6 +122,7 @@ Checks a project without its data. It exits with 1 when it finds a problem.
 | option | meaning |
 |---|---|
 | `--verbose` | also list the files the project replaces and adds, the columns the inputs must hold, and why a model has no [compiled kernel](models/spec.md) |
+| `--data` | also load the data and [check it](#check-the-data): the input tables and the skims, with no model run |
 | `--blocks` | also show the phase of each step in [a run in blocks](workers-memory-chunks.md#blocks-blocks), and what such a run cannot do |
 | `--calibration NAME` | also check [a calibration](calibration.md#2-check-it), print what it will do, and write its `parameters.csv`, a row for every cell that may move |
 | `--estimation NAME` | check [an estimation](estimation.md) and its survey project instead |
@@ -183,6 +184,40 @@ loop: no problems in 2 packages and 33 models (names and links checked; data is 
 
 The exit code stays 0, so you can check a project before its data arrives. A run makes the same check and stops before its first
 step. The commands of the files are the project's own, under [`fetch:`](models/inputs.md#say-where-the-files-come-from).
+
+### Check the data
+
+Before a long run, `choicegraph check --data` loads the input tables and the skims as a run does, and says everything that is wrong with them in one report. It runs no model
+and saves no run. The whole Bay Area, 2.9 million households, takes seconds.
+
+| it looks at | `check` | `check --data` | a run, as it starts |
+|---|---|---|---|
+| names, links and files in your project | ✅ | ✅ | ✅ |
+| the rows of each table against [`entities.yaml`](concepts/entities.md#what-a-column-holds) | ○ | ✅ every household | ✅ the households it takes |
+| links to rows that don't exist, empty or missing columns | ○ | ✅ | ✅ |
+| zones that the skims lack | ○ | ✅ | only when a model reads one |
+| NaN, infinite and negative values in the skims that steps read | ○ | ✅ a warning | ○ |
+| columns that models read and nothing checks | ○ | ✅ a note | ○ |
+
+A project with a mistake in each of three places:
+
+```console
+$ choicegraph check my_project --data
+my_project: no problems in 1 package and 33 models (names and links checked)
+my_project: loaded 25 zones, 5,000 households, 8,212 persons
+my_project: 2 problems in the data
+  - persons.age: 1 row above 120, e.g. person_id 25691
+  - households.home_zone_id: 1 row points to zones that don't exist (99), e.g. household_id 27956
+my_project: 1 warning
+  - skim SOV_TIME: 125 negative values in AM, EA, EV, MD, PM, e.g. -5 from zone 4 to zone 1 in AM
+```
+
+- **Problems** are what would stop a run, or give a model a value that it cannot use. The exit code is 1.
+- **Warnings** are values in the skims that a model cannot use either, but that a run does not look for, and the `level: warn` checks. A warning alone exits with 0.
+- **Notes** name the columns that models read and that have no `type:` or `codes:` in `entities.yaml`, so nothing checks their values. Declare them to have them checked.
+
+Every household is looked at, also when `sample:` in project.yaml takes fewer. `--sample` takes those you name. Loading runs the project's own `python:` and `data:`
+functions, as a run does. When the plain check finds a problem, the data is not loaded: fix that first.
 
 ## config
 
