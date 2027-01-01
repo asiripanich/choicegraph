@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/c0a57403e40004ec1bbeee7adf0ddabe8c3faf3c">c0a5740</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/4b0ea2250afd99722e667c6297e044da076a4b2f">4b0ea22</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -1045,11 +1045,15 @@ keep them in a pipe. The words and the signs say the same without them.</p>
 adds a note when some differ, or when a choice can't be made again:</p>
 <ul class="simple">
 <li><p><strong>A later step changed a column the model reads.</strong> The note counts the choices this touches. For
-the others the answer is exact. <code class="docutils literal notranslate"><span class="pre">--detail</span></code> names the columns and the steps that wrote them.</p></li>
-<li><p><strong>Tour start and end times are exact</strong>, though later steps change what these models read: the run
-<a class="reference internal" href="concepts/choice-log.html#on-disk"><span class="std std-ref">keeps it</span></a>.</p></li>
+the others the answer is exact. <code class="docutils literal notranslate"><span class="pre">--detail</span></code> names the columns and the steps that wrote them. One such
+choice, in the app or by itself on the command line, is shown with the probability that the run used
+and nothing else: the other options and the reasons would not be the run's.</p></li>
+<li><p><strong>Tour hours that later models give don't count as a change:</strong> they are
+<a class="reference internal" href="concepts/choice-log.html#on-disk"><span class="std std-ref">left out again</span></a>. Hours that a later Python step moves do, as Brisbane's
+<code class="docutils literal notranslate"><span class="pre">school_run_cars</span></code> does for children who share a car.</p></li>
 <li><p><strong>Shadow prices of the <code class="docutils literal notranslate"><span class="pre">simulation</span></code> method</strong>, which closes zones as they fill up. A run keeps only the prices it ended
-with, so such a model is explained without them.</p></li>
+with, so such a model is explained without them. A choice that this gives another probability is shown with the
+run's alone, as above.</p></li>
 </ul>
 </section>
 <section id="what-explain-cannot-say">
