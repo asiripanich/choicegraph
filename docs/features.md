@@ -29,7 +29,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | See the tables and their columns | ✅ `Project.view` | ✅ `tables` | ✅ Project › Tables and columns | ○ |
 | See what feeds what | ✅ `Project.graph` | ✅ `graph`, `trace` | ✅ Run, Models | ○ |
 | Check for mistakes before a run | ○ | ✅ `check` | ✅ Models, Run | ○ |
-| Check the input tables and skims before a run | ○ | ✅ `check --data` | ○ | ○ |
+| Check the input tables and skims before a run | ○ | ✅ `check --data` | ✅ Project › Input tables and Skims | ○ |
 
 ## Change the model
 

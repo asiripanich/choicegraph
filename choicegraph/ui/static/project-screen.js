@@ -2,6 +2,7 @@
 // and the files that hold them (project-files.js).
 import { html, useCallback, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, Fold } from "./common.js";
+import { DataCheck } from "./data-check.js";
 import { DataPage, Fetches } from "./project-data.js";
 import { DiskSpace } from "./project-disk.js";
 import { fileAddress, ProjectFiles } from "./project-files.js";
@@ -61,6 +62,7 @@ export function ProjectScreen({ name, file, visit, changes, post, undo, reads, o
       ${name === "files" ? html`<${ProjectFiles} file=${file} visit=${(to) => visit(fileAddress(to))} save=${post} reads=${reads} />` : name === "disk" ? html`<${DiskSpace} reads=${reads} />` : html`${error ? html`<div class="notice" role="alert"><span>${error}</span></div>` : null}
       ${here ? html`<div class="head"><h1>${here.title}</h1><p class="mut say">${here.says}</p></div>
         ${top === "tables" ? html`<${TablePage} key=${here.table} page=${here} changes=${changes} post=${post} shown=${shown} undo=${undo} open=${open} visit=${(to) => visit(`project/${to}`)} said=${setError} />` : html`<div class="sheet settings">
+          ${top === "data" || top === "skims" ? html`<${DataCheck} reads=${reads} />` : null}
           ${here.tables || here.skims || here.for_maps ? html`<${DataPage} page=${here} reads=${reads} changes=${changes} post=${post} shown=${shown} undo=${undo} set=${set} open=${open} again=${again} />` : null}
           ${here.groups.map((g) => html`<section key=${g.title}>
           ${g.title ? html`<div class="shead"><h2>${g.title}</h2><span class="mut sm">${g.says}</span></div>` : null}
