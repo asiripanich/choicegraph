@@ -50,6 +50,10 @@ To run the models once, without the loop, add `--flow models`. They then read [t
 **In town a car waits at traffic lights, also when hardly anybody else is there.** The map has the lights of 2,561 junctions. Nobody publishes how
 long each one is red, so a handbook for such places gives it.
 
+```{raw} html
+:file: _generated/showcase/video-brisbane-lights.html
+```
+
 ![Where two main roads cross, a car waits 18 seconds on average to go straight on and 51 to turn right, which waits for its own arrow. The lights go round once in 120 seconds where two main roads meet, in 90 where a smaller road meets a main one, in 60 where two smaller ones meet, and in 60 everywhere from 19:00 to 6:00](_static/brisbane/lights.svg)
 
 - **A road's time has the wait at the lights it comes to**, and where more cars come than one green lets through, the queue grows with them.
