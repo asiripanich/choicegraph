@@ -679,6 +679,15 @@ VIDEOS = (
         commit="8976c068f08cbcaa1c38a56a658fbfd82aea5642",
     ),
     Video(
+        "shadow-pricing",
+        "Shadow pricing: four ways to fill a school",
+        "5:21",
+        "models/shadow-pricing",
+        "How ctramp, daysim, simulation and expected find their prices, on a made-up town and on 10,000 Bay Area households, and which to use.",
+        "Recorded with choicegraph 0.6.0, January 2027, with a made-up town and ActivitySim's example data",
+        commit="b7ea06151f20fbf534f35b90952246ffdfbe04fd",
+    ),
+    Video(
         "another-shadow-method",
         "Try another shadow pricing method",
         "1:15",
