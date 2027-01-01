@@ -22,6 +22,7 @@ can change between releases, and no compatibility shims are kept.
 
 ### Roads and transit
 
+- **Explain can draw car trips on the roads.** In a run that assigns its trips, **Car trips on roads** puts a household's car trips on the most used roads between their zones, and a click on a trip shows the other ways with their shares of the drivers ([One household's car trips](docs/ui-roads.md#one-households-car-trips)).
 - **Turns can take time or be banned.** `turns: {minutes: ..., banned: ...}` in `aequilibrae.assign` and `aequilibrae.free_flow` names columns of a new table, `turns`, such as the wait to turn across the traffic. Drivers choose their paths by it, and the time skims have it ([Turns](docs/extensions/aequilibrae.md#turns)).
 - **An empty road can take another time in each period.** `{period}` works in the column names of `links:` and `bpr:` too, such as `time: "time_{period}"`.
 
