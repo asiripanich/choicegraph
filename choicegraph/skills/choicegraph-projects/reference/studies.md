@@ -129,6 +129,7 @@ base_000: finished in 19 s, 0.5 GB
   changed and stops, also when it is the version of choicegraph. `--again` makes them all again. An edit while the study runs stops it too: undo the edit to carry
   on. (A change to the input data itself is not noticed.)
 - **`choicegraph study`** alone lists the project's studies.
+- **In Python**, `choicegraph.study(folder, "fares_and_fuel")` does the same and gives [the results as tables](https://cg.amarin.dev/stable/api/compare.html#run-a-study).
 
 ## Read the results
 

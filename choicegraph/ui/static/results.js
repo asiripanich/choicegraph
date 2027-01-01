@@ -22,6 +22,7 @@ import { alone, bases, beside, called, calledShort, eachItsOwn, groupsOf, ownBas
 import { fmtSeconds } from "./runs.js";
 import { Facts, Found, HowItRan, Since, useRunViews, Written } from "./results-how.js";
 import { boxOf, Runs, useSavedRuns } from "./results-runs.js";
+import { useValidation, Validation } from "./validation-results.js";
 
 const PAGE = Math.random().toString(36).slice(2);  // this page, so that the server can drop its older questions
 let asked = 0;  // the questions so far, which goes on when the screen is left and opened again
@@ -30,8 +31,9 @@ let asked = 0;  // the questions so far, which goes on when the screen is left a
 // visit(address, replace): opens an address of the page; replace: in place of the one that is open. openStep(id): a step on the Models
 // screen; calibrate(name): the Run screen with that calibration; accepted(changes): the numbers of one are the project's own; toRun(): the Run screen; seeTimes(run): the times of a run there; carryOn(run): the form there, to run only what changed since a run;
 // against(): the page that holds the project against an ActivitySim run, null where there is none
+// validation(): the page that sets up what the base run is compared with
 // edits: {post}, for the settings that are changed here
-export function ResultsScreen({ hash, visit, signature, summary, openStep, calibrate, accepted, toRun, seeTimes, carryOn, against, edits }) {
+export function ResultsScreen({ hash, visit, signature, validation, summary, openStep, calibrate, accepted, toRun, seeTimes, carryOn, against, edits }) {
   const state = readHash(hash);
   const shown = useRef([]);  // the runs that are asked for
   const { runs, saved, active, error: unlisted, look: readAgain } = useSavedRuns(shown);
@@ -82,7 +84,8 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
   const carries = (what) => ready ? ticked.filter((n) => ((run(n) || {}).network || []).includes(what)) : [];  // the runs that put trips on it
   const onNetwork = ["roads", "transit"].filter((what) => carries(what).length > 0);
   const bothCarry = (what, n) => carries(what).includes(n) && carries(what).includes(baseOf(n));  // whether a run and what it stands beside both have it
-  const possible = (id) => ({ calibration: calibrated.length > 0, how: true, roads: onNetwork.length > 0, gains: ready && !!benefits, parts: ready && scenarios.length > 0 })[id] ?? ready;
+  const validated = !!single && !!(folder(single) || {}).validated;  // `choicegraph validate` has compared it
+  const possible = (id) => ({ validation: validated, calibration: calibrated.length > 0, how: true, roads: onNetwork.length > 0, gains: ready && !!benefits, parts: ready && scenarios.length > 0 })[id] ?? ready;
   const look = there && !ready ? "how" : state.look && possible(state.look) ? state.look : single && calibrated.length ? "calibration" : "chose";
   const could = look === "could", map = look === "map", gains = look === "gains", parts = look === "parts";
   const ofOne = !!TABS[look];  // a look at one choice model or summary, or at all of them
@@ -126,6 +129,8 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
   // what the roads and lines carry, which no filter reaches
   const networked = here.filter((n) => ((run(n) || {}).network || []).length > 0), onRoads = networked.includes(state.of) ? state.of : networked.find((n) => !own[n]) || networked[0] || "";
   const roads = useRoads({ on: look === "roads", base: baseOf(onRoads), run: onRoads, made, anyway: state.anyway.includes(onRoads) });
+
+  const compared = useValidation({ on: look === "validation", run: single, made, signature });
 
   const page_ = ofOne ? "" : `${look} ${state.what}`;  // one that has a page of its own starts at its top
   useEffect(() => { const main = document.querySelector(".compare .main"); if (main && page_) main.scrollTop = 0; }, [page_]);
@@ -199,7 +204,7 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
     const change = Math.abs(now / before - 1), slot = state.places.indexOf(name);
     if (slot >= 0 && Number.isFinite(change) && !(changes[what] && changes[what].change >= change)) changes[what] = { run: name, was: before, now, change, slot };
   }
-  const ofAll = !there ? [] : [...(ready ? [["overview", "Overview"]] : []), ...Object.entries(WHOLE).filter(([what]) => what === "calibration" ? single && calibrated.length : ["roads", "transit"].includes(what) ? onNetwork.includes(what) : what === "gains" ? possible("gains") && here.length : true)];
+  const ofAll = !there ? [] : [...(ready ? [["overview", "Overview"]] : []), ...Object.entries(WHOLE).filter(([what]) => what === "validation" ? validated : what === "calibration" ? single && calibrated.length : ["roads", "transit"].includes(what) ? onNetwork.includes(what) : what === "gains" ? possible("gains") && here.length : true)];
   const noneToPart = possible("parts") && view && !view.panels.some(canPart);  // a project with totals alone has no other way to what each change did to them
   if (noneToPart) ofAll.push(["parts", TABS.parts]);
   const onWhole = look === "roads" ? state.what === "transit" || !onNetwork.includes("roads") ? "transit" : "roads" : !ofOne || parts && noneToPart ? look : look === "chose" && !state.open ? "overview" : "";
@@ -238,8 +243,9 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
     <main class="main" aria-busy=${wait}>
       ${there ? html`<div class="rtop">
           <${Title} state=${state} names=${(look === "chose" || gains) && fresh && !wrong.length ? [...new Set(columns.map((c) => c.run))] : here} segment=${counts ? segment : null} own=${own} runs=${runs} base=${run(state.base)}>
-            ${single && calibrated.length ? html`<button class="btn" onClick=${() => calibrate(((views[single] || {}).calibration || {}).name || single)}>Calibrate again</button>` : null}<//>
-          ${single ? html`<${Facts} row=${folder(single)} />` : null}
+            ${look === "validation" ? html`<button class="btn" onClick=${validation}>Change the data</button>`
+              : single && calibrated.length ? html`<button class="btn" onClick=${() => calibrate(((views[single] || {}).calibration || {}).name || single)}>Calibrate again</button>` : null}<//>
+          ${single ? html`<${Facts} row=${folder(single)} more=${look === "validation" && compared.found && compared.found.when ? `compared ${compared.found.when.slice(0, 16).replace("T", " ")}` : ""} />` : null}
           ${Object.entries(toTick(runs, state)).map(([name, its]) => html`<p class="rsince" key=${name}>${and(its.map((n) => html`<span class="mono">${n}</span>`))} ${its.length === 1 ? "starts" : "start"} from <span class="mono">${name}</span>. <button class="link" onClick=${() => { focusNow(boxOf(name)); toggle(name); }}>Tick it too</button> to see what ${its.length === 1 ? "this one changes" : "they change"} there.</p>`)}
           <${Found} names=${read} views=${views} open=${openStep} />
           ${look === "how" ? null : html`<${Since} names=${ticked} views=${views} see=${() => go({ look: "how" })} />`}</div>` : null}
@@ -248,6 +254,7 @@ export function ResultsScreen({ hash, visit, signature, summary, openStep, calib
         : ready || there ? null : runs.length ? html`<${NoBase} />` : noRuns}
       ${look === "how" && there ? html`<${HowItRan} names=${ticked} studies=${ticked.filter(isStudy)} views=${views} size=${(n) => (folder(n) || {}).mb} slot=${(n) => n === state.base ? -1 : state.places.indexOf(n)} open=${openStep} toRun=${toRun} seeTimes=${seeTimes} carryOn=${(n) => (folder(n) || {}).places ? () => carryOn(n) : null} />` : null}
       ${look === "roads" ? html`<${OnRoads} base=${baseOf(onRoads)} first=${state.base} others=${networked} run=${onRoads} asks=${state} found=${roads} go=${go} slot=${(n) => state.places.indexOf(n)} anyway=${state.anyway.includes(onRoads)} />` : null}
+      ${look === "validation" ? html`<${Validation} key=${single} found=${compared.found} again=${() => { compared.again(); readAgain(); }} />` : null}
       ${look === "calibration" ? html`<${Report} names=${calibrated} views=${views} open=${openStep} accepted=${accepted} compare=${single && beside(runs, single) ? report : null} />` : null}
       ${warned.length ? html`<div class=${fresh ? "cwarned" : "cwarned cdim"} inert=${!fresh} role="note">${warned.map(([name, why]) => html`<p key=${name}><span class="mono">${name}</span>${state.anyway.includes(name) ? " is shown all the same. " : ": "}${coded(sentence(why, names))}
         ${name === state.base ? null : html` <button class="link" onClick=${() => { focusNow(boxOf(name)); go({ places: take(state.places, name) }); }} aria-label=${`Leave ${name} out`}>Leave it out</button>`}</p>`)}</div>` : null}

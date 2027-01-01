@@ -78,8 +78,9 @@ skim files or an option. Pick one, and type its new value in the new row.
 
 For skims you can type a pattern, as `*_FAR` for every fare.
 
-A scenario's file can also find [shadow prices by another method](models/shadow-pricing.md#try-another-method). The sheet shows that in rows
-of its own, under **Shadow prices**, and only the file changes it.
+A scenario can also find [shadow prices by another method](models/shadow-pricing.md#try-another-method). Press **Change something else**, then
+**Shadow pricing**, which is there only if a model of the project has shadow prices. Pick the method in the scenario's column. The other settings of a
+method, such as its iterations, are shown under it and set in the scenario's file.
 
 ## Change it for one group of people
 

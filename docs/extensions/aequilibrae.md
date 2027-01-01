@@ -429,7 +429,7 @@ with: {matrices: drivers}
   `choicegraph compare` sums boardings, passenger hours and passenger distance from it.
 - With `by:`, `road_users.parquet` and `transit_users.parquet` hold who uses them: for each link or piece of a line, period, split (`by`) and group (`value`), the
   `vehicles`, or the `boardings` and `load`, and `sampled`, about how many trips of the run these are.
-- `paths.npz` holds the times that the paths of the last assignment were found at, which `road_users` reads.
+- `paths.npz` holds the times that the paths of the last assignment were found at. `road_users` reads them, and so does the app to draw [a household's car trips on the roads](../ui-roads.md#one-households-car-trips).
 
 `benchmarks/aequilibrae` runs ActivitySim's MTC example this way on MTC's 2015 roads, and
 `examples/mtc/loop` adds MTC's 2015 transit lines.

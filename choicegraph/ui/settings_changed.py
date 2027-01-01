@@ -37,7 +37,13 @@ if TYPE_CHECKING:
 
 PROJECT = "project.yaml"
 ELSEWHERE = ("steps", "run", "coefficients")  # of project.yaml
-WHOLE = ("scenario", "study", "calibration", "estimation")  # the kinds of file that are one change when they are new
+WHOLE = (
+    "scenario",
+    "study",
+    "calibration",
+    "estimation",
+    "validation",
+)  # the kinds of file that are one change when they are new
 ONE_VALUE = (
     ("save", "reasons"),
     ("save", "checkpoints"),

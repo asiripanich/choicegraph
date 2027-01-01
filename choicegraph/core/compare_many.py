@@ -207,10 +207,10 @@ def _about(view: View, segment: Segment, out_of_reach: Collection[str]) -> dict:
     }
 
 
-def _write_study(found: Compared, name: str, b: Beside, folder: Path) -> None:
-    """The tables of a study: every side's rows in one table, by the scenario it ran."""
+def study_tables(found: Compared, name: str) -> dict[str, dict[str, pl.DataFrame]]:
+    """The tables of a study, under "summaries" and "models": every side's rows in one table, by the scenario it ran."""
     sides = [c for c in found.view.said["columns"] if c["run"] == name]
-    clear(folder)
+    out: dict[str, dict[str, pl.DataFrame]] = {"summaries": {}, "models": {}}
     for shown in found.view.shown:
         if shown.panel.name in found.not_narrowed:
             continue
@@ -218,9 +218,19 @@ def _write_study(found: Compared, name: str, b: Beside, folder: Path) -> None:
         there = [(s["scenario"] or "", columns[s["name"]]) for s in sides if s["name"] in columns]
         tables = [_of_side(shown, scenario, c) for scenario, c in there if c.pairs[0][0] is not None]
         if tables:
-            into = folder / ("summaries" if shown.panel.step is None else "models")
-            into.mkdir(parents=True, exist_ok=True)
-            pl.concat(tables, how="diagonal_relaxed").write_csv(into / f"{shown.panel.name}.csv")
+            kind = "summaries" if shown.panel.step is None else "models"
+            out[kind][shown.panel.name] = pl.concat(tables, how="diagonal_relaxed")
+    return out
+
+
+def _write_study(found: Compared, name: str, b: Beside, folder: Path) -> None:
+    """Write `study_tables`, and compare.json."""
+    sides = [c for c in found.view.said["columns"] if c["run"] == name]
+    clear(folder)
+    for kind, tables in study_tables(found, name).items():
+        for table, df in tables.items():
+            (folder / kind).mkdir(parents=True, exist_ok=True)
+            df.write_csv(folder / kind / f"{table}.csv")
     folder.mkdir(parents=True, exist_ok=True)
     of = {s["name"]: s["scenario"] or "" for s in sides}
     about = {

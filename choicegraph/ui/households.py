@@ -9,6 +9,7 @@ household is there in a tenth of a second. Two pages may ask at once: each run i
     household   one household: its people, trips, stays, cars and choices
     choice      one of these choices: all that it was chosen from, and why this and not another
     curve       how the probabilities of that choice would be if one thing about the chooser were another
+    roads_of    the ways that the drivers between the zones of its car trips took, in a run that assigned them
     map_of      where the zones are, and their names
 """
 
@@ -20,6 +21,7 @@ import threading
 from collections import OrderedDict
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict
+from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -44,12 +46,14 @@ if TYPE_CHECKING:
     from ..core.diary.options import Options
     from ..core.diary.places import Places
     from ..core.diary.rarity import Rarity
+    from ..core.diary.ways import RoadsOfRun
     from ..core.project import Project
     from ..core.settings.zone_map import ZoneMap
 
 OPEN = 4  # runs that stay open for the next question
 KEPT = 4  # households of each that stay read
 PAGE = 20  # households on a page
+WAYS = 4  # of a trip, at most; what took others is told as one
 
 
 class Households:
@@ -116,14 +120,38 @@ class Households:
             part, _, its = r.choice(key, choice)
             return WholeModel(self, r, run, its.model).curve_of_one(part, its, column_of(by))
 
+    def roads_of(self, run: str, key: int) -> dict:
+        """trips: how the drivers between the two zones of each trip that the run put on the roads were split. `ways`: the most used
+        first, each with its points on the map that `map_of` answers and its share of the drivers; `rest`: the share of all the others."""
+        from ..core.diary import nodes, ways
+
+        if not ways.can(self.opened(run).run):
+            raise SpecError(f"{run} put no trips on roads that can be drawn")
+        where = nodes.onto(*self.ground(run))
+        with self.opened(run) as r:
+            found = {trip: r.roads.split(ride, where) for trip, ride in r.roads.rides(r.household(key)[0]).items()}
+        trips = {
+            str(trip): {
+                "ways": [
+                    {"points": [[round(x), round(y)] for x, y in line], "share": round(share, 4)}
+                    for line, share in of[:WAYS]
+                ],
+                "rest": round(sum(share for _, share in of[WAYS:]), 4),
+            }
+            for trip, of in found.items()
+            if of
+        }
+        return {"run": run, "id": key, "trips": trips}
+
     def map_of(self, run: str) -> dict:
         """The zones as the map draws them: each at its point, `x` to the east and `y` to the north of the middle, and with its
         shape when the project says under `map:` where the shapes are, as it is now or as the run had it. `globe` says where on
         the earth 0, 0 is and how many units a degree has, for the streets under the map; without it `unplaced` says why. `larger`:
-        the shapes are of these larger zones (core.diary.places.Larger)."""
+        the shapes are of these larger zones (core.diary.places.Larger). roads: whether `roads_of` has something to draw on it."""
+        from ..core.diary import ways
         from ..core.diary.places import Globe
 
-        p, _ = self.ground(run)
+        p, given = self.ground(run)
         points = None if p.x is None or p.y is None else {"x": _whole(p.x), "y": _whole(p.y)}
         return {
             "ids": p.ids,
@@ -138,6 +166,7 @@ class Households:
             "why": shorter(p.why, self.workspace.root),
             "globe": asdict(p.globe) if isinstance(p.globe, Globe) else None,
             "unplaced": "" if isinstance(p.globe, Globe) else p.globe,
+            "roads": given is not None and given.nodes is not None and ways.can(self.opened(run).run),
         }
 
     def ground(self, run: str) -> tuple[Places, ZoneMap | None]:
@@ -259,6 +288,12 @@ class OneRun:
             raise SpecError(f"household {key} of {self.run.folder.name} made no choice {choice!r}")
         return part, day, its
 
+    @cached_property
+    def roads(self) -> RoadsOfRun:
+        from ..core.diary.ways import RoadsOfRun
+
+        return RoadsOfRun(self.run)
+
     @property
     def households(self) -> int:
         return self.run.columns.height("households")
@@ -280,7 +315,7 @@ def _whole(values: Sequence[float | None]) -> list[int | None]:
 
 # --------------------------------------------------------------------------- the routes
 def ask(households: Households, route: str, query: Mapping[str, str]) -> dict | None:
-    """The answer to GET /api/households, /api/random, /api/household, /api/choice and /api/map; None for no such route."""
+    """The answer to GET /api/households, /api/random, /api/household (and its roads), /api/choice and /api/map; None for no such route."""
     run = query.get("run", "")
     if route == "households":
         page = _number(query.get("page") or "0", "page")
@@ -290,6 +325,8 @@ def ask(households: Households, route: str, query: Mapping[str, str]) -> dict | 
         return households.any_of(run, _number(query["but"], "but") if query.get("but") else None)
     if route == "household":
         return households.household(run, _number(query.get("id", ""), "id"))
+    if route == "household/roads":
+        return households.roads_of(run, _number(query.get("id", ""), "id"))
     if route == "choice":
         return households.choice(run, _number(query.get("id", ""), "id"), query.get("choice", ""))
     if route == "choice/curve":

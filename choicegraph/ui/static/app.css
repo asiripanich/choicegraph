@@ -574,6 +574,10 @@ p.nbar { padding-top: 12px; }
 .chl.t { grid-template-columns: minmax(170px, 260px) minmax(0, 1fr) minmax(0, 1fr) 50px; }
 .chl.t > .old, .chl.t > .new { overflow-wrap: anywhere; line-height: 1.4; }
 .chlist .old { text-decoration: line-through; }
+@media (max-width: 700px) {  /* the name takes a line of its own, over what it was and is */
+  .chl, .chl.t { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .chl > span:first-child { grid-column: 1 / -1; white-space: normal; overflow-wrap: anywhere; }
+}
 
 /* the Run and Results screens */
 .main { flex: 1; min-width: 0; overflow: auto; padding: 18px 20px 40px; position: relative; }

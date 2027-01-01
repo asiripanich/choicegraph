@@ -30,6 +30,7 @@ from choicegraph.extensions.aequilibrae.roads import (
     equilibrium,
     skim,
 )
+from choicegraph.extensions.aequilibrae.ways import Ways, _Net
 from choicegraph.skimstore import SkimStoreWriter
 from roads_city import LOOP, WITH, needs_aequilibrae, project
 
@@ -171,6 +172,38 @@ def test_nobody_turns_back_save_where_a_turn_says_so():
     back = replace(way, turns=turns((1, 3, 4, None), (3, 5, 3, 1.5)))
     _refuse_stranded(back, c, way.time, 1)
     assert equilibrium(back, [c], **RUN).turning["car"] == 1.5
+
+
+@needs_aequilibrae
+@pytest.mark.parametrize("turning", [False, True])
+def test_a_way_is_as_long_as_the_skim_says(turning):
+    """A grid of streets with four zones, one of them in its middle: the way of every trip against AequilibraE's own."""
+    rng, side = np.random.default_rng(5), 6
+    at = np.arange(side * side).reshape(side, side) + 100
+    ways = [
+        *zip(at[:, :-1].ravel(), at[:, 1:].ravel(), strict=True),
+        *zip(at[:-1].ravel(), at[1:].ravel(), strict=True),
+    ]
+    zones = np.array([7, 3, 9, 5])
+    ways += list(zip(zones, at[[0, 2, 5, 5], [0, 3, 1, 5]], strict=True)) + [(3, at[3, 3])]
+    a, b = np.array([*ways, *((b, a) for a, b in ways)]).T
+    n = len(a)
+    time, length, cost = (rng.uniform(1, 3, n) for _ in range(3))
+    r = Roads(a, b, time, np.ones(n), np.zeros(n), np.ones(n), zones)
+    c = RoadClass("car", np.zeros((4, 4)), cost, (rng.random(n) < 0.1) & (a >= 100) & (b >= 100))
+    if turning:
+        some = [(i, v, j) for i, v in zip(a, b, strict=True) for j in b[a == v] if v >= 100 and (i != j or v % 7 == 0)]
+        rows = [(*way, None if rng.random() < 0.1 else rng.uniform(0, 4)) for way in some if rng.random() < 0.6]
+        r = replace(r, turns=turns(*rows))
+    want = skim(r, c, time, {"time": time, "length": length}, cores=1)
+    net = _Net(r, c)
+    waits = {} if r.turns is None else {tuple(w[:3]): w[3] for w in rows}
+    for o, d in ((o, d) for o in range(4) for d in range(4) if o != d):
+        way = list(net.path(time, o, d))
+        assert a[way[0]] == zones[o] and b[way[-1]] == zones[d] and not c.closed[way].any()
+        waited = sum(waits.get((a[i], b[i], b[j]), 0) for i, j in zip(way, way[1:], strict=False))
+        assert time[way].sum() + waited == pytest.approx(want["time"][o, d])
+        assert length[way].sum() == pytest.approx(want["length"][o, d])
 
 
 def test_the_turns_of_a_table():
@@ -536,6 +569,23 @@ def test_each_group_has_its_part_of_every_road_and_line(tmp_path, monkeypatch, t
     got = got.join(boards, left_on=["home_zone", "period", "value"], right_on=key, how="left")
     assert got.height > 20 and got["boardings"].to_numpy() == pytest.approx(got["tours"].to_numpy(), rel=1e-4)
     assert (riders["sampled"] / riders["load"]).to_numpy() == pytest.approx(0.1, rel=1e-3)
+    # the ways of the drivers between every two zones, each with its share of them, add up to the vehicles on the roads
+    step = next(s for s in cg.declarations.packages["aequilibrae"].steps if s.label == "assign")
+    step = StepContext(cg, cg.declarations.packages["aequilibrae"], step, "micro")
+    ways, demand, driven = (
+        Ways(step),
+        step.matrices(step.options["matrices"]),
+        dict.fromkeys(links["link_id"].to_list(), 0.0),
+    )
+    for (cls, period), cells in demand.sparse.items():
+        for cell, trips in zip(*cells, strict=True) if period == "AM" else ():
+            split = ways.split(cls, period, *(int(demand.zone_ids[at]) for at in divmod(cell, len(demand.zone_ids))))
+            assert sum(share for _, share in split) == pytest.approx(1 if split else 0)
+            for way, share in split:
+                for link in way:
+                    driven[link] += share * trips * step.options["scale"]
+    whole = links.filter(period="AM")
+    assert [driven[i] for i in whole["link_id"]] == pytest.approx(whole["volume"].to_list(), rel=0.02, abs=2)
     # those on one road and on one line are followed to where they live: as many as the run has there, with each group's part
     cg.save()
     run = Results.of(tmp_path / "run", "run")

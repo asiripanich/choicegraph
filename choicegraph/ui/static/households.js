@@ -36,12 +36,16 @@ export function ExplainScreen({ place, visit, toRun, signature }) {
   const zones = useAnswer("map", run ? asks("map", { run }) : null, again);
   const its = useMemo(() => home.answer && read(home.answer), [home.answer]);
   const shown = useRef(null);  // {h, n, choice, zones}: what is shown stays, its map with it, until the next household is there and the map of its run
+  const [onRoads, setOnRoads] = useKept("households.roads", false);  // car trips along the roads; straight until somebody asks
   const ready = !!its && home.fresh && (zones.fresh || !!zones.error || !shown.current || shown.current.h.run === its.run);
   if (ready) {
     const n = its.people[place.n - 1] ? place.n : 0, choice = its.choice(place.choice);
     shown.current = { h: its, n: choice ? dayOf(choice, n) : n, choice, zones };
   }
   const { h, n, choice } = shown.current || {};
+  const canRoad = !!h && !!shown.current.zones.answer && shown.current.zones.answer.roads && h.trips.some((x) => x.mode && x.mode.look === "car");
+  const found = useAnswer("roads", canRoad && onRoads ? asks("household/roads", { run: h.run, id: h.id }) : null, again);
+  const roads = canRoad ? { on: onRoads, set: setOnRoads, trips: onRoads && found.fresh ? found.answer.trips : null, error: onRoads && found.error } : null;
   const clock = useMemo(() => makeClock(h ? startOf(h) : 0), [h]);
 
   useEffect(() => {  // a run may have ended or gone when the person comes back to the page
@@ -143,7 +147,7 @@ export function ExplainScreen({ place, visit, toRun, signature }) {
     ${unpicked && !failed ? html`<div class="notice" role="alert"><span>${ended(unpicked)}</span></div>` : null}
     ${failed ? html`<div class="notice" role="alert"><span>${ended(failed)}</span>
       ${way ? html`<button class="link" onClick=${out}>${way}</button>` : null}</div>` : null}
-    ${gone ? null : html`<${Day} ...${shown.current} clock=${clock} open=${open} again=${again} came=${came} />`}
+    ${gone ? null : html`<${Day} ...${shown.current} roads=${roads} clock=${clock} open=${open} again=${again} came=${came} />`}
   </main>`;
 }
 
@@ -276,7 +280,7 @@ function NoMap({ why, again, came }) {
     : html`<p class="hh-why mut">There is no map. ${sentence(why || "the run does not say where its zones are")}</p>`}</div>`;
 }
 
-function Day({ h, n, choice, zones, clock, open, again, came }) {
+function Day({ h, n, choice, zones, roads, clock, open, again, came }) {
   const panel = useRef(null), go = useRef(open);
   go.current = open;
   const house = `${h.run}|${h.id}`, key = `${house}|${n}|${choice ? choice.id : ""}`;
@@ -297,10 +301,12 @@ function Day({ h, n, choice, zones, clock, open, again, came }) {
   }, [key]);
   const person = n ? h.people[n - 1] : null, there = zones.fresh ? zones.answer : null;
   const none = !h.trips.length ? h.timed ? "Nobody left home on this day." : "There are no trips to draw." : person && !person.trips.length ? `${person.name} stayed at home.` : null;
-  const drawing = useMemo(() => there && there.points ? drawingOf(h, n, choice, there, (to) => go.current(to)) : null, [h, n, choice, there]);
+  const routes = roads && roads.trips;  // by the id of a car trip: how the drivers between its two zones were split over several ways
+  const ways = routes && choice && choice.trip !== null && routes[choice.trip] || null;
+  const drawing = useMemo(() => there && there.points ? drawingOf(h, n, choice, there, routes, ways, (to) => go.current(to)) : null, [h, n, choice, there, routes, ways]);
   // what else was available is asked for once a choice is open
   const got = useAnswer("choice", choice ? asks("choice", { run: h.run, id: h.id, choice: choice.id }) : null, again);
-  const seen = useChoice({ h, choice, got, places: there, drawing }), its = { h, n, choice, clock, open, seen };
+  const seen = useChoice({ h, choice, got, places: there, drawing }), its = { h, n, choice, clock, open, seen, roads, ways };
   const map = () => {
     if (there && !there.points) return html`<${NoMap} why=${there.why} again=${again} came=${came} />${none ? html`<p class="hh-why">${none}</p>` : null}`;
     if (!there && zones.error) return html`<p class="hh-why error">${ended(zones.error)}</p>`;
@@ -315,18 +321,20 @@ function Day({ h, n, choice, zones, clock, open, again, came }) {
 }
 
 // what is seen of a choice (useChoice) lies over the day: its shade, its rings and its labels
-function DayMap({ h, n, choice, zones, clock, none, drawing, seen }) {
+function DayMap({ h, n, choice, zones, clock, none, drawing, seen, roads }) {
   const small = matchMedia("(max-width: 560px)").matches, { frame, fills, pointer } = seen;
-  const more = choice && choice.kind === "where" ? 34 : 0;  // the switch and what the shade says stand over each other
-  const pad = small ? { left: 40, top: 76 + more, right: 62, bottom: 40 } : { left: 80, top: 84 + more, right: 80, bottom: 46 };
+  const along = !!roads && !!roads.trips && Object.keys(roads.trips).length > 0;
+  const more = (choice && choice.kind === "where" ? 34 : 0) + (roads ? 40 : 0);  // what lies over the map, one under the other
+  const pad = small ? { left: 40, top: 76 + more, right: 62, bottom: along ? 88 : 40 } : { left: 80, top: 84 + more, right: 80, bottom: along ? 62 : 46 };
   const what = choice ? `the choice "${choice.title}"` : n ? `the day of ${lower(h.people[n - 1].name)}` : "the day of the household";
   const passing = () => choice && pointer.zone >= 0 && { kind: "ring", zone: pointer.zone, colour: "#6420d8", width: 3.4, passing: true };
   const scene = () => [...drawing.items(clock), ...seen.items, passing()];
-  return html`<${ZoneMap} zones=${zones} frame=${frame.points} frameKey=${frame.key} pad=${pad} scene=${scene} clock=${choice ? pointer : h.timed ? clock : undefined}
+  return html`<${ZoneMap} zones=${zones} note=${along && "Car trips: the roads most used between their zones. Others: straight lines"} frame=${frame.points} frameKey=${frame.key} pad=${pad} scene=${scene} clock=${choice ? pointer : h.timed ? clock : undefined}
     shade=${fills && ((i) => fills[i])} shadeKey=${fills} zoneSays=${seen.says} onZone=${seen.go}
-    says=${`Map of ${what}: trips as straight lines between zones. The timeline and the panel lead to the same.`}>
+    says=${`Map of ${what}: ${along ? "car trips along the roads, the others" : "trips"} as straight lines between zones. The timeline and the panel lead to the same.`}>
     ${choice ? html`<${Views} seen=${seen} /><${Legend} seen=${seen} />` : none ? html`<div class="hh-card">${none}</div>` :
-      html`<${Card} clock=${clock} timed=${h.timed} n=${n} />`}<//>`;
+      html`<${Card} clock=${clock} timed=${h.timed} n=${n} />`}
+    ${none && !choice ? null : html`<${OnRoads} roads=${roads} along=${along} />`}<//>`;
 }
 
 // the clock over the map; its digits follow without a render
@@ -343,30 +351,42 @@ function Card({ clock, timed, n }) {
     ${some ? html`<button class="btn" onClick=${() => clock.whole()}>Whole day</button>` : null}</div>`;
 }
 
+// the switch: car trips as straight lines, or along the roads
+function OnRoads({ roads, along }) {
+  if (!roads) return null;
+  const { on, set, trips, error } = roads;
+  const says = error ? ended(error) : trips && !along ? "No car trip here leaves its zone, so there are no roads to draw." : "";
+  return html`<button class="btn hh-onroads" aria-pressed=${on} aria-busy=${on && !trips && !error} title="Draw car trips along the roads, or as straight lines"
+      onClick=${() => set(!on)}><${Icon} is="car" />Car trips on roads</button>
+    <div role="status">${says ? html`<p class=${`hh-card${error ? " error" : ""}`}>${says}</p>` : null}</div>`;
+}
+
 // ---------------------------------------------------------------------- what the map draws
 const WIDE = 4, APART = 5.5;  // pixels: how wide a trip is drawn, and from the middle of one to the middle of the one beside it
 const PALE = 0.2, GREY = "#a9abb8";
 
+// routes: the ways of each car trip by its id, when they go along the roads; ways: those of the trip that the open choice is about.
 // {frame, key, items(clock)}. What does not move is worked out here once. There are always as many items, in the same order, so that
 // the map looks for the places of its labels only once. The place that an open choice took is not among them: useChoice draws it
-function drawingOf(h, n, choice, zones, open) {
+function drawingOf(h, n, choice, zones, routes, ways, open) {
   const index = new Map(zones.ids.map((id, i) => [id, i])), { x, y } = zones.points;
   const at = (zone) => { const i = index.get(zone); return i === undefined || x[i] === null || y[i] === null ? null : [x[i], y[i]]; };
   const who = n ? [h.people[n - 1]] : h.people, home = at(h.home);
-  const paths = pathsOf(h, n, choice, who, at, open), strong = paths.filter((p) => p.hot);
+  const paths = pathsOf(h, n, choice, who, at, routes, open), strong = paths.filter((p) => p.hot);
   const stops = stopsOf(h, n, choice, who, at, new Set(strong.flatMap(({ trip }) => [trip.from, trip.to])), open);
   // the place that was chosen, also when nobody goes there on this day, and the one that a later step put in its stead
   const own = choice ? [choice.zone, choice.now && choice.now.zone].filter((zone) => zone !== null).map(at).filter(Boolean) : [];
   const still = [...stops.marks, home && { kind: "home", at: home }, ...stops.labels].filter(Boolean);
   const discs = choice || !h.timed ? [] : who.map((p) => ({ p, item: { kind: "person", n: p.n, colour: colourOf(p.n),
     says: n ? p.name : `See the day of ${lower(p.name)}`, go: n ? undefined : () => open({ n: p.n }) } }));
+  const others = ways ? othersOf(ways, h.trip(choice.trip), at) : { paths: [], labels: [] };
   const items = (clock) => {
     const t = !choice && h.timed && clock.upto ? clock.t : Infinity;  // by when the trips are drawn
-    return [...paths.flatMap((path) => soFar(path, t)), ...still, ...discs.map(({ p, item }) => ({ ...item, at: spotOf(h, p, clock.t, at) })).filter((d) => d.at)];
+    return [...others.paths, ...(others.paths.length ? strong : paths).flatMap((path) => soFar(path, t)), ...still, ...others.labels, ...discs.map(({ p, item }) => ({ ...item, at: spotOf(h, p, clock.t, at), ride: rideOf(h, p, clock.t, routes) })).filter((d) => d.at)];
   };
   // what is about no trip or tour, such as where to work, is seen from home
   const fromHome = !choice || choice.trip === null && choice.tour === null || !strong.length;
-  const frame = [...(strong.length || own.length ? strong : paths).flatMap(({ item }) => [item.from, item.to]), ...own, fromHome ? home : null].filter(Boolean);
+  const frame = [...(strong.length || own.length ? strong : paths).flatMap(({ item }) => [item.from, item.to, ...(item.route || [])]), ...own, ...others.paths.flatMap(({ route }) => route), fromHome ? home : null].filter(Boolean);
   return { frame, key: `${h.run}|${JSON.stringify(frame)}`, items };
 }
 
@@ -379,15 +399,34 @@ function isAbout(choice, trip) {
   return !choice.who.length || trip.who.some((k) => choice.who.includes(k));
 }
 
+// The other ways of the drivers between the zones of a trip, thin and grey, and the share of each way, also of the one that is drawn in colour: where it
+// is furthest from the others; a grey one that is beside another all along has none
+function othersOf({ ways }, trip, at) {
+  const ends = [trip.from, trip.to].map(at), of = ({ share }) => share < 0.01 ? "<1%" : `${Math.round(100 * share)}%`;
+  const near = 0.03 * Math.hypot(ends[0][0] - ends[1][0], ends[0][1] - ends[1][1]);
+  const label = (way) => {
+    const rest = [...ends, ...ways.filter((other) => other !== way).flatMap((other) => other.points)];
+    const far = ([x, y]) => Math.min(...rest.map((p) => Math.hypot(p[0] - x, p[1] - y)));
+    const best = way.points.map((p) => [far(p), p]).reduce((a, b) => b[0] > a[0] ? b : a, [way === ways[0] ? -1 : near, null])[1];
+    return best && { kind: "label", text: of(way), gap: 8, main: way === ways[0], at: best };
+  };
+  return {
+    paths: ways.slice(1).map((way, i) => ({ kind: "path", from: ends[0], to: ends[1], route: way.points, trip: `${trip.id} ${i}`, colour: "#777b90", width: WIDE - 1, look: "car",
+      says: `${of(way)} of the drivers between these zones` })),
+    labels: ways.length > 1 ? ways.map(label).filter(Boolean) : [],
+  };
+}
+
 // a line for each trip of each person: side by side where several go the same way, and there and back on two sides
-function pathsOf(h, n, choice, who, at, open) {
+function pathsOf(h, n, choice, who, at, routes, open) {
   const legs = who.flatMap((p) => p.trips.map((id) => ({ p, trip: h.trip(id) }))).filter(({ trip }) => at(trip.from) && at(trip.to));
   const way = (a, b) => legs.filter(({ trip }) => trip.from === a && trip.to === b);
   return legs.map((leg) => {
     const { p, trip } = leg, hot = isAbout(choice, trip), same = way(trip.from, trip.to), k = same.indexOf(leg);
     const back = trip.from === trip.to || way(trip.to, trip.from).length > 0;
     const says = `${modeOf(trip)} ${goesHome(h, trip) ? "home" : `to ${h.place(trip.to)}`}${h.timed ? `, ${span(trip.leave, trip.arrive)}` : ""}`;
-    return { trip, hot, item: { kind: "path", from: at(trip.from), to: at(trip.to), side: APART * (back ? k + 0.5 : k - (same.length - 1) / 2),
+    const route = routes && routes[trip.id] ? routes[trip.id].ways[0].points : undefined;  // on a road each keeps to its own side, so there and back are apart by themselves
+    return { trip, hot, item: { kind: "path", from: at(trip.from), to: at(trip.to), route, trip: trip.id, side: route ? -APART * (k + 0.5) : APART * (back ? k + 0.5 : k - (same.length - 1) / 2),
       colour: colourOf(p.n), width: choice && hot ? WIDE + 1 : WIDE, look: trip.mode ? trip.mode.look : "", n: n || choice && !hot ? undefined : p.n,
       says: n ? first(says) : `${p.name}: ${says}`, go: () => open(trip.why.how ? { choice: trip.why.how } : { n: p.n }) } };
   });
@@ -397,6 +436,12 @@ function pathsOf(h, n, choice, who, at, open) {
 function soFar({ trip, hot, item }, t) {
   const part = t === Infinity ? 1 : Math.min(1, Math.max(0, (t - trip.leave) / (trip.arrive - trip.leave || 1)));
   return [{ ...item, n: undefined, alpha: PALE, upto: part < 1 ? 1 : 0 }, { ...item, alpha: hot ? 1 : PALE, upto: part }];
+}
+
+// the trip along the roads that somebody is on, and how far
+function rideOf(h, person, t, routes) {
+  const { trip, share } = whereIs(h, person, t);
+  return trip && routes && routes[trip.id] ? { trip: trip.id, share } : null;
 }
 
 function spotOf(h, person, t, at) {
@@ -446,7 +491,7 @@ function doing(h, person, t) {
 }
 const Now = ({ h, person, clock }) => html`<span>${useClock(clock, (c) => `${hm(c.t)} ${doing(h, person, c.t)}`)}</span>`;
 
-function Everyone({ h, clock, open }) {
+function Everyone({ h, clock, open, roads }) {
   const unlikely = h.choices.filter((c) => c.chance > 0 && c.chance <= 0.5).sort((a, b) => b.below - a.below).slice(0, 4);
   const late = h.trips.filter((x) => x.late).length, notes = [...h.notes];
   if (late) notes.push(`${late === 1 ? "One trip leaves" : `${late} trips leave`} after the hour that was chosen, as the trips before take too long`);
@@ -460,7 +505,7 @@ function Everyone({ h, clock, open }) {
     ${unlikely.length ? html`<section><h2>The least likely choices of the day</h2>${unlikely.map((c) => html`<${Choice} key=${c.id} h=${h} c=${c} who=${true} open=${open} />`)}
       ${unlikely[0].below < RARE ? html`<p class="mut">None is in the least likely 1% of its kind in this run.</p>` : null}</section>` : null}
     <${Choices} h=${h} name="Chosen together" says=${true} list=${h.choices.filter((c) => c.who.length !== 1)} open=${open} />
-    <p class="hh-foot">These people are simulated.${!h.trips.length ? "" : h.timed ? " The run knows the zone and the hour of each trip: the minute inside the hour and the straight lines are drawn here." :
+    <p class="hh-foot">These people are simulated.${!h.trips.length ? "" : h.timed ? ` The run knows the zone and the hour of each trip: the minute inside the hour and the ${roads && roads.on ? "ways" : "straight lines"} are drawn here.` :
       " The run knows the zones of each trip: the straight lines are drawn here."}</p>`;
 }
 

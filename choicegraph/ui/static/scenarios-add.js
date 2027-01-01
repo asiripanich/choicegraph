@@ -9,7 +9,7 @@ const row = (part, name, more = {}) => ({ id: `${part}/${more.model ? `${more.mo
 // ranges: every column is a study, which can't vary a file
 export function SomethingElse({ offers, ranges, there, add, close }) {
   const kinds = [["constants", "A constant", offers.constants.length], ["coefficients", "A coefficient", offers.coefficients.length], ["skims", "A skim", offers.scales],
-    ["inputs", "A table", offers.inputs.length], ["skim files", "The skim files", offers["skim files"].length], ["options", "An option", offers.options.length]].filter(([k, , some]) => some && !(ranges && (k === "inputs" || k === "skim files")));
+    ["inputs", "A table", offers.inputs.length], ["skim files", "The skim files", offers["skim files"].length], ["steps", "Shadow pricing", offers.steps.length], ["options", "An option", offers.options.length]].filter(([k, , some]) => some && !(ranges && (k === "inputs" || k === "skim files" || k === "steps")));
   const [picked, setKind] = useKept("scenarios kind", kinds.length ? kinds[0][0] : "");
   const kind = kinds.some(([k]) => k === picked) ? picked : kinds.length ? kinds[0][0] : "";
   const [model, setModel] = useKept("scenarios model", "");
@@ -51,7 +51,7 @@ export function SomethingElse({ offers, ranges, there, add, close }) {
     <div class="scn-offers">
       ${typed ? html`<button class="scn-offer" onClick=${() => add(skim(typed))}><span class="mono">${soft(typed)}</span><small>every skim of this name, multiplied by a number</small></button>` : null}
       ${left.slice(0, MOST).map(({ r, c }) => c ? html`<button class="scn-offer" key=${c.name} onClick=${() => several(c)}><span class="mono">${soft(c.name)}</span><small>${c.rows[0].n > 1 ? `${c.rows[0].base}, ` : ""}${c.rows[0].n > 1 ? c.rows[0].n : c.rows.length} numbers</small></button>` :
-        html`<button class="scn-offer" key=${r.id} onClick=${() => add(r)}><span class="mono">${soft(r.name)}</span><small>${[r.unit === "times" ? "" : r.base, r.unit === "times" ? "" : r.unit, r.says].filter(Boolean).join(", ")}</small></button>`)}
+        html`<button class="scn-offer" key=${r.id} onClick=${() => add(r)}><span class="mono">${soft(r.name)}</span><small>${[r.unit === "times" ? "" : r.base, r.unit === "times" ? "" : r.unit, r.part === "steps" ? "" : r.says].filter(Boolean).join(", ")}</small></button>`)}
       ${left.length > MOST ? html`<p class="mut sm">and ${left.length - MOST} more: type a part of the name</p>` : null}
       ${kind === "coefficients" && !numbers && !error ? html`<p class="mut sm">Reading the coefficients…</p>` : !left.length && !typed ? html`<p class="mut sm">${kind === "skims" && !find ? "The skims are not made here yet, so type the name of one." : words ? "Nothing has this in its name." : "Each of them has a row already."}</p>` : null}</div></section>`;
 }

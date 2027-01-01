@@ -75,6 +75,7 @@ GROUPS = {
     "page:studies/": ("Study {}", "study"),
     "page:calibrations/": ("Calibration {}", "calibration"),
     "page:estimations/": ("Estimation {}", "estimation"),
+    "page:validation/": ("Validation", "validation"),
 }
 
 

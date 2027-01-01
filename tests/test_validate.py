@@ -257,6 +257,10 @@ def test_the_command_writes_what_it_found_and_moves_nothing(city, capsys):
         ("purposes", "independent", False, 1),
         ("modes", "independent", True, measures["rows"][2]),
     ]
+    said = {m["name"]: m for m in about["measures"]}
+    assert said["periods"]["kind"] == "share_of" and said["periods"]["keys"] == ["period"]
+    of = pl.read_csv(out / "rows.csv").filter(pl.col("measure") == "periods")["key"]
+    assert [json.loads(k) for k in of] == [["AM"], ["IP"]]
     assert (city / "validation/survey/modes.csv").is_file()  # what the survey gave
     assert "work" in (out / "rows.csv").read_text() and "<svg" in (out / "report.html").read_text()
     assert (city / "packages/travel/models/tour_mode.csv").read_bytes() == before
@@ -311,6 +315,8 @@ def test_traffic_counts_stand_beside_the_assignment(tmp_path, capsys):
     assert "1 of 1 independent measure inside" in capsys.readouterr().out
     report = (city / "runs/base/validation/report.html").read_text()
     assert "By period" in report and "By road kind" in report and "arterial" in report
+    pairs = pl.read_csv(city / "runs/base/validation/pairs.csv")
+    assert pairs.columns == ["measure", "link_id", "period", "road_kind", "observed", "model"] and pairs.height
     # a link of two screenlines is in both sums, and one count among the others
     both = pl.concat([counted.with_columns(screen=pl.lit(s)) for s in ("river", "cordon")])
     write(
