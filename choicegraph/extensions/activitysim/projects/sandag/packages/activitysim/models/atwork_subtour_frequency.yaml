@@ -41,7 +41,7 @@ utilities:
   - p.two_work_tours[alt] * (chooser.num_work_tours == 2)
   - p.non_mandatory_tours[alt] * chooser.works_or_studies * chooser.num_non_mand
   - p.log_duration[alt] * log(chooser.duration + 0.5)
-  - p.urban_workplace[alt] * (chooser.work_zone_area_type < 4)
+  - p.urban_workplace[alt] * (chooser.work_zone_area_type > 0 and chooser.work_zone_area_type < 4)   # 0: works outside the region
   - p.suburban_workplace[alt] * (chooser.work_zone_area_type > 3 and chooser.work_zone_area_type < 6)
   - p.auto_retail_access[alt] * chooser.auOpRetail
   - p.walk_retail_access[alt] * chooser.nmRetail

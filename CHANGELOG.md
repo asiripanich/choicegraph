@@ -9,6 +9,7 @@ can change between releases, and no compatibility shims are kept.
 
 - **The SANDAG starter's trip destination reads the times of day of its trips.** Its two mode choice logsums read the evening skims for every trip, because they took the period from a departure time that a trip does not have yet. **Results change** in SANDAG projects: with the 100,000 households of our test, 3% of the
   stops move, and vehicle miles fall by 0.2%. A full copy of the starter needs the same change in its own `trip_mode_choice.yaml`: `chooser.trip_period` in `od:`, and that column under `prepare: derived:`. The MTC starter was right.
+- **People who work outside the SANDAG region no longer count as working downtown.** Their workplace is a station at the edge of the region, whose area type of 0 passed for downtown's. **Results change** in SANDAG projects, very little: of 54,000 work tours in the same test, 33 to 41 get another set of trips out from work.
 
 ## 0.7.0 (2027-01-01)
 
