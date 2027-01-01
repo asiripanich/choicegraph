@@ -225,6 +225,8 @@ my_project: 1 warning
 Every household is looked at, also when `sample:` in project.yaml takes fewer. `--sample` takes those you name. Loading runs the project's own `python:` and `data:`
 functions, as a run does. When the plain check finds a problem, the data is not loaded: fix that first.
 
+The app does the same from [Project › Input tables](ui-project.md#check-the-data).
+
 ## config
 
 Prints each setting of project.yaml as it resolves over the projects it [extends](concepts/changing-a-project.md#extending-another-project), and
@@ -298,13 +300,13 @@ agent skills (for writing specs and projects): choicegraph skills install my_cit
 ```console
 $ choicegraph new my_city --from brisbane
 $ cd my_city
-$ choicegraph fetch --all --run      # about 520 MB
+$ choicegraph fetch --all --run      # about 540 MB
 $ choicegraph run
 ```
 
 | example | what it is | download |
 |---|---|---|
-| `brisbane` | South East Queensland with road traffic, estimations and calibrations | 520 MB |
+| `brisbane` | South East Queensland with road traffic, estimations and calibrations | 540 MB |
 | `bay-area-roads` | MTC's small example with road traffic and transit lines | 22 MB |
 | `mtc-extended`, `arc`, `mwcog`, `semcog` | ActivitySim's examples: San Francisco with vehicles, Atlanta, Washington, Southeast Michigan | 60 MB |
 | `psrc` | ActivitySim's example of Seattle | 90 MB |
@@ -1098,7 +1100,7 @@ same command by itself and talks to it over standard input and output. Nothing l
 | `coefficients` | the coefficients of one model, with their values and what each is of |
 | `write_scenario` | writes a new file of `scenarios/`, checked first, and says each number before and after. A change can be for [one group of people](one-group.md) |
 | `name_group` | adds a group of people to `segments.yaml`, by what is known of them before a run |
-| `run_scenario` | runs it, and the project as it is first where that has no run yet |
+| `run_scenario` | runs it, and the project as it is first where that has no run yet; [with several seeds](ai-chat.md#how-sure-is-it) when you ask how sure it is |
 | `run_status`, `stop_run` | how far a run is; stops one that the chat started |
 | `open_app` | opens [the app](ui.md) on this computer, on the results of a run or on [one of their maps](ai-chat.md#straight-to-a-map): a road, a transit line, or an area |
 | `network_map` | what the roads or the transit lines carry, or how that changes, on [a map in the chat](ai-chat.md#roads-and-lines-on-a-map) where the program can show one |

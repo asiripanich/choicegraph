@@ -82,6 +82,7 @@ from .start import LOADS, Load, Start, assignment, cheapest, save_paths, spread,
 from .transit import (
     Skimmed,
     check_skims,
+    in_period,
     is_number,
     lines_and_walks,
     needs_aequilibrae,
@@ -506,7 +507,9 @@ def assign_roads(step: StepContext) -> None:
                     w.add(names[measure], period, m)
             if transit is not None:  # the lines on the roads as assigned: a bus on a road takes its time
                 segments, near = lines
-                timed = with_road_times(segments, links.table["link_id"].to_numpy(), done.time, where)
+                timed = with_road_times(
+                    in_period(segments, period), links.table["link_id"].to_numpy(), done.time, where
+                )
                 assert w is not None
                 if before.keeps(timed, period):
                     for skim_name in transit_skim_names(opts):

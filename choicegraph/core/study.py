@@ -28,13 +28,15 @@ import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from functools import cached_property
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import polars as pl
 
-from ..errors import DataError, SpecError
-from ..machine import interrupt
+from ..errors import ChoicegraphError, DataError, SpecError
+from ..machine import cores as _cores, interrupt
 from ..machine.files import insist
 from . import side_by_side, study_results
 from .compare import edited_since
@@ -47,10 +49,10 @@ from .reporting.words import note
 from .saved import runs, study_runs
 from .saved.beside import other_households, said_of_households
 from .saved.results import Results
-from .saved.study_ranges import Found, Grid, beside, changes, numbers, ranges, shares_within
+from .saved.study_ranges import TOTALS, Found, Grid, beside, changes, numbers, ranges, shares_within
 from .saved.study_runs import AGAIN, FIRST
 from .settings import scenarios, segments, studies
-from .settings.options import STATE_OPTION
+from .settings.options import STATE_OPTION, given as given_options
 from .settings.project_decl import ProjectDecl
 from .settings.ranges import Value
 from .settings.studies import BASE, ESTIMATED
@@ -60,6 +62,122 @@ from .world.layout import Layout
 
 FAILED_FIRST = 3  # when this many drawn runs end and none ever finished, the others would fail too
 SAID_EVERY = 30.0  # seconds between two lines that say how far the study is
+
+
+# --------------------------------------------------------------------------- from Python
+@dataclass(frozen=True)
+class StudyResult:
+    """A study that ran, read from its folder as tables (Polars data frames). In each, `scenario` is `base` for the project
+    itself, a scenario's name, or a scenario's change, such as `free_transit beside base`."""
+
+    folder: Path
+
+    @cached_property
+    def ranges(self) -> dict[str, pl.DataFrame]:
+        """How far each result can move. A table for the totals and one for each summary, by name, with `project`, `low`, `middle`,
+        `high`, `mean` and `sd`, and what moves it most. Empty when no drawn run finished."""
+        files = sorted((self.folder / study_results.RANGES).glob("*.csv"))
+        return {path.stem: pl.read_csv(path, infer_schema_length=None) for path in files}
+
+    @property
+    def totals(self) -> pl.DataFrame | None:
+        """`ranges["totals"]`, the one-number results."""
+        return self.ranges.get(TOTALS)
+
+    @cached_property
+    def effects(self) -> pl.DataFrame | None:
+        """Every input's part in every result."""
+        path = self.folder / study_results.EFFECTS
+        return pl.read_csv(path, infer_schema_length=None) if path.is_file() else None
+
+    @cached_property
+    def inputs(self) -> pl.DataFrame:
+        """What each draw gave every input. Draw 0 is the project as it is."""
+        return pl.read_csv(self.folder / study_runs.INPUTS, infer_schema_length=None)
+
+    @cached_property
+    def values(self) -> pl.DataFrame | None:
+        """Every number of every run, a row each, by scenario, draw, table, row and value."""
+        path = self.folder / study_runs.VALUES
+        return pl.read_parquet(path) if path.is_file() else None
+
+    @cached_property
+    def runs(self) -> pl.DataFrame:
+        """Each run that the study wants, with its `status` (finished, failed or not run), `seconds`, `peak_gb` and `message`, which
+        says what stopped it. A failed run is left out of the other tables."""
+        meta = study_runs.read(self.folder)
+        there = [(name, meta["runs"].get(name) or {"status": "not run"}) for name in meta.get("wanted") or ()]
+        types = {"status": pl.String, "seconds": pl.Float64, "peak_gb": pl.Float64, "message": pl.String}
+        rows = [{"run": name, **{c: one.get(c) for c in types}} for name, one in there]
+        return pl.DataFrame(rows, schema={"run": pl.String, **types}, strict=False)
+
+    @property
+    def report(self) -> Path:
+        """The results as a page."""
+        return self.folder / study_results.REPORT
+
+
+@dataclass(frozen=True)
+class _Asked:
+    """What `choicegraph study` is given, from Python."""
+
+    option: list[str]
+    again: bool
+    memory: str | None
+    at_once: int | None
+    cores: str | None = None  # local.yaml's
+
+
+def study(
+    project: str | Path,
+    name: str,
+    *,
+    runs: int | None = None,
+    again: bool = False,
+    flow: str | None = None,
+    sample: int | str | Path | None = None,
+    inputs_dir: str | Path | None = None,
+    skims_dir: str | Path | None = None,
+    memory: float | str | None = None,
+    at_once: int | None = None,
+    options: dict[str, Any] | None = None,
+) -> StudyResult:
+    """Run `studies/NAME.yaml` of a project as `choicegraph study` does, and give its results as tables. The arguments are
+    that command's flags: `study("demo", "fares_and_fuel", runs=20)`. Called again, it makes only the runs that are missing.
+
+    Returns a StudyResult, also when some runs failed: its `runs` says which. Raises NotRun when the study was refused before
+    it started, and a ChoicegraphError when it stopped before every run was tried."""
+    if at_once is not None and at_once < 1:
+        raise NotRun("at_once is at least 1")
+    root = Path(project).absolute()
+    _, said = _cores.apply(ProjectDecl.load(root, flow=flow).cores, None)
+    if said:
+        show(note(said))
+    option = _as_flags(given_options(options, sample, inputs_dir, skims_dir))
+    args = _Asked(option, again, None if memory is None else str(memory), at_once)
+    plan = Plan.of(str(root), name, flow, option_pairs(option, "options"), runs, make_skims=True)
+    for line in plan.lines():
+        show(line)
+    _, stopped = _go(plan, args)
+    if stopped is not None:
+        raise ChoicegraphError(f"{stopped}\n{plan.folder} keeps the runs that finished")
+    return StudyResult(plan.folder)
+
+
+def load_study(folder: str | Path) -> StudyResult:
+    """A study that ran, by its folder, such as PROJECT/runs/fares_and_fuel. Nothing is run."""
+    where = Path(folder).absolute()
+    if not study_runs.is_study(where):
+        raise SpecError(f"{folder} holds no study (it has no {study_runs.FILE})")
+    return StudyResult(where)
+
+
+def _as_flags(given: dict[str, Any]) -> list[str]:
+    """Options as --option has them, as each run of a study is a command of its own."""
+    for name, value in given.items():
+        if not isinstance(value, str | int | float | Path):
+            raise SpecError(f"{name}: {value!r}: a study takes text, a number, or true or false here")
+    return [f"{name}={value}" for name, value in given.items()]
 
 
 # --------------------------------------------------------------------------- the command
@@ -79,18 +197,22 @@ def run_study(args) -> int:
         show(f"nothing was run (--plan); {done} of {len(plan.runs)} runs are there")
         return 0
     try:
-        with (
-            side_by_side.alone(plan.folder, study_runs.read, f"choicegraph study {plan.study.name}"),
-            interrupt.when_ended(),
-        ):
-            return _go(plan, args)
+        return _go(plan, args)[0]
     except OSError as exc:  # a full disk
         stopped = mark("bad", "the study stopped:")
         show(f"{stopped} {exc}. {_carries_on(args)} carries on from the runs that finished", sys.stderr)
         return 1
 
 
-def _go(plan: Plan, args) -> int:
+def _go(plan: Plan, args) -> tuple[int, str | None]:
+    """Make the runs and print what they say: the exit code, and why the study stopped before it had tried them all."""
+    command = f"choicegraph study {plan.study.name}"
+    with side_by_side.alone(plan.folder, study_runs.read, command), interrupt.when_ended():
+        return _carry_on(plan, args)
+
+
+def _carry_on(plan: Plan, args) -> tuple[int, str | None]:
+    stopped = None
     _put_back(plan)
     kept = _kept(plan, args.again)
     if kept is not None and kept["keep"] != plan.study.keep:
@@ -106,7 +228,7 @@ def _go(plan: Plan, args) -> int:
         record = study_runs.Record(plan.folder, plan.decl.root, plan.settings, kept)
         ended = "stopped"
         try:
-            ended = _make(plan, record, args)
+            ended, stopped = _make(plan, record, args)
         finally:
             with contextlib.suppress(OSError):
                 record.meta["segments"] = segments_of(plan.folder, record.meta)
@@ -114,7 +236,7 @@ def _go(plan: Plan, args) -> int:
             _settle(plan, record)
         kept = record.meta
     assert kept is not None
-    return _tell(plan, kept, args)
+    return _tell(plan, kept, args), stopped
 
 
 def _carries_on(args) -> str:
@@ -350,9 +472,9 @@ def _use(plan: Plan, record: study_runs.Record, run: Planned, **about: object) -
     return True
 
 
-def _make(plan: Plan, record: study_runs.Record, args) -> str:
+def _make(plan: Plan, record: study_runs.Record, args) -> tuple[str, str | None]:
     """Make the runs that are not there yet: base_000 first, by itself, then the others at once. Returns how the study
-    ended."""
+    ended, and why it stopped before it had tried them all."""
     try:
         _take_up(plan, record)
         there = {run.name for run in _finished(plan, record.meta)}
@@ -384,12 +506,13 @@ def _make(plan: Plan, record: study_runs.Record, args) -> str:
         _run(plan, record, todo, argv, machine)
     except _Stop as why:
         show(mark("bad", str(why)))
-        return "failed"
+        return "failed", str(why)
     except KeyboardInterrupt:
         done = len(_finished(plan, record.meta))
         show(f"\nstopped; {done} of {len(plan.runs)} runs are kept, and {_carries_on(args)} carries on from them")
         raise
-    return "failed" if any(run["status"] == "failed" for run in record.meta["runs"].values()) else "finished"
+    failed_ = any(run["status"] == "failed" for run in record.meta["runs"].values())
+    return "failed" if failed_ else "finished", None
 
 
 def _try_segments(plan: Plan) -> None:

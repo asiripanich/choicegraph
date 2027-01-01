@@ -129,6 +129,7 @@ GROUPS = {
         """ui-calibrate ui-calibrate-accepted ui-calibrate-moves ui-calibrate-new ui-calibrate-plan ui-calibrate-stopped ui-calibration
         ui-calibration-changed ui-calibration-row""",
     ),
+    "validate": Group((("capture_validate_app.py", "OUT"),), "ui-validate ui-validate-setup"),
     "counts": Group(
         (("capture_counts.py", str(SMALL.parent), "OUT", "WORK/counts/roads"),),
         "ui-calibrate-counts",
@@ -161,7 +162,7 @@ GROUPS = {
     ),
     "roads": Group(
         (("capture_roads.py", "WORK/roads/project", "OUT"), ("capture_chat_map.py", "WORK/roads/project", "OUT")),
-        "_static/chat-map ui-roads ui-roads-homes ui-roads-link ui-roads-who ui-roads-who-link",
+        "_static/chat-map ui-roads ui-roads-homes ui-roads-link ui-roads-who ui-roads-who-link ui-household-roads ui-household-ways",
         bay_area,
     ),
     "brisbane": Group(

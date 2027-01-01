@@ -75,6 +75,7 @@ _KINDS = (  # a file of the project, by its path in it -> its kind in schema.KIN
     (r"studies/[^/]+\.yaml", "study"),
     (r"calibrations/[^/]+/calibration\.yaml", "calibration"),
     (r"estimations/[^/]+/estimation\.yaml", "estimation"),
+    (r"validation/validation\.yaml", "validation"),
     (r"packages/[^/]+/(?P<kind>package|entities)\.yaml", ""),
     (r".+\.parameters\.yaml", "parameters"),
     (r"packages/[^/]+/models/(.+/)?summaries\.yaml", "summaries"),
@@ -685,6 +686,12 @@ def _estimation(ws: "Workspace", path: Path) -> None:
     _reads(KIND.reads(ws, ws._loaded(), path.parent.name))
 
 
+def _validation(ws: "Workspace", path: Path) -> None:
+    from .validation_edit import _against
+
+    _reads(next(iter(_against(ws)), None))
+
+
 def _reads(why: str | None) -> None:
     if why is not None:
         raise SpecError(why)
@@ -705,6 +712,7 @@ READERS: dict[str, Callable[["Workspace", Path], None]] = {
     "calibration": _calibration,
     "estimation": _estimation,
     "study": _study,
+    "validation": _validation,
 }
 
 

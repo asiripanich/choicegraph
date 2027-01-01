@@ -7,10 +7,10 @@ Then the only fair question is how the model does on something that it was not a
 
 ## Is it better?
 
-**Yes, in 12 of the 14 things that we count.** The other two (tours made together, and how far tours go that are not to work or school) are up to a
-point further off than before the calibration. In 13 of the 14 the run is now within a point of how close the rest of the survey is, and in what other tours are for it is 1.2 points
-further. The largest gain is how far from home people work: half of the tours to work go further than 12.5 km. The survey says 12.4, and the estimated
-models said 15.4.
+**Yes, in 12 of the 14 things that we count.** The other two (tours made together, and how far tours go that are not to work or school) are up to 1.6
+points further off than before the calibration. In 13 of the 14 the run is now within a point of how close the rest of the survey is, and in what other tours are for it is 1.2 points
+further. The largest gain is how far from home people work: half of the tours to work go further than 11.9 km. The survey says 12.2, and the estimated
+models said 15.0.
 
 ![For fourteen things that are counted, how much of the run differs from the households kept aside, before and after the calibration](_static/brisbane/nearer.svg)
 
@@ -27,7 +27,7 @@ Translink publishes how often its cards and tickets are used. No target knows of
 
 ![Boardings of buses, trains, trams and ferries on a weekday, in thousands, by tickets and in the run before and after](_static/brisbane/boardings.svg)
 
-**The total is 6% too high**: 629,000 boardings, and 592,000 by the tickets. Before the calibration it was 18% too high. And the day has the
+**The total is 10% too high**: 652,000 boardings, and 592,000 by the tickets. Before the calibration it was 18% too high. And the day has the
 wrong shape: too many board in the two peaks, and too few in the middle of the day and in the evening. The survey has the same fault. It has 25% of its riders on
 transit between 8:30 and 15:00, and the tickets have 33%. A calibration to a survey copies what the survey misses, and only another
 source can show it. Visitors to the city are one group that no household survey asks.

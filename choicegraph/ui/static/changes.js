@@ -27,6 +27,7 @@ function placesOf(groups) {
   if (models) out.push(`in ${plural(models, "model")}`);
   else if (of("order").length || of("loop").length) out.push("in the run order");
   if (of("page").length) out.push("on the Project tab");
+  if (of("validation").length) out.push("in the validation");
   for (const kind of ["scenario", "study", "calibration", "estimation"]) {
     const some = of(kind);
     if (some.length) out.push(`in ${some.length === 1 ? `${kind} ${some[0].step.split("/").pop()}` : plural(some.length, kind).replace("studys", "studies")}`);

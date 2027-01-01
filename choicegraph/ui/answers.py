@@ -15,6 +15,8 @@ first page, which opens and makes projects, has answers of its own (start.py).
     GET calibration?name=   what one would do: its targets, what it may move, the steps it runs again (calibrations.py)
     GET calibration/...     start, target, numbers, picked, setup: what the page that sets one up asks (calibration_setup.py)
     GET summary/...          start, shown: a summary, from what it can count to what it says of a run (summary_edit.py)
+    GET validation/...       state, setup, target, areas, surveys, results: the validation of the base run, from setting it up to
+                             what it found (validation_setup.py), and going: the comparison that the app started (validating.py)
     GET estimation/...      start, survey, numbers, picked, setup, plan, report, listed, specifications, pair, ahead, terms: an estimation, from setting it up to what it
                              found (estimation_setup.py), and going: the one that the app started (estimating.py)
     GET settings?page=  one page of the project's own settings: constants (pages.py)
@@ -41,6 +43,7 @@ first page, which opens and makes projects, has answers of its own (start.py).
                              the report of a calibration (calibration.py)
     GET against         a comparison with an ActivitySim run: what the last one found, and the one that goes (against.py)
     GET against/model?name=   why the first choices of one model that differ came out as they did
+    GET data/check      the check of the input data: the one that goes, and what the last one found (checking.py)
     GET get             the command that brings missing files that the app started last: how it goes, or went (getting.py)
     GET dashboard?base=&runs=a,b&filters={table: expression}&anyway=a   runs beside a base, for the Results screen
     GET dashboard/...   runs, reading, columns, values, rows, spread, could, map, beside: what else that screen asks (dashboard.py)
@@ -64,6 +67,8 @@ first page, which opens and makes projects, has answers of its own (start.py).
                              (settings.py); page: answers that page of settings again
     POST calibration    one edit of a calibration's files: {op, name, ...} (calibration_edit.py)
     POST summary        one edit of the project's summaries: {op, name, summary} (summary_edit.py)
+    POST validation     one edit of the validation file and its CSVs: {op, measure, ...} (validation_edit.py)
+    POST validate       start `choicegraph validate`; {stop: true} stops it
     POST estimation     one edit of an estimation's files: {op, name, ...} (estimation_edit.py)
     POST estimate       start `choicegraph estimate` ({name, specification: one of its own}); {stop: true} stops it
     POST terms          one edit of a model as a specification has it, or that taken back: {estimation, specification, step, file, op, ...}
@@ -73,6 +78,7 @@ first page, which opens and makes projects, has answers of its own (start.py).
     POST own            save a scenario as a project of its own, beside this one: {name, as, along: with those that start from
                              it, inputs: with a copy of the input files} (own_project.py)
     POST against        start `choicegraph compare activitysim` ({output, base_seed, model}); {stop: true} stops it
+    POST data/check     start `choicegraph check --data` ({scenario}: whose data, none for the project's); {stop: true} stops it
     POST get            start the project's command for missing files ({name, command}: as the page showed it); {stop: true} stops
                              it; {close: true} forgets the one that ended, and {close: true, remove: true} removes what it left
     POST folder         open the project's folder in Finder, or what the computer has for it (own_folder.py)
@@ -105,6 +111,7 @@ from . import (
     calibration_edit,
     calibration_setup,
     carry,
+    checking,
     dashboard,
     disk_page,
     estimation_edit,
@@ -123,6 +130,8 @@ from . import (
     specification_terms,
     studying,
     summary_edit,
+    validation_edit,
+    validation_setup,
     vocabulary,
 )
 from .child import refuse_beside
@@ -239,6 +248,8 @@ class Answers:
                 return files_page.text_of(ws, name)
             case "against":
                 return against.shown(ws)
+            case "data/check":
+                return checking.shown(ws)
             case "get":
                 return ws.getting.status()
             case "against/model":
@@ -264,6 +275,8 @@ class Answers:
             return calibration_setup.ask(ws, self.dashboard.board, rest, query)
         if first == "estimation":
             return estimation_setup.ask(ws, rest, query)
+        if first == "validation":
+            return validation_setup.ask(ws, self.dashboard.board, rest, query)
         if first == "find":
             return find.ask(ws, self.dashboard.board, rest, query)
         if first == "summary":
@@ -288,6 +301,10 @@ class Answers:
                 return estimation_edit.edit(ws, body)
             case "summary":
                 return summary_edit.edit(ws, body)
+            case "validation":
+                return validation_edit.edit(ws, body, self.dashboard.board)
+            case "validate":
+                return ws.validating.stop() if body.get("stop") else ws.validating.start()
             case "estimate":
                 return (
                     ws.estimating.stop()
@@ -304,6 +321,8 @@ class Answers:
                 return own_folder.opened(ws.root)
             case "against":
                 return ws.against.stop() if body.get("stop") else ws.against.start(body)
+            case "data/check":
+                return ws.checking.stop() if body.get("stop") else ws.checking.start(body)
             case "get":
                 if body.get("close"):
                     return ws.getting.close(remove=bool(body.get("remove")))

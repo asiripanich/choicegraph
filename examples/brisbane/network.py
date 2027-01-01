@@ -218,6 +218,11 @@ def timetable(path: Path, day: str) -> tuple[pd.DataFrame, pd.DataFrame]:
         n = trips[(trips["begins"] / 60 >= a) & (trips["begins"] / 60 < b)].groupby("line").size()
         often = (min(b, 24) - max(a, 4)) * 60 / n  # a line seldom runs before four in the morning or after midnight
         seg[f"headway_{p}"] = seg["line"].map(often).fillna(0.0)
+        # the timetable gives a bus more time in the peaks, and less at night
+        then = ride[ride["trip_id"].isin(trips["trip_id"][(trips["begins"] / 60 >= a) & (trips["begins"] / 60 < b)])]
+        took = then.groupby(["line", "seq"])["minutes"].mean().rename(f"minutes_{p}")
+        seg = seg.join(took, on=["line", "seq"])
+        seg[f"minutes_{p}"] = seg[f"minutes_{p}"].fillna(seg["minutes"])
     used = stops[stops["stop_id"].isin(set(seg["from_stop"]) | set(seg["to_stop"]))].astype(
         {"stop_lat": float, "stop_lon": float}
     )
@@ -264,6 +269,6 @@ def transit(
         "board",
         "alight",
         "minutes",
-        *(f"headway_{p}" for p in PERIODS),
+        *(f"{what}_{p}" for what in ("minutes", "headway") for p in PERIODS),
     ]
     return seg[order], links

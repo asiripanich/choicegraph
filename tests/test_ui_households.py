@@ -2,6 +2,7 @@
 what they say where there is nothing to look at."""
 
 import json
+import shutil
 import threading
 import urllib.error
 import urllib.request
@@ -412,3 +413,20 @@ def test_a_step_that_chooses_several_times_asks_something_else_each_time():
     words = words_for([Path(choicegraph.__file__).parent / "extensions" / "activitysim"])
     asked = [asks(words, "vehicle_allocation", f"vehicle_allocation_{n}") for n in ("1", "2", "3_5", "9")]
     assert len(set(asked)) == 4 and asked[-1] == asks(words, "vehicle_allocation") == "Vehicle allocation"
+
+
+def test_the_car_trips_of_a_run_that_assigned_them_follow_the_roads(app, root, tmp_path, monkeypatch):
+    assert ask(app, "map")["roads"] is False  # it assigned nothing
+    assert "put no trips on roads" in get(app, "household/roads", {"run": "base", "id": FAMILY})[1]["error"]
+    day_project.on_roads(monkeypatch)
+    assert ask(app, "map")["roads"] is False  # nothing says where the nodes are
+    its = day_project.screen(day_project.with_nodes(shutil.copytree(root, tmp_path / "project")))
+    points = its.map_of("base")["points"]
+    assert its.map_of("base")["roads"] is True
+    trips = its.roads_of("base", FAMILY)["trips"]
+    assert set(trips) == {"7101", "7103"}
+    split = trips["7101"]
+    assert [way["share"] for way in split["ways"]] == [0.7, 0.25, 0.02, 0.02] and split["rest"] == 0.01
+    # on the map of the zones, whose first is at 0, 3000
+    moved = lambda x, y: [round(points["x"][0] + x), round(points["y"][0] + y - 3000)]
+    assert split["ways"][0]["points"] == [moved(*day_project.CORNERS[1]), moved(*day_project.CORNERS[2])]

@@ -257,7 +257,7 @@ export function Legend({ seen: { layer, view, setLayer, setView, fills } }) {
 // ---------------------------------------------------------------------- the panel
 // h: the household (read() of day-timeline.js); choice: one of h.choices; n: the person whose day is open, 0 for everyone;
 // open({n} or {choice}): goes there; seen: of useChoice
-export function HouseholdChoice({ h, choice: c, n, open, seen }) {
+export function HouseholdChoice({ h, choice: c, n, open, seen, ways }) {
   const { known, space } = seen, its = { h, c, seen };
   const list = h.choices.filter((x) => n ? x.who.includes(n) : x.who.length !== 1), at = list.findIndex((x) => x.id === c.id);
   const turn = (to, name) => html`<button class="btn" disabled=${!to} title=${to && to.title} onClick=${() => open({ choice: to.id })}>${name}</button>`;
@@ -266,6 +266,7 @@ export function HouseholdChoice({ h, choice: c, n, open, seen }) {
       <h2>${c.title}</h2>${c.sentence ? html`<p>${c.sentence}</p>` : null}
       <p class="mut">${whoseSays(h, c)}${aboutSays(h, c)}</p></header>
     <${Taken} ...${its} />
+    ${ways ? html`<p class="mut">${waysSay(ways)}</p>` : null}
     ${seen.wait ? html`<p class="mut hh-slow" role="status">Working out what else was available…</p>` : null}
     ${seen.error ? html`<p class="error">${ended(`What else was available can't be shown: ${seen.error}`)}</p>` : null}
     ${space && space.why ? html`<div class="hh-notes"><p>What else was available can't be worked out again. ${ended(space.why)}</p></div>` : null}
@@ -278,6 +279,13 @@ export function HouseholdChoice({ h, choice: c, n, open, seen }) {
     <p><a class="link" href=${`#${wholeAddress({ run: h.run, model: c.model, option: c.zone === null ? c.option : "" })}`}>${c.zone === null ? `Who else ${c.now ? `chose ${c.took}` : "chose this"}, and why` : "What everybody chose, and why"}</a></p>
     <p class=${`hh-foot${seen.wait ? " hh-unseen" : ""}`}>From the choice log: <span class="mono">${c.model}</span>, key ${c.key}</p>
     <div class="hh-turn">${turn(list[at - 1], "‹ Earlier")}${turn(list[at + 1], "Next ›")}</div>`;
+}
+
+// how the drivers between the two zones of a trip were split: the map draws the ways (households.js)
+function waysSay({ ways, rest }) {
+  if (ways.length < 2) return "On the map: the roads that all drivers between the two zones took at this time of the day.";
+  const more = rest >= 0.005 ? ` ${Math.round(100 * rest)}% took ways that are not drawn.` : "";
+  return `On the map: ${Math.round(100 * ways[0].share)}% of the drivers between the two zones took the way in colour, and ${rest < 0.005 && ways.length === 2 ? "the others the grey one" : "others the grey ones"}.${more} The run does not say which way this trip went.`;
 }
 
 // the trip or the tour that it is about

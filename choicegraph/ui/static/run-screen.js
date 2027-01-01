@@ -44,11 +44,12 @@ function useAnswer(address, wait, again, said) {
 // picked: the step of the address, or a table by the name that graph.js knows it by; of: the saved run whose times are asked
 // for; calibrates, calibration: the form is that of a calibration, and of which; see(step, run, calibration): go to an address
 // with these (calibration null: none); form, setForm: what is typed, kept while other screens show (asked: the form opens at once);
-// setUp(name): the page that sets a calibration up, a new one with no name; estimates, estimate(name): the same of an estimation
+// setUp(name): the page that sets a calibration up, a new one with no name; estimates, estimate(name): the same of an estimation;
+// validates: the form is the validation of the base run; validate: see run-form.js
 // (run-form.js); toStudy: to the studies, on the Scenarios screen;
 // seeResults(run): on the Results screen; compare({base, places}): several of them there; search(name): a search for a value; open(step): to edit it; reads: grows when
 // the project was read again
-export function RunScreen({ project, order, reads, picked, of, see, calibrates, calibration, form: typed, setForm, setUp, estimates, estimate, seeResults, toStudy, compare, search, open }) {
+export function RunScreen({ project, order, reads, picked, of, see, calibrates, calibration, form: typed, setForm, setUp, estimates, estimate, validates, validate, seeResults, toStudy, compare, search, open }) {
   const form = { ...FORM, ...typed };
   const [error, setError] = useState(null);
   const [asks, setAsks] = useState(typed.asked || null);  // whether the form is asked for, here or where the reader came from; null: nobody said
@@ -83,17 +84,18 @@ export function RunScreen({ project, order, reads, picked, of, see, calibrates, 
   const before = useAnswer(run && run.running && last ? `progress?name=${encodeURIComponent(last.name)}` : null, 0, 0, setError);
   useEffect(() => { setView(null); setFollow(true); }, [name, run && run.running]);
   useEffect(() => { if (going) setAsks(false); }, [going]);
+  useEffect(() => { if (validates && !going) setAsks(true); }, [validates]);  // its address is a way to it: on a phone the panel opens too
 
   // ---- the form, and what it is about to do
   const failed = active && !going && (!["finished", "checkpoint"].includes(active.status) || asked.some((r) => r.state !== "finished"));
-  const home = going ? "" : asks ?? (calibrates || estimates || !(of || failed)) ? "form" : "";
+  const home = going ? "" : asks ?? (calibrates || estimates || validates || !(of || failed)) ? "form" : "";
   const cals = useAnswer(calibrates || run && run.calibration ? "calibrations" : null, 0, `${project.signature} ${going}`, setError);
   const list = cals && cals.calibrations;
   const aim = calibrates && list ? calibration || (list[0] || {}).name || "" : "";
   const known = (list || []).find((c) => c.name === aim);
   const what = useAnswer(known && !known.error && !going ? `calibration?name=${encodeURIComponent(aim)}` : null, 0, `${project.signature} ${sent}`, setError);
 
-  const from = data && home && !calibrates && !estimates && withPlaces(data.runs).some((r) => r.name === form.from) ? form.from : "";
+  const from = data && home && !calibrates && !estimates && !validates && withPlaces(data.runs).some((r) => r.name === form.from) ? form.from : "";
   const stamp = from && (saved.find((r) => r.name === from) || {}).started;
   const ahead = useAnswer(from ? `carry?run=${encodeURIComponent(from)}` : null, 0, `${project.signature} ${stamp}`, setError);
 
@@ -179,7 +181,7 @@ export function RunScreen({ project, order, reads, picked, of, see, calibrates, 
     <${Into} to=${parts.under}>${it && !again && !from ? html`<${Passes} it=${it} view=${shown} setView=${setView} />` : null}<//>
     <${Into} to=${parts.says}>${it && picked && it.ran.has(picked) ? html`${broke === picked ? html`<${Why} message=${run.message} />` : null}<${StepTimes} it=${it} step=${picked} view=${shown} />` : null}<//>
     <${Into} to=${parts.home}>${!data ? html`<p>Reading…</p>` : home ? html`<${RunForm} data=${data} what=${ahead} form=${form} setForm=${setForm} plan=${plan} flows=${flows} chosen=${chosen} reads=${project.signature} open=${open} here=${here} send=${send}
-        calibrates=${calibrates ? { list, name: aim, what } : null} calibrate=${(n) => see("", of, n)} setUp=${setUp} estimates=${estimates} estimate=${estimate} toStudy=${toStudy} close=${asks ? () => ask(false) : null} show=${() => ask(true)} />` :
+        calibrates=${calibrates ? { list, name: aim, what } : null} calibrate=${(n) => see("", of, n)} setUp=${setUp} estimates=${estimates} estimate=${estimate} validates=${validates} validate=${validate} toStudy=${toStudy} close=${asks ? () => ask(false) : null} show=${() => ask(true)} />` :
       html`${listed ? html`<${Asked} asked=${asked} name=${name.split("/")[0]} show=${(n) => see("", n)} halt=${halt} stopping=${stopping} compare=${beside && (() => compare(beside))} />` : null}
         ${it ? html`<${HowItGoes} ...${tell} among=${Boolean(beside)} carry=${cut ? html`<${CarryOn} key=${cut.run} c=${cut} send=${send} check=${blocked(plan)} />` : null} />` : html`<p>Reading the run…</p>`}`}<//>
     <${Into} to=${parts.foot}>${run ? html`<${Printed} lines=${run.console} shown=${printed} show=${setPrinted} />` : null}<//>

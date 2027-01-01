@@ -70,6 +70,13 @@
 .scn-in { flex: 1; min-width: 0; min-height: 36px; display: flex; flex-direction: column; justify-content: center; padding: 2px 6px 3px 8px; border: 1px solid transparent; }
 .scn-cell input { width: 100%; border: 1px solid transparent; border-radius: 6px; background: transparent; padding: 3px 6px; font-size: var(--t-body); font-variant-numeric: tabular-nums; text-overflow: ellipsis; }
 .scn-cell input.mono { font: var(--t-code)/1.5 var(--mono); }
+.scn-pick { position: relative; display: block; border: 1px solid transparent; border-radius: 6px; padding: 3px 6px; }
+.scn-pick select { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; font-size: var(--t-field); }
+.scn-pick:hover { border-color: var(--edge); }
+.scn-pick:focus-within { border-color: var(--acc); outline: 2px solid var(--band-edge); background: var(--page); }
+.scn-pick.empty > span { color: transparent; }  /* as an empty box: it says what it holds under the pointer */
+.scn-pick.empty:hover > span, .scn-pick.empty:focus-within > span, .scn-pick.theirs > span { color: light-dark(#6b6d79, #9a9caa); }
+.scn-cell.own .scn-pick { font-weight: 500; }
 .scn-cell input::placeholder { color: transparent; }
 .scn-cell input:hover::placeholder, .scn-cell input:focus::placeholder, .scn-cell.theirs input::placeholder { color: light-dark(#6b6d79, #9a9caa); opacity: 1; }
 .scn-cell small { padding: 0 7px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

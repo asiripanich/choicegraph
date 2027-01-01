@@ -1,0 +1,10 @@
+# Everybody takes the lines that get them there soonest, as it feels. Lines keep to their timetable: a full bus is not slower, and nobody is left
+# behind. The walks and how they feel are those that the travel times of the models were made with (../../../../skims.py).
+with:
+  matrices: transit_trips
+  periods: [EA, AM, MD, PM, EV]
+  classes: classes.yaml#transit
+  walk: {speed: 4.8, access: 1.2, access_by_type: {train: 2.0, ferry: 2.0}, transfer: 0.5}   # km an hour, and km
+  wait: 0.5
+  perceived: {walk: 2, wait: 2, transfer: 5}
+  cores: 4

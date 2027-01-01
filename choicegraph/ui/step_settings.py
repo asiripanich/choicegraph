@@ -23,12 +23,13 @@ from typing import TYPE_CHECKING, Any
 
 from .. import schema
 from .._yaml import SOLVE_KEYS, load_yaml
+from ..core.packages.extensions import installed
 from ..errors import SpecError
 from ..worth import UNITS
 from .edits import EditError, change, own_change
 from .files import plain, read
 from .settings import GONE, row_of, text_of, typed, value_at
-from .words import plain_name
+from .words import plain_name, words_for
 
 if TYPE_CHECKING:
     from ..core.packages.decl import PackageDecl, StepDecl
@@ -99,8 +100,11 @@ class _Step:
         self.pkg = self.loaded.declarations.packages[self.package]
         self.said = {}
         kind, use = str(self.step.options.get("kind") or ""), str(self.step.options.get("use") or "")
-        for name in (kind, use, use.rpartition(".")[2], self.step.label):
-            self.said |= self.loaded.words.settings.get(name, {})
+        # a project of its own may use an extension's kind without extending a starter: the kind's words hold then too
+        home = installed().get(kind.partition(".")[0])
+        for words in (*([words_for([home])] if home else []), self.loaded.words):
+            for name in (kind, use, use.rpartition(".")[2], self.step.label):
+                self.said |= words.settings.get(name, {})
 
     @property
     def matrices(self) -> bool:
@@ -402,6 +406,16 @@ def _shadow(s: _Step) -> _Group:
         if "percent" in key or key == "fail_threshold":
             how[-1].json["control"] = {"kind": "number", "unit": "%"}
     return _Group(title, "", [switch, *block, *how])
+
+
+def price_ways(ws: "Workspace", loaded: "_Loaded", package: str, step: "StepDecl") -> dict[str, dict]:
+    """The methods that a scenario can pick for a step's shadow prices, {name, says, standard} each; {} for a step with
+    none, as one that chooses no place among many or whose spec has no shadow_pricing: block."""
+    if not step.has_spec or PRICES not in _held(Path(step.target)):
+        return {}
+    s = _Step(ws, loaded, package, step)
+    of = _spec(s).raw.get("alternatives_from")
+    return _ways_to_find(s) if isinstance(of, str) and of in loaded.declarations.entities else {}
 
 
 def _ways_to_find(s: _Step) -> dict[str, dict]:
