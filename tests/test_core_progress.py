@@ -1,8 +1,9 @@
 """The progress log: a row per step, printed as it ends and kept for steps.csv."""
 
+import json
 import logging
-import mmap
 import re
+import subprocess
 import sys
 import time
 from datetime import datetime
@@ -18,7 +19,7 @@ from choicegraph.core.parallel.merge import read_steps
 from choicegraph.core.reporting import progress
 from choicegraph.core.reporting.progress import Progress, logger, rows_to
 from choicegraph.core.steps.steps import PythonStep
-from choicegraph.machine.memory import memory
+from choicegraph.machine.memory import Memory, memory
 from citydata import copy_loop
 
 
@@ -123,11 +124,20 @@ def test_mapped_files_are_not_own_memory(tmp_path):
     size = 200_000_000
     with open(tmp_path / "skim", "wb") as f:
         f.truncate(size)  # a sparse file: no 200 MB is written, reading it still maps every page
-    before = memory()
+    # in a process of its own: in a test worker, macOS can take back memory that earlier tests freed while this one
+    # maps the file, and the total holds that memory too
+    code = (
+        "import json, mmap, sys\n"
+        "import numpy as np\n"
+        "from choicegraph.machine.memory import memory\n"
+        "before = memory()\n"
+        "mapped = np.memmap(sys.argv[1], dtype=np.uint8, mode='r')\n"
+        "assert mapped[:: mmap.PAGESIZE].sum() == 0\n"  # touch every page
+        "print(json.dumps([before, memory()]))\n"
+    )
+    ran = subprocess.run([sys.executable, "-c", code, tmp_path / "skim"], capture_output=True, text=True, check=True)
+    before, after = (Memory(*held) for held in json.loads(ran.stdout))
     assert all(10e6 < n < 1e12 for n in before)  # in bytes
-    mapped = np.memmap(tmp_path / "skim", dtype=np.uint8, mode="r")
-    assert mapped[:: mmap.PAGESIZE].sum() == 0  # touch every page
-    after = memory()
     assert after.total - before.total > 0.8 * size
     assert after.own - before.own < 0.2 * size
 
