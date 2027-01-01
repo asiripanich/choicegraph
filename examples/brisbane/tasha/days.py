@@ -91,7 +91,7 @@ def positions(zones: pl.Series) -> np.ndarray:
 
 def read(raw: dict[str, pl.DataFrame], zone: pl.DataFrame) -> dict[str, pl.DataFrame]:
     """The people and homes, their trips, the trips of tours from home, whose whole day is known, and who went together."""
-    homes = survey.households(raw["households"], zone).drop_nulls("home_zone_id").filter(pl.col("weekday") <= 5)
+    homes = survey.school_days(survey.households(raw["households"], zone).drop_nulls("home_zone_id"))
     homes = homes.filter(~(pl.col("base_year") & targets.PARTS["test"]))
     people = survey.persons(raw["persons"]).join(homes.select("household_id"), on="household_id", how="semi")
     schoolchildren = people.filter(pl.col("age").is_between(5, 17)).select("household_id", pupils=True).unique()

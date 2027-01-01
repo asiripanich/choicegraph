@@ -17,6 +17,12 @@ choice as a column that [`choicegraph estimate`](estimation.md) can read. It is 
 The years 2025 and 2026 make the same tables, 5,132 households, in a folder of their own.
 They are the base year: two thirds of them are for [calibration](brisbane-calibration.md) and the rest for the test.
 
+## Only days of work and school
+
+A model of an ordinary day learns from ordinary days. The survey has no diary in the school holidays. We also leave out weekends, public holidays,
+each council's show holiday where it is the same all over the council, and the days that floods and a cyclone closed the schools. The dates are in
+[closed_days.csv](https://github.com/asiripanich/choicegraph/blob/main/examples/brisbane/closed_days.csv).
+
 ## Trips into tours
 
 A tour starts at home and ends at home. Its main place is work, else school, else the school that they drive a child of the home to, else where the
