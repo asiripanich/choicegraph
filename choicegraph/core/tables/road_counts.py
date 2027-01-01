@@ -91,7 +91,7 @@ def groups(file: Path, by: tuple[str, ...] | None, where: str) -> tuple[str, ...
     return (LINK, PERIOD) if PERIOD in columns else (LINK,)
 
 
-def _used(file: Path, by: list[str], where: str) -> pl.DataFrame:
+def used_rows(file: Path, by: list[str], where: str) -> pl.DataFrame:
     """The counts that make the sums of `by`, each with a name in its columns, every place in a sum once. `__any`: whether
     the sum has a count to use. One that has none is made of those that say no."""
     counts = read(file, where)
@@ -125,7 +125,7 @@ def target(
     `error`: a row is then held no tighter than `sure` of its errors (widen). The errors of the counts of a sum are taken to
     have nothing to do with each other. `use` is there where some sum has no count to use."""
     keys = list(by)
-    counts = _used(file, keys, where)
+    counts = used_rows(file, keys, where)
     said, some = counts["error"].is_not_null().any(), not counts["__any"].all()
     sums = {
         "target": pl.col(COUNTED).sum(),
@@ -151,7 +151,7 @@ def modelled(file: Path, by: tuple[str, ...], volumes: pl.DataFrame, where: str)
     """The run's vehicles at the same places, added up alike: the group columns and VALUE. volumes: what the
     assignment wrote, LINK, PERIOD and VOLUME."""
     keys = list(by)
-    counts = _used(file, keys, where)
+    counts = used_rows(file, keys, where)
     here = volumes.select(pl.col(LINK).cast(pl.Int64), pl.col(PERIOD).cast(pl.String), pl.col(VOLUME).cast(pl.Float64))
     check(counts, here[LINK], here[PERIOD].unique().to_list(), file, where)
     here = here.filter(pl.col(LINK).is_in(counts[LINK].unique().implode()))

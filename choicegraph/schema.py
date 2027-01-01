@@ -50,6 +50,7 @@ KINDS = (
     "calibration",
     "estimation",
     "parameters",
+    "validation",
 )
 
 # ---------------------------------------------------------------- building blocks
@@ -1475,6 +1476,51 @@ CALIBRATION = obj(
     ("targets", "parameters"),
 )
 
+# ---------------------------------------------------------------- validation.yaml
+_MEASURE = obj(
+    {
+        **{k: _GOAL["properties"][k] for k in ("summary", "by", "value", "source", "widen", "warn")},
+        "file": described(
+            STR, "a CSV beside validation.yaml: the summary's group columns, then target", "File of observed values"
+        ),
+        "counts": described(
+            STR,
+            "a CSV of traffic counts beside validation.yaml: link_id, period, count",
+            "File of traffic counts",
+        ),
+        "survey": CALIBRATION["properties"]["survey"],
+        "tolerance": described(
+            {"type": ["number", "string"]},
+            "how far a row may be from what was observed: 0.02, 5%, or for counts geh 5",
+            "Limit of a row",
+        ),
+        "rmse": described(
+            {"type": ["number", "string"]},
+            "the most the RMSE may be, as a share of the mean count: 40%",
+            "RMSE at most",
+        ),
+        "at_least": described(
+            {"type": ["number", "string"]},
+            "the share of rows that must be inside (all of them)",
+            "Share of rows inside",
+        ),
+        "used": described(BOOL, "true: a calibration or estimation used these data", "Used in calibration"),
+    }
+)
+VALIDATION = obj(
+    {
+        "description": described(STR, "one line, shown in the report", "What it is for"),
+        "run": described(STR, "the saved run that is read (base)", "Saved run"),
+        "measures": {
+            "type": "object",
+            "additionalProperties": _MEASURE,
+            "description": "what the base run is held against: a name for each, with its data and its limits",
+            "title": "Measures",
+        },
+    },
+    ("measures",),
+)
+
 # ---------------------------------------------------------------- local.yaml
 # the keys of core.settings.local.read (a test holds them equal)
 LOCAL = obj(
@@ -1533,6 +1579,7 @@ _BODIES = {
     "calibration": CALIBRATION,
     "estimation": ESTIMATION,
     "parameters": PARAMETERS,
+    "validation": VALIDATION,
 }
 TITLES = {
     "project": "choicegraph project.yaml",
@@ -1549,6 +1596,7 @@ TITLES = {
     "calibration": "choicegraph calibration: calibrations/<name>/calibration.yaml",
     "estimation": "choicegraph estimation.yaml",
     "parameters": "choicegraph parameters file: which coefficients of a spec an estimation fits",
+    "validation": "choicegraph validation: validation/validation.yaml",
 }
 
 
@@ -1746,6 +1794,7 @@ GLOBS = {
     "calibration": ["**/calibrations/*/calibration.yaml"],
     "estimation": ["**/estimations/*/estimation.yaml"],
     "parameters": ["**/*.parameters.yaml"],
+    "validation": ["**/validation/validation.yaml"],
 }
 
 
