@@ -59,7 +59,7 @@ the memory available at start less 10% of the machine's) is the budget (`budget.
 the cores and 85% of the budget allow, in the fewest blocks that fit, counting the shared phase and the combine phase too. A run that fits in one piece stays in one piece when blocks would
 be less than `WORTH` times as fast (few households, few cores) or could change what it does (`Plan.whole_because`: a number the project's own code works out from every row, a row of two households, a named checkpoint that blocks cannot make). When
 such rows only show once it runs, the process raises `BlocksError`, and `launch.execute` starts again in one piece if nobody asked for blocks. Its estimates are the numbers in
-`budget.FIGURES`, the only place they live: re-fit them from `benchmarks/memory/blocks.py` runs when steps change; `run`
+`budget.FIGURES`, the only place they live (`budget.keeping` adds the skim values that a process keeps when the skims do not fit in memory): re-fit them from `benchmarks/memory/blocks.py` runs when steps change; `run`
 prints each phase's real peak beside its estimate to show when they have drifted. `--workers N` runs N blocks at once, in blocks even when one piece is as fast (`budget.for_workers`: the fewest blocks, at least N, that fit; `--workers auto`: as many as the cores; `--workers 1`: one at a time), and `--blocks` overrides the count. In
 everything a user reads, the three phases of a run in blocks are "shared", "blocks" and "combine" (`stage` is the name of a group of steps in
 project.yaml; never call a phase a stage or a part).

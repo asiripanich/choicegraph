@@ -5,6 +5,10 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+### Running
+
+- **The memory estimate counts the skim values that a run keeps.** When the skims do not fit in memory, each process keeps the values of its trips, which the estimate left out: for the whole of San Diego it said 21.8 GB and the run used 28.2 GB. Such a run now says how much each process keeps, and may pick more blocks or fewer at once. **Choices do not change**.
+
 ### The app
 
 - **Check the input data before a run.** **Check the data** on Project › Input tables and Skims does what `choicegraph check --data` does, and lists the problems, warnings and notes. A scenario with other data can be picked, and the Run tab leads there ([Check the data](docs/ui-project.md#check-the-data)).
