@@ -19,6 +19,7 @@ from ..._yaml import read_yaml
 from ...data import key_text
 from ...errors import SpecError
 from ..packages.decl import HOUSEHOLDS, PERSONS
+from ..packages.step_changes import label_of
 from ..reporting.words import and_
 from ..settings import scenarios
 from ..settings.extends import Layer
@@ -129,9 +130,20 @@ def _kept_those_of(run: Results, base: Results) -> bool:
     return Path(prices).resolve() == Layout.of(base.folder).shadow.resolve()
 
 
-def told_differently(a: Results, b: Results) -> list[str]:
-    """The flow, packages, mode and options that the runs do not share, but for the options the scenario itself sets."""
+def other_methods(a: Results, b: Results) -> dict[str, tuple[str | None, str | None]]:
+    """The models whose shadow prices the two runs found by different methods -> the method of each, None for no prices."""
+    was, now = ((s.meta.get("state") or {}).get("methods") or {} for s in (a, b))
+    return {label_of(step): (was[step], now[step]) for step in was if step in now and was[step] != now[step]}
+
+
+def told_differently(a: Results, b: Results, *, prices: bool = True) -> list[str]:
+    """The flow, packages, mode and options that the runs do not share, but for the options the scenario itself sets, and the
+    models whose shadow prices they found by other methods, also where the scenario says so: that changes what the prices of
+    the two mean. prices: False leaves these out."""
     out = []
+    for model, (one, other) in other_methods(a, b).items() if prices else ():
+        how = [f"{s.name} by {method}" if method else f"{s.name} has none" for s, method in ((a, one), (b, other))]
+        out.append(f"shadow prices of {model}: {', '.join(how)}")
     for what in ("flow", "packages"):
         if a.meta.get(what) != b.meta.get(what):
             out.append(f"{what}: {a.name} {a.meta.get(what)}, {b.name} {b.meta.get(what)}")
@@ -204,7 +216,7 @@ def edited_between(a: Results, b: Results) -> list[str]:
     read, settings = {}, {}
     for step in [s for s in was["reads"] if s in now["reads"]]:
         sides = [_by_name(side["reads"][step]) for side in (was, now)]
-        told = [side["settings"].get(step, "") for side in (was, now)]
+        told = [(side.get("own_settings") or {}).get(step, side["settings"].get(step, "")) for side in (was, now)]
         early = [step in _early(side) for side in (was, now)]
         read[step] = unlike(*sides)
         if early[0] != early[1]:

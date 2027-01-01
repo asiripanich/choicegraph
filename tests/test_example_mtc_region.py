@@ -79,7 +79,7 @@ def _priced(tmp_path: Path, method: str | None) -> Path:
 
 @pytest.mark.parametrize("method", [None, *build.SHADOW_PRICING])
 def test_the_location_steps_take_the_settings_of_the_method(tmp_path, method):
-    """The settings the starter's method has and this one hasn't are taken out, so the step takes the rest."""
+    """A method starts from its own defaults, and those of ActivitySim have the numbers of the starter."""
     packages = ProjectDecl.load(_priced(tmp_path, method)).declarations().packages
     steps = {s.label: s for s in packages["activitysim"].steps}
     for name in ("school_location", "workplace_location"):

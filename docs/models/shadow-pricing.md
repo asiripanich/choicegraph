@@ -40,6 +40,55 @@ steps:
   activitysim.school_location: {shadow_pricing: null}                      # no shadow prices
 ```
 
+A setting alone goes over those that the model has. A `method:` starts from its own defaults, so nothing that was set for another
+method is left.
+
+## Try another method
+
+```{raw} html
+:file: ../_generated/showcase/video-another-shadow-method.html
+```
+
+To compare methods in one project, name the other one in a [scenario](../scenarios.md), in the same words:
+
+```yaml
+# scenarios/expected_prices.yaml
+steps:
+  school_location: {shadow_pricing: {method: expected}}
+  workplace_location: {shadow_pricing: {method: expected}}
+```
+
+```console
+$ choicegraph run . --scenario expected_prices
+$ choicegraph compare expected_prices
+expected_prices beside base
+note: expected_prices: shadow prices of school_location: base by simulation, expected_prices by expected
+note: expected_prices: shadow prices of workplace_location: base by simulation, expected_prices by expected
+```
+
+- The run takes the steps before the first of these models from the base run, and finds the prices afresh.
+- To test a policy with the new method, write `extends: expected_prices` in the policy's scenario. It is then compared with that run, so
+  the method is the same on both sides. [Who gains](../who-gains.md) needs that, and refuses two runs of different methods.
+- `{shadow_pricing: null}` finds no prices, and `{shadow_pricing: {max_iterations: 20}}` keeps the method. A scenario changes nothing else of a step.
+- When a method is to stay, move its `steps:` to project.yaml.
+
+### Which one?
+
+![Students of 10,000 Bay Area households, by method](../_static/shadow-methods.svg)
+
+Each bar shows four runs of the Bay Area model that differ only by their seed (choicegraph 0.6.0, all 1,454 zones). The bars on the right are the
+students who would have to move for each of 34 districts to have its share of the school places.
+
+- **For a [study](../studies.md), or any run on a sample of the households, use `expected`.** With about three school places to a zone, `simulation`
+  closes zone after zone, and those who choose last go to whatever is left, far away. Where that is depends on luck, so it moves the results more than
+  what the study varies does. `expected` sends a few more students far than `ctramp` and `daysim` do, and keeps closest to the places.
+- **To compare with ActivitySim, keep its method.** The Bay Area and San Diego starters keep `simulation` for that.
+- **It takes longer.** In our test with 200,000 households, the school and work location steps took about five times as long with `expected` as with `simulation`, and
+  six times with `ctramp`.
+
+Balancing probabilities is an established idea: it is how a doubly constrained gravity model is made to fit its trip ends. Here it
+is done person by person.
+
 ## The methods
 
 ![Two ways to find shadow prices](shadow-pricing.svg)
@@ -148,13 +197,13 @@ It is luck which zone is last, so a study on a sample can jump from draw to draw
 data, school location with 10,000 households puts one pupil or student in six in them, and with all 2.9 million households none.
 
 For a study on a sample, use the `expected` method. Setting prices from probabilities, not from drawn choices, is an established way, and it
-keeps each zone near its share however small the sample. It takes longer than `simulation`. ActivitySim's spec sets `fail_threshold`, which
-`expected` does not take, so set it to null:
+keeps each zone near its share however small the sample. It takes longer than `simulation`. In project.yaml, or in a
+[scenario](#try-another-method) to compare the two:
 
 ```yaml
 steps:
-  activitysim.school_location: {shadow_pricing: {method: expected, max_iterations: 200, fail_threshold: null}}
-  activitysim.workplace_location: {shadow_pricing: {method: expected, max_iterations: 200, fail_threshold: null}}
+  activitysim.school_location: {shadow_pricing: {method: expected}}
+  activitysim.workplace_location: {shadow_pricing: {method: expected}}
 ```
 
 Its choices are not those of ActivitySim's method, so keep `simulation` for a run that you compare with ActivitySim.
@@ -175,7 +224,8 @@ The expected, ctramp and daysim methods start from prices already found: inside 
 `choicegraph run . --option shadow_prices=runs/base`, else, in a
 [scenario's run](../scenario-reuse.md), from its base run's prices, for each zone whose target
 the scenario leaves the same (`--cold` starts afresh). The simulation method always
-starts afresh, and leaves no prices to keep. With `--option keep_shadow_prices=true` a scenario takes the base run's prices as they
+starts afresh, and leaves no prices to keep. Prices that the base found by another method are not used either: the run
+says of which models, and why. With `--option keep_shadow_prices=true` a scenario takes the base run's prices as they
 are, for every zone, so that only its own changes move people
 ([Who gains](../who-gains.md#keep-the-shadow-prices)). A choice among entities in a loop starts from the prices of the iteration
 before.

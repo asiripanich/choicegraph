@@ -19,6 +19,8 @@
       parking_cost: high                         # a data option
     groups:                                      # changes for a segment of segments.yaml alone (core.settings.groups)
       over_65: {skims: {times: {"*_FAR": 0}}}
+    steps:                                       # how a model's shadow prices are found, and no other setting of a step
+      school_location: {shadow_pricing: {method: daysim}}
     parts:                                       # names for what it changes, to tell what did what (core.settings.parts)
       dearer driving: costPerMile
 
@@ -29,7 +31,8 @@ scenario is then called dearer_07, its coefficient CSVs are beside the file, and
 name are found as the project's are.
 
 A scenario never changes how the run is made: its seed, method, run order, packages, steps or the
-household sample. The seed and the sample stay the base's, so the scenario's households draw the same random
+household sample. Of a step it may say one thing, as `steps:` of project.yaml does: how its shadow prices are found, so that
+two methods can be compared in one project. The seed and the sample stay the base's, so the scenario's households draw the same random
 numbers as the base run's and the two runs differ only by what the scenario changes. A change of structure is
 a project of its own with `extends:` (core.settings.extends).
 
@@ -39,7 +42,7 @@ runs its parent's scenarios.
 
 `extends:` names one scenario of `scenarios/` that this one starts from, and which may start from another. Its file is
 then read first and this one over it, as one scenario is over the project: a constant by its name and the key of its table,
-a coefficient by its row, a group by its name and what it changes, an entry of `inputs:` key by key, an option by its name, a skim's number by the nearest pattern
+a coefficient by its row, a group by its name and what it changes, an entry of `inputs:` and `steps:` key by key, an option by its name, a skim's number by the nearest pattern
 that fits it. The nearest file that names the skims' stores names all of them, and no number of `times:` below it counts.
 So 2050 is one file with that year's people, land use and skims, and a policy in 2050 one with the policy alone.
 """
@@ -48,7 +51,7 @@ from __future__ import annotations
 
 import contextlib
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -57,6 +60,7 @@ from ..._near import closest, near
 from ..._yaml import load_yaml, read_yaml, to_yaml
 from ...errors import SpecError
 from ...yaml_lines import key_lines
+from ..packages import step_changes
 from ..world.catalog import Scaling, take_scaling
 from . import coefficient_rows, extends, groups, parts, scenario_specs
 from .groups import Group
@@ -69,7 +73,20 @@ if TYPE_CHECKING:
 FOLDER = "scenarios"
 SUFFIX = ".yaml"
 EXTENDS = "extends"  # the key that names the scenario one starts from
-KEYS = ("description", EXTENDS, "constants", "coefficients", "specs", "inputs", "skims", "options", "groups", "parts")
+STEPS = step_changes.KEY
+KEYS = (
+    "description",
+    EXTENDS,
+    "constants",
+    "coefficients",
+    "specs",
+    "inputs",
+    "skims",
+    "options",
+    "groups",
+    STEPS,
+    "parts",
+)
 _NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*$")
 _STRUCTURE = "a change of structure is a project of its own that extends: this one"
 # keys of project.yaml a scenario may not hold, and why
@@ -78,7 +95,6 @@ FIXED = {
     "by what the scenario changes",
     "method": "a scenario draws its choices the way its base does, so that the two runs can be compared",
     "run": f"a scenario runs its base's steps; {_STRUCTURE}",
-    "steps": f"a scenario runs its base's steps; {_STRUCTURE}",
     "sample": "a scenario runs its base's households; the household sample is the base's sample:",
     "name": "a scenario's name is its file's name",
 }
@@ -104,6 +120,8 @@ class Scenario:
     extends: str | None = None  # the scenario it starts from, None for the project
     layers: tuple[Scenario, ...] = ()  # what each file says by itself, the farthest first and its own last
     groups: dict[str, Group] = field(default_factory=dict)  # what changes for a segment alone, the first in front
+    # a step -> {shadow_pricing: what changes in how they are found}; ProjectDecl.load has full names here, not in `layers`
+    steps: dict[str, dict] = field(default_factory=dict)
 
     @property
     def label(self) -> str:
@@ -282,7 +300,33 @@ def _read(path: Path, given: str) -> Scenario:
         parts.parse(raw.get(parts.KEY), where),
         None if below is None else str(below),  # 2050 is a number to YAML, and a name here
         groups=groups.parse(raw.get(groups.KEY), where, lines),
+        steps=_steps(raw.get(STEPS), where, lines),
     )
+
+
+def _steps(raw: object, where: str, lines: Mapping[tuple, int]) -> dict[str, dict]:
+    """`steps:` of a scenario's file: of each step how its shadow prices are found, or null to find none."""
+    if raw is None:
+        return {}
+    example = f"such as school_location: {{{step_changes.PRICES}: {{method: daysim}}}}"
+    if not isinstance(raw, dict):
+        raise SpecError(f"{where}: {STEPS}: maps a step to how its shadow prices are found, {example}")
+    out = {}
+    for name, change in raw.items():
+        at = f"{where}:{lines.get((STEPS, str(name)), 1)}: {STEPS}: {name}:"
+        if change is None:
+            raise SpecError(f"{at} a scenario can't take a step out: it runs its base's steps; {_STRUCTURE}")
+        others = [str(k) for k in change if k != step_changes.PRICES] if isinstance(change, dict) else []
+        if others:
+            raise SpecError(
+                f"{at} {others[0]}: cannot change in a scenario, which sets only {step_changes.PRICES}: of a step; "
+                f"{_STRUCTURE}"
+            )
+        prices = change.get(step_changes.PRICES, ()) if isinstance(change, dict) else ()
+        if prices is not None and (not isinstance(prices, dict) or not prices):
+            raise SpecError(f"{at} says how the step's shadow prices are found, {example}, or null to find none")
+        out[str(name)] = {step_changes.PRICES: prices}
+    return out
 
 
 # --------------------------------------------------------------------------- a scenario that starts from another
@@ -323,7 +367,7 @@ def _kept_together(layers: list[Scenario]) -> None:
 
 def _as_one(layers: list[Scenario]) -> Scenario:
     """What the last of these changes in the project, with all that those below it change."""
-    out = replace(layers[0], constants={}, inputs={}, options={}, rows=[], scaling=None, groups={})
+    out = replace(layers[0], constants={}, inputs={}, options={}, rows=[], scaling=None, groups={}, steps={})
     for own in layers:
         constants = dict(out.constants)
         for name, value in own.constants.items():
@@ -341,6 +385,7 @@ def _as_one(layers: list[Scenario]) -> Scenario:
             scaling=scaling,
             options={**out.options, **own.options},
             groups=groups.laid_over(own.groups, out.groups),
+            steps=step_changes.combine(out.steps, own.steps),
         )
     return replace(out, layers=tuple(layers))
 

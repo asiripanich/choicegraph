@@ -29,7 +29,7 @@ from . import scenario_sheet as sheet
 from .edits import EditError
 from .files import as_was, plain, read, write
 from .scenario_merge import HEAD, _named, _names, _number
-from .scenario_sheet import COEFFICIENTS, CONSTANTS, DESCRIPTION, FOLDER, INPUTS, OPTIONS, SKIMS, TIMES, Column
+from .scenario_sheet import COEFFICIENTS, CONSTANTS, DESCRIPTION, FOLDER, INPUTS, OPTIONS, SKIMS, STEPS, TIMES, Column
 from .settings import GONE, held, note_at, value_at, with_key, with_note, without_key
 from .swapped_rows import Coefficients
 
@@ -104,6 +104,11 @@ def swap(files: Files, root: Path, name: str, keep: str = "", follow: Collection
         raise EditError(
             f"{name} has models of its own ({models}): put those files into the project's packages/ first, in place of the "
             f"ones there, and take specs: out of {scenario.rel}"
+        )
+    if of := scenario.raw.get(STEPS):
+        raise EditError(
+            f"{name} finds the shadow prices of {', '.join(map(str, of))} another way: put that under steps: of {PROJECT} first, "
+            f"and take steps: out of {scenario.rel}"
         )
     Swap(files, root, scenario, keep, was, its).write()
     if _is_of(scenario, files.folder):

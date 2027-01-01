@@ -5,6 +5,9 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+- **A scenario can find shadow prices by another method.** `steps: {school_location: {shadow_pricing: {method: expected}}}` in a scenario's file, as in project.yaml, so two methods can be compared in one project. Studies, blocks and scenarios that extend it follow. `choicegraph compare`, the app and the AI chat say that
+  two runs used different methods, and Who gains refuses them. A scenario changes nothing else of a step, and the app shows the setting without editing it ([Try another method](docs/models/shadow-pricing.md#try-another-method)).
+- **A `method:` of shadow prices starts from its own defaults.** In `steps:`, a `shadow_pricing:` that names its method used to keep the settings of the spec's own method, so `method: expected` alone was refused in the MTC starter for its `fail_threshold`. **Results can differ** in a project that names the method the spec has and leaves out its other settings: write those too, or leave `method:` out.
 - **A run that looks wrong says so.** choicegraph finds people crowded into a few zones by shadow prices on a small sample, a loop that stopped before it settled and households left out, and says what to do. `run` and `compare` print it as a warning, Results shows a line under the title,
   and an AI chat is told it before the numbers. A run that finds nothing says nothing. `state/shadow_prices/` has a column `balance`, and `outputs/loop.parquet` a column `until` ([A run that looks wrong](docs/run-output.md#a-run-that-looks-wrong)).
 - **The app opens the folder of your project.** The folder button beside the project's name opens it in Finder, File Explorer or the file manager of Linux, from any screen. **Settings files** has **Open folder** too, beside the path. Where the app runs on another computer, it gives you the path to copy

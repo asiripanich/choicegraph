@@ -67,7 +67,7 @@ The two `dearer_driving` runs ended 1.3% apart in vehicle hours.
 - A scenario whose `skims:` names another store starts from that store's times; with `times:` alone it starts from the base's.
 
 **[Shadow prices](models/shadow-pricing.md#results-and-saved-prices)** start from the base's, with or without a loop. A zone whose target changed,
-because the scenario moves jobs or school places, starts afresh. So does every zone with the `simulation` method. A model that
+because the scenario moves jobs or school places, starts afresh. So does every zone with the `simulation` method, and a model whose prices the base found by [another method](models/shadow-pricing.md#try-another-method). A model that
 the scenario leaves alone fits in its first round and makes the base's choices. One that is taken from the base has its prices too, settled or not.
 
 ## Another base run

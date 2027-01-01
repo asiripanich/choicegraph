@@ -78,6 +78,9 @@ skim files or an option. Pick one, and type its new value in the new row.
 
 For skims you can type a pattern, as `*_FAR` for every fare.
 
+A scenario's file can also find [shadow prices by another method](models/shadow-pricing.md#try-another-method). The sheet shows that in rows
+of its own, under **Shadow prices**, and only the file changes it.
+
 ## Change it for one group of people
 
 Click **For everybody** under the name of a skim or a constant, and pick a [group](one-group.md), such as people from age 65. It gets a row of its own under everybody's, and the number that you type there is

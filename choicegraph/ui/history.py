@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from .._yaml import load_yaml, parsed, with_names
-from ..core.packages.step_changes import KINDS, PLACES, merge
+from ..core.packages.step_changes import KINDS, PLACES, PRICES, afresh, merge
 from ..errors import SpecError
 from ..schema import STEP_SETTINGS
 from ..spec_files import named_file
@@ -581,7 +581,11 @@ def _entry_parts(
         if word not in entry:
             continue
         if not isinstance(entry[word], dict) or word in whole:
-            held = merge(start, entry[word]) if isinstance(entry[word], dict) else None
+            held = (
+                merge({} if word == PRICES and afresh(entry[word]) else start, entry[word])
+                if isinstance(entry[word], dict)
+                else None
+            )
             yield word, ("setting", word, flow(start) if start else None, flow(held) if held else None)
             continue
         for path, value in _leaves(entry[word], whole, (word,)):
@@ -591,6 +595,14 @@ def _entry_parts(
             name = ".".join(path[1:] if word == "with" else path)
             if isinstance(value, dict):
                 value = merge(was if isinstance(was, dict) else {}, value)
+            if (
+                word == PRICES
+                and afresh(entry[word])
+                and path[1:] != ("method",)
+                and value is not None
+                and value == was
+            ):
+                continue  # said again, as another method would not have it from below
             now = None if value is None else flow(value)
             yield "\0".join(path), ("setting", name, None if was is None else flow(was), now)
 
@@ -601,6 +613,21 @@ def _leaves(value: dict, whole: Collection[str], path: tuple[str, ...]) -> Itera
             yield from _leaves(v, whole, (*path, str(k)))
         else:
             yield (*path, str(k)), v
+
+
+def _prices_dropped(out: Any, old: Any, prices: dict, keys: Collection[str]) -> Any:
+    """out, a step's entry without `keys`, for shadow prices whose `method:` takes nothing from below (`prices`): with
+    the method goes each setting that it said again, and a setting alone goes back to what it is below."""
+    held, before = (e.get(PRICES) if isinstance(e, dict) else None for e in (out, old))
+    gone = [k.split("\0")[1] for k in keys if k.startswith(f"{PRICES}\0")]
+    if not isinstance(held, dict) or not gone:
+        return out
+    had = before if isinstance(before, dict) else {}
+    if "method" in gone:
+        held = {k: v for k, v in held.items() if k in had or k not in prices or v != prices[k]}
+    elif afresh(held):
+        held = {**held, **{k: prices[k] for k in gone if k in prices and k not in held}}
+    return {k: held if k == PRICES else v for k, v in out.items() if k != PRICES or held} or None
 
 
 def _dropped(entry: Any, old: Any, keys: Collection[str]) -> Any:
@@ -811,7 +838,7 @@ def _project_without(
         there = sid in old and (not starter or old[sid] is not None and not ws.lists(loaded, sid))
         was = old[sid] if there else None
         keys = [i.of for i in items if i.steps[0] == sid]
-        entry = _dropped(own.get(sid, {}), was, keys)
+        entry = _prices_dropped(_dropped(own.get(sid, {}), was, keys), was, ws.starter_settings(loaded, sid)[1], keys)
         name = named[sid] if there and sid not in own else ws._key(loaded, sid)
         put = set_step_change(text, name, TAKE_OUT if there and entry is None and was is None else entry)
         if there and entry == was and (apps or sid not in own):  # steps: moves and adds in the order it writes them
