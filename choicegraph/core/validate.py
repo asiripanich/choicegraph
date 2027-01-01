@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from functools import partial
@@ -229,10 +230,18 @@ def _write(out: Validated, val: Validation, run: Saved) -> None:
         },
     )
     columns = ["row", "model", "observed", "gap", "tolerance", "geh", "ratio", "inside", "noise", "n", "error"]
-    each = [c.rows.select(pl.lit(c.measure.name).alias("measure"), *columns, "use", "note") for c in out.compared]
+    each = [
+        c.rows.select(pl.lit(c.measure.name).alias("measure"), *columns, "use", "note", key=_keys(c))
+        for c in out.compared
+    ]
     rows = pl.concat(each, how="vertical_relaxed") if each else pl.DataFrame(schema={"measure": pl.String})
     measures.write_csv(out.folder / "measures.csv")
     rows.write_csv(out.folder / "rows.csv")
+    pairs = [c.pairs.select(pl.lit(c.measure.name).alias("measure"), *c.pairs.columns) for c in out.compared if c.pairs is not None]
+    if pairs:
+        pl.concat(pairs, how="vertical_relaxed").write_csv(out.folder / "pairs.csv")
+    else:
+        (out.folder / "pairs.csv").unlink(missing_ok=True)
     (out.folder / "report.html").write_text(report.page(out), encoding="utf-8")
     about = {
         "run": out.run,
@@ -241,12 +250,58 @@ def _write(out: Validated, val: Validation, run: Saved) -> None:
         "choicegraph": __version__,
         "validated": runs.now(),
         "file": validation.REL,
-        "file_sha256": hashlib.sha256(val.file.read_bytes()).hexdigest(),
+        "data_sha256": data_sha256(val),
         "headline": out.headline,
         "warnings": out.warnings,
         "could_not_compare": [{"measure": name, "why": why} for name, why in out.cannot],
+        "measures": [_said(c) for c in out.compared],
     }
     (out.folder / "about.json").write_text(json.dumps(about, indent=1), encoding="utf-8")
+
+
+def _keys(c: Compared) -> pl.Series:
+    """The values of each row's group columns, as a JSON list."""
+    named = c.rows.select(pl.col(k).cast(pl.String).fill_null("") for k in c.keys).iter_rows() if c.keys else ()
+    return pl.Series([json.dumps(list(r)) for r in named] or ["[]"] * c.rows.height, dtype=pl.String)
+
+
+def _finite(x: float | None) -> float | None:
+    """JSON has no infinity: a row that the run has no value for."""
+    return x if x is not None and math.isfinite(x) else None
+
+
+def _said(c: Compared) -> dict:
+    """A measure in about.json: what the app's Results page reads beside rows.csv."""
+    m = c.measure
+    return {
+        "name": m.name,
+        "group": c.group,
+        "inside": c.inside,
+        "gap_in_limits": _finite(c.ratio),
+        "limit": c.limit,
+        "tolerance": m.goal.tolerance,
+        "at_least": m.at_least,
+        "rmse": _finite(c.rmse),
+        "rmse_limit": m.rmse,
+        "geh": m.geh,
+        "source": c.source,
+        "used_because": list(c.why_used),
+        "rows": c.rows_used,
+        "rows_inside": c.rows_inside,
+        "kind": c.kind,
+        "table": c.table,
+        "keys": c.keys,
+    }
+
+
+def data_sha256(val: Validation) -> str:
+    """What the comparison was made from: the file, and the CSVs that it names."""
+    made = hashlib.sha256(val.file.read_bytes())
+    for m in val.measures:
+        named = m.goal.counts or m.goal.file
+        if named is not None and (file := val.file.parent / str(named)).is_file():
+            made.update(f"\0{named}\0".encode() + file.read_bytes())
+    return made.hexdigest()
 
 
 def lines(out: Validated) -> list[str]:
