@@ -1084,7 +1084,7 @@ same command by itself and talks to it over standard input and output. Nothing l
 | `coefficients` | the coefficients of one model, with their values and what each is of |
 | `write_scenario` | writes a new file of `scenarios/`, checked first, and says each number before and after. A change can be for [one group of people](one-group.md) |
 | `name_group` | adds a group of people to `segments.yaml`, by what is known of them before a run |
-| `run_scenario` | runs it, and the project as it is first where that has no run yet |
+| `run_scenario` | runs it, and the project as it is first where that has no run yet; [with several seeds](ai-chat.md#how-sure-is-it) when you ask how sure it is |
 | `run_status`, `stop_run` | how far a run is; stops one that the chat started |
 | `open_app` | opens [the app](ui.md) on this computer, on the results of a run or on [one of their maps](ai-chat.md#straight-to-a-map): a road, a transit line, or an area |
 | `network_map` | what the roads or the transit lines carry, or how that changes, on [a map in the chat](ai-chat.md#roads-and-lines-on-a-map) where the program can show one |

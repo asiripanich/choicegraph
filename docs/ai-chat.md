@@ -49,6 +49,27 @@ Ask about traffic or riders, and the map comes into the chat: *Which roads are f
 - **It shows up to 6,000 roads or pieces of lines, those that carry or change the most**, as a chat has little room. The app has them all.
 - **Your runs must put their trips on roads or lines**, and the project must say where the nodes are. [Roads and transit](ui-roads.md) says how.
 
+(how-sure-is-it)=
+## How sure is it?
+
+Ask **"How sure is that?"** The chat then runs the model several times as it is and as often with your change, each time with other random
+numbers, and works the range out from how much the runs differ. Five of each is a good number.
+
+![You ask how sure that is. The chat makes 5 runs of the model as it is in base_seeds and 5 with the change in half_fares_seeds, run in pairs with the same random numbers, and gives a range for each change. The range is of chance alone: not of errors in the coefficients, the inputs or the model](_static/chat-seeds.svg)
+
+| | One run of each side | Several seeds |
+| --- | --- | --- |
+| You ask | What if transit cost half as much? | How sure is that? |
+| The [range](how-sure.md) comes from | the households of the run | how much the runs differ |
+| Numbers with no range | a few, such as a largest value or what your own Python works out | none: 3 seeds or more give every change one |
+| It takes | one run of each side | 3 to 20 runs of each side |
+| Saved to | `runs/base` and `runs/half_fares` | `runs/base_seeds` and `runs/half_fares_seeds` |
+
+- **The runs that you have stay.** Those of the model as it is are made once, for every scenario that is run with as many seeds.
+- **Counts, and the map of roads and lines, are then the mean of the runs.**
+- **[The effect of each change](#who-gains-and-which-change-did-what) needs a run with one seed.**
+- **Neither range covers errors** in the coefficients, the inputs or the model. A [study](how-sure.md#coefficients-and-inputs-when-you-ask) varies the first two.
+
 (who-gains-and-which-change-did-what)=
 ## Who gains, and the effect of each change
 
@@ -139,6 +160,7 @@ $ choicegraph mcp models/bay-area --name bay-area
 | What if transit were free from age 65? | names [the group](one-group.md), and writes a scenario with a number for these people alone |
 | What if time and cost weighed 20% more when people choose how to travel? | the same with a coefficient, **in the scenario only** |
 | How does that differ by income? | reads another table of the same run |
+| How sure is that? | [runs each side several times](#how-sure-is-it), with other random numbers |
 | Who gains from that, and who loses? | says [what a day is worth](#who-gains-and-which-change-did-what) to each group, in dollars and minutes |
 | Which of the changes mattered? | splits the change [between them](#who-gains-and-which-change-did-what), making the runs that it needs |
 | How far is it? Stop it. | follows a long run, or stops one that the chat started |
