@@ -24,7 +24,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | You want to | Python | Command line | App | AI chat |
 | --- | --- | --- | --- | --- |
 | See what the project holds | ✅ `Project`, `Project.plan`, `Project.models` | ✅ `config` | ✅ Project, Models | ✅ `about_project` |
-| Open the project's folder | ○ | ○ | ✅ beside the project's name, Project › Settings files | ○ |
+| Open the project's folder | ✕ you gave its path | ✕ you are in it | ✅ beside the project's name, Project › Settings files | ○ |
 | Read a model's terms and coefficients | ✅ `load_spec`, `load_coefficients` | ✅ `spec show`, `coefficients` | ✅ Models | ✅ `coefficients` |
 | See the tables and their columns | ✅ `Project.view` | ✅ `tables` | ✅ Project › Tables and columns | ○ |
 | See what feeds what | ✅ `Project.graph` | ✅ `graph`, `trace` | ✅ Run, Models | ○ |
@@ -51,7 +51,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | Run the model | ✅ `cg.run`, `RunResult`, `Project.simulate`, `Project.run_package` | ✅ `run` | ✅ Run | ✅ `run_scenario` |
 | Choose the households | ✅ `cg.run` | ✅ `run --sample` | ✅ Run | ✅ `run_scenario` |
 | Choose the seed, cores and memory | ✅ `cg.run`, cores in local.yaml | ✅ `run` | ✅ Run | ○ |
-| Follow a run, and stop it | ○ | ✅ `run`, and Ctrl-C | ✅ Run | ✅ `run_status`, `stop_run` |
+| Follow a run, and stop it | ✅ `cg.run` prints each step, and Ctrl-C | ✅ `run`, and Ctrl-C | ✅ Run | ✅ `run_status`, `stop_run` |
 | Carry on from the middle of a run | ✅ `run_until`, `finish`, `cg.resume`, `checkpoint_to` | ✅ `run --from` | ✅ Run › Only what changed | ○ |
 | Run only the steps that a scenario changes | ✅ `cg.run` | ✅ `run --scenario` | ✅ Run | ✅ `run_scenario` |
 | Free the disk that runs take | ○ | ✅ `prune` | ✅ Project › Disk space | ✕ deletes are for you |
@@ -81,11 +81,12 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | Follow a household through its day | ○ | ✕ needs a screen | ✅ Explain | ✕ never a household |
 | Ask why somebody chose something | ✅ `Project.explain`, `Explanation` | ✅ `explain` | ✅ Explain | ✕ never a household |
 | Explain a whole model | ✅ `Project.explain` | ✅ `explain` | ✅ Explain | ○ |
-| Ask what if a part of the utility counted more | ✅ `Project.explain` | ✅ `explain --what-if` | ○ | ○ |
+| Ask what if a part of the utility counted more | ✅ `Project.explain` | ✅ `explain --what-if` | ✕ too rarely needed for a screen | ○ |
+| See why one group chose differently from everyone | ○ | ○ | ✅ Explain | ○ |
 | See the shares if only income changed | ○ | ✕ needs a screen | ✅ Explain | ○ |
 | See what people could choose | ✅ `ModelCall` | ○ | ✅ Results | ○ |
 | Compute one model without a run | ✅ `Project.model`, `ModelCall` | ○ | ○ | ○ |
-| See the time and memory of a run | ○ | ✅ `compare`, `list` | ✅ Results › Run details | ○ |
+| See the time and memory of a run | ✅ `RunResult`, of a run just made | ✅ `compare`, `list` | ✅ Results › Run details | ○ |
 
 ## Scenarios and forecasts
 
@@ -93,6 +94,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | --- | --- | --- | --- | --- |
 | Make a scenario | ✕ edit the files | ✕ edit the files | ✅ Scenarios | ✅ `write_scenario` |
 | Run scenarios | ✅ `cg.run` | ✅ `run --scenario` | ✅ Run | ✅ `run_scenario` |
+| Choose how a scenario finds shadow prices | ✕ edit the files | ✕ edit the files | ○ | ✕ the person's choice |
 | Turn a scenario into a project | ○ | ✅ `promote`, `new` | ✅ Scenarios | ✕ it never changes the project |
 | See how sure a forecast is | ○ | ✅ `study`, `run --seeds` | ✅ Scenarios | ○ |
 | Find the value that meets a goal | ○ | ✅ `find` | ✅ Scenarios › Find | ○ |
