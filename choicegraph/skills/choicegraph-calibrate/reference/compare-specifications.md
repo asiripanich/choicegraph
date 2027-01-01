@@ -2,8 +2,6 @@
 
 # Compare specifications
 
-> **Experimental**, as [estimation](estimation.md) itself.
-
 **Write a model in several ways, fit each to the same survey, see which one explains best what people chose, and make it your project's model.** Such a way is a
 *specification*: a copy of the model with other terms, nests or attributes. Your project stays as it is until you write one to it.
 

@@ -6,6 +6,7 @@ conf.py calls `build()`. It writes into docs/_generated/showcase/:
     coefficients.txt                         `choicegraph coefficients` on one of the MTC example's specs
     colours.html, check-problems.txt          what each colour of a command's output means, and `choicegraph check` on a misspelt name
     video-*.html, videos.html, videos-app.html  the videos, from the table in docs/_videos.py
+    readme-grid.html                          the grid of features of the README, drawn by docs/_readme_grid.py
     workflow.html, loop.html, run-flow.html, choice-log.html and the rest  the diagrams in docs/_static/, as figures
 
 Output that needs a run of examples/mtc/loop-region (its data and a download, about ten minutes) is
@@ -37,6 +38,7 @@ import _compare_figures
 import _explain_figures
 import _fractional_figures
 import _python_figures
+import _readme_grid
 import _study_figures
 import _videos
 from _coloured import coloured
@@ -68,6 +70,7 @@ def build(docs: Path, root: Path) -> None:
         raise RuntimeError(f"choicegraph coefficients failed:\n{done.stdout}")
     shown = "$ choicegraph coefficients " + SPEC + " coef_asc\n" + done.stdout.replace(f"{root}/", "")
     (out / "coefficients.txt").write_text(shown.rstrip() + "\n", encoding="utf-8")
+    (out / "readme-grid.html").write_text(_readme_grid.for_docs(), encoding="utf-8")
     _colours(out, root)
     _explain_figures.draw(docs / "mtc_loop_output", docs / "explain_output", out)
     _compare_figures.draw(docs / "compare_output", out)

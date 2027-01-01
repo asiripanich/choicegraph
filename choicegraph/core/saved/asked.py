@@ -59,10 +59,13 @@ class Asked:
         found = self.ended.of_one(key)
         return None if found is None else (self.names.option(found[0]), found[1])
 
-    def weigh(self, choices: pl.DataFrame, rivals: int | None = 1, draws: bool = False) -> tuple[Weighed, list[str]]:
-        """The choices weighed, and what is not as the run had it."""
+    def weigh(
+        self, choices: pl.DataFrame, rivals: int | None = 1, draws: bool = False, only_run: bool = False
+    ) -> tuple[Weighed, list[str]]:
+        """The choices weighed, and what is not as the run had it. only_run: a choice that the saved tables give another
+        chance is told with the run's chance alone, which the note then says."""
         found, call, priced = self.compute(choices, lambda call, some: call.weigh(some, self.inside, rivals, draws))
-        notes = self._differs(found, choices, priced, call.warnings if self.detail else [])
+        notes = self._differs(found, choices, priced, call.warnings if self.detail else [], only_run)
         # of one choice, only where all its options are there and do not add up to 1: the rest is the chance to draw again
         short = rivals is None and found.places["prob"].sum() < (1 - SAME) * choices.height
         if call.drawn_again and (choices.height > EACH or short):
@@ -96,7 +99,9 @@ class Asked:
                         raise
                     left = others
 
-    def _differs(self, found: Weighed, choices: pl.DataFrame, priced: bool, why: list[str]) -> list[str]:
+    def _differs(
+        self, found: Weighed, choices: pl.DataFrame, priced: bool, why: list[str], only_run: bool
+    ) -> list[str]:
         """What to say when the saved tables do not give the choices and the probabilities the run logged. why: what a
         table of every term adds."""
         both = found.choosers.drop_nulls("taken").join(choices.select("key", "prob"), on="key")
@@ -104,12 +109,18 @@ class Asked:
         gone = n - both.height
         out = []
         if other.height or (gone and not priced):
-            because = "steps after the model changed what it reads; take the reasons as a guide"
+            because = "steps after the model changed what it reads"
+            guide = "; take the reasons as a guide"
             if not priced:
-                because = "the run keeps only its last shadow prices, which close zones that were available earlier; the chances here are without them"
+                because = "the run keeps only its last shadow prices, which close zones that were available earlier"
+                guide = "; the chances here are without them"
             logged = f"the run gave this choice {percent(choices['prob'][0])}, not the chance here"
             many = f"{other.height:,} of these {n:,} chances are not what the run had"
-            out.append(f"{logged if n == 1 else many}, because {because}")
+            if only_run:
+                some = "this choice" if n == 1 else f"{other.height:,} of these {n:,} choices"
+                logged = many = f"only the run's chance is given for {some}, without the other options and the reasons"
+                guide = ""
+            out.append(f"{logged if n == 1 else many}, because {because}{guide}")
         if gone:
             which = "this choice" if n == 1 else f"{gone:,} of these {n:,} choices"
             out.append(f"{which} cannot be made again from what the run saved")

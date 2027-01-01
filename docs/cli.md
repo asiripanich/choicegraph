@@ -33,7 +33,7 @@ prints the same options.
 | [`compare`](#compare) | saved runs | puts the results of scenarios beside their base run's |
 | [`compare activitysim`](#compare-activitysim) | a finished ActivitySim run | lists the choices that differ from ActivitySim's, model by model |
 | [`calibrate`](#calibrate) | everything | moves coefficients until the summaries you name meet their targets |
-| [`estimate`](#estimate) | a survey project | experimental: fits the models' coefficients to what its people chose |
+| [`estimate`](#estimate) | a survey project | fits the models' coefficients to what its people chose |
 | [`trace`](#trace) | YAML only | says where a column comes from and which steps use it |
 | [`compile`](#compile) | YAML and the skims | builds the kernels the project's models need, so that runs start warm |
 | [`tune`](#tune) | the project's data | finds how many blocks of households to run at once on this computer, and saves it in local.yaml |
@@ -457,7 +457,7 @@ exit code covers, how to find the cause of a difference, and what it does not co
 
 ## estimate
 
-Experimental. Fits the coefficients that `estimations/NAME/estimation.yaml` names to what a survey's people chose.
+Fits the coefficients that `estimations/NAME/estimation.yaml` names to what a survey's people chose.
 [Estimation](estimation.md) is the guide, and [the app](ui-estimate.md) does the same with buttons.
 
 ```console
