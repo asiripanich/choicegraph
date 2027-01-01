@@ -94,3 +94,17 @@
   .graph .g-panel .vtabs { gap: 8px; justify-content: space-between; }
   .graph .g-panel .vtabs .sht { font-size: var(--t-small); }
 }
+
+/* a measure as a map (validation-maps.js) */
+.va-switch { margin: 0 0 10px; }
+.va-ask { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 0 10px; }
+.va-map .cmap-box { height: 430px; }
+.va-map .cmap-key { display: none; }
+.va-map .cmap-list { min-width: 0; }
+@media (max-width: 800px) { .va-map .cmap-box { height: 360px; } }
+@media (max-width: 600px) {  /* the key is above a narrow map, which it would cover */
+  .va-map .cmap-key { display: block; margin-bottom: 6px; }
+  .va-map .cmap-key .ckeys { box-shadow: none; }
+  .va-map .zm-over .ckeys { display: none; }
+}
+.va-map .cmap-own .va-see { float: none; }

@@ -53,6 +53,7 @@ can change between releases, and no compatibility shims are kept.
   the RMSE of the counts or a GEH. It runs no model and writes a report that says how many independent measures are inside their limits. Data that a calibration or an estimation used is shown apart and not counted, and a
   scenario's run is refused. `choicegraph check --validation` finds mistakes in the file, and `choicegraph promote` keeps the file reading the base year ([Validation](docs/validation.md)).
 - **The app sets up and shows a validation.** **Validate it** on the Run tab: add shares, totals, traffic counts or a survey project, by area too, set each limit, compare, and read **Validation** in Results. The page that sets it up shows no number of the model.
+  A measure with shares by area or traffic counts has a **Map**: blue where the model is too high, orange where it is too low, strong only outside the limit, with a list of the furthest outside.
   The tabs of the Run form are in the order of the work: Run the model, Estimate it, Calibrate it, Validate it.
 
 ## 0.7.0 (2027-01-01)

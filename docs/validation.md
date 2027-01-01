@@ -67,6 +67,20 @@ writes the same `validation.yaml` and CSVs as above, and keeps your comments in 
 
 ![The result in Results: a card that says how many measures are inside their limits, the ones outside, and one bar for each measure with the worst one opened](ui-validate.png)
 
+### On a map
+
+Open a measure in Results and press **Map**. Blue is where the model is too high and orange where it is too low. The colour is
+strong only outside your limit. The list beside the map has the furthest outside first, and a click marks the place.
+
+![Cars by district on a map: four districts in blue or orange by how far the share of households with one car is off, and a list of them with the model's and the observed share](ui-validate-map.png)
+
+| The map of | Is there when | It shows |
+| --- | --- | --- |
+| Shares by area | `within:` is one column of a zone, such as `home_zone.district`, and `map: zones:` or `x` and `y` say where the zones are | One value at a time, first the one with the worst area |
+| Traffic counts | The run assigned the roads and `map: nodes:` says where the road nodes are | One period at a time. A counted road is as wide as its count. A screenline colours all its links alike |
+
+Adding places needs no new run: see what [the map of zones](ui-map.md#what-a-map-needs) and [the map of roads](ui-roads.md#what-the-map-needs) need.
+
 ## Read the report
 
 The command prints a line for each measure:

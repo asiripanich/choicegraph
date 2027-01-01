@@ -276,7 +276,7 @@ class Answers:
         if first == "estimation":
             return estimation_setup.ask(ws, rest, query)
         if first == "validation":
-            return validation_setup.ask(ws, self.dashboard.board, rest, query)
+            return validation_setup.ask(ws, self.dashboard.board, self.households, rest, query)
         if first == "find":
             return find.ask(ws, self.dashboard.board, rest, query)
         if first == "summary":

@@ -10,8 +10,8 @@ import { rowName, rowsOf, signed, whole } from "./compare-numbers.js";
 import { canJoin, joined } from "./zone-areas.js";
 import { VIOLET, ZoneMap } from "./zone-map.js";
 
-const MORE = ["#a6c5f0", "#5a90dc", "#1b54ad"], LESS = ["#f8c290", "#e2812f", "#a34505"];  // from a small change to a large one
-const CHANCE = { more: "#e9f0fb", less: "#fcefe1" };
+export const MORE = ["#a6c5f0", "#5a90dc", "#1b54ad"], LESS = ["#f8c290", "#e2812f", "#a34505"];  // from a small change to a large one
+export const CHANCE = { more: "#e9f0fb", less: "#fcefe1" };
 const OWN = VIOLET.slice(1);  // a run's own numbers
 const LISTED = 10, MOST = 200;  // areas in the list at first, and when all of them are asked for
 const EVERY = "all";
@@ -186,8 +186,10 @@ function wordsOf({ base, run, unit, alone }) {
   };
 }
 
-// The map and the list beside it. view: {by, of, names} of the answer; ground: the zones; says: what the map is of, for those who don't see it
-export function Places({ view, ground, entries, words, says }) {
+// The map and the list beside it. view: {by, of, names} of the answer; ground: the zones; says: what the map is of, for those who don't see it.
+// Where the colours are not those of a change: colouring, as colours() answers it; pad: of zone-map.js; keyAbove: the key stands above the
+// map too, where the map is narrow
+export function Places({ view, ground, entries, words, says, colouring, pad, keyAbove }) {
   const [mark, setMark] = useState({ i: -1 });  // places on the map: the area that was clicked, and the one whose row the pointer is on
   const [over, setOver] = useState(-1);
   const area = useMemo(() => view.by ? inOrder(view.of, ground.ids) : null, [ground, view.by, view.of && view.of.area.join()]);
@@ -195,14 +197,15 @@ export function Places({ view, ground, entries, words, says }) {
   const drawn = !!ground.points && !coarse;
   const zones = useMemo(() => area && drawn ? joined(ground, area, view.names) : ground, [ground, view.by, view.of && view.of.area.join(), view.names && view.names.join("|")]);
   const pinned = mark.on === zones ? mark.i : -1, pin = (i) => setMark({ i, on: zones });  // other areas, other places: the click is let go
-  const paint = useMemo(() => colours(entries, words.alone), [entries]);
+  const paint = useMemo(() => colouring || colours(entries, words.alone), [entries, colouring]);
   const on = useMemo(() => new Map(entries.map((e) => [e.i, e])), [entries]);
   const fill = useMemo(() => zones.ids.map((_, i) => on.has(i) ? paint.of(on.get(i)) : null), [zones, paint]);
   const scene = () => [over !== pinned && over >= 0 && { kind: "ring", zone: over, colour: "#17171c", width: 2, passing: true }, pinned >= 0 && { kind: "ring", zone: pinned, colour: "#17171c", width: 3 }];
   return html`<div class="cmap-both">
-      ${drawn ? html`<div class="cmap-box"><${ZoneMap} zones=${zones} stays=${ground} shade=${(i) => fill[i]} shadeKey=${fill} scene=${scene} zoneSays=${(i) => on.has(i) ? words.tip(on.get(i)) : zones.names[i] || (view.by ? "" : `Zone ${zones.ids[i]}: ${words.nobody}`)}
+      ${drawn ? html`<div>${keyAbove ? html`<div class="cmap-key"><${Key} paint=${paint} words=${words} /></div>` : null}<div class="cmap-box"><${ZoneMap} zones=${zones} stays=${ground} shade=${(i) => fill[i]} shadeKey=${fill} scene=${scene} pad=${pad}
+          zoneSays=${(i) => on.has(i) ? words.tip(on.get(i)) : words.unseen && zones.names[i] ? `${zones.names[i]}\n${words.unseen}` : zones.names[i] || (view.by ? "" : `Zone ${zones.ids[i]}: ${words.nobody}`)}
           onZone=${(i) => pin(i === pinned ? -1 : i)} says=${says}>
-          <${Key} paint=${paint} words=${words} /><//></div>`
+          <${Key} paint=${paint} words=${words} /><//></div></div>`
         : html`<p class="mut cmap-none">There is no map here. ${coarse ? `The shapes are of larger zones: show ${larger.said} to see the map` : first(ground.why || "nothing says where the zones are")}. The list says the same.</p>`}
       <${List} key=${`${view.panel} ${view.by} ${view.at}`} entries=${entries} paint=${paint} words=${words} pinned=${pinned} pin=${pin} over=${setOver} on=${on} />
     </div>`;
@@ -216,28 +219,28 @@ function short(x) {
 }
 
 // what the colours say, over the map
-export function Key({ paint, words: { alone, number = String, less: least = "Less", more: most = "More" } }) {
+export function Key({ paint, words: { alone, number = String, less: least = "Less", more: most = "More", chance: pale = "Could be chance" } }) {
   const { ends, less, more, own, chance } = paint, said = (b, sign) => `${sign}${number(short(b))}`;
   const strip = (scale, sign) => html`<span class="cramp">${scale.map((c, k) => html`<span key=${c}><i style=${{ background: onPage(c) }}></i>${k < scale.length - 1 && ends[k] !== undefined ? html`<b>${said(ends[k], sign)}</b>` : null}</span>`)}</span>`;
   const back = (scale) => html`<span class="cramp">${[...scale].map((c, k) => ({ c, k })).reverse().map(({ c, k }) => html`<span key=${c}><i style=${{ background: onPage(c) }}></i>${k > 0 && ends[k - 1] !== undefined ? html`<b>${said(ends[k - 1], "\u2212")}</b>` : null}</span>`)}</span>`;
   if (alone) return own.length ? html`<div class="ckeys"><div><span>${least}</span>${strip(own, "")}<span>${most}</span></div></div>` : null;
   return html`<div class="ckeys">
     ${less.length || more.length ? html`<div class="csides">${less.length ? html`<span><span>${least}</span>${back(less)}</span>` : null}${more.length ? html`<span>${strip(more, "+")}<span>${most}</span></span>` : null}</div>` : html`<div><span>${chance ? "No clear change" : "No change"}</span></div>`}
-    ${chance ? html`<div><span class="cramp"><span><i style=${{ background: onPage(CHANCE.less) }}></i></span><span><i style=${{ background: onPage(CHANCE.more) }}></i></span></span><span>Could be chance</span></div>` : null}</div>`;
+    ${chance ? html`<div><span class="cramp"><span><i style=${{ background: onPage(CHANCE.less) }}></i></span><span><i style=${{ background: onPage(CHANCE.more) }}></i></span></span><span>${pale}</span></div>` : null}</div>`;
 }
 
 // The same numbers as a list, the largest first and the clear ones before the others
-function List({ entries, paint, words, pinned, pin, over, on }) {
+export function List({ entries, paint, words, pinned, pin, over, on }) {
   const [all, setAll] = useState(false);
   const { alone } = words;
-  const sorted = useMemo(() => entries.filter((e) => alone ? e.x : e.change).sort((a, b) => b.clear - a.clear || (b.x === null) - (a.x === null) || Math.abs(b.x) - Math.abs(a.x) || Math.abs(b.change) - Math.abs(a.change)), [entries]);
+  const sorted = useMemo(() => entries.filter((e) => words.all || (alone ? e.x : e.change)).sort((a, b) => b.clear - a.clear || (b.x === null) - (a.x === null) || Math.abs(b.x) - Math.abs(a.x) || Math.abs(b.change) - Math.abs(a.change)), [entries]);
   const clear = sorted.filter((e) => e.clear).length, own = on.get(pinned);
   const shown = sorted.slice(0, all ? MOST : LISTED);
   return html`<div class="cmap-list"><h3>${alone || clear ? words.title : words.none[sorted.length ? 0 : 1]}</h3>
     ${own ? html`<div class="cmap-own" role="status"><p><strong>${own.name}</strong> <button class="link" onClick=${() => pin(-1)} aria-label=${`Let go of ${own.name}`}>Close</button></p>
       <p>${words.own(own)}</p></div>` : null}
     <ol onPointerLeave=${() => over(-1)}>${shown.map((e) => html`<li key=${`${e.i} ${e.name}`}><button class=${e.clear ? "" : "cchance"} aria-pressed=${e.i === pinned && e.i >= 0} disabled=${e.i < 0} title=${words.tip(e)} onPointerEnter=${() => over(e.i)} onClick=${() => pin(e.i === pinned ? -1 : e.i)}>
-      <i style=${{ background: onPage(paint.of(e)) }}></i><span>${e.name}</span><b>${words.value(e)}</b>${alone ? null : html`<small>${e.clear ? words.range(e) : "could be chance"}</small>`}</button></li>`)}</ol>
+      <i style=${{ background: onPage(paint.of(e)) }}></i><span>${e.name}</span><b>${words.value(e)}</b>${alone ? null : html`<small>${e.clear ? words.range(e) : words.unclear || "could be chance"}</small>`}</button></li>`)}</ol>
     ${sorted.length > LISTED ? html`<button class="link sm" aria-expanded=${all} onClick=${() => setAll(!all)}>${all ? `Show the first ${LISTED} only` : sorted.length > MOST ? `Show the first ${MOST} of ${whole(sorted.length)}` : `Show all ${sorted.length}`}</button>` : null}
   </div>`;
 }
