@@ -18,6 +18,7 @@ library of choice models that is the package's own folder; tests/test_layout.py 
     estimation/  fitting the models' coefficients to what a survey's people chose
     dashboard/   many saved runs beside a base, for everyone or a part of the population
     validation/  a saved base run beside data that no calibration or estimation used
+    exploring/   what is looked at before a calibration or an estimation, and what to doubt after one
     diary/       one household of a saved run: its people's day, every choice behind it, and what each was made from
 
 The modules beside project.py are the commands, one each: launch.py (`choicegraph run` and `choicegraph.run`),

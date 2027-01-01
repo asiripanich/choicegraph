@@ -1,8 +1,8 @@
 """Calibrations and estimations from an AI chat: starting one, how far it is, and what it found.
 
 A calibration goes as a run does, through the app's runner. An estimation is no run, and goes as the app starts one
-(ui/estimating.py). Either is what the person has set up in the project: nothing here writes one. What is found waits in a
-scenario. No tool makes it the project's own: the answer says how the person does.
+(ui/estimating.py). Either is what the person has set up in the project, or the chat with them (explore.py). What is found waits in
+a scenario. No tool makes it the project's own: the answer says how the person does.
 
 What is told is how near the targets are, the coefficients, and how well they say what people chose. Never a row of a survey, a
 target by zone, by road or by id, nor a number that fewer than FEW of the people asked stand behind, nor those that give one away
@@ -19,7 +19,10 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import polars as pl
+
 from ..core.estimation import estimation, specifications
+from ..core.exploring import sense
 from ..core.saved import runs
 from ..core.settings import calibration
 from ..core.tables import road_counts
@@ -62,7 +65,9 @@ class Fits:
             had = "its file has a mistake" if one["error"] else had
             line = f"- {one['name']}{_says(one['description'])}. Of {', '.join(one['models']) or 'no model'}: {had}"
             out.append(line + self._specifications(one))
-        return out if len(out) > 4 else [*out, "none set up"]
+        out += [] if out[-1].startswith("- ") else ["none set up"]
+        surveys = [s["name"] for s in estimation_setup.surveys(self.workspace, self.workspace._loaded())]
+        return [*out, "", f"Surveys, of what people were observed to do (look): {', '.join(surveys) or 'none set up'}"]
 
     def _specifications(self, one: dict) -> str:
         if one["error"]:
@@ -77,14 +82,17 @@ class Fits:
             return f"- {name}: its file has a mistake"
         met = calibrated.met(self._folder(name))
         had = "not calibrated yet" if met is None else f"has a result, {met['met']} of {met['rows']} target rows met"
-        return f"- {name}{_says(says)}: {had}"
+        tries = calibration.tries(self.workspace._loaded().decl.chain, name)
+        return f"- {name}{_says(says)}: {had}" + (f". Its tries: {', '.join(tries)}" if tries else "")
 
     # ---------------------------------------------------------------- starting one
     def calibrate(self, name: str, sample: str = "", again: bool = False) -> str:
         """What a calibration found; it is started where it has no result, or where the person wants another."""
         ws = self.workspace
-        have = calibration.names(ws._loaded().decl.chain)
-        if name not in have:
+        chain = ws._loaded().decl.chain
+        have = calibration.names(chain)
+        home, _, attempt = name.rpartition(".")
+        if name not in have and (home not in have or attempt not in calibration.tries(chain, home)):
             raise SpecError(f"no calibration {name!r}: {_among(have)}")
         if self._goes(name):
             return self.status(name)
@@ -108,7 +116,9 @@ class Fits:
         with _quiet(f"The estimation {name}", f"choicegraph estimate {name}"):
             its = specifications.names(estimation.read(chain, name))
         if specification and specification not in its:
-            raise SpecError(f"{name} has no specification {specification!r}: {_among(its)}")
+            raise SpecError(
+                f"{name} has no specification {specification!r}: {', '.join(its) or 'there is none yet, write_estimation makes one'}"
+            )
         if self._estimates(name) and ws.estimating.running():
             return self.status(name)
         if self._fit(name, specification) is not None and not again:
@@ -218,6 +228,7 @@ class Fits:
         if meta := run_of(ws, name):
             out.append(f"Its runs were of {households_of(meta)}.")
         out += _careful(found["shifts"], found["loose"], found["few"])
+        out += _doubts(folder / runs.CALIBRATION)
         counts = {t["name"]: t for t in json.loads(wrote.read_text(encoding="utf-8"))["targets"]}
         entities = ws._loaded().declarations.entities.values()
         things = {name for e in entities for name in (e.name, e.key, e.alias or e.key)}
@@ -256,6 +267,7 @@ class Fits:
             out.append(self._stands(found["standing"], found["scenario"], how))
         if found["changed"]:
             out.append(CHANGED)
+        out += _doubts(self._file(name, specification).parent)
         few = set()
         for fit in found["fit"]["fits"]:
             models = ", ".join(fit["models"])
@@ -344,12 +356,11 @@ def _target(target: dict, about: dict, things: Container[str] = ()) -> list[str]
     return out
 
 
-def _hidden(people: Sequence[float]) -> set[int]:
+def _hidden(people: Sequence[float], already: Sequence[bool] = ()) -> set[int]:
     """Which shares of a whole are not told, by how many people chose each: those of a handful, and then the smallest others until the
-    shares that are told don't give a handful away by what they leave."""
-    order = sorted(range(len(people)), key=lambda k: people[k])
-    out = {k for k in order if people[k] < FEW}
-    for k in order[len(out) :]:
+    shares that are told don't give a handful away by what they leave. already: those that are left out for another reason."""
+    out = {k for k, n in enumerate(people) if n < FEW or (already and already[k])}
+    for k in sorted(set(range(len(people))) - out, key=lambda k: people[k]):
         if not out or (len(out) > 1 and sum(people[i] for i in out) >= FEW):
             break
         out.add(k)
@@ -391,6 +402,18 @@ def _careful(shifts: list[dict], loose: list[str], few: list[str]) -> list[str]:
     )
     lines = [f"- {says}: {'; '.join(s['said'] for s in those)}" for says, those in for_each if those]
     return ["", "Be careful with: tell the person", *lines] if lines else []
+
+
+def _doubts(folder: Path) -> list[str]:
+    """The warnings of choicegraph on what was found, but for those that _careful says in its own words."""
+    found = sense.read(folder).filter(~pl.col("rule").is_in(["limit", "loose", "few"]))
+    if not found.height:
+        return []
+    return [
+        "",
+        "Warnings of choicegraph on numbers that may make no sense: tell the person each",
+        *(f"- {said}" for said in found["says"]),
+    ]
 
 
 def _moved(shift: dict) -> list[str]:
@@ -463,7 +486,10 @@ def _says(words: str) -> str:
 
 
 def _among(names: Sequence[str]) -> str:
-    return ", ".join(names) or "the project has none. The person sets one up in the app, on the Run screen (open_app)"
+    return (
+        ", ".join(names)
+        or "the project has none. write_calibration and write_estimation make one, once the person agrees to what it holds"
+    )
 
 
 def _many(n: int, one: str, more: str) -> str:

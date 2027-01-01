@@ -265,7 +265,7 @@ def test_the_app_opens_on_the_results_of_a_run(ran, pages):
     chat, _ = ran
     said = [chat.open_app("dearer"), chat.open_app("base"), chat.open_app()]
     chat.app.close()
-    assert "on the results of dearer beside base. It runs until this AI program is closed." in said[0]
+    assert "on the results of dearer beside base. It runs until this AI assistant is closed." in said[0]
     assert "on the results of base. " in said[1] and "browser. " in said[2]
     front = pages[2]
     assert pages[:2] == [f"{front}#results?base=base&runs=dearer", f"{front}#results?base=base"]  # one app
@@ -440,7 +440,7 @@ def test_an_app_that_already_runs_on_the_project_is_the_one_that_opens(chat, pag
         threading.Thread(target=there.serve_forever, daemon=True).start()
         [file] = folder.iterdir()
         assert sys.platform == "win32" or file.stat().st_mode & 0o077 == 0  # it holds the token
-        assert "until this AI program" not in chat.open_app()
+        assert "until this AI assistant" not in chat.open_app()
         assert running.address(root, flow="other") is None and running.address(root.parent) is None
         killed = folder / "1.json"
         killed.write_text(file.read_text(encoding="utf-8"), encoding="utf-8")
@@ -505,6 +505,8 @@ def test_the_server_answers_as_the_protocol_has_it(ran):
         "write_scenario",
         "name_group",
         "run_scenario",
+        "write_calibration",
+        "write_estimation",
         "calibrate",
         "estimate",
         "stop_run",

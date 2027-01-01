@@ -48,6 +48,15 @@ keeps the result as a scenario, `scenarios/work_modes.yaml`, so the calibrated p
 at as any scenario is. `--accept` then makes the cells the project's own (core.calibration.calibrate
 does the finding; docs/calibration.md is the guide).
 
+A try is the same calibration done another way: fewer shifts, a wider range, one target less. `calibrations/work_modes/tries/
+apart.yaml` holds the keys that differ and nothing else, and is called work_modes.apart, as its run and its scenario are:
+
+    description: the shared rides of 2 and of 3 each with its own shift
+    parameters: [...]                        # in place of the calibration's
+    targets:
+      school_modes: null                     # left out
+      work_tour_modes: {tolerance: 0.02}     # the rest of it stays
+
 `parameters:` is read by core.settings.parameters, as an estimation's is; its docstring says what a row pattern
 picks. Each of its groups is a shift here.
 """
@@ -75,6 +84,7 @@ if TYPE_CHECKING:
 
 FOLDER = "calibrations"
 FILE = "calibration.yaml"  # calibrations/<name>/calibration.yaml
+TRIES = "tries"  # calibrations/<name>/tries/<try>.yaml
 KEYS = ("description", "run", "parameters", "targets", "survey", "watch", "passes", "method")
 SURVEY_KEYS = ("project", "weights")
 RUN_KEYS = ("flow", "through")
@@ -120,6 +130,7 @@ METHODS: dict[str, dict[str, object]] = {
 MARK = "# written by choicegraph calibrate"  # the first line of a scenario a calibration keeps its result in
 RUN = "# run:"  # the line of it that names the run, which --accept checks
 _NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*$")
+TRY = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_-]*$")  # with no dot: the last one of work_modes.apart comes before it
 
 
 @dataclass(frozen=True)
@@ -184,8 +195,8 @@ class Method:
 class Calibration:
     """One calibration file, read and checked but for the project it is for."""
 
-    name: str
-    file: Path
+    name: str  # of a try, the calibration's and its own: work_modes.apart
+    file: Path  # calibration.yaml, which the target CSVs are beside
     description: str | None
     targets: tuple[Goal, ...]
     parameters: tuple[Parameter, ...]
@@ -195,10 +206,16 @@ class Calibration:
     through: str | None = None  # run: {through: MODEL}: a pass stops after this step
     method: Method = Method()
     survey: Survey | None = None
+    attempt: str | None = None  # the try of it that this is
+
+    @property
+    def home(self) -> str:
+        """The folder of calibrations/ that it is in."""
+        return self.name if self.attempt is None else self.name.removesuffix(f".{self.attempt}")
 
     @property
     def label(self) -> str:
-        return f"{FOLDER}/{self.name}/{FILE}"
+        return _label(self.home, self.attempt)
 
     @property
     def models(self) -> list[str]:
@@ -210,12 +227,45 @@ def names(chain: list[Layer]) -> list[str]:
     return sorted({p.parent.name for layer in chain for p in (layer.folder / FOLDER).glob(f"*/{FILE}")})
 
 
+def _label(home: str, attempt: str | None) -> str:
+    return f"{FOLDER}/{home}/" + (FILE if attempt is None else f"{TRIES}/{attempt}.yaml")
+
+
+def tries(chain: list[Layer], name: str) -> list[str]:
+    """The tries of a calibration: `apart` of work_modes.apart."""
+    found = extends.find(chain, f"{FOLDER}/{name}/{FILE}")
+    return [] if found is None else sorted(p.stem for p in (found.parent / TRIES).glob("*.yaml") if TRY.match(p.stem))
+
+
+def merged(whole: dict, differs: dict) -> dict:
+    """The keys of a calibration with those of a try in place of its own: a target's key by key, any other whole."""
+    out = {**whole, **differs}
+    mine, theirs = differs.get("targets"), whole.get("targets")
+    if isinstance(mine, dict):
+        if not isinstance(theirs, dict):
+            theirs = dict.fromkeys(_listed(theirs))
+        targets = dict(theirs)
+        for name, body in mine.items():
+            had = targets.get(name)
+            targets[name] = {**had, **body} if isinstance(had, dict) and isinstance(body, dict) else body
+            if body is None and name in theirs:
+                del targets[name]
+            elif isinstance(targets[name], dict):
+                targets[name] = {k: v for k, v in targets[name].items() if v is not None}
+        out["targets"] = targets
+    return {k: v for k, v in out.items() if v is not None}
+
+
 def read(chain: list[Layer], name: str) -> Calibration:
-    """The calibration called `name`, from the first project of the chain that has calibrations/<name>/calibration.yaml."""
+    """The calibration called `name`, from the first project of the chain that has calibrations/<name>/calibration.yaml, or the
+    try of one: work_modes.apart."""
     if not _NAME.fullmatch(name) or name.endswith((".yaml", ".yml")):
         raise SpecError(f"calibrate {name!r}: name a folder of {FOLDER}/ (letters, digits, '-', '_', '.')")
     rel = f"{FOLDER}/{name}/{FILE}"
     path = extends.find(chain, rel)
+    home, _, attempt = name.rpartition(".")
+    if path is None and home and (whole := extends.find(chain, f"{FOLDER}/{home}/{FILE}")) is not None:
+        return _read_try(chain, home, whole, attempt)
     if path is None:
         have = names(chain)
         near = difflib.get_close_matches(name, have, n=3)
@@ -233,8 +283,30 @@ def read(chain: list[Layer], name: str) -> Calibration:
         return parse(read_yaml(path, kind="calibration"), name, path)
 
 
-def parse(raw, name: str, path: Path) -> Calibration:
-    where = f"{FOLDER}/{name}/{FILE}"
+def _read_try(chain: list[Layer], home: str, whole: Path, attempt: str) -> Calibration:
+    path = whole.parent / TRIES / f"{attempt}.yaml"
+    if not path.is_file():
+        have = tries(chain, home)
+        raise SpecError(
+            f"calibrate {home}.{attempt}: {home} has no try {attempt!r}"
+            + (f"; it has {', '.join(have)}" if have else f"; a try is a file {FOLDER}/{home}/{TRIES}/{attempt}.yaml")
+        )
+    with at_file(whole):
+        raw = read_yaml(whole, kind="calibration")
+    with at_file(path):
+        return parse_try(raw, read_yaml(path), home, attempt, whole)
+
+
+def parse_try(raw, differs, home: str, attempt: str, path: Path) -> Calibration:
+    """A try, from what the calibration's file and its own hold. path: the calibration's file."""
+    if not isinstance(raw, dict) or not isinstance(differs, dict) or not differs:
+        raise SpecError(f"{_label(home, attempt)}: a try holds the keys of {FILE} that differ")
+    description = {"description": None} if "description" not in differs else {}
+    return parse(merged(raw, {**description, **differs}), f"{home}.{attempt}", path, attempt)
+
+
+def parse(raw, name: str, path: Path, attempt: str | None = None) -> Calibration:
+    where = _label(name if attempt is None else name.removesuffix(f".{attempt}"), attempt)
     if not isinstance(raw, dict) or not raw:
         raise SpecError(f"{where}: a calibration holds targets: and parameters: (and {', '.join(KEYS[:2] + KEYS[4:])})")
     for key in raw:
@@ -275,7 +347,7 @@ def parse(raw, name: str, path: Path) -> Calibration:
         raise SpecError(f"{where}: passes: is a whole number of reruns, 1 or more; got {passes!r}")
     method = _method(raw.get("method"), f"{where}: method")
     return Calibration(
-        name, path, description, tuple(targets), entries, tuple(watch), passes, flow, through, method, survey
+        name, path, description, tuple(targets), entries, tuple(watch), passes, flow, through, method, survey, attempt
     )
 
 

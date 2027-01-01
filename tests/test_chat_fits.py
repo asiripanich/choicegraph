@@ -85,6 +85,7 @@ def test_what_was_estimated_is_told_with_how_sure_it_is(estimated):
 @pytest.mark.slow
 def test_an_estimation_is_made_again_only_when_asked(estimated):
     fit = estimated.fits._file("modes", "")
+    estimated.estimate("modes", again=True)  # the city was made without the warnings of a command
     was = fit.stat().st_mtime_ns
     told = estimated.estimate("modes")
     assert fit.stat().st_mtime_ns == was
@@ -104,7 +105,11 @@ def test_an_estimation_that_failed_keeps_the_reason_here(estimated, tmp_path):
     "tool, name, why",
     [
         ("calibrate", "nothing", "no calibration 'nothing': modes, tight"),
-        ("estimate", "modes", "no estimation 'modes': the project has none. The person sets one up in the app"),
+        (
+            "estimate",
+            "modes",
+            "no estimation 'modes': the project has none. write_calibration and write_estimation make one",
+        ),
     ],
 )
 def test_what_is_not_set_up_is_not_started(tmp_path, tool, name, why):

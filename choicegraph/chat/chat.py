@@ -16,7 +16,7 @@ from ..ui.dashboard import Dashboard
 from ..ui.households import Households
 from ..ui.network import Roads
 from ..ui.workspace import Workspace, shorter
-from . import about, app, change, fits, gains, maps, network, results, shares
+from . import about, app, change, explore, fits, gains, maps, network, results, shares
 from .results import Told
 
 WAIT = 25.0  # seconds that run_scenario and run_status wait for a run to end: a chat gives a tool about a minute
@@ -42,6 +42,7 @@ class Chat:
         self.app = app.Opened(self.workspace)
         self.gains = gains.Gains(self.dashboard, wait)
         self.fits = fits.Fits(self.workspace, wait)
+        self.explore = explore.Explore(self.workspace)
         self._failed: set[int] = set()  # the jobs of what did what whose failure the chat has heard of
 
     def clean(self, message: str) -> str:
@@ -227,7 +228,7 @@ class Chat:
         address, own = self.app.address()
         if not app.in_browser(address + place):
             raise SpecError(f"no browser could be opened from here. {app.BY_HAND}")
-        ends = " It runs until this AI program is closed." if own else ""
+        ends = " It runs until this AI assistant is closed." if own else ""
         return f"Opened the choicegraph app in the person's browser{where}.{ends} You can't see what they do there."
 
     # ---------------------------------------------------------------- how a run goes

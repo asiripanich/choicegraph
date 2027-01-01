@@ -44,7 +44,7 @@ import polars as pl
 
 from . import __version__, schema
 from ._near import near
-from .core import agent_skills, calibrating, examples, new, own_files, prune, status, validate
+from .core import agent_skills, calibrating, estimating, examples, new, own_files, prune, status, validate
 from .core.calibration import calibrate, observed
 from .core.check import render, tables_page, trace
 from .core.check.graph import describe
@@ -461,8 +461,37 @@ def add_calibrate(commands: argparse._SubParsersAction) -> None:
         help="run nothing: make the coefficients the calibration found the project's own, cell by cell, and "
         "take its scenario away",
     )
+    _looks(
+        p,
+        "the targets beside the saved base run and, where the calibration has a survey, by which columns the model is furthest "
+        "from it",
+        "what may move and how far, what that is worth in minutes of travel",
+    )
+    p.add_argument(
+        "--compare",
+        nargs="*",
+        metavar="TRY",
+        help="run nothing: list the tries of the calibration with what each found, and two that are named row by row "
+        "(a try is calibrations/NAME/tries/TRY.yaml, and is run as NAME.TRY)",
+    )
     p.add_argument("--cores", metavar="N", help=CORES_HELP)
     p.set_defaults(fn=cmd_calibrate, flow=None)
+
+
+def _looks(p: argparse.ArgumentParser, seen: str, moves: str) -> None:
+    """The two flags that run nothing and say what to know first."""
+    p.add_argument(
+        "--look",
+        nargs="?",
+        const="",
+        metavar="COLUMN",
+        help=f"run nothing: {seen}; with a column, what its groups chose in the survey and in the run (distance is one)",
+    )
+    p.add_argument(
+        "--ideas",
+        action="store_true",
+        help=f"run nothing: {moves}, and what documents and other models say of such numbers, each with its source",
+    )
 
 
 def cmd_calibrate(args) -> int:
@@ -472,9 +501,42 @@ def cmd_calibrate(args) -> int:
         for line in calibrating.accept(args.project, args.calibration, args.name):
             show(line)
         return 0
+    if args.look is not None or args.ideas or args.compare is not None:
+        return _first(args)
     options = option_pairs(args.option, "--option")
     done = calibrating.execute(args.project, args.calibration, args.name, options, args.passes, args.resume)
     return 0 if done.error is None else 1
+
+
+def _first(args) -> int:
+    """What is looked at before a calibration runs, and its tries beside each other (choicegraph.fitting)."""
+    from .core.exploring import comparing, console
+    from .fitting import Calibration
+
+    home, _, attempt = args.calibration.rpartition(".")
+    decl = ProjectDecl.load(args.project)
+    one = calibration.read(decl.chain, args.calibration)
+    its = Calibration(args.project, home if one.attempt else args.calibration)
+    attempt = attempt if one.attempt else None
+    if args.compare is not None:
+        if len(args.compare) > 2:
+            raise SpecError("--compare: name two tries, or one to set beside the calibration as it is set up")
+        listed = comparing.listing(args.project, its.name)
+        out = comparing.lines(listed)
+        if args.compare:
+            first, second = (comparing.of(listed, name) for name in ([comparing.ITSELF] * 2 + args.compare)[-2:])
+            out += ["", *comparing.pair_lines(first, second)]
+    elif args.ideas:
+        out = [*console.moves(its.moves(attempt)), "", *console.ideas(its.ideas())]
+    elif args.look:
+        out = console.look(its.look(args.look), args.look)
+    else:
+        out = console.targets(its.targets(attempt))
+        if one.survey is not None:
+            out += ["", *console.misses(its.misses())]
+    for line in out:
+        show(line)
+    return 0
 
 
 def add_new(commands: argparse._SubParsersAction) -> None:
@@ -1131,7 +1193,8 @@ def _check_calibration(args, g) -> list[str]:
     table = calibration.table(found.shifts, calibrate.file_of(light, found), found.linked, found.link_shown)
     for line in calibration.table_lines(found.shifts, found.linked, found.link_shown):
         show(f"  {line}")
-    out = decl.root / calibration.FOLDER / cal.name / "parameters.csv"
+    home = decl.root / calibration.FOLDER / cal.home
+    out = home / ("parameters.csv" if cal.attempt is None else f"{calibration.TRIES}/{cal.attempt}.parameters.csv")
     out.parent.mkdir(parents=True, exist_ok=True)
     table.write_csv(out)
     file = mark("next", out.relative_to(decl.root).as_posix())
@@ -1206,12 +1269,19 @@ def add_estimate(commands: argparse._SubParsersAction) -> None:
         default=[],
         help="with --new: a model of the estimation to write another way; give it again for more (default: the first)",
     )
+    _looks(
+        p,
+        "by which columns the saved base run is furthest from the survey",
+        "the coefficients of the models, what each is of and worth in minutes of travel",
+    )
     p.set_defaults(fn=cmd_estimate)
 
 
 def cmd_estimate(args) -> int:
     """Write the bundle of every model of an estimation and fit its coefficients to them."""
     say_local(args.project)
+    if args.look is not None or args.ideas:
+        return _before_a_fit(args)
     if args.new or args.keep_as or args.compare is not None or (args.accept and args.specification):
         return _specifications(args)
     if args.accept:
@@ -1233,6 +1303,8 @@ def cmd_estimate(args) -> int:
     except DataError as exc:
         _say_error("estimate", str(exc))
         return 1
+    if not args.bundle_only:
+        estimating.say_sense(found, done.folder)
     show(f"wrote {mark('next', str(done.folder if args.bundle_only else done.folder / 'report.md'))}")
     empty = [w.model for w in done.written if not w.written]
     if empty:
@@ -1254,6 +1326,27 @@ def cmd_estimate(args) -> int:
     elif not args.bundle_only and settled:
         show(f"{mark('care', 'no coefficient could be fitted')}, so there are no new values; report.md says why")
     return 1 if empty or not settled else 0
+
+
+def _before_a_fit(args) -> int:
+    """What is looked at before coefficients are fitted (choicegraph.fitting)."""
+    from .core.exploring import console
+    from .fitting import Estimation
+
+    its = Estimation(args.project, args.name)
+    if args.ideas:
+        out = [
+            *console.coefficients(its.coefficients(specification=args.specification)),
+            "",
+            *console.ideas(its.ideas()),
+        ]
+    elif args.look:
+        out = console.look(its.look(args.look), args.look)
+    else:
+        out = console.misses(its.misses())
+    for line in out:
+        show(line)
+    return 0
 
 
 def _given(project: str) -> str:

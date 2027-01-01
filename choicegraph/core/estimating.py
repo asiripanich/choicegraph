@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from functools import cached_property
 from pathlib import Path
@@ -14,8 +15,10 @@ import polars as pl
 from ..errors import SpecError
 from ..machine import cores
 from .estimation import bundle, estimate as fits, estimation as bundles, overview, specifications, writing
+from .exploring import sense
 from .launch import NotRun, say_local
-from .reporting.colour import show
+from .project import Project
+from .reporting.colour import mark, show
 from .saved import runs
 from .settings.project_decl import ProjectDecl
 
@@ -90,6 +93,11 @@ class EstimationResult:
         text = {"model": pl.String, "alternative": pl.String}
         return pl.read_csv(path, schema_overrides=text, infer_schema_length=None) if path.is_file() else None
 
+    @cached_property
+    def warnings(self) -> pl.DataFrame:
+        """What to doubt before it is kept, a line each: the `rule`, the `coefficients` and what it `says`. They stop nothing."""
+        return sense.read(self.folder)
+
     def accept(self) -> list[str]:
         """Make the new values the project's own, as `choicegraph estimate NAME --accept` does. It changes the project's files.
         Returns what was done, a line each."""
@@ -121,6 +129,16 @@ def load_estimation(folder: str | Path) -> EstimationResult:
     return EstimationResult(folder, None, json.loads((folder / fits.FIT).read_text(encoding="utf-8")))
 
 
+def say_sense(found: bundles.Survey, folder: Path, say: Callable[[str], None] = show) -> None:
+    """Say what to doubt in what a fit found, and keep it beside the rest."""
+    if not (folder / "cells.csv").is_file():  # nothing was fitted
+        return
+    doubts = sense.after_estimation(Project(found.project, build=False), folder)
+    sense.write(folder, doubts)
+    for line in sense.lines(doubts):
+        say(mark("care", line) if doubts else line)
+
+
 def estimate(project: str | Path, estimation: str, *, specification: str | None = None) -> EstimationResult:
     """Fit coefficients to what a survey's people chose, as `choicegraph estimate` does. `estimate("demo", "modes")` reads
     `estimations/modes/estimation.yaml`. specification: fit this one of its specifications, not the project's own model.
@@ -140,6 +158,7 @@ def estimate(project: str | Path, estimation: str, *, specification: str | None 
     for line in found.lines():
         show(line)
     done = bundles.run(found, root, show)
+    say_sense(found, done.folder)
     return replace(load_estimation(done.folder), seconds=time.perf_counter() - began)
 
 
@@ -148,7 +167,7 @@ def compare_specifications(project: str | Path, estimation: str) -> pl.DataFrame
     Nothing is fitted.
 
     One row for each: its `state`, how many coefficients were `fitted`, its `log_likelihood`, `bic` (a lower one is better)
-    and `rho_squared`, whether it is the model `in_project`, and whether it was fitted to the `same_choices` as the first."""
+    and `rho_squared`, how many `warnings` it has, whether it is the model `in_project`, and whether it was fitted to the `same_choices` as the first."""
     rows = [
         {
             "specification": x.specification,
@@ -157,10 +176,17 @@ def compare_specifications(project: str | Path, estimation: str) -> pl.DataFrame
             "log_likelihood": x.side.log_likelihood if x.side else None,
             "bic": x.side.bic if x.side else None,
             "rho_squared": x.side.rho if x.side else None,
+            "warnings": sense.read(x.folder).height if x.side else None,
             "in_project": x.in_project,
             "same_choices": x.same_choices,
         }
         for x in overview.listing(Path(project).absolute(), estimation)
     ]
-    numbers = {"fitted": pl.Int64, "log_likelihood": pl.Float64, "bic": pl.Float64, "rho_squared": pl.Float64}
+    numbers = {
+        "fitted": pl.Int64,
+        "log_likelihood": pl.Float64,
+        "bic": pl.Float64,
+        "rho_squared": pl.Float64,
+        "warnings": pl.Int64,
+    }
     return pl.DataFrame(rows, schema_overrides={"specification": pl.String, **numbers})

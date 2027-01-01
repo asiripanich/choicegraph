@@ -20,6 +20,7 @@ from .calibration import calibrate as passes_of, observed
 from .calibration.progress import GOES_ON, Progress
 from .calibration.solve import reason_text
 from .check.graph import describe
+from .exploring import sense
 from .launch import NotRun, RunRequest, Saved, refuse_unready
 from .project import Project
 from .reporting.colour import mark, show
@@ -142,7 +143,16 @@ def execute(
         return Ended(folder, time.perf_counter() - t, exc)
     finally:
         saved.close()
+    _sense(Project(decl, None, options, build=False), out)
     return Ended(folder, time.perf_counter() - t)
+
+
+def _sense(project: Project, out: Path) -> None:
+    """Say what to doubt in what was found, and keep it beside the rest."""
+    found = sense.after_calibration(project, out)
+    sense.write(out, found)
+    for line in sense.lines(found):
+        show(mark("care", line) if found else line)
 
 
 def _say_resume(folder: Path, cal: calibration.Calibration, run: str, began: str, asked: int | None) -> None:
@@ -213,6 +223,11 @@ class CalibrationResult:
     def coefficients(self) -> pl.DataFrame:
         """Each coefficient that moved, `before` and `after`."""
         return self._table("cells")
+
+    @cached_property
+    def warnings(self) -> pl.DataFrame:
+        """What to doubt before it is kept, a line each: the `rule`, the `coefficients` and what it `says`. They stop nothing."""
+        return sense.read(self.folder / passes_of.FOLDER)
 
     @cached_property
     def passes(self) -> pl.DataFrame:

@@ -1,0 +1,277 @@
+"""The steps before and after a calibration or an estimation: look, agree, try, compare and check the sense."""
+
+from dataclasses import replace
+
+import polars as pl
+import pytest
+
+import choicegraph as cg
+import specifications_city
+from choicegraph.chat import explore
+from choicegraph.chat.chat import Chat
+from choicegraph.cli import main
+from choicegraph.core.exploring import reference, sense
+from choicegraph.core.exploring.coefficients import of_model
+from choicegraph.core.project import Project
+from choicegraph.core.settings.project_decl import ProjectDecl
+from citydata import copy_city
+
+pytestmark = pytest.mark.xdist_group("fitting")  # so that the city is made once
+SHARES = {"modes": {"summary": {"from": "tours", "share_of": "tour_mode"}, "file": None, "tolerance": 0.02}}
+MOVES = [{"rows": {"tour_mode": "asc[*/train|bus|bike]"}, "group": "alt", "move": [-3, 3], "name": "asc"}]
+
+
+@pytest.fixture(scope="module")
+def made(tmp_path_factory):
+    """The city with its survey, four specifications that are fitted and a run of it as it is."""
+    at = specifications_city.make(tmp_path_factory.mktemp("fitting") / "all")
+    assert main(["run", str(at / "city")]) == 0
+    return at
+
+
+@pytest.fixture
+def city(made, tmp_path):
+    return specifications_city.copy(made, tmp_path / "all")
+
+
+def said(city) -> pl.DataFrame:
+    return pl.read_parquet(city.parent / "survey/inputs/tours.parquet")
+
+
+def calibrated(city, name="modes_to_shares", **more) -> cg.Calibration:
+    """A calibration to the shares of the survey, given as a table."""
+    shares = said(city)["said"].value_counts(normalize=True, name="target").rename({"said": "tour_mode"})
+    targets = {"modes": {**SHARES["modes"], "file": shares}}
+    return cg.Calibration(city, name, **{"targets": targets, "parameters": MOVES, **more})
+
+
+# ---------------------------------------------------------------------------- look
+@pytest.mark.slow
+def test_a_look_counts_the_survey_beside_the_run(made):
+    its, tours = cg.Estimation(made / "city", "modes"), said(made / "city")
+    table = its.look()
+    ran = pl.read_parquet(next((made / "city/runs/base").rglob("tours.parquet")))
+    for r in table.iter_rows(named=True):
+        assert r["chose"] == (tours["said"] == r["choice"]).sum() and r["people"] == tours.height
+        assert r["model"] == pytest.approx((ran["tour_mode"] == r["choice"]).mean())
+    assert table["observed"].sum() == pytest.approx(1)
+    bike = table.row(by_predicate=pl.col("choice") == "bike", named=True)
+    assert bike["clear"] and bike["gap"] < 0  # the city has a smaller coefficient of cost than the people of the survey
+
+    by = its.look("period", together={"transit": ["train", "bus", "ferry"]})
+    am = by.filter(pl.col("group") == "AM")
+    there = tours.filter(pl.col("period") == "AM")["said"]
+    assert am.row(by_predicate=pl.col("choice") == "transit", named=True)["observed"] == pytest.approx(
+        there.is_in(["train", "bus", "ferry"]).mean()
+    )
+    misses = its.misses()
+    assert misses["misfit"].is_sorted(descending=True) and misses["by"][0] == "person.household.income"
+    assert not misses["by"].str.contains("zone|_id").any()
+    with pytest.raises(cg.SpecError, match="no finished run nowhere"):
+        its.look(run="nowhere")
+
+
+# ---------------------------------------------------------------------------- agree
+@pytest.mark.slow
+def test_what_may_move_has_its_kind_its_range_and_its_sources(city):
+    its = calibrated(city)
+    targets = its.targets()
+    assert targets["model"].null_count() == 0 and targets["off"].max() > 1
+    moves = its.moves()
+    assert moves["kind"].to_list() == ["constant"] * 3 and set(moves["down"]) == {-3} and set(moves["up"]) == {3}
+    kinds = dict(its.coefficients("tour_mode").select("coefficient", "kind").iter_rows())
+    assert (kinds["asc"], kinds["b_cost"], kinds["wtp_ivt"], kinds["wtp_wait"]) == ("constant", "cost", "time", "wait")
+    assert kinds["mu"] == "nest" and kinds["b_one_car"] == "constant of a group"
+    ideas = cg.Estimation(city, "modes").ideas()
+    assert {"usual range", "another model", "idea"} <= set(ideas["about"])
+    assert ideas["source"].str.len_chars().min() > 10 and ideas["link"].str.starts_with("https://").all()
+
+
+def test_each_line_of_the_reference_says_where_it_is_from():
+    for r in reference.ranges():
+        assert r.low < r.high and r.place and r.source.url.startswith("https://") and r.source.date
+    assert all(i.place and i.source.url.startswith("https://") for i in reference.ideas())
+    assert all(o.source.url.startswith("https://") for o in reference.others())
+
+
+# ---------------------------------------------------------------------------- try and compare
+@pytest.mark.slow
+def test_a_calibration_is_tried_in_several_ways_and_compared(city, capsys):
+    its = calibrated(city)
+    one = [{**MOVES[0], "group": "one"}]
+    its.write("tied", parameters=one, description="one shift for all")
+    assert its.tries == ["tied"] and its.compare()["state"].to_list() == ["not run yet"] * 2
+    with pytest.raises(cg.SpecError, match="has a try tied already"):
+        its.write("tied", parameters=one)
+    with pytest.raises(cg.SpecError, match="asc.*is no cell|no cell"):
+        its.write("odd", parameters=[{"rows": {"tour_mode": "asc[*/tram]"}}])
+    assert its.tries == ["tied"] and not (city / "calibrations/modes_to_shares/tries/odd.yaml").exists()
+    with pytest.raises(cg.SpecError, match="give this one another name"):
+        calibrated(city)
+
+    apart, tied = its.calibrate(), its.calibrate("tied")
+    table = its.compare()
+    assert table["try"].to_list() == ["as set up", "tied"] and table["shifts"].to_list() == [3, 1]
+    assert table["met"][0] > table["met"][1] and table["furthest"][0] < table["furthest"][1]
+    assert apart.folder.name == "modes_to_shares" and tied.folder.name == "modes_to_shares.tied"
+    assert its.result("tied").targets.equals(tied.targets)
+    both = its.compare("as set up", "tied")
+    gaps = (both["first_off"] - both["second_off"]).abs()
+    assert gaps.is_sorted(descending=True) and both.height == apart.targets.height
+    assert main(["calibrate", "modes_to_shares", str(city), "--compare", "tied"]) == 0
+    out = capsys.readouterr().out
+    assert "as set up" in out and "tied" in out and "how many tolerances" in out
+    for flag in (["--look"], ["--ideas"]):
+        assert main(["calibrate", "modes_to_shares.tied", str(city), *flag]) == 0
+    assert "one shift" not in (out := capsys.readouterr().out) and "sources:" in out and "may move" in out
+
+
+@pytest.mark.slow
+def test_a_specification_is_written_term_by_term_and_fitted(city, capsys):
+    its = cg.Estimation(city, "modes")
+    folder = its.write(
+        "pm",
+        add=["p.b_late[alt] * late"],
+        attributes={"late": "chooser.period == 'AM'"},
+        start={"b_late[train]": 0},
+        drop=["b_pass"],
+        nests={},
+        parameters=[{"rows": {"tour_mode": "asc"}, "group": "each"}, {"rows": {"tour_mode": "b_late"}}],
+    )
+    spec = (folder / "travel/models/tour_mode.yaml").read_text()
+    assert "late: chooser.period == 'AM'" in spec and "b_pass" not in spec and "type: mnl" in spec
+    assert "# money in dollars, time valued" in spec  # the other lines stay as they were
+    assert {n.partition("[")[0] for n in its.fitted("pm")["coefficient"]} != set()
+    done = its.estimate("pm")
+    late = done.coefficients.filter(pl.col("coefficient").str.contains("b_late"))
+    assert late["status"].to_list() == ["fitted"] and abs(late["value"][0]) > 0
+    assert set(done.coefficients.filter(pl.col("status") == "fitted")["model"]) == {"tour_mode"}
+    row = its.compare().row(by_predicate=pl.col("specification") == "pm", named=True)
+    assert row["warnings"] == done.warnings.height
+    assert its.compare("project", "rich")["choices"].to_list() == [said(city).height]
+    with pytest.raises(cg.SpecError, match="no term of the utilities reads b_none"):
+        its.write("none", drop=["b_none"])
+    assert "none" not in its.specifications
+    for flag in (["--look"], ["--look", "period"], ["--ideas"]):
+        assert main(["estimate", "modes", str(city), *flag]) == 0
+    assert "may be chance" in (out := capsys.readouterr().out) and "b_cost" in out
+
+
+@pytest.mark.slow
+def test_an_estimation_is_set_up_from_python(city):
+    how = {"survey": city.parent / "survey", "models": {"tour_mode": {"observed": "tours.said"}}}
+    its = cg.Estimation(city, "cost", **how, parameters=[{"rows": {"tour_mode": "b_cost"}}])
+    assert its.fitted()["coefficient"].len() == 1 and its.file.is_file()
+    with pytest.raises(cg.ChoicegraphError, match="b_none"):
+        cg.Estimation(city, "odd", **how, parameters=[{"rows": {"tour_mode": "b_none"}}])
+    assert not (city / "estimations/odd").exists()
+
+
+# ---------------------------------------------------------------------------- the sense of the numbers
+@pytest.fixture(scope="module")
+def mode_choice(tmp_path_factory):
+    return of_model(
+        Project(ProjectDecl.load(copy_city(tmp_path_factory.mktemp("sense") / "city")), build=False), "tour_mode"
+    )
+
+
+@pytest.mark.parametrize(
+    "name, value, rule, says",
+    [
+        ("b_cost", 0.2, "sign", "More cost makes a choice more likely"),
+        ("wtp_ivt", -0.2, "sign", "More time makes a choice more likely"),
+        ("wtp_wait", 0.05, "minutes", "1.5 to 2.5"),
+        ("mu", 1.3, "nest", "between 0 and 1"),
+        ("b_bike_dist", 0.3, "flip", "from -0.35 to 0.3"),
+        ("asc", 14, "large", "all but decides the choice"),
+    ],
+)
+def test_a_number_that_makes_no_sense_is_warned_of(mode_choice, name, value, rule, says):
+    assert not sense.doubts(mode_choice)
+    cells = [x for c in mode_choice if c.name == name for x in c.cells]
+    before = {sense.key(x): x.value for x in cells}
+    now = [
+        replace(c, cells=tuple(replace(x, value=value) for x in c.cells)) if c.name == name else c for c in mode_choice
+    ]
+    found = {d.rule: d.says for d in sense.doubts(now, before)}
+    assert says in found[rule]
+
+
+# ---------------------------------------------------------------------------- the AI chat
+@pytest.mark.slow
+def test_the_chat_looks_and_tells_no_handful(made):
+    chat = Chat(made / "city", wait=60)
+    assert "(look): survey" in chat.about_project()
+    told = chat.explore.look("tour_mode", observed="tours.said")
+    assert "bike 19.8%, model 2.3% (more than chance)" in told and "ferry" not in told and "walk" not in told
+    assert "- left out: 2 shares" in told and "Tell the person so" in told and "Nothing ran" in told
+    by = chat.explore.look("tour_mode", by="period", observed="tours.said")
+    assert "- AM, " in by and "ferry" not in by
+    assert str(made) not in told + by
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    "how, why",
+    [
+        ({"by": "home_zone"}, "is no column to tell people apart by"),
+        ({"where": "home_zone == 3"}, "home_zone names one place"),
+        ({"where": "person == 7"}, "person names one place, one person"),
+        ({"observed": "tours.home_zone"}, "home_zone names one place"),
+        ({"survey": "others"}, "no survey 'others': survey"),
+    ],
+)
+def test_the_chat_says_why_it_does_not_tell_of_one(made, how, why):
+    with pytest.raises(cg.ChoicegraphError, match=why):
+        Chat(made / "city").explore.look("tour_mode", **{"observed": "tours.said", **how})
+
+
+def test_what_is_left_out_can_not_be_worked_out():
+    people = {"a": [300, 40, 7], "b": [200, 60, 50]}
+    rows = [(g, c, n) for g, its in people.items() for c, n in zip("xyz", its)]
+    told, left = explore._safe(
+        pl.DataFrame(rows, schema=["group", "choice", "chose"], orient="row"), "group", "choice", "chose"
+    )
+    # z of a is a handful, so y of a goes, and those of b, as everyone's share of y and of z is told too
+    assert left == 4 and told.select("group", "choice").rows() == [("a", "x"), ("b", "x")]
+
+
+@pytest.mark.slow
+def test_the_chat_writes_tries_and_compares(city):
+    chat = Chat(city, wait=60)
+    goal = explore.Target(
+        "modes", "tours", "tour_mode", 0.02, shares={"train": 0.27, "bus": 0.08, "bike": 0.2}, source="a count"
+    )
+    move = explore.Movable("tour_mode", ["asc[*/train|bus|bike]"], "alt", (-3, 3), "asc")
+    wrote = chat.explore.write_calibration("shares", targets=[goal], parameters=[move])
+    assert "may go -3 to +3" in wrote and "- modes, bike: 20.0%, give or take 2.0%; the run has 2.3%" in wrote
+    chat.explore.write_calibration("shares", "tied", parameters=[replace(move, group="one")])
+    assert "Its tries: tied" in chat.about_project()
+    assert "target rows are met" in chat.calibrate("shares") and "target rows are met" in chat.calibrate("shares.tied")
+    told = chat.explore.compare("shares", "as set up", "tied")
+    assert "- as set up: 3 of 3 target rows met with 3 shifts" in told and "- tied: " in told
+    assert "Where as set up and tied differ most" in told
+    assert "asc" in chat.explore.changes(name="shares", attempt="tied")
+    with pytest.raises(cg.ChoicegraphError, match="no calibration 'other'"):
+        chat.explore.write_calibration("other", "tied", parameters=[move])
+
+
+@pytest.mark.slow
+def test_the_chat_writes_a_specification(city):
+    chat = Chat(city, wait=60)
+    cost = explore.Movable("tour_mode", ["b_cost"])
+    with pytest.raises(cg.ChoicegraphError, match="names one place"):
+        chat.explore.write_estimation(
+            "cost", models=["tour_mode"], observed={"tour_mode": "tours.home_zone"}, fitted=[cost]
+        )
+    wrote = chat.explore.write_estimation(
+        "cost", models=["tour_mode"], observed={"tour_mode": "tours.said"}, fitted=[cost]
+    )
+    assert "It would fit 1 coefficients" in wrote
+    late = {"attributes": {"late": "chooser.period == 'AM'"}, "start": {"b_late[train]": 0}}
+    chat.explore.write_estimation("cost", "pm", add=["p.b_late[alt] * late"], fitted=[cost], **late)
+    assert "finished" in chat.estimate("cost") and "finished" in chat.estimate("cost", "pm")
+    told = chat.explore.compare("cost", "project", "pm")
+    assert "- project (the model as it is): 1 fitted" in told and "- pm: " in told and "BIC" in told
+    changes = chat.explore.changes("tour_mode")
+    assert "b_cost, a cost" in changes and "chooser.period" in changes and "home_zone" not in changes
