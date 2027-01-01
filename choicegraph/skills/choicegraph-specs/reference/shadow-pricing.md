@@ -8,6 +8,7 @@ number per zone and segment, the shadow price, added to each zone's utility as t
 term `shadow_price`. A negative price makes a full zone less attractive; the method
 finds the prices that bring each zone's choosers in line with its supply.
 
+
 **Coming from ActivitySim:** ActivitySim's three methods (`ctramp`, `daysim` and `simulation`) are here, set in a
 `shadow_pricing:` block of the location model's own spec in place of `shadow_pricing.yaml`, which the
 [import](https://cg.amarin.dev/stable/import-activitysim.html#shadow-prices) writes for you. A fourth,
