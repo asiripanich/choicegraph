@@ -9,3 +9,5 @@ classes:
     trips: [OTHER_CARS, TRUCKS, SEMIS]
     cost: toll    # in minutes
     skims: {time: CAR_TIME}
+transit:
+  riders: {modes: [WALK_TRANSIT, PARK_RIDE, KISS_RIDE]}

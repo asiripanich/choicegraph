@@ -112,6 +112,8 @@ class Compared:
     rmse: float | None = None  # the RMSE over the mean count, where the measure has rmse:
     why_used: tuple[str, ...] = ()
     pairs: pl.DataFrame | None = None  # of counts: link_id, period, road_kind, observed, model
+    kind: str = ""  # of its summary: share_of, bins, count, sum, mean, or counts
+    table: str | None = None  # whose rows the summary counts; None for counts and Python
 
     @property
     def group(self) -> str:
@@ -159,7 +161,9 @@ def compare(
     else:  # a row that the run has no value for is outside
         rows = rows.with_columns(ratio=pl.when(pl.col("model").is_null()).then(float("inf")).otherwise(ratio))
     rows = rows.with_columns(inside=pl.when(pl.col("ratio").is_not_null()).then(pl.col("ratio") <= 1 + CLOSE))
-    return _judged(m, rows, groups, source or target.source or "", pairs)
+    judged = _judged(m, rows, groups, source or target.source or "", pairs)
+    judged.kind, judged.table = summary.kind, summary.table or None
+    return judged
 
 
 def _judged(m: Measure, rows: pl.DataFrame, groups: list[str], source: str, pairs: pl.DataFrame | None) -> Compared:

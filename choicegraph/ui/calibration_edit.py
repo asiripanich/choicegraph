@@ -136,12 +136,12 @@ def _target(ws, loaded, texts: Texts, folder: Path, body: Mapping[str, Any]) -> 
         texts.edit(main_file(folder), lambda text: _with_target(text, name, goal))
 
 
-def _with_target(text: str, name: str, goal: dict) -> str:
-    """The text with a target after the others, one key to a line where the others are."""
+def _with_target(text: str, name: str, goal: dict, under: str = "targets") -> str:
+    """The text with a target after the others, one key to a line where the others are. under: the key that holds them."""
     from .step_edits import _children, _indent, _join, _lines
 
-    out = set_value(text, ("targets", name), goal)
-    lines, (first, last) = _lines(out), _children(out, ("targets",)).get(name, (0, 0))
+    out = set_value(text, (under, name), goal)
+    lines, (first, last) = _lines(out), _children(out, (under,)).get(name, (0, 0))
     if last != first or not first or not goal or not lines[first - 1].lstrip().startswith(f"{name}:"):
         return out
     indent = _indent(lines[first - 1])

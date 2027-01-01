@@ -11,6 +11,6 @@ inputs:   # households and persons have the names that ../project gives them, in
 fetch:   # beside those of ../project
   the travel survey and what is counted from it:   # 9 MB
     files: [survey/inputs/households, survey/inputs/persons, survey/inputs/tours, survey/inputs/trips, survey/inputs/joint_tour_participants]
-    from: https://github.com/asiripanich/choicegraph-data/releases/download/brisbane-1/brisbane-survey.tar.gz
-    sha256: 7d6b65f6f38bc94869fdb603266ceac91746f2016ffa727abd45080672a2db1d
+    from: https://github.com/asiripanich/choicegraph-data/releases/download/brisbane-2/brisbane-survey.tar.gz
+    sha256: f2ab3a571bf105318658eb722937a690de187a6a67463f60ae497f3249ea4e15
     to: "{here}/.."

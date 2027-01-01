@@ -58,7 +58,7 @@ out: that of the modes had not ended after two and a half minutes in a browser.
 | **Homes** | 5,000 | 20,000 | 1.5 million |
 | **Traffic on the roads** | none | none | the run's own cars |
 | **Tours on foot** | 5 of 100 | 7 of 100 | 7 of 100 |
-| **One run** | 25 seconds | 2 minutes | 33 minutes |
+| **One run** | 25 seconds | 2 minutes | about an hour |
 
 ![Who gains, in the no-install version: with quicker buses and trains a household gains 3.2 minutes a day on average, and one of four people or more gains 6.7](_static/in-your-browser-gains.png)
 

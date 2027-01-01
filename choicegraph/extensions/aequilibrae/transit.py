@@ -34,7 +34,8 @@ period and value, with its boardings, load and `sampled`, about how many riders 
 Transit times don't change with the riders (there is no crowding), so the step writes no skims: the road
 assignment writes them, on the roads it found (roads.py, `transit:`; skim_transit below).
 
-A piece of a line whose road_link names a road link takes that link's time plus the piece's delay (a bus on a
+Where lines take longer at some times of day, a minutes_<period> column holds the piece's minutes in that period, in place of
+minutes. A piece of a line whose road_link names a road link takes that link's time plus the piece's delay (a bus on a
 street); the others keep their minutes.
 """
 
@@ -372,6 +373,12 @@ def on_types(measure: str) -> list[str] | None:
     return [t for t in measure[len(ON) :].replace(",", " ").split() if t]
 
 
+def in_period(segments: pl.DataFrame, period: str) -> pl.DataFrame:
+    """The pieces with the minutes that they take in a period, where the project says so: minutes_<period> in place of minutes."""
+    own = f"minutes_{period}"
+    return segments.with_columns(minutes=own) if own in segments.columns else segments
+
+
 def with_road_times(segments: pl.DataFrame, link_id: np.ndarray, minutes: np.ndarray, where: str) -> pl.DataFrame:
     """The pieces with the minutes of a road's times: a piece whose road_link names a road takes that road's
     minutes plus its delay (the minutes a bus adds to a car's); the others keep their minutes."""
@@ -660,11 +667,12 @@ def assign_transit(step: StepContext) -> None:
     road = assigned_times(step, where) if opts.get("buses") == "assigned" else {}
 
     def timed(period: str) -> pl.DataFrame:
+        pieces = in_period(segments, period)
         if not road:
-            return segments
+            return pieces
         if period not in road:
             raise DataError(f"{where}: buses: assigned, but the road assignment has no period {period}")
-        return with_road_times(segments, *road[period], where)
+        return with_road_times(pieces, *road[period], where)
 
     scale, wait, cores = float(opts["scale"]), float(opts["wait"]), int(opts["cores"])
     out: list[pl.DataFrame] = []

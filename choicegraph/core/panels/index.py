@@ -407,6 +407,13 @@ class Index:
             for c in self._made.offered[table]
         ]
 
+    def distinct(self, table: str, name: str) -> int:
+        """How many different values a column holds; 0 where there are too many to list."""
+        column = self._columns.of(table, name)
+        n = 0 if column is None or column.values is None else int(column.values.drop_nulls().n_unique())
+        self._columns.rest()
+        return n
+
     def _wants_skims(self, table: str, name: str) -> bool:
         """Whether the column can only be had by reading skims: it is not among those that were worked out."""
         read = stored(self.decl, read_by(self.decl, table, cexpr.parse(name)))

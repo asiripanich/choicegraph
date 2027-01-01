@@ -412,6 +412,10 @@ class Board:
         """What a filter on this table can be on, as the run has it: `Index.columns`."""
         return self.of_table(run, table, lambda index: index.columns(table))
 
+    def distinct(self, run: str, table: str, columns: Sequence[str]) -> dict[str, int]:
+        """How many different values each column holds in the run: `Index.distinct`."""
+        return self.of_table(run, table, lambda index: {c: index.distinct(table, c) for c in columns})
+
     def values(self, run: str, table: str, column: str, filters: Mapping[str, str] | None = None) -> dict:
         """What the column holds in the rows the filters keep: `Index.values`."""
         return self.of_table(run, table, lambda i: i.values(table, column, i.masks(dict(filters or {}))))

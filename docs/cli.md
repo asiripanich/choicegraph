@@ -44,7 +44,7 @@ prints the same options.
 | [`tables`](#tables) | YAML only | describes every table: its columns, units, ranges, codes and links |
 | [`schema`](#schema) | nothing | writes JSON Schemas so editors check and complete the YAML |
 | [`skills`](#skills) | nothing | puts the agent skills choicegraph ships into a folder an AI agent reads |
-| [`mcp`](#mcp) | everything | lets an AI program on this computer read totals, write scenarios and run them |
+| [`mcp`](#mcp) | everything | lets an AI assistant on this computer read totals, write scenarios and run them |
 
 ```{raw} html
 :file: _generated/showcase/workflow.html
@@ -300,13 +300,13 @@ agent skills (for writing specs and projects): choicegraph skills install my_cit
 ```console
 $ choicegraph new my_city --from brisbane
 $ cd my_city
-$ choicegraph fetch --all --run      # about 520 MB
+$ choicegraph fetch --all --run      # about 540 MB
 $ choicegraph run
 ```
 
 | example | what it is | download |
 |---|---|---|
-| `brisbane` | South East Queensland with road traffic, estimations and calibrations | 520 MB |
+| `brisbane` | South East Queensland with road traffic, estimations and calibrations | 540 MB |
 | `bay-area-roads` | MTC's small example with road traffic and transit lines | 22 MB |
 | `mtc-extended`, `arc`, `mwcog`, `semcog` | ActivitySim's examples: San Francisco with vehicles, Atlanta, Washington, Southeast Michigan | 60 MB |
 | `psrc` | ActivitySim's example of Seattle | 90 MB |
@@ -1087,7 +1087,7 @@ other skills alone; a link of the same name is refused. `check` and `run` print 
 
 ## mcp
 
-Lets an AI program on the same computer use a project, over the [Model Context Protocol](https://modelcontextprotocol.io). It needs
+Lets an AI assistant on the same computer use a project, over the [Model Context Protocol](https://modelcontextprotocol.io). It needs
 `pip install "choicegraph[mcp]"`.
 
 ```console

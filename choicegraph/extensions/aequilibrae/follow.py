@@ -28,6 +28,7 @@ from .transit import (
     Riding,
     _strategies,
     assigned_times,
+    in_period,
     lines_and_walks,
     needs_aequilibrae,
     riding,
@@ -145,6 +146,7 @@ def on_lines(step: StepContext, measure: str, ids: list[int], period: str, deman
     opts, cores = step.options, int(step.options["cores"])
     zones = skim_zones(step, where).astype(np.int64)
     segments, near = lines_and_walks(step, where, [period], opts["walk"], zones)
+    segments = in_period(segments, period)
     if opts.get("buses") == "assigned":
         segments = with_road_times(segments, *assigned_times(step, where)[period], where)
     graph = transit_graph(segments, period, near, zones, float(opts["wait"]))

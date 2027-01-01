@@ -10,10 +10,11 @@ ways stay the same ones.
 from __future__ import annotations
 
 import geopandas as gpd
+import lights
 import numpy as np
 import polars as pl
 from scipy.spatial import cKDTree
-from skims import SLOWER
+from skims import minutes
 from traffic import HEAVY
 from zones import METRES
 
@@ -67,7 +68,8 @@ TOLLS: tuple[tuple[str, tuple[float, float] | None, float], ...] = (
 MINUTES = 60 / (0.4 * 2083.70 / 38)
 # How the time on a road grows as it fills: time x (1 + alpha x (vehicles / capacity) ^ beta). The curve of the US Bureau of Public Roads,
 # with its own two numbers. Streets of houses, lanes and the ways out of a zone never fill up: they stand for many more than the map has
-# (`beta`, 4, is in ../calibrated/packages/aequilibrae/models/assign.yaml)
+# (`beta`, 4, is in ../calibrated/packages/aequilibrae/models/assign.yaml). Where a road comes to traffic lights, it is the queue there that
+# grows, as the handbook of lights.py says, and its alpha is such that the curve has the whole of that queue when the road is full
 ALPHA = 0.15
 
 
@@ -130,7 +132,7 @@ def taken(links: pl.DataFrame, zones: np.ndarray) -> pl.DataFrame:
     for k, slower in enumerate(guesses):
         pays = links["toll"].to_numpy() * (k % 2 == 0)
         trips = r.RoadClass("one each", np.ones((len(zones), len(zones))), pays, one > 1)
-        time = links["free_flow_time"].to_numpy() * slower
+        time = (links["free_flow_time"] * slower + links["wait_MD"]).to_numpy()  # and the lights as at midday
         roads = r.Roads(links["from_node"].to_numpy(), links["to_node"].to_numpy(), time, one, 0 * one, one, zones)
         # one round of the simplest method puts all trips on the best ways of roads that never fill up
         used |= (
@@ -167,7 +169,8 @@ def more_doors(links: pl.DataFrame, nodes: pl.DataFrame, zones: pl.DataFrame, sh
     )
 
 
-SUMS = "km", "empty_time", "toll"
+EMPTY = tuple(f"empty_{p}" for p in lights.PERIODS)
+SUMS = "km", *EMPTY, "toll", "queue"
 
 
 def joined(links: pl.DataFrame, zones: np.ndarray) -> tuple[pl.DataFrame, pl.DataFrame]:
@@ -225,8 +228,8 @@ def joined(links: pl.DataFrame, zones: np.ndarray) -> tuple[pl.DataFrame, pl.Dat
 def make(
     links: pl.DataFrame, nodes: pl.DataFrame, zones: pl.DataFrame, shapes: gpd.GeoDataFrame
 ) -> tuple[pl.DataFrame, pl.DataFrame]:
-    """`road_links`, which a run puts its traffic on, and which of them each link of the whole map is part of. `empty_time` is what
-    people of the survey took at night."""
+    """`road_links`, which a run puts its traffic on, and which of them each link of the whole map is part of. `empty_AM` is the minutes that
+    the road takes with nobody else on it, and its lights as they are in the morning peak."""
     ids = zones["zone_id"].to_numpy()
     links = tolls(links.sort("link_id"), nodes)
     links = taken(links, ids)
@@ -238,9 +241,20 @@ def make(
     )
     more = more_doors(links, nodes, zones, shapes).with_columns(
         alpha=pl.lit(0.0), toll=pl.lit(0.0),
+        **{f"wait_{p}": pl.lit(0.0) for p in lights.PERIODS}, phases=pl.lit(0, pl.Int8),
         link_id=-1 - pl.int_range(pl.len()), capacity=pl.lit(EACH_LANE["unclassified"], pl.Float64),
         **{"class": pl.lit("zone")},
     )  # fmt: skip
     links = pl.concat([links.select(more.columns), more], how="vertical_relaxed")
-    made, part_of = joined(links.with_columns(empty_time=pl.col("free_flow_time") * SLOWER["EA"]), ids)
-    return made, part_of.filter(pl.col("link_id") > 0)
+    main = links["class"].is_in(lights.MAIN).to_numpy()
+    wait = (
+        lights.queue(links["phases"].to_numpy() * lights.PHASE, lights.greens(main), links["capacity"].to_numpy()) / 60
+    )
+    links = links.with_columns(queue=pl.when(pl.col("phases") > 0).then(pl.Series(wait)).otherwise(0.0))
+    made, part_of = joined(links.with_columns(**{f"empty_{p}": minutes(p) for p in lights.PERIODS}), ids)
+    made = made.with_columns(
+        alpha=pl.max_horizontal(
+            "alpha", pl.col("queue") / pl.col("empty_MD")
+        )  # a long road fills between its lights too
+    )
+    return made.drop("queue"), part_of.filter(pl.col("link_id") > 0)
