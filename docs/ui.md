@@ -287,7 +287,7 @@ When the app stops, the page says so. Start it again and open the new address. E
 
 ## Safety
 
-Nothing of your model goes to the internet. A map asks openfreemap.org for the place that it shows, unless you press the layers button of the map and pick **None** under [**Base map**](ui-base-map.md#what-is-sent).
+Nothing of your model goes to the internet. A map asks openfreemap.org for the place that it shows, unless you pick **None** under [**Base map**](ui-base-map.md#what-is-sent).
 
 The server listens on 127.0.0.1 only, and every request carries the token in the address it prints, so other pages in your browser and other people on
 your network cannot reach it. To use it on another machine, run it there and forward the port over SSH:
