@@ -60,6 +60,9 @@ def counts(books: list[Path], area: pl.DataFrame) -> pl.DataFrame:
             f"Tert_{k}_Ft_{a}_P" for k in ("Voc_edu", "Uni_oth_h_edu") for a in ("15_24", "25_ov")
         ),
         elsewhere="Count_Persons_other_dwgs_P",
+        house="OPDs_Separate_house_Dwellings",
+        townhouse="OPDs_SD_r_t_h_th_Tot_Dwgs",
+        flat="OPDs_Flt_apart_Tot_Dwgs",
     )
     return table.group_by("zone_id", maintain_order=True).sum()
 

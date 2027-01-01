@@ -226,6 +226,31 @@ def test_the_people_add_up_to_the_census_of_each_zone(scripts):
     assert again[0].equals(h) and again[1].equals(p)
 
 
+def test_each_zone_gets_the_census_dwellings_and_families_the_houses(scripts):
+    import dwellings
+
+    # the survey: half of those who live alone have a flat, one family of four in ten does
+    asked = pl.DataFrame({"household_id": range(40), "hhsize": [1] * 20 + [4] * 20})
+    asked = asked.with_columns(dwelling=pl.Series(["flat", "house"] * 10 + ["flat"] * 2 + ["house"] * 17 + ["unknown"]))
+    lives = lambda homes: homes.select("household_id", age=pl.when(pl.col("hhsize") > 1).then(8).otherwise(40))
+    answers = dwellings.odds(asked, lives(asked))
+    assert answers.select(dwellings.KINDS).sum().row(0) == pytest.approx((27 + 27 / 39 * 2, 0, 12 + 12 / 39 * 2))
+    # a zone of houses, one where 6 in 10 dwellings are flats, and one with too few to tell, which takes its suburb's share
+    zone = pl.DataFrame({"zone_id": [1, 2, 3], "sa2": [7, 8, 8]})
+    counted = pl.DataFrame({"zone_id": [1, 2, 3], "house": [100, 400, 2], "townhouse": [0, 0, 0], "flat": [0, 600, 0]})
+    share = dwellings.shares(zone, counted)
+    assert share[:, 2].tolist() == pytest.approx([0, 0.6, 600 / 1002])
+    homes = pl.DataFrame(
+        {"household_id": range(6000), "home_zone_id": [1, 2, 3] * 2000, "hhsize": [1] * 3000 + [4] * 3000}
+    )
+    got = dwellings.draw(homes, lives(homes), answers, share, np.random.default_rng(0))
+    assert got.drop("dwelling").equals(homes)
+    flats = got.group_by("home_zone_id").agg(n=(pl.col("dwelling") == "flat").mean()).sort("home_zone_id")["n"]
+    assert flats.to_list() == pytest.approx([0, 0.6, 0.6], abs=0.03)
+    alone, family = (got.filter(pl.col("hhsize") == n, pl.col("home_zone_id") == 2)["dwelling"] for n in (1, 4))
+    assert (alone == "flat").mean() > (family == "flat").mean() + 0.2
+
+
 def _counted(zone_id: int, ages: list[int], **more: int) -> dict[str, int]:
     """What the census counts of a zone, as census.counts gives it: 100 homes of two people if nothing else is said."""
     import census

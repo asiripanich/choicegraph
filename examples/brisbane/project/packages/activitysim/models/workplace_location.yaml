@@ -26,27 +26,32 @@ prepare:
     cheap_fares: household.cheap_fares
     destination: home_zone_id   # replaced by each zone in turn
     part_time: pemploy == 2
-    job: where(industry == 'education', 1, 0)
+    shops: industry == 'retail' or industry == 'accom'
+    trades: industry == 'construction' or industry == 'transport' or industry == 'manufacturing' or industry == 'utilities' or industry == 'mining' or industry == 'agriculture' or industry == 'wholesale'
+    office: industry == 'financial' or industry == 'it' or industry == 'professional' or industry == 'publicAdmin' or industry == 'admin'
+    job: where(industry == 'education' or industry == 'health', industry, where(shops, 'shops', where(trades, 'trades', where(office, 'office', 'rest'))))
+    days_at_home: where(home_worker, 0, home_days)
 
-keys:
-  job: {from: chooser.job, values: [0, 1]}   # 1 for people who work in education: most of them work at a school or college, and nearer to home
+keys:   # each line of work has its own places, its own way with distance and its own share in the city
+  job: {from: chooser.job, values: [education, health, shops, trades, office, rest]}   # shops: with cafes, restaurants and hotels
 
 attributes:
   km: od.CAR_DIST
 utilities:
-  - p.km_0_2[job] * min(km, 2)
   - p.km_2_10[job] * clip(km - 2, 0, 8)
   - p.km_10_25[job] * clip(km - 10, 0, 15)
   - p.km_25_up * max(km - 25, 0)
   - p.same_zone * (chooser.home_zone_id == dest.zone_id)
   - >-
-    log(1 + p.size_offices * dest.offices + p.size_shops * dest.shops + p.size_food * dest.food + p.size_health * dest.health + p.size_personal * dest.personal + p.size_leisure * dest.leisure + p.size_schools[job] * dest.schools + p.size_colleges[job] * dest.colleges)
+    log(1 + p.size_offices[job] * dest.offices + p.size_shops[job] * dest.shops + p.size_food[job] * dest.food + p.size_health[job] * dest.health + p.size_personal[job] * dest.personal + p.size_leisure[job] * dest.leisure + p.size_schools[job] * dest.schools + p.size_colleges[job] * dest.colleges)
   - p.part_time_km * (chooser.part_time * min(km, 40))
   - p.female_km * (chooser.female * min(km, 40))
   - p.to_city[job] * dest.in_city
   - p.mode_logsum * logsum.tour_mode_choice
+  - p.home_days_km * (chooser.days_at_home * min(km, 40))   # who goes there less often lives further away
 labels:
   distance: [CAR_DIST]
+  days at home: [days_at_home]
   home zone: [same_zone]
   places to work: [offices]
   city centre: [to_city]

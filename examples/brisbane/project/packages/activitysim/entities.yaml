@@ -37,6 +37,7 @@ entities:
       after_covid:          {description: asked after June 2020}
       cheap_fares:          {description: "asked after 5 August 2024, when every transit fare became 50 cents"}
       weekday:              {type: int, min: 1, max: 5, description: "the day of the diary, 1 for Monday"}
+      dwelling:             {description: "house, townhouse or flat; unknown where the survey does not say"}
       auto_ownership:       {unit: cars, description: "how many cars the household owns, 4 for four or more"}
       joint_tour_frequency: {description: "the joint tours made together, such as 1_Shop"}
     derived:

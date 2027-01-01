@@ -14,7 +14,8 @@ from pathlib import Path
 
 import polars as pl
 
-# How many offices a place of each kind is worth to those who look for a workplace: the fit of workplace_location, rounded
+# How many offices a place of each kind is worth to those who look for a workplace: workplace_location fitted for
+# all lines of work together, rounded
 JOBS = {
     "offices": 1,
     "shops": 0.35,

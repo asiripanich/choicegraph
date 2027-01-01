@@ -157,6 +157,7 @@ terms:
   workplace_location.same_zone: In the home zone
   part_time_km: Each km, for part-time workers
   female_km: Each km, for women
+  home_days_km: Each km, for each day a week worked from home
   to_city: To the city centre
   home_km_to_city: Each km from home to the city centre
   km_to_work: Each km to work
@@ -171,7 +172,14 @@ terms:
   drivers_1: One driver at home
   drivers_3: 3 drivers at home
   drivers_4_up: 4 or more drivers at home
-  workers: Each worker, up to 3
+  full_time: Each full-time worker, up to 3
+  auto_ownership.part_time: Each part-time worker, up to 3
+  trades: Each person who works in construction, up to 2
+  no_licence: Each adult with no licence, up to 2
+  over_75: Each person of 75 or over, up to 2
+  townhouse: Lives in a townhouse
+  flat: Lives in a flat
+  dwelling_unknown: The survey does not say what they live in
   retired: Retired people
   young_adults: Each person aged 18 to 24, up to 2
   children: Has children
@@ -180,7 +188,6 @@ terms:
   young_children: Each child under 5
   reach_on_foot: Places reached on foot
   reach_by_transit: Places reached by transit
-  reach_by_car: Places reached by car
   reach: How far still counts as near, in minutes or km
   industry: Industry
   trade: In construction, making or transport

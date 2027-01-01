@@ -1,7 +1,7 @@
 # The estimates
 
 **The survey's people chose, and the fit finds the coefficients that make those choices most likely.** [`choicegraph estimate`](estimation.md)
-fitted 28 models on the years 2017 to 2024: 1,707 coefficients, in nine estimations that take 15 minutes together.
+fitted 28 models on the years 2017 to 2024: 1,763 coefficients, in nine estimations that take 15 minutes together.
 
 ![The mode choice models are fitted first, then the models of where people go, when they work and who drives the children, which read how easy each way is. The others can be fitted at any time](_static/brisbane/order.svg)
 
@@ -96,6 +96,21 @@ parent works. Of other children it is 2 of 100. So workplaces are chosen first, 
 - **It is the parent's own workplace that counts.** With a neighbour's in its place, the fit is no better than without any.
 - **The survey knows the workplace only of parents who went there that day.** The others count as if it were not known.
 
+## The dwelling and the line of work count
+
+**Where people live says how many cars they have, and what they do for work says where they do it.** So both models read it.
+
+![Cars of a home in the survey: house 1.72, townhouse 1.20, flat 1.15. People who work within 2 km of the city centre: offices 33%, health 10%, trades 9%, shops and food 5%, education 5%](_static/brisbane/who-has-what.svg)
+
+- **Cars.** The model reads the kind of dwelling, who works full time and part time, who works in construction, who has no licence and who is 75 or older.
+  Having a car at all is one choice and how many is the next, so the numbers from 1 share a nest.
+- **Workplaces.** Each of six lines of work has its own places, its own way with distance and its own share in the city centre. A health worker looks for hospitals and clinics, and someone in a shop
+  for shops and cafes.
+- **Who works at home more days lives further from work.** A kilometre counts a little less for each day at home.
+
+**Are commutes learned too short?** The survey knows a workplace only for people who went there that day, and those who stay at home more often live further away. We gave the people who were seen the weight of
+those like them who were not: by days at home, hours, industry, sex and year. The mean way to work grows from 18.6 to 18.8 km, so hardly. Nothing here can correct for what the survey does not ask.
+
 ## The day counts in half hours
 
 **Of 100 pupils, one leaves school between 14:00 and 14:30, and 18 in the half hour after that.** To the hour they would look the same. So a tour leaves home in one of 40 half hours, from 4:00 in
@@ -128,9 +143,9 @@ gets a high one easily, so compare it only between versions of the same model.
 
 | Model | Estimation | Choices | Fitted coefficients | Rho-squared |
 | --- | --- | ---: | ---: | ---: |
-| Cars owned | `long_term` | 31,864 | 44 | 0.52 |
-| Always works from home | `long_term` | 16,528 | 26 | 0.60 |
-| Days a week worked from home | `long_term` | 14,969 | 30 | 0.54 |
+| Cars owned | `long_term` | 31,695 | 62 | 0.52 |
+| Always works from home | `long_term` | 16,399 | 26 | 0.60 |
+| Days a week worked from home | `long_term` | 14,849 | 30 | 0.54 |
 | Who goes to work or school, or stays in | `days` | 27,462 | 144 | 0.35 |
 | Tours to work and school | `days` | 34,148 | 16 | 0.85 |
 | Tours made together | `days` | 15,032 | 21 | 0.65 |
@@ -141,10 +156,10 @@ gets a high one easily, so compare it only between versions of the same model.
 | Mode of a trip | `modes` | 113,077 | 87 | 0.35 |
 | Who drives a child to school | `rides` | 9,457 | 28 | 0.45 |
 | Who drives a child home | `rides` | 9,408 | 27 | 0.56 |
-| School | `destinations` | 12,264 | 24 | 0.56 |
-| Workplace | `destinations` | 16,183 | 15 | 0.33 |
-| Where other tours go, alone or together | `destinations` | 27,070 | 50 | 0.50 |
-| Where tours from work go | `destinations` | 859 | 16 | 0.58 |
+| School | `destinations` | 12,249 | 32 | 0.48 |
+| Workplace | `destinations` | 16,138 | 45 | 0.39 |
+| Where other tours go, alone or together | `destinations` | 26,929 | 50 | 0.49 |
+| Where tours from work go | `destinations` | 858 | 16 | 0.58 |
 | Where stops are | `trips` | 15,526 | 41 | 0.41 |
 | Times of school tours | `times` | 12,078 | 149 | 0.50 |
 | How long a drive to school and back takes | `times` | 5,339 | 16 | 0.43 |

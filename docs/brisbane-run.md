@@ -13,6 +13,7 @@ zone adds up to its census counts.
 | full-time students | census 2021 says where, the survey how many | 2% |
 | households of one to six or more people | census 2021 | 0.2 to 1.6% |
 | homes with one parent and children under 15 | census 2021 | 1.4% |
+| houses, townhouses and flats | census 2021 says how many, the survey who lives in them | 1% |
 
 **Real and not real.** The counts are real. Nobody in the list is a real person at a real address, which is why the tables of a run are named
 `synthetic_households`, `synthetic_persons`, `synthetic_tours` and `synthetic_trips`.

@@ -129,7 +129,7 @@ This downloads 430 MB from the publishers, checks every file, and makes all the 
 | [Tickets](https://www.data.qld.gov.au/dataset/translink-origin-destination-trips-2022-onwards), October 2025 | Translink | CC BY 4.0 |
 | Census areas (SA1, 2021) | Australian Bureau of Statistics, repackaged by [absmapsdata](https://github.com/wfmackey/absmapsdata) | CC BY 4.0 |
 | [People](https://www.qgso.qld.gov.au/statistics/theme/population/population-estimates/regions) by SA1 and ages by SA2, June 2025 | Australian Bureau of Statistics, from the Queensland Government Statistician's Office | CC BY 4.0 for the people; none is stated for the ages |
-| [Census of 2021](https://www.abs.gov.au/census/find-census-data/datapacks), General Community Profile by SA1: people, households, work, cars | Australian Bureau of Statistics, from [a copy](https://github.com/Zoe-juwubafff/UQ_DATA7001Code_G14) on GitHub while its own site is closed, until January 2027 | CC BY 4.0 |
+| [Census of 2021](https://www.abs.gov.au/census/find-census-data/datapacks), General Community Profile by SA1: people, households, dwellings, work, cars | Australian Bureau of Statistics, from [a copy](https://github.com/Zoe-juwubafff/UQ_DATA7001Code_G14) on GitHub while its own site is closed, until January 2027 | CC BY 4.0 |
 | Journeys to work by SA4, census 2021 | Australian Bureau of Statistics, from the Queensland Government Statistician's Office | none is stated |
 | [Jobs by SA2 in the City of Brisbane](https://data.brisbane.qld.gov.au/explore/dataset/industry-employment-by-place-of-work/) | Brisbane City Council | CC BY 4.0 |
 | Roads and paths | © OpenStreetMap contributors, cut from [Overture Maps](https://overturemaps.org) | ODbL 1.0 |

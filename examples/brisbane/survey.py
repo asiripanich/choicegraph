@@ -39,7 +39,7 @@ FILES = (
 TABLES = {
     "households": (
         "1_QTS_HOUSEHOLDS",
-        "HHID HHSIZE BIKES HHVEH TRAVDATE TRAVMONTH TRAVYEAR TRAVDOW STRATA_LGA HOME_SA1_2021 HHWGT_25",
+        "HHID HHSIZE BIKES HHVEH TRAVDATE TRAVMONTH TRAVYEAR TRAVDOW STRATA_LGA HOME_SA1_2021 HHWGT_25 DWELLTYPE",
     ),
     "persons": (
         "2_QTS_PERSONS",
@@ -143,7 +143,9 @@ def school_days(homes: pl.DataFrame) -> pl.DataFrame:
     """The homes whose diary is of a day of work and of school: Monday to Friday, and not a day of closed_days.csv. The survey
     itself has no diary in the school holidays."""
     closed = pl.read_csv(Path(__file__).with_name("closed_days.csv"), comment_prefix="#", try_parse_dates=True)
-    closed = closed.with_columns(council=pl.col("council").replace_strict(COUNCILS, default=None, return_dtype=pl.Int64))
+    closed = closed.with_columns(
+        council=pl.col("council").replace_strict(COUNCILS, default=None, return_dtype=pl.Int64)
+    )
     everywhere = closed.filter(pl.col("council").is_null())["date"]
     local = closed.drop_nulls("council").select(day="date", council="council")
     open_days = homes.filter(pl.col("weekday") <= 5, ~pl.col("day").is_in(everywhere.implode()))
@@ -152,6 +154,11 @@ def school_days(homes: pl.DataFrame) -> pl.DataFrame:
 
 def households(raw: pl.DataFrame, zone: pl.DataFrame) -> pl.DataFrame:
     day = pl.date(pl.col("TRAVYEAR"), pl.col("TRAVMONTH"), pl.col("TRAVDATE"))
+    # the newest file has answers to another question here, such as "family": the dwelling of those is not known
+    kind = pl.col("DWELLTYPE").fill_null("")
+    dwelling = pl.when(kind == "Separate house").then(pl.lit("house"))
+    dwelling = dwelling.when(kind.str.starts_with("Semi-detached")).then(pl.lit("townhouse"))
+    dwelling = dwelling.when(kind.str.starts_with("Unit, flat")).then(pl.lit("flat")).otherwise(pl.lit("unknown"))
     df = raw.with_columns(sa1=pl.col("HOME_SA1_2021").cast(pl.Int64), day=day).join(zone, on="sa1", how="left")
     return df.select(
         household_id="HHID",
@@ -161,6 +168,7 @@ def households(raw: pl.DataFrame, zone: pl.DataFrame) -> pl.DataFrame:
         hhsize=pl.col("HHSIZE").cast(pl.Int64),
         auto_ownership=pl.col("HHVEH").cast(pl.Int64).clip(0, 4),
         bikes=pl.col("BIKES").cast(pl.Int64),
+        dwelling=dwelling,
         survey="survey",
         day="day",
         weekday=pl.col("day").dt.weekday(),  # not TRAVDOW: 1 is Monday in the older surveys and Sunday in the newer
@@ -827,7 +835,9 @@ def places(trips: pl.DataFrame, people: pl.DataFrame) -> pl.DataFrame:
 
 def write(raw: dict[str, pl.DataFrame], zone: pl.DataFrame, alts: Path) -> dict[str, pl.DataFrame]:
     """All five tables, for the whole survey."""
-    homes = households(raw["households"], zone).drop_nulls("home_zone_id")  # a few hundred live outside the eight councils
+    homes = households(raw["households"], zone).drop_nulls(
+        "home_zone_id"
+    )  # a few hundred live outside the eight councils
     homes = school_days(homes)
     people = persons(raw["persons"]).join(
         homes.select("household_id"), on="household_id", how="semi", maintain_order="left"

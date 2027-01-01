@@ -8,11 +8,11 @@ choice as a column that [`choicegraph estimate`](estimation.md) can read. It is 
 
 | Table | Rows | What it holds |
 | --- | ---: | --- |
-| `households` | 31,864 | size, cars, home zone, the day of the diary |
-| `persons` | 74,513 | age, work and study, days a week worked from home, how the day went, who drove a child to school |
-| `tours` | 73,246 | purpose, place, mode, the half hours it left home and left for home, stops on the way |
-| `trips` | 170,162 | each leg of a tour |
-| `joint_tour_participants` | 13,518 | who went on a tour together |
+| `households` | 31,695 | size, cars, dwelling, home zone, the day of the diary |
+| `persons` | 74,122 | age, work and study, days a week worked from home, how the day went, who drove a child to school |
+| `tours` | 73,017 | purpose, place, mode, the half hours it left home and left for home, stops on the way |
+| `trips` | 169,655 | each leg of a tour |
+| `joint_tour_participants` | 13,410 | who went on a tour together |
 
 The years 2025 and 2026 make the same tables, 5,132 households, in a folder of their own.
 They are the base year: two thirds of them are for [calibration](brisbane-calibration.md) and the rest for the test.
@@ -58,6 +58,7 @@ Every survey has traps like these. Count each thing in two ways before you trust
 
 - **The same household in two files.** The files of 2021 to 2024 and of 2023 to 2026 overlap. We count each household once.
 - **A code that changes its meaning.** Day 1 is a Monday in the older files and a Sunday in the newer. We take the weekday from the date.
+- **Two questions in one column.** In the newest file the kind of dwelling holds answers to another question too, such as `family`. Those homes have an unknown dwelling.
 - **"Not asked" is not "no".** Before mid-2020 nobody was asked about working from home. Those years stay empty, so the model of it leaves
   them out by itself. The same goes for the 2,400 workers who were asked and gave no answer.
 - **A day that does not close.** Someone who did not start and end the day at home has no tours here, and their household is left out of

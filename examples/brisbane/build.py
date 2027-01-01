@@ -27,6 +27,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import census
+import dwellings
 import geopandas as gpd
 import jobs
 import loads
@@ -125,6 +126,8 @@ def data(work: Path, files: dict[str, list[Path]], say) -> None:
     counted.write_parquet(work / "census.parquet")  # for targets.py and check.py
     known = census.now(zone, counted, census.ages(files["ages"][0]), students)
     homes, people = population.make(zone, area, made["households"], made["persons"], known)
+    answers = dwellings.odds(made["households"].filter(~pl.col("base_year")), made["persons"])
+    homes = dwellings.draw(homes, people, answers, dwellings.shares(zone, counted), np.random.default_rng(0))
     in_each = np.bincount(homes["home_zone_id"].to_numpy(), minlength=len(zone) + 1)[1:].astype(float)
     homes.write_parquet(project / "households.parquet")
     people.write_parquet(project / "persons.parquet")

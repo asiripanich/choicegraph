@@ -402,6 +402,32 @@ def nest(work: Path) -> None:
     picture("by-car-nest", 246, "Driving alone gets a little worse, and 100 tours stop: how do they go now?", said, out)
 
 
+def who_has_what(zones: pl.DataFrame) -> None:
+    """What the survey says of two things that the models read: cars by kind of dwelling, and who works in the city."""
+    homes, people = (pl.read_parquet(CITY / f"survey/inputs/{name}.parquet") for name in ("households", "persons"))
+    cars = dict(homes.group_by("dwelling").agg(pl.col("auto_ownership").mean()).iter_rows())
+    lines = {
+        "Offices": ("financial", "it", "professional", "publicAdmin", "admin"),
+        "Health": ("health",),
+        "Trades": ("construction", "transport", "manufacturing", "utilities", "mining", "agriculture", "wholesale"),
+        "Shops, food": ("retail", "accom"),
+        "Education": ("education",),
+    }
+    seen = people.filter(pl.col("pemploy") < 3, pl.col("workplace_seen").is_not_null())
+    seen = seen.join(zones.select(workplace_seen="zone_id", near=pl.col("km_to_city") < 2), on="workplace_seen")
+    near = {name: (100 * seen.filter(pl.col("industry").is_in(of))["near"].mean(),) for name, of in lines.items()}
+    own = {name: (cars[kind],) for name, kind in (("House", "house"), ("Townhouse", "townhouse"), ("Flat", "flat"))}
+    strong = f' fill="{token("ink")}" font-weight="600"'
+    out = [text(16, 56, "Cars of a home", more=strong), text(300, 56, "Works within 2 km of the centre", more=strong)]
+    out += pairs(16, 240, 84, 196, own, 1.8, lambda v: f"{v:.2f}", colours=(SEEN,))
+    out += pairs(300, 404, 84, 196, near, 36, lambda v: f"{v:.0f}%", colours=(SEEN,))
+    said = "In the survey, cars of a home: " + ", ".join(f"{name.lower()} {v:.2f}" for name, (v,) in own.items())
+    said += ". People who work within 2 km of the centre: " + ", ".join(
+        f"{n.lower()} {v:.0f}%" for n, (v,) in near.items()
+    )
+    picture("who-has-what", 226, "Homes in flats have fewer cars, and office workers are in the city centre", said, out)
+
+
 def half_hours(work: Path) -> None:
     """When workers leave home and when children leave school, by the half hour: the survey and the model."""
     out = legend({"Survey, 2017 to 2024": SEEN, "Model": MODEL})
@@ -998,6 +1024,7 @@ def main(work: Path) -> None:
     to_work(work, zones, skims)
     modes(work, zones, skims)
     nest(work)
+    who_has_what(zones)
     half_hours(work)
     check = pl.read_csv(CITY / "project/runs/base/check.csv", schema_overrides={"group": pl.String})
     first_run(check)
