@@ -33,11 +33,13 @@ import { SummaryPage } from "./summary-page.js";
 import "./typed.js";
 import { LookButton } from "./look.js";
 import { Version } from "./version.js";
+import { ValidationPage } from "./validation.js";
 import { readWhole, WHOLE, wholeAddress, WholeModel } from "./whole-model.js";
 
 const NO_CHANGES = { groups: [], counts: {}, total: 0, back: false, can_bring_back: false };
 
-// #project/PAGE (project-screen.js), #project/tables/NAME (tables.js), #project/files/FILE; #scenarios (scenarios-screen.js), #scenarios/find/NAME (find.js), a new search with no name; #run, #run/STEP (or a table's name) and #run?of=RUN, whose times it shows; #run/calibrate/NAME/STEP; #run/estimate;
+// #project/PAGE (project-screen.js), #project/tables/NAME (tables.js), #project/files/FILE; #scenarios (scenarios-screen.js), #scenarios/find/NAME (find.js), a new search with no name; #run, #run/STEP (or a table's name) and #run?of=RUN, whose times it shows; #run/calibrate/NAME/STEP; #run/estimate; #run/validate;
+// #validation, which sets up what the base run is compared with;
 // #calibration/NAME, #estimation/NAME and #summary/NAME, which set one up, a new one with no name; #estimation/NAME/SPECIFICATION/STEP/FILE, its terms (estimate-terms.js); #results?... (compare-state.js), #against and #against/MODEL (against.js),
 // #explain/RUN/HOUSEHOLD/N/CHOICE (households.js: N is a person's number, 0 for everyone; each part may be left out with those after it),
 // #explain/RUN/model/MODEL/OPTION (whole-model.js),
@@ -56,7 +58,9 @@ function placeFromHash() {
   if (head === "scenarios") return { screen: "scenarios", finds: run === "find", name: part || "" };
   if (head === "run" && run === "calibrate") return { screen: "run", calibrates: true, calibration: part || "", picked: n || "", of };
   if (head === "run" && run === "estimate") return { screen: "run", calibrates: false, estimates: true, calibration: "", picked: part || "", of };
+  if (head === "run" && run === "validate") return { screen: "run", calibrates: false, validates: true, calibration: "", picked: part || "", of };
   if (head === "run") return { screen: "run", calibrates: false, calibration: "", picked: run || "", of };
+  if (head === "validation") return { screen: head };
   if (head === "estimation" && part && n) return { screen: head, name: run, one: part, step: n, file: choice || null };
   if (head === "calibration" || head === "estimation" || head === "summary") return { screen: head, name: run || "" };
   if (head === "against") return { screen: head, model: run || "" };
@@ -352,14 +356,17 @@ function App() {
     ${stopped ? html`<div class="notice" role="alert"><span>${GONE}</span></div>` : null}
     ${body}</div><//>`;
   if (place.screen === "results") return frame(html`<${ResultsScreen} hash=${place.hash} visit=${(to, replace) => visit(to.slice(1), replace)} signature=${signature} summary=${(name) => visit(setUpAddress("summary", name))}
-    openStep=${open} calibrate=${(name) => visit(runAddress("", "", name))} accepted=${(made) => { setChanges(made); loadAll(); }} toRun=${() => visit("run")} seeTimes=${(run) => visit(runAddress("", run))} carryOn=${(run) => { setForm({ ...form, from: run, name: "", asked: true }); visit("run"); }} against=${OTHERS && order.steps.some((s) => s.package === "activitysim") ? () => visit("against") : null}
+    validation=${() => visit("validation")} openStep=${open} calibrate=${(name) => visit(runAddress("", "", name))} accepted=${(made) => { setChanges(made); loadAll(); }} toRun=${() => visit("run")} seeTimes=${(run) => visit(runAddress("", run))} carryOn=${(run) => { setForm({ ...form, from: run, name: "", asked: true }); visit("run"); }} against=${OTHERS && order.steps.some((s) => s.package === "activitysim") ? () => visit("against") : null}
     edits=${{ post: settingEdit }} />`);
   if (place.screen === "explain" && place.whole) return frame(html`<${WholeModel} place=${place} visit=${(to, replace) => visit(explainAddress(to), replace)} toRun=${() => visit("run")} signature=${signature} />`);
   if (place.screen === "explain") return frame(html`<${ExplainScreen} place=${place} visit=${(to, replace) => visit(explainAddress(to), replace)} toRun=${() => visit("run")} signature=${signature} />`);
   if (place.screen === "run") return frame(html`<${RunScreen} project=${project} order=${order} reads=${reads} picked=${place.picked} of=${place.of} see=${(...to) => visit(runAddress(...to))}
-    calibrates=${place.calibrates} calibration=${place.calibration} form=${form} setForm=${setForm} setUp=${(name) => visit(setUpAddress("calibration", name))} estimates=${place.estimates} estimate=${(name) => visit(name === undefined ? "run/estimate" : setUpAddress("estimation", name))} seeResults=${(run) => visit(resultsAddress(run))} compare=${(runs) => visit(writeHash(runs).slice(1))} toStudy=${() => visit("scenarios")} search=${(name) => visit(findAddress(name))} open=${open} />`);
+    calibrates=${place.calibrates} calibration=${place.calibration} form=${form} setForm=${setForm} setUp=${(name) => visit(setUpAddress("calibration", name))} estimates=${place.estimates} estimate=${(name) => visit(name === undefined ? "run/estimate" : setUpAddress("estimation", name))}
+    validates=${place.validates} validate=${{ show: () => visit("run/validate"), setUp: () => visit("validation"), results: (run) => visit(`${resultsAddress(run)}&show=validation`) }} seeResults=${(run) => visit(resultsAddress(run))} compare=${(runs) => visit(writeHash(runs).slice(1))} toStudy=${() => visit("scenarios")} search=${(name) => visit(findAddress(name))} open=${open} />`);
   if (place.screen === "calibration") return frame(html`<${CalibrationPage} name=${place.name} signature=${signature} saved=${(made) => { setChanges(made); loadAll(); }}
     go=${(name) => visit(name === null ? runAddress("", "", "") : setUpAddress("calibration", name))} run=${(name) => visit(runAddress("", "", name))} toRuns=${() => visit("run")} />`);
+  if (place.screen === "validation") return frame(html`<${ValidationPage} signature=${signature} saved=${(made) => { setChanges(made); loadAll(); }}
+    run=${() => visit("run")} results=${(run) => visit(`${resultsAddress(run)}&show=validation`)} toZones=${() => visit("project/tables/zones")} toSummaries=${() => visit("summary")} />`);
   if (place.screen === "estimation" && place.one) return frame(html`<${SpecificationTerms} key=${`${place.name}|${place.one}`} name=${place.name} one=${place.one} id=${place.step} file=${place.file} signature=${signature}
     visit=${(id, file) => visit(setUpAddress("estimation", place.name, place.one, id, file))} back=${() => visit(setUpAddress("estimation", place.name))} model=${open} saved=${written} />`);
   if (place.screen === "estimation") return frame(html`<${EstimationPage} terms=${(one, step) => visit(setUpAddress("estimation", place.name, one, step))} toRun=${() => visit("run")} compare=${(runs) => visit(writeHash(runs).slice(1))} name=${place.name} signature=${signature} saved=${(made) => { setChanges(made); loadAll(); }}
@@ -399,7 +406,7 @@ function App() {
 }
 
 function Top({ project, problems, screen, setScreen, open, stopped, help }) {
-  const under = { calibration: "run", estimation: "run", summary: "results", against: "results" }[screen] || screen;  // where its way in is
+  const under = { calibration: "run", estimation: "run", validation: "run", summary: "results", against: "results" }[screen] || screen;  // where its way in is
   const tab = (id, name) => html`<button class="tab" aria-current=${under === id ? "page" : "false"} onClick=${() => setScreen(id)}>${name}</button>`;
   return html`<header class="top">
     <span class="mark" aria-hidden="true"></span><span class="brand">choicegraph</span><${Version} version=${project.version} commit=${project.commit} />

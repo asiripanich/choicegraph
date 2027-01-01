@@ -74,8 +74,7 @@ from .core.project import Project
 from .core.reporting.colour import mark, show
 from .core.reporting.progress import FILE as EVENTS, working
 from .core.reporting.words import few, note, problem, said, signed, ticked, warnings_as_notes
-from .core.saved import passes, review, runs, seeds, study_runs, why, why_words
-from .core.saved.against import nearest, read_against
+from .core.saved import passes, runs, seeds, why, why_words
 from .core.settings import calibration, extends, scenarios
 from .core.settings.options import check as check_options
 from .core.settings.project_decl import ProjectDecl
@@ -261,44 +260,27 @@ def cmd_compare(args) -> int:
             )
     if args.by and not args.benefits:
         raise SpecError("--by says what the groups of --benefits are of: give both")
-    from .core.compare_many import compare_many, write
+    from .core.compare_many import write
+    from .core.compare_runs import choose
     from .core.compare_table import lines
-    from .core.dashboard.board import Board
 
-    folders: dict[Path, str] = {}
-    for text in [args.run] if Path(args.run).exists() else filter(None, (t.strip() for t in args.run.split(","))):
-        folders.setdefault(runs.resolve_run(text, args.project).resolve(), text)
-    if not folders:
-        raise SpecError("name the runs to compare, such as dearer_driving,fast_transit")
-    if args.base:
-        base = runs.resolve_run(args.base, args.project).resolve()
-        of = dict.fromkeys(folders, base)
-    else:
-        of = _own_bases(folders)
-        base = next((b for b in of.values() if b not in folders), next(iter(of.values())))
-    if base in folders:
-        raise SpecError(f"{base} is the run itself; give --base another run, or leave {folders[base]} out")
-    names = {folder: runs.called(folder) for folder in (base, *folders, *of.values())}
-    if len(set(names.values())) < len(names):  # runs of two projects may have one name
-        names = {folder: str(folder) for folder in names}
-    first = next(iter(seeds.finished(base).values()), base) if seeds.is_seeds(base) else base
-    root = args.project or runs.project_of(first, runs.read(first))
-    models = args.models or args.segment is not None or len(folders) > 1 or any(map(study_runs.is_study, folders))
-    board = Board(root, {name: folder for folder, name in names.items()}, models)
-    asked, own = [names[f] for f in folders], {names[f]: names[b] for f, b in of.items() if b != base}
-    for folder in dict.fromkeys((base, *of.values(), *folders)):
-        for finding in review.findings(folder):
-            show(note(f"{names[folder]}: {finding.text}", "warning"))
+    one = Path(args.run).exists()
+    asked = [args.run] if one else [t.strip() for t in args.run.split(",") if t.strip()]
+    chosen = choose(asked, args.project, args.base, True if args.models or args.segment is not None else None)
+    for name, text in chosen.findings:
+        show(note(f"{name}: {text}", "warning"))
     if args.benefits:
         from .core.compare_benefits import compare_benefits
 
-        told, cannot = compare_benefits(board, names[base], asked, args.segment, args.by, args.anyway, own)
+        told, cannot = compare_benefits(
+            chosen.board, chosen.base, chosen.runs, args.segment, args.by, args.anyway, chosen.own
+        )
         show("\n".join(told))
         return 1 if cannot else 0
-    found = compare_many(board, names[base], asked, args.segment, args.anyway, own)
+    found = chosen.compared(args.segment, args.anyway)
     write(found)
     show("\n".join(lines(found)))
-    if not models:
+    if not chosen.models:
         show(f"\n{mark('quiet', 'what every model chose too: add')} {mark('next', '--models')}")
     return 1 if found.view.said["refused"] or found.view.said["cannot"] else 0
 
@@ -407,20 +389,6 @@ def cmd_compare_activitysim(args) -> int:
     report.write(found, folder, {**asked, "began": began, "seconds": round(time.time() - began, 1)})
     show("\n".join(report.lines(found, folder)))
     return int(found.unexplained)
-
-
-def _own_bases(folders: dict[Path, str]) -> dict[Path, Path]:
-    """The run that each of these runs, {folder: how it was given}, is compared with when nobody says which."""
-    out = {}
-    for folder, given in folders.items():
-        base = nearest(folder)
-        if base is None:
-            where = " or ".join(map(str, read_against(folder)))
-            raise SpecError(f"there is no base run at {where} to compare {given} with: run it, or give --base")
-        if base == folder:
-            raise SpecError(f"{folder} is the run itself; give --base another run, or leave {given} out")
-        out[folder] = base
-    return out
 
 
 def add_list(commands: argparse._SubParsersAction) -> None:
@@ -988,9 +956,9 @@ def cmd_ui(args) -> int:
 def add_mcp(commands: argparse._SubParsersAction) -> None:
     p = commands.add_parser(
         "mcp",
-        help="let an AI program on this computer, such as the Claude desktop app, read a project's totals, write scenarios and "
+        help="let an AI assistant on this computer, such as the Claude desktop app, read a project's totals, write scenarios and "
         "run them (Model Context Protocol; needs choicegraph[mcp])",
-        description="Let an AI program on this computer use a project: it reads totals, writes new scenarios and runs them. The program "
+        description="Let an AI assistant on this computer use a project: it reads totals, writes new scenarios and runs them. The program "
         "starts this command by itself; type it in a terminal to read how to connect one.",
     )
     p.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")

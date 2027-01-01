@@ -9,7 +9,7 @@ from typing import Any
 
 from choicegraph.extend import ExtensionStep, Library, SpecError, read_yaml
 
-from . import follow, roads, start, transit, users
+from . import follow, roads, start, transit, users, ways
 
 AEQUILIBRAE = (
     Library("aequilibrae", "AequilibraE", "choicegraph[aequilibrae]", mac_first="brew install libomp"),
@@ -95,6 +95,7 @@ STEPS = {
         libraries=AEQUILIBRAE,
         follows=("links", start.PATHS),
         follow=follow.on_a_road,
+        ways=ways.Ways,
         volumes="links.parquet",
     ),
     "free_flow": ExtensionStep(

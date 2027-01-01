@@ -1,5 +1,12 @@
-# The columns of road_links.parquet beyond the extension's from_node and to_node. ../../../loads.py makes them.
+# The columns of road_links.parquet and road_turns.parquet beyond the extension's from_node, via_node and to_node. ../../../loads.py makes
+# the links, and ../../../lights.py the turns at traffic lights that take longer. Minutes with nobody else on the road, by period.
 entities:
   links:
     key: link_id    # one row a direction
-    attrs: [km, empty_time, capacity, alpha, toll]
+    attrs: [km, empty_EA, empty_AM, empty_MD, empty_PM, empty_EV, capacity, alpha, toll]
+  turns:
+    key: turn_id
+    attrs: [wait_EA, wait_AM, wait_MD, wait_PM, wait_EV]
+  transit_segments:   # network.py makes them from the timetable
+    key: segment_id
+    attrs: [minutes_EA, minutes_AM, minutes_MD, minutes_PM, minutes_EV, headway_EA, headway_AM, headway_MD, headway_PM, headway_EV]

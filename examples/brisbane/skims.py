@@ -17,10 +17,12 @@ from choicegraph.omx import write_omx
 
 CORES = 4
 PERIODS = "EA", "AM", "MD", "PM", "EV"
-# The survey's 137,000 car trips took 3 minutes to get in, out and parked, and this many times the time on empty roads. The run of
-# calibrated/ starts from these times, and keeps only the night's: its own cars make the others
+# The survey's 137,000 car trips took 3 minutes to get in, out and parked. Before six in the morning they took NIGHT times what the map says
+# between the lights, and in the other periods SLOWER times what the same roads take with nobody else on them. The run of calibrated/ starts
+# from these times, and keeps only the night's: its own cars make the others
 IN_AND_OUT = 3
-SLOWER = {"EA": 1.14, "AM": 1.31, "MD": 1.24, "PM": 1.37, "EV": 1.14}
+NIGHT = 1.18
+SLOWER = {"EA": 1.0, "AM": 1.08, "MD": 1.03, "PM": 1.13, "EV": 1.0}
 WALK_KMH, TO_BUS, TO_TRAIN, CHANGE = 4.8, 1.2, 2.0, 0.5  # the farthest walks to a stop and between stops, in km
 FELT = {"walk": 2, "wait": 2, "transfer": 5}  # a minute's walk or wait feels like two on board, a change like five
 STATIONS = "train", "ferry"  # what people drive to
@@ -29,15 +31,19 @@ STATIONS = "train", "ferry"  # what people drive to
 DRIVE_FEELS = 4
 
 
-def car(links: pl.DataFrame, zones: np.ndarray) -> dict[str, np.ndarray]:
-    """Minutes and kilometres by car on empty roads, and the shortest distance on foot or by bike."""
-    column = lambda name: links[name].to_numpy().astype(np.float64)
-    ones = np.ones(links.height)
-    roads = r.Roads(
-        links["from_node"].to_numpy(), links["to_node"].to_numpy(), column("free_flow_time"), ones, ones, ones, zones
-    )
+def minutes(period: str) -> pl.Expr:
+    """The minutes of a link of the map with nobody else on it, the wait at its lights as it is in that period."""
+    return pl.col("free_flow_time") * NIGHT + pl.col(f"wait_{period}")
+
+
+def car(roads: pl.DataFrame, turns: pl.DataFrame, zones: np.ndarray, period: str) -> dict[str, np.ndarray]:
+    """Minutes and kilometres by car with nobody else on the roads that a run puts its traffic on (loads.py)."""
+    ones = np.ones(roads.height)
+    bends = r.Turns(*(turns[c].to_numpy() for c in ("from_node", "via_node", "to_node", f"wait_{period}")))
+    time = roads[f"empty_{period}"].to_numpy()
+    net = r.Roads(roads["from_node"].to_numpy(), roads["to_node"].to_numpy(), time, ones, ones, ones, zones, bends)
     driving = r.RoadClass("car", np.zeros((1, 1)), 0 * ones, 0 * ones > 0)
-    return r.skim(roads, driving, roads.time, {"time": roads.time, "distance": column("km")}, CORES)
+    return r.skim(net, driving, time, {"time": time, "distance": roads["km"].to_numpy()}, CORES)
 
 
 def on_foot(walks: pl.DataFrame, zones: np.ndarray) -> np.ndarray:
@@ -66,7 +72,9 @@ def lines(segments: pl.DataFrame, walks: pl.DataFrame, zones: np.ndarray):
         "boardings",
     ]
     for period in PERIODS:
-        found, _ = t.transit_skims(t.transit_graph(segments, period, near, zones, 0.5), how, measures, CORES)
+        found, _ = t.transit_skims(
+            t.transit_graph(t.in_period(segments, period), period, near, zones, 0.5), how, measures, CORES
+        )
         yield period, found
 
 
@@ -102,21 +110,28 @@ def through(drive: np.ndarray, ride: dict[str, np.ndarray], at: np.ndarray, back
     return {k: turn(np.where(goes, m, 0)) for k, m in out.items()}
 
 
-def make(zones: pl.DataFrame, links: pl.DataFrame, segments: pl.DataFrame, walks: pl.DataFrame, out: Path):
+def make(
+    zones: pl.DataFrame,
+    roads: pl.DataFrame,
+    turns: pl.DataFrame,
+    segments: pl.DataFrame,
+    walks: pl.DataFrame,
+    out: Path,
+):
     """Write the skims, compressed: a fifth of their size, with every number as it is."""
     ids = zones["zone_id"].to_numpy()
-    tables = ((name, np.round(m, 2).astype(np.float32)) for name, m in between(ids, links, segments, walks))
+    tables = ((name, np.round(m, 2).astype(np.float32)) for name, m in between(ids, roads, turns, segments, walks))
     write_omx(out, ids.astype(np.int32), tables, mapping="zone_id")
 
 
 def between(
-    ids: np.ndarray, links: pl.DataFrame, segments: pl.DataFrame, walks: pl.DataFrame
+    ids: np.ndarray, roads: pl.DataFrame, turns: pl.DataFrame, segments: pl.DataFrame, walks: pl.DataFrame
 ) -> Iterator[tuple[str, np.ndarray]]:
     """Every table between the zones `ids`, by its name, one after another."""
     began = time.time()
     say = lambda what: print(f"  {time.time() - began:5.0f} s  {what}", flush=True)
-    by_car = car(links, ids)
-    yield "CAR_DIST", by_car["distance"]
+    by_car = {period: car(roads, turns, ids, period) for period in PERIODS}
+    yield "CAR_DIST", by_car["EA"]["distance"]
     say("cars")
     yield "WALK_DIST", on_foot(walks, ids)
     say("feet")
@@ -124,7 +139,7 @@ def between(
     stops = np.union1d(trains["from_node"].to_numpy(), trains["to_node"].to_numpy())
     near = t.walks(walks, ids, stops, 60.0, 1.0, 0.0).access[0]  # zones with a station within a kilometre's walk
     stations = np.searchsorted(ids, np.unique(near))
-    drive = {period: by_car["time"] * slower for period, slower in SLOWER.items()}
+    drive = {period: by_car[period]["time"] * slower for period, slower in SLOWER.items()}
     rides = {}
     for period, m in lines(segments, walks, ids):
         yield f"CAR_TIME__{period}", drive[period]

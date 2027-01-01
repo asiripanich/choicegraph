@@ -366,7 +366,7 @@ tables that the extension declares and the project's `inputs:` fill:
 
 | table | a row is | columns |
 | --- | --- | --- |
-| `transit_segments` | a piece of a line between two nodes, in the line's order | `segment_id`, `line`, `type`, `seq` (from 0), `from_node`, `to_node`, `board` and `alight` (whether riders get on at `from_node` and off at `to_node`), `minutes`, and a `headway_<period>` (minutes between vehicles, 0 when it doesn't run) for each period, which the project declares; optionally `road_link` and `delay` (a bus on a street) |
+| `transit_segments` | a piece of a line between two nodes, in the line's order | `segment_id`, `line`, `type`, `seq` (from 0), `from_node`, `to_node`, `board` and `alight` (whether riders get on at `from_node` and off at `to_node`), `minutes`, and a `headway_<period>` (minutes between vehicles, 0 when it doesn't run) for each period, which the project declares; optionally `minutes_<period>`, where a ride takes longer at some times of day, and `road_link` and `delay` (a bus on a street) |
 | `walk_links` | a direction of a street or path people walk on | `walk_id`, `from_node`, `to_node`, `distance` (miles) |
 
 A zone is the node of its number. A rider walks from the zone to a stop within `access` miles, boards, rides, and
@@ -429,7 +429,7 @@ with: {matrices: drivers}
   `choicegraph compare` sums boardings, passenger hours and passenger distance from it.
 - With `by:`, `road_users.parquet` and `transit_users.parquet` hold who uses them: for each link or piece of a line, period, split (`by`) and group (`value`), the
   `vehicles`, or the `boardings` and `load`, and `sampled`, about how many trips of the run these are.
-- `paths.npz` holds the times that the paths of the last assignment were found at, which `road_users` reads.
+- `paths.npz` holds the times that the paths of the last assignment were found at. `road_users` reads them, and so does the app to draw [a household's car trips on the roads](../ui-roads.md#one-households-car-trips).
 
 `benchmarks/aequilibrae` runs ActivitySim's MTC example this way on MTC's 2015 roads, and
 `examples/mtc/loop` adds MTC's 2015 transit lines.

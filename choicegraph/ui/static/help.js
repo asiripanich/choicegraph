@@ -7,7 +7,7 @@ import { LookChoice } from "./look.js";
 import { TOPICS } from "./help-topics.js";
 
 const SITE = "https://cg.amarin.dev/";
-const SCREENS = { start: "First page", project: "Project", models: "Models", scenarios: "Scenarios", run: "Run", calibration: "Run", estimation: "Run", results: "Results", summary: "Results", against: "Results", explain: "Explain" };
+const SCREENS = { start: "First page", project: "Project", models: "Models", scenarios: "Scenarios", run: "Run", calibration: "Run", estimation: "Run", validation: "Run", results: "Results", summary: "Results", against: "Results", explain: "Explain" };
 
 // the screen that the address (placeFromHash in app.js) and the open tab of a step say, as the topics name it: SCREEN or SCREEN/PART.
 // look: what Results shows, "" for what they chose
@@ -16,7 +16,7 @@ export function placeOf(place, { tab = "", look = "", loop = false, arrange = fa
   if (screen === "models") return `models/${loop ? "loop" : arrange ? "arrange" : add ? "add" : tab || "table"}`;
   if (screen === "project") return `project/${place.page.split("/")[0]}`;
   if (screen === "scenarios") return place.finds ? "scenarios/find" : screen;
-  if (screen === "run") return place.calibrates ? "run/calibrate" : place.estimates ? "run/estimate" : screen;
+  if (screen === "run") return place.calibrates ? "run/calibrate" : place.estimates ? "run/estimate" : place.validates ? "run/validate" : screen;
   if (screen === "estimation") return place.one ? "estimation/terms" : screen;
   if (screen === "results") return look && look !== "chose" ? `results/${look}` : screen;
   if (screen === "explain") return place.whole ? "explain/model" : screen;

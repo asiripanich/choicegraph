@@ -15,6 +15,8 @@ first page, which opens and makes projects, has answers of its own (start.py).
     GET calibration?name=   what one would do: its targets, what it may move, the steps it runs again (calibrations.py)
     GET calibration/...     start, target, numbers, picked, setup: what the page that sets one up asks (calibration_setup.py)
     GET summary/...          start, shown: a summary, from what it can count to what it says of a run (summary_edit.py)
+    GET validation/...       state, setup, target, areas, surveys, results: the validation of the base run, from setting it up to
+                             what it found (validation_setup.py), and going: the comparison that the app started (validating.py)
     GET estimation/...      start, survey, numbers, picked, setup, plan, report, listed, specifications, pair, ahead, terms: an estimation, from setting it up to what it
                              found (estimation_setup.py), and going: the one that the app started (estimating.py)
     GET settings?page=  one page of the project's own settings: constants (pages.py)
@@ -65,6 +67,8 @@ first page, which opens and makes projects, has answers of its own (start.py).
                              (settings.py); page: answers that page of settings again
     POST calibration    one edit of a calibration's files: {op, name, ...} (calibration_edit.py)
     POST summary        one edit of the project's summaries: {op, name, summary} (summary_edit.py)
+    POST validation     one edit of the validation file and its CSVs: {op, measure, ...} (validation_edit.py)
+    POST validate       start `choicegraph validate`; {stop: true} stops it
     POST estimation     one edit of an estimation's files: {op, name, ...} (estimation_edit.py)
     POST estimate       start `choicegraph estimate` ({name, specification: one of its own}); {stop: true} stops it
     POST terms          one edit of a model as a specification has it, or that taken back: {estimation, specification, step, file, op, ...}
@@ -126,6 +130,8 @@ from . import (
     specification_terms,
     studying,
     summary_edit,
+    validation_edit,
+    validation_setup,
     vocabulary,
 )
 from .child import refuse_beside
@@ -269,6 +275,8 @@ class Answers:
             return calibration_setup.ask(ws, self.dashboard.board, rest, query)
         if first == "estimation":
             return estimation_setup.ask(ws, rest, query)
+        if first == "validation":
+            return validation_setup.ask(ws, self.dashboard.board, rest, query)
         if first == "find":
             return find.ask(ws, self.dashboard.board, rest, query)
         if first == "summary":
@@ -293,6 +301,10 @@ class Answers:
                 return estimation_edit.edit(ws, body)
             case "summary":
                 return summary_edit.edit(ws, body)
+            case "validation":
+                return validation_edit.edit(ws, body, self.dashboard.board)
+            case "validate":
+                return ws.validating.stop() if body.get("stop") else ws.validating.start()
             case "estimate":
                 return (
                     ws.estimating.stop()
