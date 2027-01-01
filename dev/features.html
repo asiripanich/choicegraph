@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3ba3e0d6723c4d5cb4fcb936855e5f1008d0bd2b">3ba3e0d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/809535d1264d6d98081fe39f8f1e5bfea2d7cf16">809535d</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -356,6 +356,7 @@
 <li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/compare.html">Compare runs and run a study</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/extend.html">Write an extension</a></li>
@@ -761,7 +762,7 @@
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">about_project</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>Hear when a <a class="reference internal" href="run-output.html#id1"><span class="std std-ref">finished run looks wrong</span></a></p></td>
-<td><p>○</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">cg.run</span></code>, <code class="docutils literal notranslate"><span class="pre">cg.compare</span></code></p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">run</span></code>, <code class="docutils literal notranslate"><span class="pre">compare</span></code></p></td>
 <td><p>✅ Results</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">results</span></code></p></td>
@@ -773,13 +774,13 @@
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">results</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>Compare one run with another</p></td>
-<td><p>○</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">cg.compare</span></code>, <code class="docutils literal notranslate"><span class="pre">RunComparison</span></code></p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">compare</span></code></p></td>
 <td><p>✅ Results</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">results</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p>Look at one group of people</p></td>
-<td><p>✅ <code class="docutils literal notranslate"><span class="pre">ChoiceLog</span></code></p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">cg.compare</span></code>, <code class="docutils literal notranslate"><span class="pre">ChoiceLog</span></code></p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">compare</span> <span class="pre">--segment</span></code></p></td>
 <td><p>✅ Results</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">results</span></code></p></td>
@@ -809,7 +810,7 @@
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">what_did_what</span></code></p></td>
 </tr>
 <tr class="row-odd"><td><p>See what roads and lines carry</p></td>
-<td><p>○</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">cg.compare</span></code></p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">compare</span></code></p></td>
 <td><p>✅ Results › Roads</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">network_map</span></code></p></td>
@@ -881,7 +882,7 @@
 <td><p>○</p></td>
 </tr>
 <tr class="row-odd"><td><p>See the time and memory of a run</p></td>
-<td><p>✅ <code class="docutils literal notranslate"><span class="pre">RunResult</span></code>, of a run just made</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">cg.compare</span></code>, <code class="docutils literal notranslate"><span class="pre">RunResult</span></code></p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">compare</span></code>, <code class="docutils literal notranslate"><span class="pre">list</span></code></p></td>
 <td><p>✅ Results › Run details</p></td>
 <td><p>○</p></td>
@@ -928,7 +929,7 @@
 <td><p>✕ it never changes the project</p></td>
 </tr>
 <tr class="row-even"><td><p>See how sure a forecast is</p></td>
-<td><p>○</p></td>
+<td><p>✅ <code class="docutils literal notranslate"><span class="pre">cg.study</span></code>, <code class="docutils literal notranslate"><span class="pre">cg.load_study</span></code>, <code class="docutils literal notranslate"><span class="pre">StudyResult</span></code></p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">study</span></code>, <code class="docutils literal notranslate"><span class="pre">run</span> <span class="pre">--seeds</span></code></p></td>
 <td><p>✅ Scenarios</p></td>
 <td><p>✅ <code class="docutils literal notranslate"><span class="pre">run_scenario</span></code>, with several seeds</p></td>

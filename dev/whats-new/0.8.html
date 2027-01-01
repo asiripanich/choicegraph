@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3ba3e0d6723c4d5cb4fcb936855e5f1008d0bd2b">3ba3e0d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/809535d1264d6d98081fe39f8f1e5bfea2d7cf16">809535d</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -356,6 +356,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="../api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/compare.html">Compare runs and run a study</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/step.html">Write your own step</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/extend.html">Write an extension</a></li>
@@ -484,6 +485,25 @@ differ.</p>
 <p>A table of your project has a row for each such turn, and the wait may differ by time of day. The travel times that people choose by have it too.</p>
 <p><strong>Try it:</strong> <a class="reference internal" href="../extensions/aequilibrae.html#turns"><span class="std std-ref">Turns</span></a>.</p>
 </section>
+<section id="results-as-tables-in-your-notebook">
+<h2>Results as tables in your notebook<a class="headerlink" href="#results-as-tables-in-your-notebook" title="Link to this heading">¶</a></h2>
+<p>Compare runs, or run a study, from Python. What comes back are tables, ready to filter and draw: every run in one, each change with its range.</p>
+<div class="cg-clips">
+<figure class="cg-clip">
+<a href="../api/compare.html" data-video="https://raw.githubusercontent.com/asiripanich/choicegraph/cae7df12902b6808583e70b1c372843787316201/videos/tables-in-python.mp4" aria-label="Play the video: Results as tables in your notebook, 1:01">
+<img src="../_static/video/tables-in-python.jpg" alt="" width="1280" height="720" loading="lazy"></a>
+<figcaption><strong>Results as tables in your notebook</strong> <span>1:01</span></figcaption></figure>
+</div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">choicegraph</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">cg</span>
+
+<span class="n">found</span> <span class="o">=</span> <span class="n">cg</span><span class="o">.</span><span class="n">compare</span><span class="p">(</span><span class="s2">"my_city"</span><span class="p">,</span> <span class="p">[</span><span class="s2">"dearer_driving"</span><span class="p">,</span> <span class="s2">"free_transit"</span><span class="p">])</span>
+<span class="n">found</span><span class="o">.</span><span class="n">summaries</span><span class="p">[</span><span class="s2">"trips_by_mode_count"</span><span class="p">]</span>
+
+<span class="n">cg</span><span class="o">.</span><span class="n">study</span><span class="p">(</span><span class="s2">"my_city"</span><span class="p">,</span> <span class="s2">"fuel_and_time"</span><span class="p">)</span><span class="o">.</span><span class="n">totals</span>
+</pre></div>
+</div>
+<p><strong>Try it:</strong> <a class="reference internal" href="../api/compare.html"><span class="std std-doc">Compare runs and run a study</span></a>.</p>
+</section>
 <section id="validate-your-base-model">
 <h2>Validate your base model<a class="headerlink" href="#validate-your-base-model" title="Link to this heading">¶</a></h2>
 <p>Calibration moves a model until it matches some numbers, so matching them again proves little. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">validate</span></code> compares the saved base run with shares from a census or a survey and with traffic counts
@@ -562,6 +582,7 @@ differ. The range is of chance alone, not of errors in the coefficients or input
 <li><a class="reference internal" href="#">What's new in 0.8</a><ul>
 <li><a class="reference internal" href="#check-your-data-in-the-app">Check your data in the app</a></li>
 <li><a class="reference internal" href="#turns-that-take-time">Turns that take time</a></li>
+<li><a class="reference internal" href="#results-as-tables-in-your-notebook">Results as tables in your notebook</a></li>
 <li><a class="reference internal" href="#validate-your-base-model">Validate your base model</a></li>
 <li><a class="reference internal" href="#ask-how-sure-a-forecast-is">Ask how sure a forecast is</a></li>
 </ul>

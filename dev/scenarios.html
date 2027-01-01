@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3ba3e0d6723c4d5cb4fcb936855e5f1008d0bd2b">3ba3e0d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/809535d1264d6d98081fe39f8f1e5bfea2d7cf16">809535d</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -356,6 +356,7 @@
 <li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/compare.html">Compare runs and run a study</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/extend.html">Write an extension</a></li>
@@ -670,7 +671,7 @@ it came from. <code class="docutils literal notranslate"><span class="pre">statu
 <p>The run is saved to <code class="docutils literal notranslate"><span class="pre">runs/dearer_driving/</span></code>, unless <code class="docutils literal notranslate"><span class="pre">--name</span></code> gives another name. <a class="reference internal" href="run-output.html#the-folder"><span class="std std-ref">Its <code class="docutils literal notranslate"><span class="pre">config/</span></code></span></a> keeps a copy of the
 scenario file, its CSVs and its specs, so you can edit the scenario and still read the old run.</p>
 <p>In Python, <code class="docutils literal notranslate"><span class="pre">choicegraph.run(folder,</span> <span class="pre">scenario=&quot;dearer_driving&quot;)</span></code> runs it the same way, and
-<code class="docutils literal notranslate"><span class="pre">choicegraph.open(folder,</span> <span class="pre">scenario=&quot;dearer_driving&quot;)</span></code> opens the project with the scenario applied, whose <code class="docutils literal notranslate"><span class="pre">save()</span></code> writes to the same folder.</p>
+<code class="docutils literal notranslate"><span class="pre">choicegraph.open(folder,</span> <span class="pre">scenario=&quot;dearer_driving&quot;)</span></code> opens the project with the scenario applied, whose <code class="docutils literal notranslate"><span class="pre">save()</span></code> writes to the same folder. <code class="docutils literal notranslate"><span class="pre">choicegraph.compare(folder,</span> <span class="pre">[&quot;dearer_driving&quot;])</span></code> gives <a class="reference internal" href="api/compare.html"><span class="std std-doc">the comparison as tables</span></a>.</p>
 <p id="a-file-that-is-not-in-scenarios"><code class="docutils literal notranslate"><span class="pre">--scenario</span></code> also takes the path of a scenario file, which ends in <code class="docutils literal notranslate"><span class="pre">.yaml</span></code>. So a script can write many scenarios and keep them out of the project's own.</p>
 <details>
 <summary>A file that is not in <code>scenarios/</code></summary>

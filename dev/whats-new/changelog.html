@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3ba3e0d6723c4d5cb4fcb936855e5f1008d0bd2b">3ba3e0d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/809535d1264d6d98081fe39f8f1e5bfea2d7cf16">809535d</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -356,6 +356,7 @@
 <li class="toctree-l1"><a class="reference internal" href="../extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
 <li class="toctree-l1 has-children"><a class="reference internal" href="../api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
 <li class="toctree-l2"><a class="reference internal" href="../api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/compare.html">Compare runs and run a study</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/model.html">Compute one model</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/step.html">Write your own step</a></li>
 <li class="toctree-l2"><a class="reference internal" href="../api/extend.html">Write an extension</a></li>
@@ -489,6 +490,13 @@ stops move, and vehicle miles fall by 0.2%. A full copy of the starter needs the
 <ul class="simple">
 <li><p><strong>Turns can take time or be banned.</strong> <code class="docutils literal notranslate"><span class="pre">turns:</span> <span class="pre">{minutes:</span> <span class="pre">...,</span> <span class="pre">banned:</span> <span class="pre">...}</span></code> in <code class="docutils literal notranslate"><span class="pre">aequilibrae.assign</span></code> and <code class="docutils literal notranslate"><span class="pre">aequilibrae.free_flow</span></code> names columns of a new table, <code class="docutils literal notranslate"><span class="pre">turns</span></code>, such as the wait to turn across the traffic. Drivers choose their paths by it, and the time skims have it (<a class="reference internal" href="../extensions/aequilibrae.html#turns"><span class="std std-ref">Turns</span></a>).</p></li>
 <li><p><strong>An empty road can take another time in each period.</strong> <code class="docutils literal notranslate"><span class="pre">{period}</span></code> works in the column names of <code class="docutils literal notranslate"><span class="pre">links:</span></code> and <code class="docutils literal notranslate"><span class="pre">bpr:</span></code> too, such as <code class="docutils literal notranslate"><span class="pre">time:</span> <span class="pre">&quot;time_{period}&quot;</span></code>.</p></li>
+</ul>
+</section>
+<section id="python">
+<h3>Python<a class="headerlink" href="#python" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>Compare runs and run a study from Python, with tables as the result.</strong> <code class="docutils literal notranslate"><span class="pre">cg.compare(&quot;my_city&quot;,</span> <span class="pre">[&quot;dearer_driving&quot;,</span> <span class="pre">&quot;free_transit&quot;])</span></code> puts saved runs beside their base and gives every table of <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code> as a Polars data frame, all runs in one.
+<code class="docutils literal notranslate"><span class="pre">cg.study(&quot;my_city&quot;,</span> <span class="pre">&quot;fuel_and_time&quot;)</span></code> makes the runs of a study, or those that are missing, and gives its ranges, effects and values; <code class="docutils literal notranslate"><span class="pre">cg.load_study</span></code> opens one that ran (<a class="reference internal" href="../api/compare.html"><span class="std std-doc">Compare runs and run a study</span></a>).</p></li>
 </ul>
 </section>
 <section id="commands">
@@ -2353,8 +2361,8 @@ of 3.4 KB.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">import</span> <span class="pre">activitysim</span></code> takes about a quarter to a third of the time.</p></li>
 </ul>
 </section>
-<section id="python">
-<h3>Python<a class="headerlink" href="#python" title="Link to this heading">¶</a></h3>
+<section id="id21">
+<span id="python-1"></span><h3>Python<a class="headerlink" href="#id21" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p>For steps and kinds: <code class="docutils literal notranslate"><span class="pre">step.record(result,</span> <span class="pre">name)</span></code> logs choices (<code class="docutils literal notranslate"><span class="pre">step.log.record</span></code> is gone, and in a step <code class="docutils literal notranslate"><span class="pre">lint</span></code> and the run say so), and <code class="docutils literal notranslate"><span class="pre">step.team</span></code>, <code class="docutils literal notranslate"><span class="pre">step.streams</span></code>,
 <code class="docutils literal notranslate"><span class="pre">step.declarations</span></code>, <code class="docutils literal notranslate"><span class="pre">step.key(table)</span></code>, <code class="docutils literal notranslate"><span class="pre">step.outputs</span></code>, <code class="docutils literal notranslate"><span class="pre">step.rederive(...)</span></code>, <code class="docutils literal notranslate"><span class="pre">step.other_step(name)</span></code>, <code class="docutils literal notranslate"><span class="pre">step.sandbox()</span></code>,
@@ -2386,8 +2394,8 @@ runs on.</p></li>
 </ul>
 </section>
 </section>
-<section id="id21">
-<span id="010-2026-12-25"></span><h2>0.1.0 (2026-12-25)<a class="headerlink" href="#id21" title="Link to this heading">¶</a></h2>
+<section id="id22">
+<span id="010-2026-12-25"></span><h2>0.1.0 (2026-12-25)<a class="headerlink" href="#id22" title="Link to this heading">¶</a></h2>
 <p>First release on PyPI. Python 3.11 and newer, tested on 3.11 to 3.14.</p>
 <section id="projects">
 <h3>Projects<a class="headerlink" href="#projects" title="Link to this heading">¶</a></h3>
@@ -2416,8 +2424,8 @@ the trips settle.</p></li>
 <li><p>Your own steps, in Python: a function in the project, or a pip package that imports from <code class="docutils literal notranslate"><span class="pre">choicegraph.extend</span></code>.</p></li>
 </ul>
 </section>
-<section id="id22">
-<span id="runs-3"></span><h3>Runs<a class="headerlink" href="#id22" title="Link to this heading">¶</a></h3>
+<section id="id23">
+<span id="runs-3"></span><h3>Runs<a class="headerlink" href="#id23" title="Link to this heading">¶</a></h3>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">--memory</span> <span class="pre">16</span></code> keeps a run inside a memory budget by running households in blocks, and <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> runs N blocks at
 once. The choices are the same as in one piece.</p></li>
@@ -2516,6 +2524,7 @@ the steps depend on each other and what an edit made stale.</p></li>
 <li><a class="reference internal" href="#results-that-change">Results that change</a></li>
 <li><a class="reference internal" href="#the-app-and-the-ai-chat">The app and the AI chat</a></li>
 <li><a class="reference internal" href="#roads-and-transit">Roads and transit</a></li>
+<li><a class="reference internal" href="#python">Python</a></li>
 <li><a class="reference internal" href="#commands">Commands</a></li>
 </ul>
 </li>
@@ -2600,13 +2609,13 @@ the steps depend on each other and what an edit made stale.</p></li>
 <li><a class="reference internal" href="#fixed">Fixed</a></li>
 <li><a class="reference internal" href="#checks">Checks</a></li>
 <li><a class="reference internal" href="#faster">Faster</a></li>
-<li><a class="reference internal" href="#python">Python</a></li>
+<li><a class="reference internal" href="#id21">Python</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#id21">0.1.0 (2026-12-25)</a><ul>
+<li><a class="reference internal" href="#id22">0.1.0 (2026-12-25)</a><ul>
 <li><a class="reference internal" href="#projects">Projects</a></li>
 <li><a class="reference internal" href="#models">Models</a></li>
-<li><a class="reference internal" href="#id22">Runs</a></li>
+<li><a class="reference internal" href="#id23">Runs</a></li>
 <li><a class="reference internal" href="#checks-and-questions">Checks and questions</a></li>
 <li><a class="reference internal" href="#known-limits">Known limits</a></li>
 </ul>
