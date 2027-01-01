@@ -709,6 +709,18 @@ On a terminal it draws one screen and keeps it up to date:
 In a file or a pipe it prints [a row for each step](run-output.md#the-time-and-memory-of-each-step) instead. Either way those rows are in
 `run.log`, in [the run's folder](run-output.md).
 
+**Compiled kernels.** Before its first step, a run makes sure that the [compiled kernels](performance.md#compiled-kernels) of its models are
+ready. It only compiles the ones that the cache lacks:
+
+| the run | what happens to the kernels |
+| --- | --- |
+| the first run, or after a model's rules change | the missing kernels compile in the background while the data loads; the run waits for them before its first step |
+| any later run | they are loaded from the cache, and nothing compiles |
+| `--from` (carrying on from a checkpoint) | the same as any run |
+| `--no-compile` | nothing compiles ahead; a kernel compiles when a step first needs it |
+
+[`choicegraph compile`](#compile) does the compiling ahead of time, without a run.
+
 **What to run**
 
 | option | meaning |
