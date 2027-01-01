@@ -525,6 +525,17 @@ VIDEOS = (
         group="videos-app",
     ),
     Video(
+        "open-folder",
+        "Open the folder of your project",
+        "0:39",
+        "ui-project",
+        "One click on the folder beside the project's name opens it in Finder, File Explorer or the file manager of Linux.",
+        "Recorded on Linux with the development version, January 2027",
+        commit="b30304170e03e69652e565b4c9d24ff206331ad0",
+        section="#open-the-projects-folder",
+        group="videos-app",
+    ),
+    Video(
         "app-model",
         "Change the rules, nests and options of a model",
         "0:53",

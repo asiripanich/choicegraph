@@ -482,11 +482,12 @@ class Workspace:
 
     # ------------------------------------------------------------------ answers
     def project(self) -> dict:
-        from . import getting
+        from . import getting, own_folder
 
         s = self.state()
         out: dict = {
             "root": str(self.root),
+            "folder": own_folder.said(self.root),
             "name": self.root.name,
             "error": s.error,
             "signature": _stamp(s.signature, s.lacks),

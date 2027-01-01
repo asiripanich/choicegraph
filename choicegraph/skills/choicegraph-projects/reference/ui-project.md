@@ -165,3 +165,14 @@ Every setting of the app is a line in one of these files, and this page shows th
 - A file with a mistake from before does not stop you: mend it here, and the app goes on.
 
 Python files can only be read here.
+
+### Open the project's folder
+
+Your inputs, models and runs are files in one folder. Click the folder beside the project's name, on any screen, to open it in Finder, File Explorer or the file manager of Linux:
+
+
+![The top of the app: a folder button beside the project's name](https://cg.amarin.dev/stable/_images/ui-open-folder.png)
+
+**Settings files** has the same button with the path beside it. It opens the project that you are in and nothing else. In a narrow window only **Settings files** has it.
+
+Where the app runs on another computer, it can't open a window on yours, so it shows the path and **Copy path**.
