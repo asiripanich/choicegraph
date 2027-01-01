@@ -5129,6 +5129,14 @@ def test_car_trips_go_along_the_roads_when_asked(lived, page, tmp_path, monkeypa
         sees(page, "1% took ways that are not drawn", ".hh-panel")
         go(page, app, address("base", day_project.FAMILY, 0, "trip_mode_choice:7103"))
         sees(page, "the roads that all drivers between the two zones took", ".hh-panel")
+        # a household with no car trip: the switch says so, and keeps what was picked
+        go(page, app, address("base", day_project.AT_HOME))
+        if not switch.is_visible():
+            layers.click()
+        sees(page, "This household has no car trips", ".zm-layers")
+        assert switch.is_disabled() and switch.is_checked()
+        go(page, app, address("base", day_project.FAMILY, 0, "trip_mode_choice:7103"))
+        sees(page, "the roads that all drivers between the two zones took", ".hh-panel")
         if not switch.is_visible():
             layers.click()
         switch.uncheck()
