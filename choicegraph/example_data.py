@@ -13,6 +13,7 @@ SCRIPTS = {
     "transit": "benchmarks/aequilibrae/transit.py",  # CACHE FOLDER
     "activitysim": "examples/activitysim/data.py",  # MODEL PROJECT
     "brisbane": "examples/brisbane/survey_data.py",  # PROJECT
+    "brisbane-tasha": "examples/brisbane/survey_data.py",  # PROJECT
 }
 
 
@@ -21,7 +22,7 @@ def main(argv: list[str]) -> None:
         raise SystemExit(f"name one of {', '.join(SCRIPTS)}")
     script = shipped(SCRIPTS[argv[0]])
     sys.path.insert(0, str(script.parent))  # the scripts import those beside them
-    sys.argv = [str(script), *argv[1:]]
+    sys.argv = [str(script), *argv[1:], *(["tasha"] if argv[0] == "brisbane-tasha" else [])]
     runpy.run_path(str(script), run_name="__main__")
 
 

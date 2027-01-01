@@ -21,3 +21,7 @@ inputs:
   turns: null
   transit_segments: null
   walk_links: null
+fetch:   # beside those of ../project
+  the tables that a day is drawn from:   # 9 MB, out of the archive that ../survey/project.yaml names
+    files: [bound_begins, bound_ends, errand_run, in_the_car, joint_begins, joint_front, joint_lasts, joint_more, joint_what, own_begins, own_lasts, own_where, school_run_back, school_run_there]
+    command: "{python} -m choicegraph.example_data brisbane-tasha {here}"

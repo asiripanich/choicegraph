@@ -6,6 +6,7 @@
 #   group         the heading in the app       needs   a Python package that a run needs and choicegraph does not install
 #   folder        the project, from the repository's root; what it extends comes with it
 #   also          {folder in the new project: folder of the repository}, copied as they are
+#   without       [file or folder of the new project] that the copy is not to have, of what it extends
 #   write         {file of the new project: its text}
 #   replace       {files of the new project: {text: text}}, what differs now that the folders lie otherwise
 #   activitysim   the model of examples/activitysim whose data a command brings (examples/activitysim/data.py)
@@ -49,6 +50,19 @@ examples:
               files: [../survey/inputs/households, ../survey/inputs/persons, ../survey/inputs/tours, ../survey/inputs/trips, ../survey/inputs/joint_tour_participants, ../calibrations/homes/cars.csv]
               command: "{python} -m choicegraph.example_data brisbane {here}"
       estimations/*/estimation.yaml: {"survey: ../../../survey": "survey: ../../survey"}
+  brisbane-tasha:
+    title: Brisbane, the TASHA way
+    group: From open data
+    says: "To learn from: each home plans its day together, and shares the car, as in Toronto's TASHA model. For a forecast use Brisbane, with road traffic."
+    mb: 540
+    folder: examples/brisbane/tasha
+    # what it extends brings calibrations, estimations and a study of the main model, and its own calibrations need targets that
+    # are not downloaded. Its day planner does not read the school's hours or walk_to_school_km for who drives a child
+    without: [calibrations, estimations, studies, scenarios/high_schools_later.yaml, scenarios/walk_to_school.yaml]
+    replace:
+      project.yaml:
+        "../../project/inputs/": ""
+        "../project/inputs/": "inputs/"
   bay-area-roads:
     title: Bay Area, with road traffic
     group: From open data

@@ -28,6 +28,7 @@ class Example:
     also: Mapping[str, str] = field(default_factory=dict)
     write: Mapping[str, str] = field(default_factory=dict)
     replace: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
+    without: tuple[str, ...] = ()
     activitysim: str = ""
 
 
@@ -65,6 +66,8 @@ def copy_into(example: Example, folder: Path) -> None:
         _add_activitysim(example.activitysim, folder)
     else:
         copy_whole(source, folder)
+    for part in example.without:
+        shutil.rmtree(folder / part) if (folder / part).is_dir() else (folder / part).unlink()
     for to, part in example.also.items():
         shutil.copytree(shipped(part), folder / to, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
     for name, body in example.write.items():
