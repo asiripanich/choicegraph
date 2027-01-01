@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/e196a7077bcd8db37e4a628faf7dfffd488ea293">e196a70</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/3bc7d62cedd179cb257d2195393b1a63f0bdba62">3bc7d62</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -458,7 +458,7 @@
           <section class="tex2jax_ignore mathjax_ignore" id="match-with-activitysim">
 <h1>Match with ActivitySim<a class="headerlink" href="#match-with-activitysim" title="Link to this heading">¶</a></h1>
 <p><strong>With the Bay Area's model, the <a class="reference internal" href="extensions/activitysim/index.html"><span class="std std-doc">MTC starter project</span></a>, choicegraph 0.7.0 makes the same choices as ActivitySim 1.6.0, but for faults of ActivitySim's own that we know of.</strong> Three
-checks show it, from the closest to the widest. To check a project of your
+checks show it, from the closest to the widest. <a class="reference internal" href="#san-diego-s-model">San Diego's model</a> had two of them. To check a project of your
 own, see <a class="reference internal" href="import-check.html#check-that-it-chooses-the-same"><span class="std std-ref">Check that it chooses the same</span></a>.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
@@ -528,7 +528,7 @@ chooser, and compares each choice. If the specs and the code agree, every choice
 <text x="208" y="197" fill="var(--cg-ink, #1f1a2e)">joint tour frequency</text>
 <text x="208" y="215">2 of 6,505 differ</text>
 <rect x="376" y="178" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
-<text x="388" y="197" fill="var(--cg-ink, #1f1a2e)">joint tour composition</text>
+<text x="388" y="197" fill="var(--cg-ink, #1f1a2e)">joint tour</text>
 <text x="388" y="215">585 the same</text>
 <rect x="556" y="178" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
 <text x="568" y="197" fill="var(--cg-ink, #1f1a2e)">joint tour participation</text>
@@ -765,6 +765,266 @@ over 3 standard errors, 50 over 4, 30 over 5 and 19 over 8, before the four caus
 11.05%, single ride-hail 3.70% against 4.07%, two-person car 18.51% against 18.86%.</p>
 </details>
 </section>
+<section id="san-diego-s-model">
+<span id="san-diegos-model"></span><h2>San Diego's model<a class="headerlink" href="#san-diego-s-model" title="Link to this heading">¶</a></h2>
+<p>The <a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/choicegraph/extensions/activitysim/projects/sandag">SANDAG starter project</a>
+(ABM3, 41 models with a choice to compare) had two of the checks, against ActivitySim 1.6.0 on the small sample of SANDAG's example:
+55,269 households in 874 zones, repeated up to 100,000. They ran on 1 January 2027, with the development version after 0.7.0.
+Workplace shadow pricing was off in choicegraph, as it <a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/choicegraph/extensions/activitysim/projects/sandag#workplace-shadow-pricing">moves nobody</a> in ActivitySim's run of the example.</p>
+<section id="same-random-draws-1-500-households">
+<span id="same-random-draws-1500-households"></span><h3>Same random draws, 1,500 households<a class="headerlink" href="#same-random-draws-1-500-households" title="Link to this heading">¶</a></h3>
+<div class="cg-figure">
+<svg role="img" aria-label="The 41 models of the SANDAG starter. In 37 every choice is ActivitySim&#x27;s. Four differ - school escorting in 3 of 1,178 choices, and workplace location, joint tour frequency and at-work subtour destination in 1 choice each." xmlns="http://www.w3.org/2000/svg" viewBox="0 0 744 698" font-family="Inter, system-ui, sans-serif" font-size="12" fill="var(--cg-mid, #5e596b)">
+<rect width="744" height="698" rx="6" fill="var(--cg-paper, #ffffff)"/>
+<text class="cg-title" x="16" y="24">Same random draws: does each model choose what ActivitySim chose?</text>
+<rect x="16" y="40" width="12" height="12" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="34" y="51">every choice is the same</text>
+<rect x="236" y="40" width="12" height="12" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="254" y="51">a few differ: the table says why</text>
+<rect x="16" y="66" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="28" y="85" fill="var(--cg-ink, #1f1a2e)">av ownership</text>
+<text x="28" y="103">1,500 the same</text>
+<rect x="196" y="66" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="208" y="85" fill="var(--cg-ink, #1f1a2e)">auto ownership</text>
+<text x="208" y="103">1,500 the same</text>
+<rect x="376" y="66" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="388" y="85" fill="var(--cg-ink, #1f1a2e)">work from home</text>
+<text x="388" y="103">1,510 the same</text>
+<rect x="556" y="66" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="568" y="85" fill="var(--cg-ink, #1f1a2e)">external worker identification</text>
+<text x="568" y="103">1,380 the same</text>
+<rect x="16" y="122" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="28" y="141" fill="var(--cg-ink, #1f1a2e)">school location</text>
+<text x="28" y="159">244 the same</text>
+<rect x="196" y="122" width="4" height="48" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="208" y="141" fill="var(--cg-ink, #1f1a2e)">workplace location</text>
+<text x="208" y="159">1 of 1,367 differ</text>
+<rect x="376" y="122" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="388" y="141" fill="var(--cg-ink, #1f1a2e)">transit pass subsidy</text>
+<text x="388" y="159">1,353 the same</text>
+<rect x="556" y="122" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="568" y="141" fill="var(--cg-ink, #1f1a2e)">transit pass ownership</text>
+<text x="568" y="159">2,397 the same</text>
+<rect x="16" y="178" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="28" y="197" fill="var(--cg-ink, #1f1a2e)">vehicle type choice</text>
+<text x="28" y="215">1,614 the same</text>
+<rect x="196" y="178" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="208" y="197" fill="var(--cg-ink, #1f1a2e)">scale operating cost</text>
+<text x="208" y="215">1,614 the same</text>
+<rect x="376" y="178" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="388" y="197" fill="var(--cg-ink, #1f1a2e)">transponder ownership</text>
+<text x="388" y="215">1,500 the same</text>
+<rect x="556" y="178" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="568" y="197" fill="var(--cg-ink, #1f1a2e)">free parking</text>
+<text x="568" y="215">1,380 the same</text>
+<rect x="16" y="234" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="28" y="253" fill="var(--cg-ink, #1f1a2e)">telecommute frequency</text>
+<text x="28" y="271">1,380 the same</text>
+<rect x="196" y="234" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="208" y="253" fill="var(--cg-ink, #1f1a2e)">telecommute status</text>
+<text x="208" y="271">1,510 the same</text>
+<rect x="376" y="234" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="388" y="253" fill="var(--cg-ink, #1f1a2e)">cdap</text>
+<text x="388" y="271">3,897 the same</text>
+<rect x="556" y="234" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="568" y="253" fill="var(--cg-ink, #1f1a2e)">mandatory tour frequency</text>
+<text x="568" y="271">1,630 the same</text>
+<rect x="16" y="290" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="28" y="309" fill="var(--cg-ink, #1f1a2e)">mandatory tour scheduling</text>
+<text x="28" y="327">876 the same</text>
+<rect x="196" y="290" width="4" height="48" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="208" y="309" fill="var(--cg-ink, #1f1a2e)">school escorting</text>
+<text x="208" y="327">3 of 1,178 differ</text>
+<rect x="376" y="290" width="4" height="48" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="388" y="309" fill="var(--cg-ink, #1f1a2e)">joint tour frequency</text>
+<text x="388" y="327">1 of 127 differ</text>
+<rect x="556" y="290" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="568" y="309" fill="var(--cg-ink, #1f1a2e)">external joint tour identification</text>
+<text x="568" y="327">166 the same</text>
+<rect x="16" y="346" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="28" y="365" fill="var(--cg-ink, #1f1a2e)">joint tour participation</text>
+<text x="28" y="383">444 the same</text>
+<rect x="196" y="346" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="208" y="365" fill="var(--cg-ink, #1f1a2e)">joint tour destination</text>
+<text x="208" y="383">163 the same</text>
+<rect x="376" y="346" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="388" y="365" fill="var(--cg-ink, #1f1a2e)">external joint tour destination</text>
+<text x="388" y="383">3 the same</text>
+<rect x="556" y="346" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="568" y="365" fill="var(--cg-ink, #1f1a2e)">joint tour scheduling</text>
+<text x="568" y="383">166 the same</text>
+<rect x="16" y="402" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="28" y="421" fill="var(--cg-ink, #1f1a2e)">other tour frequency</text>
+<text x="28" y="439">5,121 the same</text>
+<rect x="196" y="402" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="208" y="421" fill="var(--cg-ink, #1f1a2e)">external other identification</text>
+<text x="208" y="439">2,027 the same</text>
+<rect x="376" y="402" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="388" y="421" fill="var(--cg-ink, #1f1a2e)">other tour destination</text>
+<text x="388" y="439">1,899 the same</text>
+<rect x="556" y="402" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="568" y="421" fill="var(--cg-ink, #1f1a2e)">external other destination</text>
+<text x="568" y="439">43 the same</text>
+<rect x="16" y="458" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="28" y="477" fill="var(--cg-ink, #1f1a2e)">other tour scheduling</text>
+<text x="28" y="495">2,027 the same</text>
+<rect x="196" y="458" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="208" y="477" fill="var(--cg-ink, #1f1a2e)">vehicle allocation</text>
+<text x="208" y="495">9,207 the same</text>
+<rect x="376" y="458" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="388" y="477" fill="var(--cg-ink, #1f1a2e)">tour mode choice</text>
+<text x="388" y="495">3,069 the same</text>
+<rect x="556" y="458" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="568" y="477" fill="var(--cg-ink, #1f1a2e)">atwork subtour frequency</text>
+<text x="568" y="495">772 the same</text>
+<rect x="16" y="514" width="4" height="48" rx="2" fill="var(--cg-focus, #6d28e8)"/>
+<text x="28" y="533" fill="var(--cg-ink, #1f1a2e)">atwork subtour destination</text>
+<text x="28" y="551">1 of 251 differ</text>
+<rect x="196" y="514" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="208" y="533" fill="var(--cg-ink, #1f1a2e)">atwork subtour scheduling</text>
+<text x="208" y="551">251 the same</text>
+<rect x="376" y="514" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="388" y="533" fill="var(--cg-ink, #1f1a2e)">atwork subtour mode choice</text>
+<text x="388" y="551">251 the same</text>
+<rect x="556" y="514" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="568" y="533" fill="var(--cg-ink, #1f1a2e)">stop frequency</text>
+<text x="568" y="551">3,320 the same</text>
+<rect x="16" y="570" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="28" y="589" fill="var(--cg-ink, #1f1a2e)">trip purpose</text>
+<text x="28" y="607">2,392 the same</text>
+<rect x="196" y="570" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="208" y="589" fill="var(--cg-ink, #1f1a2e)">trip destination</text>
+<text x="208" y="607">2,392 the same</text>
+<rect x="376" y="570" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="388" y="589" fill="var(--cg-ink, #1f1a2e)">trip scheduling</text>
+<text x="388" y="607">8,847 the same</text>
+<rect x="556" y="570" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="568" y="589" fill="var(--cg-ink, #1f1a2e)">trip mode choice</text>
+<text x="568" y="607">9,054 the same</text>
+<rect x="16" y="626" width="4" height="48" rx="2" fill="var(--cg-rest-soft, #d0ccd9)"/>
+<text x="28" y="645" fill="var(--cg-ink, #1f1a2e)">parking location choice</text>
+<text x="28" y="663">1,654 the same</text>
+</svg>
+</div>
+<p>81,470 of 81,476 choices are the same. The other six:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Model</p></th>
+<th class="head"><p>What differs</p></th>
+<th class="head"><p>Why</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>School escorting</p></td>
+<td><p>3 of 1,178 tours</p></td>
+<td><p>ActivitySim ends a pick-up of several children at the last school, choicegraph at the first</p></td>
+</tr>
+<tr class="row-odd"><td><p>At-work subtour destination</p></td>
+<td><p>1 of 251 choices</p></td>
+<td><p>ABM3 reads the terminal time and the densities at the start of a subtour from the home, not the workplace</p></td>
+</tr>
+<tr class="row-even"><td><p>Joint tour frequency</p></td>
+<td><p>1 of 127 choices</p></td>
+<td><p>ActivitySim rounds some utilities to half precision</p></td>
+</tr>
+<tr class="row-odd"><td><p>Workplace location</p></td>
+<td><p>1 of 1,367 choices</p></td>
+<td><p>A worker with no income: choicegraph leaves out ABM3's terms for incomes of $2 or less</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>For this check, trip destination reads what ActivitySim reads: the walk to transit, the parking and the density of a stop come from
+where the trip starts and where the half tour ends, not from the stop. In a run of its own, choicegraph reads them at the stop, and 28% of
+the stops then go elsewhere. That shows in the next check.</p>
+</section>
+<section id="households-two-seeds-a-side">
+<span id="100000-households-two-seeds-a-side"></span><h3>100,000 households, two seeds a side<a class="headerlink" href="#households-two-seeds-a-side" title="Link to this heading">¶</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p></p></th>
+<th class="head"><p>ActivitySim</p></th>
+<th class="head"><p>choicegraph</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Tours per household</p></td>
+<td><p>2.27</p></td>
+<td><p>2.26</p></td>
+</tr>
+<tr class="row-odd"><td><p>Trips per household</p></td>
+<td><p>6.16</p></td>
+<td><p>6.14</p></td>
+</tr>
+<tr class="row-even"><td><p>Miles to work</p></td>
+<td><p>1.72</p></td>
+<td><p>1.75</p></td>
+</tr>
+<tr class="row-odd"><td><p>People with a work or school tour</p></td>
+<td><p>34.2%</p></td>
+<td><p>34.2%</p></td>
+</tr>
+<tr class="row-even"><td><p>Trips on foot</p></td>
+<td><p>59.1%</p></td>
+<td><p>59.3%</p></td>
+</tr>
+<tr class="row-odd"><td><p>Trips by driving alone</p></td>
+<td><p>28.6%</p></td>
+<td><p>28.5%</p></td>
+</tr>
+<tr class="row-even"><td><p>Trips by transit</p></td>
+<td><p>0.70%</p></td>
+<td><p>0.73%</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Of about 950 figures compared, 11 are over 3 standard errors apart. Four come from ActivitySim or ABM3:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>What differs</p></th>
+<th class="head"><p>ActivitySim</p></th>
+<th class="head"><p>choicegraph</p></th>
+<th class="head"><p>Why</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Miles on foot per household</p></td>
+<td><p>1.90</p></td>
+<td><p>1.96</p></td>
+<td><p>The stops above. On tours without a stop the two are within 1%</p></td>
+</tr>
+<tr class="row-odd"><td><p>Trips by two in a car</p></td>
+<td><p>5.0%</p></td>
+<td><p>4.8%</p></td>
+<td><p>ActivitySim gives a parent who drives a child the mode of the child</p></td>
+</tr>
+<tr class="row-even"><td><p>Tours marked as leaving the region</p></td>
+<td><p>2,761</p></td>
+<td><p>3,093</p></td>
+<td><p>ActivitySim loses the mark of the joint ones in a later step</p></td>
+</tr>
+<tr class="row-odd"><td><p>Miles by train, walking to it</p></td>
+<td><p>14,000</p></td>
+<td><p>16,700</p></td>
+<td><p>ABM3 leaves out the correction for how often a station at the region's edge was drawn, so small stations get 3% of the tours that leave the region, not 10%</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The other seven are luck, or close to it:</p>
+<ul class="simple">
+<li><p><strong>Miles and time to school (3).</strong> The shadow pricing of ABM3 closes full zones one after another, and the last one left takes
+hundreds of preschool children. Which zone that is changes with the seed, on both sides: the fullest zone had 185 to 683 of them in four runs of
+ActivitySim, and 186 to 954 in eight of choicegraph.</p></li>
+<li><p><strong>Tours that start at two of the half hours, and a rare pair of trips out from work (3).</strong> With four more seeds of choicegraph each gap shrinks to under 3 standard errors.</p></li>
+<li><p><strong>One accessibility (1).</strong> It is 0.02% apart. All households share its random draws, which the standard error does not know.</p></li>
+</ul>
+</section>
+</section>
 <section id="a-bug-in-activitysim-s-stop-frequency">
 <span id="a-bug-in-activitysims-stop-frequency"></span><h2>A bug in ActivitySim's stop frequency<a class="headerlink" href="#a-bug-in-activitysim-s-stop-frequency" title="Link to this heading">¶</a></h2>
 <p>ActivitySim's stop frequency step looks up a household's shopping and maintenance tour counts by person ID, so they are usually
@@ -969,6 +1229,11 @@ says how to rerun it.</p>
 <li><a class="reference internal" href="#">Match with ActivitySim</a><ul>
 <li><a class="reference internal" href="#same-random-draws-every-model">Same random draws, every model</a></li>
 <li><a class="reference internal" href="#the-whole-region">The whole region</a></li>
+<li><a class="reference internal" href="#san-diego-s-model">San Diego's model</a><ul>
+<li><a class="reference internal" href="#same-random-draws-1-500-households">Same random draws, 1,500 households</a></li>
+<li><a class="reference internal" href="#households-two-seeds-a-side">100,000 households, two seeds a side</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#a-bug-in-activitysim-s-stop-frequency">A bug in ActivitySim's stop frequency</a></li>
 </ul>
 </li>
