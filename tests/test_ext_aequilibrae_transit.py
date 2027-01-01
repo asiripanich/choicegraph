@@ -22,6 +22,7 @@ from choicegraph.extensions.aequilibrae.transit import (
     assign_class,
     check,
     check_skims,
+    in_period,
     skim_transit,
     transit_graph,
     transit_skims,
@@ -407,6 +408,12 @@ def test_buses_on_roads_take_the_roads_times_plus_their_delay():
     assert timed["segment_id"].to_list() == [1, 2, 3]
     with pytest.raises(Exception, match="road_link names links the road network does not have"):
         with_road_times(seg, np.array([9]), np.array([4.0]), "p")
+
+
+def test_a_line_takes_the_minutes_of_the_period_where_the_project_has_them():
+    seg = segments().with_columns(minutes_AM=pl.Series([18.0, 17.0, 6.0]))
+    assert in_period(seg, "AM")["minutes"].to_list() == [18.0, 17.0, 6.0]
+    assert in_period(seg, "MD")["minutes"].to_list() == [15.0, 15.0, 5.0]
 
 
 def test_bad_transit_skim_settings_are_refused():

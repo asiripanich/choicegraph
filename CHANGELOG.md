@@ -14,6 +14,8 @@ can change between releases, and no compatibility shims are kept.
 ### Roads and transit
 
 - **Turns can take time or be banned.** `turns: {minutes: ..., banned: ...}` in `aequilibrae.assign` and `aequilibrae.free_flow` names columns of a new table, `turns`, such as the wait to turn across the traffic. Drivers choose their paths by it, and the time skims have it ([Turns](docs/extensions/aequilibrae.md#turns)).
+- **A line can take other minutes in each period.** With a column `minutes_<period>` in `transit_segments`, the transit skims and the transit assignment use it in place of `minutes`.
+- **Brisbane's roads have traffic lights.** Cars wait at 2,561 junctions that OpenStreetMap says have lights, longer by day than in the evening, and 2,908 right turns wait for an arrow of their own. The waits come from a handbook. Buses take the minutes of their time of day, and a run now says who rides each line. **Results change** in this example ([Who waits at the lights](docs/brisbane-roads.md#who-waits-at-the-lights)).
 - **An empty road can take another time in each period.** `{period}` works in the column names of `links:` and `bpr:` too, such as `time: "time_{period}"`.
 
 ## 0.7.0 (2027-01-01)

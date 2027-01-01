@@ -44,6 +44,24 @@ To run the models once, without the loop, add `--flow models`. They then read [t
 | **The way** | [AequilibraE](extensions/aequilibrae.md) sends each car the way that is quickest in the traffic, tolls included, until nobody can save time |
 | **The new times** | the minutes by car change. Transit keeps to its timetable, and the drive to a station keeps the times that the survey gave |
 
+## Who waits at the lights
+
+**In town a car waits at traffic lights, also when hardly anybody else is there.** The map has the lights of 2,561 junctions. Nobody publishes how
+long each one is red, so a handbook for such places gives it.
+
+![Where two main roads cross, a car waits 18 seconds on average to go straight on and 51 to turn right, which waits for its own arrow. The lights go round once in 120 seconds where two main roads meet, in 90 where a smaller road meets a main one, in 60 where two smaller ones meet, and in 60 everywhere from 19:00 to 6:00](_static/brisbane/lights.svg)
+
+- **A road's time has the wait at the lights it comes to**, and where more cars come than one green lets through, the queue grows with them.
+- **2,908 right turns wait for an arrow of their own**, across the traffic. Drivers know it, and some turn elsewhere.
+- **From 19:00 to 6:00 the lights go round quickly**, and a gap to turn in comes soon.
+
+## Who rides which line
+
+After the last pass the run puts its riders on the lines of the timetable. `outputs/aequilibrae/transit.parquet` then says how many board and ride each
+bus, train, tram and ferry, piece by piece. Who parks at a station or is dropped off there rides from that station.
+
+RIDERS
+
 ## The traffic that no household makes
 
 Trucks, vans and cars from elsewhere fill the roads too. The region publishes no table of them that we know of, so **each of these is a stand-in, to be replaced
@@ -66,6 +84,9 @@ Left out are those who drive through without a stop, visitors, taxis on their wa
 | Vehicles an hour in a lane | 1,800 on a motorway, 900 on a main road with traffic lights, 600 to 800 on smaller ones | Austroads, Guide to Traffic Management, parts 2 and 3; a guess for the smaller ones |
 | Hours that the cars of a period fill | 1.7 before 6:00, 2.6 of the three to 9:00, 5.6 to 15:00, 3.5 to 19:00, 3.7 after | when the survey's people set out: the busiest hour of a period carries more than its share |
 | How a full road slows down | 15% longer when as many cars come as it can take, and 3.4 times as long with twice as many | the curve of the US Bureau of Public Roads |
+| Where the lights are | 2,561 junctions | OpenStreetMap |
+| How long they take | a round of 60 to 120 seconds, of which a main road has green for 45% | [Planning and Preliminary Engineering Applications Guide to the Highway Capacity Manual](https://doi.org/10.17226/23632); the shortest round is [Queensland's](https://www.tmr.qld.gov.au) |
+| How a queue at lights grows | 30 to 50 seconds more when as many cars come as the green lets through | the same guide |
 | Tolls | a car's prices of July 2026 at eight places | [Linkt](https://www.linkt.com.au) |
 | Minutes that a toll is worth | an hour for $21.93, 40% of the average wage | [Australian Transport Assessment and Planning](https://www.atap.gov.au) |
 
