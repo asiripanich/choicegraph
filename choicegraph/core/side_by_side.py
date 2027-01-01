@@ -467,7 +467,11 @@ def machine_for(
     if at_once is None and alone:
         return Machine(budget_gb, _cores.available(), None, 1, max_workers=highest)
     counts = [budget.count_households(d, options) for d in decls]
-    known = [budget.one_piece_gb(n, loop=has_loop(d)) for n, d in zip(counts, decls) if n is not None]
+    known = []
+    for n, d in zip(counts, decls):
+        if n is not None:
+            with budget.keeping(budget.kept_skims_gb(d, options)):
+                known.append(budget.one_piece_gb(n, loop=has_loop(d)))
     estimate = max(known) if len(known) == len(decls) else None
     return Machine(budget_gb, _cores.available(), estimate, at_once, max_workers=highest)
 

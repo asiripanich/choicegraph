@@ -14,7 +14,7 @@ blocks: a project whose shared phase alone is over the budget is told so, becaus
 `--workers N` runs N blocks at once (`for_workers` picks the blocks for them) and `--blocks` overrides the count.
 
 The estimates are straight lines through measured runs of the MTC region (`FIGURES`, the only place the
-numbers live). A block's is replaced by what the project's last run in blocks took (`Learnt`), where there is one. After a run, `report` sets what each phase really took against its estimate and says the
+numbers live). Skims that do not fit in memory add to every process that holds households (`keeping`). A block's is replaced by what the project's last run in blocks took (`Learnt`), where there is one. After a run, `report` sets what each phase really took against its estimate and says the
 figure to put in `FIGURES` for this project.
 """
 
@@ -24,15 +24,17 @@ import contextlib
 import os
 import sys
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, ClassVar
 
 import polars as pl
 
+from ...ahead import fits
 from ...errors import DataError, SpecError
 from ...machine import cores as _cores, memory
 from ...machine.limits import most_processes
-from ..packages.decl import HOUSEHOLDS
+from ..packages.decl import DEFAULT_CHUNK_MB, HOUSEHOLDS
+from ..world.catalog import skims_folder
 from ..world.inputs import SAMPLE_OPTION, read_input, sample_file, table_file
 from ..world.store import parse_sample
 
@@ -62,6 +64,11 @@ class Figure:
         if self.after_fixed_gb is None or self.after_kb is None:
             return first
         return min(first, self.after_fixed_gb + households * self.after_kb / 1e6)
+
+    def more(self, gb: float) -> Figure:
+        """This figure with `gb` more, whatever the households."""
+        after = None if self.after_fixed_gb is None else self.after_fixed_gb + gb
+        return replace(self, fixed_gb=self.fixed_gb + gb, after_fixed_gb=after)
 
 
 # A block and a run in one piece (one block of everyone) share one figure. It errs high, never low.
@@ -107,6 +114,42 @@ def figures(platform: str) -> dict[str, Figure]:
 
 
 FIGURES = figures(sys.platform)
+
+# When the skim matrices do not fit in memory, a step reads each one once and keeps the values of its trips
+# (`choicegraph.gathered`): up to chunk_mb beside the chunk, in every process that holds households. A process took this
+# much more, in times chunk_mb (512 MB), on SANDAG: on Linux 1.1 a block and 1.6 in the shared phase (40,000 households
+# each), on macOS 1.5 and 1.9 (160,000 each), which also counts what was freed and is kept. Steps that run together are
+# left as they are: their figure is more than twice what they took.
+KEPT = 1.6
+KEPT_MACOS = 2.0
+HOLD_HOUSEHOLDS = ("one piece", "block", "shared process", "shared meeting")
+_kept = 0.0  # what `keeping` has added to those figures, GB
+
+
+def kept_skims_gb(decl: ProjectDecl, options: dict, platform: str = sys.platform) -> float:
+    """What a process of this run holds of the skims beside its figure: nothing when they fit in memory, as the run
+    itself judges it (`choicegraph.ahead.fits`). Skim stores that are not made yet are not counted."""
+    folder = skims_folder(decl.root, {**decl.options, **options})
+    stores = [folder / store / "skims.bin" for store, _, _ in decl.skims]
+    if fits(sum(path.stat().st_size for path in stores if path.exists())):
+        return 0.0
+    mb = decl.chunk_mb or DEFAULT_CHUNK_MB
+    return (KEPT_MACOS if platform == "darwin" else KEPT) * mb * 2**20 / 1e9
+
+
+@contextlib.contextmanager
+def keeping(gb: float) -> Iterator[None]:
+    """Estimate, while inside, with `gb` of kept skims in every process that holds households (`kept_skims_gb`). It goes
+    outside `learnt`: what a run took has them in it."""
+    global _kept
+    was, kept = {name: FIGURES[name] for name in HOLD_HOUSEHOLDS if name in FIGURES}, _kept
+    FIGURES.update({name: figure.more(gb) for name, figure in was.items()})
+    _kept = kept + gb
+    try:
+        yield
+    finally:
+        FIGURES.update(was)
+        _kept = kept
 
 
 @dataclass(frozen=True)
@@ -236,6 +279,7 @@ class Pick:
         default_factory=dict
     )  # for steps that ask for their own number of blocks: how many at once
     why: str = ""  # why this many, for the line the run prints
+    kept_gb: float = 0.0  # of the skims, in each process (`keeping`)
     notes: list[str] = field(default_factory=list)
 
     @property
@@ -268,6 +312,11 @@ class Pick:
                 self.ESTIMATE + ", ".join(f"{k} {v:.1f} GB" for k, v in self.phases.items()),
             ]
         out += [f"  {n}" for n in self.notes]
+        if self.kept_gb:
+            out.append(
+                f"  the skims do not fit in memory, so each process also keeps the values of its trips: "
+                f"{self.kept_gb:.1f} GB a process, counted above"
+            )
         if not self.fits:
             out.append(f"  the estimate ({self.peak_gb:.1f} GB, set by {self.setting}) is over the budget")
         return out
@@ -307,7 +356,7 @@ def pick(
     of_run = cores or _cores.available()  # what the blocks at once share out as threads
     cores, budget_gb = min(of_run, most_processes()), budget.gb
     whole = one_piece_gb(households, loop=plan is not None and plan.loop is not None)
-    out = Pick(households, budget, None, 1, {}, whole)
+    out = Pick(households, budget, None, 1, {}, whole, kept_gb=_kept)
     highest, stale = ceiling(*tuned)
     if stale:
         out.notes.append(stale)
@@ -588,12 +637,14 @@ def report(
         worst = max(range(len(block_peaks_gb)), key=lambda i: block_peaks_gb[i])
         n = block_households[worst]
         if n:
-            kb = (block_peaks_gb[worst] - PROCESS_GB) * 1e6 / n
+            kept = picked.kept_gb if picked else 0.0
+            kb = (block_peaks_gb[worst] - PROCESS_GB - kept) * 1e6 / n
             line = (
                 f"  the busiest block took {block_peaks_gb[worst]:.2f} GB for {n:,} households (estimate "
-                f"{FIGURES['block'].gb(n):.2f})"
+                f"{FIGURES['block'].gb(n) + kept:.2f})"
             )
             if kb > 0:  # a small block can hold less than the figure for an empty process
-                line += f": about {kb:.1f} KB per household beyond {PROCESS_GB} GB a process"
+                beyond = f"{PROCESS_GB} GB a process" + (f" and {kept:.1f} GB of kept skims" if kept else "")
+                line += f": about {kb:.1f} KB per household beyond {beyond}"
             out.append(line)
     return out
