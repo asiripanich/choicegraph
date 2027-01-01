@@ -24,6 +24,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import h5py
 import numpy as np
@@ -677,17 +678,20 @@ def schedule(step_name: str, skips: dict[str, int]):
         run.windows(step_name)
         theirs, streams = run.ref.table("tours", step_name).select("tour_id", "start", "end"), cg.streams
         n, differ = 0, 0
+
+        def theirs_of_waits(ctx, choosers: pl.DataFrame) -> pl.DataFrame:
+            ids = choosers["tour_id"]
+            return pl.DataFrame({"tour_id": ids, **wait_draws("tours", step_name, ids.to_numpy())})
+
         for name, skip in skips.items():
             step = next(s for s in pkg.steps if s.label == name)
             spec, compiled = cg._compiled(step)
             ctx = StepContext(cg, pkg, step, "micro")
-            choosers = ctx.table(spec.choosers)  # the rounds prepare their rows themselves
-            if skip:
-                draws = wait_draws("tours", step_name, choosers["tour_id"].to_numpy())
-                choosers = choosers.with_columns(pl.Series(c, v) for c, v in draws.items())
+            choosers = ctx.table(spec.choosers)
             cg.streams = ActivitySimStreams("tours", step_name, skip)
             try:
-                with choosing("monte_carlo"):
+                # the rounds prepare their rows themselves, so the project's own draws of the waits give way here
+                with choosing("monte_carlo"), patch.object(pkg.module("waits"), "ride_hail_draws", theirs_of_waits):
                     result = rounds.choose(ctx, spec, compiled, choosers)
             finally:
                 cg.streams = streams

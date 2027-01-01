@@ -36,6 +36,9 @@ ActivitySim's rule.
 
 ## Models so far
 
+A larger check, of 1,500 households with the same random draws and of 100,000 with two seeds a side, is in
+[Match with ActivitySim](../../../../../docs/parity.md#san-diegos-model).
+
 | ActivitySim step | Here | Checked against the repository's own ActivitySim results (100 households) |
 |---|---|---|
 | initialize_landuse, initialize_households | `inputs:` in project.yaml and derived columns in `packages/activitysim/entities.yaml` | Every column kept matches on all 874 zones, 100 households and 173 persons, except the three random ones (e-bike, two time factors) |
@@ -63,7 +66,7 @@ ActivitySim's rule.
 | non_mandatory_tour_scheduling | `models/non_mandatory_tour_scheduling.yaml` | Every tour starts and ends at the same time with ActivitySim's draws (127 tours, 9 of them to take children to or from school). As in ABM3, a tour to take children to or from school is unlikely (-50), not unavailable, at other times than school escorting gave it, so a chauffeur whose own tours overlap that time still gets one that fits |
 | vehicle_allocation | `models/vehicle_allocation.yaml` | Every vehicle and its cost per mile is the same, at all three occupancies |
 | atwork_subtour_frequency | `models/atwork_subtour_frequency.yaml` | Every choice is the same |
-| atwork_subtour_destination | `models/atwork_subtour_destination.yaml` | Every choice is the same, with ActivitySim's own sample of zones. Logsums differ by at most 0.0003, as ABM3 takes the start of the subtour from the home zone for some columns |
+| atwork_subtour_destination | `models/atwork_subtour_destination.yaml` | Every choice is the same, with ActivitySim's own sample of zones. Some logsums differ (by up to 0.12 in a run of 1,500 households, where 1 of 251 subtours goes elsewhere), as ABM3 takes the terminal time and the densities at the start of a subtour from the home zone, not the workplace |
 | atwork_subtour_scheduling | `models/atwork_subtour_scheduling.yaml` | Every choice is the same |
 | atwork_subtour_mode_choice | `models/tour_mode_choice.yaml`, as for tours | Every choice is the same, and the logsums |
 | stop_frequency | `models/stop_frequency.yaml`, then `activitysim.school_escort_trips` | Every choice and all 641 trips are the same. ActivitySim starts 2 trips home from school at home (children who went alone and are picked up); here they start at school |
