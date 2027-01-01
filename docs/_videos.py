@@ -343,6 +343,16 @@ VIDEOS = (
         commit="8a84f41de841ae24fb6ad459787b10feda91d4e1",
     ),
     Video(
+        "tasha-new-project",
+        "Brisbane, the TASHA way, in New project",
+        "1:08",
+        "brisbane-tasha",
+        "Pick it on the app's first page, run it, and follow one home where one car serves three people. And what it does not do well yet.",
+        "Recorded with the development version, January 2027",
+        commit="eae2529fe2ce84a62d0b663f8a3b9ddcb478e542",
+        section="#try-it",
+    ),
+    Video(
         "how-sure-is-a-target",
         "How sure is a calibration target?",
         "1:41",
