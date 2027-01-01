@@ -6360,6 +6360,8 @@ HELPED = {  # places of the app (their hash), and the topic that Help opens ther
     "run": "Start a run",
     "run/calibrate": "Start a calibration",
     "run/estimate": "Fit a model to a survey",
+    "run/validate": "Validate the base model",
+    "validation": "Validate the base model",
     "results": "Compare runs",
     "summary": "Add a table of your own",
     "against": "Compare with ActivitySim",

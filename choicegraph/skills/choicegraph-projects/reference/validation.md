@@ -73,6 +73,23 @@ default limit.
 | `rmse: 40%` | the root mean square error of the rows is at most 40% of the mean count (counts only) |
 | `tolerance: geh 5` | the GEH of the hourly vehicles is at most 5 (counts only; every count needs a period of the assignment) |
 
+## In the app
+
+The **Run** tab has **Validate it**, and `choicegraph ui` does all of this page without writing a file by hand.
+
+![The page that sets up the observed data: a table of cars per household with a box for each observed share and the limit under it. The box at the top says what to press next](https://cg.amarin.dev/stable/_images/ui-validate-setup.png)
+
+| Step | Where | What you do |
+| --- | --- | --- |
+| Set up | **Run**, **Validate it**, **Set up** | Add shares or totals, traffic counts or a survey project. Type or paste what was observed, by area too, and set each limit |
+| Compare | the box at the top | **Run the base** first if it is not saved, then **Compare**. No model runs again |
+| Read | **Results**, **Validation** | How many measures are inside their limits, what is outside, and each measure's rows |
+
+The page that sets up the data **does not show the model's own values**, so that a limit is not chosen to fit them. The app
+writes the same `validation.yaml` and CSVs as above, and keeps your comments in the file.
+
+![The result in Results: a card that says how many measures are inside their limits, the ones outside, and one bar for each measure with the worst one opened](https://cg.amarin.dev/stable/_images/ui-validate.png)
+
 ## Read the report
 
 The command prints a line for each measure:

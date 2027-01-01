@@ -16,6 +16,7 @@ The page that sets the file up shows and is sent no number that the model gives,
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -40,6 +41,7 @@ ZONES = "zones"  # the table of zones
 MOST_ROWS = 5000  # of one measure that a page is sent
 MOST_PAIRS = 5000  # counts one by one, for the dots
 MOST_VALUES = 200  # of a column that shares are told apart by
+_YES_NO = {"1": "yes", "0": "no", "true": "yes", "false": "no"}
 SHARES = ("share_of", "bins")
 
 
@@ -163,6 +165,19 @@ def _used(val: "Validation", m: "Measure", uses: Any) -> list[str]:
 
 
 # ---------------------------------------------------------------------------- in words
+_BY = re.compile(r"\b(calibration|estimation)s/([\w.-]+)")
+
+
+def used_chip(why: "list[str]") -> str:
+    """Why data count as used, short enough for beside a name: used by calibration work_modes. "" when they don't."""
+    if not why:
+        return ""
+    by = list(dict.fromkeys(f"{kind} {name}" for said in why for kind, name in _BY.findall(said)))
+    if by:
+        return f"used by {' and '.join(by)}"
+    return "marked as used" if why == ["the file says used: true"] else "used before"
+
+
 def _summary(loaded: "_Loaded", m: "Measure") -> "Summary | None":
     """The summary of a measure; None for counts, and where it cannot be read."""
     goal = m.goal
@@ -230,20 +245,33 @@ def _brief(loaded: "_Loaded", val: "Validation", m: "Measure", uses: Any) -> dic
         "name": m.name,
         "said": plain_name(m.name),
         "limit": _limit_of(m, _summary(loaded, m)),
-        "used": _used(val, m, uses),
+        "used": (why := _used(val, m, uses)),
+        "chip": used_chip(why),
     }
 
 
 def _column_said(loaded: "_Loaded", table: str, column: str) -> str:
-    """A column of a table as a person reads it; one through a link says of which zone: sa4 of the home zone."""
+    """A column of a table as a person reads it; one of a zone says which zone: sa4 of the home zone."""
     words = loaded.words
     if said := words.columns.get(f"{table}.{column}"):
         return said
-    link, dot, rest = column.partition(".")
-    if not dot:
-        return plain_name(column)
-    place = [w for w in link.split("_") if w not in ("zone", "id", "taz")]
-    return f"{plain_name(rest).lower()} of the {' '.join([*place, 'zone'])}"
+    *links, name = column.split(".")
+    if not links:
+        return plain_name(name)
+    if not _of_a_zone(loaded, table, column):
+        return f"{plain_name(name).lower()} of the {plain_name(links[-1]).lower()}"
+    place = [w for w in links[-1].split("_") if w not in ("zone", "id", "taz")]
+    return f"{plain_name(name).lower()} of the {' '.join([*place, 'zone'])}"
+
+
+def _of_a_zone(loaded: "_Loaded", table: str, column: str) -> bool:
+    """Whether the links of a column such as person.household.home_zone.sa4 end at a zone."""
+    at = table
+    for part in column.split(".")[:-1]:
+        at = next((link.target for link in loaded.declarations.one_links(at) if link.name == part), "")
+        if at == ZONES:
+            return True
+    return False
 
 
 def _what(loaded: "_Loaded", s: "Summary") -> str:
@@ -261,18 +289,12 @@ def _what(loaded: "_Loaded", s: "Summary") -> str:
 
 
 def _area(loaded: "_Loaded", s: "Summary") -> dict | None:
-    """The column that the rows are told apart by, when it is one column of a zone."""
-    if s.table is None or len(s.by) != 1:
+    """The one column that shares are told apart by, which a grid has down its side. zone: whether it is a zone's."""
+    if s.table is None or not s.share_of or len(s.by) != 1:
         return None
     column = s.by[0]
-    if column.partition(".")[0] not in _zone_links(loaded, s.table):
-        return None
-    return {"column": column, "said": _column_said(loaded, s.table, column)}
-
-
-def _zone_links(loaded: "_Loaded", table: str) -> set[str]:
-    """The links of a table that lead to a zone."""
-    return {link.name for link in loaded.declarations.one_links(table) if link.target == ZONES}
+    zone = _of_a_zone(loaded, s.table, column)
+    return {"column": column, "said": _column_said(loaded, s.table, column), "zone": zone}
 
 
 def _codes(loaded: "_Loaded", board: "Board", run: str, table: str | None, columns: list[str]) -> dict[str, dict]:
@@ -298,8 +320,12 @@ def _said(
     said = _key_said(list(key), about, loaded.words, loaded)
     named = groups[:-2] if bins else groups
     for i, column in enumerate(named):
-        if column in codes and i < len(said) and key[i] in codes[column]:
+        if i >= len(said):
+            continue
+        if column in codes and key[i] in codes[column]:
             said[i] = codes[column][key[i]]
+        elif column.split(".")[-1].startswith(("is_", "has_")):  # a yes or no that nothing names
+            said[i] = _YES_NO.get(key[i].lower(), said[i])
     return said
 
 
@@ -352,7 +378,8 @@ def _card(
     if s is None:
         out["error"] = "its summary cannot be read: no package has one of this name, or it is written wrong"
         return out
-    out |= {"what": _what(loaded, s), "summary": _written(goal), "table": s.table, "area": _area(loaded, s)}
+    written = _written(goal) or (None if s.kind == "python" else what_it_is(s, loaded.words)["summary"])
+    out |= {"what": _what(loaded, s), "summary": written, "table": s.table, "area": _area(loaded, s)}
     if s.kind == "python":
         out["what"] = f"{plain_name(m.name).lower()}, worked out by the project's own code"
     if m.survey is not None:
@@ -378,6 +405,7 @@ def _rows(loaded: "_Loaded", board: "Board", run: str, s: "Summary", csv: Rows, 
     if csv.lines and missing:
         return {"error": f"{out['file']} has no column {', '.join(missing)}"}
     keys, same = _model_keys(board, run, s, groups)
+    keys = _every(s, keys, [r.key(groups) for r in csv.rows], same)
     given = {same(r.key(groups)): r for r in csv.rows}
     have = {same(k) for k in keys}
     every = [*keys, *(r.key(groups) for at, r in given.items() if at not in have)]
@@ -394,6 +422,25 @@ def _rows(loaded: "_Loaded", board: "Board", run: str, s: "Summary", csv: Rows, 
             }
         )
     return {"columns": groups, "rows": rows, "more": max(0, len(every) - MOST_ROWS)}
+
+
+def _every(s: "Summary", keys: list[list[str]], more: list[list[str]], same: Any) -> list[list[str]]:
+    """Of shares within groups, a row for each value in each group, also one that the run has nobody of: what was
+    observed there is compared with none. The order is that of the run's rows."""
+    if not s.share_of or not s.by or not keys:
+        return keys
+    first = keys[0][:-1]  # each value once, as the run writes it where it has it
+    values = list({same([*first, key[-1]]): key[-1] for key in [*more, *keys]}.values())
+    have = {same(key) for key in keys}
+    out: list[list[str]] = []
+    for head in {tuple(key[:-1]): None for key in keys}:
+        mine = {key[-1]: key for key in keys if tuple(key[:-1]) == head}
+        for value in values:
+            if value in mine:
+                out.append(mine[value])
+            elif same([*head, value]) not in have:
+                out.append([*head, value])
+    return out
 
 
 def _model_keys(board: "Board", run: str, s: "Summary", groups: list[str]):
@@ -462,7 +509,7 @@ def target(ws: "Workspace", loaded: "_Loaded", board: "Board", raw: Mapping) -> 
         raise SpecError("no saved run says which rows there are; run the base first")
     groups = [*s.by, *([s.share_of] if s.share_of else ["lo", "hi"] if s.kind == "bins" else [])]
     has = own(board, run, s, _value_of(s), groups)
-    keys = has.keys
+    keys = _every(s, has.keys, [], has.at)
     codes = _codes(loaded, board, run, s.table, has.groups)
     return {
         "summary": what_it_is(s, loaded.words)["summary"],
@@ -481,31 +528,46 @@ def target(ws: "Workspace", loaded: "_Loaded", board: "Board", raw: Mapping) -> 
 
 def areas(ws: "Workspace", loaded: "_Loaded", board: "Board", table: str, of: str) -> dict:
     """The columns that the shares of a summary can be told apart by: those of the table, and of the zones that its links
-    lead to, with 2 to MOST_VALUES different values in the base run. Those of a zone come first."""
+    lead to, as a tour's person's household has a home zone. Those with 2 to MOST_VALUES different values in the base run,
+    and of a zone first."""
     _, val, _ = _file(loaded)
     run = _run(board, [], val.run if val else validation.BASE)[1]
     entity = loaded.declarations.entities.get(table)
     if not run or entity is None:
         return {"areas": []}
-    found = [
-        c
-        for c in board.columns(run, table)
-        if not c["more"] and not c.get("unit") and c["name"] not in (entity.key, of) and not c.get("cannot")
-    ]
-    counts = board.distinct(run, table, [c["name"] for c in found])
-    these = [c for c in found if 2 <= counts.get(c["name"], 0) <= MOST_VALUES]
-    these.sort(key=lambda c: c["group"] != "areas")
-    return {
-        "areas": [
-            {
-                "column": c["name"],
-                "said": _column_said(loaded, table, c["name"]),
-                "values": counts[c["name"]],
-                "zone": c["group"] == "areas",
-            }
-            for c in these
+    these: dict[str, dict] = {}
+    for path, at in [("", table), *_through(loaded, table)]:
+        found = [
+            c
+            for c in board.columns(run, at)
+            if not c["more"] and not c.get("unit") and not c.get("cannot") and c["name"] not in (entity.key, of)
         ]
-    }
+        if path:  # of a table that a link leads to, only what is of its zones
+            found = [c for c in found if c["group"] == "areas"]
+        counts = board.distinct(run, at, [c["name"] for c in found])
+        for c in found:
+            column = f"{path}{c['name']}"
+            if column not in these and 2 <= counts.get(c["name"], 0) <= MOST_VALUES:
+                zone = c["group"] == "areas"
+                said = _column_said(loaded, table, column)
+                these[column] = {"column": column, "said": said, "values": counts[c["name"]], "zone": zone}
+    # an area is most often a column of the home zone, so those come first
+    return {"areas": sorted(these.values(), key=lambda a: (not a["zone"], "home_zone." not in a["column"]))}
+
+
+def _through(loaded: "_Loaded", table: str) -> list[tuple[str, str]]:
+    """The tables that the links of `table` lead to, and those theirs lead to, each with the links that reach it:
+    ("person.household.", "households"). Zones are reached as columns of the table that has the link."""
+    out: list[tuple[str, str]] = []
+    todo, seen = [("", table)], {table, ZONES}
+    while todo:
+        path, at = todo.pop(0)
+        for link in loaded.declarations.one_links(at):
+            if link.target not in seen and link.target in loaded.declarations.entities:
+                seen.add(link.target)
+                todo.append((f"{path}{link.name}.", link.target))
+                out.append(todo[-1])
+    return out
 
 
 def surveys(ws: "Workspace") -> list[dict]:
@@ -588,12 +650,19 @@ def _found(
             }
         )
     area = None
-    if table is not None and len(keys) == 2 and kind in SHARES:
-        area = {"column": keys[0], "said": _column_said(loaded, table, keys[0])}
-        if keys[0].partition(".")[0] not in _zone_links(loaded, table):
-            area = None
+    if table is not None and len(keys) == 2 and kind == "share_of":
+        zone = _of_a_zone(loaded, table, keys[0])
+        area = {"column": keys[0], "said": _column_said(loaded, table, keys[0]), "zone": zone}
+    if counts:
+        heads = ["Road" if k == road_counts.LINK else plain_name(k) for k in keys]
+    elif kind == "bins":
+        heads = [*(_column_said(loaded, table, k) if table else plain_name(k) for k in keys[:-2]), "Range"]
+    else:
+        heads = [_column_said(loaded, table, k) if table else plain_name(k) for k in keys]
     out = {
         **{k: m[k] for k in ("name", "group", "inside", "gap_in_limits", "source", "used_because", "rows_inside")},
+        "chip": used_chip(m["used_because"]),
+        "heads": [h[0].upper() + h[1:] if h else h for h in heads],
         "said": plain_name(name),
         "kind": "counts" if counts else "shares" if share else "totals",
         "rows_used": m["rows"],

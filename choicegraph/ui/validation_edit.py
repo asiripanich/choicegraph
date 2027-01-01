@@ -62,7 +62,8 @@ def edit(ws: "Workspace", body: Mapping[str, Any], board: "Board") -> dict:
             ws.session.write(changes)
             why = [text for text in _against(ws) if text not in before]
             if why:
-                raise SpecError(re.sub(r"^\S*?validation\.yaml(:\d+)?: ", "", why[0]))
+                said = re.sub(r"^\S*?validation\.yaml(:\d+)?: ", "", why[0])
+                raise SpecError(said.replace("target shares", "shares"))
 
         ws._write_if_it_loads(texts.changes, write)
         return {"changes": ws.changes(), "signature": ws.as_read()}
@@ -128,16 +129,21 @@ def _add(texts: Texts, folder: Path, body: Mapping[str, Any]) -> None:
         if body.get("by"):
             goal["by"] = list(body["by"])
     elif body.get("survey"):
-        goal |= {"summary": body["summary"], "survey": str(body["survey"])}
+        goal |= _of(body) | {"survey": str(body["survey"])}
     else:
         file = _unused(texts, folder, name)
         texts.put(file, _csv(name, body))
-        goal |= {"summary": body["summary"], "file": file.name}
+        goal |= _of(body) | {"file": file.name}
     goal |= {k: body[k] for k in LIMITS if body.get(k) not in (None, "", False)}
     if texts.at(_main(folder)) is None:
         texts.put(_main(folder), "measures:\n" + "".join(f"  {line}\n" for line in _keys(name, goal)))
     else:
         texts.edit(_main(folder), lambda text: _with_target(text, name, goal, "measures"))
+
+
+def _of(body: Mapping[str, Any]) -> dict[str, Any]:
+    """The summary written with the measure; none where the measure has the name of one of the project's."""
+    return {"summary": body["summary"]} if body.get("summary") else {}
 
 
 def _csv(name: str, body: Mapping[str, Any]) -> str:

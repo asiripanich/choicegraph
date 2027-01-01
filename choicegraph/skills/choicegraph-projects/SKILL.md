@@ -236,7 +236,7 @@ and for tours "Tours in rounds" and for vehicles "Vehicles" in `reference/estima
 ## Validating the base
 
 `choicegraph validate` compares the saved base run with data that no calibration or estimation used (`validation/validation.yaml`,
-with limits that the user sets: never pick them yourself). It runs no model. Check the file with `choicegraph check . --validation`; data that was used is shown apart and not counted (`reference/validation.md`).
+with limits that the user sets: never pick them yourself). It runs no model; the app does all of it too (Run tab, Validate it). Check the file with `choicegraph check . --validation`; data that was used is shown apart and not counted (`reference/validation.md`).
 
 ## The app
 

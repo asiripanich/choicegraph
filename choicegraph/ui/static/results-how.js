@@ -60,10 +60,10 @@ const when = (m) => m.started ? m.started.replace("T", " ").slice(0, 16) : "";
 const flowOf = (m) => m.flow && m.flow !== "default" ? m.flow : "";
 
 // the facts of one run, under its name: its row in the list of saved runs, which is there before the run itself is read
-export function Facts({ row }) {
+export function Facts({ row, more }) {
   if (!row) return null;
   const facts = [row.started && `started ${when(row)}`, row.seconds != null && fmtSeconds(row.seconds), row.peak_gb != null && `${row.peak_gb} GB peak`, row.mb != null && `${row.mb} MB on disk`,
-    row.scenario && `scenario ${row.scenario}`, flowOf(row) && `flow ${flowOf(row)}`].filter(Boolean);
+    row.scenario && `scenario ${row.scenario}`, flowOf(row) && `flow ${flowOf(row)}`, more].filter(Boolean);
   return html`<div class="facts"><span class=${chipOf(row.outcome)}>${row.status}</span>${facts.map((fact) => html`<span class="chip">${fact}</span>`)}</div>
     ${row.message ? html`<div class="fit bad why">${row.message}</div>` : null}`;
 }

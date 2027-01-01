@@ -14,6 +14,13 @@ from .child import Child, refuse_beside
 class Validating(Child):
     """The validation that the app started last, if any."""
 
+    def went_well(self, code: int | None) -> bool:
+        """It ends with 1 where a measure could not be compared, and has written what it found of the others."""
+        from ..core.saved import runs
+
+        about = runs.run_folder(self.root, self.name) / "validation" / "about.json"
+        return code == 0 or (code == 1 and about.is_file() and about.stat().st_mtime >= self.started - 1)
+
     def start(self) -> dict:
         from ..core import validate
         from ..core.saved import runs

@@ -106,7 +106,7 @@ choicegraph has four ways in: **Python** (`import choicegraph as cg`), the **com
 | Calibrate to targets | ○ | ✅ `calibrate` | ✅ Run › Calibrate | ○ |
 | Estimate from a survey | ○ | ✅ `estimate` | ✅ Run › Estimate | ○ |
 | Compare specifications | ○ | ✅ `estimate --compare` | ✅ Estimate | ○ |
-| Validate the base run against data that the calibration did not use | ○ | ✅ `validate` | ○ | ○ |
+| Validate the base run against data that the calibration did not use | ○ | ✅ `validate` | ✅ Run › Validate, Results | ○ |
 
 ## Tools around it
 

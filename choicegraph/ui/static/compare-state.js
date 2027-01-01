@@ -24,8 +24,8 @@ export const VIEWS = { change: "Change", values: "Values", table: "Table" };
 // the overview of them all. WHOLE: what is of the whole run
 export const LEASTS = [1, 5, 10, 20];  // percent: the lowest probabilities that can be picked (choice_sets.LEASTS)
 export const TABS = { chose: "Choices", could: "Options", map: "Map", parts: "Effect of each change" };
-export const WHOLE = { calibration: "Calibration", roads: "Roads", transit: "Transit", gains: "Who gains", how: "Run details" };
-const LOOKS = [...Object.keys(TABS), "calibration", "roads", "gains", "how"];
+export const WHOLE = { validation: "Validation", calibration: "Calibration", roads: "Roads", transit: "Transit", gains: "Who gains", how: "Run details" };
+const LOOKS = [...Object.keys(TABS), "validation", "calibration", "roads", "gains", "how"];
 
 export function readHash(hash) {
   const p = new URLSearchParams(hash.replace(/^#results\??/, ""));
