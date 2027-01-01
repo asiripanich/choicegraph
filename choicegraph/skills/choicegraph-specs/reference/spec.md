@@ -534,6 +534,10 @@ utilities:
 | `correction: false` | Leaves out the correction for sampling. The sample model's preferences then count twice, so use it only to match an ActivitySim spec that has no such row. |
 | `method` | `replacement` or `poisson` (below). Left out, a micro model step in a project with `method: eet` takes `poisson`, and every other step `replacement`. |
 
+**Check that the draws go as far as people do.** Where the logsum holds most of what distance costs, a model without it draws zones far away, and a few draws
+hold too few near ones. Brisbane's workers then travel 21.3 km to work, and 19.0 when they choose among every zone. Its `spec:` puts a price on each km in place of the
+logsum, and 30 draws give 18.8. Compare with a run without `sample:` on a few thousand choosers.
+
 The draws come from the model's own random stream, so they depend only on the chooser.
 
 ### Two ways to draw
