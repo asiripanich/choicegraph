@@ -36,6 +36,11 @@ can change between releases, and no compatibility shims are kept.
 - **Warnings for numbers that make no sense.** A calibration and an estimation now say when a coefficient has an odd sign, a nest has a scale above 1, or a constant moved by more than an hour of travel, and write `warnings.csv`. A warning stops nothing ([When a number makes no sense](docs/ai-chat-fit.md#warnings)).
 - **A specification can say what is fitted.** `specification.yaml` takes `parameters:` and `fixed:`, in place of those of `estimation.yaml` ([Compare specifications](docs/compare-specifications.md#in-the-terminal)).
 
+### Python
+
+- **Compare runs and run a study from Python, with tables as the result.** `cg.compare("my_city", ["dearer_driving", "free_transit"])` puts saved runs beside their base and gives every table of `choicegraph compare` as a Polars data frame, all runs in one.
+  `cg.study("my_city", "fuel_and_time")` makes the runs of a study, or those that are missing, and gives its ranges, effects and values; `cg.load_study` opens one that ran ([Compare runs and run a study](docs/api/compare.md)).
+
 ### Commands
 
 - **`choicegraph validate` compares the base run with data that nothing was fitted to.** You write, in `validation/validation.yaml`, shares from a census or a survey and traffic counts, each with your own limit: a tolerance, a share of rows inside it,

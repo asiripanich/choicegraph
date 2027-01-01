@@ -262,9 +262,14 @@ def test_top_level_exports_only_the_project_api():
             "ChoiceLog",
             "Project",
             "RunResult",
+            "RunComparison",
+            "StudyResult",
+            "compare",
             "load",
+            "load_study",
             "resume",
             "run",
+            "study",
         ]
     )
     assert not hasattr(choicegraph, "compile_model")

@@ -251,15 +251,19 @@ def test_a_number_that_makes_no_sense_is_warned_of(mode_choice, name, value, rul
 
 # ---------------------------------------------------------------------------- the AI chat
 def test_the_chat_is_told_the_weights_inside_a_time():
-    ivt = {alt: f"od.{alt}_TIME + 2 * od.{alt}_WAIT" for alt in ("BUS", "TRAIN")} | {"WALK": "2.5 * od.WALK_TIME"}
+    ivt = {alt: f"od.{alt}_TIME + 2 * od.{alt}_WAIT" for alt in ("BUS", "TRAIN")} | {"WALK": "slow * od.WALK_TIME"}
     project = SimpleNamespace(
         _step=lambda model: (None, ModelStep.__new__(ModelStep)),
-        _compiled=lambda step: (SimpleNamespace(attributes={"ivt": ivt, "rain": {"BUS": "c.rain"}}), None),
+        _compiled=lambda step: (
+            SimpleNamespace(attributes={"ivt": ivt, "rain": {"BUS": "c.rain"}, "slow": {"WALK": "2.5"}}),
+            None,
+        ),
     )
     its = pl.DataFrame({"kind": ["time", "other"], "of": ["ivt", "rain"]})
     assert explore._inside(project, "tour_mode", its)[2:] == [
         "- ivt of BUS, TRAIN = od.*_TIME + 2 * od.*_WAIT",
-        "- ivt of WALK = 2.5 * od.*_TIME",
+        "- ivt of WALK = slow * od.*_TIME",
+        "- slow = 2.5",
     ]
 
 

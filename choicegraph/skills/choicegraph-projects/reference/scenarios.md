@@ -128,7 +128,7 @@ The run is saved to `runs/dearer_driving/`, unless `--name` gives another name. 
 scenario file, its CSVs and its specs, so you can edit the scenario and still read the old run.
 
 In Python, `choicegraph.run(folder, scenario="dearer_driving")` runs it the same way, and
-`choicegraph.open(folder, scenario="dearer_driving")` opens the project with the scenario applied, whose `save()` writes to the same folder.
+`choicegraph.open(folder, scenario="dearer_driving")` opens the project with the scenario applied, whose `save()` writes to the same folder. `choicegraph.compare(folder, ["dearer_driving"])` gives [the comparison as tables](https://cg.amarin.dev/stable/api/compare.html).
 
 
 `--scenario` also takes the path of a scenario file, which ends in `.yaml`. So a script can write many scenarios and keep them out of the project's own.

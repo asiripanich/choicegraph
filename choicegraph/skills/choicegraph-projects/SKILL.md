@@ -145,7 +145,7 @@ To compare shadow pricing methods, give a scenario `steps: {school_location: {sh
    **Report a change with its range. A line marked `?` may be chance: never report it as an effect of the scenario.** One marked `*` (traffic, transit
    riders) has no range: run both with `--seeds 4` for one (saved to `runs/base/seed_K/` and `runs/NAME/seed_K/`). The range holds chance alone, not how
    sure the coefficients and inputs are: say so, and see the next section. The tables are in `runs/NAME/compare/`. It stops when the two runs are of
-   another sample or seed. `--models` adds what every model chose, and `choicegraph compare A,B,C` puts several side by side, each beside the scenario that it `extends:`, else the project.
+   another sample or seed. `--models` adds what every model chose, and `choicegraph compare A,B,C` puts several side by side, each beside the scenario that it `extends:`, else the project. In a notebook or a script, `choicegraph.compare(".", ["A", "B"])` gives the same tables as Polars data frames (`found.totals`, `found.summaries[NAME]`, `found.models[NAME]`), with the remarks in `found.notes`.
 4. **Who gains from it:** `choicegraph compare NAME --benefits`, in money and minutes a day by income, or `--by persons.age` (`reference/who-gains.md`). It needs `method: eet` and a `benefits:` block in the trip mode choice. Report the minutes and the share of income beside the money, and what is left out: costs of the scenario, tolls and fares received, crashes, emissions.
 5. Whom does it help? Name a part of the population in `segments.yaml` (`low_income: {households: income < 50000}`) and add `--segment low_income`: no run is made again (`reference/segments.md`). `--parts` says how much each of its changes did, on average over their orders.
 6. What must a toll or a fare be to reach a goal? Don't try scenarios by hand: `choicegraph find costPerMile --between 18 73 --until 'trip_mode_choice[AUTO]' --is -5%` makes 4 to 10 runs, in the background (`reference/find-a-value.md`). Report the value **with its range**; on exit code 1 no value gives the goal: say the nearest.
@@ -172,7 +172,7 @@ vary:
 
 1. `choicegraph study NAME --plan` checks it and says how many runs it takes; `choicegraph study NAME --runs 5` tries it.
 2. `choicegraph study NAME` makes the runs. It is a long command: run it in the background, and don't edit the project
-   meanwhile. Stopped, it carries on when it is given again without `--again`; a higher `--runs` adds runs.
+   meanwhile. Stopped, it carries on when it is given again without `--again`; a higher `--runs` adds runs. In Python, `choicegraph.study(".", "NAME")` does the same and gives tables (`done.ranges["totals"]`); `choicegraph.load_study("runs/NAME")` opens one that ran.
 3. Report the range beside the project's own value, and what moves it most. **Never report `moved most by` for a line with a
    `?`**, and say which numbers were varied: what the study does not vary is not in the range.
 

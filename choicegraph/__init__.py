@@ -11,6 +11,7 @@ from .kernels import cache as _cache  # noqa: F401  first: it points Numba at it
 
 # isort: split
 from .core.calibrating import CalibrationResult
+from .core.compare_runs import RunComparison, compare
 from .core.estimating import EstimationResult
 from .core.launch import NotRun, RunResult, run
 from .core.project import (
@@ -19,6 +20,7 @@ from .core.project import (
     open as open,  # not in __all__: `import *` would replace Python's own
     resume,
 )
+from .core.study import StudyResult, load_study, study
 from .core.world.log import ChoiceLog
 from .core.world.store import World
 from .errors import ChoicegraphError, DataError, SpecError
@@ -37,12 +39,17 @@ __all__ = [
     "World",
     "ChoiceLog",
     "Project",
+    "RunComparison",
     "RunResult",
     "Calibration",
     "CalibrationResult",
     "Estimation",
     "EstimationResult",
+    "StudyResult",
+    "compare",
     "load",
+    "load_study",
     "resume",
     "run",
+    "study",
 ]

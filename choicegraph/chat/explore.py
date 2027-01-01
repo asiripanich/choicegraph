@@ -13,7 +13,7 @@ from __future__ import annotations
 import ast
 import json
 import re
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -586,24 +586,22 @@ def _inside(project: Project, model: str, coefficients: pl.DataFrame) -> list[st
     in there, and no coefficient of their own."""
     attributes = _spec(project, model).attributes or {}
     of = coefficients.filter(pl.col("kind").is_in([*MINUTES, "transfer", "cost"]))["of"].to_list()
-    named = [n for n in dict.fromkeys(re.findall(r"[A-Za-z_]\w*", " ".join(of))) if n in attributes]
+    named = _names(of, attributes)
     out = []
-    for name in named:
+    for name in named:  # which grows by those that the formulas read: a weight can have a name of its own
         alike: dict[str, list[str]] = {}
         for alternative, text in attributes[name].items():
             alike.setdefault(_OWN.sub(r"\1.*_\2", text), []).append(alternative)
+        named += [n for n in _names(alike, attributes) if n not in named]
         for text, alternatives in alike.items():
             whose = "" if len(alike) == 1 else f" of {', '.join(alternatives)}"
             out.append(f"- {name}{whose} = {text[:LONG]}{' ...' if len(text) > LONG else ''}")
-    return (
-        [
-            "",
-            "What these times and costs are made of, with the weights in them (od.*_TIME: that skim of the alternative itself)",
-            *_few(out, 20),
-        ]
-        if out
-        else []
-    )
+    head = "What these times and costs are made of, with the weights in them (od.*_TIME: that skim of the alternative itself)"
+    return ["", head, *_few(out, 40)] if out else []
+
+
+def _names(formulas: Iterable[str], known: Mapping[str, Any]) -> list[str]:
+    return [n for n in dict.fromkeys(re.findall(r"(?<![\w.])[A-Za-z_]\w*", " ".join(formulas))) if n in known]
 
 
 def _spec(project: Project, model: str) -> Any:
