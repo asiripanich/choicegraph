@@ -350,7 +350,7 @@ button.wm-step:hover, button.wm-step[aria-expanded="true"] { background: var(--h
 /* the shares, if only one thing changed (curve.js) */
 .wc { --wm-to: light-dark(#7d44ea, #a57bff); --wm-still: light-dark(#b9bbc7, #5d5f6e); min-height: 300px; touch-action: pan-y; }
 .wc svg { display: block; }
-.wc text { font-size: 12.5px; fill: var(--mut); }
+.wc text { font-size: var(--t-small); fill: var(--mut); }
 .wc text.on { fill: var(--ink); font-weight: 600; }
 .wc .wc-pick { cursor: pointer; }
 .wc-grid { stroke: var(--thin); }
