@@ -19,8 +19,8 @@ positional arguments:
     graph               draw the model system: entities, links, models, inputs and run order
     ui                  open the project in the app, in your browser: the run order, each model's
                         utilities and coefficients
-    mcp                 let an AI program on this computer, such as the Claude desktop app, read a
-                        project's totals, write scenarios and run them (Model Context Protocol;
+    mcp                 let an AI assistant on this computer, such as the Claude desktop app, read
+                        a project's totals, write scenarios and run them (Model Context Protocol;
                         needs choicegraph[mcp])
     check               check declarations, models, links and measures; --data checks the input
                         tables and skims too
@@ -120,7 +120,7 @@ options:
 ```text
 usage: choicegraph mcp [-h] [--flow FLOW] [--name NAME] [project]
 
-Let an AI program on this computer use a project: it reads totals, writes new scenarios and runs
+Let an AI assistant on this computer use a project: it reads totals, writes new scenarios and runs
 them. The program starts this command by itself; type it in a terminal to read how to connect one.
 
 positional arguments:

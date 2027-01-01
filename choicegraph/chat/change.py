@@ -27,6 +27,7 @@ from ..ui.files import read
 from ..ui.scenario_sheet import COEFFICIENTS, CONSTANTS, SKIMS
 from ..ui.settings import text_of
 from ..ui.words import plain_name
+from . import limits
 from .about import made
 
 if TYPE_CHECKING:
@@ -58,12 +59,13 @@ class Thing:
     skims: tuple[str, ...] = ()
 
 
-def write(ws: "Workspace", name: str, description: str, changes: Sequence[Asked]) -> list[str]:
+def write(dashboard: "Dashboard", name: str, description: str, changes: Sequence[Asked]) -> list[str]:
     """Write scenarios/NAME.yaml, and say each change in words."""
     if not changes:
         raise EditError("the scenario changes nothing: give at least one change")
     if len(changes) > MOST:
         raise EditError(f"a scenario takes at most {MOST} changes here")
+    ws = dashboard.workspace
     with ws._at_once():
         name = scenario_sheet._free(ws, name)
         project = scenario_sheet.Project(ws, ws._loaded())
@@ -84,6 +86,10 @@ def write(ws: "Workspace", name: str, description: str, changes: Sequence[Asked]
             raise EditError(f"these changes are of {len(after)} numbers, and a scenario takes at most {ROWS} here")
         for row, number in after.items():
             text = scenario_sheet._with_cell(text, row, None, text_of(number))
+        written = segments.read(project.decl.chain)
+        for group in dict.fromkeys(str(one.get("group") or "").strip() for one in changes):
+            if group:
+                limits.group(dashboard, group, written[group])  # a few, or a place: refused
         path = settings.file_in(ws, f"{scenarios.FOLDER}/{name}.yaml")
         settings.write(ws, [Change(path, None, text)])
     return said
@@ -99,6 +105,7 @@ def name_group(dashboard: "Dashboard", name: str, description: str, persons: str
     segment = segments.parse(name, dict(filters))
     if why := _wrong(dashboard.workspace, segment):
         raise EditError(why)
+    limits.group(dashboard, name, segment, strict=True)
     description = " ".join(description.split())
     seen = dashboard.segment(name, filters, description, dry=True)["seen"]
     dashboard.segment(name, filters, description, seen=seen)

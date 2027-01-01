@@ -382,7 +382,7 @@ function App() {
   const runColumn = (c) => { setForm({ ...form, things: [`${c.kind}/${c.name}`], name: "", from: "", asked: true }); visit("run"); };  // a scenario or a study
   if (place.screen === "scenarios" && place.finds) return frame(html`<${FindPage} name=${place.name} reads=${reads} post=${settingEdit} notices=${notices} run=${(name) => runColumn({ kind: "scenario", name })}
     go=${(name) => visit(name === null ? "scenarios" : findAddress(name))} toRuns=${() => visit("run")} />`);
-  if (place.screen === "scenarios") return frame(html`<${ScenariosScreen} changes=${changes} post=${settingEdit} promote=${promote} undo=${undo} reads=${reads} open=${open} run=${runColumn}
+  if (place.screen === "scenarios") return frame(html`<${ScenariosScreen} folder=${(project.folder || {}).path || project.name} changes=${changes} post=${settingEdit} promote=${promote} undo=${undo} reads=${reads} open=${open} run=${runColumn}
     find=${(name) => visit(findAddress(name))} report=${(run) => visit(resultsAddress(run))} notices=${notices} bar=${(says) => bar(null, "No changes. Type in a cell to change what a scenario says.", says)} />`);
   const loop = isLoop(where.id) ? (order.loops || []).find((l) => `loop:${l.name}` === where.id) : null;
   const model = !isAdd(where.id) && !isRun(where.id) && !isLoop(where.id) && step && !step.error && step.model;

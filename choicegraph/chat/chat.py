@@ -18,7 +18,7 @@ from ..ui.dashboard import Dashboard
 from ..ui.households import Households
 from ..ui.network import Roads
 from ..ui.workspace import Workspace, shorter
-from . import about, app, change, explore, fits, gains, maps, network, results, shares
+from . import about, app, change, explore, fits, gains, limits, maps, network, results, shares
 from .results import Told
 
 WAIT = 25.0  # seconds that run_scenario and run_status wait for a run to end: a chat gives a tool about a minute
@@ -51,7 +51,7 @@ class Chat:
     def clean(self, message: str) -> str:
         """An error without the paths of this computer in it."""
         root = self.workspace.root
-        return _without(Path.home(), "~", _without(root, "the project", shorter(message, root)))
+        return limits.no_paths(_without(Path.home(), "~", _without(root, "the project", shorter(message, root))))
 
     # ---------------------------------------------------------------- reading
     def about_project(self) -> str:
@@ -62,7 +62,10 @@ class Chat:
 
     def network(self, run: str, against: str, asked: maps.Asked) -> network.Drawn:
         """The roads or the transit lines of a run beside another, or beside the one that it is read against."""
-        return network.drawn(self.roads, run, against or results.base_of(self.dashboard, run), asked)
+        have = results._finished(self.dashboard, run, against)
+        against = against or results.base_of(self.dashboard, run)
+        limits.answer(self.dashboard, have, (run, against))
+        return network.drawn(self.roads, run, against, asked)
 
     def lines_here(self, run: str, against: str, time: str, piece: int) -> dict:
         """The transit lines on one piece of the map, which somebody clicked."""
@@ -77,7 +80,7 @@ class Chat:
     def what_did_what(self, run: str, table: str = "", segment: str = "") -> Told | str:
         """How much of what a scenario changes each part of it did. The runs that tell the parts apart are started where they are not
         there; a text alone while they go."""
-        results._finished(self.dashboard, run)
+        have = results._finished(self.dashboard, run)
         if self._seeds(run):
             raise SpecError(
                 f"the effect of each change is worked out from a run with one seed, and {run} has several: ask it of a run "
@@ -87,6 +90,7 @@ class Chat:
         if base == run:
             raise SpecError(f"{run} stands beside no other run: give the run of a scenario that changes several things")
         filters = results._filters(self.dashboard, segment) if segment else {}
+        limits.answer(self.dashboard, have, (run, base), segment)
         answer = self.dashboard.parts(base, run, filters)
         for why in (answer["why"], answer["refused"], answer["cannot"]):
             if why:
@@ -137,7 +141,7 @@ class Chat:
 
     # ---------------------------------------------------------------- writing and running
     def write_scenario(self, name: str, description: str, changes: Sequence[change.Asked]) -> str:
-        said = change.write(self.workspace, name, description, changes)
+        said = change.write(self.dashboard, name, description, changes)
         return "\n".join([f"Wrote the scenario {name}. It changes, and nothing else:", *said, "It has not run yet."])
 
     def name_group(self, name: str, description: str, persons: str = "", households: str = "") -> str:

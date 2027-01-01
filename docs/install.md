@@ -25,7 +25,7 @@ AequilibraE has no macOS wheels, so on a Mac it is compiled while installing: fi
 
 ## Ask from an AI chat
 
-`choicegraph mcp` lets the Claude desktop app, or another AI program on your computer, run your project. It is an extra too:
+`choicegraph mcp` lets the Claude desktop app, or another AI assistant on your computer, run your project. It is an extra too:
 
 ```console
 $ pip install "choicegraph[mcp]"

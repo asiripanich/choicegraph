@@ -3,6 +3,7 @@
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
 import { api, OTHERS, sentence } from "./common.js";
 import { useAsked, Why } from "./folders.js";
+import { Download } from "./project-files.js";
 import { fmtSeconds } from "./runs.js";
 
 const NONE = { status: "none" };
@@ -54,6 +55,8 @@ export function ToGet({ items, head = "Before a run", says, getting }) {
   const left = items.filter((t) => !((goes || unread) && t.get && (it.all || t.get.name === it.name))), one = left.length === 1, commands = left.filter((t) => t.command), can = OTHERS && left.some((t) => t.get);
   if (!left.length) return null;
   if (window.inTab && window.inTab.looks) return html`<div class="fit care toget" role="status"><b>${head}</b><p>This example is too large to run on a phone. Open this page on a computer to run it. Its saved run is under Results.</p></div>`;
+  if (window.inTab) return html`<div class="fit care toget" role="status"><b>${head}</b>${left.map((t) => html`<p key=${t.text}>${sentence(t.text)}</p>`)}
+    <p>This no-install version can't get ${one ? "it" : "them"}. Take the project home and run it in choicegraph on a computer.</p><${Download} /></div>`;
   const how = !commands.length ? "" : `${can ? "Press Get it, or run" : "Run"} ${commands.length > 1 ? "each command" : "the command"} ${can ? "yourself " : ""}in a terminal, in any folder. `;
   const run = (t) => { setAsks(null); ask({ name: t.get.name, command: t.command }); };
   return html`<div class="fit care toget" role="status"><b>${head}</b>

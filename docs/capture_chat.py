@@ -38,7 +38,7 @@ steps:
   activitysim.workplace_location: {shadow_pricing: null}
 """
 FRAME = '<!doctype html><body style="margin: 0"><iframe style="width: 100%; border: 0"></iframe>'
-# what an AI program does for a chart: it shows the page in a frame, answers its first message, and gives it the result
+# what an AI assistant does for a chart: it shows the page in a frame, answers its first message, and gives it the result
 PROGRAM = """([page, result]) => new Promise((yes) => {
   const frame = document.querySelector('iframe'), to = (message) => frame.contentWindow.postMessage({jsonrpc: '2.0', ...message}, '*');
   addEventListener('message', ({data: said}) => {

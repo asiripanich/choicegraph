@@ -273,7 +273,9 @@ def test_the_chat_looks_and_tells_no_handful(made):
     chat = Chat(made / "city", wait=60)
     assert "(look): survey" in chat.about_project()
     told = chat.explore.look("tour_mode", observed="tours.said")
-    assert "bike 19.8%, model 2.3% (more than chance)" in told and "ferry" not in told and "walk" not in told
+    assert "train 26.9%, model 38.2% (more than chance)" in told and "ferry" not in told and "walk" not in told
+    assert "bike 19.8%;" not in told and "bike 19.8%, model" not in told  # a handful of the saved run took a bike
+    assert "the model's share is not shown for" in told
     assert "- left out: 2 shares" in told and "Tell the person so" in told and "Nothing ran" in told
     by = chat.explore.look("tour_mode", by="period", observed="tours.said")
     assert "- AM, " in by and "ferry" not in by

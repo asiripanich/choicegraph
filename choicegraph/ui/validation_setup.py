@@ -35,6 +35,7 @@ if TYPE_CHECKING:
     from ..core.dashboard.board import Board
     from ..core.settings.validation import Measure, Validation
     from ..core.tables.summaries import Summary
+    from .households import Households
     from .workspace import Workspace, _Loaded
 
 ZONES = "zones"  # the table of zones
@@ -45,7 +46,7 @@ _YES_NO = {"1": "yes", "0": "no", "true": "yes", "false": "no"}
 SHARES = ("share_of", "bins")
 
 
-def ask(ws: "Workspace", board: "Board", route: str, query: Mapping[str, str]) -> object:
+def ask(ws: "Workspace", board: "Board", households: "Households", route: str, query: Mapping[str, str]) -> object:
     """The answer to GET validation/`route`."""
     if route == "going":
         return ws.validating.status()
@@ -62,7 +63,7 @@ def ask(ws: "Workspace", board: "Board", route: str, query: Mapping[str, str]) -
         case "surveys":
             return {"surveys": surveys(ws)}
         case "results":
-            return for_page(results(ws, loaded, board, query.get("run", "")))
+            return for_page(results(ws, loaded, board, households, query.get("run", "")))
     return None
 
 
@@ -590,7 +591,7 @@ def _way(folder: Path, start: Path) -> str:
 
 
 # ---------------------------------------------------------------------------- a saved comparison
-def results(ws: "Workspace", loaded: "_Loaded", board: "Board", run: str) -> dict:
+def results(ws: "Workspace", loaded: "_Loaded", board: "Board", households: "Households", run: str) -> dict:
     """What `choicegraph validate` found of a saved run, with its keys in words."""
     from ..core import validate
     from ..core.saved import runs
@@ -607,6 +608,8 @@ def results(ws: "Workspace", loaded: "_Loaded", board: "Board", run: str) -> dic
     _, val, _ = _file(loaded)
     stale = val is None or about.get("data_sha256") != validate.data_sha256(val)
     finished = runs.read(folder).get("started") if (folder / "run.json").is_file() else None
+    measures = [_found(loaded, board, run, m, rows, pairs) for m in about["measures"]]
+    roads = _on_the_map(loaded, board, households, val, run, about["measures"], measures)
     return {
         "run": run,
         "when": about.get("validated"),
@@ -614,8 +617,106 @@ def results(ws: "Workspace", loaded: "_Loaded", board: "Board", run: str) -> dic
         "stale": stale,
         "warnings": about.get("warnings", []),
         "cannot": [{**c, "said": plain_name(c["measure"])} for c in about.get("could_not_compare", ())],
-        "measures": [_found(loaded, board, run, m, rows, pairs) for m in about["measures"]],
+        "measures": measures,
+        "roads": roads,
     }
+
+
+# ---------------------------------------------------------------------------- on a map
+def _on_the_map(
+    loaded: "_Loaded",
+    board: "Board",
+    households: "Households",
+    val: "Validation | None",
+    run: str,
+    about: list[dict],
+    found: list[dict],
+) -> bool:
+    """What the maps of the results need beside the rows: to a measure by area of a zone, the area of each zone, and to
+    a row of counts, its links. Returns whether the roads of the run can be drawn. A run that cannot be drawn has
+    neither, and the page offers no map."""
+    roads = False
+    for m, out in zip(about, found, strict=True):
+        try:
+            if out["kind"] == "counts":
+                if not roads:
+                    roads = _nodes_are_placed(households, run)
+                if roads and val is not None:
+                    _links_of_rows(val, m["name"], m["keys"], out["rows"])
+            elif m["kind"] == "share_of" and m["table"] and len(m["keys"]) == 2:
+                areas_ = _areas_of_zones(loaded, board, households, run, m["table"], m["keys"][0])
+                if areas_ is not None:
+                    out["map"] = areas_
+        except (ChoicegraphError, OSError, pl.exceptions.PolarsError):
+            continue  # the table says the same
+    return roads
+
+
+def _nodes_are_placed(households: "Households", run: str) -> bool:
+    from ..core.diary import nodes
+
+    nodes.onto(*households.ground(run))  # raises where nothing says where the roads are
+    return True
+
+
+def _links_of_rows(val: "Validation", name: str, keys: list[str], rows: list[dict]) -> None:
+    """`links` of each row of counts: its own, or those whose counts were added up to it."""
+    if road_counts.LINK in keys:
+        at = keys.index(road_counts.LINK)
+        for row in rows:
+            row["links"] = [int(row["key"][at])]
+        return
+    goal = next(m.goal for m in val.measures if m.name == name)
+    counts = road_counts.used_rows(val.file.parent / str(goal.counts), keys, goal.where).filter("use")
+    each = counts.select(*(pl.col(k).cast(pl.String).fill_null("") for k in keys), road_counts.LINK)
+    links: dict[tuple, list[int]] = {}
+    for *key, link in each.iter_rows():
+        links.setdefault(tuple(key), []).append(link)
+    for row in rows:
+        row["links"] = sorted(set(links.get(tuple(row["key"]), [])))
+
+
+def _zone_column(loaded: "_Loaded", table: str, column: str) -> str | None:
+    """Of a column such as person.household.home_zone.sa4, what it is of the zone: "sa4", "" for the zone itself
+    (home_zone), None where it is not of a zone."""
+    *links, last = column.split(".")
+    at, zone = table, False
+    for part in links:
+        at = next((link.target for link in loaded.declarations.one_links(at) if link.name == part), "")
+        zone = zone or at == ZONES
+    if any(link.name == last and link.target == ZONES for link in loaded.declarations.one_links(at)):
+        return ""
+    return last if zone and at == ZONES else None
+
+
+def _areas_of_zones(
+    loaded: "_Loaded", board: "Board", households: "Households", run: str, table: str, column: str
+) -> dict | None:
+    """The area of each zone of the run, for a map of shares by area: `keys` are the areas, as the rows have them, and
+    `names` what they are called; `zones` the zones, and `area` the place in `keys` of each one's (-1: none)."""
+    attribute = _zone_column(loaded, table, column)
+    if attribute is None:
+        return None
+    places, _ = households.ground(run)
+    if places.x is None or places.y is None:
+        return None
+    if attribute:
+        opened = households.opened(run).run
+        stored = None if opened.tables.zones is None else opened.columns.stored(opened.tables.zones, attribute)
+        if stored is None:
+            return None
+        values = stored.cast(pl.String).fill_null("").to_list()
+    else:
+        values = [str(zone) for zone in places.ids]
+    keys = sorted({v for v in values if v}, key=lambda v: (_number(v) is None, _number(v) or 0, v))
+    index = {key: i for i, key in enumerate(keys)}
+    if attribute:
+        codes = _codes(loaded, board, run, table, [column])
+        names = [_said(loaded, table, [column], False, [k], codes)[0] for k in keys]
+    else:
+        called = dict(zip((str(z) for z in places.ids), places.names, strict=False))
+        names = [called.get(k) or f"Zone {k}" for k in keys]
+    return {"keys": keys, "names": names, "zones": places.ids, "area": [index.get(v, -1) for v in values]}
 
 
 _NUMBERS = ("model", "observed", "gap", "tolerance", "geh", "ratio")
