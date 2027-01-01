@@ -153,7 +153,11 @@ def _scenarios(ws: "Workspace") -> list[str]:
         if column["kind"] != "scenario":
             continue
         cells = [(row, row["cells"][column["id"]]) for row in found["rows"] if column["id"] in row["cells"]]
-        said = "; ".join(f"{_id(row)} {_was(row)}now {cell['text']}" for row, cell in cells if _tells(row))
+        said = "; ".join(
+            f"{_id(row)} {_was(row)}now {cell['text'] or 'the values of its own file'}"
+            for row, cell in cells
+            if _tells(row)
+        )
         others = sorted(
             {
                 f"how the shadow prices of {row['name']} are found ({', '.join(filter(None, (cell['text'], cell['holds'])))})"

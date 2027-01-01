@@ -2,11 +2,13 @@
 
 Connect your project to [an AI chat](ai-chat.md), ask for a [calibration](calibration.md) or an [estimation](estimation.md) that your project has, and the chat runs it and tells you what it found:
 
-> **You:** Calibrate `work_modes`. How near do we get?
+> **You:** Calibrate how people go to work. How near do we get?
 >
-> **The chat:** All 7 target rows are met, 4 were before. The constant of walking moved most, from 0.90 to 0.12. The targets barely hold it, so
-> another value could do as well. The new values wait in the scenario `work_modes`. To make them the project's own, press
-> **Accept these coefficients** in the app.
+> **The chat:** 24 of 27 target rows are met, up from 16. People with a car each still share a ride with one other too often: 18.2%, and the
+> target is 16.8%. Be careful with shared rides of households without a car: that value rests on few people of the survey.
+> The new values wait in a scenario. To make them the project's own, press **Accept these coefficients** in the app.
+
+The numbers are of a real calibration of the MTC starter, with 5,000 households and made-up targets. The words are the AI's own.
 
 ![You set up targets or a survey in the app. You ask the chat to calibrate or estimate. It runs here, on your computer, and the new coefficients wait in a scenario. You look at them, and you alone accept them into the project](_static/chat-fits.svg)
 
@@ -23,8 +25,12 @@ Connect your project to [an AI chat](ai-chat.md), ask for a [calibration](calibr
 
 ## What the AI sees
 
-It sees what a target is of, the shares and totals of the survey and of the model, and the coefficients with their errors. It never sees:
+What a target is of, the shares and totals of the survey and of the model, and the coefficients with their errors. These stay on your computer:
 
-- a row of the survey, or a target by zone or by road. It only hears how many of those are met
-- a share that fewer than 20 people of the survey stand behind, or a count under 20
-- why one failed, as the message could quote your data. The chat gives you the command that shows it
+- the rows of the survey
+- a target by zone, by road, or by another id. The chat only hears how many of its rows are met
+- a share that fewer than 20 people of the survey stand behind, if your targets [say how many were asked](calibration-targets.md#how-sure-is-a-target). The next
+  smallest share goes with it where the others would give it away
+- why one failed, as the message could quote your data. The chat tells you the command that shows it
+
+Everything else of an [AI chat](ai-chat.md#what-the-ai-sees) is the same here.

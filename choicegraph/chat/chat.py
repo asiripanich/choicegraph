@@ -189,6 +189,8 @@ class Chat:
         if self.fits.stop(run):
             return f"Asked the estimation {run} to stop. What it found before is there as it was."
         if not any(run in job.command.makes and (job.going() or job.waits()) for job in self.workspace.runner.jobs):
+            if self.fits.known(run):
+                raise SpecError(f"{run} is over already: run_status says how it ended")
             raise SpecError(f"no run {run} that this chat started is going")
         self.workspace.runner.stop()
         if self.fits.calibrates(run):

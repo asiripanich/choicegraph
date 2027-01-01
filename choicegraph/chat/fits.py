@@ -5,14 +5,17 @@ A calibration goes as a run does, through the app's runner. An estimation is no 
 scenario. No tool makes it the project's own: the answer says how the person does.
 
 What is told is how near the targets are, the coefficients, and how well they say what people chose. Never a row of a survey, a
-target by zone, by road or by id, nor a number that fewer than FEW of the people asked stand behind.
+target by zone, by road or by id, nor a number that fewer than FEW of the people asked stand behind, nor those that give one away
+by what they leave. What choicegraph says of a mistake can name a row of a file, so that is not told either.
 """
 
 from __future__ import annotations
 
 import json
+import re
 import time
-from collections.abc import Sequence
+from collections.abc import Container, Iterator, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -23,6 +26,8 @@ from ..core.tables import road_counts
 from ..errors import ChoicegraphError, SpecError
 from ..ui import calibration as calibrated, estimation_setup
 from ..ui.scenario_sheet import COEFFICIENTS
+from ..ui.words import Words, plain_name
+from .about import households_of, run_of
 from .results import _PLACES, FEW
 
 if TYPE_CHECKING:
@@ -30,6 +35,8 @@ if TYPE_CHECKING:
 
 LOOK = 0.25  # seconds between two looks at one that goes
 MOST = 150  # coefficients or rows of a list
+_SHIFT = re.compile(r"the shift (.+?) rests on few observations")  # a line of `few`, of core/calibration/calibrate.py
+_PATTERN = re.compile(r"(?P<model>\w+): (?P<name>\w+)\[(?P<cells>.+)\](?: \{(?P<of>.+)\})?")
 COUNTS = ("count", road_counts.VALUE)  # the columns of a target that count people, trips or vehicles
 CHANGED = "Its file changed since, so this is what it found before the change."
 
@@ -39,6 +46,7 @@ class Fits:
 
     def __init__(self, workspace: "Workspace", wait: float) -> None:
         self.workspace, self.wait = workspace, wait
+        self._had = False  # whether the calibration that goes has a result from before
         self._was: int | None = None  # when the result was written that was there before the estimation that goes
 
     # ---------------------------------------------------------------- what there is
@@ -52,10 +60,15 @@ class Fits:
             fit = one["fit"]
             had = "not estimated yet" if fit is None else "has a result" if fit["settled"] else "did not settle"
             had = "its file has a mistake" if one["error"] else had
-            out.append(
-                f"- {one['name']}{_says(one['description'])}. Of {', '.join(one['models']) or 'no model'}: {had}"
-            )
+            line = f"- {one['name']}{_says(one['description'])}. Of {', '.join(one['models']) or 'no model'}: {had}"
+            out.append(line + self._specifications(one))
         return out if len(out) > 4 else [*out, "none set up"]
+
+    def _specifications(self, one: dict) -> str:
+        if one["error"]:
+            return ""
+        its = specifications.names(estimation.read(self.workspace._loaded().decl.chain, one["name"]))
+        return f". Its specifications: {', '.join(its)}" if its else ""
 
     def _calibration_line(self, name: str) -> str:
         try:
@@ -75,12 +88,14 @@ class Fits:
             raise SpecError(f"no calibration {name!r}: {_among(have)}")
         if self._goes(name):
             return self.status(name)
-        folder = self._folder(name)
-        if calibrated.folder_of(folder) is not None and not again:
+        had = calibrated.folder_of(self._folder(name)) is not None
+        if had and not again:
             return self._calibrated(name)
         self.refuse_beside()
-        args = {"calibration": name, "sample": sample}
-        ws.runner.start({**args, "replace": [name] if folder.exists() else []})
+        with _quiet(f"The calibration {name}", f"choicegraph check --calibration {name}"):
+            calibration.read(ws._loaded().decl.chain, name)
+        self._had = had
+        ws.runner.start({"calibration": name, "sample": sample, "replace": [name] if had else []})
         return self.status(name)
 
     def estimate(self, name: str, specification: str = "", again: bool = False) -> str:
@@ -90,7 +105,9 @@ class Fits:
         have = estimation.names(chain)
         if name not in have:
             raise SpecError(f"no estimation {name!r}: {_among(have)}")
-        if specification and specification not in (its := specifications.names(estimation.read(chain, name))):
+        with _quiet(f"The estimation {name}", f"choicegraph estimate {name}"):
+            its = specifications.names(estimation.read(chain, name))
+        if specification and specification not in its:
             raise SpecError(f"{name} has no specification {specification!r}: {_among(its)}")
         if self._estimates(name) and ws.estimating.running():
             return self.status(name)
@@ -126,6 +143,10 @@ class Fits:
         self.workspace.estimating.stop()
         return True
 
+    def known(self, name: str) -> bool:
+        """Whether this server started a calibration or an estimation of this name."""
+        return self.calibrates(name) or self._estimates(name)
+
     def calibrates(self, name: str) -> bool:
         """Whether a name is that of a calibration that this server started."""
         return self._row(name) is not None
@@ -157,7 +178,8 @@ class Fits:
             done = about["passes"]
             last = f" Pass {len(done)} met {done[-1]['met']} of {done[-1]['rows']} target rows." if done else ""
             most = f" of at most {about['limit']}" if about["limit"] else ""
-            return f"The calibration {name} is running: pass {len(done) + 1}{most}, {it['seconds'] or 0:.0f} s so far.{last} Ask run_status again."
+            new = " If it finishes, its result takes the place of the one from before." if self._had else ""
+            return f"The calibration {name} is running: pass {len(done) + 1}{most}, {it['seconds'] or 0:.0f} s so far.{last}{new} Ask run_status again."
         if row["state"] == "stopped":
             return f"The calibration {name} was stopped.{kept}"
         return f"The calibration {name} failed. {_why(f'choicegraph calibrate {name}')}{kept}"
@@ -180,40 +202,29 @@ class Fits:
 
     def _calibrated(self, name: str) -> str:
         ws, folder = self.workspace, self._folder(name)
-        found = calibrated.view(folder, ws._loaded())
+        with _quiet(f"The result of the calibration {name}", f"choicegraph check --calibration {name}"):
+            found = calibrated.view(folder, ws._loaded())
+            file = calibration.read(ws._loaded().decl.chain, name).file
         if found is None:
             raise SpecError(f"{name} has no result of a calibration")
-        file = calibration.read(ws._loaded().decl.chain, name).file
         out = [
-            f"The calibration {name}{_says(found['description'] or '')}",
+            f"The calibration {name} is finished{_says(found['description'] or '')}.",
             f"{found['met']} of {found['rows']} target rows are met, {found['met_before']} before it, after {_many(len(found['passes']), 'pass', 'passes')}: {found['reason']}.",
             self._stands(found["standing"]["is"], name, f"choicegraph calibrate {name} --accept", ran=name),
         ]
         wrote = folder / runs.CALIBRATION / "about.json"
         if file.stat().st_mtime > wrote.stat().st_mtime:
             out.append(CHANGED)
+        if meta := run_of(ws, name):
+            out.append(f"Its runs were of {households_of(meta)}.")
+        out += _careful(found["shifts"], found["loose"], found["few"])
         counts = {t["name"]: t for t in json.loads(wrote.read_text(encoding="utf-8"))["targets"]}
+        entities = ws._loaded().declarations.entities.values()
+        things = {name for e in entities for name in (e.name, e.key, e.alias or e.key)}
         for target in found["targets"]:
-            out += ["", *_target(target, counts[target["name"]])]
-        cells = [(s, c) for s in found["shifts"] for c in s["cells"]]
+            out += ["", *_target(target, counts[target["name"]], things)]
         out += ["", f"Coefficients that moved (the ids start with {COEFFICIENTS}/)"]
-        out += _some(
-            [
-                f"- {c['model']}/{c['name']} from {c['before']:.4g} to {c['after']:.4g}: {c['said']}"
-                + (", as far as it may move" if s["at_limit"] else "")
-                for s, c in cells
-                if c["before"] != c["after"]
-            ]
-        ) or ["- none"]
-        limits = [s["said"] for s in found["shifts"] if s["at_limit"]]
-        if limits:
-            out.append(f"At the limit of what the file lets them move: {', '.join(limits)}. Tell the person.")
-        if found["loose"]:
-            out.append(
-                f"The targets barely hold these, so another value would meet them too: {', '.join(found['loose'])}"
-            )
-        if found["few"]:
-            out.append(f"These rest on few people of the survey: {', '.join(found['few'])}")
+        out += _some([line for shift in found["shifts"] for line in _moved(shift)]) or ["- none"]
         return "\n".join(out)
 
     # ---------------------------------------------------------------- what an estimation found
@@ -223,14 +234,16 @@ class Fits:
         return estimation.results(self.workspace.root, name, specification or None) / estimate.FIT
 
     def _fit(self, name: str, specification: str) -> dict | None:
-        found = estimation_setup.report(self.workspace, self.workspace._loaded(), name, specification or None)
+        with _quiet(f"The result of the estimation {name}", f"choicegraph estimate {name}"):
+            found = estimation_setup.report(self.workspace, self.workspace._loaded(), name, specification or None)
         return found if found["fit"] is not None else None
 
     def _estimated(self, name: str, specification: str) -> str:
         found = self._fit(name, specification)
         assert found is not None
+        words = self.workspace._loaded().words
         of = f"The estimation {name}" + (f", specification {specification}" if specification else "")
-        out = [of]
+        out = [f"{of} is finished."]
         if not found["fit"]["settled"]:
             out.append("It did not settle, so it gives no new values. Do not quote those below as results.")
         elif specification:
@@ -261,11 +274,11 @@ class Fits:
                 out += [f"  {w}" for w in fit["warnings"]]
         rows = [r for r in found["rows"] if r["model"] not in few]
         out += ["", f"Coefficients fitted (the ids start with {COEFFICIENTS}/)"]
-        out += _some([_coefficient(r) for r in rows if r["fitted"]]) or ["- none"]
+        out += _some([_coefficient(r, words) for r in rows if r["fitted"]]) or ["- none"]
         held: dict[str, list[str]] = {}
         for r in rows:
             if not r["fitted"]:
-                held.setdefault(r["why"] or "its file says so", []).append(f"{r['model']}/{r['name']}")
+                held.setdefault(r["why"] or "its file says so", []).append(f"{r['model']}/{_plain(r, words)[0]}")
         if held:
             out += [
                 "",
@@ -276,10 +289,10 @@ class Fits:
             if shares["model"] in few:
                 continue
             out += ["", f"Shares of {shares['model']}: observed in the survey, the model before, and fitted"]
-            told = [r for r in shares["rows"] if (r["chosen"] or 0) >= FEW]
-            out += _some([f"- {r['said']}: {_shares(r)}" for r in told])
-            if left := len(shares["rows"]) - len(told):
-                out.append(f"- left out, as fewer than {FEW} chose it: {left} more")
+            hidden = _hidden([(r["chosen"] or 0) for r in shares["rows"]])
+            out += _some([f"- {r['said']}: {_shares(r)}" for k, r in enumerate(shares["rows"]) if k not in hidden])
+            if hidden:
+                out.append(f"- {_left(len(hidden))}")
         return "\n".join(out)
 
     def _stands(self, where: str, scenario: str, command: str, ran: str = "") -> str:
@@ -302,15 +315,21 @@ class Fits:
 
 
 # ---------------------------------------------------------------------- lines
-def _target(target: dict, about: dict) -> list[str]:
+def _target(target: dict, about: dict, things: Container[str] = ()) -> list[str]:
+    """A target and its rows. things: the columns that name one household, one person or another single thing."""
     rows = target["rows"]
     aim = "" if target["calibrated"] else ", only reported and not aimed at"
     source = f"; source: {target['source']}" if target["source"] else ""
     head = f"Target {target['name']} ({'shares' if target['share'] else target['value']}{aim}{source})"
     met = f"- {sum(r['met'] for r in rows)} of {len(rows)} rows met"
-    if any(_PLACES.search(str(c)) for c in about["by"]):
-        return [head, f"{met}. Its rows are places, which are not told here"]
-    told = [r for r in rows if not _handful(r, target["value"])]
+    if any(c in things or _PLACES.search(str(c)) for c in about["by"]):
+        return [head, f"{met}. Its rows are places or single things, which are not told here"]
+    few = {k for k, r in enumerate(rows) if _handful(r, target["value"])}
+    if target["share"] and all(r["sample"] is not None for r in rows):
+        for group in {tuple(r["said"][:-1]) for r in rows}:  # whose shares add up to one
+            its = [k for k, r in enumerate(rows) if tuple(r["said"][:-1]) == group]
+            few |= {its[k] for k in _hidden([rows[k]["sample"] for k in its])}
+    told = [r for k, r in enumerate(rows) if k not in few]
     out = [head, met]
     out += _some(
         [
@@ -319,9 +338,26 @@ def _target(target: dict, about: dict) -> list[str]:
             for r in told
         ]
     )
-    if left := len(rows) - len(told):
-        out.append(f"- left out, as fewer than {FEW} stand behind it: {left} more")
+    if few:
+        missed = sum(not rows[k]["met"] for k in few)
+        out.append(f"- {_left(len(few))}" + (f", {missed} of them NOT met" if missed else ""))
     return out
+
+
+def _hidden(people: Sequence[float]) -> set[int]:
+    """Which shares of a whole are not told, by how many people chose each: those of a handful, and then the smallest others until the
+    shares that are told don't give a handful away by what they leave."""
+    order = sorted(range(len(people)), key=lambda k: people[k])
+    out = {k for k in order if people[k] < FEW}
+    for k in order[len(out) :]:
+        if not out or (len(out) > 1 and sum(people[i] for i in out) >= FEW):
+            break
+        out.add(k)
+    return out
+
+
+def _left(n: int) -> str:
+    return f"left out, as fewer than {FEW} stand behind it or what is left would say so: {n} more"
 
 
 def _handful(row: dict, value: str) -> bool:
@@ -336,13 +372,67 @@ def _n(x: float | None, target: dict) -> str:
     return f"{100 * x:.1f}%" if target["share"] else f"{x:,.4g}"
 
 
-def _coefficient(r: dict) -> str:
+def _careful(shifts: list[dict], loose: list[str], few: list[str]) -> list[str]:
+    """What to be careful with, which choicegraph's own lines say by the names in the file and by the rows of the target."""
+    of_few = {m[1] for line in few if (m := _SHIFT.match(line))}
+    for_each = (
+        (
+            "These went as far as the file lets them, and the targets may want more",
+            [s for s in shifts if s["at_limit"]],
+        ),
+        (
+            "The targets say little about these: a quite different value would meet them as well, so read nothing into it",
+            [s for s in shifts if any(f"{s['name']} (" in line for line in loose)],
+        ),
+        (
+            "These rest on few people of the survey, and may follow what a few happened to do",
+            [s for s in shifts if s["name"] in of_few],
+        ),
+    )
+    lines = [f"- {says}: {'; '.join(s['said'] for s in those)}" for says, those in for_each if those]
+    return ["", "Be careful with: tell the person", *lines] if lines else []
+
+
+def _moved(shift: dict) -> list[str]:
+    """The coefficients of a shift that moved, those of a name that moved alike on one line."""
+    alike: dict[tuple, list[dict]] = {}
+    for c in shift["cells"]:
+        if c["before"] != c["after"]:
+            alike.setdefault((c["model"], c["name"].partition("[")[0], c["before"], c["after"]), []).append(c)
+    out = []
+    for (model, _, before, after), those in alike.items():
+        more = f" and {len(those) - 1} more" if len(those) > 1 else ""
+        limit = ", as far as it may move" if shift["at_limit"] else ""
+        said = [c["said"].split(" · ") for c in those]
+        same = 0
+        while len(those) > 1 and all(len(s) > same + 1 and s[same] == said[0][same] for s in said):
+            same += 1
+        words = " · ".join([*said[0][:same], " / ".join(" · ".join(s[same:]) for s in said)])
+        out.append(f"- {model}/{those[0]['name']}{more} from {before:.4g} to {after:.4g}: {words}{limit}")
+    return out
+
+
+def _plain(r: dict, words: Words) -> tuple[str, str]:
+    """The id of a fitted number and what it is. One number for many cells has the name of its entry in the file, which is the pattern
+    of the cells where the file gives it none: `MODEL: NAME[a|b/c|d] {a}`, which is told as NAME[a/c|d]."""
+    found = _PATTERN.fullmatch(r["name"])
+    if r["cells"] == 1 or found is None or found["model"] != r["model"]:
+        return r["name"], r["said"]
+    of = (found["of"] or "").split(", ")
+    parts = [next(([x] for x in of if x in part.split("|")), part.split("|")) for part in found["cells"].split("/")]
+    term = (
+        words.terms.get(f"{r['model']}.{found['name']}") or words.terms.get(found["name"]) or plain_name(found["name"])
+    )
+    said = [" / ".join(words.name(x, r["model"]) for x in part) for part in parts if part != ["*"]]
+    return f"{found['name']}[{'/'.join('|'.join(p) for p in parts)}]", " · ".join([term, *said])
+
+
+def _coefficient(r: dict, words: Words) -> str:
     low, high = r["before"]
     was = f"{low:.4g}" if low == high else f"{low:.4g} to {high:.4g}"
     sure = f" (standard error {r['error']:.2g})" if r["error"] else " (no standard error)"
-    return f"- {r['model']}/{r['name']} from {was} to {r['value']:.4g}{sure}: {r['said']}" + (
-        f". {r['why']}" if r["why"] else ""
-    )
+    name, said = _plain(r, words)
+    return f"- {r['model']}/{name} from {was} to {r['value']:.4g}{sure}: {said}" + (f". {r['why']}" if r["why"] else "")
 
 
 def _shares(r: dict) -> str:
@@ -351,6 +441,15 @@ def _shares(r: dict) -> str:
 
 def _written(file: Path) -> int | None:
     return file.stat().st_mtime_ns if file.is_file() else None
+
+
+@contextmanager
+def _quiet(what: str, command: str) -> Iterator[None]:
+    """A mistake in the files of a calibration or an estimation, without the row or the path that choicegraph names."""
+    try:
+        yield
+    except (ChoicegraphError, OSError):
+        raise SpecError(f"{what} does not read. {_why(command)}") from None
 
 
 def _why(command: str) -> str:

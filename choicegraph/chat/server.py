@@ -191,7 +191,11 @@ def build(chat: Chat, name: str = "") -> MCPServer:
             str, Field(description="Households of its runs: 1000, 10% or all; empty: as the project says")
         ] = "",
         again: Annotated[
-            bool, Field(description="Calibrate anew in place of the result that is there. Only when the person asks")
+            bool,
+            Field(
+                description="Calibrate anew. The new result replaces the one that is there for good, unless it is stopped first. Only when the "
+                "person asks; with a smaller sample, say first that the result of the larger one goes"
+            ),
         ] = False,
     ) -> str:
         """How near the model is to its targets, and the coefficients that bring it nearer. It answers with the result that is there, or
@@ -207,11 +211,14 @@ def build(chat: Chat, name: str = "") -> MCPServer:
             Field(description="One of its specifications, another way to write the model; empty: the project's model"),
         ] = "",
         again: Annotated[
-            bool, Field(description="Estimate anew in place of the result that is there. Only when the person asks")
+            bool,
+            Field(
+                description="Estimate anew. The new result replaces the one that is there. Only when the person asks"
+            ),
         ] = False,
     ) -> str:
         """Coefficients fitted to what the people of a survey chose: each value with its standard error, the fit, and the shares that the
-        model then gives. It answers with the result that is there, or starts the estimation where there is none, and run_status tells
+        model then gives. Of the survey it tells no more than that: no counts, and no shares by purpose or group. It answers with the result that is there, or starts the estimation where there is none, and run_status tells
         the rest. The new values go into a scenario, never into the project."""
         return chat.estimate(estimation, specification, again)
 
