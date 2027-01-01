@@ -211,7 +211,9 @@ def tune(request: RunRequest, *, dry_run: bool = False, say: Callable[[str], Non
     """Time numbers of blocks at once for the project of `request`, print them, and save the best as `max_workers:` in
     its local.yaml. Returns that number; None when the machine was too busy to say, and nothing was saved."""
     decl = request.decl()
-    with budget.learnt(runs.busiest_block(decl.root, list(request.packages or decl.packages))):  # as `run` estimates
+    kept = budget.kept_skims_gb(decl, request.options)
+    block = runs.busiest_block(decl.root, list(request.packages or decl.packages))
+    with budget.keeping(kept), budget.learnt(block):  # as `run` estimates
         return _tune(request, dry_run, say)
 
 

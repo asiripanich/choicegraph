@@ -51,6 +51,7 @@ households of a chunk live near each other, so it reads few rows of each matrix:
   worked out. A matrix is read from end to end, or only its pages when they are under a quarter of it, so nothing waits for one page after another.
 - The kernel is the same: it is given the values as a matrix of one row or one column, with a place for each pair of zones.
 - The values held at once take no more than the step's `chunk_mb`. A step or a chunk with more reads the matrices again for the next part of its pairs.
+  The memory estimate counts them in every process that holds households (`budget.kept_skims_gb`).
 - `plan.by_periods` has the zones of every leg, and tells the skims which cells come next (`Skims.expect`). A store works out their pages only
   when its matrices do not fit. The legs between the same zones share that work.
 - A page that several legs read is asked for once, and runs of pages up to 4 apart as one.
