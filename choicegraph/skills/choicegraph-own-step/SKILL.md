@@ -1,6 +1,6 @@
 ---
 name: choicegraph-own-step
-description: Add your own code to a choicegraph project - a Python step, a summary, or a new kind of model in an extension. Use when a model or calculation is not one of the shipped steps, when a step must read or write columns, when a run in blocks refuses a step, or when porting Python from an ActivitySim extensions/ folder.
+description: Add your own code to a choicegraph project - a Python step, a summary (a table that every run writes), or a new kind of model in an extension. Use when a model or calculation is not one of the shipped steps, when a step must read or write columns, when a run in blocks refuses a step, or when porting Python from an ActivitySim extensions/ folder.
 ---
 
 # Write your own step in a choicegraph project

@@ -11,7 +11,7 @@ Then open the agent in that folder and ask in your own words. You don't have to 
 
 To ask questions of a project from a chat, with no files to edit, see [Ask from an AI chat](ai-chat.md).
 
-![Six questions, the skill that the agent reads for each, and what came back: two bad rows in new files, a scenario with 1.7% fewer vehicle miles, a calibration with 3 of 3 targets met and a warning, a new term that takes the bike tours of people over 65 from 63 to 7, a new column in the households table, and an imported project where 24 of 25 models choose what ActivitySim chose](_static/agent-skills.svg)
+![Six questions, the skill that the agent reads for each, and what came back: two bad rows in new files, a scenario with 1.7% fewer vehicle miles, a calibration after which 69% of homes have no car in place of 63%, a new term that takes the bike tours of people over 65 from 63 to 7, a new column in the households table, and an imported project where 24 of 25 models choose what ActivitySim chose](_static/agent-skills.svg)
 
 ## What each one does
 
@@ -76,12 +76,12 @@ before you agree on the targets and what may move. choicegraph recommends no val
 
 > **You:** Our model has too many households with cars, I think. Calibrate it to our survey.
 >
-> **Agent:** You are right: 68.8% of the survey's homes have no car, and 63.0% in the model. I suggest moving two constants. How close should it get?
+> **Agent:** You are right: 68.8% of the survey's homes have no car, and 63.0% in the model. Only 7 homes have two cars or more, so I suggest one
+> target, a car or none, and one shift of the constants. How close should it get?
 >
 > **You:** One point. Go on.
 >
-> **Agent:** All three targets are met: **68.6%** of homes now have no car. But the one for two or more cars rests on **6 homes** of your
-> survey, so don't read much into it. The result waits in the scenario `cars` until you accept it.
+> **Agent:** The target is met: **68.6%** of homes now have no car. The result waits in the scenario `cars` until you accept it.
 
 <details>
 <summary>What it wrote and ran</summary>
@@ -92,12 +92,12 @@ before you agree on the targets and what may move. choicegraph recommends no val
 description: cars owned, to the household survey
 targets:
   cars:
-    summary: {from: households, value: auto_ownership, bins: [0, 0.5, 1.5, .inf]}   # 0, 1, 2 or more
+    summary: {from: households, value: auto_ownership, bins: [0, 0.5, .inf]}   # no car, one or more
     file: cars.csv
     tolerance: 0.01
+    widen: false              # hold to it, though the survey is less sure than that
 parameters:
-  - {rows: {auto_ownership: "coef_asc[1]"}, name: one car}
-  - {rows: {auto_ownership: "coef_asc[2|3|4]"}, name: two or more cars}
+  - {rows: {auto_ownership: "coef_asc[1|2|3|4]"}, name: any car}
 ```
 
 ```console

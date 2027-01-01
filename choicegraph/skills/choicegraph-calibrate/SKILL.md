@@ -52,27 +52,27 @@ One folder, `calibrations/NAME/`, holds `calibration.yaml` and its target CSVs:
 description: cars owned, to the household survey
 targets:
   cars:
-    summary: {from: households, value: auto_ownership, bins: [0, 0.5, 1.5, .inf]}   # 0, 1, 2 or more
+    summary: {from: households, value: auto_ownership, bins: [0, 0.5, .inf]}   # no car, one or more
     file: cars.csv
     tolerance: 0.01           # one percentage point
-parameters:                   # a shift for each: no more of them than the targets can hold
-  - {rows: {auto_ownership: "coef_asc[1]"}, name: one car}
-  - {rows: {auto_ownership: "coef_asc[2|3|4]"}, name: two or more cars}
+    widen: false              # hold to it, though the survey is less sure than that
+parameters:                   # no more shifts than the targets can hold
+  - {rows: {auto_ownership: "coef_asc[1|2|3|4]"}, name: any car}
 ```
 
 ```csv
 lo,hi,target,n
 0,0.5,0.688,832
-0.5,1.5,0.305,832
-1.5,inf,0.007,832
+0.5,inf,0.312,832
 ```
 
 **Targets**
 
 - A target is a `summary:` with a `file:` (a CSV of the summary's group columns and `target`) and a `tolerance:`, or the name of a summary that has a
   target in `models/summaries.yaml` (every run then prints `targets: NAME: N of M target rows inside`).
-- `share_of: COLUMN` has a row for each value, in a CSV of that column and `target`. `bins:` hold values above their lower edge up to and including their
-  upper, which is why the example cuts whole numbers at the halves (`reference/summaries.md`).
+- `share_of: COLUMN` has a row for each value, in a CSV of that column and `target`. The model's top value, such as 4 cars, may stand for "4 or more": look at
+  the alternatives of its spec. `bins:` hold values above their lower edge up to and including their upper, and the first also its lower edge, which is why
+  the example cuts whole numbers at the halves (`reference/summaries.md`).
 - **With a survey project** (the one an estimation reads), write `survey: ../../../survey` at the top and leave `file:` out: each target with a `tolerance:`
   is worked out from the survey, `n` included. Expansion weights, which a count or a sum needs, go in `survey: {project: ..., weights: {tours: COLUMN}}`.
 - **With only numbers from a survey**, give the CSV an `n` column: all the observations of the row's group (every work tour of the car group, not the

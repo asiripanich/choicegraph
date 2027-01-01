@@ -54,6 +54,8 @@ measures:
     source: traffic counts
 ```
 
+The CSV has the group columns of its summary and a column `target`: for `share_of: cars`, the columns `cars` and `target`.
+
 | A measure compares | Write | Its limit |
 | --- | --- | --- |
 | shares or totals from a census or another source | `summary:` and `file:` | `tolerance:` |

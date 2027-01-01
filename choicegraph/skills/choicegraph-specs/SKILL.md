@@ -1,6 +1,6 @@
 ---
 name: choicegraph-specs
-description: Write or change a choicegraph model spec (the YAML file and its coefficients CSV) - utilities, attributes, availability, nests, sampling, probabilities, constants. Use when adding a term, a new model or a new alternative to a choicegraph project, or when `choicegraph check` rejects a spec.
+description: Write or change a choicegraph model spec (the YAML file and its coefficients CSV) - utilities, attributes, availability, nests, sampling, probabilities, constants, shadow pricing. Use when adding a term, a new model, a new alternative or shadow prices to a choicegraph project, changing a coefficient, or when `choicegraph check` rejects a spec.
 ---
 
 # Write or change a choicegraph model spec

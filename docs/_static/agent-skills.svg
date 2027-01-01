@@ -35,9 +35,9 @@
   <text x="252" y="261">calibrate, estimate,</text>
   <text x="252" y="279">validate</text>
   <path d="M500 254H527" stroke="var(--cg-rest, #9a96a6)" stroke-width="1.5"/><path d="M534 254l-8-4v8z" fill="var(--cg-rest, #9a96a6)"/>
-  <text x="540" y="240.5">3 of 3 targets met, and a</text>
-  <text x="540" y="258.5">warning: one of them rests</text>
-  <text x="540" y="276.5">on 6 homes of the survey</text>
+  <text x="540" y="240.5">Homes with no car go from</text>
+  <text x="540" y="258.5">63% to 69%, as in the survey,</text>
+  <text x="540" y="276.5">once you agree on the target</text>
   <rect x="0.5" y="308" width="190" height="76" rx="8" fill="var(--cg-box, #f8f7fa)" stroke="var(--cg-edge, #c9c4d4)"/>
   <text x="16" y="341.5">“People over 65</text>
   <text x="16" y="359.5">should hardly cycle.”</text>
