@@ -225,6 +225,8 @@ my_project: 1 warning
 Every household is looked at, also when `sample:` in project.yaml takes fewer. `--sample` takes those you name. Loading runs the project's own `python:` and `data:`
 functions, as a run does. When the plain check finds a problem, the data is not loaded: fix that first.
 
+The app does the same from [Project › Input tables](ui-project.md#check-the-data).
+
 ## config
 
 Prints each setting of project.yaml as it resolves over the projects it [extends](concepts/changing-a-project.md#extending-another-project), and
