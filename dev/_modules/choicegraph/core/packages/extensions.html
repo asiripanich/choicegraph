@@ -192,7 +192,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/809535d1264d6d98081fe39f8f1e5bfea2d7cf16">809535d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/7f13c841fae25d3b1920be6e2f8fefd2c2fb4fcf">7f13c84</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../../../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -831,7 +831,9 @@
 <span class="sd">    the output that it needs for this. `follow(step, measure, ids, period, demand)` gives, for each class of the matrices</span>
 <span class="sd">    `demand` (its `matrices:` as the saved trips add up, that period alone) that is on the rows `ids`, a zones x zones</span>
 <span class="sd">    array of how many times a trip uses them, and what to multiply trips by so that they come to `measure` (volume, load,</span>
-<span class="sd">    boardings) of the run. `volumes` is the output that says how many vehicles are on each link: link_id, period, volume, which a</span>
+<span class="sd">    boardings) of the run. `ways(step)` gives what finds the rows that trips go along, for the app's map: its `split(class, period, origin,</span>
+<span class="sd">    destination)` lists the ways of those who go from the one zone to the other, the most used first, each as the keys of its rows and the</span>
+<span class="sd">    share that took it. `volumes` is the output that says how many vehicles are on each link: link_id, period, volume, which a</span>
 <span class="sd">    calibration sets beside traffic counts (core.tables.road_counts). Such a step names its periods in its setting `periods`."""</span>
 
     <span class="n">run</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Any</span><span class="p">],</span> <span class="kc">None</span><span class="p">]</span>
@@ -850,6 +852,7 @@
     <span class="n">micro</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span>
     <span class="n">follows</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
     <span class="n">follow</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">Any</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="n">ways</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">Any</span><span class="p">],</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
     <span class="n">volumes</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">""</span></div>
 
 

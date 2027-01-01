@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/809535d1264d6d98081fe39f8f1e5bfea2d7cf16">809535d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/7f13c841fae25d3b1920be6e2f8fefd2c2fb4fcf">7f13c84</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -488,6 +488,7 @@ stops move, and vehicle miles fall by 0.2%. A full copy of the starter needs the
 <section id="roads-and-transit">
 <h3>Roads and transit<a class="headerlink" href="#roads-and-transit" title="Link to this heading">¶</a></h3>
 <ul class="simple">
+<li><p><strong>Explain can draw car trips on the roads.</strong> In a run that assigns its trips, <strong>Car trips on roads</strong> puts a household's car trips on the most used roads between their zones, and a click on a trip shows the other ways with their shares of the drivers (<a class="reference internal" href="../ui-roads.html#one-household-s-car-trips"><span class="std std-ref">One household's car trips</span></a>).</p></li>
 <li><p><strong>Turns can take time or be banned.</strong> <code class="docutils literal notranslate"><span class="pre">turns:</span> <span class="pre">{minutes:</span> <span class="pre">...,</span> <span class="pre">banned:</span> <span class="pre">...}</span></code> in <code class="docutils literal notranslate"><span class="pre">aequilibrae.assign</span></code> and <code class="docutils literal notranslate"><span class="pre">aequilibrae.free_flow</span></code> names columns of a new table, <code class="docutils literal notranslate"><span class="pre">turns</span></code>, such as the wait to turn across the traffic. Drivers choose their paths by it, and the time skims have it (<a class="reference internal" href="../extensions/aequilibrae.html#turns"><span class="std std-ref">Turns</span></a>).</p></li>
 <li><p><strong>An empty road can take another time in each period.</strong> <code class="docutils literal notranslate"><span class="pre">{period}</span></code> works in the column names of <code class="docutils literal notranslate"><span class="pre">links:</span></code> and <code class="docutils literal notranslate"><span class="pre">bpr:</span></code> too, such as <code class="docutils literal notranslate"><span class="pre">time:</span> <span class="pre">&quot;time_{period}&quot;</span></code>.</p></li>
 </ul>

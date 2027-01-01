@@ -1,9 +1,10 @@
 // A map of zones, and what a screen draws over them: paths, places, people and labels. It knows a zone by its place i in
 // `zones.ids` and nothing of households, so any screen can use it.
 //
-//     <${ZoneMap} zones stays frame frameKey pad shade shadeKey scene clock onZone zoneSays says>what lies over its top left<//>
+//     <${ZoneMap} zones note stays frame frameKey pad shade shadeKey scene clock onZone zoneSays says>what lies over its top left<//>
 //     <${MiniMap} zones shade frame ring width height />
 //
+// `note`: a line of the map's foot, about what is drawn.
 // `lines` is a network that lies on the ground, {draw(c, v, r), at(v, x, y, slack)} (network-map.js): it is drawn over the zones, which then
 // have no lines between them, and `at` answers what is at a pixel as an item does, {says, go}, or null. Another object is another drawing.
 //
@@ -25,10 +26,12 @@
 //
 //     ring    {zone, colour, width, passing}      the outline of a zone, or a ring round its circle where there are no shapes; passing: it comes and
 //                                        goes with the pointer, so no label makes room for it
-//     path    {from, to, colour, width, side, look, alpha, upto, n, says, go}      side: pixels to the left of the way it goes
+//     path    {from, to, route, trip, colour, width, side, look, alpha, upto, n, says, go}      side: pixels to the left of the way it goes;
+//                                        route: the points between its ends, for one that is not straight; trip: what sets it apart from others
 //     place   {at, colours, says, go}    a white dot with a ring for each colour
 //     home    {at}                       the round marker with a house
-//     person  {at, n, colour, says, go}  a numbered disc, on the way of its own path (the one with its number, or its colour) while it is on it
+//     person  {at, n, colour, ride, says, go}  a numbered disc, on the way of its own path (the one with its number, or its colour) while it is on it;
+//                                        ride: {trip, share}, the path that it is on and how far, for one with a route
 //     label   {at, text, more, main, must, edge, gap, says, go}      left out where there is no room, unless it must be there
 import { drawGround, fetchSquares, forgetLost, kindOf, latAt, lonAt, NONE, OWN, ownMap, paintedAs, STREET_MAP, STREETS, useGround, wrong } from "./ground.js";
 import { GroundPicker } from "./ground-picker.js";
@@ -374,6 +377,20 @@ function lane(ax, ay, bx, by, wanted) {
   return way;
 }
 
+// A way along these points of the screen, `side` pixels to its left but for its ends. Points that are nearly on each other are one
+function along(points, side) {
+  const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), last = points[points.length - 1], kept = [points[0]];
+  for (const p of points.slice(1, -1)) if (far(p, kept[kept.length - 1]) > 4 && far(p, last) > 4) kept.push(p);
+  kept.push(last);
+  const unit = (a, b) => { const d = far(a, b) || 1; return [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; };
+  return kept.flatMap(([x, y], i) => {
+    if (!i || i === kept.length - 1) return [x, y];
+    const u = unit(kept[i - 1], kept[i]), w = unit(kept[i], kept[i + 1]), dx = u[0] + w[0], dy = u[1] + w[1], all = dx * dx + dy * dy;
+    if (all < 0.5) return [x + u[1] * side, y - u[0] * side];  // it nearly turns back: no long tip there
+    return [x + 2 * dy / all * side, y - 2 * dx / all * side];
+  });
+}
+
 // a way that ends where it began: a small loop beside the point
 function loop(x, y, angle) {
   const way = [], [ax, ay, bx, by] = [angle - 0.55, angle + 0.55].flatMap((a) => [46 * Math.cos(a), 46 * Math.sin(a)]);
@@ -398,10 +415,16 @@ function freest(taken) {
 // The ways of the paths, by the keys of their items. homes: the marks of the homes; at: where a point is on the screen
 function waysOf(paths, homes, at) {
   const ways = new Map(), loops = [], ends = [];  // ends: [x, y, the direction in which a way leaves]
-  for (const { key, from, to, side } of paths) {
+  for (const { key, from, to, side, route } of paths) {
     const [ax, ay] = at(from), [bx, by] = at(to);
     if (ways.has(key)) continue;
     ways.set(key, null);
+    if (route) {
+      const way = along([from, ...route, to].map(at), side || 0), n = way.length;
+      ways.set(key, way);
+      ends.push([ax, ay, Math.atan2(way[3] - ay, way[2] - ax)], [bx, by, Math.atan2(way[n - 3] - by, way[n - 4] - bx)]);
+      continue;
+    }
     if (Math.hypot(bx - ax, by - ay) < 1) {
       loops.push([key, ax, ay]);
       continue;
@@ -696,7 +719,12 @@ function seatsOf(marks, labels) {
 
 // Where somebody is on the screen: on the way of the path that is theirs, or else of one that is drawn just as far as they are.
 // {x, y, path, or null for somebody who stays}
-function riding({ at, n, colour }, paths, plan, v) {
+function riding({ at, n, colour, ride }, paths, plan, v) {
+  const its = ride && paths.find((p) => p.trip === ride.trip && p.colour === colour);
+  if (its) {
+    const [wayX, wayY] = cut(plan.ways.get(its.key), ride.share).slice(-2);
+    return { x: wayX, y: wayY, path: its };
+  }
   const x = px(v, at[0]), y = py(v, at[1]), stays = plan.seats.some((s) => Math.hypot(s.x - x, s.y - y) < 0.5);
   let best = { x, y, path: null }, most = 0;
   for (const path of paths) {
@@ -1273,7 +1301,7 @@ function start(box) {
 // screen draws a trip pale all the way, and over it as far as it got
 function keyOf(i) {
   if (i.kind === "person") return "";
-  if (i.kind === "path") return JSON.stringify([i.from, i.to, i.side, i.colour, i.says]);
+  if (i.kind === "path") return JSON.stringify([i.from, i.to, i.side, i.colour, i.says, i.route && [i.trip, i.route.length]]);
   return JSON.stringify([i.kind, i.at, i.zone, i.filled, i.text, i.more, i.main, i.must, i.gap, (i.colours || []).length]);
 }
 
@@ -1293,6 +1321,7 @@ export function ZoneMap(props) {
   // whose shapes they are, which are missing, and whose map lies under them. That a map does not come is said here to somebody who picked it, else in the menu
   const foot = [credit, larger && `Shapes and colours are of a whole ${larger.said}, with all its zones at its middle`, why && why[0].toUpperCase() + why.slice(1), chosen.kind && without].filter(Boolean);
   if (ground && globe && ground.credits.length) foot.unshift(html`Map: ${ground.credits.map(({ text, href }, i) => html`${i ? " " : ""}${href ? html`<a href=${href} target="_blank" rel="noreferrer">${text}</a>` : text}`)}`);
+  if (props.note) foot.unshift(props.note);
   useLayoutEffect(() => {
     map.current = start(box.current);
     return () => map.current.stop();

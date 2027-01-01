@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/809535d1264d6d98081fe39f8f1e5bfea2d7cf16">809535d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/7f13c841fae25d3b1920be6e2f8fefd2c2fb4fcf">7f13c84</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -1053,7 +1053,7 @@ in, its minutes (and <code class="docutils literal notranslate"><span class="pre
 <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code> sums boardings, passenger hours and passenger distance from it.</p></li>
 <li><p>With <code class="docutils literal notranslate"><span class="pre">by:</span></code>, <code class="docutils literal notranslate"><span class="pre">road_users.parquet</span></code> and <code class="docutils literal notranslate"><span class="pre">transit_users.parquet</span></code> hold who uses them: for each link or piece of a line, period, split (<code class="docutils literal notranslate"><span class="pre">by</span></code>) and group (<code class="docutils literal notranslate"><span class="pre">value</span></code>), the
 <code class="docutils literal notranslate"><span class="pre">vehicles</span></code>, or the <code class="docutils literal notranslate"><span class="pre">boardings</span></code> and <code class="docutils literal notranslate"><span class="pre">load</span></code>, and <code class="docutils literal notranslate"><span class="pre">sampled</span></code>, about how many trips of the run these are.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">paths.npz</span></code> holds the times that the paths of the last assignment were found at, which <code class="docutils literal notranslate"><span class="pre">road_users</span></code> reads.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">paths.npz</span></code> holds the times that the paths of the last assignment were found at. <code class="docutils literal notranslate"><span class="pre">road_users</span></code> reads them, and so does the app to draw <a class="reference internal" href="../ui-roads.html#one-household-s-car-trips"><span class="std std-ref">a household's car trips on the roads</span></a>.</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">benchmarks/aequilibrae</span></code> runs ActivitySim's MTC example this way on MTC's 2015 roads, and
 <code class="docutils literal notranslate"><span class="pre">examples/mtc/loop</span></code> adds MTC's 2015 transit lines.</p>

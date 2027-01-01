@@ -193,7 +193,7 @@
   </div>
   
   
-</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/809535d1264d6d98081fe39f8f1e5bfea2d7cf16">809535d</a></p>
+</a><p class="cg-version">dev · <a href="https://github.com/asiripanich/choicegraph/commit/7f13c841fae25d3b1920be6e2f8fefd2c2fb4fcf">7f13c84</a></p>
 <div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
   <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
   <input type="hidden" name="check_keywords" value="yes">
@@ -595,6 +595,22 @@ is at once.</p></li>
 <p>The numbers add up to the traffic of residents on the road, or to the boardings of the line.</p>
 <p><a class="reference internal" href="ui-results.html#filters-and-segments"><span class="std std-ref">Filters and segments</span></a> do not reach these maps.</p>
 </section>
+<section id="one-household-s-car-trips">
+<span id="one-households-car-trips"></span><h2>One household's car trips<a class="headerlink" href="#one-household-s-car-trips" title="Link to this heading">¶</a></h2>
+<figure class="cg-video">
+<video controls playsinline preload="metadata" width="1280" height="720" poster="_static/video/car-trips-on-roads.jpg"
+ src="https://raw.githubusercontent.com/asiripanich/choicegraph/487e4dc182f40911a04d97a25b62376302ba4748/videos/car-trips-on-roads.mp4" aria-label="Video: Car trips on the roads, 0:54"></video>
+<figcaption><strong>Video, 0:54.</strong> One button puts a household&#x27;s car trips on the roads, and a click shows the other ways that drivers took. Recorded with the development version, January 2027; the voice is computer-generated,
+and every sentence is also on screen. <a href="videos.html">All videos</a></figcaption>
+</figure>
+<p><img alt="The day of two women in San Francisco, with Car trips on roads pressed: their car trips follow the streets from home to the shops and to friends, and one walk is a straight dotted line" src="_images/ui-household-roads.png" /></p>
+<p>In the <strong>Explain</strong> tab, press <strong>Car trips on roads</strong>. The car trips of the <a class="reference internal" href="ui-results.html#explain"><span class="std std-ref">household</span></a> then follow the roads of the run, and its people move along them when
+you play the day. Press it again for straight lines.</p>
+<p><strong>These are the most used roads, not the trip's own.</strong> An assignment shares out all the drivers between two zones over several ways, and does not say who took which. The map draws the way
+that had the most drivers at that time of day. Click a trip on the map to see the others:</p>
+<p><img alt="The trip of a girl from school to her home: 54% of the drivers between the two zones took the way in green, and 46% another one, in grey" src="_images/ui-household-ways.png" /></p>
+<p>Trips on foot, by bike, by transit and by taxi stay straight lines, and so does a car trip that the run did not assign.</p>
+</section>
 <section id="chance">
 <h2>Chance<a class="headerlink" href="#chance" title="Link to this heading">¶</a></h2>
 <p>A few percent on a small road can be chance, as the trips are those of the sampled households. The large roads and lines tell more. A run of several
@@ -606,6 +622,7 @@ is at once.</p></li>
 <li><p><strong>A run that assigns its trips</strong>, with the <a class="reference internal" href="extensions/aequilibrae.html"><span class="std std-doc">AequilibraE extension</span></a>. Without one, the part is not there.</p></li>
 <li><p><strong>Where the nodes are.</strong> Name a file with a point for each node of the network, under <code class="docutils literal notranslate"><span class="pre">map:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>
 (<a class="reference internal" href="models/inputs.html#the-places-of-the-roads"><span class="std std-ref">The places of the roads</span></a>). No run reads it, so runs that you have show the map too.</p></li>
+<li><p><strong>The run's skims</strong>, for <strong>Car trips on roads</strong>. It is there when the run assigned the trips of its households.</p></li>
 <li><p><strong>Who makes the trips</strong>, for <strong>Who uses it</strong>: a run made with <code class="docutils literal notranslate"><span class="pre">by:</span></code>, as above.</p></li>
 <li><p><strong>Where the zones are</strong>, for <strong>Where they live</strong>: <a class="reference internal" href="models/inputs.html#the-shapes-of-the-zones"><span class="std std-ref">the shapes of your zones, or their places</span></a>.</p></li>
 <li><p><strong>Names, if you have them.</strong> A column <code class="docutils literal notranslate"><span class="pre">name</span></code> in the file of your links, or in that of your transit lines, says what the list calls a road or a line. Without it,
@@ -674,6 +691,7 @@ a road is called by the number of its link.</p></li>
 <li><a class="reference internal" href="#click-a-road-or-a-line">Click a road or a line</a></li>
 <li><a class="reference internal" href="#who-uses-it">Who uses it</a></li>
 <li><a class="reference internal" href="#where-they-live">Where they live</a></li>
+<li><a class="reference internal" href="#one-household-s-car-trips">One household's car trips</a></li>
 <li><a class="reference internal" href="#chance">Chance</a></li>
 <li><a class="reference internal" href="#what-the-map-needs">What the map needs</a></li>
 </ul>
