@@ -867,3 +867,14 @@ def test_a_newer_timetable_is_read_for_a_day_of_school(scripts, tmp_path, first,
     with zipfile.ZipFile(tmp_path / "gtfs.zip", "w") as z:
         z.writestr("calendar.txt", f"service_id,start_date,end_date\nbus,{first},{last}\n")
     assert network.school_day(tmp_path / "gtfs.zip", "20270203") == day
+
+
+def test_the_survey_keeps_days_of_work_and_school_only(scripts):
+    import survey
+
+    days = ["2023-04-18", "2023-04-22", "2023-04-25", "2021-10-29", "2021-10-29"]
+    homes = pl.DataFrame({"day": days, "council": [4, 4, 4, 4, 8]}).with_row_index("household_id")
+    homes = homes.with_columns(pl.col("day").str.to_date())
+    homes = homes.with_columns(weekday=pl.col("day").dt.weekday())
+    # not the Saturday, not ANZAC Day, and not Brisbane's show day, which is a day like any other on the Gold Coast
+    assert survey.school_days(homes)["household_id"].to_list() == [0, 4]
