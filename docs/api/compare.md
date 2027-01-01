@@ -3,6 +3,10 @@
 A notebook or a script gets the numbers of [`choicegraph compare`](../scenarios.md) and [`choicegraph study`](../studies.md) as tables,
 [Polars](https://docs.pola.rs/) data frames, ready to filter and draw.
 
+```{raw} html
+:file: ../_generated/showcase/video-tables-in-python.html
+```
+
 | To | Call | It gives |
 | --- | --- | --- |
 | put scenarios beside their base | `cg.compare(project, runs)` | a `RunComparison` |
@@ -20,8 +24,8 @@ This runs the [quickstart](../quickstart.md)'s project and [two scenarios](../sc
 :language: text
 ```
 
-`sum_low` and `sum_high` are [the range that chance gives](../how-sure.md). Drawn, free transit fills the buses with people who walked, and dearer
-driving does little that chance could not:
+`sum_low` and `sum_high` are [the range that chance gives](../how-sure.md). Drawn, free transit fills the buses with people who walked. Dearer
+driving moves these four modes no more than chance could:
 
 ```{raw} html
 :file: ../_generated/showcase/python-compare.html
